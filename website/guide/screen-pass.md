@@ -167,8 +167,8 @@ const extension = {
     computeCacheKey: (material) => 'tint-extension'
 }
 
-// Register the extension
-viewer.renderManager.screenPass.material.registerMaterialExtensions([extension])
+// Register the extension (remove it with unregisterExtension)
+viewer.renderManager.screenPass.registerExtension(extension)
 ```
 
 **Live Example:** [Screen Pass Extension](https://threepipe.org/examples/#screen-pass-extension/)
