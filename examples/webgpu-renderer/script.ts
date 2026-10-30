@@ -18,13 +18,7 @@ async function init() {
     const label = document.getElementById('webgpu-label')
     if (label) label.textContent = `WebGPURenderer (${(renderManager.renderer?.backend as any)?.isWebGPUBackend ? 'WebGPU' : 'WebGL 2 fallback'})`
 
-    // keep both cameras in sync
-    webglViewer.scene.mainCamera.addEventListener('cameraUpdate', () => {
-        const from = webglViewer.scene.mainCamera, to = webgpuViewer.scene.mainCamera
-        to.position.copy(from.position)
-        to.target.copy(from.target)
-        to.setDirty()
-    })
+    syncCameras(webglViewer, webgpuViewer)
 
     for (const viewer of [webglViewer, webgpuViewer]) {
         await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {
@@ -37,6 +31,28 @@ async function init() {
     }
 
     Object.assign(window, {webglViewer, webgpuViewer})
+}
+
+// Orbiting either canvas moves both cameras.
+function syncCameras(a: ThreeViewer, b: ThreeViewer) {
+    let syncing = false
+    const follow = (from: ThreeViewer, to: ThreeViewer) => from.scene.mainCamera.addEventListener('cameraUpdate', () => {
+        if (syncing) return // the update below dispatches cameraUpdate on the other camera
+        syncing = true
+        const src = from.scene.mainCamera, dst = to.scene.mainCamera
+        const controls = dst.controls as {stopDamping?: () => void} | undefined
+        controls?.stopDamping?.() // otherwise leftover damping of the other canvas fights the copied pose
+        dst.position.copy(src.position)
+        dst.quaternion.copy(src.quaternion)
+        dst.target.copy(src.target)
+        const projectionChanged = dst.fov !== src.fov || dst.zoom !== src.zoom
+        dst.fov = src.fov
+        dst.zoom = src.zoom
+        dst.setDirty(projectionChanged ? {change: 'projection'} : undefined)
+        syncing = false
+    })
+    follow(a, b)
+    follow(b, a)
 }
 
 _testStart()
