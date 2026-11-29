@@ -166,6 +166,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
      */
     @uiDropdown('glTF export', ['auto', 'always', 'url'].map(label => ({label})))
     @serialize()
+    @onChange(GaussianSplattingPlugin.prototype._refreshUi)
         gltfExport: SplatGltfExportMode = 'auto'
 
     protected _spark?: SparkRenderer
@@ -267,11 +268,20 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     protected _refreshEnabled() {
         if (this._spark) this._spark.visible = !this.isDisabled()
         this._viewer?.setDirty(this)
+        this._refreshUi()
     }
 
     protected _applySettings() {
         this._copySettings()
         this._viewer?.setDirty(this)
+        this._refreshUi()
+    }
+
+    /**
+     * Refresh the plugin UI after a setting changed in code (or from a loaded config), as other plugins do in setDirty
+     */
+    protected _refreshUi() {
+        this.uiConfig?.uiRefresh?.(true, 'postFrame')
     }
 
     protected _copySettings() {
@@ -299,6 +309,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     protected _applySettingsAndUpdate() {
         this._copySettings()
         this.updateSplats()
+        this._refreshUi()
     }
 
     /**
