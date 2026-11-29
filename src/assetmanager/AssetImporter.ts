@@ -692,8 +692,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             if (isRoot && !importer.root) return false
             if (mime && importer.mime?.find(m => mime === m)) return true
             if (getOrCall(importer.ext)?.find(iext =>
-                ext ? iext === ext : name?.toLowerCase()?.endsWith('.' + iext)
-                || iext?.startsWith('data:') && name?.startsWith(iext))) return true
+                (ext ? iext === ext : name?.toLowerCase()?.endsWith('.' + iext)
+                || iext?.startsWith('data:') && name?.startsWith(iext))
+                // a two-part extension (`nii.gz`): the parsed extension is only its last part, match the name
+                || iext.includes('.') && !iext.startsWith('data:') && !!name?.toLowerCase().replace(/\?.*$/, '').endsWith('.' + iext))) return true
             return false
         })
     }
@@ -714,7 +716,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         if (!loader) return undefined
         const handlers: RegExp[] = [] // saved to remove from the loading manager when the loader is disposed
         getOrCall(importer.ext)?.forEach(iext => {
-            const regex = new RegExp(iext.startsWith('data:') ? '^' + escapeRegExp(iext) + '[\\/\\+\\:\\,\\;]' : '\\.' + iext + '$', 'i')
+            const regex = new RegExp(iext.startsWith('data:') ? '^' + escapeRegExp(iext) + '[\\/\\+\\:\\,\\;]' : '\\.' + escapeRegExp(iext) + '$', 'i')
             this._loadingManager.addHandler(regex, loader)
             handlers.push(regex)
         })

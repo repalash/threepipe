@@ -54,3 +54,14 @@ src/library/transferFormats.ts
   The .clut reader and writer port MRIcroGL colorTable.pas (CLUT2disk, GenerateLUT), https://github.com/rordenlab/MRIcroGL,
   Copyright (c) 2014-2019 Chris Rorden, BSD 3-Clause License. The NiiVue colour map shape is from NiiVue,
   https://github.com/niivue/niivue, BSD 2-Clause License.
+
+src/loaders/nifti.ts
+  The NIfTI-1 and NIfTI-2 header layouts and the qform (quaternion) to matrix conversion are ported from
+  nifti-reader-js, https://github.com/rii-mango/NIFTI-Reader-JS, Copyright (c) 2014 RII-UTHSCSA, MIT License,
+  following nifti1.h and nifti2.h of the NIfTI Data Format Working Group (public domain). The sform before qform choice
+  follows nibabel (get_best_affine), https://github.com/nipy/nibabel, MIT License.
+
+src/loaders/metaImage.ts
+  The MetaImage fields and their meaning (TransformMatrix as the axis directions, the LPS patient space, HeaderSize,
+  element types) follow MetaIO (metaImage.cxx, metaObject.cxx), https://github.com/Kitware/MetaIO, and ITK
+  MetaImageIO, https://github.com/InsightSoftwareConsortium/ITK, Copyright NumFOCUS, Apache License 2.0 (no code copied).

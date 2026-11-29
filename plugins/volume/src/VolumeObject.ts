@@ -1,8 +1,20 @@
-import {BoxGeometry, IGeometry, IObject3D, Intersection, Material, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
+import {BoxGeometry, IGeometry, IObject3D, Intersection, Material, Matrix3, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
 import {VolumeData} from './VolumeData'
 import {VolumeMaterial, VolumeRenderMode} from './VolumeMaterial'
 
+/**
+ * How a volume is turned in the scene: `anatomical` stands a scan up from its patient space
+ * ({@link VolumeData.direction}): the head up (+y), the face toward +z and the patient's left toward +x, as seen facing
+ * the patient. `data`: the voxel axes i, j, k along the object's x, y, z. Data with no patient space (made in code) is
+ * the same in both.
+ */
+export type VolumeOrientation = 'anatomical' | 'data'
+
 export interface VolumeObjectOptions {
+    /**
+     * Default `anatomical`.
+     */
+    orientation?: VolumeOrientation
     /**
      * Size of one {@link VolumeData.units} in object units. Default: 0.001 for millimetres (glTF and threepipe scenes
      * are in metres), 0.01 for centimetres, 1 for metres and for anything else.
@@ -41,6 +53,13 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
 
     private _activeField = ''
 
+    /**
+     * How the volume is turned in the scene, see {@link VolumeOrientation}. Set it with {@link setOrientation} (or the
+     * Orientation menu of the object's UI); assigning it only names it (as when a saved file is loaded with its own
+     * rotation).
+     */
+    orientation: VolumeOrientation = 'anatomical'
+
     constructor(data?: VolumeData | VolumeData[], options: VolumeObjectOptions = {}) {
         const material = options.material ?? new VolumeMaterial({mode: options.mode, preset: options.preset})
         super(new BoxGeometry(1, 1, 1) as unknown as IGeometry, material)
@@ -50,8 +69,54 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         this.unitScale = options.unitScale ?? 0
         const list = data ? Array.isArray(data) ? data : [data] : []
         for (const d of list) this.addField(d)
+        this.orientation = options.orientation ?? 'anatomical'
+        if (this.data?.direction) this.applyOrientation(false)
+        // the object's own panel (made by Mesh2): the scan's turn can be switched there
+        ;(this as unknown as IObject3D).uiConfig?.children?.push({
+            type: 'dropdown',
+            label: 'Orientation',
+            property: [this, 'orientation'],
+            children: [['anatomical', 'Anatomical'], ['data', 'Voxel axes']].map(([value, label]) => ({label, value})),
+            onChange: () => this.applyOrientation(),
+        })
         // threepipe sets dispose() on the instance, so listen to its event instead of overriding it
         this.addEventListener('dispose', this._onDispose)
+    }
+
+    /**
+     * Turn the volume as {@link VolumeOrientation} says. This sets the object's rotation (and the sign of its x scale,
+     * for a mirrored grid), replacing a rotation set before.
+     */
+    setOrientation(orientation: VolumeOrientation) {
+        this.orientation = orientation
+        this.applyOrientation()
+    }
+
+    /**
+     * Set the rotation from {@link orientation} and the {@link VolumeData.direction} of the active field.
+     */
+    applyOrientation(setDirty = true) {
+        const d = this.data?.direction
+        const sx = Math.abs(this.scale.x)
+        if (this.orientation !== 'anatomical' || !d) {
+            this.quaternion.identity()
+            this.scale.x = sx
+        } else {
+            // RAS to the scene: x to the patient's left (-R), y up (S), z to the front (A)
+            const w = new Matrix3().set(-1, 0, 0, 0, 0, 1, 0, 1, 0).multiply(d)
+            const e = w.elements
+            const c0 = new Vector3(e[0], e[1], e[2]), c1 = new Vector3(e[3], e[4], e[5])
+            // a left-handed grid (common in NIfTI) is a mirror: flip the x axis and give the object a negative x scale
+            const mirror = w.determinant() < 0
+            if (mirror) c0.negate()
+            // an oblique scan can be slightly off square: make the axes orthonormal (Gram-Schmidt)
+            c0.normalize()
+            c1.addScaledVector(c0, -c1.dot(c0)).normalize()
+            const c2 = new Vector3().crossVectors(c0, c1)
+            this.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(c0, c1, c2))
+            this.scale.x = mirror ? -sx : sx
+        }
+        if (setDirty) (this as unknown as IObject3D).setDirty?.({change: 'orientation'})
     }
 
     /**
@@ -148,6 +213,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             for (const k of Object.keys(this.fields)) delete this.fields[k]
             this._activeField = ''
             this.unitScale = source.unitScale
+            this.orientation = source.orientation
             for (const d of Object.values(source.fields)) this.addField(d)
             if (source.activeField) this.activeField = source.activeField
             this.pendingFieldLinks = source.pendingFieldLinks.map(l => ({...l}))
@@ -181,6 +247,8 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         const saved = obj.userData.__volumeSettings
         if (saved) {
             if (saved.unitScale) this.unitScale = saved.unitScale
+            // the saved rotation is restored above; only name the orientation
+            if (saved.orientation) this.orientation = saved.orientation
             // the file loaded again is the saved active field: give it its saved name and place in the file
             const loaded = this.data
             const link = saved.fields?.[saved.activeField]

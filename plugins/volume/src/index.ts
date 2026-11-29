@@ -7,22 +7,33 @@
  * - {@link TransferFunction}: value to colour and opacity; presets in {@link volumePresets}.
  * - {@link VolumePlugin}: glTF saving and the quality switch while moving.
  * - {@link NRRDLoadPlugin}: `.nrrd` files through the three.js `NRRDLoader`.
+ * - {@link NIfTILoadPlugin}: NIfTI files (`.nii`, `.nii.gz`).
+ * - {@link MetaImageLoadPlugin}: MetaImage files (`.mha`, `.mhd`).
  * - Derived fields, computed on the GPU: {@link MinMaxBlocks}, {@link EmptySpaceMap}, {@link GradientField},
  *   {@link LightVolume} (shadows), {@link AmbientOcclusionVolume}, and
  *   {@link DerivedField} / {@link VolumeKernel} for your own.
  */
-export {VolumeData} from './VolumeData'
+export {VolumeData, nrrdSpaceToRas, rasDirection} from './VolumeData'
 export type {VolumeDataOptions, VolumeGpuFormat, VolumeDataEventMap} from './VolumeData'
 export {VolumeMaterial} from './VolumeMaterial'
 export type {VolumeRenderMode, VolumeShading, VolumeDerivedContext} from './VolumeMaterial'
 export {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 export {VolumeObject, defaultUnitScale} from './VolumeObject'
-export type {VolumeObjectOptions, VolumeFieldLink} from './VolumeObject'
+export type {VolumeObjectOptions, VolumeFieldLink, VolumeOrientation} from './VolumeObject'
 export {TransferFunction} from './TransferFunction'
 export type {TransferFunctionPreset, TransferFunctionEventMap} from './TransferFunction'
 export {VolumePlugin} from './VolumePlugin'
 export {NRRDLoadPlugin} from './loaders/NRRDLoadPlugin'
 export type {NRRDLoadOptions} from './loaders/NRRDLoadPlugin'
+export {NIfTILoadPlugin} from './loaders/NIfTILoadPlugin'
+export type {NIfTILoadOptions} from './loaders/NIfTILoadPlugin'
+export {MetaImageLoadPlugin} from './loaders/MetaImageLoadPlugin'
+export type {MetaImageLoadOptions} from './loaders/MetaImageLoadPlugin'
+export type {VolumeLoadOptions} from './loaders/common'
+export {readMetaImage, parseMetaImageHeader, metaImageDataFile} from './loaders/metaImage'
+export type {MetaImageHeader, ReadMetaImageOptions} from './loaders/metaImage'
+export {readNifti, parseNiftiHeader, niftiAffine, niftiScale, niftiUnits, NIFTI_INTENT_LABEL} from './loaders/nifti'
+export type {NiftiHeader, ReadNiftiOptions} from './loaders/nifti'
 export {volumeGLTFExtension, VOLUME_GLTF_EXTENSION} from './gltf'
 export type {VolumeGltfExtensionData} from './gltf'
 export {volumePresets, registerVolumePreset, defaultVolumePresetName, colorMaps, volViewPresets} from './library'

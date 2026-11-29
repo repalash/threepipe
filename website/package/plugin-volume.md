@@ -76,11 +76,14 @@ viewer.scene.addObject(new VolumeObject(clouds))
 | `VolumeGBufferMaterial` | Draws an isosurface into the G-buffer (depth, normal, flags), so SSAO and the other G-buffer effects see it |
 | `DerivedField`, `VolumeKernel` | Make your own: a GLSL function run once per voxel into a 3D render target, a few layers per frame |
 | `NRRDLoadPlugin` | `.nrrd` files through the three.js `NRRDLoader` |
+| `NIfTILoadPlugin` | NIfTI-1 and NIfTI-2 (`.nii`, `.nii.gz`): brain MRI and most research scans; scaled by the file's slope and intercept, the frame of a 4D file with `fieldIndex`, label maps as segmentations |
+| `MetaImageLoadPlugin` | MetaImage (`.mha`, `.mhd` with its data file next to it), the format of ITK and 3D Slicer; compressed data, multi channel images (`fieldIndex`) |
 | `generateVolume`, `volumeNoiseGLSL` | A volume made on the GPU from `float density(vec3 p)`, one layer per draw, read back into a `VolumeData` (so it is processed and saved like loaded data); value, fractal and cellular noise and domain warping in GLSL |
 
 ### Notes
 
-- **`VolumePlugin`** builds the empty space maps, the lighting and the shadow and occlusion volumes before each frame, and saves volumes in glb files. `NRRDLoadPlugin` adds it; add it to the viewer yourself when no loader does (volumes made in code). Without it, volumes are drawn unlit and without skipping.
+- **`VolumePlugin`** builds the empty space maps, the lighting and the shadow and occlusion volumes before each frame, and saves volumes in glb files. The load plugins add it; add it to the viewer yourself when no loader does (volumes made in code). Without it, volumes are drawn unlit and without skipping.
+- **Orientation** (`volume.orientation`): scans load standing in their patient space, from the file (NRRD `space` and `space directions`, the NIfTI sform or qform, the MetaImage `TransformMatrix`): the head up (+y), the face toward +z, the patient's left toward +x, oblique scans turned to match. `data.direction` and `data.origin` hold it (RAS). `'data'` shows the grid in its voxel axes instead. Change it with `volume.setOrientation('data')` or the Orientation menu of the object's UI. It sets the object's rotation, and a negative x scale for a mirrored grid (common in NIfTI). A saved scene keeps its own rotation. Data with no patient space (made in code) is not turned.
 - **Depth**: add `GBufferPlugin` and rays stop at opaque meshes inside the volume. Without it, the volume box is depth tested as a whole.
 - **Opacity** is per distance: the transfer function opacity is for `material.opacityUnitDistance` in the units of the field (the smallest voxel spacing by default), and each step is corrected for its physical length, so data with thick slices looks the same from every side.
 - **Clip planes**: set `material.clippingPlanes` (three.js planes); as for any three.js material they apply only with `viewer.renderManager.webglRenderer.localClippingEnabled = true`. The planes shorten the rays; with `clipIntersection` a point is clipped only when all planes clip it. `material.cropMin` and `cropMax` crop the box in texture coordinates.
@@ -92,7 +95,7 @@ viewer.scene.addObject(new VolumeObject(clouds))
 - **Transfer function editor** (`material.transferFunctionEditor`): drag the opacity curve over the histogram of the data (click to add a point, double-click or long press to remove), drag or tap the colour stops, and drag the window bar to set the range; presets, `.clut` load and save; each drag is one undo step with `UndoManagerPlugin`. It is plain DOM: Tweakpane shows it in the "Transfer Function" folder of `material.uiConfig`, and `editor.element` goes anywhere else. (The Blueprint UI does not show it yet.)
 - **Transfer function files**: `material.importTransferFunction(text)` reads an MRIcroGL `.clut` table, a NiiVue colour map (JSON) or a saved transfer function, and takes the file's value range when it has one; `material.transferFunction.toClut(range)` writes one. `data.histogram(bins)` counts the values, for editors.
 - **Intensity** (`material.intensity`): scales the colour in every mode. Unlit, the transfer function colour is emitted light, and above 1 it glows with `BloomPlugin` (from `@threepipe/webgi-plugins`).
-- **Shadows** (`material.shadows`): the volume shadows itself from one light: the first directional, spot or point light that casts shadows (else the first directional light). A light volume at `lightingResolution` (0.5 per axis by default) is built on the GPU by sweeping slices from the side of the light, rebuilt when the light, the transfer function or the data change, and kept double buffered so it does not flicker. Point and spot lights are taken as coming from the centre of the volume. The volume does not yet receive the shadows of meshes, or cast shadows on them.
+- **Shadows** (`material.shadows`): the volume shadows itself from one light: the first directional, spot or point light that casts shadows (else the first directional light). A light volume at `lightingResolution` (0.5 per axis by default) is built on the GPU by sweeping slices from the side of the light, rebuilt when the light, the transfer function, the crop box or the data change (what the crop cuts away casts no shadow), and kept double buffered so it does not flicker. Point and spot lights are taken as coming from the centre of the volume. The volume does not yet receive the shadows of meshes, or cast shadows on them.
 - **Ambient occlusion** (`material.ambientOcclusion`, `aoRadius`): darkens the environment and ambient light in creases and inside dense parts, from a precomputed occlusion volume.
 - **Tricubic sampling** (`material.sampling = 'cubic'`): a B-spline from 8 linear lookups, smoother surfaces and normals, about 8 times the texture reads.
 - **Isosurfaces** write their depth, so they are depth tested with the scene, and are drawn into the G-buffer (`VolumeGBufferMaterial`, the `customGBufferMaterial` of the object) for SSAO, outlines and depth of field.
@@ -101,7 +104,7 @@ viewer.scene.addObject(new VolumeObject(clouds))
 
 ### Not yet
 
-More file formats (NIfTI, DICOM, TIFF), crop and clip handles in the view, slice views, shadows between volumes and meshes. Planned in the next phases.
+More file formats (DICOM, TIFF, FITS), crop and clip handles in the view, slice views, shadows between volumes and meshes. Planned in the next phases.
 
 ## License
 

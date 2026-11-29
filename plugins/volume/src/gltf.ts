@@ -25,6 +25,7 @@ export interface VolumeGltfExtensionData {
     fields: Record<string, {filePath: string, fieldName?: string, fieldIndex?: number, fieldDataType?: string}>
     activeField: string
     unitScale?: number
+    orientation?: string
     material?: any
 }
 
@@ -46,6 +47,8 @@ const importPlugin = (_: GLTFParser): GLTFLoaderPlugin => ({
                 // the asset manager loads the file again and calls VolumeObject._copyFromEmbedded with this node
                 o.userData.rootPath = field.filePath
                 o.userData.rootPathRefresh = true
+                // the grid of the file to read again (the frame of a 4D NIfTI, the channel of a MetaImage)
+                if (field.fieldIndex) o.userData.rootPathOptions = {...o.userData.rootPathOptions, fieldIndex: field.fieldIndex}
                 o.userData.__volumeSettings = ext
             })
         }
@@ -69,6 +72,7 @@ const exportPlugin = (w: GLTFWriter2) => ({
             fields,
             activeField: vol.activeField,
             unitScale: vol.unitScale || undefined,
+            orientation: vol.orientation,
             material: vol.material.toJSON(undefined, true),
         }
         nodeDef.extensions = nodeDef.extensions || {}
