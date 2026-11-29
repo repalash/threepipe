@@ -28,6 +28,17 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('data:model/abc;base64,AAAA')).toBe(loader)
     })
 
+    it('matches a two-part extension (nii.gz) by the file name', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true))
+        const loader = importer.registerFile('scan.nii')
+        expect(loader).toBeInstanceOf(LoaderA)
+        expect(importer.registerFile('folder/brain.NII.GZ?v=1')).toBe(loader)
+        // only the last part is not enough, and the dot is a dot
+        expect(importer.registerFile('archive.gz')).toBeUndefined()
+        expect(importer.registerFile('scan.niixgz')).toBeUndefined()
+    })
+
     it('does not use the loader of a removed importer', () => {
         const importer = new tp.AssetImporter()
         const importerA = new tp.Importer(LoaderA, ['abc'], ['model/abc'], true)
