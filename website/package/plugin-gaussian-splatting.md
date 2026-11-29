@@ -11,7 +11,7 @@ next:
 
 # @threepipe/plugin-gaussian-splatting
 
-Exports [GaussianSplattingPlugin](https://threepipe.org/plugins/gaussian-splatting/docs/classes/GaussianSplattingPlugin.html), which loads and renders [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files: `.spz`, `.splat`, `.ksplat`, `.sog` and `.ply`.
+Exports [GaussianSplattingPlugin](https://threepipe.org/plugins/gaussian-splatting/docs/classes/GaussianSplattingPlugin.html), which loads and renders [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files: `.spz`, `.splat`, `.ksplat`, `.sog` and `.ply`, and glTF files with the [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) extension.
 
 Splats are rendered with [Spark](https://sparkjs.dev) 2.4 (MIT License, World Labs), bundled in the package with the three.js of threepipe. They are sorted with the meshes of the scene, so a mesh in front of a splat hides it.
 
@@ -65,12 +65,14 @@ await viewer.load('scene.ply', {
     splat: {
         flipY: false, // keep the orientation of the file
         lod: true, // build a level of detail tree after loading ('quality' for the slower, better one)
+        extSplats: true, // float32 centers, for large scenes (32 bytes per splat instead of 16)
     },
 })
 ```
 
 - `flipY` (default `true` for all the formats): files from 3DGS training are y-down (the OpenCV convention), and the loader turns them upright with `quaternion.set(1, 0, 0, 0)` (180° about X), as in Spark's docs and examples. The defaults per file type are in `GaussianSplatLoader.FlipYDefaults`.
 - `lod`: Spark builds a level of detail tree in its worker, and the renderer draws a number of splats that depends on the device (`enableLod` and `lodSplatScale` in the plugin).
+- `extSplats`: the splats are kept in a Spark `ExtSplats` instead of a `PackedSplats`. A `PackedSplats` (16 bytes per splat) keeps centers as half floats (about 3 decimal digits: a splat 100 units from the origin moves by up to 0.03), colors, opacities and log scales in 8 bits and rotations in 24 bits; an `ExtSplats` (32 bytes per splat) keeps float32 centers, half float colors, opacities and log scales and 32-bit rotations. Spherical harmonics of degree 1, 2 and 3 take 8, 24 and 40 more bytes per splat in a `PackedSplats` (7, 8 and 6 bits per value), 16, 32 and 64 in an `ExtSplats`. Also used for `KHR_gaussian_splatting` primitives in glTF files.
 
 The options are saved with the object (`userData.rootPathOptions`).
 
@@ -103,7 +105,7 @@ A loaded splat is a Spark [`SplatMesh`](https://sparkjs.dev/docs/splat-mesh/) up
 
 - `PickingPlugin` selects it (Spark's raycast hits splats with an opacity of at least `minRaycastOpacity`, 0.2).
 - Its bounds are the box of the splat centers, so `autoCenter`, `autoScale` and fit to view work with it.
-- It is saved in glTF and GLB files as a node with the URL it was loaded from (`userData.rootPath`), and loading the file loads the URL again, like the 3D tiles of `TilesRendererPlugin`. The splats are not written into the file: a splat loaded from a file or a blob (no URL) is saved as an empty node, and the plugin warns once on export.
+- It is saved in glTF and GLB files, as its URL or with its splats (see [glTF](#gltf) below).
 
 To make or edit splats in code, use the `spark` export (Spark with the three.js of threepipe), and call `setupSplatObject` before adding a `SplatMesh` to the scene:
 
@@ -113,3 +115,54 @@ import {spark, setupSplatObject} from '@threepipe/plugin-gaussian-splatting'
 const text = spark.textSplats({text: 'threepipe'})
 viewer.scene.addObject(setupSplatObject(text))
 ```
+
+## glTF
+
+The plugin loads and writes the [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) extension (ratified by Khronos): Gaussian splats stored as a `POINTS` mesh primitive with the attributes `POSITION`, `KHR_gaussian_splatting:ROTATION`, `:SCALE`, `:OPACITY`, `:SH_DEGREE_0_COEF_0` and, optionally, the spherical harmonics of degree 1 to 3. Viewers without the extension show the points.
+
+### Loading
+
+```typescript
+const scene = await viewer.load('https://example.com/splats.glb')
+```
+
+- Each node with a splat primitive becomes a splat object (a `SplatMesh`, as for splat files), with the transform, name and extras of the node. glTF is y-up, so there is no `flipY`.
+- Normalized integer accessors (`snorm8`/`snorm16` rotations, `unorm8`/`unorm16` scales and opacities) are dequantized.
+- Colors: Spark keeps splat colors as sRGB display values (like the 3DGS training code). `srgb_rec709_display` splats are used as they are; `lin_rec709_display` splats are encoded to sRGB (exact for the diffuse color; the view dependent color of the spherical harmonics is scaled by the slope of the sRGB curve at it).
+- The import options `splat.extSplats` (float32 centers) and `splat.lod` work as for splat files (see [Import options](#import-options)); with `lod` the splats are kept along with the level of detail tree, so the object can be saved with its splats again.
+- Loaded as the glTF point cloud instead, with a warning: a primitive that is not `POINTS`, misses a required attribute, or has a nested extension listed in `extensionsRequired` (like a compression extension, whose data is not in the accessors). An unknown `kernel` is rendered as `ellipse`, as the extension asks of renderers that do not know a kernel.
+
+### Saving
+
+How a splat object is written to a glTF or GLB file (also scenes saved by the editor) is the plugin setting `gltfExport` (saved with the plugin, in its UI):
+
+| `gltfExport` | Splat loaded from a URL | Other splats (from a file, a blob, made in code) |
+|---|---|---|
+| `'auto'` (default) | its URL, loaded again from it | its splats |
+| `'always'` | its splats | its splats |
+| `'url'` | its URL, loaded again from it | not saved (a warning on export) |
+
+```typescript
+viewer.getPlugin(GaussianSplattingPlugin)!.gltfExport = 'always'
+const glb = await viewer.exportScene()
+```
+
+A splat written with its splats is a node (with the transform of the object) with a mesh of one `POINTS` primitive, float32 accessors and `colorSpace` `srgb_rec709_display`. It is not loaded again from its URL. The extension is in `extensionsUsed`, not in `extensionsRequired`, and `COLOR_0` (the linear diffuse color and the opacity) is written for viewers without it.
+
+Size per splat in the file:
+
+| Spherical harmonics | Bytes per splat |
+|---|---|
+| none (`.splat`, `.ksplat` files) | 72 |
+| degree 1 | 108 |
+| degree 2 | 168 |
+| degree 3 | 252 |
+
+(`POSITION` 12, `ROTATION` 16, `SCALE` 12, `OPACITY` 4, `SH_DEGREE_0_COEF_0` 12, `COLOR_0` 16, and 12 per coefficient of spherical harmonics: 3, 5 and 7 for degree 1, 2 and 3.) For example a 1M splat scene with spherical harmonics of degree 3 is 252 MB; the file can be compressed with a general compressor.
+
+The values written are the ones Spark keeps (see `extSplats` above): for a `PackedSplats`, loading the file again gives the same values, except the rotations, which can move by up to about 0.05° (Spark's 24-bit rotation encoding is not exactly the same when a decoded rotation is encoded again).
+
+A splat object loaded with level of detail (`lod`) keeps only Spark's level of detail tree, not the splats of the file: it is written as its URL, or not saved when it has none.
+
+Spark scales splats by the average of the scale of their object on x, y and z: a node with a different scale on each axis (which `KHR_gaussian_splatting` allows) renders with that average.
+

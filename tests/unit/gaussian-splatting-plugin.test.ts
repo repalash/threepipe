@@ -180,6 +180,7 @@ function fakeViewer() {
     })
     const importers: any[] = []
     const exporterListeners: any[] = []
+    const gltfExtensions: any[] = []
     const viewer: any = {
         scene,
         renderManager: {webglRenderer: fakeRenderer},
@@ -194,6 +195,9 @@ function fakeViewer() {
                 addEventListener: (_: string, l: any) => exporterListeners.push(l),
                 removeEventListener: (_: string, l: any) => exporterListeners.splice(exporterListeners.indexOf(l), 1),
             },
+            gltfExtensions,
+            registerGltfExtension: (e: any) => gltfExtensions.push(e),
+            unregisterGltfExtension: (name: string) => gltfExtensions.splice(gltfExtensions.findIndex(e => e.name === name), 1),
         },
         plugins: {} as Record<string, any>,
         getPlugin: (t: string) => viewer.plugins[t],
@@ -322,7 +326,7 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(update).toHaveBeenCalledTimes(3)
         p.onRemove(v)
     })
-    test('warns once on export for a splat object without a URL', () => {
+    test('warns once on export for a splat object that is not saved', () => {
         const v = fakeViewer()
         const p = new gs.GaussianSplattingPlugin()
         p.onAdded(v)
@@ -331,14 +335,58 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         fromFile.name = 'file.spz'
         const fromUrl = gs.setupSplatObject(splatMesh([[0, 0, 0]]))
         fromUrl.userData.rootPath = 'https://example.com/a.spz'
-        root.add(fromFile, fromUrl)
+        // level of detail: Spark keeps only the tree (packedSplats.numSplats is 0)
+        const lod = gs.setupSplatObject(new spark.SplatMesh())
+        lod.name = 'lod.spz'
+        root.add(fromFile, fromUrl, lod)
         const listener = v.assetManager.exporter.listeners[0]
+        // auto: the file is saved with its splats, the URL as the URL, the lod one cannot be
+        expect(p.gltfExport).toBe('auto')
+        listener({type: 'exportFile', state: 'processing', obj: root})
+        expect(v.console.warn).toHaveBeenCalledTimes(1)
+        expect(v.console.warn.mock.calls[0][0]).toMatch(/"lod\.spz" are not saved.*level of detail/)
+        // url: the one without a URL is not saved, once
+        p.gltfExport = 'url'
         listener({type: 'exportFile', state: 'processing', obj: root})
         listener({type: 'exportFile', state: 'done', obj: root})
         listener({type: 'exportFile', state: 'processing', obj: root})
-        expect(v.console.warn).toHaveBeenCalledTimes(1)
-        expect(v.console.warn.mock.calls[0][0]).toMatch(/"file\.spz" are not saved/)
+        expect(v.console.warn).toHaveBeenCalledTimes(2)
+        expect(v.console.warn.mock.calls[1][0]).toMatch(/"file\.spz" are not saved.*gltfExport is 'url'/)
+        // the lod one with a URL: saved as its URL
+        const lod2 = gs.setupSplatObject(new spark.SplatMesh())
+        lod2.userData.rootPath = 'https://example.com/lod.spz'
+        p.gltfExport = 'always'
+        listener({type: 'exportFile', state: 'processing', obj: lod2})
+        expect(v.console.warn).toHaveBeenCalledTimes(2)
         p.onRemove(v)
+    })
+    test('glTF extension: registered while added, gltfExport saved, hooks inert once removed', () => {
+        const v = fakeViewer()
+        const p = new gs.GaussianSplattingPlugin()
+        p.onAdded(v)
+        const exts = v.assetManager.gltfExtensions
+        expect(exts.map((e: any) => e.name)).toEqual(['KHR_gaussian_splatting'])
+        const ext = exts[0]
+        const imp = ext.import({json: {}})
+        const exp = ext.export({json: {}})
+        expect(imp).toBeInstanceOf(gs.GLTFGaussianSplattingImport)
+        expect(exp).toBeInstanceOf(gs.GLTFGaussianSplattingExport)
+        expect(exp._mode()).toBe('auto')
+        p.gltfExport = 'always'
+        expect(exp._mode()).toBe('always')
+        const json = p.toJSON()
+        expect(json.gltfExport).toBe('always')
+        expect(new gs.GaussianSplattingPlugin().fromJSON(json)!.gltfExport).toBe('always')
+        p.onRemove(v)
+        expect(exts).toHaveLength(0)
+        // a loader or an exporter made while the plugin was added keeps its hooks (the asset manager does not remove
+        // them): they do nothing
+        expect(imp._active()).toBe(false)
+        expect(imp.createNodeMesh(0)).toBe(null)
+        expect(exp._mode()).toBeUndefined()
+        const nodeDef: any = {}
+        exp.writeNode(gs.setupSplatObject(splatMesh([[0, 0, 0]])), nodeDef)
+        expect(nodeDef).toEqual({})
     })
     test('remove: SparkRenderer disposed and out of the scene, importer and listener removed; added again: a new one', () => {
         const v = fakeViewer()

@@ -25,4 +25,6 @@ viewer.addPluginSync(GaussianSplattingPlugin) // add it before PLYLoadPlugin to 
 await viewer.load('https://samples.threepipe.org/splat/bonsai.splat', {autoCenter: true, autoScale: true})
 ```
 
+glTF and GLB files with [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) load as splats, and splats are written with it when exported (plugin setting `gltfExport`: `'auto'` writes the URL of a splat loaded from one, and the splats of the others).
+
 Version 0.3.0 and later need threepipe 0.7.0 (three.js r187) or later.

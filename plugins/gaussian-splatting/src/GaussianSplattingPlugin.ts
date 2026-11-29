@@ -2,6 +2,8 @@ import {
     AViewerPluginEventMap,
     AViewerPluginSync,
     AssetExporterEventMap,
+    GLTFParser,
+    GLTFWriter2,
     Importer,
     IObject3D,
     Object3D,
@@ -9,6 +11,7 @@ import {
     serialize,
     ThreeViewer,
     Timer,
+    uiDropdown,
     uiFolderContainer,
     uiSlider,
     uiToggle,
@@ -16,6 +19,14 @@ import {
 import {SparkRenderer} from '@sparkjsdev/spark'
 import {GaussianSplatLoader} from './GaussianSplatLoader'
 import {isSplatMesh} from './splatObject'
+import {
+    canReadSplats,
+    GLTFGaussianSplattingExport,
+    GLTFGaussianSplattingImport,
+    KHR_GAUSSIAN_SPLATTING,
+    SplatGltfExportMode,
+    splatGltfExportMode,
+} from './gltfGaussianSplatting'
 
 /**
  * Renders [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files with
@@ -31,6 +42,11 @@ import {isSplatMesh} from './splatObject'
  *
  * Add it before `PLYLoadPlugin` to load splat `.ply` files with it: the first importer of an extension loads the file.
  * Its loader also loads the other `.ply` files, as `PLYLoadPlugin` does.
+ *
+ * glTF: the plugin loads and writes the
+ * [KHR_gaussian_splatting](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting)
+ * extension ({@link GLTFGaussianSplattingImport}, {@link GLTFGaussianSplattingExport}). Which splat objects are written
+ * with their splats, and which only with their URL, is set with {@link gltfExport}.
  *
  * @category Plugins
  */
@@ -137,6 +153,21 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
 
     // endregion
 
+    /**
+     * How splat objects are written to glTF and glb files (scenes saved by the editor too):
+     * - `'auto'` (default): a splat object loaded from a URL is written as that URL (`userData.rootPath`) and loaded again
+     *   from it; the others (loaded from a file, a blob or a data URL, or made in code) are written with their splats,
+     *   as a `KHR_gaussian_splatting` primitive.
+     * - `'always'`: all splat objects are written with their splats (the file does not need the URLs).
+     * - `'url'`: only the URLs are written, splat objects without one are not saved (a warning on export).
+     *
+     * A splat object loaded with level of detail (the `lod` import option) keeps only Spark's level of detail tree, not
+     * its splats: it is written as its URL, or not saved when it has none.
+     */
+    @uiDropdown('glTF export', ['auto', 'always', 'url'].map(label => ({label})))
+    @serialize()
+        gltfExport: SplatGltfExportMode = 'auto'
+
     protected _spark?: SparkRenderer
 
     /**
@@ -148,6 +179,22 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     }
 
     protected _importer = new Importer(GaussianSplatLoader, GaussianSplattingPlugin.FILE_EXTENSIONS, [], true)
+
+    /**
+     * The `KHR_gaussian_splatting` glTF extension of the plugin, registered in the asset manager while the plugin is
+     * added. The asset manager adds the import to the glTF loaders it creates after that, and the export to the glTF
+     * exporter when it is created; neither is removed from a loader or an exporter that already has it when the plugin
+     * is removed, so both check that the plugin is still added to that viewer and do nothing when it is not.
+     */
+    protected _makeGltfExtension(viewer: ThreeViewer) {
+        const active = () => this._viewer === viewer
+        const warn = (msg: string) => viewer.console.warn(msg)
+        return {
+            name: KHR_GAUSSIAN_SPLATTING,
+            import: (parser: GLTFParser) => new GLTFGaussianSplattingImport(parser, active, warn),
+            export: (writer: GLTFWriter2) => new GLTFGaussianSplattingExport(writer, () => active() ? this.gltfExport : undefined, warn),
+        }
+    }
 
     constructor(enabled = true) {
         super()
@@ -187,6 +234,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
 
         viewer.assetManager.importer.addImporter(this._importer)
         viewer.assetManager.exporter.addEventListener('exportFile', this._onExportFile)
+        viewer.assetManager.registerGltfExtension(this._makeGltfExtension(viewer))
         if (viewer.getPlugin('PLYLoadPlugin'))
             viewer.console.warn('GaussianSplattingPlugin: added after PLYLoadPlugin, which loads all .ply files. Add GaussianSplattingPlugin first to load splat .ply files')
     }
@@ -194,6 +242,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     onRemove(viewer: ThreeViewer): void {
         viewer.assetManager.importer.removeImporter(this._importer)
         viewer.assetManager.exporter.removeEventListener('exportFile', this._onExportFile)
+        viewer.assetManager.unregisterGltfExtension(KHR_GAUSSIAN_SPLATTING)
         const spark = this._spark
         if (spark) {
             this._spark = undefined
@@ -285,9 +334,13 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         const obj = e.obj as IObject3D | undefined
         if (!(obj as Object3D)?.isObject3D) return
         obj!.traverse((o) => {
-            if (!isSplatMesh(o) || o.userData.rootPath || this._warnedNotSaved.has(o)) return
+            if (!isSplatMesh(o) || this._warnedNotSaved.has(o)) return
+            const canRead = canReadSplats(o)
+            if (splatGltfExportMode(o, this.gltfExport, canRead) !== 'none') return
             this._warnedNotSaved.add(o)
-            this._viewer?.console.warn(`GaussianSplattingPlugin: the splats of "${o.name}" are not saved in the file, only splats loaded from a URL are (loaded again from it)`)
+            this._viewer?.console.warn(`GaussianSplattingPlugin: the splats of "${o.name}" are not saved in the file: ${
+                !canRead ? 'it has no splats that can be written (a splat object loaded with level of detail keeps only its level of detail tree) and no URL' :
+                    'it was not loaded from a URL and gltfExport is \'url\''}`)
         })
     }
 }

@@ -33,6 +33,15 @@ export interface SplatImportOptions {
      * @default false
      */
     lod?: boolean | 'quality'
+    /**
+     * Keep the splats in a Spark `ExtSplats` instead of a `PackedSplats`: float32 centers (half floats in a
+     * `PackedSplats`), half float colors, opacities and log scales (8 bits), 32-bit rotations (24 bits) and spherical
+     * harmonics of 8 bits with an exponent (7, 8 and 6 bits). 32 bytes per splat instead of 16, and 16, 32 or 64 more
+     * with spherical harmonics of degree 1, 2 or 3 (8, 24 or 40 in a `PackedSplats`). For large scenes, where half
+     * float centers are too coarse. Used for splat files and for `KHR_gaussian_splatting` primitives in glTF files.
+     * @default false
+     */
+    extSplats?: boolean
 }
 
 declare module 'threepipe' {
@@ -135,6 +144,7 @@ export class GaussianSplatLoader extends Loader implements ILoader<ISplatObject 
             fileType,
             fileName: name,
             lod: splatOptions?.lod || undefined,
+            extSplats: splatOptions?.extSplats || undefined,
         })
         await splat.initialized
         const obj = setupSplatObject(splat)

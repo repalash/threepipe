@@ -29,9 +29,10 @@ export function isSplatMesh(object: any): object is SplatMesh {
  *   `Box3B` for objects without a geometry. It is cached and computed again only when the splats change (a different
  *   splats object or count), since `Box3B` calls it on every precise bounds query.
  * - `_loadingPromise` = `splat.initialized`, so that `autoCenter` and `autoScale` wait for the splats.
- * - Saving: like the 3D tiles, the splats are not written into a glTF. The object is saved as a node with
- *   `userData.rootPath` (the URL it was loaded from) and `rootPathRefresh`, and loading the file loads the URL again.
- *   An object loaded from a file or a blob has no URL and is saved empty (the plugin warns on export).
+ * - Saving: in a glTF file, an object with `userData.rootPath` (the URL it was loaded from) is saved by default as a
+ *   node with that URL and `rootPathRefresh`, and loading the file loads the URL again (like the 3D tiles). The other
+ *   objects are saved with their splats, as a `KHR_gaussian_splatting` primitive. See
+ *   `GaussianSplattingPlugin.gltfExport`.
  */
 export function setupSplatObject(splat: SplatMesh): ISplatObject {
     const obj = splat as ISplatObject

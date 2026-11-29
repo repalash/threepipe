@@ -5,6 +5,24 @@ export {GaussianSplattingPlugin} from './GaussianSplattingPlugin'
 export {GaussianSplatLoader, type SplatImportOptions} from './GaussianSplatLoader'
 export {setupSplatObject, isSplatMesh, type ISplatObject} from './splatObject'
 export {readPlyHeader, isGaussianSplatPly, type PlyHeader} from './splatPly'
+export {
+    GLTFGaussianSplattingImport,
+    GLTFGaussianSplattingExport,
+    KHR_GAUSSIAN_SPLATTING,
+    splatGltfExportMode,
+    canReadSplats,
+    type KHRGaussianSplattingDef,
+    type SplatGltfExportMode,
+} from './gltfGaussianSplatting'
+export {
+    readSplatData,
+    createSplatMesh,
+    SH_C0,
+    SH_DEGREE_COEFS,
+    type SplatData,
+    type SplatWriteSource,
+    type SplatWriteValues,
+} from './splatData'
 
 /**
  * The [Spark](https://sparkjs.dev) library bundled in this package (with threepipe's three.js): `SplatMesh`,
