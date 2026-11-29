@@ -148,6 +148,7 @@ async function init() {
         new SSGIPlugin(UnsignedByteType, 1, false),
         KTX2LoadPlugin,
         KTXLoadPlugin,
+        GaussianSplattingPlugin, // before PLYLoadPlugin: it loads splat .ply files (and the other .ply files as PLYLoadPlugin)
         PLYLoadPlugin,
         Rhino3dmLoadPlugin,
         STLLoadPlugin,
@@ -155,7 +156,6 @@ async function init() {
         BlendLoadPlugin,
         // Object3DWidgetsPlugin,
         Object3DGeneratorPlugin,
-        GaussianSplattingPlugin,
         ContactShadowGroundPlugin,
         CanvasSnapshotPlugin,
         DeviceOrientationControlsPlugin,

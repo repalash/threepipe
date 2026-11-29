@@ -1,0 +1,83 @@
+import {Box3B, IObject3D, iObjectCommons, Sphere, Vector3} from 'threepipe'
+import {SplatMesh} from '@sparkjsdev/spark'
+
+/**
+ * A Spark {@link SplatMesh} upgraded to a threepipe object ({@link setupSplatObject}).
+ */
+export type ISplatObject = SplatMesh & IObject3D & {
+    /**
+     * Set by {@link setupSplatObject}.
+     */
+    isGaussianSplatObject: true
+}
+
+/**
+ * Whether the object is a Spark {@link SplatMesh} (loaded by the plugin, or made in code with the `spark` export).
+ */
+export function isSplatMesh(object: any): object is SplatMesh {
+    return object instanceof SplatMesh
+}
+
+/**
+ * Upgrade a Spark {@link SplatMesh} to a threepipe object (an {@link IObject3D}), so that picking, bounds, auto center,
+ * auto scale, fit to view and saving work with it. The loader of {@link GaussianSplattingPlugin} calls it; call it for a
+ * `SplatMesh` made in code before it is added to the scene (adding it upgrades it too, but without the rest of this).
+ *
+ * - `userData.userSelectable = true`: a `SplatMesh` has no material, which `PickingPlugin` needs otherwise. Spark's
+ *   `raycast` hits splats with an opacity of at least `minRaycastOpacity` (0.2).
+ * - `boundingBox` and `computeBoundingBox()`: the box of the splat centers from `SplatMesh.getBoundingBox()`, used by
+ *   `Box3B` for objects without a geometry. It is cached and computed again only when the splats change (a different
+ *   splats object or count), since `Box3B` calls it on every precise bounds query.
+ * - `_loadingPromise` = `splat.initialized`, so that `autoCenter` and `autoScale` wait for the splats.
+ * - Saving: like the 3D tiles, the splats are not written into a glTF. The object is saved as a node with
+ *   `userData.rootPath` (the URL it was loaded from) and `rootPathRefresh`, and loading the file loads the URL again.
+ *   An object loaded from a file or a blob has no URL and is saved empty (the plugin warns on export).
+ */
+export function setupSplatObject(splat: SplatMesh): ISplatObject {
+    const obj = splat as ISplatObject
+    if (obj.isGaussianSplatObject) return obj
+    iObjectCommons.upgradeObject3D.call(obj)
+    obj.isGaussianSplatObject = true
+    obj.userData.userSelectable = true
+
+    let boxKey: [unknown, number] | undefined
+    obj.boundingBox = null
+    obj.boundingSphere = null
+    obj.computeBoundingBox = () => {
+        const splats = obj.splats ?? obj.packedSplats ?? obj.extSplats
+        const key: [unknown, number] = [splats, obj.numSplats]
+        if (obj.boundingBox && boxKey && boxKey[0] === key[0] && boxKey[1] === key[1]) return
+        const box = obj.boundingBox ?? new Box3B()
+        if (!obj.isInitialized || !obj.numSplats) {
+            // before the splats are loaded: an empty box, not cached
+            box.makeEmpty()
+            boxKey = undefined
+        } else {
+            if (obj.splats) box.copy(obj.getBoundingBox(true))
+            else {
+                // SplatMesh.getBoundingBox reads `splats`, which Spark sets only after loading a file: a SplatMesh
+                // made in code (pushSplat) has only `packedSplats` or `extSplats`. Same box, of the splat centers.
+                box.makeEmpty()
+                splats?.forEachSplat((_i: number, center: Vector3) => box.expandByPoint(center))
+            }
+            boxKey = key
+        }
+        obj.boundingBox = box
+    }
+    obj.computeBoundingSphere = () => {
+        obj.computeBoundingBox!()
+        if (!obj.boundingSphere) obj.boundingSphere = new Sphere()
+        obj.boundingBox!.getBoundingSphere(obj.boundingSphere)
+    }
+
+    // never rejects: a load error is reported by the loader (or by whoever awaits `initialized`)
+    obj._loadingPromise = obj.initialized.then(() => {
+        obj.computeBoundingBox!()
+        obj.setDirty?.({change: 'splatsLoaded', frameFade: false})
+    }, () => undefined)
+
+    obj.userData.rootPathRefresh = true // loaded again from userData.rootPath when the saved file is loaded
+    obj._rootPathRefreshed = true // not this time
+    obj._sChildren = [] // the glTF exporter writes no children (Spark's own objects, like SplatEdit, are not saved)
+    return obj
+}

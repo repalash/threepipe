@@ -4,11 +4,27 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.3.0-r187.1] - 2026-11-29
+
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.7.0-r187.1: the changes listed under [Unreleased] below. Its peer range is `threepipe >=0.7.0-r187.1`: Spark needs three.js r180 or later (`THREE.Timer`, `FullScreenQuad` from threepipe), which threepipe 0.7.0-r187.1 brings.
+
 ## [Unreleased]
 
-### Added
+### Changed
 
-- NA
+- **Breaking** Splats are rendered with [Spark](https://sparkjs.dev) 2.4.0 (`@sparkjsdev/spark`, MIT License, World Labs), bundled in the package with the three.js of threepipe. The old renderer (a port of zappar's three-gaussian-splat with a wasm sorter) is removed
+- `GaussianSplattingPlugin` (`PluginType` `GaussianSplattingPlugin`, `OldPluginType` `ThreeGaussianSplatPlugin`, so saved configs and `getPlugin('ThreeGaussianSplatPlugin')` still find it) adds one Spark `SparkRenderer` to the scene root: not saved, not pickable, not in the scene bounds, not drawn into the GBuffer or the depth buffer. The viewer stops rendering when nothing changes and `ProgressivePlugin` converges: Spark generates and sorts the splats again only when the camera or a splat changed, and the end of a sort renders again
+- The plugin settings are Spark's renderer options, saved with the plugin and shown in its UI (Gaussian Splatting): `enabled`, `maxStdDev`, `minAlpha`, `sortRadial`, `falloff`, `blurAmount`, `preBlurAmount`, `focalAdjustment`, `enableLod`, `lodSplatScale`, with Spark's defaults. `plugin.spark` is the `SparkRenderer`, `plugin.updateSplats()` generates and sorts again
+- Files: `.spz`, `.splat`, `.ksplat`, `.sog` and `.ply` (3DGS and compressed PLY), downloaded through the viewer's loading manager (relative paths, zips, blobs, progress) and decoded in Spark's worker. A `.ply` file that is not a splat file loads as a mesh, as with `PLYLoadPlugin`; add `GaussianSplattingPlugin` before `PLYLoadPlugin` (it warns when added after it)
+- Splat files are turned upright by default (`quaternion.set(1, 0, 0, 0)`, from the y-down convention of 3DGS training), import option `splat: {flipY: false}` to keep the file's orientation; `splat: {lod: true | 'quality'}` builds Spark's level of detail. The options are saved with the object
+- A splat object is a Spark `SplatMesh` upgraded to a threepipe object (`setupSplatObject`): pickable, with bounds for auto center, auto scale and fit to view, saved in glTF/GLB as a node with its URL (`userData.rootPath`) and loaded again from it, like 3D tiles. Splats loaded from a file or a blob have no URL and are not saved; the plugin warns once on export
+- The `SparkRenderer` gets a `THREE.Timer` of its own: Spark 2.4 advances its timer (the `time` of dyno effects) only when one is passed in, so without it time-based effects stayed still
+- New exports: `GaussianSplatLoader`, `SplatImportOptions`, `setupSplatObject`, `isSplatMesh`, `ISplatObject`, `readPlyHeader`, `isGaussianSplatPly`, `PlyHeader`, and `spark` (all of Spark: `SplatMesh`, `SplatEdit`, `dyno`, `PackedSplats`, `writeSpz` ...)
+
+### Removed
+
+- The `threeGaussianSplat` namespace export and everything in it: `ThreeGaussianSplatPlugin` (use `GaussianSplattingPlugin`), `GaussianSplatMesh`, `GaussianSplatGeometry`, `GaussianSplatMaterialExtension`, `GaussianSplatMaterialPhysical`, `GaussianSplatMaterialRaw`, `GaussianSplatMaterialUnlit`, `computeFocalLengths`, `SplatLoader` (use `GaussianSplatLoader`, or Spark's `spark.SplatLoader`) and `gaussianSplatShaders`
+- The wasm sort worker (`cpp-sorter`), and the `comlink` and `@types/emscripten` dependencies and optional peer dependencies
 
 ## [0.2.6] - 2026-10-23
 
