@@ -124,15 +124,15 @@ export class Box3B extends Box3 {
 
         for (let i = 0, l = children.length; i < l; i++) {
 
-            this.expandByObject(children[ i ], precise, ignoreInvisible)
+            this.expandByObject(children[ i ], precise, ignoreInvisible, ignoreObject)
 
         }
 
         return this
     }
 
-    expandByObjects(objects: (Object3D|IObject3D)[], precise = false, ignoreInvisible = false): this {
-        for (let i = 0, l = objects.length; i < l; i++) this.expandByObject(objects[i], precise, ignoreInvisible)
+    expandByObjects(objects: (Object3D|IObject3D)[], precise = false, ignoreInvisible = false, ignoreObject?: (obj: Object3D)=>boolean): this {
+        for (let i = 0, l = objects.length; i < l; i++) this.expandByObject(objects[i], precise, ignoreInvisible, ignoreObject)
         return this
     }
     /**
