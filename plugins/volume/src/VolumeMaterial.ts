@@ -790,6 +790,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             iso: this._isoCoordinate(field),
             density: this.density,
             unitScale: this._unitScale(field),
+            cropMin: this.cropMin.toArray(),
+            cropMax: this.cropMax.toArray(),
         }
     }
 

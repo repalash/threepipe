@@ -1,13 +1,15 @@
 import {describe, expect, test} from 'vitest'
-import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, Scene, UnsignedByteType, Vector3} from 'three'
+import {Data3DTexture, DataTexture, Matrix3, Object3D, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, Scene, UnsignedByteType, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
 import {VolumeMaterial} from '../../plugins/volume/src/VolumeMaterial'
 import {VolumeObject} from '../../plugins/volume/src/VolumeObject'
+import {VOLUME_GLTF_EXTENSION, volumeGLTFExtension} from '../../plugins/volume/src/gltf'
 import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src/library'
 import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
 import {LightVolume} from '../../plugins/volume/src/derived/LightVolume'
+import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityUniforms} from '../../plugins/volume/src/derived/opacityParams'
 import {findShadowLight} from '../../plugins/volume/src/lighting'
 
 describe('TransferFunction', () => {
@@ -302,6 +304,24 @@ describe('lighting', () => {
         expect(findShadowLight(scene)).toEqual({light: dirB, type: 1, index: 0})
     })
 
+    test('the lighting fields leave out what the crop box cuts away', () => {
+        const m = new VolumeMaterial()
+        const field = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const base = (m as any)._opacityParams(field)
+        expect(base.cropMin).toEqual([0, 0, 0])
+        m.cropMin.set(0.5, 0, 0)
+        const cropped = (m as any)._opacityParams(field)
+        expect(cropped.cropMin).toEqual([0.5, 0, 0])
+        // a new crop builds the shadows and the occlusion again
+        expect(opacityParamsKey(cropped)).not.toBe(opacityParamsKey(base))
+        const u = opacityUniforms()
+        setOpacityUniforms(u, cropped)
+        expect(u.uCropMin.value).toEqual([0.5, 0, 0])
+        expect(opacityKernelGLSL).toMatch(/lessThan\(uvw, uCropMin\)/)
+        m.dispose()
+        field.dispose()
+    })
+
     test('the light volume sweeps along the axis closest to the light, from the side of the light', () => {
         const renderer = {extensions: {has: () => true}} as any
         const make = (dir: Vector3) => {
@@ -345,6 +365,38 @@ describe('VolumeObject', () => {
         expect(c.data).toBe(b)
         expect(c.unitScale).toBe(0.5)
         expect(c.material).toBe(o.material)
+    })
+
+    test('a saved volume keeps its saved rotation and orientation; the extension writes the orientation', () => {
+        const loaded = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        // an LPS grid: the loader stands it up (a quarter turn about x)
+        loaded.direction = new Matrix3().set(-1, 0, 0, 0, -1, 0, 0, 0, 1)
+        const o = new VolumeObject(loaded)
+        expect(o.rotation.x).toBeCloseTo(-Math.PI / 2)
+        const saved = new VolumeObject()
+        saved.rotation.set(0, 0.3, 0)
+        saved.updateMatrix()
+        saved.userData.__volumeSettings = {activeField: 'density', orientation: 'data', fields: {density: {filePath: 'https://example.com/d.nii'}}}
+        o._copyFromEmbedded(saved as any)
+        expect(o.orientation).toBe('data')
+        expect(o.rotation.y).toBeCloseTo(0.3)
+        expect(o.rotation.x).toBeCloseTo(0)
+        loaded.filePath = 'https://example.com/d.nii'
+        const writer = {extensionsUsed: {} as Record<string, boolean>}
+        const nodeDef: any = {}
+        volumeGLTFExtension.export(writer as any).writeNode(o, nodeDef)
+        expect(nodeDef.extensions[VOLUME_GLTF_EXTENSION].orientation).toBe('data')
+        o.dispose()
+    })
+
+    test('a saved volume loads its active field again with its field index (the frame of a 4D file)', async() => {
+        const node = new Object3D()
+        node.userData.gltfExtensions = {[VOLUME_GLTF_EXTENSION]: {activeField: 'bold', fields: {bold: {filePath: 'https://example.com/f.nii.gz', fieldIndex: 3}}}}
+        const scene = new Scene()
+        scene.add(node)
+        await (volumeGLTFExtension.import({} as any) as any).afterRoot({scene, scenes: [scene]})
+        expect(node.userData.rootPath).toBe('https://example.com/f.nii.gz')
+        expect(node.userData.rootPathOptions).toEqual({fieldIndex: 3})
     })
 
     test('a saved volume gives the loaded field its saved name and keeps the other links to load', () => {
@@ -455,7 +507,7 @@ describe('multiple scattering', () => {
 
 describe('transfer function files', () => {
     // MRIcroGL Resources/lut/actc.clut
-    const actc = `[FLT]\nmin=0\nmax=0\n[INT]\nnumnodes=5\n[BYT]\nnodeintensity0=0\nnodeintensity1=64\nnodeintensity2=128\nnodeintensity3=156\nnodeintensity4=255\n[RGBA255]\nnodergba0=0|0|0|0\nnodergba1=0|0|136|32\nnodergba2=24|177|0|64\nnodergba3=248|254|0|78\nnodergba4=255|0|0|128\n`
+    const actc = '[FLT]\nmin=0\nmax=0\n[INT]\nnumnodes=5\n[BYT]\nnodeintensity0=0\nnodeintensity1=64\nnodeintensity2=128\nnodeintensity3=156\nnodeintensity4=255\n[RGBA255]\nnodergba0=0|0|0|0\nnodergba1=0|0|136|32\nnodergba2=24|177|0|64\nnodergba3=248|254|0|78\nnodergba4=255|0|0|128\n'
 
     test('an MRIcroGL .clut table is read as relative points, without a range when min equals max', async() => {
         const {parseClut} = await import('../../plugins/volume/src/library/transferFormats')

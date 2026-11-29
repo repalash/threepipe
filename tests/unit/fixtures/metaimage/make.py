@@ -1,0 +1,46 @@
+# Makes the MetaImage test files with ITK: pip install SimpleITK, then python3 make.py in this folder.
+# expect.json is what ITK reads from each file (the voxel to LPS transform, values): the reference for
+# tests/unit/volume-metaimage.test.ts.
+import json
+import numpy as np
+import SimpleITK as sitk
+
+rng = np.random.default_rng(2)
+out = {}
+
+
+def record(name, frame=0):
+    im = sitk.ReadImage(name)
+    a = sitk.GetArrayFromImage(im).astype(np.float64)  # z, y, x (, channel)
+    if im.GetNumberOfComponentsPerPixel() > 1:
+        a = a[..., frame]
+    if im.GetDimension() == 4:
+        a = a[frame]
+    d = np.array(im.GetDirection()).reshape(im.GetDimension(), -1)[:3, :3]
+    sp = np.array(im.GetSpacing())[:3]
+    out[name] = {'shape': list(im.GetSize())[:3], 'frame': frame, 'lps': (d * sp).tolist(), 'origin': list(im.GetOrigin())[:3],
+                 'min': float(a.min()), 'max': float(a.max()), 'v': float(a[1, 2, 3]), 'idx': 3 + 2 * im.GetSize()[0] + 1 * im.GetSize()[0] * im.GetSize()[1]}
+
+
+# 1) oblique axes, int16, compressed .mha
+im = sitk.GetImageFromArray(rng.integers(-1000, 2000, (4, 5, 6)).astype(np.int16))
+im.SetSpacing((0.5, 0.7, 1.5))
+im.SetOrigin((10, -20, 30))
+th = 0.4
+R = np.array([[np.cos(th), 0, np.sin(th)], [0, 1, 0], [-np.sin(th), 0, np.cos(th)]])
+im.SetDirection(tuple(R.flatten()))
+sitk.WriteImage(im, 'oblique_zip.mha', useCompression=True)
+record('oblique_zip.mha')
+
+# 2) float32 in a separate data file (.mhd + .raw), a mirrored grid
+im = sitk.GetImageFromArray(rng.random((4, 5, 6)).astype(np.float32))
+im.SetDirection((-1, 0, 0, 0, 1, 0, 0, 0, 1))
+sitk.WriteImage(im, 'mirror.mhd')
+record('mirror.mhd')
+
+# 3) two channels (a vector image), channel 1 is read
+im = sitk.GetImageFromArray(rng.integers(0, 255, (4, 5, 6, 2)).astype(np.uint8), isVector=True)
+sitk.WriteImage(im, 'channels.mha')
+record('channels.mha', 1)
+
+json.dump(out, open('expect.json', 'w'), indent=1)

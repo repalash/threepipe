@@ -5,6 +5,7 @@ import {
     EventDispatcher,
     FloatType,
     HalfFloatType,
+    Matrix3,
     LinearFilter,
     NearestFilter,
     RedFormat,
@@ -105,6 +106,19 @@ export class VolumeData extends Volume {
     units = 'mm'
 
     /**
+     * Where the grid is in patient space, when the file says (NRRD `space directions`, NIfTI `sform`/`qform`, MetaImage
+     * `TransformMatrix`): the i, j and k axes as unit vectors, the columns of the matrix, in RAS (x to the patient's
+     * right, y to the front, z up). Undefined for data with no patient space, like volumes made in code.
+     * {@link VolumeObject.orientation} uses it to stand a scan up.
+     */
+    direction?: Matrix3
+
+    /**
+     * The centre of the first voxel in patient space (RAS, in {@link units}), when the file says.
+     */
+    origin?: [number, number, number]
+
+    /**
      * The value range in data units: the default range of the materials that show this field, and the range
      * normalized values are stored over on the GPU.
      */
@@ -168,6 +182,12 @@ export class VolumeData extends Volume {
             RASDimensions: v.RASDimensions,
         })
         const units = options.units ?? parseNrrdUnits(v.header?.['space units'])
+        const space = nrrdSpaceToRas(v.header?.space)
+        if (space && Array.isArray(v.header?.vectors) && v.header.vectors.length >= 3) {
+            res.direction = rasDirection(v.header.vectors.slice(0, 3).map((d: number[]) => d.map((x, i) => x * space[i])))
+            const o = v.header.space_origin as string[] | undefined
+            if (o?.length === 3) res.origin = [0, 1, 2].map(i => parseFloat(o[i]) * space[i]) as [number, number, number]
+        }
         res.setData({
             data: v.data,
             size: [v.xLength, v.yLength, v.zLength],
@@ -549,4 +569,30 @@ function parseNrrdUnits(value: unknown): string | undefined {
     const quoted = value.match(/"([^"]*)"/)
     const unit = (quoted ? quoted[1] : value.trim().split(/\s+/)[0]) || ''
     return unit || undefined
+}
+
+/**
+ * The sign of each axis to go from an NRRD `space` to RAS; undefined for a space that is not a patient space.
+ */
+export function nrrdSpaceToRas(space?: string): [number, number, number] | undefined {
+    switch ((space ?? '').trim().toLowerCase()) {
+    case 'right-anterior-superior': case 'ras': case 'scanner-xyz': return [1, 1, 1]
+    case 'left-anterior-superior': case 'las': return [-1, 1, 1]
+    case 'left-posterior-superior': case 'lps': return [-1, -1, 1]
+    default: return undefined
+    }
+}
+
+/**
+ * A direction matrix from the RAS vectors of the i, j, k axes (any length; they are normalized). Undefined when an axis
+ * has no direction.
+ */
+export function rasDirection(axes: number[][]): Matrix3 | undefined {
+    const cols = axes.map(a => {
+        const l = Math.hypot(a[0], a[1], a[2])
+        return l > 0 && isFinite(l) ? [a[0] / l, a[1] / l, a[2] / l] : undefined
+    })
+    if (cols.some(c => !c)) return undefined
+    const [i, j, k] = cols as number[][]
+    return new Matrix3().set(i[0], j[0], k[0], i[1], j[1], k[1], i[2], j[2], k[2])
 }

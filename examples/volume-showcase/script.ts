@@ -123,10 +123,7 @@ async function init() {
     // plane, Hounsfield units), hosted on threepipe cloud
     scan = (await viewer.load<VolumeObject>('https://files.threepipe.org/p/volume-samples/cta-head-neck.nrrd', {autoCenter: true, autoScale: true}))!
     if (!scan) throw new Error('The volume did not load')
-    // LPS: voxel x to the patient's left, y to the back, z up. A quarter turn about X puts the head up and the face
-    // toward +z.
-    scan.rotation.x = -Math.PI / 2
-    scan.setDirty({change: 'rotation'})
+    // the scan stands up from its patient space (orientation 'anatomical'): the head up, the face toward +z
     const m = scan.material
     // crop off the head holder of the scanner, around the back and the sides of the head
     m.cropMin.set(0.16, 0, 0)

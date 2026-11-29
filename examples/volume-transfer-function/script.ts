@@ -38,8 +38,6 @@ async function init() {
     // CT angiography of the head and neck (VolView sample data, Hounsfield units), hosted on threepipe cloud
     const scan = (await viewer.load<VolumeObject>('https://files.threepipe.org/p/volume-samples/cta-head-neck.nrrd', {autoCenter: true, autoScale: true}))!
     if (!scan) throw new Error('The volume did not load')
-    scan.rotation.x = -Math.PI / 2 // LPS to Y up, the face toward +z
-    scan.setDirty({change: 'rotation'})
     const m = scan.material
     m.cropMin.set(0.16, 0, 0) // the head holder of the scanner
     m.cropMax.set(0.82, 0.88, 1)
