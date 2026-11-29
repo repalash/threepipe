@@ -508,3 +508,45 @@ describe('histogram', () => {
         expect(Array.from(d.histogram(2, [100, 200]))).toEqual([3, 0])
     })
 })
+
+describe('editor review fixes', () => {
+    test('an imported table keeps its points where they are (no stretching to 0..1)', () => {
+        const m = new VolumeMaterial()
+        const clut = '[INT]\nnumnodes=2\n[BYT]\nnodeintensity0=64\nnodeintensity1=255\n[RGBA255]\nnodergba0=255|0|0|10\nnodergba1=0|0|255|200\n'
+        m.importTransferFunction(clut, 'shifted')
+        expect(m.transferFunction.colorPoints[0][0]).toBeCloseTo(64 / 255)
+        expect(m.transferFunction.evaluate(0.1)[0]).toBe(1) // below the first node: its colour, as MRIcroGL
+        m.importTransferFunction(JSON.stringify({colorPoints: [[0.1, 1, 0, 0], [0.9, 0, 0, 1]], opacityPoints: [[0.2, 0], [0.8, 1]]}))
+        expect(m.transferFunction.colorPoints[0][0]).toBe(0.1)
+        expect(m.transferFunction.opacityPoints[1][0]).toBe(0.8)
+        expect(m.preset).toBe('')
+        m.dispose()
+    })
+
+    test('a NiiVue colour map without alpha gets NiiVue defaults: 0 then 64', async() => {
+        const {parseNiiVueColormap} = await import('../../plugins/volume/src/library/transferFormats')
+        const r = parseNiiVueColormap({R: [0, 128, 255], G: [0, 0, 0], B: [0, 0, 0]})
+        expect(r.preset.opacities.map(o => Math.round(o[1] * 255))).toEqual([0, 64, 64])
+        expect(r.preset.colors.map(c => c[0])).toEqual([0, 0.5, 1])
+    })
+
+    test('the histogram of any window comes from one count of the voxels', () => {
+        const data = new Uint8Array(1000).map((_, i) => i % 256)
+        const d = new VolumeData({data, size: [10, 10, 10], valueRange: [0, 255]})
+        const all = d.histogram(4)
+        expect(all.reduce((a, b) => a + b, 0)).toBe(1000)
+        const half = d.histogram(2, [0, 127.5])
+        expect(half[0] + half[1]).toBeCloseTo(Array.from(data).filter(v => v < 128).length, -1)
+        expect(d.histogram(2, [0, 127.5])).toBe(half)
+    })
+
+    test('lastField is the field of a volume that uses the material, before the first render', () => {
+        const data = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const v = new VolumeObject(data)
+        expect(v.material.lastField).toBeUndefined()
+        // as Object3DManager does when the volume is in the scene of a viewer
+        v.material.appliedMeshes.add(v as any)
+        expect(v.material.lastField).toBe(data)
+        v.material.dispose()
+    })
+})

@@ -24,6 +24,9 @@ interface Snapshot {
     colors: number[][]
     opacities: number[][]
     range: [number, number]
+    rangeFollowsData: boolean
+    preset: string
+    name: string
 }
 
 type DragKind = 'opacity' | 'color' | 'range-move' | 'range-low' | 'range-high'
@@ -66,6 +69,9 @@ export class TransferFunctionEditor {
     private _drag?: {kind: DragKind, index: number, startX: number, startY: number, moved: boolean, before: Snapshot, rangeStart: [number, number]}
     private _longPress?: ReturnType<typeof setTimeout>
     private _colorInput: HTMLInputElement
+    // the colour stop being picked; the picker opens after the double-click time, so a double-click removes instead
+    private _pick?: {index: number, before: Snapshot, changed: boolean}
+    private _pickTimer?: ReturnType<typeof setTimeout>
 
     constructor(readonly material: VolumeMaterial, readonly options: TransferFunctionEditorOptions = {}) {
         this._height = options.height ?? 164
@@ -106,6 +112,8 @@ export class TransferFunctionEditor {
         this._colorInput = document.createElement('input')
         this._colorInput.type = 'color'
         this._colorInput.style.cssText = 'position:absolute;opacity:0;pointer-events:none;width:0;height:0'
+        this._colorInput.addEventListener('input', this._pickInput)
+        this._colorInput.addEventListener('change', this._pickChange)
         el.appendChild(this._colorInput)
 
         canvas.addEventListener('pointerdown', this._down)
@@ -126,6 +134,8 @@ export class TransferFunctionEditor {
     }
 
     dispose() {
+        clearTimeout(this._pickTimer)
+        clearTimeout(this._longPress)
         this.material.transferFunction.removeEventListener('update', this._queueDraw)
         ;(this.material as any).removeEventListener('materialUpdate', this._queueDraw)
         this._resize?.disconnect()
@@ -341,17 +351,23 @@ export class TransferFunctionEditor {
     }
 
     private _snapshot(): Snapshot {
-        const tf = this.material.transferFunction
-        const [r0, r1] = this.material.effectiveRange(this.material.lastField)
-        return {colors: tf.colorPoints.map(p => [...p]), opacities: tf.opacityPoints.map(p => [...p]), range: [r0, r1]}
+        const m = this.material
+        const tf = m.transferFunction
+        const [r0, r1] = m.effectiveRange(m.lastField)
+        return {colors: tf.colorPoints.map(p => [...p]), opacities: tf.opacityPoints.map(p => [...p]), range: [r0, r1],
+            rangeFollowsData: m.rangeFollowsData, preset: m.preset, name: tf.name}
     }
 
     private _apply(s: Snapshot) {
         const m = this.material
-        m.transferFunction.colorPoints = s.colors.map(p => [...p])
-        m.transferFunction.opacityPoints = s.opacities.map(p => [...p])
-        m.transferFunction.setDirty()
-        this._setRange(s.range[0], s.range[1], true)
+        const tf = m.transferFunction
+        tf.colorPoints = s.colors.map(p => [...p])
+        tf.opacityPoints = s.opacities.map(p => [...p])
+        tf.name = s.name
+        tf.setDirty()
+        m.setPresetName(s.preset)
+        if (s.rangeFollowsData) m.resetRange()
+        else this._setRange(s.range[0], s.range[1], true)
     }
 
     private _setRange(lo: number, hi: number, last: boolean) {
@@ -399,9 +415,9 @@ export class TransferFunctionEditor {
             let i = this._nearestOpacity(x, y, r)
             if (i < 0) {
                 // add a point here and drag it
-                tf.opacityPoints.push([this._xToT(x), this._yToOpacity(y)])
-                tf.opacityPoints = sorted(tf.opacityPoints)
-                i = tf.opacityPoints.findIndex(p => p[0] === this._xToT(x))
+                const point = [this._xToT(x), this._yToOpacity(y)]
+                tf.opacityPoints = sorted([...tf.opacityPoints, point])
+                i = tf.opacityPoints.indexOf(point)
                 tf.setDirty()
                 start.moved = true
             }
@@ -457,13 +473,17 @@ export class TransferFunctionEditor {
         this._drag = undefined
         if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId)
         if (d.kind === 'color' && !d.moved) {
-            this._pickColor(d.index, d.before)
+            // a second click within the double-click time cancels this (and removes the stop)
+            clearTimeout(this._pickTimer)
+            const index = d.index, before = d.before
+            this._pickTimer = setTimeout(() => this._pickColor(index, before), 300)
             return
         }
         this._record(d.before)
     }
 
     private _dblclick = (e: MouseEvent) => {
+        clearTimeout(this._pickTimer)
         const [x, y] = this._local(e)
         const r = this._hitRadius(e)
         if (y >= this._windowTop - 4) return
@@ -488,14 +508,15 @@ export class TransferFunctionEditor {
     }
 
     private _contextmenu = (e: MouseEvent) => {
-        const [x, y] = this._local(e)
-        if (y < this._stripTop - 2) {
-            const i = this._nearestOpacity(x, y, this._hitRadius(e))
-            if (i >= 0) {
-                e.preventDefault()
-                this._removeOpacity(i, false)
-            }
+        e.preventDefault() // no browser menu over the editor
+        // a long press on touch also fires contextmenu: remove the point once, with the undo state of the drag
+        if (this._drag?.kind === 'opacity') {
+            clearTimeout(this._longPress)
+            this._removeOpacity(this._drag.index, true)
+            return
         }
+        const [x, y] = this._local(e)
+        if (y < this._stripTop - 2) this._removeOpacity(this._nearestOpacity(x, y, this._hitRadius(e)), false)
     }
 
     private _removeOpacity(i: number, fromDrag: boolean) {
@@ -508,28 +529,33 @@ export class TransferFunctionEditor {
         this._record(before)
     }
 
-    private _pickColor(i: number, before: Snapshot) {
-        const input = this._colorInput
-        const [, cr, cg, cb] = this.material.transferFunction.colorPoints[i]
-        input.value = hex(cr, cg, cb)
-        const onInput = () => {
-            const c = input.value
-            const p = this.material.transferFunction.colorPoints[i]
-            if (!p) return
-            p[1] = parseInt(c.slice(1, 3), 16) / 255
-            p[2] = parseInt(c.slice(3, 5), 16) / 255
-            p[3] = parseInt(c.slice(5, 7), 16) / 255
-            this.material.transferFunction.setDirty()
-        }
-        const onChange = () => {
-            input.removeEventListener('input', onInput)
-            input.removeEventListener('change', onChange)
-            onInput()
-            this._record(before)
-        }
-        input.addEventListener('input', onInput)
-        input.addEventListener('change', onChange)
-        input.click()
+    private _pickColor(index: number, before: Snapshot) {
+        // a pick left open (the picker closed without a change event) keeps what it changed, as one step
+        if (this._pick?.changed) this._record(this._pick.before)
+        const p = this.material.transferFunction.colorPoints[index]
+        if (!p) return
+        this._pick = {index, before, changed: false}
+        this._colorInput.value = hex(p[1], p[2], p[3])
+        this._colorInput.click()
+    }
+
+    private _pickInput = () => {
+        const pick = this._pick
+        const p = pick && this.material.transferFunction.colorPoints[pick.index]
+        if (!pick || !p) return
+        const c = this._colorInput.value
+        p[1] = parseInt(c.slice(1, 3), 16) / 255
+        p[2] = parseInt(c.slice(3, 5), 16) / 255
+        p[3] = parseInt(c.slice(5, 7), 16) / 255
+        pick.changed = true
+        this.material.transferFunction.setDirty()
+    }
+
+    private _pickChange = () => {
+        this._pickInput()
+        const pick = this._pick
+        this._pick = undefined
+        if (pick) this._record(pick.before)
     }
 
     // endregion

@@ -88,8 +88,11 @@ export function parseNiiVueColormap(json: NiiVueColormap | string, name = 'niivu
     const c = typeof json === 'string' ? JSON.parse(json) as NiiVueColormap : json
     const n = c.R?.length ?? 0
     if (n < 2 || c.G?.length !== n || c.B?.length !== n) throw new Error('parseNiiVueColormap: R, G and B need the same length, at least 2')
-    const I = c.I && c.I.length === n ? c.I : Array.from({length: n}, (_, i) => Math.round(i * 255 / (n - 1)))
-    const A = c.A && c.A.length === n ? c.A : Array.from({length: n}, (_, i) => Math.round(i * 255 / (n - 1)))
+    // defaults as NiiVue colortables.ts (makeLut): intensities spread over 0..255, alpha 64 with 0 at the first entry,
+    // and the last intensity padded to 255
+    const I = c.I && c.I.length === n ? [...c.I] : Array.from({length: n}, (_, i) => i / (n - 1) * 255)
+    I[n - 1] = Math.max(I[n - 1], 255)
+    const A = c.A && c.A.length === n ? c.A : Array.from({length: n}, (_, i) => i === 0 ? 0 : 64)
     const colors = I.map((x, i) => [x / 255, c.R[i] / 255, c.G[i] / 255, c.B[i] / 255])
     const opacities = I.map((x, i) => [x / 255, A[i] / 255])
     const min = c.min ?? 0, max = c.max ?? 0

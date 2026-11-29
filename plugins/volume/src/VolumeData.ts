@@ -470,35 +470,53 @@ export class VolumeData extends Volume {
         return this._interpolate
     }
 
-    private _histograms = new Map<string, Float32Array>()
+    private _baseHistogram?: Float32Array
+    private _lastHistogram?: {key: string, counts: Float32Array}
 
     /**
      * Counts of the values in `bins` equal bins over `range` (default {@link valueRange}); values outside are left out.
-     * Computed once per bins and range, on the CPU, until {@link setDirty}. For the transfer function editor.
+     * The voxels are counted once, into 4096 bins over {@link valueRange} (at most about 4M of them, evenly spread),
+     * and each call rebins that, so it is cheap to call while a range is dragged. For the transfer function editor.
      */
     histogram(bins = 256, range: [number, number] = this.valueRange): Float32Array {
         const key = bins + ':' + range[0] + ':' + range[1]
-        let h = this._histograms.get(key)
-        if (h) return h
-        h = new Float32Array(bins)
+        if (this._lastHistogram?.key === key) return this._lastHistogram.counts
+        const base = this._fineHistogram()
+        const [v0, v1] = this.valueRange
+        const n = base.length, vs = (v1 - v0) / n
+        const out = new Float32Array(bins)
+        const scale = bins / ((range[1] - range[0]) || 1)
+        for (let k = 0; k < n; k++) {
+            if (!base[k]) continue
+            const b = Math.floor((v0 + (k + 0.5) * vs - range[0]) * scale)
+            if (b >= 0 && b < bins) out[b] += base[k]
+        }
+        this._lastHistogram = {key, counts: out}
+        return out
+    }
+
+    private _fineHistogram() {
+        if (this._baseHistogram) return this._baseHistogram
+        const n = 4096
+        const h = new Float32Array(n)
         const data = this.data as ArrayLike<number>
-        const lo = range[0], scale = bins / ((range[1] - range[0]) || 1)
-        // a sample of at most about 4M values is enough for the shape
+        const [lo, hi] = this.valueRange
+        const scale = n / ((hi - lo) || 1)
         const step = Math.max(1, Math.floor(data.length / 4e6))
         for (let i = 0; i < data.length; i += step) {
             const b = Math.floor((data[i] - lo) * scale)
-            if (b >= 0 && b < bins) h[b]++
-            else if (b === bins && data[i] === range[1]) h[bins - 1]++
+            if (b >= 0 && b < n) h[b]++
+            else if (b === n) h[n - 1]++ // the top of the range
         }
-        this._histograms.set(key, h)
-        return h
+        return this._baseHistogram = h
     }
 
     /**
      * Call after changing {@link data} or {@link valueRange} in place: the texture is rebuilt on its next use.
      */
     setDirty() {
-        this._histograms.clear()
+        this._baseHistogram = undefined
+        this._lastHistogram = undefined
         this._texture?.dispose()
         this._texture = undefined
         this._textureSize = undefined
