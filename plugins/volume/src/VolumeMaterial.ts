@@ -1,3 +1,5 @@
+import {TransferFunctionEditor, TransferFunctionEditorUndo} from './ui/TransferFunctionEditor'
+import {parseClut, parseNiiVueColormap, ParsedTransferFunction} from './library/transferFormats'
 import {
     BackSide,
     BufferGeometry,
@@ -143,6 +145,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._fieldDisposeListeners.clear()
         this._gbufferMaterial?.dispose()
         this._gbufferMaterial = undefined
+        this._editor?.dispose()
+        this._editor = undefined
+        this._uiEditor?.dispose()
+        this._uiEditor = undefined
         this.transferFunction.removeEventListener('update', this._tfUpdate)
         this.transferFunction.dispose()
         return iMaterialCommons.dispose(super.dispose).call(this)
@@ -554,6 +560,34 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     private _tfUpdate = () => this.setDirty({change: 'transferFunction'})
 
     /**
+     * Load a transfer function from a file's text: an MRIcroGL `.clut` colour table, a NiiVue colour map (JSON with
+     * `R`, `G`, `B`), or a saved {@link TransferFunction} (JSON with `colorPoints`). The range the file gives (if any)
+     * becomes {@link range}.
+     */
+    importTransferFunction(text: string, name = 'imported') {
+        const trimmed = text.trim()
+        let parsed: ParsedTransferFunction
+        if (trimmed.startsWith('{')) {
+            const json = JSON.parse(trimmed)
+            if (Array.isArray(json.colorPoints)) {
+                parsed = {preset: {name: json.name || name, absolute: false, colors: json.colorPoints, opacities: json.opacityPoints ?? [[0, 0], [1, 1]]}}
+            } else parsed = parseNiiVueColormap(json, name)
+        } else parsed = parseClut(trimmed, name)
+        // the points as they are (setPreset would stretch them to span 0..1)
+        const tf = this.transferFunction
+        tf.colorPoints = parsed.preset.colors.map(p => [...p])
+        tf.opacityPoints = parsed.preset.opacities.map(p => [...p])
+        tf.name = parsed.preset.name
+        tf.setDirty()
+        this.setPresetName('')
+        if (parsed.range) {
+            this.range.set(parsed.range[0], parsed.range[1])
+            this._rangeSet = true
+        }
+        this.setDirty({change: 'transferFunction'})
+    }
+
+    /**
      * Apply a preset from {@link volumePresets}. A preset with an absolute range also sets {@link range}, unless
      * `setRange` is false.
      */
@@ -568,12 +602,26 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this.range.set(range[0], range[1])
             this._rangeSet = true
         }
-        if (this.preset !== name) {
-            this._skipPresetChange = true
-            this.preset = name
-            this._skipPresetChange = false
-        }
+        this.setPresetName(name)
         this.setDirty({change: 'preset'})
+    }
+
+    /**
+     * Name {@link preset} without applying it (the points stay as they are): for undo and copies.
+     */
+    setPresetName(name: string) {
+        if (this.preset === name) return
+        this._skipPresetChange = true
+        this.preset = name
+        this._skipPresetChange = false
+    }
+
+    /**
+     * Whether {@link range} follows the value range of the field (it was never set, or {@link resetRange} was called).
+     */
+    get rangeFollowsData(): boolean {
+        this.effectiveRange(this._lastField ?? this._field) // notices a range changed in place
+        return !this._rangeSet
     }
 
     private _skipPresetChange = false
@@ -889,7 +937,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * the field until it is set again.
      */
     resetRange() {
-        const field = this._lastField ?? this._field
+        const field = this.lastField
         if (field) this._setAutoRange(field.valueRange)
         else this._autoRange = [this.range.x, this.range.y]
         this._rangeSet = false
@@ -1055,9 +1103,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.range.copy(source.range)
         this.transferFunction.copy(source.transferFunction)
         // keep the copied transfer function and range: set the name without applying the preset
-        this._skipPresetChange = true
-        this.preset = source.preset
-        this._skipPresetChange = false
+        this.setPresetName(source.preset)
         this.density = source.density
         this.samplingRate = source.samplingRate
         this.interactiveSamplingRate = source.interactiveSamplingRate
@@ -1103,8 +1149,54 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 label: 'Fit range to data',
                 value: () => this.resetRange(),
             },
+            {
+                // a DOM editor, shown by renderers that support domChildren (Tweakpane); made on first show
+                type: 'folder',
+                label: 'Transfer Function',
+                expanded: true,
+                hidden: () => typeof document === 'undefined',
+                // its own editor: an element can be in one place only, and transferFunctionEditor may be shown elsewhere
+                domChildren: () => {
+                    if (typeof document === 'undefined') return []
+                    if (!this._uiEditor) this._uiEditor = new TransferFunctionEditor(this)
+                    return [this._uiEditor.element]
+                },
+                children: [],
+            },
         ],
         onChange: () => this.setDirty({change: 'ui'}),
+    }
+
+    private _editor?: TransferFunctionEditor
+    private _uiEditor?: TransferFunctionEditor
+
+    /**
+     * An editor for the transfer function and the range (DOM, made on first use): put its `element` in a page (one
+     * place at a time). The "Transfer Function" folder of {@link uiConfig} (in Tweakpane) has an editor of its own.
+     */
+    get transferFunctionEditor(): TransferFunctionEditor {
+        if (!this._editor) this._editor = new TransferFunctionEditor(this)
+        return this._editor
+    }
+
+    /**
+     * Where the transfer function editor records its undo steps (the `undoManager` of `UndoManagerPlugin`); set by
+     * {@link VolumePlugin} for the volumes in its viewer.
+     */
+    undoManager?: TransferFunctionEditorUndo
+
+    /**
+     * The field this material drew last (a material shared by volumes draws the field of each in turn), else its own
+     * {@link field}.
+     */
+    get lastField(): VolumeData | undefined {
+        if (this._lastField ?? this._field) return this._lastField ?? this._field
+        // not drawn yet: the field of the first volume that uses this material
+        for (const o of this.appliedMeshes) {
+            const f = this.resolveField(o)
+            if (f) return f
+        }
+        return undefined
     }
 
 }

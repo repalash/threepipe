@@ -452,3 +452,101 @@ describe('multiple scattering', () => {
         m.dispose()
     })
 })
+
+describe('transfer function files', () => {
+    // MRIcroGL Resources/lut/actc.clut
+    const actc = `[FLT]\nmin=0\nmax=0\n[INT]\nnumnodes=5\n[BYT]\nnodeintensity0=0\nnodeintensity1=64\nnodeintensity2=128\nnodeintensity3=156\nnodeintensity4=255\n[RGBA255]\nnodergba0=0|0|0|0\nnodergba1=0|0|136|32\nnodergba2=24|177|0|64\nnodergba3=248|254|0|78\nnodergba4=255|0|0|128\n`
+
+    test('an MRIcroGL .clut table is read as relative points, without a range when min equals max', async() => {
+        const {parseClut} = await import('../../plugins/volume/src/library/transferFormats')
+        const r = parseClut(actc, 'actc')
+        expect(r.range).toBeUndefined()
+        expect(r.preset.colors.length).toBe(5)
+        expect(r.preset.colors[1]).toEqual([64 / 255, 0, 0, 136 / 255])
+        expect(r.preset.opacities[4]).toEqual([1, 128 / 255])
+        const withRange = parseClut(actc.replace('min=0\nmax=0', 'min=-100\nmax=900'))
+        expect(withRange.range).toEqual([-100, 900])
+        expect(() => parseClut('[INT]\nnumnodes=1')).toThrow()
+    })
+
+    test('a transfer function written as .clut reads back the same at its points', async() => {
+        const {parseClut} = await import('../../plugins/volume/src/library/transferFormats')
+        const tf = new TransferFunction([[0, 0, 0, 0], [0.5, 1, 0.5, 0], [1, 1, 1, 1]], [[0, 0], [0.25, 0.2], [1, 0.8]])
+        const back = parseClut(tf.toClut([10, 20]))
+        expect(back.range).toEqual([10, 20])
+        const tf2 = new TransferFunction(back.preset.colors, back.preset.opacities)
+        for (const x of [0, 0.25, 0.5, 1]) {
+            const a = tf.evaluate(x), b = tf2.evaluate(Math.round(x * 255) / 255)
+            for (let i = 0; i < 4; i++) expect(Math.abs(a[i] - b[i])).toBeLessThan(1 / 255 + 1e-6)
+        }
+    })
+
+    test('the material imports .clut, NiiVue and its own JSON', () => {
+        const m = new VolumeMaterial()
+        m.importTransferFunction(actc.replace('min=0\nmax=0', 'min=0\nmax=200'), 'actc')
+        expect(m.transferFunction.name).toBe('actc')
+        expect(m.range.toArray()).toEqual([0, 200])
+        m.importTransferFunction(JSON.stringify({R: [0, 255], G: [0, 128], B: [0, 0], A: [0, 64], I: [0, 255], min: 5, max: 50}), 'nv')
+        expect(m.transferFunction.evaluate(1)).toEqual([1, 128 / 255, 0, 64 / 255])
+        expect(m.range.toArray()).toEqual([5, 50])
+        m.importTransferFunction(JSON.stringify({name: 'mine', colorPoints: [[0, 1, 0, 0], [1, 0, 0, 1]], opacityPoints: [[0, 0], [1, 0.5]]}))
+        expect(m.transferFunction.evaluate(0)).toEqual([1, 0, 0, 0])
+        m.dispose()
+    })
+})
+
+describe('histogram', () => {
+    test('counts values in bins over the value range, and is rebuilt after setDirty', () => {
+        const data = new Uint8Array([0, 0, 10, 255, 128, 128, 128, 255])
+        const d = new VolumeData({data, size: [2, 2, 2], valueRange: [0, 255]})
+        const h = d.histogram(4)
+        expect(Array.from(h)).toEqual([3, 0, 3, 2])
+        expect(d.histogram(4)).toBe(h) // cached
+        data[0] = 255
+        d.setDirty()
+        expect(Array.from(d.histogram(4))).toEqual([2, 0, 3, 3])
+        expect(Array.from(d.histogram(2, [100, 200]))).toEqual([3, 0])
+    })
+})
+
+describe('editor review fixes', () => {
+    test('an imported table keeps its points where they are (no stretching to 0..1)', () => {
+        const m = new VolumeMaterial()
+        const clut = '[INT]\nnumnodes=2\n[BYT]\nnodeintensity0=64\nnodeintensity1=255\n[RGBA255]\nnodergba0=255|0|0|10\nnodergba1=0|0|255|200\n'
+        m.importTransferFunction(clut, 'shifted')
+        expect(m.transferFunction.colorPoints[0][0]).toBeCloseTo(64 / 255)
+        expect(m.transferFunction.evaluate(0.1)[0]).toBe(1) // below the first node: its colour, as MRIcroGL
+        m.importTransferFunction(JSON.stringify({colorPoints: [[0.1, 1, 0, 0], [0.9, 0, 0, 1]], opacityPoints: [[0.2, 0], [0.8, 1]]}))
+        expect(m.transferFunction.colorPoints[0][0]).toBe(0.1)
+        expect(m.transferFunction.opacityPoints[1][0]).toBe(0.8)
+        expect(m.preset).toBe('')
+        m.dispose()
+    })
+
+    test('a NiiVue colour map without alpha gets NiiVue defaults: 0 then 64', async() => {
+        const {parseNiiVueColormap} = await import('../../plugins/volume/src/library/transferFormats')
+        const r = parseNiiVueColormap({R: [0, 128, 255], G: [0, 0, 0], B: [0, 0, 0]})
+        expect(r.preset.opacities.map(o => Math.round(o[1] * 255))).toEqual([0, 64, 64])
+        expect(r.preset.colors.map(c => c[0])).toEqual([0, 0.5, 1])
+    })
+
+    test('the histogram of any window comes from one count of the voxels', () => {
+        const data = new Uint8Array(1000).map((_, i) => i % 256)
+        const d = new VolumeData({data, size: [10, 10, 10], valueRange: [0, 255]})
+        const all = d.histogram(4)
+        expect(all.reduce((a, b) => a + b, 0)).toBe(1000)
+        const half = d.histogram(2, [0, 127.5])
+        expect(half[0] + half[1]).toBeCloseTo(Array.from(data).filter(v => v < 128).length, -1)
+        expect(d.histogram(2, [0, 127.5])).toBe(half)
+    })
+
+    test('lastField is the field of a volume that uses the material, before the first render', () => {
+        const data = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const v = new VolumeObject(data)
+        expect(v.material.lastField).toBeUndefined()
+        // as Object3DManager does when the volume is in the scene of a viewer
+        v.material.appliedMeshes.add(v as any)
+        expect(v.material.lastField).toBe(data)
+        v.material.dispose()
+    })
+})
