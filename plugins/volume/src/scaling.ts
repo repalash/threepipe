@@ -34,24 +34,30 @@ export function unscaleValue(c: number, scale: VolumeValueScale, logExponent = 1
 }
 
 /**
- * GLSL of the scales: `volScale(t)` and its derivative `volScaleSlope(t)`, with the uniforms `uValueScale` (the index
- * in {@link valueScales}) and `uLogExponent`.
+ * GLSL of the scales: `volScale(t)` and its derivative `volScaleSlope(t)`, with the uniform `uLogExponent` and the
+ * scale (the index in {@link valueScales}) as the define `VOL_VALUE_SCALE` or else the uniform `uValueScale`.
  */
 export const valueScaleGLSL = /* glsl */`
+// the scale is a define in the material (VOL_VALUE_SCALE, no cost for linear) and a uniform in the kernels
+#ifdef VOL_VALUE_SCALE
+#define VOL_SCALE_INDEX VOL_VALUE_SCALE
+#else
 uniform int uValueScale;
+#define VOL_SCALE_INDEX uValueScale
+#endif
 uniform float uLogExponent;
 float volScale(float t) {
-    if (uValueScale == 0) return t;
+    if (VOL_SCALE_INDEX == 0) return t;
     float x = clamp(t, 0.0, 1.0);
-    if (uValueScale == 1) return log(uLogExponent * x + 1.0) / log(uLogExponent);
-    if (uValueScale == 2) return sqrt(x);
+    if (VOL_SCALE_INDEX == 1) return log(uLogExponent * x + 1.0) / log(uLogExponent);
+    if (VOL_SCALE_INDEX == 2) return sqrt(x);
     return asinh(10.0 * x) / 3.0;
 }
 float volScaleSlope(float t) {
-    if (uValueScale == 0) return 1.0;
+    if (VOL_SCALE_INDEX == 0) return 1.0;
     if (t < 0.0 || t > 1.0) return 0.0;
-    if (uValueScale == 1) return uLogExponent / ((uLogExponent * t + 1.0) * log(uLogExponent));
-    if (uValueScale == 2) return 0.5 / sqrt(max(t, 1e-6));
+    if (VOL_SCALE_INDEX == 1) return uLogExponent / ((uLogExponent * t + 1.0) * log(uLogExponent));
+    if (VOL_SCALE_INDEX == 2) return 0.5 / sqrt(max(t, 1e-6));
     return 10.0 / (3.0 * sqrt(100.0 * t * t + 1.0));
 }
 `

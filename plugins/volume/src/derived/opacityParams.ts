@@ -1,4 +1,5 @@
 import {setValueScaleUniforms, valueScaleGLSL, valueScaleUniforms, VolumeValueScale} from '../scaling'
+import {Matrix4} from 'threepipe'
 import type {DataTexture, Data3DTexture} from 'threepipe'
 
 /**
@@ -46,12 +47,28 @@ export interface VolumeOpacityParams {
      */
     valueScale?: VolumeValueScale
     logExponent?: number
+    /**
+     * Labels ({@link VolumeMaterial.labelField}): `overlay` adds the opacity of the labels to that of the transfer
+     * function, `only` uses the labels alone. Default `none`.
+     */
+    labelMode?: 'none' | 'overlay' | 'only'
+    /**
+     * The colour volume of the labels ({@link LabelColorVolume}), its build count and the label opacity.
+     */
+    labelTexture?: Data3DTexture
+    labelVersion?: number
+    labelOpacity?: number
+    /**
+     * Texture coordinate to that of the label map ({@link VolumeMaterial.labelTransform}). Default identity.
+     */
+    labelTransform?: Matrix4
 }
 
 export function opacityParamsKey(p: VolumeOpacityParams) {
     return [p.source.uuid, p.source.version, p.transferTexture.uuid, p.transferTexture.version, p.valueMap[0], p.valueMap[1], p.mode,
         p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
-        p.valueScale ?? 'linear', p.valueScale === 'log' ? p.logExponent ?? 1000 : ''].join(',')
+        p.valueScale ?? 'linear', p.valueScale === 'log' ? p.logExponent ?? 1000 : '',
+        p.labelMode ?? 'none', p.labelMode && p.labelMode !== 'none' ? [p.labelTexture?.uuid, p.labelVersion, p.labelOpacity ?? 1, p.labelTransform?.elements.map(x => x.toFixed(6)).join(' ')].join('/') : ''].join(',')
 }
 
 /**
@@ -68,9 +85,20 @@ uniform float uDensity;
 uniform vec3 uCropMin;
 uniform vec3 uCropMax;
 ${valueScaleGLSL}
+uniform int uLabelMode;     // 0 none, 1 labels over the transfer function, 2 labels only
+uniform sampler3D uLabelColor;
+uniform float uLabelOpacity;
+uniform mat4 uLabelTransform;
+float volTransferOpacity(vec3 uvw);
 float volOpacity(vec3 uvw) {
     // cropped away: empty
     if (any(lessThan(uvw, uCropMin)) || any(greaterThan(uvw, uCropMax))) return 0.0;
+    if (uLabelMode == 0) return volTransferOpacity(uvw);
+    vec3 lu = (uLabelTransform * vec4(uvw, 1.0)).xyz;
+    float l = any(lessThan(lu, vec3(0.0))) || any(greaterThan(lu, vec3(1.0))) ? 0.0 : texture(uLabelColor, lu).a * uLabelOpacity;
+    return uLabelMode == 2 ? l : max(l, volTransferOpacity(uvw));
+}
+float volTransferOpacity(vec3 uvw) {
     float v = volScale(texture(uSource, uvw).r * uValueMap.x + uValueMap.y);
     if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, v);
     // at the texel positions the material uses (TransferFunction.bake)
@@ -93,6 +121,10 @@ export function opacityUniforms() {
         uCropMin: {value: [0, 0, 0]},
         uCropMax: {value: [1, 1, 1]},
         ...valueScaleUniforms(),
+        uLabelMode: {value: 0},
+        uLabelColor: {value: null},
+        uLabelOpacity: {value: 1},
+        uLabelTransform: {value: new Matrix4()},
     }
 }
 
@@ -106,4 +138,10 @@ export function setOpacityUniforms(uniforms: Record<string, {value: any}>, p: Vo
     uniforms.uCropMin.value = p.cropMin ?? [0, 0, 0]
     uniforms.uCropMax.value = p.cropMax ?? [1, 1, 1]
     setValueScaleUniforms(uniforms, p.valueScale ?? 'linear', p.logExponent ?? 1000)
+    const mode = p.labelTexture ? p.labelMode : 'none'
+    uniforms.uLabelMode.value = mode === 'only' ? 2 : mode === 'overlay' ? 1 : 0
+    uniforms.uLabelColor.value = p.labelTexture ?? null
+    uniforms.uLabelOpacity.value = p.labelOpacity ?? 1
+    if (p.labelTransform) uniforms.uLabelTransform.value.copy(p.labelTransform)
+    else uniforms.uLabelTransform.value.identity()
 }

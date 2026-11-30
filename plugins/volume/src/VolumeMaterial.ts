@@ -12,6 +12,7 @@ import {
     IUniform,
     Material,
     Matrix3,
+    Matrix4,
     NormalBlending,
     Object3D,
     onChange,
@@ -52,10 +53,13 @@ import {LightVolume} from './derived/LightVolume'
 import {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
 import type {VolumeOpacityParams} from './derived/opacityParams'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
+import {LabelTable} from './LabelTable'
+import {LabelTableFormat, parseLabelTable} from './library/labelFormats'
+import {LabelColorVolume} from './derived/LabelColorVolume'
 import {findShadowLight, lightDirectionInTexture} from './lighting'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
-import {scaleValue, setValueScaleUniforms, valueScaleGLSL, valueScales, valueScaleUniforms, VolumeValueScale} from './scaling'
+import {scaleValue, valueScaleGLSL, valueScales, VolumeValueScale} from './scaling'
 
 /**
  * How samples along a ray become a pixel.
@@ -142,6 +146,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         for (const v of this._aoVolumes.values()) v.dispose()
         this._lightVolumes.clear()
         this._aoVolumes.clear()
+        if (this._labelVolumes) {
+            for (const v of this._labelVolumes.values()) v.dispose()
+            this._labelVolumes.clear()
+        }
+        this.labels.removeEventListener('update', this._labelsUpdate)
+        this.labels.dispose()
         for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
         this._fieldDisposeListeners.clear()
         this._gbufferMaterial?.dispose()
@@ -229,6 +239,75 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     /**
+     * Name of a label map field of the volume (a key of {@link VolumeObject.fields}) to show with the look of each
+     * label from {@link labels}: smooth, lit surfaces per label. When it is the field the material shows
+     * ({@link resolveField}), only the labels show; else the labels show over the scan, in the label colours where they
+     * are. Composite mode only. Empty: no labels. The field is used as a label map ({@link VolumeData.labelMap}).
+     */
+    @uiInput('Label Field')
+    @onChange(VolumeMaterial.prototype._labelsChanged)
+    @serialize() labelField = ''
+
+    /**
+     * The look of each label of {@link labelField}: colour, opacity, visibility, name.
+     */
+    readonly labels = new LabelTable()
+
+    /**
+     * Opacity of the labels, a multiplier of the opacity of each label.
+     */
+    @uiSlider('Label Opacity', [0, 1], 0.01)
+    @onChange(VolumeMaterial.prototype._labelsChanged)
+    @serialize() labelOpacity = 1
+
+    /**
+     * Round label surfaces: the label colours are blurred by one voxel, so surfaces do not show the voxel steps. Off
+     * keeps every voxel exact (thin structures, small labels).
+     */
+    @uiToggle('Smooth Labels')
+    @onChange(VolumeMaterial.prototype._labelsChanged)
+    @serialize() labelSmoothing = true
+
+    /**
+     * The label map this material shows with {@link labels} on an object, from {@link labelField}.
+     */
+    resolveLabelField(object?: Object3D | null): VolumeData | undefined {
+        const o = object as any
+        if (!this.labelField) return undefined
+        const f = o?.isVolumeObject ? o.fields[this.labelField] as VolumeData | undefined : this._field?.name === this.labelField ? this._field : undefined
+        if (f && !f.labelMap) f.labelMap = true
+        return f
+    }
+
+    /**
+     * Read a label table file into {@link labels}: a NiiVue label colour map (JSON), an ITK-SNAP label description, a
+     * 3D Slicer or a FreeSurfer colour table ({@link parseLabelTable}).
+     */
+    importLabelTable(text: string, name = '', format?: LabelTableFormat) {
+        const parsed = parseLabelTable(text, format)
+        this.labels.setAll(parsed.labels, name)
+        return parsed
+    }
+
+    /**
+     * Texture coordinate of the field shown to that of the label map: from their patient spaces
+     * ({@link VolumeData.patientMatrix}), so a label map on another grid (cropped, another resolution) lines up;
+     * identity (the same box) when either has none.
+     */
+    labelTransform(field: VolumeData, labels: VolumeData, target = new Matrix4()): Matrix4 {
+        const a = field.patientMatrix, b = labels.patientMatrix
+        if (!a || !b || field === labels) return target.identity()
+        return target.copy(b).invert().multiply(a)
+    }
+
+    private _labelsChanged() {
+        this._definesChanged()
+        this.setDirty({change: 'labels'})
+    }
+
+    private _labelsUpdate = () => this.setDirty({change: 'labels'})
+
+    /**
      * The value range used: {@link range} once set (by the user, a preset with a range, or a saved file), else the value
      * range of the field.
      */
@@ -303,6 +382,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * The functions of SAOImage DS9. The transfer function, the iso value and the empty space maps use the scaled value.
      */
     @uiDropdown('Value Scale', valueScales.map(label => ({label})))
+    @onChange(VolumeMaterial.prototype._definesChanged)
     @serialize() valueScale: VolumeValueScale = 'linear'
 
     /**
@@ -476,6 +556,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     // the shadow volume of each volume object (it depends on the object's transform), the occlusion volume of each field
     private _lightVolumes = new Map<IObject3D, LightVolume>()
     private _aoVolumes = new Map<VolumeData, AmbientOcclusionVolume>()
+    // the colour volume of each label map, from this material's label table
+    private _labelVolumes = new Map<VolumeData, LabelColorVolume>()
     // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
     private _fieldDisposeListeners = new Map<VolumeData, () => void>()
 
@@ -488,6 +570,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this._emptySpace.delete(field)
             this._aoVolumes.get(field)?.dispose()
             this._aoVolumes.delete(field)
+            this._labelVolumes.get(field)?.dispose()
+            this._labelVolumes.delete(field)
             if (this._lastField === field) this._lastField = undefined
         }
         field.events.addEventListener('dispose', listener)
@@ -548,10 +632,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uAOMap: {value: null},
                 uAOReady: {value: 0},
                 uAOBias: {value: 3},
-                ...valueScaleUniforms(),
+                uLogExponent: {value: 1000},
+                uLabelMap: {value: null},
+                uLabelReady: {value: 0},
+                uLabelsOnly: {value: 0},
+                uLabelOpacity: {value: 1},
+                uLabelTransform: {value: new Matrix4()},
             }]),
             defines: {
                 VOLUME_MODE: 0,
+                VOL_VALUE_SCALE: 0,
                 VOL_GRADIENT_MAX: gradientMaxLength.toFixed(7),
                 VOL_TF_WIDTH: TransferFunction.TextureWidth.toFixed(1),
             },
@@ -566,6 +656,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.userData.renderToGBuffer = false
         this.userData.renderToDepth = false
         this.transferFunction.addEventListener('update', this._tfUpdate)
+        this.labels.addEventListener('update', this._labelsUpdate)
         if (parameters?.mode) this.mode = parameters.mode
         if (parameters?.field) this.field = parameters.field
         // an explicit preset also sets its range (the CT presets are in HU); the default one stretches over the field
@@ -700,6 +791,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         set('VOL_AO', shading > 0 && this.ambientOcclusion)
         set('VOL_GRADIENT_MAP', this.gradientTexture)
         set('VOL_DEBUG_STEPS', this.debugSteps)
+        set('VOL_LABELS', !!this.labelField)
+        const scale = Math.max(0, valueScales.indexOf(this.valueScale))
+        if (d.VOL_VALUE_SCALE !== scale) {
+            d.VOL_VALUE_SCALE = scale
+            this.needsUpdate = true
+        }
         this.setDirty({change: 'defines'})
     }
 
@@ -735,7 +832,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _usesMinMax() {
-        return this.emptySpaceSkipping && this.mode !== 'average'
+        // the maps know the transfer function, not the labels: with labels every sample is read (to do)
+        return this.emptySpaceSkipping && this.mode !== 'average' && !(this.labelField && this.mode === 'composite')
     }
 
     private _blocks(field: VolumeData) {
@@ -774,6 +872,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (!field) return 0
         this._lastField = field
         let spent = 0
+        this._labelsPending = false
+        const labels = this.resolveLabelField(context.object)
+        if (labels) {
+            const lcv = this._labelVolume(labels)
+            const v = lcv.version
+            if (budget - spent > 0) spent += lcv.update(renderer, budget - spent)
+            // the lighting fields read the label opacity: build them again with the new colour volume
+            if (lcv.version !== v) this._lightingVersion++
+            if (!lcv.ready) this._labelsPending = true
+        }
         spent += this._updateLighting(renderer, budget, field, context)
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
@@ -800,7 +908,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._field?.invalidateDerived()
     }
 
-    private _opacityParams(field: VolumeData): VolumeOpacityParams {
+    private _opacityParams(field: VolumeData, object?: Object3D | null): VolumeOpacityParams {
+        // the labels add their opacity (composite only, as in the march)
+        const labels = this.mode === 'composite' ? this.resolveLabelField(object) : undefined
+        const lcv = labels ? this._labelVolumes.get(labels) : undefined
         return {
             source: field.texture,
             transferTexture: this.transferFunction.texture,
@@ -813,6 +924,11 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             cropMax: this.cropMax.toArray(),
             valueScale: this.valueScale,
             logExponent: this.logExponent,
+            labelMode: lcv?.texture ? labels === field ? 'only' : 'overlay' : 'none',
+            labelTexture: lcv?.texture,
+            labelVersion: lcv?.version,
+            labelOpacity: this.labelOpacity,
+            labelTransform: labels && lcv?.texture ? this.labelTransform(field, labels) : undefined,
         }
     }
 
@@ -858,7 +974,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 if (!lv) this._lightVolumes.set(object, lv = new LightVolume())
                 const dir = lightDirectionInTexture(found.light, object, this._boxSize(object))
                 lv.setParams({
-                    ...this._opacityParams(field),
+                    ...this._opacityParams(field, object),
                     lightDirection: dir,
                     sourceSize: field.textureSize,
                     scale: this.lightingResolution,
@@ -876,7 +992,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 this._watchField(field)
             }
             ao.setParams({
-                ...this._opacityParams(field),
+                ...this._opacityParams(field, object),
                 sourceSize: field.textureSize,
                 scale: this.lightingResolution,
                 radius: this.aoRadius,
@@ -890,6 +1006,17 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _lightingPending = false
+    private _labelsPending = false
+
+    private _labelVolume(labels: VolumeData) {
+        let lcv = this._labelVolumes.get(labels)
+        if (!lcv) {
+            this._labelVolumes.set(labels, lcv = new LabelColorVolume())
+            this._watchField(labels)
+        }
+        lcv.setParams({source: labels, table: this.labels.texture(labels.valueRange[1]), tableVersion: this.labels.version, smooth: this.labelSmoothing})
+        return lcv
+    }
 
     private _boxSize(object: IObject3D): Vector3 {
         const p = (object as any).geometry?.parameters
@@ -930,7 +1057,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             if (!minMax.ready) return true
             if (this._usesEmptySpaceMap() && !emptySpace.ready) return true
         }
-        if (this._lightingPending) return true
+        if (this._lightingPending || this._labelsPending) return true
         return this.gradientTexture && !GradientField.of(field).ready
     }
 
@@ -1019,7 +1146,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             const [vx, vy] = this._valueMap(field)
             u.uValueMap.value.set(vx, vy)
             u.uIsoValue.value = this._isoCoordinate(field)
-            setValueScaleUniforms(u, this.valueScale, this.logExponent)
+            u.uLogExponent.value = this.logExponent
             if (this._usesMinMax()) {
                 const {minMax, emptySpace} = this._blocks(field)
                 const [gx, gy, gz] = minMax.size
@@ -1047,6 +1174,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             }
         }
         u.transferMap.value = this.transferFunction.texture
+        u.uLabelReady.value = 0
+        const labels = this.resolveLabelField(object)
+        const lcv = labels ? this._labelVolumes.get(labels) : undefined
+        if (labels && lcv?.texture) {
+            u.uLabelMap.value = lcv.texture
+            u.uLabelReady.value = 1
+            u.uLabelsOnly.value = labels === field ? 1 : 0
+            u.uLabelOpacity.value = this.labelOpacity
+            if (field) this.labelTransform(field, labels, u.uLabelTransform.value)
+        }
         const box = (geometry as any)?.parameters
         if (box && box.width !== undefined) u.uBoxSize.value.set(box.width, box.height, box.depth)
         const rate = Math.max(0.01, this.interactive ? this.interactiveSamplingRate : this.samplingRate)
@@ -1089,6 +1226,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             type: this.constructor.TYPE,
             name: this.name,
             ...ThreeSerialization.Serialize(this, meta, true),
+            labels: this.labelField || this.labels.ids.length ? this.labels.toJSON() : undefined,
         }
         return ThreeSerialization.Serialize(this, meta, false)
     }
@@ -1098,6 +1236,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             const preset = data.preset
             const d = {...data}
             delete d.preset // the transfer function points are saved, do not re-apply the preset over them
+            delete d.labels
+            if (data.labels) this.labels.fromJSON(data.labels)
             ThreeSerialization.Deserialize(d, this, meta, true)
             if (preset !== undefined) {
                 this._skipPresetChange = true
@@ -1142,6 +1282,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.skipBlockSize = source.skipBlockSize
         this.gradientTexture = source.gradientTexture
         this.sourceField = source.sourceField
+        this.labelField = source.labelField
+        this.labelOpacity = source.labelOpacity
+        this.labelSmoothing = source.labelSmoothing
+        this.labels.copy(source.labels)
         this.opacityUnitDistance = source.opacityUnitDistance
         this.sampling = source.sampling
         this.shading = source.shading
@@ -1174,6 +1318,26 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 type: 'button',
                 label: 'Fit range to data',
                 value: () => this.resetRange(),
+            },
+            {
+                type: 'button',
+                label: 'Load label table',
+                hidden: () => !this.labelField || typeof document === 'undefined',
+                value: () => {
+                    const input = document.createElement('input')
+                    input.type = 'file'
+                    input.accept = '.json,.txt,.ctbl,.lut'
+                    input.addEventListener('change', async() => {
+                        const file = input.files?.[0]
+                        if (!file) return
+                        try {
+                            this.importLabelTable(await file.text(), file.name.replace(/\.[^.]+$/, ''))
+                        } catch (err) {
+                            console.error('VolumeMaterial: could not read the label table', file.name, err)
+                        }
+                    })
+                    input.click()
+                },
             },
             {
                 // a DOM editor, shown by renderers that support domChildren (Tweakpane); made on first show
