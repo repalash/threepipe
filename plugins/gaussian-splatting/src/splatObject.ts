@@ -28,7 +28,10 @@ export function isSplatMesh(object: any): object is SplatMesh {
  * - `boundingBox` and `computeBoundingBox()`: the box of the splat centers from `SplatMesh.getBoundingBox()`, used by
  *   `Box3B` for objects without a geometry. It is cached and computed again only when the splats change (a different
  *   splats object or count), since `Box3B` calls it on every precise bounds query.
- * - `_loadingPromise` = `splat.initialized`, so that `autoCenter` and `autoScale` wait for the splats.
+ *   Paged splats (a `.rad` file, `SplatMesh.paged`): the drawn splats change with the view and the level of detail,
+ *   so the box of the first splats drawn is kept (the top levels of Spark's level of detail tree: the whole scene).
+ * - `_loadingPromise` = `splat.initialized`, so that `autoCenter` and `autoScale` wait for the splats (the loader of
+ *   a `.rad` file sets it to wait for the first splats drawn).
  * - Saving: in a glTF file, an object with `userData.rootPath` (the URL it was loaded from) is saved by default as a
  *   node with that URL and `rootPathRefresh`, and loading the file loads the URL again (like the 3D tiles). The other
  *   objects are saved with their splats, as a `KHR_gaussian_splatting` primitive. See
@@ -46,10 +49,22 @@ export function setupSplatObject(splat: SplatMesh): ISplatObject {
     obj.boundingSphere = null
     obj.computeBoundingBox = () => {
         const splats = obj.splats ?? obj.packedSplats ?? obj.extSplats
-        const key: [unknown, number] = [splats, obj.numSplats]
+        const paged = obj.paged
+        // the count of the splat source: `numSplats` of the SplatMesh is set by Spark only when it renders (a SplatMesh
+        // made in code, like textSplats, has 0 until then). Paged splats (a .rad file): the splats drawn change with the
+        // view, a box of the first ones drawn is kept
+        const count = paged ? -1 : splats ? splats.getNumSplats() : obj.numSplats
+        const key: [unknown, number] = [splats, count]
         if (obj.boundingBox && boxKey && boxKey[0] === key[0] && boxKey[1] === key[1]) return
         const box = obj.boundingBox ?? new Box3B()
-        if (!obj.isInitialized || !obj.numSplats) {
+        if (paged) {
+            box.makeEmpty()
+            boxKey = undefined
+            if (paged.numSplats > 0) {
+                paged.forEachSplat((_i: number, center: Vector3) => box.expandByPoint(center))
+                boxKey = key
+            }
+        } else if (!obj.isInitialized || !count) {
             // before the splats are loaded: an empty box, not cached
             box.makeEmpty()
             boxKey = undefined

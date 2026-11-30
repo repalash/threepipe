@@ -37,16 +37,17 @@ export interface SplatData {
 /**
  * The splats of a {@link SplatMesh} for a glTF file: centers, rotations, scales, opacities, colors and the spherical
  * harmonics of degree 1 to 3, in local space, decoded from Spark's storage (`PackedSplats` or `ExtSplats`). Another
- * splat source (Spark's paged splats) is read with `forEachSplat`, without spherical harmonics.
+ * splat source (set as `splats` in code) is read with `forEachSplat`, without spherical harmonics.
  *
  * Returns `undefined` when the mesh has no splats to read, which includes a mesh loaded with level of detail (the
  * `lod` import option): Spark keeps only its level of detail tree then (`packedSplats.lodSplats`), not the splats of
- * the file.
+ * the file; and paged splats (a `.rad` file, `mesh.paged`): Spark has only the pages needed for the current view.
  *
  * The values are Spark's quantized ones (`PackedSplats` keeps centers as half floats, colors and opacities in 8 bits,
  * log scales in 8 bits, rotations in 24 bits, the spherical harmonics in 7, 8 and 6 bits).
  */
 export function readSplatData(mesh: SplatMesh): SplatData | undefined {
+    if (mesh.paged) return undefined // a .rad file: only the pages of the current view are loaded
     const packed = mesh.packedSplats
     const ext = mesh.extSplats
     if (packed?.packedArray && packed.numSplats > 0) return readPackedSplats(packed)

@@ -76,9 +76,12 @@ export function splatGltfExportMode(splat: SplatMesh, mode: SplatGltfExportMode,
 }
 
 /**
- * Whether {@link readSplatData} can read the splats of the mesh (without reading them).
+ * Whether {@link readSplatData} can read the splats of the mesh (without reading them). Not for paged splats (a `.rad`
+ * file): Spark has only the pages of splats needed for the current view.
  */
 export function canReadSplats(splat: SplatMesh): boolean {
+    // paged splats (a .rad file): only the pages of the current view are loaded
+    if (splat.paged) return false
     if (splat.packedSplats?.packedArray && splat.packedSplats.numSplats > 0) return true
     if (splat.extSplats && splat.extSplats.numSplats > 0) return true
     const s = splat.splats

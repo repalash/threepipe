@@ -30,8 +30,8 @@ import {
 
 /**
  * Renders [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files with
- * [Spark](https://sparkjs.dev) and loads them: `.spz`, `.splat`, `.ksplat`, `.sog` and splat `.ply` files (see
- * {@link GaussianSplatLoader}). Splats are sorted with the meshes of the scene (depth test on, no depth write).
+ * [Spark](https://sparkjs.dev) and loads them: `.spz`, `.splat`, `.ksplat`, `.sog` and splat `.ply` files, and `.rad`
+ * files streamed with level of detail (see {@link GaussianSplatLoader}). Splats are sorted with the meshes of the scene (depth test on, no depth write).
  *
  * The plugin adds one Spark `SparkRenderer` to the viewer's scene (in the root, not saved, not pickable, not in the
  * bounds, the GBuffer or the depth buffer). Spark updates the splats when the viewer renders, and generates and sorts
@@ -69,10 +69,10 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     dependencies = []
 
     /**
-     * File extensions loaded by the plugin. `.rad` (Spark's paged level of detail format) is not in the list: Spark loads
-     * it from a URL in pages, not from the bytes of a file.
+     * File extensions loaded by the plugin. `.rad` (Spark's paged level of detail format) is streamed from its URL: Spark
+     * fetches the pages of splats it needs for the view (see {@link GaussianSplatLoader}).
      */
-    static readonly FILE_EXTENSIONS = ['spz', 'splat', 'ksplat', 'sog', 'ply']
+    static readonly FILE_EXTENSIONS = ['spz', 'splat', 'ksplat', 'sog', 'ply', 'rad']
 
     // region settings (SparkRenderer options, Spark's defaults)
 
@@ -136,7 +136,8 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         focalAdjustment = 1
 
     /**
-     * Use the level of detail of splats that have one (loaded with the `lod` import option, or a `.rad` file).
+     * Use the level of detail of splats that have one (loaded with the `lod` import option, or a `.rad` file). When off,
+     * the splats drawn of a `.rad` file stay as they are (Spark stops choosing splats for the view).
      */
     @uiToggle('Level of detail')
     @serialize()
@@ -144,7 +145,8 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         enableLod = true
 
     /**
-     * Scale of the number of splats drawn with level of detail (Spark's default count depends on the device).
+     * Scale of the number of splats drawn with level of detail (Spark's default count depends on the device: 2.5M on a
+     * desktop, 1M to 1.5M on a phone). For `.rad` files, more splats also means more pages fetched.
      */
     @uiSlider('LoD splat scale', [0.1, 4], 0.01)
     @serialize()
@@ -162,7 +164,8 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
      * - `'url'`: only the URLs are written, splat objects without one are not saved (a warning on export).
      *
      * A splat object loaded with level of detail (the `lod` import option) keeps only Spark's level of detail tree, not
-     * its splats: it is written as its URL, or not saved when it has none.
+     * its splats, and a `.rad` file only the pages of splats of the view: they are written as their URL, or not saved
+     * when they have none.
      */
     @uiDropdown('glTF export', ['auto', 'always', 'url'].map(label => ({label})))
     @serialize()
@@ -247,6 +250,15 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         const spark = this._spark
         if (spark) {
             this._spark = undefined
+            // paged splats (.rad files) keep the pager of the renderer that drew them: they get the pager of the next
+            // renderer only when they have none, so they would draw from this one after it is disposed
+            const pager = spark.pager
+            if (pager) viewer.scene.traverse((o) => {
+                if (isSplatMesh(o) && o.paged?.pager === pager) {
+                    o.paged.clear()
+                    o.paged.pager = undefined
+                }
+            })
             spark.removeFromParent()
             // Spark's dispose frees its geometry, material, textures, targets and workers
             spark.dispose()
@@ -350,7 +362,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
             if (splatGltfExportMode(o, this.gltfExport, canRead) !== 'none') return
             this._warnedNotSaved.add(o)
             this._viewer?.console.warn(`GaussianSplattingPlugin: the splats of "${o.name}" are not saved in the file: ${
-                !canRead ? 'it has no splats that can be written (a splat object loaded with level of detail keeps only its level of detail tree) and no URL' :
+                !canRead ? 'it has no splats that can be written (a splat object loaded with level of detail keeps only its level of detail tree, a .rad file only the pages of the view) and no URL' :
                     'it was not loaded from a URL and gltfExport is \'url\''}`)
         })
     }

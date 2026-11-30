@@ -11,11 +11,11 @@ next:
 
 # @threepipe/plugin-gaussian-splatting
 
-Exports [GaussianSplattingPlugin](https://threepipe.org/plugins/gaussian-splatting/docs/classes/GaussianSplattingPlugin.html), which loads and renders [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files: `.spz`, `.splat`, `.ksplat`, `.sog` and `.ply`, and glTF files with the [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) extension.
+Exports [GaussianSplattingPlugin](https://threepipe.org/plugins/gaussian-splatting/docs/classes/GaussianSplattingPlugin.html), which loads and renders [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/) files: `.spz`, `.splat`, `.ksplat`, `.sog`, `.ply` and `.rad` (streamed with level of detail), and glTF files with the [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) extension.
 
 Splats are rendered with [Spark](https://sparkjs.dev) 2.4 (MIT License, World Labs), bundled in the package with the three.js of threepipe. They are sorted with the meshes of the scene, so a mesh in front of a splat hides it.
 
-[Example](https://threepipe.org/examples/#splat-load/) &mdash;
+Examples: [Load](https://threepipe.org/examples/#splat-load/), [Formats](https://threepipe.org/examples/#splat-formats/), [Streaming LoD](https://threepipe.org/examples/#splat-streaming-lod/), [With meshes](https://threepipe.org/examples/#splat-with-meshes/), [Edit](https://threepipe.org/examples/#splat-edit/), [Effects](https://threepipe.org/examples/#splat-effects/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/plugins/gaussian-splatting/src/index.ts) &mdash;
 [API Reference](https://threepipe.org/plugins/gaussian-splatting/docs)
 
@@ -51,12 +51,27 @@ const splat = await viewer.load<ISplatObject>('https://samples.threepipe.org/spl
 | `.splat` | [antimatter15/splat](https://github.com/antimatter15/splat) |
 | `.ksplat` | [GaussianSplats3D](https://github.com/mkkellogg/GaussianSplats3D) |
 | `.sog` | [SOG](https://developer.playcanvas.com/user-manual/gaussian-splatting/formats/sog/) (PlayCanvas) |
+| `.rad` | Spark's paged level of detail format, streamed from its URL (see [Streaming](#streaming-rad-files)) |
 
 The bytes are downloaded through the viewer's loading manager, so paths relative to a root file, files in zips, dropped files, blobs, request headers and the loading progress work as for other files. Spark decodes them in a worker.
 
 A `.ply` file that is not a splat file (a mesh or a point cloud) is loaded as a mesh, the same as with `PLYLoadPlugin`. To load splat `.ply` files in a viewer that also has `PLYLoadPlugin`, add `GaussianSplattingPlugin` first: the first importer of an extension loads the file (the plugin warns when it is added after `PLYLoadPlugin`).
 
-Spark's paged level of detail format `.rad` is not loaded by the plugin: Spark loads it from a URL in pages. Use `new spark.SplatMesh({url, paged: true})` for it.
+### Streaming `.rad` files
+
+A `.rad` file (Spark's paged level of detail format) holds a level of detail tree of the splats, in pages. The loader gives its URL to Spark (a `PagedSplats`, `SplatMesh.paged`) instead of downloading it: Spark reads the header with a range request, and `viewer.load` resolves then (it fails for a file that is not a `.rad` file). Then, while the viewer renders, Spark fetches with range requests only the pages of splats needed for the view, and draws as many splats as the plugin settings `enableLod` and `lodSplatScale` ask (Spark's default count depends on the device: 2.5M on a desktop, 1M to 1.5M on a phone). Files of tens of millions of splats can be viewed this way (the Coit Tower sample in the streaming example has 51M).
+
+```typescript
+const scene = await viewer.load<ISplatObject>('https://example.com/large-scene.rad')
+await scene._loadingPromise // the first splats are drawn (autoCenter and autoScale wait for it)
+const {meta} = await scene.paged!.getRadMeta() // meta.count: the splats in the file
+```
+
+- The bounds of the object are the box of the first splats drawn (the top levels of the tree: the whole scene, coarse), kept.
+- With `enableLod` off, the splats drawn stay as they are (Spark stops choosing splats for the view).
+- Saved in glTF as its URL, also with `gltfExport` `'always'` (only the pages of the view are loaded).
+- A `.rad` blob, data URL or file (dropped, or in a zip) is kept in memory and paged from there; a `.rad` with its chunks in other files can only be loaded from its URL.
+- The import options `lod` and `extSplats` do not apply (Spark's renderer sets how paged splats are kept: `plugin.spark.pagedExtSplats`).
 
 ### Import options
 
@@ -162,7 +177,7 @@ Size per splat in the file:
 
 The values written are the ones Spark keeps (see `extSplats` above): for a `PackedSplats`, loading the file again gives the same values, except the rotations, which can move by up to about 0.05° (Spark's 24-bit rotation encoding is not exactly the same when a decoded rotation is encoded again).
 
-A splat object loaded with level of detail (`lod`) keeps only Spark's level of detail tree, not the splats of the file: it is written as its URL, or not saved when it has none.
+A splat object loaded with level of detail (`lod`) keeps only Spark's level of detail tree, not the splats of the file, and a `.rad` file only the pages of the view: they are written as their URL, or not saved when they have none.
 
 Spark scales splats by the average of the scale of their object on x, y and z: a node with a different scale on each axis (which `KHR_gaussian_splatting` allows) renders with that average.
 

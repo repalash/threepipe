@@ -79,7 +79,7 @@ describe('PLY header: splat or mesh', {timeout}, () => {
     })
     test('file types and the default orientation of each', () => {
         const L = gs.GaussianSplatLoader
-        expect(L.FileTypes).toEqual({ply: 'ply', spz: 'spz', splat: 'splat', ksplat: 'ksplat', sog: 'pcsogszip'})
+        expect(L.FileTypes).toEqual({ply: 'ply', spz: 'spz', splat: 'splat', ksplat: 'ksplat', sog: 'pcsogszip', rad: 'rad'})
         for (const t of Object.values(L.FileTypes)) expect(L.FlipYDefaults[t]).toBe(true)
         expect(new Set(gs.GaussianSplattingPlugin.FILE_EXTENSIONS)).toEqual(new Set(Object.keys(L.FileTypes)))
     })
@@ -156,6 +156,45 @@ describe('splat object: picking, bounds, saving', {timeout}, () => {
         expect(o.scale.x).toBeCloseTo(1)
         const b = new tp.Box3B().expandByObject(o, true, true)
         expect(b.getCenter(new tp.Vector3()).length()).toBeCloseTo(0)
+    })
+    test('a SplatMesh made from a PackedSplats (like textSplats): the box before Spark renders it', async() => {
+        const packed = new spark.PackedSplats()
+        packed.pushSplat(new tp.Vector3(-2, 0, 0), new tp.Vector3(0.01, 0.01, 0.01), new tp.Quaternion(), 1, new tp.Color())
+        packed.pushSplat(new tp.Vector3(2, 1, 0), new tp.Vector3(0.01, 0.01, 0.01), new tp.Quaternion(), 1, new tp.Color())
+        const o = gs.setupSplatObject(new spark.SplatMesh({packedSplats: packed}))
+        await o._loadingPromise
+        // Spark sets SplatMesh.numSplats only when it renders the mesh: the box uses the count of the splats
+        expect(o.numSplats).toBe(0)
+        const b = new tp.Box3B().expandByObject(o, true, true)
+        expect([b.min.toArray(), b.max.toArray()]).toEqual([[-2, 0, 0], [2, 1, 0]])
+    })
+    test('paged splats (.rad): the box of the first splats drawn, kept; not written to glTF', () => {
+        const o = gs.setupSplatObject(splatMesh([]))
+        // a stand-in for Spark's PagedSplats, which needs Spark's renderer to page splats in
+        let centers: number[][] = []
+        const paged: any = {
+            get numSplats() {
+                return centers.length
+            },
+            getNumSplats: () => centers.length,
+            forEachSplat: vi.fn((cb: any) => centers.forEach((c, i) => cb(i, new tp.Vector3(...c)))),
+        }
+        o.paged = paged
+        o.splats = paged
+        expect(new tp.Box3B().expandByObject(o, true, true).isEmpty()).toBe(true) // nothing drawn yet: not cached
+        centers = [[0, 0, 0], [1, 2, 3]]
+        const b = new tp.Box3B().expandByObject(o, true, true)
+        expect([b.min.toArray(), b.max.toArray()]).toEqual([[0, 0, 0], [1, 2, 3]])
+        // other splats drawn for another view: the box is kept
+        centers = [[0, 0, 0], [0.5, 0.5, 0.5], [0.2, 0.2, 0.2]]
+        expect(new tp.Box3B().expandByObject(o, true, true).max.toArray()).toEqual([1, 2, 3])
+        expect(paged.forEachSplat).toHaveBeenCalledTimes(1)
+        // only the pages of the view are loaded: written as the URL, or not at all
+        expect(gs.canReadSplats(o)).toBe(false)
+        expect(gs.readSplatData(o)).toBeUndefined()
+        expect(gs.splatGltfExportMode(o, 'always')).toBe('none')
+        o.userData.rootPath = 'https://example.com/scene.rad'
+        expect(gs.splatGltfExportMode(o, 'always')).toBe('url')
     })
     test('an object without splats has an empty box, not cached', () => {
         const o = gs.setupSplatObject(splatMesh([]))
@@ -406,6 +445,26 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(() => (s as any).dropErrorIfDisposed(new Error('x'))).not.toThrow()
 
         p.maxStdDev = 1.5
+        // paged splats (.rad) drawn by the removed renderer: they get the pager of the next one
+        const p2 = new gs.GaussianSplattingPlugin()
+        p2.onAdded(v)
+        const pager: any = {dispose: vi.fn()}
+        p2.spark!.pager = pager
+        const pagedObj = gs.setupSplatObject(splatMesh([]))
+        const otherPager = {}
+        const paged: any = {pager, clear: vi.fn()}
+        const paged2: any = {pager: otherPager, clear: vi.fn()}
+        pagedObj.paged = paged
+        const pagedObj2 = gs.setupSplatObject(splatMesh([]))
+        pagedObj2.paged = paged2
+        v.scene.add(pagedObj, pagedObj2)
+        p2.onRemove(v)
+        expect(pager.dispose).toHaveBeenCalledTimes(1)
+        expect(paged.pager).toBeUndefined()
+        expect(paged.clear).toHaveBeenCalledTimes(1)
+        expect(paged2.pager).toBe(otherPager) // of another renderer
+        v.scene.remove(pagedObj, pagedObj2)
+
         p.onAdded(v)
         expect(p.spark).toBeDefined()
         expect(p.spark).not.toBe(s)
@@ -413,5 +472,90 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(v.scene.children).toEqual([p.spark])
         expect(v.assetManager.importer.importers).toHaveLength(1)
         p.onRemove(v)
+    })
+})
+
+// ---- .rad files (Spark's paged level of detail format)
+
+/** A .rad file header: `RAD0`, the length of the JSON meta (u32), the meta (Spark reads it, the pages later) */
+function radFile(meta: Record<string, unknown>, extra = 64) {
+    const json = enc.encode(JSON.stringify({version: 1, type: 'gsplat', count: 2, maxSh: 0, lodTree: true, chunkSize: 65536, ...meta}))
+    const bytes = new Uint8Array(8 + json.length + extra)
+    bytes.set(enc.encode('RAD0'))
+    new DataView(bytes.buffer).setUint32(4, json.length, true)
+    bytes.set(json, 8)
+    return bytes
+}
+
+describe('.rad files', {timeout}, () => {
+    test('a .rad URL is streamed: Spark reads the header with a range request, the loader does not download the file', async() => {
+        const file = radFile({allChunkBytes: 64, chunks: [{offset: 0, bytes: 64}]})
+        const requests: {url: string, range: string | null}[] = []
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async(input: any) => {
+            const req = input as Request
+            requests.push({url: req.url, range: req.headers.get('Range')})
+            const m = /bytes=(\d+)-(\d+)/.exec(req.headers.get('Range') ?? '')
+            const body = m ? file.slice(+m[1], +m[2] + 1) : file
+            return new Response(body, {status: m ? 206 : 200})
+        })
+        try {
+            const manager = new tp.LoadingManager()
+            const events: string[] = []
+            manager.itemStart = (u: string) => events.push('start ' + u)
+            manager.itemEnd = (u: string) => events.push('end ' + u)
+            const loader = new gs.GaussianSplatLoader(manager)
+            loader.setRequestHeader({'x-test': '1'})
+            loader.importOptions = {splat: {flipY: false}}
+            const obj = await loader.loadAsync('https://example.com/scenes/ship.rad') as any
+            expect(obj.isGaussianSplatObject).toBe(true)
+            expect(obj.name).toBe('ship.rad')
+            expect(obj.paged).toBeInstanceOf(spark.PagedSplats)
+            expect(obj.splats).toBe(obj.paged)
+            expect((await obj.paged.getRadMeta()).meta.count).toBe(2)
+            expect(obj.quaternion.toArray()).toEqual([0, 0, 0, 1]) // flipY false
+            // only the header: a range request to the URL, with the request headers
+            expect(requests.length).toBeGreaterThan(0)
+            for (const r of requests) {
+                expect(r.url).toBe('https://example.com/scenes/ship.rad')
+                expect(r.range).toMatch(/^bytes=0-/)
+            }
+            expect(events).toEqual(['start https://example.com/scenes/ship.rad', 'end https://example.com/scenes/ship.rad'])
+            // the default orientation of .rad files: turned upright
+            const obj2 = await new gs.GaussianSplatLoader(manager).loadAsync('https://example.com/scenes/ship.rad') as any
+            expect(obj2.quaternion.toArray()).toEqual([1, 0, 0, 0])
+            obj.dispose()
+            obj2.dispose()
+        } finally {
+            fetchSpy.mockRestore()
+        }
+    })
+    test('a .rad URL that is not a .rad file is an error of the load', async() => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async() => new Response('not found', {status: 404, statusText: 'Not Found'}))
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined) // Spark logs it too
+        try {
+            const manager = new tp.LoadingManager()
+            const errors: string[] = []
+            manager.itemError = (u: string) => errors.push(u)
+            const loader = new gs.GaussianSplatLoader(manager)
+            await expect(loader.loadAsync('https://example.com/missing.rad')).rejects.toThrow(/unable to read the \.rad file missing\.rad.*404/)
+            expect(errors).toEqual(['https://example.com/missing.rad'])
+        } finally {
+            fetchSpy.mockRestore()
+            consoleError.mockRestore()
+        }
+    })
+    test('the bytes of a .rad file (a blob, a dropped file): paged from memory; chunks in other files are an error', async() => {
+        const loader = new gs.GaussianSplatLoader()
+        const file = radFile({allChunkBytes: 64, chunks: [{offset: 0, bytes: 64}]})
+        const obj = await loader.parseAsync(file.buffer as ArrayBuffer, 'blob:https://example.com/1234') as any
+        expect(obj.paged).toBeInstanceOf(spark.PagedSplats)
+        expect(obj.name).toBe('')
+        obj.dispose()
+        // detected from its bytes without the extension
+        const obj2 = await loader.parseAsync(file.buffer as ArrayBuffer, 'scene.bin') as any
+        expect(obj2.paged).toBeInstanceOf(spark.PagedSplats)
+        obj2.dispose()
+        const chunked = radFile({allChunkBytes: 64, chunks: [{offset: 0, bytes: 64, filename: 'scene-lod-1.radc'}]})
+        await expect(loader.parseAsync(chunked.buffer as ArrayBuffer, 'scene.rad')).rejects.toThrow(/chunks of the \.rad file scene\.rad are in other files/)
     })
 })

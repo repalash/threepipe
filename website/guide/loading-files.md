@@ -272,7 +272,7 @@ Built-in plugins that add support for additional formats:
 External packages that add support for specialized formats:
 
 - **Gaussian Splatting** - [@threepipe/plugin-gaussian-splatting](../package/plugin-gaussian-splatting)
-  - `.spz`, `.splat`, `.ksplat`, `.sog` and splat `.ply` - 3D Gaussian Splatting files for photorealistic rendering, with [Spark](https://sparkjs.dev). Add it before `PLYLoadPlugin` to load splat `.ply` files (it loads the other `.ply` files as `PLYLoadPlugin` does)
+  - `.spz`, `.splat`, `.ksplat`, `.sog` and splat `.ply` - 3D Gaussian Splatting files for photorealistic rendering, with [Spark](https://sparkjs.dev); `.rad` files (Spark's paged level of detail format) are streamed from their URL. Add it before `PLYLoadPlugin` to load splat `.ply` files (it loads the other `.ply` files as `PLYLoadPlugin` does)
   
 - **Blender Files** - [@threepipe/plugin-blend-importer](../package/plugin-blend-importer) (WIP)
   - `.blend` - Native Blender files with partial support
