@@ -55,6 +55,7 @@ import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 import {findShadowLight, lightDirectionInTexture} from './lighting'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
+import {scaleValue, setValueScaleUniforms, valueScaleGLSL, valueScales, valueScaleUniforms, VolumeValueScale} from './scaling'
 
 /**
  * How samples along a ray become a pixel.
@@ -297,6 +298,21 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() interactiveSamplingRate = 0.5
 
     /**
+     * How values over the {@link range} spread over the transfer function: `linear`, or `log`, `sqrt` and `asinh` to
+     * give faint values more of it (data with a large dynamic range: astronomy, fluorescence microscopy, simulations).
+     * The functions of SAOImage DS9. The transfer function, the iso value and the empty space maps use the scaled value.
+     */
+    @uiDropdown('Value Scale', valueScales.map(label => ({label})))
+    @serialize() valueScale: VolumeValueScale = 'linear'
+
+    /**
+     * The exponent `a` of the `log` scale, `log10(a x + 1) / log10(a)`: higher stretches faint values more. Default
+     * 1000, as DS9.
+     */
+    @uiNumber('Log Exponent')
+    @serialize() logExponent = 1000
+
+    /**
      * The value of the isosurface in `iso` mode, in data units.
      */
     @uiNumber('Iso Value')
@@ -486,7 +502,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader,
+            fragmentShader: fragmentShader.replace('#include <vol_value_scale>', valueScaleGLSL),
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
@@ -532,6 +548,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uAOMap: {value: null},
                 uAOReady: {value: 0},
                 uAOBias: {value: 3},
+                ...valueScaleUniforms(),
             }]),
             defines: {
                 VOLUME_MODE: 0,
@@ -710,7 +727,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      */
     private _isoCoordinate(field: VolumeData) {
         const [r0, r1] = this.effectiveRange(field)
-        return (this.isoValue - r0) / (r1 - r0 || 1)
+        return scaleValue((this.isoValue - r0) / (r1 - r0 || 1), this.valueScale, this.logExponent)
     }
 
     private _usesEmptySpaceMap() {
@@ -743,6 +760,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             valueMap: this._valueMap(field),
             iso: this._isoCoordinate(field),
             transferTexture: this.transferFunction.texture,
+            valueScale: this.valueScale,
+            logExponent: this.logExponent,
         })
     }
 
@@ -792,6 +811,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             unitScale: this._unitScale(field),
             cropMin: this.cropMin.toArray(),
             cropMax: this.cropMax.toArray(),
+            valueScale: this.valueScale,
+            logExponent: this.logExponent,
         }
     }
 
@@ -998,6 +1019,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             const [vx, vy] = this._valueMap(field)
             u.uValueMap.value.set(vx, vy)
             u.uIsoValue.value = this._isoCoordinate(field)
+            setValueScaleUniforms(u, this.valueScale, this.logExponent)
             if (this._usesMinMax()) {
                 const {minMax, emptySpace} = this._blocks(field)
                 const [gx, gy, gz] = minMax.size
@@ -1110,6 +1132,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.samplingRate = source.samplingRate
         this.interactiveSamplingRate = source.interactiveSamplingRate
         this.isoValue = source.isoValue
+        this.valueScale = source.valueScale
+        this.logExponent = source.logExponent
         this.jitter = source.jitter
         this.cropMin.copy(source.cropMin)
         this.cropMax.copy(source.cropMax)

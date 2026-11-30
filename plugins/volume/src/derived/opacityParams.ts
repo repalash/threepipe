@@ -1,3 +1,4 @@
+import {setValueScaleUniforms, valueScaleGLSL, valueScaleUniforms, VolumeValueScale} from '../scaling'
 import type {DataTexture, Data3DTexture} from 'threepipe'
 
 /**
@@ -40,11 +41,17 @@ export interface VolumeOpacityParams {
      */
     cropMin?: [number, number, number]
     cropMax?: [number, number, number]
+    /**
+     * The value scale of the material ({@link VolumeMaterial.valueScale}) and its log exponent. Default linear.
+     */
+    valueScale?: VolumeValueScale
+    logExponent?: number
 }
 
 export function opacityParamsKey(p: VolumeOpacityParams) {
     return [p.source.uuid, p.source.version, p.transferTexture.uuid, p.transferTexture.version, p.valueMap[0], p.valueMap[1], p.mode,
-        p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x')].join(',')
+        p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
+        p.valueScale ?? 'linear', p.valueScale === 'log' ? p.logExponent ?? 1000 : ''].join(',')
 }
 
 /**
@@ -60,10 +67,11 @@ uniform float uIso;
 uniform float uDensity;
 uniform vec3 uCropMin;
 uniform vec3 uCropMax;
+${valueScaleGLSL}
 float volOpacity(vec3 uvw) {
     // cropped away: empty
     if (any(lessThan(uvw, uCropMin)) || any(greaterThan(uvw, uCropMax))) return 0.0;
-    float v = texture(uSource, uvw).r * uValueMap.x + uValueMap.y;
+    float v = volScale(texture(uSource, uvw).r * uValueMap.x + uValueMap.y);
     if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, v);
     // at the texel positions the material uses (TransferFunction.bake)
     float w = float(textureSize(uTransfer, 0).x);
@@ -84,6 +92,7 @@ export function opacityUniforms() {
         uDensity: {value: 1},
         uCropMin: {value: [0, 0, 0]},
         uCropMax: {value: [1, 1, 1]},
+        ...valueScaleUniforms(),
     }
 }
 
@@ -96,4 +105,5 @@ export function setOpacityUniforms(uniforms: Record<string, {value: any}>, p: Vo
     uniforms.uDensity.value = p.density
     uniforms.uCropMin.value = p.cropMin ?? [0, 0, 0]
     uniforms.uCropMax.value = p.cropMax ?? [1, 1, 1]
+    setValueScaleUniforms(uniforms, p.valueScale ?? 'linear', p.logExponent ?? 1000)
 }

@@ -1,5 +1,7 @@
 import type {VolumeMaterial} from '../VolumeMaterial'
 import {volumePresets} from '../library'
+import type {VolumeData} from '../VolumeData'
+import {unscaleValue} from '../scaling'
 
 /**
  * What the editor needs from an undo manager (the `undoManager` of `UndoManagerPlugin`).
@@ -167,6 +169,27 @@ export class TransferFunctionEditor {
     private _xToT(x: number) {
         return Math.min(1, Math.max(0, (x - this._pad) / Math.max(1, this._width - 2 * this._pad)))
     }
+    /**
+     * Counts per column of the curve area: the histogram of the transfer function coordinate. With a value scale
+     * ({@link VolumeMaterial.valueScale}) other than linear, each column sums the part of the fine bins (equal in data
+     * value) it covers.
+     */
+    private _histogram(field: VolumeData, bins: number, r0: number, r1: number) {
+        const {valueScale, logExponent} = this.material
+        if (valueScale === 'linear') return field.histogram(bins, [r0, r1])
+        const n = 4096
+        const fine = field.histogram(n, [r0, r1])
+        const out = new Float32Array(bins)
+        for (let j = 0; j < bins; j++) {
+            const a = unscaleValue(j / bins, valueScale, logExponent) * n
+            const b = unscaleValue((j + 1) / bins, valueScale, logExponent) * n
+            let sum = 0
+            for (let k = Math.floor(a); k < Math.min(n, Math.ceil(b)); k++) sum += fine[k] * (Math.min(b, k + 1) - Math.max(a, k))
+            out[j] = sum
+        }
+        return out
+    }
+
     private _tToX(t: number) {
         return this._pad + t * (this._width - 2 * this._pad)
     }
@@ -224,7 +247,7 @@ export class TransferFunctionEditor {
         ctx.fillRect(this._pad, this._curveTop, w - 2 * this._pad, this._curveBottom - this._curveTop)
         if (field) {
             const bins = Math.max(16, Math.min(256, Math.floor((w - 2 * this._pad) / 2)))
-            const h = field.histogram(bins, [r0, r1])
+            const h = this._histogram(field, bins, r0, r1)
             let max = 0
             for (let i = 0; i < bins; i++) max = Math.max(max, Math.log1p(h[i]))
             if (max > 0) {

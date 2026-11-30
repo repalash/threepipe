@@ -37,6 +37,7 @@ uniform float frameCount;
 uniform float uJitter;             // 0 or 1
 uniform float uIntensity;          // scale of the colour: the transfer function colour is emitted light when unlit
 uniform mat3 uNormalMatrix;        // object to view, for normals (object.normalMatrix)
+#include <vol_value_scale>
 
 #ifdef VOL_SKIP
 // empty space skipping, see EmptySpaceMap and MinMaxBlocks
@@ -124,7 +125,7 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
 
 // value on the transfer function at a texture coordinate
 float volValue(vec3 uvw) {
-    return volSample(uvw) * uValueMap.x + uValueMap.y;
+    return volScale(volSample(uvw) * uValueMap.x + uValueMap.y);
 }
 
 vec3 volGradient(vec3 uvw);
@@ -161,8 +162,9 @@ vec2 volBlockRange(vec3 blk) {
     vec2 mm = texelFetch(uMinMaxMap, ivec3(blk), 0).rg;
     float t0 = uOpenEnds > 0.5 && mm.x <= 0.0 ? -1e6 : mm.x;
     float t1 = uOpenEnds > 0.5 && mm.y >= 1.0 ? 1e6 : mm.y;
-    float v0 = t0 * uValueMap.x + uValueMap.y;
-    float v1 = t1 * uValueMap.x + uValueMap.y;
+    // the scales are monotonic: the range of the scaled values is that of the scaled ends
+    float v0 = volScale(t0 * uValueMap.x + uValueMap.y);
+    float v1 = volScale(t1 * uValueMap.x + uValueMap.y);
     return vec2(min(v0, v1), max(v0, v1));
 }
 #endif
@@ -455,10 +457,12 @@ void main() {
 
 // derivative of the transfer function coordinate per texture unit
 vec3 volGradient(vec3 uvw) {
+    // the value scale stretches the gradient by its slope (chain rule)
+    float slope = uValueScale == 0 ? 1.0 : volScaleSlope(volSample(uvw) * uValueMap.x + uValueMap.y);
     #if defined(VOL_GRADIENT_MAP) && !defined(VOL_CUSTOM_SAMPLE)
     if (uGradientReady > 0.5) {
         vec4 g = texture(uGradientMap, uvw);
-        return (g.rgb * 2.0 - 1.0) * (max(g.a, 1.0 / 255.0) * VOL_GRADIENT_MAX) * uVolumeSize * uValueMap.x;
+        return (g.rgb * 2.0 - 1.0) * (max(g.a, 1.0 / 255.0) * VOL_GRADIENT_MAX) * uVolumeSize * uValueMap.x * slope;
     }
     #endif
     vec3 e = 1.0 / uVolumeSize;
@@ -466,7 +470,7 @@ vec3 volGradient(vec3 uvw) {
         volSample(uvw + vec3(e.x, 0., 0.)) - volSample(uvw - vec3(e.x, 0., 0.)),
         volSample(uvw + vec3(0., e.y, 0.)) - volSample(uvw - vec3(0., e.y, 0.)),
         volSample(uvw + vec3(0., 0., e.z)) - volSample(uvw - vec3(0., 0., e.z))
-    ) * (0.5 * uVolumeSize * uValueMap.x);
+    ) * (0.5 * uVolumeSize * uValueMap.x * slope);
 }
 
 #ifdef VOL_LIGHTING
