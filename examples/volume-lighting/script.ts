@@ -14,7 +14,8 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: false,
-    renderScale: 'auto',
+    // heavy for the software renderer of the screenshot tests
+    renderScale: window.TESTING ? 0.5 : 'auto',
     plugins: [LoadingScreenPlugin, ProgressivePlugin, GBufferPlugin, NRRDLoadPlugin],
 })
 
