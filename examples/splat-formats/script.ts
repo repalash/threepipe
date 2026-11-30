@@ -55,9 +55,11 @@ const FORMATS: {format: string, name: string, url: string, credit: string, view:
         // no CORS headers on the host
         url: CORS_PROXY + 'https://projects.markkellogg.org/threejs/assets/data/bonsai/bonsai_trimmed.ksplat',
         credit: 'Bonsai (trimmed), from the <a href="https://github.com/mkkellogg/GaussianSplats3D" target="_blank" rel="noopener">GaussianSplats3D</a> demo by Mark Kellogg.',
-        // the scene is not y-up: its up direction, from the camera of the GaussianSplats3D bonsai demo
-        up: [0.01933, -0.75830, -0.65161],
-        view: [0.3, 0.9, 2.5],
+        // the scene is not y-up: its up direction. The camera up of the GaussianSplats3D bonsai demo
+        // (0.019, -0.758, -0.652) leaves the table leaning by about 10 degrees, this one was set by eye from it
+        up: [0.1004, -0.7601, -0.6421],
+        // the file has faint splats around the bonsai, which make its bounds larger: a closer view
+        view: [0.1, 0.22, 1.8], target: [0, 0.12, 0],
     },
     {
         format: 'glTF', name: 'Butterfly as KHR_gaussian_splatting',
