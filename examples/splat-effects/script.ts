@@ -65,10 +65,11 @@ function effectModifier(wave: boolean) {
                 // ripple: a ring that grows from the click point, pushes the splats out and lights them
                 float t = ${inputs.rt};
                 float dist = distance(p, ${inputs.rc});
-                float ring = exp(-pow((dist - t * 0.9) / 0.07, 2.0)) * exp(-t * 1.6);
+                // 0.5 units per second (the penguin is about 1.2 high), fading over the 2.5 seconds
+                float ring = exp(-pow((dist - t * 0.5) / 0.08, 2.0)) * exp(-t * 0.9);
                 vec3 dir = dist > 1e-5 ? (p - ${inputs.rc}) / dist : vec3(0.0, 1.0, 0.0);
-                p += dir * ring * 0.05;
-                ${outputs.gsplat}.rgba.rgb += vec3(1.0, 0.55, 0.85) * ring * 0.9;
+                p += dir * ring * 0.06;
+                ${outputs.gsplat}.rgba.rgb += vec3(1.0, 0.55, 0.85) * ring * 1.2;
                 ${wave ? `p.y += sin(p.x * 6.0 - ${inputs.wave} * 3.0) * 0.04 * step(0.0001, ${inputs.wave});` : ''}
 
                 ${outputs.gsplat}.center = p;
