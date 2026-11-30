@@ -30,11 +30,13 @@ const SCENES = {
     coit: {
         url: 'https://storage.googleapis.com/forge-dev-public/asundqui/rad/260217/coit-40m-sh1-lod.rad',
         credit: 'Coit Tower (San Francisco), 51M splats, a .rad sample of <a href="https://sparkjs.dev/" target="_blank" rel="noopener">Spark</a> (World Labs).',
-        intro: [[0, 150, 120], [0, 0, -15]],
-        start: [[30, 25, 45], [0, 15, -15]],
-        speed: 20,
+        // the scale and the view of Spark's on-demand example (examples/on-demand in its repository)
+        scale: 10,
+        intro: [[-5.2, 6.5, -5], [0.588, 1.781, 0.187]],
+        start: [[-0.858, 2.203, -1.128], [0.588, 1.781, 0.187]],
+        speed: 1.5,
     },
-} satisfies Record<string, {url: string, credit: string, intro: number[][], start: number[][], speed: number}>
+} satisfies Record<string, {url: string, credit: string, scale?: number, intro: number[][], start: number[][], speed: number}>
 type SceneName = keyof typeof SCENES
 
 const viewer = new ThreeViewer({
@@ -71,6 +73,10 @@ async function loadScene(name: SceneName) {
         return
     }
     current = splat
+    if ('scale' in scene) {
+        splat.scale.setScalar(scene.scale)
+        splat.updateMatrix()
+    }
     splat.paged?.getRadMeta().then(({meta}) => totalSplats = meta.count)
 
     // intro: the overview, then fly in once the first splats are drawn
