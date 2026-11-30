@@ -151,6 +151,8 @@ export class ThreeEditor extends ThreeViewer {
         new DepthOfFieldPlugin(false), BloomPlugin,
         TemporalAAPlugin, new VelocityBufferPlugin(UnsignedByteType, false),
         new SSGIPlugin(UnsignedByteType, 1, false),
+        // before PLYLoadPlugin: it loads splat .ply files (and the other .ply files as PLYLoadPlugin)
+        GaussianSplattingPlugin,
         KTX2LoadPlugin, KTXLoadPlugin, PLYLoadPlugin, Rhino3dmLoadPlugin, STLLoadPlugin, USDZLoadPlugin,
         BlendLoadPlugin,
         // the layers, placed in the left sidebar of the page frame in init(), and the inspector of the selection
@@ -159,7 +161,6 @@ export class ThreeEditor extends ThreeViewer {
         Object3DGeneratorPlugin,
         GeometryGeneratorPlugin,
         GeometryGeneratorExtrasPlugin,
-        GaussianSplattingPlugin,
         // BaseGroundPlugin,
         ContactShadowGroundPlugin,
         CanvasSnapshotPlugin,

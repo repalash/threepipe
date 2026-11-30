@@ -1,5 +1,31 @@
-import {ThreeGaussianSplatPlugin} from './three-gaussian-splat'
+/**
+ * Gaussian splatting for threepipe, rendered with [Spark](https://sparkjs.dev) (MIT License, World Labs).
+ */
+export {GaussianSplattingPlugin} from './GaussianSplattingPlugin'
+export {GaussianSplatLoader, type SplatImportOptions} from './GaussianSplatLoader'
+export {setupSplatObject, isSplatMesh, type ISplatObject} from './splatObject'
+export {readPlyHeader, isGaussianSplatPly, type PlyHeader} from './splatPly'
+export {
+    GLTFGaussianSplattingImport,
+    GLTFGaussianSplattingExport,
+    KHR_GAUSSIAN_SPLATTING,
+    splatGltfExportMode,
+    canReadSplats,
+    type KHRGaussianSplattingDef,
+    type SplatGltfExportMode,
+} from './gltfGaussianSplatting'
+export {
+    readSplatData,
+    createSplatMesh,
+    SH_C0,
+    SH_DEGREE_COEFS,
+    type SplatData,
+    type SplatWriteSource,
+    type SplatWriteValues,
+} from './splatData'
 
-export class GaussianSplattingPlugin extends ThreeGaussianSplatPlugin {}
-
-export * as threeGaussianSplat from './three-gaussian-splat'
+/**
+ * The [Spark](https://sparkjs.dev) library bundled in this package (with threepipe's three.js): `SplatMesh`,
+ * `SplatEdit`, `dyno`, `PackedSplats` and the rest, for apps that make or edit splats in code.
+ */
+export * as spark from '@sparkjsdev/spark'

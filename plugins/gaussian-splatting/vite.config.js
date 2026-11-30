@@ -1,5 +1,5 @@
 import {defineConfig} from 'vite'
-import {declarations, glsl} from '../../scripts/vite-utils.mjs';
+import {declarations} from '../../scripts/vite-utils.mjs';
 import packageJson from './package.json' with {type: 'json'};
 import license from 'rollup-plugin-license';
 import replace from '@rollup/plugin-replace';
@@ -48,20 +48,25 @@ export default defineConfig({
         },
     },
     plugins: [
-        // copyDtsFiles: worker.d.ts imports the hand-written src/three-gaussian-splat/cpp-sorter/ISort.d.ts
-        isProd ? declarations({copyDtsFiles: true}) : null,
+        isProd ? declarations() : null,
         replace({
+            // Spark (bundled, pre-built ESM) imports three and FullScreenQuad: use the three.js of threepipe
             'from \'three\'': 'from \'threepipe\'',
-            'from "three"': 'from \'threepipe\'', // TS sources reach this transform with double quotes (oxc)
+            'from "three"': 'from \'threepipe\'', // TS sources and Spark's dist use double quotes
+            'from "three/addons/postprocessing/Pass.js"': 'from \'threepipe\'',
+            'from \'three/addons/postprocessing/Pass.js\'': 'from \'threepipe\'',
+            delimiters: ['', ''],
+            preventAssignment: true,
+        }),
+        replace({ // fails the build on any other three/ import (an unresolved `unknown/` package): add it above
+            'from \'three/': 'from \'unknown/',
+            'from "three/': 'from "unknown/',
             delimiters: ['', ''],
             preventAssignment: true,
         }),
         replace({
             'process.env.NODE_ENV': JSON.stringify(isProd ? 'production' : 'development'),
             preventAssignment: true,
-        }),
-        glsl({ // todo: minify glsl.
-            include: 'src/**/*.glsl',
         }),
         // postcss({
         //     modules: false,
