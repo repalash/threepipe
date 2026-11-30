@@ -37,6 +37,7 @@ uniform float frameCount;
 uniform float uJitter;             // 0 or 1
 uniform float uIntensity;          // scale of the colour: the transfer function colour is emitted light when unlit
 uniform mat3 uNormalMatrix;        // object to view, for normals (object.normalMatrix)
+#include <vol_value_scale>
 
 #ifdef VOL_SKIP
 // empty space skipping, see EmptySpaceMap and MinMaxBlocks
@@ -78,6 +79,16 @@ uniform float uAOReady;
 uniform float uAOBias;             // lookup offset out of the surface, in voxels of the field
 #endif
 
+#if defined(VOL_LABELS) && VOLUME_MODE == 0
+// labels (material.labelField), composite mode only
+#define VOL_LABELS_ON
+uniform highp sampler3D uLabelMap; // LabelColorVolume: label colour premultiplied by opacity
+uniform float uLabelReady;
+uniform float uLabelsOnly;         // 1: the label map is the field shown, the labels show alone
+uniform float uLabelOpacity;
+uniform mat4 uLabelTransform;      // texture coordinate to that of the label map (their patient spaces)
+#endif
+
 #ifdef VOL_GRADIENT_MAP
 uniform highp sampler3D uGradientMap; // GradientField: direction * 0.5 + 0.5, length / VOL_GRADIENT_MAX
 uniform float uGradientReady;
@@ -104,6 +115,11 @@ uniform float uGradientReady;
 
 float volSample(vec3 uvw);
 vec4 volClassify(float v, vec3 uvw);
+// the transfer function at a coordinate: texel i holds the value at i / (width - 1) (TransferFunction.bake), its
+// centre is at (i + 0.5) / width
+vec4 volClassifyTransfer(float v) {
+    return texture2D(transferMap, vec2((clamp(v, 0.0, 1.0) * (VOL_TF_WIDTH - 1.0) + 0.5) / VOL_TF_WIDTH, 0.5));
+}
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir);
 void volBlend(inout vec4 acc, vec4 s);
 
@@ -124,11 +140,35 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
 
 // value on the transfer function at a texture coordinate
 float volValue(vec3 uvw) {
-    return volSample(uvw) * uValueMap.x + uValueMap.y;
+    return volScale(volSample(uvw) * uValueMap.x + uValueMap.y);
 }
 
 vec3 volGradient(vec3 uvw);
 vec3 volLight(vec3 albedo, vec3 uvw, int model);
+
+#ifdef VOL_LABELS_ON
+// colour and opacity of the labels at a texture coordinate (linear filtering of premultiplied colour: smooth edges)
+vec4 volLabel(vec3 uvw) {
+    if (uLabelReady < 0.5) return vec4(0.0);
+    vec3 l = (uLabelTransform * vec4(uvw, 1.0)).xyz;
+    if (any(lessThan(l, vec3(0.0))) || any(greaterThan(l, vec3(1.0)))) return vec4(0.0);
+    vec4 c = texture(uLabelMap, l);
+    return c.a > 1.0 / 512.0 ? vec4(c.rgb / c.a, c.a * uLabelOpacity) : vec4(0.0);
+}
+// derivative of the label opacity per texture unit: the normal of label surfaces
+vec3 volLabelGradient(vec3 uvw) {
+    vec3 l = (uLabelTransform * vec4(uvw, 1.0)).xyz;
+    vec3 size = vec3(textureSize(uLabelMap, 0));
+    vec3 e = 1.0 / size;
+    vec3 g = vec3(
+        texture(uLabelMap, l + vec3(e.x, 0., 0.)).a - texture(uLabelMap, l - vec3(e.x, 0., 0.)).a,
+        texture(uLabelMap, l + vec3(0., e.y, 0.)).a - texture(uLabelMap, l - vec3(0., e.y, 0.)).a,
+        texture(uLabelMap, l + vec3(0., 0., e.z)).a - texture(uLabelMap, l - vec3(0., 0., e.z)).a
+    ) * (0.5 * size * uLabelOpacity);
+    // per label texture unit to per texture unit (chain rule)
+    return transpose(mat3(uLabelTransform)) * g;
+}
+#endif
 
 #ifdef VOL_SKIP
 // the block of a texture coordinate: blocks of uBlockSize voxels, with voxel centres at integer coordinates. Block 0
@@ -161,8 +201,9 @@ vec2 volBlockRange(vec3 blk) {
     vec2 mm = texelFetch(uMinMaxMap, ivec3(blk), 0).rg;
     float t0 = uOpenEnds > 0.5 && mm.x <= 0.0 ? -1e6 : mm.x;
     float t1 = uOpenEnds > 0.5 && mm.y >= 1.0 ? 1e6 : mm.y;
-    float v0 = t0 * uValueMap.x + uValueMap.y;
-    float v1 = t1 * uValueMap.x + uValueMap.y;
+    // the scales are monotonic: the range of the scaled values is that of the scaled ends
+    float v0 = volScale(t0 * uValueMap.x + uValueMap.y);
+    float v1 = volScale(t1 * uValueMap.x + uValueMap.y);
     return vec2(min(v0, v1), max(v0, v1));
 }
 #endif
@@ -251,7 +292,8 @@ void main() {
 
     // empty space skipping: only samples that add nothing are skipped, so the image is the same. Off with a custom
     // volSample or volClassify, which the block maps know nothing about.
-    #if defined(VOL_SKIP) && !defined(VOL_CUSTOM_SAMPLE) && !defined(VOL_CUSTOM_CLASSIFY)
+    // the maps know the transfer function, not the labels
+    #if defined(VOL_SKIP) && !defined(VOL_CUSTOM_SAMPLE) && !defined(VOL_CUSTOM_CLASSIFY) && !defined(VOL_LABELS_ON)
     #define VOL_SKIP_ON
     #endif
 
@@ -455,10 +497,24 @@ void main() {
 
 // derivative of the transfer function coordinate per texture unit
 vec3 volGradient(vec3 uvw) {
+    #ifdef VOL_LABELS_ON
+    // label surfaces take their normal from the label opacity, where the labels are more opaque than the scan
+    if (uLabelReady > 0.5) {
+        if (uLabelsOnly > 0.5) return volLabelGradient(uvw);
+        float la = volLabel(uvw).a;
+        if (la > 0.0 && la >= volClassifyTransfer(volValue(uvw)).a) return volLabelGradient(uvw);
+    }
+    #endif
+    // the value scale stretches the gradient by its slope (chain rule)
+    #if VOL_VALUE_SCALE != 0
+    float slope = volScaleSlope(volSample(uvw) * uValueMap.x + uValueMap.y);
+    #else
+    float slope = 1.0;
+    #endif
     #if defined(VOL_GRADIENT_MAP) && !defined(VOL_CUSTOM_SAMPLE)
     if (uGradientReady > 0.5) {
         vec4 g = texture(uGradientMap, uvw);
-        return (g.rgb * 2.0 - 1.0) * (max(g.a, 1.0 / 255.0) * VOL_GRADIENT_MAX) * uVolumeSize * uValueMap.x;
+        return (g.rgb * 2.0 - 1.0) * (max(g.a, 1.0 / 255.0) * VOL_GRADIENT_MAX) * uVolumeSize * uValueMap.x * slope;
     }
     #endif
     vec3 e = 1.0 / uVolumeSize;
@@ -466,7 +522,7 @@ vec3 volGradient(vec3 uvw) {
         volSample(uvw + vec3(e.x, 0., 0.)) - volSample(uvw - vec3(e.x, 0., 0.)),
         volSample(uvw + vec3(0., e.y, 0.)) - volSample(uvw - vec3(0., e.y, 0.)),
         volSample(uvw + vec3(0., 0., e.z)) - volSample(uvw - vec3(0., 0., e.z))
-    ) * (0.5 * uVolumeSize * uValueMap.x);
+    ) * (0.5 * uVolumeSize * uValueMap.x * slope);
 }
 
 #ifdef VOL_LIGHTING
@@ -648,8 +704,15 @@ float volSample(vec3 uvw) {
 
 #ifndef VOL_CUSTOM_CLASSIFY
 vec4 volClassify(float v, vec3 uvw) {
-    // texel i holds the value at i / (width - 1) (TransferFunction.bake); its centre is at (i + 0.5) / width
-    return texture2D(transferMap, vec2((clamp(v, 0.0, 1.0) * (VOL_TF_WIDTH - 1.0) + 0.5) / VOL_TF_WIDTH, 0.5));
+    #ifdef VOL_LABELS_ON
+    if (uLabelsOnly > 0.5) return volLabel(uvw);
+    vec4 s = volClassifyTransfer(v);
+    // the labels over the scan: their colour where they are, the larger opacity
+    vec4 l = volLabel(uvw);
+    return vec4(mix(s.rgb, l.rgb, l.a), max(s.a, l.a));
+    #else
+    return volClassifyTransfer(v);
+    #endif
 }
 #endif
 

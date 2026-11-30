@@ -1,3 +1,4 @@
+import {setValueScaleUniforms, valueScaleGLSL, valueScaleUniforms, VolumeValueScale} from '../scaling'
 import {
     Data3DTexture,
     DataTexture,
@@ -33,6 +34,11 @@ export interface EmptySpaceParams {
      * The baked transfer function (RGBA bytes); its opacity decides `transfer` occupancy.
      */
     transferTexture: DataTexture
+    /**
+     * The value scale of the material ({@link VolumeMaterial.valueScale}) and its log exponent. Default linear.
+     */
+    valueScale?: VolumeValueScale
+    logExponent?: number
 }
 
 const occupancyKernel = `
@@ -41,13 +47,15 @@ uniform sampler2D uTfCount;   // number of transfer function texels with opacity
 uniform vec2 uValueMap;
 uniform float uIso;
 uniform int uMode;            // 0 transfer, 1 iso
+${valueScaleGLSL}
 uniform int uOpenEnds;        // 1: 0 and 1 also stand for values below and above (see MinMaxBlocks)
 vec4 kernel(ivec3 b) {
     vec2 mm = texelFetch(uMinMax, b, 0).rg;
     float t0 = uOpenEnds == 1 && mm.x <= 0.0 ? -1e6 : mm.x;
     float t1 = uOpenEnds == 1 && mm.y >= 1.0 ? 1e6 : mm.y;
-    float v0 = t0 * uValueMap.x + uValueMap.y;
-    float v1 = t1 * uValueMap.x + uValueMap.y;
+    // the scales are monotonic: the range of the scaled values is that of the scaled ends
+    float v0 = volScale(t0 * uValueMap.x + uValueMap.y);
+    float v1 = volScale(t1 * uValueMap.x + uValueMap.y);
     float lo = min(v0, v1);
     float hi = max(v0, v1);
     bool occupied;
@@ -146,7 +154,8 @@ export class EmptySpaceMap extends DerivedField {
      */
     setParams(params: EmptySpaceParams) {
         const tex = params.transferTexture
-        const key = [params.mode, this.minMax.openEnds, params.valueMap[0], params.valueMap[1], params.mode === 'iso' ? params.iso : '', tex.uuid, tex.version].join(',')
+        const key = [params.mode, this.minMax.openEnds, params.valueMap[0], params.valueMap[1], params.mode === 'iso' ? params.iso : '', tex.uuid, tex.version,
+            params.valueScale ?? 'linear', params.valueScale === 'log' ? params.logExponent ?? 1000 : ''].join(',')
         this._params = params
         if (key !== this._key) {
             this._key = key
@@ -195,7 +204,7 @@ export class EmptySpaceMap extends DerivedField {
         if (!this._occupancy) this._occupancy = new VolumeKernel({
             name: 'VolumeOccupancy',
             fragment: occupancyKernel,
-            uniforms: {uMinMax: {value: null}, uTfCount: {value: null}, uValueMap: {value: [1, 0]}, uIso: {value: 0.5}, uMode: {value: 0}, uOpenEnds: {value: 0}},
+            uniforms: {uMinMax: {value: null}, uTfCount: {value: null}, uValueMap: {value: [1, 0]}, uIso: {value: 0.5}, uMode: {value: 0}, uOpenEnds: {value: 0}, ...valueScaleUniforms()},
         })
         if (!this._distance) this._distance = new VolumeKernel({
             name: 'VolumeChebyshevDistance',
@@ -222,6 +231,7 @@ export class EmptySpaceMap extends DerivedField {
                 occ.uniforms.uIso.value = p.iso
                 occ.uniforms.uMode.value = p.mode === 'iso' ? 1 : 0
                 occ.uniforms.uOpenEnds.value = this.minMax.openEnds ? 1 : 0
+                setValueScaleUniforms(occ.uniforms, p.valueScale ?? 'linear', p.logExponent ?? 1000)
             },
         },
         {kernel: dist, target: b, cost: size[0], before: axis(a, [1, 0, 0], 1)},
