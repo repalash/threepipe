@@ -22,9 +22,10 @@ const CORS_PROXY = 'https://generic-cors-proxy.repalash.workers.dev/'
 /**
  * One file per format, with its credit. Change the URLs here to host the files elsewhere.
  * `view`: the camera position for the file (it is centered at the origin and scaled to a radius of 1), looking at
- * `target` (default the origin).
+ * `target` (default the origin). `up`: the up direction of a file that is not y-up (it is loaded as it is and turned
+ * so that this direction is up), instead of the loader's default orientation.
  */
-const FORMATS = [
+const FORMATS: {format: string, name: string, url: string, credit: string, view: number[], target?: number[], up?: number[]}[] = [
     {
         format: '.splat', name: 'Bonsai',
         url: 'https://samples.threepipe.org/splat/bonsai.splat',
@@ -44,18 +45,19 @@ const FORMATS = [
         view: [1.8, 0.4, 2.3],
     },
     {
-        format: '.sog', name: 'Apartment',
-        url: 'https://playcanvas.vercel.app/static/assets/splats/apartment.sog',
-        credit: '"SA3D_R&amp;D_XP47" by <a href="https://superspl.at/view?id=cdcec084" target="_blank" rel="noopener">Stéphane Agullo</a> (CC BY 4.0), from the PlayCanvas engine examples.',
-        // the apartment is a small part of its bounds (far floaters): a close view of it, from above
-        view: [0.15, 0.1, 0.32], target: [0, -0.11, -0.03],
+        format: '.sog', name: 'Bicycle',
+        url: 'https://playcanvas.vercel.app/static/assets/splats/bicycle.sog',
+        credit: 'Bicycle, from the <a href="https://github.com/playcanvas/engine/tree/main/examples/assets/splats" target="_blank" rel="noopener">PlayCanvas engine examples</a>.',
+        view: [2.1, 0.35, 0.6],
     },
     {
         format: '.ksplat', name: 'Bonsai (trimmed)',
         // no CORS headers on the host
         url: CORS_PROXY + 'https://projects.markkellogg.org/threejs/assets/data/bonsai/bonsai_trimmed.ksplat',
         credit: 'Bonsai (trimmed), from the <a href="https://github.com/mkkellogg/GaussianSplats3D" target="_blank" rel="noopener">GaussianSplats3D</a> demo by Mark Kellogg.',
-        view: [0.9, 0.5, 2.4],
+        // the scene is not y-up: its up direction, from the camera of the GaussianSplats3D bonsai demo
+        up: [0.01933, -0.75830, -0.65161],
+        view: [0.3, 0.9, 2.5],
     },
     {
         format: 'glTF', name: 'Butterfly as KHR_gaussian_splatting',
@@ -119,7 +121,7 @@ async function show(index: number, source: string | File, sizeHint?: number) {
     currentIndex = index
     document.querySelectorAll<HTMLButtonElement>('#formats button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
     $('credit').innerHTML = item.credit
-    $('stat-format').textContent = typeof source === 'string' ? item.format : 'glb, KHR_gaussian_splatting'
+    $('stat-format').textContent = typeof source === 'string' ? item.format : 'glb'
     for (const s of ['size', 'splats', 'sh']) $('stat-' + s).textContent = '–'
     $('stat-time').textContent = 'loading…'
     $('stat-time').dataset.loading = ''
@@ -129,7 +131,8 @@ async function show(index: number, source: string | File, sizeHint?: number) {
     current = undefined
 
     const start = performance.now()
-    const obj = await viewer.load<IObject3D>(source, {autoCenter: true, autoScale: true, autoScaleRadius: 1})
+    const up = typeof source === 'string' ? item.up : undefined
+    const obj = await viewer.load<IObject3D>(source, up ? {autoCenter: false, autoScale: false, splat: {flipY: false}} : {autoCenter: true, autoScale: true, autoScaleRadius: 1})
     if (id !== loadId) { // switched to another format while this one loaded
         obj?.dispose()
         return
@@ -143,6 +146,13 @@ async function show(index: number, source: string | File, sizeHint?: number) {
     await obj._loadingPromise
     await splat?._loadingPromise
     if (id !== loadId) return
+    if (up) {
+        // turn the file's up direction to +y, then center and scale it as the others
+        obj.quaternion.setFromUnitVectors(new Vector3(...up).normalize(), new Vector3(0, 1, 0))
+        obj.updateMatrix()
+        obj.autoCenter?.()
+        obj.autoScale?.(1)
+    }
     delete $('stat-time').dataset.loading
     $('stat-time').textContent = ((performance.now() - start) / 1000).toFixed(2) + ' s'
     const size = sizeHint ?? (typeof source === 'string' ? sizes.get(source) : source.size)
