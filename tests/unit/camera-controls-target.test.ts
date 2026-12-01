@@ -59,4 +59,13 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         cam.setDirty()
         expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
     })
+
+    test('controls with a target that is the camera target: setDirty still looks at it (as before)', () => {
+        const cam = camera()
+        const controls = cam.controls as any
+        controls.target = cam.target
+        controls.turn(new Vector3(5, 0, 5))
+        cam.setDirty()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+    })
 })
