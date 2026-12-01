@@ -42,6 +42,12 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     preprocessMaterial = (material: IMaterial, renderToGBuffer?: boolean) => {
         renderToGBuffer = renderToGBuffer ?? material.userData.renderToGBuffer
         if (material.userData.pluginsDisabled) renderToGBuffer = false
+        // A material with allowOverride false (like the ShaderMaterial of a third-party renderer) is not drawn with the
+        // override material of the pass but with its own shader, which writes its colour into the target. It is left out,
+        // unless the material asks to be drawn itself (userData.renderToGBuffer or renderToDepth true), or the pass
+        // forced it on the object (customDepthMaterial, customGBufferMaterial).
+        if (this.overrideMaterial && material.allowOverride === false && !this._forcedMaterials.has(material) &&
+            material.userData.renderToGBuffer !== true && material.userData.renderToDepth !== true) renderToGBuffer = false
         if (
             material.transparent && (renderToGBuffer || renderToGBuffer !== false && material.opacity > 0.99 && !material.map && !material.alphaMap) || // transparent and render to gbuffer (or draws as opaque, when not set)
             !material.transparent && !material.transmission && renderToGBuffer === false // opaque and dont render to gbuffer
@@ -85,6 +91,8 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     }
 
     private _savedForcedMaterials = new Map<IObject3D, IObject3D['forcedOverrideMaterial']>()
+    /** The materials set with {@link forceObjectMaterial} in the current render: drawn as they are, by design */
+    private _forcedMaterials = new Set<Material>()
 
     /**
      * Sets `object.forcedOverrideMaterial` for the render of this pass, and saves the one that the object had: a plugin
@@ -93,6 +101,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     forceObjectMaterial(object: IObject3D, material: Material) {
         if (!this._savedForcedMaterials.has(object)) this._savedForcedMaterials.set(object, object.forcedOverrideMaterial)
         object.forcedOverrideMaterial = material
+        this._forcedMaterials.add(material)
     }
 
     /** Puts back the `forcedOverrideMaterial` that the object had before {@link forceObjectMaterial} */
@@ -194,6 +203,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
         renderer.setRenderTarget(t, activeCubeFace, activeMipLevel)
 
         objects.forEach(o => this.postprocessObject(o))
+        this._forcedMaterials.clear()
     }
 
     beforeRender(scene: IScene, camera: ICamera, _: IRenderManager): void {
