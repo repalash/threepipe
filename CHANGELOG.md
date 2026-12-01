@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
 ### Added
 
 - glTF: ambient and hemisphere lights are saved, with the `WEBGI_lights_ambient` extension (`GLTFLightsAmbientExtension`, in `GLTFExporter2.ExportExtensions` and `GLTFLoader2.ImportExtensions`). `KHR_lights_punctual` has only directional, point and spot lights, so these lights were left out of saved scenes (the node stayed, as an empty object). The lights are in an array at the root of the file and nodes use them by index, as in `KHR_lights_punctual`; on import the node is an `AmbientLight2` or `HemisphereLight2`. See [Saving three.js properties in glTF](https://threepipe.org/notes/gltf-three-extras-ext.html)

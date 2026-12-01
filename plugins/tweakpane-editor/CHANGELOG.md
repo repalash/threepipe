@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-01
+
 ### Added
 
 - `UiConfigForm` is now `uiconfig.js/dom` (uiconfig.js 0.5), which threepipe exports: the `bar` and `stack` layouts (a toolbar of buttons, toggle buttons, selects and fields in a popover; the examples use the stack in their card, `createExampleCard`), the `icon` of a config (SVG markup, an image URL or a Lucide icon name: `lucideIcons`, `lucideIcon(name)`), and async buttons that are disabled with a spinner until they settle, with errors to `onError`. The editor still exports `UiConfigForm`, `isIntegerName`, `lucideIcons`, `lucideIcon` and the types, from threepipe, so imports from the editor keep working. Example: `ui-config-form`.

@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/plugin-tweakpane-editor",
     "description": "Tweakpane Editor Plugin for ThreePipe",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "devDependencies": {
         "tippy.js": "^6.3.7",
         "@repalash/treejs": "^2.0.0"

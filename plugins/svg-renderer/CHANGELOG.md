@@ -6,9 +6,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
-
-- NA
+## [0.3.0] - 2026-12-01
 
 ### Changed
 

@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/webgi-plugins",
     "description": "WebGi - Realistic Rendering Plugins for ThreePipe.",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "devDependencies": {
         "rand-seed": "^2.1.7"
     },

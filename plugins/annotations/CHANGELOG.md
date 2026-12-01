@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-01
+
 ### Added
 
 - ← and → are actions (`AnnotationsPlugin.actions`: `annotations.next`, `annotations.prev`), registered in `viewer.actions`, so a UI lists them and the app can change their keys; they run before the arrow keys of the camera controls (`capture`), also while an arrow is held (it goes on through the annotations); with the focus on the page and more viewers, the viewer with the last pointer press takes them. Esc stays a key of the card. A key on a focused checkbox or button is not a key typed in a text field
