@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, describe, expect, test} from 'vitest'
 import {BoxGeometry, EventDispatcher, Mesh, Quaternion, Vector3} from 'three'
-import {FirstPersonControls2, PerspectiveCamera2} from 'threepipe'
+import {FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
 
 /** Controls without a target that turn the camera, as FirstPersonControls2 and PointerLockControls2 do */
 class TurnControls extends EventDispatcher<any> {
@@ -41,23 +41,37 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         expect(cam.quaternion.angleTo(turned)).toBeLessThan(1e-6)
     })
 
-    test('while the user cannot use the controls (an animation), setDirty still looks at the target', () => {
+    test('the target follows a turn: turning interactions off keeps the view (no snap back)', () => {
+        const cam = camera()
+        ;(cam.controls as TurnControls).turn(new Vector3(5, 0, 5))
+        const look = cam.getWorldDirection(new Vector3())
+        const toTarget = cam.target.clone().sub(cam.position)
+        expect(toTarget.length()).toBeCloseTo(5, 6) // a turn keeps its distance
+        expect(toTarget.angleTo(look)).toBeLessThan(1e-6)
+        cam.setInteractions(false, 'drag') // as TransformControlsPlugin does while dragging, or an animation at its start
+        expect(cam.canUserInteract).toBe(false)
+        cam.setDirty()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(look)).toBeLessThan(1e-6)
+    })
+
+    test('while the user cannot use the controls (an animation), setDirty looks at a target set from outside', () => {
         const cam = camera()
         ;(cam.controls as TurnControls).turn(new Vector3(5, 0, 5))
         cam.setInteractions(false, 'animation')
-        expect(cam.canUserInteract).toBe(false)
+        cam.target.set(-5, 0, 5)
         cam.setDirty()
-        const look = cam.getWorldDirection(new Vector3())
-        expect(look.angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+        const toTarget = new Vector3(-5, 0, 0).normalize()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(toTarget)).toBeLessThan(1e-6)
     })
 
-    test('with the controls disabled, setDirty looks at the target', () => {
+    test('with the controls disabled, setDirty looks at a target set from outside', () => {
         const cam = camera()
         const controls = cam.controls as TurnControls
         controls.turn(new Vector3(5, 0, 5))
         controls.enabled = false
+        cam.target.set(-5, 0, 5)
         cam.setDirty()
-        expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+        expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(-5, 0, 0).normalize())).toBeLessThan(1e-6)
     })
 
     test('controls with a target that is the camera target: setDirty still looks at it (as before)', () => {
@@ -112,5 +126,29 @@ describe('FirstPersonControls2', () => {
 
     test('the default look speed is 0.2 (three.js has 0.005, its examples set 0.2)', () => {
         expect(new FirstPersonControls2(new PerspectiveCamera2('') as any, element()).lookSpeed).toBe(0.2)
+    })
+})
+
+describe('PointerLockControls2', () => {
+    test('walking (moveForward, moveRight) keeps the target straight ahead: turning interactions off keeps the view', () => {
+        const doc = {addEventListener() {}, removeEventListener() {}}
+        const cam = new PerspectiveCamera2('') as any
+        cam.setControlsCtor('lock', (object: any) => new PointerLockControls2(object, {ownerDocument: doc, addEventListener() {}, removeEventListener() {}} as any))
+        cam.userData.autoLookAtTarget = true
+        cam.userData.__isMainCamera = true
+        cam.position.set(0, 0, 5)
+        cam.target.set(0, 0, 0)
+        cam.lookAt(cam.target)
+        cam.controlsMode = 'lock'
+        const controls = cam.controls as PointerLockControls2
+        cam.updateMatrix()
+        controls.moveForward(2)
+        controls.moveRight(1)
+        expect(cam.position.toArray().map((x: number) => +x.toFixed(6))).toEqual([1, 0, 3])
+        const look = cam.getWorldDirection(new Vector3())
+        expect(cam.target.clone().sub(cam.position).angleTo(look)).toBeLessThan(1e-6)
+        cam.setInteractions(false, 'drag')
+        cam.setDirty()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(look)).toBeLessThan(1e-6)
     })
 })

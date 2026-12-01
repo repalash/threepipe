@@ -283,8 +283,12 @@ export class OrthographicCamera2<TE extends ICameraEventMap = ICameraEventMap> e
         this.controlsCtors.delete(key)
     }
 
+    private _tempVec = new Vector3()
     private _controlsChanged = ()=>{
         if (this._controls && this._controls.target) this.refreshTarget(undefined, false)
+        // controls without a target (first person, pointer lock) turn and move the camera: the target stays straight ahead (at
+        // its distance from the camera), so a lookAt of the target (interactions off, the start of an animation) keeps the view
+        else if (this._controls) this.refreshTarget(this.target.distanceTo(this.getWorldPosition(this._tempVec)) || undefined, false)
         this.setDirty({change: 'controls'})
     }
 

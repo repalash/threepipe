@@ -151,6 +151,7 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
         _vector.crossVectors(this.object.up, _vector)
 
         this.object.position.addScaledVector(_vector, distance)
+        this.dispatchEvent(_changeEvent) // the camera moves its target along
 
     }
 
@@ -159,6 +160,7 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
         _vector.setFromMatrixColumn(this.object.matrix, 0)
 
         this.object.position.addScaledVector(_vector, distance)
+        this.dispatchEvent(_changeEvent) // the camera moves its target along
 
     }
 
