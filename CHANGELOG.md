@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 
 - `PickingPlugin.selectParent(obj?)` and the action `picking.selectParent` (no key; the Select Parent button of the selection UI calls it). The actions Focus, Hide or show, Duplicate, Delete and Select the parent have an `icon`, for a UI that shows them as buttons; the Duplicate Object and Delete Object buttons of an object's uiConfig have the same icons, so a folder header or the inspector head shows them as icons (Tweakpane and Blueprint draw SVG markup). The `label` and `icon` of an action can be getters that follow a state: Hide or show is `Hide` with the eye, and `Show` with the crossed eye while the first selected object is hidden.
 - `UiTags.Inline` (`inline`): a `context-menu` button that stays in its folder in a UI that moves the menu buttons out of the settings (the inspector of the tweakpane editor).
+- Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 
 ## [0.7.0] - 2026-12-01
 
