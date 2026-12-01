@@ -1005,6 +1005,29 @@ describe('LayersPanelPlugin', () => {
         expect(names(list)).toContain('part')
     })
 
+    test('a selection inside a leaf (a mesh in a mesh, as a click in the viewport gives) has its row, the other children stay hidden', () => {
+        const {layers, list, picking, sun, modelRoot} = setup()
+        const body = mesh('body')
+        const inner = mesh('inner')
+        body.add(inner)
+        body.add(mesh('other'))
+        modelRoot.add(body)
+        layers.refresh(true)
+        flush()
+        expect(names(list)).not.toContain('inner')
+        picking.select([inner])
+        flush()
+        expect(layers.isExpanded(body as any)).toBe(true)
+        expect(names(list)).toEqual(['watch', 'Sun', 'Camera', 'body', 'inner'])
+        expect(has(row(list, 'inner'), 'lyp-sel')).toBe(true)
+        expect(has(row(list, 'body'), 'lyp-sel-parent')).toBe(true)
+        // the selection moves out: the row goes, and body has no caret again
+        picking.select([sun])
+        flush()
+        expect(names(list)).toEqual(['watch', 'Sun', 'Camera', 'body'])
+        expect(part(row(list, 'body'), 'lyp-caret').dataset.state).toBe('')
+    })
+
     test('clicks: a click on a selected row unselects it with clickToUnselect; a double-click focuses, the name renames', () => {
         const {layers, list, picking, sun, watch} = setup()
         row(list, 'Sun').fire('click')

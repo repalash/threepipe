@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `LayersPanelPlugin`: an object selected inside a mesh (or a line, points, a camera or a light, the `leafTypes`) has its row. A click in the viewport can select a mesh that is the child of another mesh, as in many glTF files; the list marked the parent but had no row for the selection, and the parent could not be opened. The children of such an object still show only when they are or hold the selection (`showLeafChildren` shows all)
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
