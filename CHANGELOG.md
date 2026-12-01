@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - Controls without a target (`threeFirstPerson`, `pointerLock`, `deviceOrientation`) turn the camera again: with `autoLookAtTarget` on (the viewer sets it on its camera), each update of the camera turned it back to its `target`, so looking around did nothing. While the user can use such controls, the camera no longer looks at its target; with the controls disabled or interactions off (a camera animation), it still does
+- `camera.fitObject()` (and `CameraViewPlugin.animateToFitObject` with no duration) turns the camera to the objects itself, also while controls without a target are in use; `FirstPersonControls2` keeps a turn of the camera made from outside (`setView`, `fitObject`) instead of going back to its own look direction on the next update
 - `FirstPersonControls2.lookSpeed` is 0.2 by default (was 0.005, the default of three.js, which turned about 2° a second with the pointer near the edge; every three.js example that uses these controls sets 0.2)
 
 ## [0.7.0] - 2026-12-01

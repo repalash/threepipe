@@ -1,5 +1,5 @@
 import {iObjectCommons} from './iObjectCommons'
-import {Camera, IUniform, Object3D, Vector3} from 'three'
+import {Camera, IUniform, Matrix4, Object3D, Vector3} from 'three'
 import type {ICamera, ICameraEventMap, ICameraSetDirtyOptions} from '../ICamera'
 import {CameraView, ICameraView} from '../camera/CameraView'
 import {Box3B} from '../../three/math/Box3B'
@@ -228,6 +228,8 @@ export const iCameraCommons = {
         view.target.copy(center)
         const direction = new Vector3().subVectors(view.target, view.position).normalize()
         view.position.copy(direction.multiplyScalar(-distance).add(view.target))
+        // face the target here: setDirty does not turn the camera to it while controls without a target are in use
+        view.quaternion.setFromRotationMatrix(new Matrix4().lookAt(view.position, view.target, this.up))
         this.setView(view)
     },
 

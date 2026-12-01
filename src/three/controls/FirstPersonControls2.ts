@@ -1,4 +1,4 @@
-import {EventDispatcher, MathUtils, Object3D, Spherical, Vector3} from 'three'
+import {EventDispatcher, MathUtils, Object3D, Quaternion, Spherical, Vector3} from 'three'
 import {IEvent, now, serialize} from 'ts-browser-helpers'
 import {uiInput, uiPanelContainer, uiToggle} from 'uiconfig.js'
 import {ICameraControls, ICameraControlsEventMap} from '../../core'
@@ -257,8 +257,13 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
     private targetPosition = new Vector3()
 
     private _lastTime = -1 // in ms
+    /** The rotation that the last update gave the object: a different one was set from outside (setView, fitObject) */
+    private _lastQuaternion = new Quaternion()
+    private _turned = false
 
     update() {
+        // the camera was turned from outside since the last update: look from there, not from the angles kept here
+        if (this._turned && !this._lastQuaternion.equals(this.object.quaternion)) this.setOrientation()
         const time = now() // in ms
         const delta = (this._lastTime < 0 ? 16 : Math.min(time - this._lastTime, 1000)) / 1000 // in secs
         this._lastTime = time
@@ -325,6 +330,8 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
         this.targetPosition.setFromSphericalCoords(1, phi, theta).add(position)
 
         this.object.lookAt(this.targetPosition)
+        this._lastQuaternion.copy(this.object.quaternion)
+        this._turned = true
         this.dispatchEvent(_changeEvent)
 
     }

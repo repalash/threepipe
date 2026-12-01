@@ -1,6 +1,6 @@
-import {describe, expect, test} from 'vitest'
-import {EventDispatcher, Quaternion, Vector3} from 'three'
-import {PerspectiveCamera2} from 'threepipe'
+import {afterAll, beforeAll, describe, expect, test} from 'vitest'
+import {BoxGeometry, EventDispatcher, Mesh, Quaternion, Vector3} from 'three'
+import {FirstPersonControls2, PerspectiveCamera2} from 'threepipe'
 
 /** Controls without a target that turn the camera, as FirstPersonControls2 and PointerLockControls2 do */
 class TurnControls extends EventDispatcher<any> {
@@ -67,5 +67,50 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         controls.turn(new Vector3(5, 0, 5))
         cam.setDirty()
         expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+    })
+
+    test('fitObject turns the camera to the object, also while target-less controls are in use', () => {
+        const cam = camera()
+        ;(cam.controls as TurnControls).turn(new Vector3(-5, 0, 5)) // looking away from the object
+        const box = new Mesh(new BoxGeometry(1, 1, 1))
+        box.position.set(3, 0, 0)
+        box.updateMatrixWorld()
+        cam.fitObject(box)
+        cam.updateMatrixWorld()
+        const toBox = new Vector3(3, 0, 0).sub(cam.getWorldPosition(new Vector3())).normalize()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(toBox)).toBeLessThan(1e-6)
+    })
+})
+
+describe('FirstPersonControls2', () => {
+    // an element with what the controls use: listeners and its size
+    const element = () => ({addEventListener() {}, removeEventListener() {}, offsetWidth: 800, offsetHeight: 600, offsetLeft: 0, offsetTop: 0}) as any
+    // the controls listen to the keys on the window: Node's window has no listeners
+    const w = globalThis.window as any
+    const had = typeof w.addEventListener === 'function'
+    beforeAll(() => {
+        if (!had) Object.assign(w, {addEventListener() {}, removeEventListener() {}})
+    })
+    afterAll(() => {
+        if (!had) {
+            delete w.addEventListener
+            delete w.removeEventListener
+        }
+    })
+
+    test('a turn of the camera from outside (setView, fitObject) stays: the controls look from there', () => {
+        const cam = new PerspectiveCamera2('') as any
+        cam.position.set(0, 0, 5)
+        cam.lookAt(0, 0, 0)
+        const controls = new FirstPersonControls2(cam, element())
+        controls.update() // the pointer is in the middle: no turn
+        cam.lookAt(5, 0, 5) // from outside
+        const turned = cam.quaternion.clone()
+        controls.update()
+        expect(cam.quaternion.angleTo(turned)).toBeLessThan(1e-3)
+    })
+
+    test('the default look speed is 0.2 (three.js has 0.005, its examples set 0.2)', () => {
+        expect(new FirstPersonControls2(new PerspectiveCamera2('') as any, element()).lookSpeed).toBe(0.2)
     })
 })
