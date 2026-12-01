@@ -11,6 +11,14 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Changed
+
+- `DropzonePlugin.promptForUrl()` returns what `load()` returns (the loaded assets), since it sends no `drop` event; it returned nothing
+
+### Fixed
+
+- `DropzonePlugin.promptForFile()`: the file dialog takes several files, like a drop, so a model can be opened with the files it uses (an .obj with its .mtl and textures, a .gltf with its .bin); it took one file
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
