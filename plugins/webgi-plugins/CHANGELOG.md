@@ -6,9 +6,15 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+## [0.8.0] - 2026-12-01
 
-- NA
+### Changed
+
+- License: the webgi Free Forever License replaces the modified GNU GPL-3.0-only notice, from 0.8.0 (including its prereleases, such as 0.8.0-r172.1); see LICENSE and THIRD_PARTY_NOTICES.md. Releases up to 0.7.0 keep the license they carried
+
+### Fixed
+
+- `BloomPlugin` and `DepthOfFieldPlugin`: setting a setting of their pass in code renders again: the bloom Threshold, Soft Threshold, Intensity, Background Bloom and Debug, and the depth of field Depth Range, Near and Far Blur Scale. They changed only the shader values, so a viewer at rest showed the change only at its next render; the Tweakpane panel hid it because its own change marks the viewer dirty. They now call `setDirty` like the settings of `SSAOPluginPass`
 
 ## [0.7.0] - 2026-10-24
 

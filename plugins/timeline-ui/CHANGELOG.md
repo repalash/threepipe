@@ -6,9 +6,11 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+## [0.1.6] - 2026-12-01
 
-- NA
+### Fixed
+
+- The glTF animation track uses the action's `timeScale` when its `clipData` has none, instead of a `NaN` duration
 
 ## [0.1.5] - 2025-10-27
 
