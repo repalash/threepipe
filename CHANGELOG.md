@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Fixed
+
+- Controls without a target (`threeFirstPerson`, `pointerLock`, `deviceOrientation`) turn the camera again: with `autoLookAtTarget` on (the viewer sets it on its camera), each update of the camera turned it back to its `target`, so looking around did nothing. While the user can use such controls, the camera no longer looks at its target; with the controls disabled or interactions off (a camera animation), it still does
+
 ## [0.7.0] - 2026-12-01
 
 ### Added

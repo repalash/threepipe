@@ -30,8 +30,9 @@ export const iCameraCommons = {
             this.controls.target.copy(this.target)
             // this.controls.update() // this should be done automatically postFrame
         }
-        // if (!this.controls || !this.controls.enabled) {
-        else if (this.userData.autoLookAtTarget) {
+        // controls without a target (first person, pointer lock, device orientation) turn the camera themselves: while the
+        // user can use them, looking at the target would undo each turn
+        else if (this.userData.autoLookAtTarget && !(this.controls && this.controls.enabled !== false && this.canUserInteract)) {
             this.lookAt(this.target)
         }
         // todo refresh target on rotation change if autoLookAtTarget is false? (calculate distanceToTarget from the current/prev target and position
