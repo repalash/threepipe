@@ -43,7 +43,7 @@ All notable changes to this plugin will be documented in this file.
 - The editor's tooltips (the bottom button bar, the fullscreen button, the mode bar, the frame buttons, the camera pill and the sticky notes) share one tippy theme, `editor`: a small dark chip with its arrow, lighter in the dark themes. Before, the button bar tooltips took the panel colours, with a dark arrow in the light themes. The camera pill and the sticky notes add the tippy.js CSS and the theme themselves (once per page), so they also work without `TweakpaneEditorPlugin`.
 - treejs comes from npm, `@repalash/treejs` 2.0.0 (the same code), instead of a git URL, which npm 12 refuses by default. `HierarchyUiPlugin.treeView` is typed `any`: treejs is bundled, so its type could not resolve in consumer declarations.
 - `peerDependencies.threepipe` is `>=0.7.0-next.1` (was `>=0.5.0`): the plugin registers its keys in `viewer.actions`, which threepipe has from 0.7.0. With an older threepipe npm installed it without a warning and adding the plugin threw.
-- `peerDependencies['@threepipe/plugin-tweakpane']` is `>=0.11.0-next.0` (was `>=0.8.4`): the inspector head uses `mountFolderActions` of uiconfig-tweakpane 2.2.0 and later, which plugin-tweakpane has from 0.11.0.
+- `peerDependencies['@threepipe/plugin-tweakpane']` is `>=0.11.0-0` (was `>=0.8.4`): the frame and its light or dark toggle are made for the `clean` and `clean-dark` color modes (`EditorFrame.ThemePairs`), which plugin-tweakpane has from 0.11.0. Its prereleases are in range The inspector head also needs it (`mountFolderActions` of uiconfig-tweakpane 2.2.0 and later).
 
 ### Deprecated
 
