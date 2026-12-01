@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
