@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Fixed
+
+- A loaded file with point clouds or raw shader materials (`PointsMaterial`, `RawShaderMaterial`: no threepipe class) logged `No material template found for type` as an error and `Failed to convert material to IMaterial` as a warning for each material. These materials are upgraded in place, as before, now without the error and the warning
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
