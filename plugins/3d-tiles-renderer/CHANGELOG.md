@@ -10,7 +10,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
-- `CesiumIonAuthPlugin: true` in the plugin options no longer adds a `CesiumIonAuthPlugin` without its options: it needs the `apiToken`, so pass the options object (`{apiToken}`) to add it
+- `TilesRendererPlugin`: `CesiumIonAuthPlugin: true` in the import options threw (the plugin needs `{apiToken}`); only the object form adds the plugin
 
 ## [0.3.3] - 2026-10-23
 
