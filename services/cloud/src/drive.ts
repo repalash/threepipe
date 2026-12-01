@@ -622,9 +622,22 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         }
         // 2. D1 in one batch: the item and its rows take the new id. An upload to the old id that registers after this
         // cleans up after itself (writeFile) and gets a 409. (No row has `deleted_at` now: step 0.)
+        // In the same batch, the objects that must go are kept as rows of the item marked `deleted_at` (not listed, not
+        // counted in the quota): the old object of each file, and the copies made in 1 that no file has (deleted while 1
+        // ran). Step 4 deletes the objects and then these rows; when anything after this batch fails (an R2 read, a copy,
+        // the visibility, the deletes), the rows stay, and deleting the item or the next new id removes the objects, so the
+        // old links do not stay readable for good.
+        const pendingAt = new Date().toISOString(), pendingWhy = 'new id: the old object is not deleted yet'
         const [, moved] = await db.batch([
             db.prepare('UPDATE drive_items SET id = ? WHERE id = ?').bind(id, item.id),
             db.prepare('UPDATE files SET item_id = ?1, path = ?2 || substr(path, ?3) WHERE item_id = ?4 RETURNING path').bind(id, newBase, oldBase.length + 1, item.id),
+            db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
+                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', ?3 || substr(path, ?4), 0, ?5, ?6, ?7 FROM files WHERE item_id = ?5 AND deleted_at IS NULL
+                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, oldBase, newBase.length + 1, id, pendingAt, pendingWhy),
+            db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
+                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', value, 0, ?3, ?4, ?5 FROM json_each(?6) WHERE true
+                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, id, pendingAt, 'new id: a copy of a file deleted during the change',
+                JSON.stringify([...copied.keys()].map(r => newBase + r))),
         ]) as D1Result<{path: string}>[]
         // 3. A file an upload replaced or added while 1 ran (it registered before 2) is copied again: its old object is newer.
         const rels = moved.results.map(r => r.path.slice(newBase.length))
@@ -638,20 +651,19 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         // during 1 leaves a private item whose new unsigned URLs still work.
         const now = await db.prepare('SELECT visibility FROM drive_items WHERE id = ?').bind(id).first<{visibility: Visibility}>()
         await followItem(c, id, rels.filter(rel => !failed.includes(rel)).map(rel => newBase + rel), now?.visibility)
-        // 4. The old objects go, but those of files not copied again; copies of files deleted while 1 ran go too.
-        //    When R2 fails here, the keys left are kept as rows of the item marked `deleted_at` (not listed, not counted in the
-        //    quota): deleting the item or the next new id removes them, so the old links do not stay readable for good.
+        // 4. The old objects go, but those of files not copied again; copies of files deleted while 1 ran go too. Then their
+        //    rows from 2. When R2 fails here, the rows stay (see 2). The old object of a file not copied again keeps its row:
+        //    it goes with the next delete or new id, so its old link does not stay readable for good either.
         const keep = new Set(failed), kept = new Set(rels)
         const stale = [...rels.filter(r => !keep.has(r)).map(r => oldBase + r), ...[...copied.keys()].filter(r => !kept.has(r)).map(r => newBase + r)]
         try {
             await deleteKeys(bucket, stale)
         } catch (e) {
-            await db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
-                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', value, 0, ?3, ?4, 'new id: the old object is not deleted yet' FROM json_each(?5) WHERE true
-                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, id, new Date().toISOString(), JSON.stringify(stale)).run()
             logError('new id: old objects not deleted; kept as pending rows', {item: id, keys: stale.length, error: String(e)})
             throw new HTTPException(503, {message: `the item has the new id ${id}, but its old files could not be deleted yet; they go when you delete the item or change its id again`})
         }
+        await db.prepare('DELETE FROM files WHERE item_id = ?1 AND deleted_at IS NOT NULL AND path IN (SELECT value FROM json_each(?2))')
+            .bind(id, JSON.stringify(stale)).run()
         if (failed.length) {
             logError('new id: files changed during the change were not copied again; their old objects stay', {item: id, from: oldBase, to: newBase, files: failed})
             throw new HTTPException(500, {message: `the item got the new id ${id}, but ${failed.length} file(s) uploaded during the change were not copied; upload them again`})
