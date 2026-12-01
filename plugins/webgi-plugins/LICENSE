@@ -15,10 +15,9 @@ SPDX-License-Identifier: LicenseRef-webgi-FFL-1.0
 
 1. Definitions
 
-   "Plugins" means the software published as the npm package "@threepipe/webgi-plugins", version
-   0.8.0 and later, including its prereleases (such as 0.8.0-r172.1), as published by the Licensor, and its source code in the
-   "plugins/webgi-plugins" folder of the threepipe repository. The term covers source and compiled
-   forms, with or without your modifications.
+   "Plugins" means the software in the npm package "@threepipe/webgi-plugins" as the Licensor
+   publishes it, and its source code in the "plugins/webgi-plugins" folder of the threepipe
+   repository. The term covers source and compiled forms, with or without your modifications.
 
    "Application" means software or a service that you make with the Plugins and offer to its
    users: for example a website, a web, native or desktop application, a hosted service or
@@ -90,7 +89,7 @@ SPDX-License-Identifier: LicenseRef-webgi-FFL-1.0
 
    Keep this license text, or a link to it, in a notices file or licenses page of your
    Application, such as THIRD_PARTY_LICENSES. The text is in the LICENSE file of the Official
-   Package and at https://unpkg.com/@threepipe/webgi-plugins@0.8.0-r172.1/LICENSE. Your build tools can
+   Package and at https://unpkg.com/@threepipe/webgi-plugins@1.0.0/LICENSE. Your build tools can
    remove comments from compiled code.
 
 5. Trademarks
@@ -131,11 +130,9 @@ SPDX-License-Identifier: LicenseRef-webgi-FFL-1.0
    unenforceable, the rest stays in force, and that part is read as narrowly as needed to make
    it enforceable.
 
-10. Relation to other licenses and history
+10. Relation to other licenses
 
    The threepipe core library is licensed separately under the Apache License 2.0. Third-party
-   components keep their own licenses and notices. Releases of "@threepipe/webgi-plugins" before
-   0.8.0 (up to 0.7.0) stay available under the license that each release carried. This license
-   applies from version 0.8.0, including its prereleases.
+   components keep their own licenses and notices.
 
 Contact: palash@shaders.app
