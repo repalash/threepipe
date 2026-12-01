@@ -37,37 +37,44 @@ async function init() {
     }
     toStart()
     camera.controlsMode = 'pointerLock'
-    const controls = camera.controls as PointerLockControls2
+    // the camera makes new controls each time its mode changes (also from the panel): always use the current ones
+    const controls = () => camera.controls instanceof PointerLockControls2 ? camera.controls : undefined
+    const isLocked = () => !!controls()?.isLocked
 
+    // the overlay asks for a click while pointer lock is the mode and the pointer is free
     const overlayEl = document.getElementById('pointerLockOverlay') as HTMLDivElement
-    controls.addEventListener('lock', () => overlayEl.style.display = 'none')
-    controls.addEventListener('unlock', () => overlayEl.style.display = 'flex')
+    const updateOverlay = () => overlayEl.style.display = controls() && !isLocked() ? 'flex' : 'none'
 
     // walking: the controls only turn the camera, the page moves it (W A S D or the arrows, Shift to run), only while
     // the pointer is locked, so typing in the card or the panel does not move it
-    const settings = {walkSpeed: 3}
+    const settings = {walkSpeed: 3, mouseSpeed: 1}
     const keys = new Set<string>()
     const walkKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight']
     window.addEventListener('keydown', (e) => {
-        if (!controls.isLocked || !walkKeys.includes(e.code)) return
+        if (!isLocked() || !walkKeys.includes(e.code)) return
         keys.add(e.code)
         e.preventDefault()
     })
     window.addEventListener('keyup', (e) => keys.delete(e.code))
-    controls.addEventListener('unlock', () => keys.clear())
+    document.addEventListener('pointerlockchange', () => {
+        if (!document.pointerLockElement) keys.clear()
+    })
     let lastTime = performance.now()
     viewer.addEventListener('preFrame', () => {
         const now = performance.now()
         const delta = Math.min(now - lastTime, 500) / 1000 // in seconds; a long pause (another tab) does not jump
         lastTime = now
-        if (!controls.isLocked || !keys.size) return
-        const has = (...codes: string[]) => codes.some(c => keys.has(c))
+        updateOverlay()
+        const c = controls()
+        if (c) c.pointerSpeed = settings.mouseSpeed
+        if (!c?.isLocked || !keys.size) return
+        const has = (...codes: string[]) => codes.some(code => keys.has(code))
         const forward = Number(has('KeyW', 'ArrowUp')) - Number(has('KeyS', 'ArrowDown'))
         const right = Number(has('KeyD', 'ArrowRight')) - Number(has('KeyA', 'ArrowLeft'))
         if (!forward && !right) return
         const step = settings.walkSpeed * (has('ShiftLeft', 'ShiftRight') ? 2.5 : 1) * delta / Math.hypot(forward, right)
-        controls.moveForward(forward * step)
-        controls.moveRight(right * step)
+        c.moveForward(forward * step)
+        c.moveRight(right * step)
         camera.setDirty()
     })
 
@@ -78,9 +85,9 @@ async function init() {
             'Click the canvas to lock the pointer, then move the mouse to look around. W A S D or the arrow keys walk, Shift runs. Esc unlocks the pointer.',
         ],
         actions: [
-            {type: 'monitor', label: 'Pointer', getValue: () => controls.isLocked ? 'Locked: move the mouse to look' : 'Free: click the canvas'},
+            {type: 'monitor', label: 'Pointer', getValue: () => !controls() ? 'Pointer lock is off (Controls Mode)' : isLocked() ? 'Locked: move the mouse to look' : 'Free: click the canvas'},
             {type: 'folder', label: 'Settings', children: [
-                {type: 'slider', label: 'Mouse speed', bounds: [0.2, 3], stepSize: 0.1, property: [controls, 'pointerSpeed']},
+                {type: 'slider', label: 'Mouse speed', bounds: [0.2, 3], stepSize: 0.1, property: [settings, 'mouseSpeed']},
                 {type: 'slider', label: 'Walk speed', bounds: [0.5, 10], stepSize: 0.5, property: [settings, 'walkSpeed']},
             ]},
             {type: 'button', label: 'Back to the start', icon: 'rotate-ccw', value: toStart},

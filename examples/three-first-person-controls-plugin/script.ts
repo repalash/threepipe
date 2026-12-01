@@ -59,6 +59,8 @@ async function init() {
         if (on) overlayEl.style.display = 'none'
     }
     overlayEl.addEventListener('click', () => setFirstPerson(true))
+    // the camera makes new controls each time its mode changes, also from the panel: they get the settings of the card
+    viewer.addEventListener('preFrame', applySettings)
 
     const setting = <K extends keyof typeof settings>(key: K) => ({
         getValue: () => settings[key],
