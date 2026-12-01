@@ -89,6 +89,28 @@ Every pull request that changes or adds an example has a preview link to that ex
 Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access
 link, and follow it. See `services/cloud/README.md`.
 
+## Pull requests
+
+- Base a pull request on `dev`. Only a release goes to `master` (see [Publishing](#publishing)). Work on a three.js
+  upgrade goes to its lane, `lane/rNNN`.
+- The title names what changes, the class or package first: `CascadedShadowsPlugin: mark materials dirty only when the
+  CSM defines change`. It becomes the commit message: pull requests are squash merged.
+- The description follows the template (`.github/pull_request_template.md`): what changes and why, how it was checked,
+  the preview link of an example or a rendering change (see [Testing](#testing)), and what it is stacked on.
+- A user-facing change has an entry under `## [Unreleased]` in the `CHANGELOG.md` of the package it changes (the root
+  one for the core). A change of a peer range does too.
+- A pull request that needs another one first is based on that one's branch and says `Stacked on #N` at the top. Once
+  #N is merged, merge `dev` into it (a squash merge of #N can conflict on the same lines) and retarget it to `dev`.
+- Milestones say which release a pull request is for: the next one (`0.7.0`), the one after (`0.8.0`), or a package
+  release (`webgi-plugins 1.0`). Labels say what else to know:
+
+  | Label | Meaning |
+  | --- | --- |
+  | `lane` | A three.js upgrade lane (`lane/rNNN`), or work that targets one |
+  | `stacked` | Based on another pull request's branch: merge that one first |
+  | `blocked` | Waits on something outside it, like a fork release or another repository |
+  | `later` | A draft or stale: not planned for a release yet |
+
 ## Building
 
 Builds run through [Turborepo](https://turborepo.com): packages build in parallel in dependency order, and a package whose inputs did not change is restored from the cache in `.turbo/` instead of being built again.
