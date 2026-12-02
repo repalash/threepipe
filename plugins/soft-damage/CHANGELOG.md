@@ -1,0 +1,18 @@
+# Changelog for @threepipe/soft-damage
+
+All notable changes to this package will be documented in this file.
+
+[//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
+
+## [Unreleased]
+
+## [0.1.0] - unreleased
+
+### Added
+
+- First version, ported from the wreck-arena game's soft-body damage.
+- `@threepipe/soft-damage` (no imports): the two-layer plastic XPBD shell lattice (`buildShellLattice`, `DamageLattice`: yield, limits, breaking, zones, a cage of beams and hardpoints, region solve, sleeping), the tet-barycentric mesh binding (`LatticeBinding`), shape matching (`matchShape`, `extractRotation`), the body descriptions and the stand-in body (`standInBody`, `bodyLattice`, `bodyCage`, `fitBody`), and the adapter contract (`applyContact`, `lightObstacleCap`, `damageReadouts`, `regionDisplacement`).
+- `@threepipe/soft-damage/rapier`, on `@threepipe/rapier`: `RapierDamageBody` (a dynamic body with the lattice in its frame, its hull of convex hulls rebuilt once a crush settles, impacts fed as impulses capped by the closing momentum, a floor for the lattice, tracked obstacles), `RapierDamageParts` (loose panels on revolute and ball joints, torn off by crush or by load), `DamageRoster` (several damage bodies in one world, one obstacle per other body). Collision groups, mass, friction and the hull's slicing are options; `dispose()` removes what it made, newest first.
+- `@threepipe/soft-damage/three`: `DamageDeformer` (meshes bend with the lattice, only where it moved; nested meshes through their transform; rigid groups by shape matching; loose parts left alone), `computeVertexNormalsFast` (three.js r168's `computeVertexNormals` on the typed arrays), the paint attributes, and `DamageXray` with three/examples' `LineSegments2`.
+- `@threepipe/soft-damage/plugin`: `SoftDamagePlugin` with `SoftDamageComponent` (threepipe's `EntityComponentPlugin`) in the `RapierPhysicsPlugin`'s world: the stand-in lattice fitted to the object's bounds (or `bodyFor`), the meshes bent by one `preFrame` loop that marks the viewer dirty and resets the shadows only when a lattice moved, the damage paint as a material extension (`softDamagePaintExtension`, optional textures with `loadSoftDamageTextures`), the x-ray with threepipe's fat lines (`ThreepipeDamageXray`); stop restores the objects' poses, geometries, materials and visibility. UI and serialization for `enabled` and `xray`.
+- Example: `examples/soft-damage-plugin`, the stand-in car driven into a wall, with the x-ray, Crash again and Repair.

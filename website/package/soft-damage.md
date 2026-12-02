@@ -1,0 +1,252 @@
+---
+prev:
+  text: '@threepipe/rapier'
+  link: './rapier'
+
+next: false
+
+aside: false
+---
+
+# @threepipe/soft-damage
+
+Soft-body car damage for [three.js](https://threejs.org) scenes: a plastic shell lattice that dents, crushes and tears
+from physics contacts, with a [Rapier](https://rapier.rs) adapter, mesh deformation and an x-ray for three.js, and a
+[threepipe](https://threepipe.org/) plugin.
+
+[Github](https://github.com/repalash/threepipe/tree/dev/plugins/soft-damage) &mdash;
+[Example](https://threepipe.org/examples/#soft-damage-plugin) &mdash;
+[API Reference](https://threepipe.org/docs/)
+
+[![NPM Package](https://img.shields.io/npm/v/@threepipe/soft-damage.svg)](https://www.npmjs.com/package/@threepipe/soft-damage)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://opensource.org/license/apache-2-0/)
+
+```bash
+npm install @threepipe/soft-damage @threepipe/rapier @dimforge/rapier3d-compat
+```
+
+<iframe src="https://threepipe.org/examples/soft-damage-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe Soft Damage Plugin Example"></iframe>
+
+Four entry points:
+
+| Import | What | Needs |
+|---|---|---|
+| `@threepipe/soft-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the adapter contract (`applyContact`, `damageReadouts`) | nothing (pure TypeScript, runs in Node and Workers) |
+| `@threepipe/soft-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
+| `@threepipe/soft-damage/three` | `DamageDeformer` (meshes bend with the lattice), `computeVertexNormalsFast`, the paint attributes, `DamageXray` (the lattice drawn with three/examples' fat lines) | three.js |
+| `@threepipe/soft-damage/plugin` | `SoftDamagePlugin` with `SoftDamageComponent` (threepipe's `EntityComponentPlugin`), the damage paint as a material extension, `ThreepipeDamageXray`, and everything of `.`, `./rapier` and `./three` except `DamageXray` | threepipe, `@threepipe/rapier/plugin`, your Rapier module |
+
+## What it does
+
+- **A plastic shell lattice**: two layers of nodes under the body's surface, tied by edges (springs) and tetrahedra
+  (volumes), solved with XPBD in the body's frame. Edges yield past their strain (a dent stays), stop at their
+  compression and stretch limits, and break past their break strain. A cage of beams (diagonals at the pillars, along the
+  sides) and hardpoints (the sills, the suspension mounts) stiffens it. Zones give the nose, the cabin, the tail and the doors their own stiffness.
+- **Asleep at rest**: a step costs nothing until a hit wakes the region around it, and only that region is solved.
+- **Contacts in, dents out**: an obstacle's shape intrudes into the lattice at its closing speed, or its impulse is
+  spread over its footprint on the body. A body resting against a wall is a push, not a hit.
+- **Read-outs**: the deepest dent, the front and rear crush, and each key point's displacement (`damageReadouts`).
+- **Meshes that follow**: any mesh is bound to the lattice (tet-barycentric) and bends with it; rigid parts (an
+  engine) move as one piece, fitted by shape matching.
+- **Loose panels**: bumpers, doors and hoods come off on joints when their mounts are crushed, and tear off by load.
+- **The x-ray**: the lattice drawn over the body or instead of it, coloured by strain (blue at rest, amber squeezed,
+  red stretched, crimson bent for good).
+
+## The adapter contract
+
+The core knows no physics engine. An adapter (`./rapier`, or your own for another engine) does this every fixed
+physics step:
+
+In, for each contact of the body with something else in the step:
+
+- the impulse on the body (N s), in the body's frame, pointing into it: the solver's contact impulses of the step,
+  summed;
+- the contact points (body frame) with their share of the impulse;
+- the closing speed along the impulse (m/s), from the other body's velocity *before* the step;
+- the other body's shape in the body's frame (an `IntruderShape`: a box, a cylinder, a ball or a plane), and a key for
+  it, one per obstacle;
+- a light dynamic obstacle's impulse capped by the momentum it can deliver (`lightObstacleCap`).
+
+Then `damage.step(dt)` with the fixed step, after the contacts of the step were fed.
+
+Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
+turns true after a hit, the crush has settled, and the body's collider should be rebuilt from the dented nodes.
+
+`applyContact(damage, contact)` is the engine-independent part of the "in" side: the push gate, the intruder, and the
+footprint splat when the shape reaches no node.
+
+### Pitfalls
+
+- **A fixed timestep.** Step the lattice with the physics step it was fed in (`RapierPhysics` steps at 120 Hz). A
+  variable step changes how far a hit pushes the nodes.
+- **Impulses, not forces.** A force event's force is the step's impulse divided by the step: multiply it back
+  (`RapierPhysics`'s impact `impulse` is `totalForce * dt`). A force fed as an impulse dents 120 times too deep.
+- **The impulse capped by the closing momentum.** The solver can apply more impulse in one step than a light object
+  carries (a prop held by a joint for a step). Uncapped, a traffic cone dents the car like a wall.
+- **One obstacle per other car.** Another car's hull is a compound of cells, and each cell raises its own contact.
+  Give them one key, so the cells' contacts add up into one hit. With a key per cell, one hit is split into several,
+  each below the deadband, and nothing dents.
+- **The hull rebuilt after the crush settles, not during it.** A collider that changes every step pushes back on what
+  it hits. Rebuilt once the lattice is asleep, loose panels rest on the dented shape and the next hit meets it.
+- **The closing speed from before the step.** After the step, the hit has already changed the velocities.
+- **A sliding hull on a triangle mesh.** A body with no wheels slides on its floor. In a test, a sliding hull caught on
+  the edge between two triangles of a flat triangle-mesh floor, and the kick dented the car. A box ground did not do
+  this.
+
+## Your Rapier
+
+Nothing imports Rapier at runtime: the `RapierPhysics` you pass in carries your module, so any build works
+(`@dimforge/rapier3d-compat`, or `@dimforge/rapier3d-deterministic-compat` for results that repeat across machines).
+Tested with Rapier 0.21.
+
+## Core only
+
+```ts
+import {buildShellLattice, DamageLattice, damageReadouts, standInBody} from '@threepipe/soft-damage'
+
+// one build per body shape (the slow part), shared by every body of that shape
+const lattice = buildShellLattice(standInBody().lattice)
+const damage = new DamageLattice(lattice)
+
+// a hit on the nose: point and impulse (N s) in the body's frame (+z forward, +y up, origin on the ground)
+damage.applyImpact({x: 0.5, y: 0.6, z: 2.1}, {x: 0, y: 0, z: -12000}, 0.3)
+for (let i = 0; i < 2400 && !damage.asleep; i++) damage.step(1 / 120)
+console.log(damageReadouts(damage)) // {dent, frontCrush, rearCrush, keys, asleep}
+```
+
+`fitBody(STAND_IN_BODY, {length, width, height})` scales the stand-in to a model's size. `bodyLattice(description,
+beams, keyPoints)` builds the lattice of your own body description.
+
+## Rapier
+
+```ts
+import RAPIER from '@dimforge/rapier3d-compat'
+import {RapierPhysics} from '@threepipe/rapier'
+import {buildShellLattice, standInBody} from '@threepipe/soft-damage'
+import {RapierDamageBody} from '@threepipe/soft-damage/rapier'
+
+const physics = await RapierPhysics.create(RAPIER)
+physics.addFixedBox({x: 50, y: 0.5, z: 50}, {x: 0, y: -0.5, z: 0})
+physics.addFixedBox({x: 2.5, y: 0.8, z: 0.5}, {x: 0, y: 0.8, z: 6.5})
+
+const car = new RapierDamageBody(physics, {
+    lattice: buildShellLattice(standInBody().lattice),
+    mass: 1200,
+    // the stand-in rests on its floor, 0.3 m above its origin
+    bodyOptions: {position: {x: 0, y: -0.29, z: 0}, linearVelocity: {x: 0, y: 0, z: 14}},
+})
+physics.onImpact(e => car.handleImpact(e))
+
+// steps the world; the car's hook steps the lattice every fixed step
+physics.update(dt)
+car.readouts() // the dent, the crush, the key points
+car.damage.positions // the deformed nodes, in the body's frame
+```
+
+- **The body**: a dynamic body with the lattice in its frame. Its collider is a compound of convex hulls of the
+  lattice's outer nodes (5 slices along, 3 across), rebuilt from the dented nodes once a crush settles. Pass `body` to
+  use your own (a vehicle's chassis): the hull's colliders go on it, and it stays yours.
+- **Options from the game**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
+  15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
+  `friction`, `restitution`, `impactThreshold` (N s per step), `solver` (the lattice's options), `parts` (loose
+  panels), `onHull` (called after each rebuild, to add your own colliders).
+- **Several damage bodies**: add them to a `DamageRoster` and feed it the impacts
+  (`physics.onImpact(e => roster.handleImpact(e))`). Two cars dent each other, each its own side of the contact.
+- **A driven obstacle** (a crash-test sled, a ram): `car.trackObstacle(body)`. Its velocity before each step gives the
+  closing speed, and its impulse is not capped.
+- **Loose panels** (`parts: PartSpec[]`): a hinged part (a door, a hood) swings on a revolute joint once its latch is
+  crushed; a mounted part (a bumper) hangs from its last mount on a ball joint. Past `detach`, or when a joint's load
+  wears it out, the part is free. `car.parts.onChange(id, state, body)` reports each change.
+- `car.reset()` gives a fresh lattice and hull; `car.dispose()` removes what it made, newest first.
+
+## three.js
+
+```ts
+import {DamageDeformer, DamageXray} from '@threepipe/soft-damage/three'
+
+// meshes in the body's frame (a nested mesh: `toLattice`, its matrix into the body's frame)
+const deformer = new DamageDeformer(car.damage)
+deformer.addMesh(carMesh, {paint: true})
+deformer.addMesh(engineMesh, {rigid: 'engine'}) // moves as one piece
+
+const xray = new DamageXray()
+xray.attach(carRoot, car.lattice) // carRoot: the object in the body's frame
+xray.mode = 'over' // 'off' | 'over' | 'xray' (the body hidden, see onBodyVisible)
+
+renderer.setAnimationLoop(() => {
+    physics.update(clock.getDelta())
+    // true when a mesh changed: only the parts whose nodes moved are deformed again
+    if (deformer.update(car.damage, car.version)) xray.update(car.damage)
+    renderer.render(scene, camera)
+})
+```
+
+`computeVertexNormalsFast(geometry)` is three.js r168's `computeVertexNormals` on the typed arrays, without the
+per-vertex attribute accessors (the meshes are re-normaled every frame while the lattice moves). `initDamageAttributes` and `updateDamageAttributes` write the `restPosition` and `damage`
+attributes a paint shader reads.
+
+## threepipe
+
+```ts
+import {EntityComponentPlugin, ThreeViewer} from 'threepipe'
+import {RapierColliderComponent, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {SoftDamageComponent, SoftDamagePlugin} from '@threepipe/soft-damage/plugin'
+import RAPIER from '@dimforge/rapier3d-compat'
+
+const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
+await RAPIER.init()
+viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
+const damage = viewer.addPluginSync(SoftDamagePlugin)
+const ecp = viewer.getPlugin(EntityComponentPlugin)!
+
+ecp.addComponent(ground, RapierColliderComponent)
+ecp.addComponent(wall, RapierColliderComponent)
+const soft = ecp.addComponent(carModel, SoftDamageComponent).component // +z forward, origin on the ground
+soft.damage?.body.setLinvel({x: 0, y: 0, z: 14}, true)
+
+damage.xray = 'over'
+```
+
+- **Components are data**, as `@threepipe/rapier`'s: saved with their objects, with a generated UI. When the
+  EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
+  goes, and the object gets its pose, its meshes' geometries, its materials and its visibility back.
+  - `SoftDamageComponent`: `mass`, `fit` (fit the stand-in lattice to the object's bounds, else its own size),
+    `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
+    `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
+    `component.repair()` gives a fresh lattice.
+  - The damage body is the object's rigid body: the object must not also have a `RapierBodyComponent`.
+  - Meshes with `userData.softDamageIgnore` are left alone.
+- **One system loop** on the viewer's `preFrame`, after the physics step: it bends the meshes and draws the x-ray, and
+  calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.
+- **Impacts**: every impact of the world goes to the damage bodies through one `DamageRoster` (`damage.roster`), so two
+  damaged cars dent each other.
+- **Another body shape**: `damage.bodyFor = component => bodyLattice(...)`. The default is the stand-in body, fitted to
+  the object's bounds.
+- **The paint**: `softDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and
+  chips the paint where the metal bent, from the damage attributes. Optional chip and steel textures:
+  `loadSoftDamageTextures(viewer, chipsUrl, steelUrl)` (none ship with the package).
+- **UI and serialization**: `enabled` and `xray` are in the plugin's UI and saved with the viewer config; Repair all
+  and the count of damage bodies are in the UI.
+
+### Differences from RapierPhysicsPlugin
+
+- The loop runs at two `preFrame` orders: before the physics step (order -2: removals, then the creations that waited
+  for the world) and after it (order 0: the meshes). RapierPhysicsPlugin steps at order -1 in between.
+- A stop then a play does not always replay the same steps. RapierPhysicsPlugin removes its bodies newest first, so
+  the next play reuses Rapier's arena slots in the same order. That holds for a body with one collider. A damage
+  body's hull has many colliders, and Rapier's world keeps state from its history that removing and recreating does
+  not reset. The second play is close to the first, not equal. A fresh viewer replays exactly.
+
+## Credits
+
+- The soft body substep loop, the edge and volume constraints, the tet skinning and the spatial hash are ported from
+  [Ten Minute Physics](https://github.com/matthias-research/pages) (`10-softBodies.html`, `11-hashing.html`,
+  `12-softBodySkinning.html`), Copyright 2021, 2022 Matthias Müller, MIT licence (the notice is in `src/lattice.ts`).
+- Shape matching: Müller, Heidelberger, Teschner, Gross 2005, "Meshless deformations based on shape matching"; the
+  rotation extraction: Müller, Bender, Chentanez, Macklin 2016, "A Robust Method to Extract the Rotational Part of
+  Deformations".
+- The prism to tet split: Dompierre, Labbé, Vallet, Camarero 1999, "How to Subdivide Pyramids, Prisms and Hexahedra
+  into Tetrahedra".
+- `computeVertexNormalsFast`: three.js r168's `BufferGeometry.computeVertexNormals` (MIT).
+- The plastic parameters follow BeamNG's beam semantics (`beamDeform`, `deformLimit`, `beamStrength`).
+- Ported from the wreck-arena game's damage (threepipe-webgi).

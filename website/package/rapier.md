@@ -3,7 +3,9 @@ prev:
   text: '@threepipe/plugin-annotations'
   link: './plugin-annotations'
 
-next: false
+next:
+  text: '@threepipe/soft-damage'
+  link: './soft-damage'
 
 aside: false
 ---

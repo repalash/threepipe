@@ -243,6 +243,7 @@ export default defineConfig({
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
           {text: 'Rapier Physics', link: 'package/rapier'},
+          {text: 'Soft Damage (car crash deformation)', link: 'package/soft-damage'},
         ]
       },
     ],
