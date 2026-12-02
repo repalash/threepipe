@@ -1,0 +1,409 @@
+import {
+    AViewerPluginSync,
+    Box3,
+    BufferAttribute,
+    BufferGeometry,
+    EntityComponentPlugin,
+    Group,
+    IMaterial,
+    IObject3D,
+    Matrix4,
+    Mesh,
+    Object3D,
+    onChange,
+    PhysicalMaterial,
+    Quaternion,
+    serialize,
+    ThreeViewer,
+    uiButton,
+    uiDropdown,
+    uiFolderContainer,
+    uiMonitor,
+    uiToggle,
+    Vector3,
+} from 'threepipe'
+import type {RapierPhysics} from '@threepipe/rapier'
+import type {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {buildShellLattice, DamageSolverOptions, ShellLattice} from '../lattice'
+import {bodyCage, BodyLattice, bodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
+import {RapierDamageBody} from '../rapier/RapierDamageBody'
+import {DamageRoster} from '../rapier/DamageRoster'
+import {DamageDeformer} from '../three/DamageDeformer'
+import {initDamageAttributes} from '../three/attributes'
+import {XRAY_MODES, XrayMode} from '../three/DamageXrayBase'
+import {ThreepipeDamageXray} from './ThreepipeDamageXray'
+import {softDamagePaintExtension} from './paint'
+import {SoftDamageComponent} from './SoftDamageComponent'
+
+interface MeshRecord {
+    mesh: Mesh
+    geometry: BufferGeometry
+    visible: boolean
+    frustumCulled: boolean
+    /** Materials the plugin added the paint extension to (removed again at the stop). */
+    painted: IMaterial[]
+}
+
+interface DamageRecord {
+    comp: SoftDamageComponent
+    damage: RapierDamageBody
+    deformer: DamageDeformer
+    meshes: MeshRecord[]
+    xray: ThreepipeDamageXray
+    /** The x-ray's parent: in the body's frame (undoes the object's scale). */
+    xrayRoot: Group
+    xrayVersion: number
+    pose: {position: Vector3, quaternion: Quaternion, scale: Vector3}
+    seq: number
+}
+
+/**
+ * Soft-body damage for threepipe: {@link SoftDamageComponent}s make Rapier damage bodies ({@link RapierDamageBody},
+ * in the `RapierPhysicsPlugin`'s world), and one loop on the viewer's `preFrame` bends their objects' meshes with the
+ * lattice ({@link DamageDeformer}), draws the x-ray, and marks the viewer dirty and resets the shadows once, only when a
+ * lattice moved.
+ *
+ * - The components are data, as `@threepipe/rapier`'s: they register when the EntityComponentPlugin starts (plays) and
+ *   unregister when it stops, which restores the objects' poses, their meshes' geometries and materials. Removals go
+ *   newest first, before the next creation or step (Rapier's results follow the order of its arenas).
+ * - Impacts: every impact of the world goes to the damage bodies in turn (a {@link DamageRoster}), so two damaged cars
+ *   dent each other.
+ * - The paint: the damage paint extension ({@link softDamagePaintExtension}) on the meshes' physical materials, with
+ *   the damage attributes on their geometry.
+ *
+ * ```ts
+ * const rapier = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
+ * const damage = viewer.addPluginSync(SoftDamagePlugin)
+ * ecp.addComponent(carModel, SoftDamageComponent)
+ * ```
+ */
+@uiFolderContainer('Soft Damage')
+export class SoftDamagePlugin extends AViewerPluginSync {
+    public static readonly PluginType = 'SoftDamagePlugin'
+    dependencies = [EntityComponentPlugin]
+
+    // before the settings: @onChange calls _applyXray as the fields initialise, which reads _records
+    private readonly _comps = new Set<SoftDamageComponent>()
+    private readonly _records = new Map<SoftDamageComponent, DamageRecord>()
+    private readonly _pendingRemovals: {seq: number, damage: RapierDamageBody}[] = []
+    private readonly _lattices = new Map<string, ShellLattice>()
+    private _seq = 0
+    private _physics: RapierPhysics | null = null
+    private _offImpact: (() => void) | null = null
+    private _offPreFrame: (() => void)[] = []
+    private _errorReported = false
+
+    @serialize()
+    @uiToggle('Enabled')
+        enabled = true
+
+    /** The x-ray of every damage body: off, over the body, or the frame alone (the body hidden). */
+    @serialize()
+    @onChange(SoftDamagePlugin.prototype._applyXray)
+    @uiDropdown('X-ray', XRAY_MODES.map(m => ({label: m, value: m})))
+        xray: XrayMode = 'off'
+
+    @uiButton('Repair all')
+        repairAll = () => {
+            for (const r of this._records.values()) r.damage.reset()
+        }
+
+    /** Damage bodies playing. */
+    @uiMonitor('Damage bodies')
+        count = 0
+
+    /** Solver options of new damage bodies (`DamageSolverOptions`). */
+    solver: Partial<DamageSolverOptions> = {}
+
+    /**
+     * The lattice for a component, instead of the stand-in: a body from `bodyLattice` (or `standInBody`) in the
+     * object's frame (+z forward, +y up, the origin on the ground under the middle). Null (default) or a null result:
+     * the stand-in, fitted to the object's bounds if the component's `fit` is on.
+     */
+    bodyFor: ((component: SoftDamageComponent) => BodyLattice | null) | null = null
+
+    /** The damage bodies of the world, fed with its impacts. */
+    readonly roster = new DamageRoster()
+
+    private _rapier() {
+        return this._viewer?.getPlugin<RapierPhysicsPlugin>('RapierPhysicsPlugin') ?? null
+    }
+
+    /** The world's physics, once the RapierPhysicsPlugin has one; listens to its impacts. */
+    private _physicsNow() {
+        const p = this._rapier()?.physics ?? null
+        if (p !== this._physics) {
+            this._offImpact?.()
+            this._offImpact = null
+            this._physics = p
+            if (p) this._offImpact = p.onImpact(e => this.roster.handleImpact(e))
+        }
+        return p
+    }
+
+    onAdded(viewer: ThreeViewer) {
+        super.onAdded(viewer)
+        if (!viewer.getPlugin('RapierPhysicsPlugin')) console.error('SoftDamagePlugin: RapierPhysicsPlugin is required (add it first)')
+        // removals and creations before the physics step (the RapierPhysicsPlugin steps at order -1), the meshes after it
+        for (const [order, callback] of [[-2, this._beforeStep], [0, this._afterStep]] as const) {
+            const off = viewer.on('preFrame', {order, callback})
+            if (off) this._offPreFrame.push(off)
+        }
+        const ecp = viewer.getPlugin(EntityComponentPlugin)
+        if (!ecp) console.error('SoftDamagePlugin: EntityComponentPlugin is required')
+        if (ecp && !ecp.hasComponentType(SoftDamageComponent)) ecp.addComponentType(SoftDamageComponent)
+    }
+
+    onRemove(viewer: ThreeViewer) {
+        for (const off of this._offPreFrame) off()
+        this._offPreFrame = []
+        const ecp = viewer.getPlugin(EntityComponentPlugin)
+        // stops the components: their bodies go, the objects get their poses and meshes back
+        if (ecp?.hasComponentType(SoftDamageComponent)) ecp.removeComponentType(SoftDamageComponent)
+        this._flushRemovals()
+        this._offImpact?.()
+        this._offImpact = null
+        this._physics = null
+        super.onRemove(viewer)
+    }
+
+    // ---------- the frame ----------
+
+    private _guard(f: () => void) {
+        // an exception in a preFrame listener stops the viewer's frames for good: report it once and go on
+        try {
+            f()
+        } catch (err) {
+            if (!this._errorReported) {
+                this._errorReported = true
+                console.error('SoftDamagePlugin: the frame failed', err)
+            }
+        }
+    }
+
+    private _beforeStep = () => this._guard(() => {
+        if (this.isDisabled()) return
+        this._flushRemovals()
+        // components that started before the world existed
+        if (this._comps.size > this._records.size && this._physicsNow()) for (const c of this._comps) if (!this._records.has(c)) this._create(c)
+    })
+
+    private _afterStep = () => this._guard(() => {
+        const viewer = this._viewer
+        if (!viewer || this.isDisabled()) return
+        let changed = false
+        for (const r of this._records.values()) {
+            const d = r.damage
+            if (r.deformer.update(d.damage, d.version)) changed = true
+            if (this.xray !== 'off' && r.xrayVersion !== d.version) {
+                if (r.xray.lattice !== d.lattice) r.xray.attach(r.xrayRoot, d.lattice)
+                r.xray.update(d.damage)
+                r.xrayVersion = d.version
+                changed = true
+            }
+        }
+        if (changed) {
+            // threepipe renders shadow maps on demand: the dented shape casts a new shadow
+            viewer.renderManager.resetShadows()
+            viewer.setDirty(this)
+        }
+    })
+
+    protected _applyXray() {
+        for (const r of this._records.values()) {
+            r.xray.mode = this.xray
+            r.xrayVersion = -1
+        }
+        this._viewer?.setDirty(this)
+        this.uiConfig?.uiRefresh?.(true)
+    }
+
+    // ---------- components ----------
+
+    /** Called by {@link SoftDamageComponent.start}. */
+    addComponent(c: SoftDamageComponent) {
+        if (this._comps.has(c)) return
+        this._comps.add(c)
+        if (this._physicsNow()) this._create(c)
+    }
+
+    /** Called by {@link SoftDamageComponent.stop}: the object's pose and meshes back, its body removed. */
+    removeComponent(c: SoftDamageComponent) {
+        if (!this._comps.delete(c)) return
+        this._remove(c)
+    }
+
+    /** Rebuilds the damage body after a change of its component's state (the damage is lost). */
+    refreshComponent(c: SoftDamageComponent) {
+        if (!this._records.has(c)) return
+        this._remove(c)
+        this._flushRemovals()
+        this._create(c)
+    }
+
+    /** The damage body of a component's object, or of any object below it. */
+    damageOf(object: Object3D) {
+        for (const r of this._records.values()) {
+            let o: Object3D | null = object
+            while (o && o !== r.comp.object) o = o.parent
+            if (o) return r.damage
+        }
+        return null
+    }
+
+    /** The lattice for a component: the plugin's `bodyFor`, else the stand-in, fitted to the bounds in the body frame. */
+    private _lattice(c: SoftDamageComponent, bounds: Box3) {
+        const custom = this.bodyFor?.(c)
+        if (custom) return buildShellLattice(custom.lattice)
+        const size = bounds.isEmpty() ? null : {length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y}
+        const fitted = c.fit && size && size.length > 0.1 && size.width > 0.1 && size.height > 0.1
+        // one build per size: the lattice is the same for every body of the size, and building it is the slow part
+        const key = fitted ? `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}` : 'stand-in'
+        let lattice = this._lattices.get(key)
+        if (!lattice) {
+            let b: BodyLattice
+            if (fitted) {
+                const d = fitBody(STAND_IN_BODY, size)
+                const cage = bodyCage(d)
+                b = bodyLattice(d, cage.beams, cage.keyPoints)
+            } else b = standInBody()
+            lattice = buildShellLattice(b.lattice)
+            this._lattices.set(key, lattice)
+        }
+        return lattice
+    }
+
+    private _create(c: SoftDamageComponent) {
+        const rp = this._rapier(), p = this._physicsNow()
+        if (!rp || !p || this._records.has(c)) return
+        this._flushRemovals()
+        const o = c.object as IObject3D
+        if (EntityComponentPlugin.GetComponent(o, 'RapierBodyComponent')) console.warn('SoftDamageComponent: the object also has a RapierBodyComponent: remove it, the damage body is the object\'s body', o)
+        // the pose to restore at the stop, before the binding writes the body's (float32) pose to the object
+        const pose = {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()}
+        o.updateMatrixWorld(true)
+        const position = new Vector3(), quaternion = new Quaternion(), scale = new Vector3()
+        o.matrixWorld.decompose(position, quaternion, scale)
+        // the body's frame: the object's world pose without its scale
+        const toBody = new Matrix4().compose(position, quaternion, new Vector3(1, 1, 1)).invert()
+        const meshes: Mesh[] = []
+        o.traverse(child => {
+            const m: Object3D = child
+            if ((m as Mesh).isMesh && !m.userData.softDamageIgnore) meshes.push(m as Mesh)
+        })
+        const bounds = new Box3(), mb = new Box3(), toLattice = new Map<Mesh, Matrix4>()
+        for (const m of meshes) {
+            const g = m.geometry as BufferGeometry
+            if (!g.getAttribute('position')) continue
+            const t = new Matrix4().multiplyMatrices(toBody, m.matrixWorld)
+            toLattice.set(m, t)
+            if (!g.boundingBox) g.computeBoundingBox()
+            bounds.union(mb.copy(g.boundingBox!).applyMatrix4(t))
+        }
+        const damage = new RapierDamageBody(p, {
+            lattice: this._lattice(c, bounds),
+            solver: this.solver,
+            bodyOptions: {ccd: c.ccd, angularDamping: c.angularDamping, position, rotation: quaternion},
+            mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
+        })
+        damage.intruders = c.intruders
+        this.roster.add(damage)
+        rp.bind(o, damage.body)
+        const deformer = new DamageDeformer(damage.damage)
+        const records: MeshRecord[] = []
+        for (const m of meshes) {
+            const t = toLattice.get(m)
+            if (!t) continue
+            const original = m.geometry as BufferGeometry
+            const g = plainPositions(original.clone())
+            const mats = (Array.isArray(m.material) ? m.material : [m.material]) as IMaterial[]
+            const painted: IMaterial[] = []
+            if (c.paint) for (const mat of mats) {
+                if (!(mat as PhysicalMaterial).isPhysicalMaterial || mat.materialExtensions?.includes(softDamagePaintExtension)) continue
+                mat.registerMaterialExtensions([softDamagePaintExtension])
+                painted.push(mat)
+            }
+            if (painted.length) initDamageAttributes(g)
+            records.push({mesh: m, geometry: original, visible: m.visible, frustumCulled: m.frustumCulled, painted})
+            m.geometry = g
+            // the bounds change as it bends
+            m.frustumCulled = false
+            deformer.addMesh(m, {paint: painted.length > 0, toLattice: t})
+        }
+        const xrayRoot = new Group()
+        xrayRoot.name = 'Soft damage x-ray'
+        xrayRoot.userData.excludeFromExport = true
+        xrayRoot.userData.userSelectable = false
+        xrayRoot.userData.softDamageIgnore = true
+        xrayRoot.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z)
+        o.add(xrayRoot)
+        const xray = new ThreepipeDamageXray()
+        xray.onBodyVisible = v => { for (const r of records) r.mesh.visible = v && r.visible }
+        xray.onChange = () => this._viewer?.setDirty(this)
+        const r: DamageRecord = {comp: c, damage, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1,
+            pose, seq: ++this._seq}
+        this._records.set(c, r)
+        c.damage = damage
+        c.deformer = deformer
+        xray.mode = this.xray
+        this.count = this._records.size
+        this._viewer?.setDirty(this)
+    }
+
+    private _remove(c: SoftDamageComponent) {
+        const r = this._records.get(c)
+        if (!r) return
+        this._records.delete(c)
+        c.damage = null
+        c.deformer = null
+        const o = c.object
+        // the object is free at once (its pose is restored); the body goes in _flushRemovals
+        this._rapier()?.unbind(o)
+        this.roster.remove(r.damage)
+        r.xray.dispose()
+        r.xrayRoot.removeFromParent()
+        for (const m of r.meshes) {
+            m.mesh.geometry.dispose()
+            m.mesh.geometry = m.geometry
+            m.mesh.visible = m.visible
+            m.mesh.frustumCulled = m.frustumCulled
+            for (const mat of m.painted) mat.unregisterMaterialExtensions([softDamagePaintExtension])
+        }
+        o.position.copy(r.pose.position)
+        o.quaternion.copy(r.pose.quaternion)
+        o.scale.copy(r.pose.scale)
+        o.updateMatrix()
+        o.updateMatrixWorld(true)
+        o.setDirty?.({change: 'transform', source: SoftDamagePlugin.PluginType})
+        this._pendingRemovals.push({seq: r.seq, damage: r.damage})
+        this.count = this._records.size
+        this._viewer?.setDirty(this)
+    }
+
+    /**
+     * Removes the stopped components' bodies, newest first: Rapier's results depend on the order of its bodies and
+     * colliders, which follows their arena indices, and a removed index is reused last-in first-out, so the next play
+     * gets the same indices and replays the same steps (as the RapierPhysicsPlugin does for its components).
+     */
+    private _flushRemovals() {
+        const pending = this._pendingRemovals
+        if (!pending.length) return
+        pending.sort((a, b) => b.seq - a.seq)
+        for (const r of pending) r.damage.dispose()
+        pending.length = 0
+    }
+
+    /** Started components and their damage bodies. */
+    get components(): ReadonlySet<SoftDamageComponent> { return this._comps }
+}
+
+/** The geometry with its positions as a plain Float32 attribute (the deformer writes them in place). */
+function plainPositions(g: BufferGeometry) {
+    const a = g.getAttribute('position')
+    if (!(a as BufferAttribute).isBufferAttribute || (a as BufferAttribute).normalized || !(a.array instanceof Float32Array) || a.itemSize !== 3) {
+        const out = new Float32Array(a.count * 3)
+        for (let i = 0; i < a.count; i++) { out[3 * i] = a.getX(i); out[3 * i + 1] = a.getY(i); out[3 * i + 2] = a.getZ(i) }
+        g.setAttribute('position', new BufferAttribute(out, 3))
+    }
+    return g
+}

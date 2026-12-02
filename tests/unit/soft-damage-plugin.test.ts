@@ -1,0 +1,198 @@
+/**
+ * @threepipe/soft-damage/plugin: SoftDamagePlugin with SoftDamageComponent on @threepipe/rapier's RapierPhysicsPlugin,
+ * through threepipe's EntityComponentPlugin. A box car driven into a wall dents, and its mesh bends with the lattice;
+ * the component is data (its body and mesh changes come at start and go at stop, which restores the object); a fresh
+ * viewer replays the same. No WebGL: a small viewer with the parts the plugins use (as rapier-physics-plugin.test.ts).
+ */
+import {beforeAll, describe, expect, test, vi} from 'vitest'
+import RAPIER from '@dimforge/rapier3d-compat'
+import {BoxGeometry, EventDispatcher, Mesh, Object3D, Scene} from 'three'
+
+let tp: typeof import('threepipe')
+let rp: typeof import('../../plugins/rapier/src/plugin')
+let sd: typeof import('../../plugins/soft-damage/src/plugin')
+// a cold import of the threepipe entry can take longer than the default 10 s hook timeout
+beforeAll(async() => {
+    tp = await import('threepipe')
+    rp = await import('../../plugins/rapier/src/plugin')
+    sd = await import('../../plugins/soft-damage/src/plugin')
+    await RAPIER.init()
+}, 60_000)
+
+interface Listener {order?: number, callback: (e: any) => void}
+
+/** A viewer with what EntityComponentPlugin, RapierPhysicsPlugin and SoftDamagePlugin use. */
+function setup() {
+    const scene = new Scene() as Scene & {addObject: (o: Object3D) => Object3D}
+    const objects: Object3D[] = []
+    scene.addObject = (o: Object3D) => { scene.add(o); return o }
+    const viewer = new EventDispatcher() as any
+    viewer.scene = scene
+    viewer.plugins = {} as Record<string, any>
+    viewer.getPlugin = (t: any) => viewer.plugins[typeof t === 'string' ? t : t.PluginType]
+    viewer.object3dManager = Object.assign(new EventDispatcher(), {getObjects: () => objects})
+    viewer.renderManager = {resetShadows: vi.fn()}
+    viewer.setDirty = vi.fn()
+    viewer.renderEnabled = true
+    const listeners: Record<string, Listener[]> = {}
+    viewer.on = (type: string, l: Listener) => {
+        (listeners[type] ??= []).push(l)
+        return () => listeners[type].splice(listeners[type].indexOf(l), 1)
+    }
+    const frame = (deltaMs = 1000 / 60) => {
+        for (const l of [...listeners.preFrame ?? []].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)))
+            l.callback({type: 'preFrame', deltaTime: deltaMs, time: 0, timeline: {delta: deltaMs / 1000}})
+    }
+    const ecp = new tp.EntityComponentPlugin(false)
+    ecp.onAdded(viewer)
+    viewer.plugins[tp.EntityComponentPlugin.PluginType] = ecp
+    const physics = new rp.RapierPhysicsPlugin(RAPIER)
+    physics.onAdded(viewer)
+    viewer.plugins[rp.RapierPhysicsPlugin.PluginType] = physics
+    const damage = new sd.SoftDamagePlugin()
+    damage.onAdded(viewer)
+    viewer.plugins[sd.SoftDamagePlugin.PluginType] = damage
+    const add = <T extends Object3D>(o: T, parent: Object3D = scene): T => {
+        parent.add(o)
+        o.traverse(c => {
+            (c as any).setDirty = vi.fn()
+            objects.push(c)
+            viewer.object3dManager.dispatchEvent({type: 'objectAdd', object: c})
+        })
+        return o
+    }
+    return {viewer, scene, ecp, physics, damage, frame, add, listeners}
+}
+
+/** A ground, a wall, and a box car (4.2 x 1.3 x 1.7 m, +z forward, its origin on the ground) facing it. */
+function arena(ctx: ReturnType<typeof setup>) {
+    const {ecp, add} = ctx
+    const ground = add(new Mesh(new BoxGeometry(40, 1, 40)))
+    ground.position.y = -0.5
+    ecp.addComponent(ground as any, rp.RapierColliderComponent)
+    const wall = add(new Mesh(new BoxGeometry(6, 2, 1)))
+    wall.position.set(0, 1, 6.5)
+    ecp.addComponent(wall as any, rp.RapierColliderComponent)
+    const material = new tp.PhysicalMaterial()
+    const car = add(new Mesh(new BoxGeometry(1.7, 1.3, 4.2, 8, 6, 20).translate(0, 0.65, 0), material))
+    car.position.set(0, -0.29, 0)
+    const comp = ecp.addComponent(car as any, sd.SoftDamageComponent).component
+    return {car, comp, material}
+}
+
+const maxDiff = (a: ArrayLike<number>, b: ArrayLike<number>) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m }
+
+/** Plays: the car at 50 km/h into the wall for `frames` frames at 60 fps. */
+function drive(ctx: ReturnType<typeof setup>, comp: InstanceType<typeof sd.SoftDamageComponent>, frames = 180) {
+    ctx.ecp.start()
+    comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+    for (let i = 0; i < frames; i++) ctx.frame()
+}
+
+describe('SoftDamagePlugin with components', () => {
+    test('a box car into a wall: the lattice dents, the mesh bends with it, the paint goes on its material', () => {
+        const ctx = setup()
+        const {car, comp, material} = arena(ctx)
+        const rest = Float32Array.from(car.geometry.getAttribute('position').array as Float32Array)
+        const original = car.geometry
+        // data until played
+        ctx.frame()
+        expect(comp.damage).toBe(null)
+        expect(ctx.damage.count).toBe(0)
+        ctx.viewer.setDirty.mockClear()
+        drive(ctx, comp)
+        expect(ctx.damage.count).toBe(1)
+        expect(ctx.damage.damageOf(car)).toBe(comp.damage)
+        const r = comp.damage!.readouts()
+        expect(r.frontCrush).toBeGreaterThan(0.05)
+        expect(r.rearCrush).toBeLessThan(0.02)
+        // a clone of the geometry, bent: the nose moved back, the tail stayed
+        expect(car.geometry).not.toBe(original)
+        const pos = car.geometry.getAttribute('position').array as Float32Array
+        let nose = 0, tail = 0
+        for (let i = 0; i < pos.length; i += 3) {
+            if (rest[i + 2] > 2) nose = Math.max(nose, rest[i + 2] - pos[i + 2])
+            if (rest[i + 2] < -2) tail = Math.max(tail, Math.abs(rest[i + 2] - pos[i + 2]))
+        }
+        expect(nose).toBeGreaterThan(0.05)
+        expect(tail).toBeLessThan(0.02)
+        expect(maxDiff(original.getAttribute('position').array, rest)).toBe(0)
+        expect(material.materialExtensions).toContain(sd.softDamagePaintExtension)
+        expect(car.geometry.getAttribute('damage')).toBeTruthy()
+        // redraws and shadow resets once a frame at most, together
+        expect(ctx.viewer.setDirty).toHaveBeenCalled()
+        expect(ctx.viewer.renderManager.resetShadows).toHaveBeenCalled()
+        // the car stopped at the wall (its face at z = 6): the nose short of it
+        expect(car.position.z + 2.1 - nose).toBeLessThan(6.05)
+    })
+
+    test('determinism: the same play in a fresh viewer gives the same dent and pose, bit for bit', () => {
+        const run = () => {
+            const ctx = setup()
+            const {car, comp} = arena(ctx)
+            drive(ctx, comp, 120)
+            return {pose: car.position.toArray(), positions: Float32Array.from(car.geometry.getAttribute('position').array as Float32Array)}
+        }
+        const a = run(), b = run()
+        expect(b.pose).toEqual(a.pose)
+        expect(maxDiff(b.positions, a.positions)).toBe(0)
+    })
+
+    test('stop restores the object (pose, geometry, material, visibility); the body goes before the next step; it plays again', () => {
+        const ctx = setup()
+        const {car, comp, material} = arena(ctx)
+        const original = car.geometry
+        const start = car.position.clone()
+        drive(ctx, comp, 120)
+        const body = comp.damage!.body
+        ctx.damage.xray = 'xray'
+        expect(car.visible).toBe(false)
+        ctx.ecp.stop()
+        expect(comp.damage).toBe(null)
+        expect(car.geometry).toBe(original)
+        expect(car.visible).toBe(true)
+        expect(car.position.equals(start)).toBe(true)
+        expect(material.materialExtensions).not.toContain(sd.softDamagePaintExtension)
+        expect(car.children.length).toBe(0)
+        // removed before the next creation or step
+        expect(body.isValid()).toBe(true)
+        ctx.frame()
+        expect(body.isValid()).toBe(false)
+        ctx.damage.xray = 'off'
+        drive(ctx, comp, 120)
+        // dented again from undamaged. Close to the first play, not bit for bit: Rapier's world keeps state from its
+        // history that removing and recreating does not reset (issues/open/rapier-plugin-replay-compound-bodies.md in
+        // threepipe-webgi); a fresh viewer replays exactly (the test above)
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        expect(car.geometry).not.toBe(original)
+    })
+
+    test('a state change rebuilds the damage body (undamaged); repair resets it', () => {
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        drive(ctx, comp, 120)
+        expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)
+        const before = comp.damage!
+        comp.mass = 900
+        expect(comp.damage).not.toBe(before)
+        expect(comp.damage!.readouts().dent).toBe(0)
+        expect(comp.damage!.colliders.reduce((m, c) => m + c.mass(), 0)).toBeCloseTo(900, 3)
+        comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+        for (let i = 0; i < 120; i++) ctx.frame()
+        expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)
+        comp.repair()
+        expect(comp.damage!.readouts().dent).toBe(0)
+    })
+
+    test('onRemove stops the components and takes the listeners off', () => {
+        const ctx = setup()
+        const {car, comp} = arena(ctx)
+        const original = car.geometry
+        drive(ctx, comp, 30)
+        const listeners = ctx.listeners.preFrame.length
+        ctx.damage.onRemove(ctx.viewer)
+        expect(car.geometry).toBe(original)
+        expect(ctx.listeners.preFrame.length).toBe(listeners - 2)
+        expect(ctx.physics.physics!.dynamicCount()).toBe(0)
+    })
+})
