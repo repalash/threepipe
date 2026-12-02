@@ -310,7 +310,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         if (EntityComponentPlugin.GetComponent(o, 'RapierBodyComponent')) console.warn('SoftDamageComponent: the object also has a RapierBodyComponent: remove it, the damage body is the object\'s body', o)
         // the pose to restore at the stop, before the binding writes the body's (float32) pose to the object
         pose ??= {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()}
-        o.updateMatrixWorld(true)
+        // the ancestors too: a hierarchy started before its first render has stale parent matrices
+        o.updateWorldMatrix(true, true)
         const position = new Vector3(), quaternion = new Quaternion(), scale = new Vector3()
         o.matrixWorld.decompose(position, quaternion, scale)
         // the body's frame: the object's world pose without its scale

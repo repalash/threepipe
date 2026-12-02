@@ -177,6 +177,32 @@ describe('SoftDamagePlugin with components', () => {
         expect(own.materialExtensions).toContain(sd.softDamagePaintExtension)
     })
 
+    test('a car under a moved parent whose matrices are stale: the body starts at the car\'s world pose', () => {
+        const ctx = setup()
+        const {ecp, add} = ctx
+        const parent = add(new Object3D())
+        const car = add(new Mesh(new BoxGeometry(1.7, 1.3, 4.2, 4, 4, 8).translate(0, 0.65, 0), new tp.PhysicalMaterial()), parent)
+        // moved after the matrices were last computed (add() does not update them): stale until something does
+        parent.position.set(5, 2, -3)
+        parent.rotation.set(0, Math.PI / 2, 0)
+        parent.scale.setScalar(2)
+        car.position.set(1, 0, 0)
+        // where the car is meant to be, from copies (the real matrices stay stale until the start)
+        const p2 = new Object3D(), c2 = new Object3D()
+        p2.position.copy(parent.position); p2.quaternion.copy(parent.quaternion); p2.scale.copy(parent.scale)
+        c2.position.copy(car.position); p2.add(c2); p2.updateMatrixWorld(true)
+        const expected = new tp.Vector3().setFromMatrixPosition(c2.matrixWorld) // (5, 2, -5)
+        const comp = ecp.addComponent(car as any, sd.SoftDamageComponent).component
+        ecp.start()
+        const t = comp.damage!.body.translation()
+        expect(Math.hypot(t.x - expected.x, t.y - expected.y, t.z - expected.z)).toBeLessThan(1e-4)
+        // fitted to the world size (scale 2): the lattice spans the car's 8.4 m, not 4.2
+        let zMin = Infinity, zMax = -Infinity
+        const rest = comp.damage!.lattice.restPos
+        for (let i = 2; i < rest.length; i += 3) { zMin = Math.min(zMin, rest[i]); zMax = Math.max(zMax, rest[i]) }
+        expect(zMax - zMin).toBeGreaterThan(7)
+    })
+
     test('determinism: the same play in a fresh viewer gives the same dent and pose, bit for bit', () => {
         const run = () => {
             const ctx = setup()
