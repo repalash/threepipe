@@ -5,7 +5,7 @@
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {BoxGeometry, CylinderGeometry, Group, Mesh, Object3D, Quaternion, SphereGeometry, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, CapsuleGeometry, CylinderGeometry, Group, Mesh, Object3D, Quaternion, SphereGeometry, Vector3} from 'three'
 import {createFixedColliders, geometryColliderDesc, Impact, RapierDebugView, RapierPhysics, signedVolume} from '../../plugins/rapier/src'
 
 const H = 1 / 120
@@ -471,6 +471,29 @@ describe('RapierPhysics bindings', () => {
         const moved = geometryColliderDesc(RAPIER, new SphereGeometry(0.5, 16, 8).translate(0, 1, 0), 'sphere')!
         expect((moved.shape as RAPIER.Ball).radius).toBeCloseTo(0.5, 5)
         expect(moved.translation.y).toBeCloseTo(1, 5)
+    })
+
+    test('primitives transformed in their vertices: auto gives their real shape (a hull), not the constructor\'s', () => {
+        const type = (g: BufferGeometry, shape: 'auto' | 'cylinder' = 'auto') => geometryColliderDesc(RAPIER, g, shape)!.shape.type
+        // untouched or only moved: the primitives
+        expect(type(new CylinderGeometry(0.5, 0.5, 2, 16))).toBe(RAPIER.ShapeType.Cylinder)
+        expect(type(new CylinderGeometry(0.5, 0.5, 2, 16).translate(1, 2, 3))).toBe(RAPIER.ShapeType.Cylinder)
+        expect(type(new CapsuleGeometry(0.3, 1, 4, 8))).toBe(RAPIER.ShapeType.Capsule)
+        expect(type(new BoxGeometry(1, 2, 3).translate(0, 1, 0))).toBe(RAPIER.ShapeType.Cuboid)
+        // rotated or scaled unevenly: a hull of the vertices
+        expect(type(new CylinderGeometry(0.5, 0.5, 2, 16).rotateZ(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(type(new CapsuleGeometry(0.3, 1, 4, 8).rotateX(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(type(new BoxGeometry(1, 2, 3).rotateY(Math.PI / 4))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(type(new SphereGeometry(1, 16, 8).scale(1, 2, 1))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        // as tall as wide, turned onto z: the bounding box can't tell, the first vertex can
+        expect(type(new CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        // a cylinder asked for explicitly: its axis from the extents (x), radius 0.5, half height 1
+        const desc = geometryColliderDesc(RAPIER, new CylinderGeometry(0.5, 0.5, 2, 16).rotateZ(Math.PI / 2), 'cylinder')!
+        const cyl = desc.shape as RAPIER.Cylinder
+        expect(cyl.radius).toBeCloseTo(0.5, 4)
+        expect(cyl.halfHeight).toBeCloseTo(1, 4)
+        const r = desc.rotation
+        expect(Math.abs(new Vector3(0, 1, 0).applyQuaternion(new Quaternion(r.x, r.y, r.z, r.w)).x)).toBeCloseTo(1, 6)
     })
 
     test('bind after drive: the object stops driving its kinematic body', () => {

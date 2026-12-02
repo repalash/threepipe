@@ -22,7 +22,7 @@ export interface GeometryShapeOptions {
     dynamic?: boolean
 }
 
-interface GeometryParams {radiusTop?: number, radiusBottom?: number}
+interface GeometryParams {width?: number, height?: number, depth?: number, radius?: number, radiusTop?: number, radiusBottom?: number, length?: number}
 const _v = new Vector3(), _v2 = new Vector3(), _s = new Vector3(), _q = new Quaternion(), _q2 = new Quaternion()
 const _box = new Box3(), _m = new Matrix4()
 const Y = new Vector3(0, 1, 0)
@@ -30,16 +30,50 @@ const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
 
 const isUniform = (s: V3) => Math.abs(Math.abs(s.x) - Math.abs(s.y)) < 1e-6 * Math.abs(s.x) + 1e-12 && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 * Math.abs(s.x) + 1e-12
 
-/** The shape 'auto' resolves to for a geometry: its primitive where there is one, else a hull or a triangle mesh. */
+const near = (a: number, b: number) => Math.abs(a - b) <= 1e-4 * Math.max(Math.abs(a), Math.abs(b), 1e-6)
+
+/**
+ * Whether a three.js primitive's vertices are still as its constructor made them, up to a translation (a shape is
+ * placed at the bounding box's centre). `geometry.rotateX/Y/Z`, `scale` and `applyMatrix4` move the vertices but keep
+ * the type and `parameters`, so a shape read from those would be wrong (a cylinder rotated onto x read as one along y).
+ * Boxes: the bounding box is the parameters' size. Cylinders and capsules: the height along y, a round cross-section,
+ * and the first vertex where the constructor puts it (a top-rim vertex, the bottom pole), which also catches a rotation
+ * that keeps the bounding box (a cylinder as tall as it is wide, turned onto z).
+ */
+function primitiveIntact(geometry: BufferGeometry): boolean {
+    const p = (geometry as BufferGeometry & {parameters?: GeometryParams}).parameters
+    if (!p) return false
+    if (!geometry.boundingBox) geometry.computeBoundingBox()
+    const bb = geometry.boundingBox!, size = bb.getSize(new Vector3()), c = bb.getCenter(new Vector3())
+    const pos = geometry.getAttribute('position'), y0 = pos.getY(0) - c.y
+    switch (geometry.type) {
+    case 'BoxGeometry': return near(size.x, p.width!) && near(size.y, p.height!) && near(size.z, p.depth!)
+    case 'CylinderGeometry': return near(size.y, p.height!) && near(size.x, size.z) && near(y0, size.y / 2)
+    case 'CapsuleGeometry':
+        return near(size.y, p.length! + 2 * p.radius!) && near(size.x, size.z) && near(y0, -size.y / 2) &&
+            Math.abs(pos.getX(0) - c.x) <= 1e-4 * size.y && Math.abs(pos.getZ(0) - c.z) <= 1e-4 * size.y
+    default: return false
+    }
+}
+
+/**
+ * The shape 'auto' resolves to for a geometry: its primitive where there is one (and its vertices are still the
+ * primitive's: {@link primitiveIntact}; a sphere with a cube for a bounding box, so also rotated or scaled evenly),
+ * else a hull (always the vertices' own shape) or a triangle mesh.
+ */
 export function autoShape(geometry: BufferGeometry, options: GeometryShapeOptions = {}): Exclude<ColliderShape, 'auto'> {
     const s = options.scale ?? {x: 1, y: 1, z: 1}
     const p = (geometry as BufferGeometry & {parameters?: GeometryParams}).parameters
     switch (geometry.type) {
-    case 'BoxGeometry': return 'box'
-    case 'SphereGeometry': return isUniform(s) ? 'sphere' : 'convex'
-    case 'CapsuleGeometry': return Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'capsule' : 'convex'
+    case 'BoxGeometry': return primitiveIntact(geometry) ? 'box' : 'convex'
+    case 'SphereGeometry': {
+        if (!geometry.boundingBox) geometry.computeBoundingBox()
+        const size = geometry.boundingBox!.getSize(new Vector3())
+        return isUniform(s) && near(size.x, size.y) && near(size.x, size.z) ? 'sphere' : 'convex'
+    }
+    case 'CapsuleGeometry': return primitiveIntact(geometry) && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'capsule' : 'convex'
     case 'CylinderGeometry':
-        return p && p.radiusTop === p.radiusBottom && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'cylinder' : 'convex'
+        return p && p.radiusTop === p.radiusBottom && primitiveIntact(geometry) && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'cylinder' : 'convex'
     default: return options.dynamic === false ? 'trimesh' : 'convex'
     }
 }
@@ -64,11 +98,12 @@ export function triangleIndex(geometry: BufferGeometry) {
 }
 
 /**
- * The axis a round shape runs along: y for three.js cylinders and capsules (their own axis), else for a capsule the
- * longest extent, for a cylinder the axis whose cross-section is the most round (the other two extents closest).
+ * The axis a round shape runs along: y for three.js cylinders and capsules (their own axis) while their vertices are
+ * the primitive's ({@link primitiveIntact}), else for a capsule the longest extent, for a cylinder the axis whose
+ * cross-section is the most round (the other two extents closest).
  */
 function roundAxis(geometry: BufferGeometry, half: Vector3, capsule: boolean) {
-    if (geometry.type === (capsule ? 'CapsuleGeometry' : 'CylinderGeometry')) return 1
+    if (geometry.type === (capsule ? 'CapsuleGeometry' : 'CylinderGeometry') && primitiveIntact(geometry)) return 1
     const h = [half.x, half.y, half.z]
     if (capsule) return h[0] >= h[1] && h[0] >= h[2] ? 0 : h[1] >= h[2] ? 1 : 2
     let best = 1, bestDiff = Infinity
