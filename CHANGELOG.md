@@ -13,6 +13,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Controls without a target (`threeFirstPerson`, `pointerLock`, `deviceOrientation`) turn the camera again: with `autoLookAtTarget` on (the viewer sets it on its camera), each update of the camera turned it back to its `target`, so looking around did nothing. While the user can use such controls, the camera no longer looks at its target; with the controls disabled or interactions off (a camera animation), it still does
+- With controls without a target, the camera's `target` follows the view (straight ahead, at the distance it had when the controls started or when it was last set from outside, also while walking), so turning interactions off (a drag of `TransformControlsPlugin`, the start of a camera animation) keeps the view instead of snapping back to the old target; `PointerLockControls2.moveForward` and `moveRight` send `change`, so the target follows a walk too; disabled `PointerLockControls2` (`enabled = false`) no longer turn the camera with the mouse moves made meanwhile
+- `FirstPersonControls2` sends `change` only when the camera moved or turned, not on every frame, so progressive rendering settles while it is in use
+- `camera.setView()` puts a world space view (`isWorldSpace`, the default, as `getView()` makes it) in the space of the camera's parent: a camera under a moved or rotated parent got the world position and rotation as its local ones (`CameraViewPlugin` views, `fitObject`)
+- `camera.fitObject()` and `CameraViewPlugin.animateToTarget` (and `animateToFitObject`, `animateToObject` with no duration) turn the camera to the target themselves, also while controls without a target are in use; `FirstPersonControls2` keeps a turn of the camera made from outside (`setView`, `fitObject`) instead of going back to its own look direction on the next update
+- A spherical camera animation run directly (`PopmotionPlugin.animateCamera`, interactions on) faces its target in every frame also while controls without a target are in use; `cameraLooksAtTargetOnDirty(camera)` tells whether `setDirty` turns a camera to its target, for code that moves the target
 - A loaded file with point clouds or raw shader materials (`PointsMaterial`, `RawShaderMaterial`: no threepipe class) logged `No material template found for type` as an error and `Failed to convert material to IMaterial` as a warning for each material. These materials are upgraded in place, as before, now without the error and the warning
 
 ## [0.7.0] - 2026-12-01
