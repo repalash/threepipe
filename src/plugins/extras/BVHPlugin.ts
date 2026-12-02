@@ -55,8 +55,9 @@ export interface BVHPluginEventMap extends AViewerPluginEventMap {
 interface MeshBVHTree extends IMeshBVH {
     // goes down the tree: intersectsRange gets the positions of the triangles of a leaf, true stops
     shapecast(callbacks: {intersectsBounds: () => boolean, intersectsRange: (offset: number, count: number) => boolean}): boolean
-    // the triangle at a position of the tree
-    resolveTriangleIndex(i: number): number
+    // the triangle at a position of the tree. Only a MeshBVH has it: three-mesh-bvh types `geometry.boundsTree` as a
+    // GeometryBVH, which can also be a SkinnedMeshBVH, PointsBVH or LineSegmentsBVH
+    resolveTriangleIndex?(i: number): number
 }
 
 type BVHGeometry = IGeometry & {boundsTree?: MeshBVHTree}
@@ -103,6 +104,13 @@ const buildOptions = {indirect: true, setBoundingBox: false}
 @uiFolderContainer('BVH (fast raycasts)')
 export class BVHPlugin extends AViewerPluginSync<BVHPluginEventMap> {
     public static readonly PluginType = 'BVHPlugin'
+
+    /**
+     * The module specifier of the default loader's native `import()`, resolved by the browser (an import map entry, or
+     * a full URL here). A property, so the build cannot fold it into a literal `import('three-mesh-bvh')`, which
+     * bundlers of apps that use threepipe would then try to resolve (and fail without three-mesh-bvh installed).
+     */
+    static LIBRARY_MODULE = 'three-mesh-bvh'
 
     @uiToggle('Enabled')
     @serialize()
@@ -576,6 +584,9 @@ function buildKey(g: BufferGeometry) {
  * three-mesh-bvh, or before a change of the draw range, can have fewer or others. Reads each triangle of the tree once.
  */
 function hasDrawnTriangles(bvh: MeshBVHTree, g: BufferGeometry) {
+    // a tree without triangle indices (not a MeshBVH) cannot be checked: the meshes keep the raycast of three.js
+    const resolveTriangleIndex = bvh.resolveTriangleIndex?.bind(bvh)
+    if (!resolveTriangleIndex) return false
     const n = triangleCount(g)
     const start = Math.max(0, Math.floor(g.drawRange.start / 3))
     const end = Math.min(n, Math.floor((g.drawRange.start + g.drawRange.count) / 3))
@@ -588,7 +599,7 @@ function hasDrawnTriangles(bvh: MeshBVHTree, g: BufferGeometry) {
         intersectsBounds: () => true,
         intersectsRange: (offset, count) => {
             for (let i = offset; i < offset + count; i++) {
-                const t = bvh.resolveTriangleIndex(i)
+                const t = resolveTriangleIndex(i)
                 if (!drawn[t]) return true
                 drawn[t] = 0
             }
@@ -614,10 +625,9 @@ function triangleCount(g: BufferGeometry) {
 }
 
 /**
- * The default loader: a native `import('three-mesh-bvh')`. The specifier is in a variable, so bundlers leave the import as
- * it is and do not need three-mesh-bvh installed. The browser resolves it with an import map.
+ * The default loader: a native `import()` of {@link BVHPlugin.LIBRARY_MODULE}. The specifier is not a literal, so bundlers
+ * leave the import as it is and do not need three-mesh-bvh installed. The browser resolves it with an import map.
  */
 async function loadThreeMeshBVH(): Promise<ThreeMeshBVH> {
-    const id = 'three-mesh-bvh'
-    return import(/* @vite-ignore */ /* webpackIgnore: true */ id)
+    return import(/* @vite-ignore */ /* webpackIgnore: true */ BVHPlugin.LIBRARY_MODULE)
 }
