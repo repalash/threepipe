@@ -1,0 +1,1578 @@
+/**
+ * Car body damage: a two-layer plastic XPBD shell lattice, solved in the car's local frame.
+ *
+ * Pure TypeScript (no three.js, threepipe or Rapier imports), so it runs in Node tests, a Worker or the page.
+ * Design: a two-layer shell, Small Steps XPBD (one iteration per substep), a once-per-step return mapping on rest
+ * lengths and rest volumes, a Gaussian velocity splat, and a tet-barycentric embedding with cofactor normals. The
+ * comments' references ("deformation.md section N", "risk N") are to the design notes of the wreck-arena game this
+ * was ported from (examples/wreck-arena/research/deformation.md in threepipe-webgi); the measurements quoted in them
+ * were taken on the stand-in body with the default solver.
+ * Plastic parameters follow BeamNG beam semantics: `yieldStrain` is the strain form of `beamDeform`,
+ * `compressionLimit`/`expansionLimit` are `deformLimit`/`deformLimitExpansion` (as fractions of the original length),
+ * and `breakStrain` is the strain form of `beamStrength`.
+ *
+ * Ported code (soft body substep loop, edge and volume constraints, tet skinning, spatial hash) comes from
+ * Ten Minute Physics, `tenMinutePhysics/10-softBodies.html`, `11-hashing.html` and `12-softBodySkinning.html`
+ * (https://github.com/matthias-research/pages, commit bfc4b63), which carry this notice:
+ *
+ *   Copyright 2021, 2022 Matthias Müller - Ten Minute Physics, https://www.youtube.com/channel/UCTG_vrRdKYfrpqCv_WV4eyA
+ *
+ *   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+ *   documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+ *   the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+ *   to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+ *
+ *   The above copyright notice and this permission notice shall be included in all copies or substantial portions
+ *   of the Software.
+ *
+ *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+ *   THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ *   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+ *   CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+ *   DEALINGS IN THE SOFTWARE.
+ *
+ * Prism to tet split: Dompierre, Labbé, Vallet, Camarero, "How to Subdivide Pyramids, Prisms and Hexahedra into
+ * Tetrahedra" (IMR 1999): every quad face is cut along the diagonal from its lowest-ranked vertex, which keeps the
+ * diagonals of neighbouring prisms consistent. Ranks are a seeded shuffle, so diagonal directions are randomised
+ * (deformation.md risk 1) and still deterministic.
+ */
+
+export type Vec3 = [number, number, number]
+export interface XYZ {x: number, y: number, z: number}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Materials and build options
+
+/** Plastic material of one zone. Strains are relative: 0.01 = 1 %. */
+export interface ZoneMaterial {
+    name: string
+    /** Yield strain (beamDeform analogue). Strain beyond this w.r.t. the current rest length becomes permanent. */
+    yieldStrain: number
+    /** Linear hardening H: yieldStrain *= 1 + H * plasticIncrement after each yield. */
+    hardening: number
+    /** Rest length floor as a fraction of the original length (deformLimit, bottoming out). */
+    compressionLimit: number
+    /** Rest length ceiling as a fraction of the original length (deformLimitExpansion). */
+    expansionLimit: number
+    /** XPBD compliance of the edges in m/N (inverse stiffness); ~0 for steel, see deformation.md section 1. */
+    compliance: number
+    /** Yield of the tet rest volumes, as a relative volume change. */
+    volumeYield: number
+    /** Tension strain w.r.t. the original length at which an edge tears (beamStrength analogue). Infinity = never.
+     * Only used when the solver option `breakable` is on. */
+    breakStrain: number
+    /** Yield multipliers by load case (default 1): in-layer ("membrane") edges in compression and in tension, and the
+     * through-thickness edges (struts and layer-to-layer diagonals). The two-layer shell bends by straining its layers,
+     * so with equal yields it shortens under axial load instead of folding; sheet steel resists membrane strain far
+     * more than bending, which these emulate. */
+    membraneCompressionScale?: number
+    membraneTensionScale?: number
+    throughThicknessScale?: number
+}
+
+/** Closed outer surface as a quad mesh, quads wound counter-clockwise seen from outside. */
+export interface ShellSurface {
+    positions: ArrayLike<number>
+    quads: ArrayLike<number>
+    /** Zone id per vertex (index into the zone material list). */
+    zone: ArrayLike<number>
+    /** 1 for vertices pinned to the rigid frame (floor rails, suspension mounts). */
+    hardpoint?: ArrayLike<number>
+    /** Panel group per vertex, used to keep embedded render vertices from bleeding across panel gaps. */
+    group?: ArrayLike<number>
+    /** Yield multiplier per vertex (crumple beads: < 1 seeds a fold). */
+    yieldScale?: ArrayLike<number>
+}
+
+/** An extra structural edge between the lattice nodes nearest to `a` and `b` (cross-car struts, cage diagonals). */
+export interface BeamSpec {a: Vec3, b: Vec3, zone: number}
+/** A named gameplay dummy (engine, cabin corner): tracked by the weighted displacement of nodes within `radius`. */
+export interface KeyPointSpec {name: string, point: Vec3, radius: number}
+
+export interface ShellLatticeOptions {
+    surface: ShellSurface
+    /** Inward offset of the inner layer in m (deformation.md: 6-10 cm). */
+    thickness: number
+    zones: ZoneMaterial[]
+    /** Mass carried by the lattice nodes in kg (deformation.md 5: about 70 % of the car). */
+    totalMass: number
+    beams?: BeamSpec[]
+    keyPoints?: KeyPointSpec[]
+    /** Seeded +- relative jitter of the edge yield strains (breaks the lattice's symmetry). */
+    yieldJitter?: number
+    /** Iterations (default 3) and step (default 0.5) of tangential Laplacian relaxation of the inner layer. The plain
+     * offset pinches the inner layer at convex edges (inner spacing ~ outer spacing x (1 - thickness x curvature)),
+     * giving short edges and flat tets that invert first. Measured on the stand-in: 0 iterations -> min edge 0.059 m,
+     * min tet volume 0.13 of nominal; 3 -> 0.080 m, 0.23; 10 -> twisted prisms (rejected by the build). */
+    innerSmoothing?: number
+    innerSmoothingFactor?: number
+    seed?: number
+}
+
+export const EDGE_OUTER = 0, EDGE_INNER = 1, EDGE_STRUT = 2, EDGE_DIAGONAL = 3, EDGE_BEAM = 4
+
+/** The static lattice description produced by `buildShellLattice`. */
+export interface ShellLattice {
+    numNodes: number
+    /** Outer nodes are 0..numOuter-1; inner node i + numOuter sits under outer node i. */
+    numOuter: number
+    numEdges: number
+    numTets: number
+    restPos: Float32Array
+    /** Outward surface normal per node (inner nodes copy their outer node's). */
+    normal: Float32Array
+    nodeZone: Uint8Array
+    nodeGroup: Uint16Array
+    hardpoint: Uint8Array
+    nodeMass: Float32Array
+    edges: Uint32Array
+    edgeKind: Uint8Array
+    edgeZone: Uint8Array
+    /** Initial yield strain per edge in compression and in tension (zone value with load-case scale, beads and
+     * jitter applied). */
+    edgeYieldCompression: Float32Array
+    edgeYieldTension: Float32Array
+    /** Tets with positive signed volume at rest. */
+    tets: Uint32Array
+    tetZone: Uint8Array
+    tetGroup: Uint16Array
+    zones: ZoneMaterial[]
+    keyPoints: {name: string, nodes: Uint32Array, weights: Float32Array}[]
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Small helpers
+
+/** Seeded PRNG (mulberry32), so builds and runs are reproducible. */
+export function seededRandom(seed: number) {
+    let a = seed >>> 0
+    return () => {
+        a = a + 0x6D2B79F5 >>> 0
+        let t = a
+        t = Math.imul(t ^ t >>> 15, t | 1)
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61)
+        return ((t ^ t >>> 14) >>> 0) / 4294967296
+    }
+}
+
+/** Inverse of a 3x3 matrix stored column-major (TMP layout); returns false (and zeros) if singular. */
+function mat3Inverse(A: Float64Array | number[], out: Float64Array, o = 0): boolean {
+    // ported from TMP 12-softBodySkinning.html matSetInverse/matGetDeterminant (the original's singular branch
+    // writes `A[anr + i]` with an undefined `anr`; here it zeroes the output)
+    const a11 = A[0], a12 = A[3], a13 = A[6]
+    const a21 = A[1], a22 = A[4], a23 = A[7]
+    const a31 = A[2], a32 = A[5], a33 = A[8]
+    const det = a11 * a22 * a33 + a12 * a23 * a31 + a13 * a21 * a32 - a13 * a22 * a31 - a12 * a21 * a33 - a11 * a23 * a32
+    if (det === 0 || !Number.isFinite(det)) { for (let i = 0; i < 9; i++) out[o + i] = 0; return false }
+    const d = 1 / det
+    out[o] = (a22 * a33 - a23 * a32) * d
+    out[o + 3] = -(a12 * a33 - a13 * a32) * d
+    out[o + 6] = (a12 * a23 - a13 * a22) * d
+    out[o + 1] = -(a21 * a33 - a23 * a31) * d
+    out[o + 4] = (a11 * a33 - a13 * a31) * d
+    out[o + 7] = -(a11 * a23 - a13 * a21) * d
+    out[o + 2] = (a21 * a32 - a22 * a31) * d
+    out[o + 5] = -(a11 * a32 - a12 * a31) * d
+    out[o + 8] = (a11 * a22 - a12 * a21) * d
+    return true
+}
+
+/** 6 x signed volume of tet (p0..p3) read from `pos`. */
+function tetVolume6(pos: ArrayLike<number>, i0: number, i1: number, i2: number, i3: number) {
+    const x0 = pos[3 * i0], y0 = pos[3 * i0 + 1], z0 = pos[3 * i0 + 2]
+    const ax = pos[3 * i1] - x0, ay = pos[3 * i1 + 1] - y0, az = pos[3 * i1 + 2] - z0
+    const bx = pos[3 * i2] - x0, by = pos[3 * i2 + 1] - y0, bz = pos[3 * i2 + 2] - z0
+    const cx = pos[3 * i3] - x0, cy = pos[3 * i3 + 1] - y0, cz = pos[3 * i3 + 2] - z0
+    return ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Spatial hash, ported from TMP 11-hashing.html / 12-softBodySkinning.html (class Hash)
+
+export class SpatialHash {
+    readonly spacing: number
+    readonly tableSize: number
+    readonly cellStart: Int32Array
+    readonly cellEntries: Int32Array
+    readonly queryIds: Int32Array
+    querySize = 0
+
+    constructor(spacing: number, maxNumObjects: number) {
+        this.spacing = spacing
+        this.tableSize = 2 * maxNumObjects
+        this.cellStart = new Int32Array(this.tableSize + 1)
+        this.cellEntries = new Int32Array(maxNumObjects)
+        this.queryIds = new Int32Array(maxNumObjects)
+    }
+
+    hashCoords(xi: number, yi: number, zi: number) {
+        const h = (xi * 92837111) ^ (yi * 689287499) ^ (zi * 283923481) // fantasy function
+        return Math.abs(h) % this.tableSize
+    }
+
+    intCoord(coord: number) { return Math.floor(coord / this.spacing) }
+
+    hashPos(pos: ArrayLike<number>, nr: number) {
+        return this.hashCoords(this.intCoord(pos[3 * nr]), this.intCoord(pos[3 * nr + 1]), this.intCoord(pos[3 * nr + 2]))
+    }
+
+    create(pos: ArrayLike<number>) {
+        const numObjects = Math.min(pos.length / 3, this.cellEntries.length)
+        this.cellStart.fill(0)
+        this.cellEntries.fill(0)
+        for (let i = 0; i < numObjects; i++) this.cellStart[this.hashPos(pos, i)]++
+        let start = 0
+        for (let i = 0; i < this.tableSize; i++) { start += this.cellStart[i]; this.cellStart[i] = start }
+        this.cellStart[this.tableSize] = start // guard
+        for (let i = 0; i < numObjects; i++) {
+            const h = this.hashPos(pos, i)
+            this.cellStart[h]--
+            this.cellEntries[this.cellStart[h]] = i
+        }
+    }
+
+    /** Collects into queryIds[0..querySize) the objects in cells overlapping the box of half size maxDist. */
+    query(pos: ArrayLike<number>, nr: number, maxDist: number) {
+        const x0 = this.intCoord(pos[3 * nr] - maxDist), y0 = this.intCoord(pos[3 * nr + 1] - maxDist), z0 = this.intCoord(pos[3 * nr + 2] - maxDist)
+        const x1 = this.intCoord(pos[3 * nr] + maxDist), y1 = this.intCoord(pos[3 * nr + 1] + maxDist), z1 = this.intCoord(pos[3 * nr + 2] + maxDist)
+        this.querySize = 0
+        for (let xi = x0; xi <= x1; xi++) for (let yi = y0; yi <= y1; yi++) for (let zi = z0; zi <= z1; zi++) {
+            const h = this.hashCoords(xi, yi, zi)
+            const end = this.cellStart[h + 1]
+            // distinct cells can share a bucket, so ids may repeat; callers must tolerate duplicates (TMP does too)
+            for (let i = this.cellStart[h]; i < end && this.querySize < this.queryIds.length; i++) this.queryIds[this.querySize++] = this.cellEntries[i]
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Lattice construction
+
+/**
+ * Builds the two-layer shell lattice from a closed outer quad surface: inner layer offset inward by `thickness`
+ * (mitred least-squares offset, so box edges keep the shell thickness), every surface quad split into two triangles,
+ * every triangle prism between the layers split into 3 tets (Dompierre), the tet edges as distance constraints,
+ * plus extra structural beams. Masses come from the tet volume shares (as TMP `initPhysics`), scaled to totalMass.
+ */
+export function buildShellLattice(opts: ShellLatticeOptions): ShellLattice {
+    const s = opts.surface
+    const nOuter = s.positions.length / 3
+    const nQuads = s.quads.length / 4
+    const N = 2 * nOuter
+    const rand = seededRandom(opts.seed ?? 1)
+    const restPos = new Float32Array(3 * N)
+    const normal = new Float32Array(3 * N)
+
+    // per-vertex least-squares offset o with o . n_f = thickness for each adjacent face normal n_f
+    const A = new Float64Array(9 * nOuter), B = new Float64Array(3 * nOuter), cnt = new Float64Array(nOuter)
+    const P = s.positions, Q = s.quads
+    const qn = new Float64Array(3)
+    const quadNormal = (q: number) => {
+        const a = Q[4 * q], b = Q[4 * q + 1], c = Q[4 * q + 2], d = Q[4 * q + 3]
+        const ux = P[3 * c] - P[3 * a], uy = P[3 * c + 1] - P[3 * a + 1], uz = P[3 * c + 2] - P[3 * a + 2]
+        const vx = P[3 * d] - P[3 * b], vy = P[3 * d + 1] - P[3 * b + 1], vz = P[3 * d + 2] - P[3 * b + 2]
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+        const l = Math.hypot(nx, ny, nz) || 1
+        nx /= l; ny /= l; nz /= l
+        qn[0] = nx; qn[1] = ny; qn[2] = nz
+    }
+    for (let q = 0; q < nQuads; q++) {
+        quadNormal(q)
+        for (let k = 0; k < 4; k++) {
+            const v = Q[4 * q + k]
+            for (let r = 0; r < 3; r++) { for (let c = 0; c < 3; c++) A[9 * v + 3 * c + r] += qn[r] * qn[c]; B[3 * v + r] += qn[r] }
+            cnt[v]++
+        }
+    }
+    const Ai = new Float64Array(9), Am = new Float64Array(9)
+    for (let v = 0; v < nOuter; v++) {
+        for (let i = 0; i < 9; i++) Am[i] = A[9 * v + i]
+        const eps = 1e-3 * cnt[v]
+        Am[0] += eps; Am[4] += eps; Am[8] += eps
+        mat3Inverse(Am, Ai)
+        let ox = (Ai[0] * B[3 * v] + Ai[3] * B[3 * v + 1] + Ai[6] * B[3 * v + 2]) * opts.thickness
+        let oy = (Ai[1] * B[3 * v] + Ai[4] * B[3 * v + 1] + Ai[7] * B[3 * v + 2]) * opts.thickness
+        let oz = (Ai[2] * B[3 * v] + Ai[5] * B[3 * v + 1] + Ai[8] * B[3 * v + 2]) * opts.thickness
+        const ol = Math.hypot(ox, oy, oz)
+        const maxO = 2 * opts.thickness // mitre clamp at very sharp corners
+        if (ol > maxO) { ox *= maxO / ol; oy *= maxO / ol; oz *= maxO / ol }
+        const nl = Math.hypot(B[3 * v], B[3 * v + 1], B[3 * v + 2]) || 1
+        for (let r = 0; r < 3; r++) {
+            restPos[3 * v + r] = P[3 * v + r]
+            normal[3 * v + r] = normal[3 * (v + nOuter) + r] = B[3 * v + r] / nl
+        }
+        restPos[3 * (v + nOuter)] = P[3 * v] - ox
+        restPos[3 * (v + nOuter) + 1] = P[3 * v + 1] - oy
+        restPos[3 * (v + nOuter) + 2] = P[3 * v + 2] - oz
+    }
+
+    // tangential relaxation of the inner layer: move each inner node toward the mean of its inner quad neighbours,
+    // without the component along the outer normal (so the depth stays ~thickness)
+    {
+        const nbr: Set<number>[] = Array.from({length: nOuter}, () => new Set<number>())
+        for (let q = 0; q < nQuads; q++) for (let k = 0; k < 4; k++) {
+            const a = Q[4 * q + k], b = Q[4 * q + (k + 1) % 4]
+            nbr[a].add(b); nbr[b].add(a)
+        }
+        const tmp = new Float64Array(3 * nOuter)
+        for (let it = 0; it < (opts.innerSmoothing ?? 3); it++) {
+            for (let v = 0; v < nOuter; v++) {
+                let mx = 0, my = 0, mz = 0
+                for (const u of nbr[v]) { mx += restPos[3 * (u + nOuter)]; my += restPos[3 * (u + nOuter) + 1]; mz += restPos[3 * (u + nOuter) + 2] }
+                const c = nbr[v].size, o3 = 3 * (v + nOuter)
+                const f = opts.innerSmoothingFactor ?? 0.5
+                let dx = (mx / c - restPos[o3]) * f, dy = (my / c - restPos[o3 + 1]) * f, dz = (mz / c - restPos[o3 + 2]) * f
+                const nx = normal[3 * v], ny = normal[3 * v + 1], nz = normal[3 * v + 2], dn = dx * nx + dy * ny + dz * nz
+                dx -= dn * nx; dy -= dn * ny; dz -= dn * nz
+                tmp[3 * v] = restPos[o3] + dx; tmp[3 * v + 1] = restPos[o3 + 1] + dy; tmp[3 * v + 2] = restPos[o3 + 2] + dz
+            }
+            for (let v = 0; v < nOuter; v++) for (let r = 0; r < 3; r++) restPos[3 * (v + nOuter) + r] = tmp[3 * v + r]
+        }
+    }
+
+    // seeded node ranks for the Dompierre diagonal rule
+    const rank = new Float64Array(N)
+    for (let i = 0; i < N; i++) rank[i] = i
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = rank[i]; rank[i] = rank[j]; rank[j] = t }
+
+    // Dompierre prism rotations: which vertex goes to V1 when vertex k (0-based) has the smallest rank
+    const ROT = [[0, 1, 2, 3, 4, 5], [1, 2, 0, 4, 5, 3], [2, 0, 1, 5, 3, 4], [3, 5, 4, 0, 2, 1], [4, 3, 5, 1, 0, 2], [5, 4, 3, 2, 1, 0]]
+    const tets: number[] = [], tetGroup: number[] = []
+    const groupOf = (v: number) => s.group ? s.group[v % nOuter] : 0
+    // the outer triangles are wound outward and the inner layer lies inward, so every tet of a valid prism has the same
+    // orientation sign; a mixed sign means the prism is twisted (overlapping tets), which is a construction error
+    let prismSign = 0
+    const pushTet = (a: number, b: number, c: number, d: number, g: number) => {
+        const v = tetVolume6(restPos, a, b, c, d)
+        const sg = v > 0 ? 1 : -1
+        if (prismSign === 0) prismSign = sg
+        else if (sg !== prismSign || v === 0) throw new Error(`buildShellLattice: twisted prism at node ${a} (${[0, 1, 2].map(k => restPos[3 * (a % nOuter) + k].toFixed(2)).join(', ')}; reduce innerSmoothing or thickness)`)
+        if (v < 0) { const t = c; c = d; d = t }
+        tets.push(a, b, c, d); tetGroup.push(g)
+    }
+    const prism = (a: number, b: number, c: number, g: number) => {
+        prismSign = 0
+        const V = [a, b, c, a + nOuter, b + nOuter, c + nOuter]
+        let m = 0
+        for (let k = 1; k < 6; k++) if (rank[V[k]] < rank[V[m]]) m = k
+        const R = ROT[m], v1 = V[R[0]], v2 = V[R[1]], v3 = V[R[2]], v4 = V[R[3]], v5 = V[R[4]], v6 = V[R[5]]
+        if (Math.min(rank[v2], rank[v6]) < Math.min(rank[v3], rank[v5])) {
+            pushTet(v1, v2, v3, v6, g); pushTet(v1, v2, v6, v5, g); pushTet(v1, v5, v6, v4, g)
+        } else {
+            pushTet(v1, v2, v3, v5, g); pushTet(v1, v5, v3, v6, g); pushTet(v1, v5, v6, v4, g)
+        }
+    }
+    for (let q = 0; q < nQuads; q++) {
+        const a = Q[4 * q], b = Q[4 * q + 1], c = Q[4 * q + 2], d = Q[4 * q + 3]
+        const g = groupOf(a)
+        if (rand() < 0.5) { prism(a, b, c, g); prism(a, c, d, g) } else { prism(a, b, d, g); prism(b, c, d, g) }
+    }
+    const numTets = tets.length / 4
+
+    // unique tet edges + beams
+    const edgeKey = new Map<number, number>()
+    const edges: number[] = [], edgeKind: number[] = [], edgeBeamZone: number[] = []
+    const quadEdge = new Set<number>()
+    for (let q = 0; q < nQuads; q++) for (let k = 0; k < 4; k++) {
+        const a = Q[4 * q + k], b = Q[4 * q + (k + 1) % 4]
+        quadEdge.add(Math.min(a, b) * N + Math.max(a, b))
+    }
+    const addEdge = (a: number, b: number, kind: number, beamZone = -1) => {
+        const lo = Math.min(a, b), hi = Math.max(a, b), key = lo * N + hi
+        if (lo === hi || edgeKey.has(key)) return
+        edgeKey.set(key, edges.length / 2)
+        edges.push(lo, hi); edgeKind.push(kind); edgeBeamZone.push(beamZone)
+    }
+    for (let t = 0; t < numTets; t++) for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+        const a = tets[4 * t + i], b = tets[4 * t + j]
+        const lo = Math.min(a, b), hi = Math.max(a, b)
+        let kind: number
+        if (hi === lo + nOuter) kind = EDGE_STRUT
+        else if (hi < nOuter) kind = quadEdge.has(lo * N + hi) ? EDGE_OUTER : EDGE_DIAGONAL
+        else if (lo >= nOuter) kind = quadEdge.has((lo - nOuter) * N + hi - nOuter) ? EDGE_INNER : EDGE_DIAGONAL
+        else kind = EDGE_DIAGONAL
+        addEdge(a, b, kind)
+    }
+    const nearestNode = (p: Vec3, from: number, to: number) => {
+        let best = from, bd = Infinity
+        for (let i = from; i < to; i++) {
+            const d = (restPos[3 * i] - p[0]) ** 2 + (restPos[3 * i + 1] - p[1]) ** 2 + (restPos[3 * i + 2] - p[2]) ** 2
+            if (d < bd) { bd = d; best = i }
+        }
+        return best
+    }
+    for (const bm of opts.beams ?? []) addEdge(nearestNode(bm.a, nOuter, N), nearestNode(bm.b, nOuter, N), EDGE_BEAM, bm.zone)
+    const numEdges = edges.length / 2
+
+    // zones, yields
+    const zones = opts.zones
+    const nodeZone = new Uint8Array(N), nodeGroup = new Uint16Array(N), hardpoint = new Uint8Array(N)
+    for (let v = 0; v < nOuter; v++) {
+        nodeZone[v] = nodeZone[v + nOuter] = s.zone[v]
+        nodeGroup[v] = nodeGroup[v + nOuter] = s.group ? s.group[v] : 0
+        hardpoint[v] = hardpoint[v + nOuter] = s.hardpoint ? s.hardpoint[v] : 0
+    }
+    // an edge (or tet) between zones takes the weaker material: a skin panel is skin up to the frame nodes it is welded
+    // to, while frame-to-frame edges keep the frame's. With "stronger wins" the 2-row door skin of the stand-in was
+    // ringed by cabin edges and a 30 m/s side hit dented 3.6 cm.
+    const weaker = (za: number, zb: number) => zones[za].yieldStrain <= zones[zb].yieldStrain ? za : zb
+    const edgeZone = new Uint8Array(numEdges), edgeYieldCompression = new Float32Array(numEdges), edgeYieldTension = new Float32Array(numEdges)
+    const jitter = opts.yieldJitter ?? 0
+    for (let e = 0; e < numEdges; e++) {
+        const a = edges[2 * e], b = edges[2 * e + 1]
+        const z = edgeBeamZone[e] >= 0 ? edgeBeamZone[e] : weaker(nodeZone[a], nodeZone[b])
+        edgeZone[e] = z
+        const ys = s.yieldScale ? Math.min(s.yieldScale[a % nOuter], s.yieldScale[b % nOuter]) : 1
+        const base = zones[z].yieldStrain * ys * (1 + jitter * (2 * rand() - 1)), zm = zones[z], k = edgeKind[e]
+        const membrane = k === EDGE_OUTER || k === EDGE_INNER, through = k === EDGE_STRUT || k === EDGE_DIAGONAL
+        edgeYieldCompression[e] = base * (membrane ? zm.membraneCompressionScale ?? 1 : through ? zm.throughThicknessScale ?? 1 : 1)
+        edgeYieldTension[e] = base * (membrane ? zm.membraneTensionScale ?? 1 : through ? zm.throughThicknessScale ?? 1 : 1)
+    }
+    const tetZone = new Uint8Array(numTets)
+    for (let t = 0; t < numTets; t++) {
+        let z = nodeZone[tets[4 * t]]
+        for (let k = 1; k < 4; k++) z = weaker(z, nodeZone[tets[4 * t + k]])
+        tetZone[t] = z
+    }
+
+    // masses from tet volume shares (TMP initPhysics), scaled to totalMass
+    const nodeMass = new Float32Array(N)
+    let volSum = 0
+    for (let t = 0; t < numTets; t++) {
+        const v = tetVolume6(restPos, tets[4 * t], tets[4 * t + 1], tets[4 * t + 2], tets[4 * t + 3]) / 6
+        if (!(v > 0)) throw new Error(`buildShellLattice: degenerate tet ${t} (volume ${v})`)
+        volSum += v
+        for (let k = 0; k < 4; k++) nodeMass[tets[4 * t + k]] += v / 4
+    }
+    for (let i = 0; i < N; i++) {
+        if (!(nodeMass[i] > 0)) throw new Error(`buildShellLattice: node ${i} is in no tet`)
+        nodeMass[i] *= opts.totalMass / volSum
+    }
+
+    const keyPoints = (opts.keyPoints ?? []).map(kp => {
+        const ids: number[] = [], ws: number[] = []
+        for (let i = 0; i < N; i++) {
+            const d = Math.hypot(restPos[3 * i] - kp.point[0], restPos[3 * i + 1] - kp.point[1], restPos[3 * i + 2] - kp.point[2])
+            if (d < kp.radius) { ids.push(i); ws.push((1 - d / kp.radius) ** 2) }
+        }
+        if (!ids.length) { ids.push(nearestNode(kp.point, 0, N)); ws.push(1) }
+        return {name: kp.name, nodes: Uint32Array.from(ids), weights: Float32Array.from(ws)}
+    })
+
+    return {
+        numNodes: N, numOuter: nOuter, numEdges, numTets, restPos, normal, nodeZone, nodeGroup, hardpoint, nodeMass,
+        edges: Uint32Array.from(edges), edgeKind: Uint8Array.from(edgeKind), edgeZone, edgeYieldCompression, edgeYieldTension,
+        tets: Uint32Array.from(tets), tetZone, tetGroup: Uint16Array.from(tetGroup), zones, keyPoints,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Solver
+
+export interface DamageSolverOptions {
+    /** XPBD substeps per step, one iteration each (Small Steps). Tune yields at a fixed count. */
+    substeps: number
+    /** Velocity damping per step while awake (fraction). */
+    damping: number
+    /** Velocity damping per step once the hit is over (plastic window closed, no pending momentum or intruder): what is
+     * left is the elastic settle onto the plastic shape. Real sheet metal rings far above what this lattice resolves
+     * and dies out within a fraction of a second; at `damping` the lattice rang for 2-3 s after a hit (1.5-2 ms per
+     * step all that time). */
+    settleDamping: number
+    /** c_flow of the return mapping, (0, 1]: 1 = the whole excess strain becomes plastic in one step. Default 1 (the
+     * report suggests < 1 against churn): with 0.7 the excess left elastic pushed dents back (12 m/s wall hit kept 47 %
+     * of its peak vs 68 % at 1); churn is handled by the plastic window instead. */
+    yieldFlow: number
+    /** Fraction of the relative velocity along a yielding edge removed at the yield event (plastic dissipation). */
+    yieldDamping: number
+    /** Plastic window, s: rest lengths and volumes may only yield for this long after the latest impact momentum was
+     * delivered
+     * (deformation.md 5 step 3 "active timer", risk 3 "active-window cutoff"). Without it the 1-iteration solver's
+     * residual strain keeps being accepted as plastic flow after the hit: the shape creeps and tets end up inverted
+     * (measured: 16 m/s wall hit, inversions from 0.58 s on, never asleep). After the window the lattice settles
+     * elastically onto its plastic rest state and sleeps. */
+    plasticWindow: number
+    /** Rest volume floor as a fraction of the original volume. */
+    volumeFloor: number
+    /** A tet whose volume falls under compactionRatio x volumeFloor x V0 counts as bottomed out: its edges stop
+     * yielding. */
+    compactionRatio: number
+    /** Rest volume ceiling as a fraction of the original volume. */
+    volumeCeiling: number
+    /** XPBD compliance of the tet volume constraints (C = 6V - 6V0, so m^3 per N m... per unit of 6V). At 0 the volume
+     * constraints lock: one per flat tet over-constrains the shell, and as rigid, convergence-limited constraints they
+     * absorbed the struck patch's momentum every substep without the end-of-step volume strain reaching its yield
+     * (oblique 20 m/s corner hit: 0.5 cm dent at 0, 1.5 cm at 1e-8, 14.9 cm at 1e-7, 16.8 cm with volumes off).
+     * Anti-inversion comes from the stiff one-sided floor part (see solveVolumes). */
+    volumeCompliance: number
+    /** XPBD compliance of the hardpoint attachments in m/N (soft pin to the rest pose). */
+    pinCompliance: number
+    /** Backstop: no node may move further than this from its rest position, m (Jolt skin constraint). */
+    maxDisplacement: number
+    /** Enable edge tearing at the zones' breakStrain. */
+    breakable: boolean
+    /** Share of the contact impulse that goes into the lattice (s in deformation.md 5). */
+    impactTransfer: number
+    /** Peak node speed of a splat, m/s. Momentum beyond it is delivered over the next steps as a piston that keeps the
+     * struck patch moving at this speed until the momentum is spent (the crash pulse). Keeps per-substep motion well
+     * under the shell thickness so tets cannot be jumped over. */
+    maxSplatSpeed: number
+    /** Deadband, N s: subtracted from the transferred impulse (Wreckfest's minimum-momentum gate, "reduced deform
+     * strength in minor impacts"); impulses below it do nothing. */
+    minImpulse: number
+    /** Region solve (deformation.md 6): an impact activates the nodes within this distance (m, at least 3 splat radii
+     * + 0.5 m); the other nodes act as part of the rigid frame (kinematic) until the lattice sleeps. Besides the cost,
+     * this is what keeps a nose hit from yielding the tail: the lattice's wave speed is a few hundred m/s (spacing x
+     * sqrt(k/m), or spacing / substep when convergence-limited), so a wave of a few m/s through the whole shell is a
+     * strain above the 1 % crumple-zone yield, where real steel (5 km/s) would stay elastic (measured: solving a 12 m/s
+     * front hit on the whole lattice put 6.6 of crush into the tail, 0 with the region). Infinity solves everything. */
+    activationRadius: number
+    /** Sleep when the kinetic energy stays under 1/2 totalMass sleepVelocity^2 for sleepSteps steps. */
+    sleepVelocity: number
+    sleepSteps: number
+}
+
+export const DEFAULT_SOLVER: DamageSolverOptions = {
+    substeps: 8,
+    damping: 0.01,
+    settleDamping: 0.08,
+    yieldFlow: 1,
+    yieldDamping: 0.5,
+    plasticWindow: 0.25,
+    volumeFloor: 0.15,
+    compactionRatio: 2,
+    volumeCeiling: 2,
+    volumeCompliance: 1e-7,
+    pinCompliance: 1e-7,
+    maxDisplacement: 0.85, // 0.6 capped an 80 km/h wall hit at the 50 km/h depth (the nose is ~1 m long)
+    breakable: false,
+    impactTransfer: 0.45,
+    maxSplatSpeed: 8,
+    minImpulse: 600,
+    activationRadius: 1.5,
+    sleepVelocity: 0.01,
+    sleepSteps: 12,
+}
+
+interface PendingImpact {nodes: Uint32Array, weights: Float32Array, dir: Vec3, remaining: number, speed: number}
+
+/**
+ * An obstacle's shape in the car's frame, for an intruder (see `addIntruder`). Box: centre, three unit axes and half
+ * extents. Cylinder: centre, unit axis, half height and radius (Rapier's cylinder runs along its local y). Ball:
+ * centre and radius. Plane: a point and the normal pointing out of the obstacle (towards the car).
+ */
+export type IntruderShape =
+    | {kind: 'box', center: XYZ, axes: [XYZ, XYZ, XYZ], half: XYZ}
+    | {kind: 'cylinder', center: XYZ, axis: XYZ, halfHeight: number, radius: number}
+    | {kind: 'ball', center: XYZ, radius: number}
+    | {kind: 'plane', point: XYZ, normal: XYZ}
+
+interface Intruder {
+    key: number
+    shape: IntruderShape
+    /** Direction it moves into the car (unit, car frame), its speed now and at the start, distance travelled. */
+    dir: Vec3
+    speed: number
+    speed0: number
+    offset: number
+    /** Momentum still to deliver, and the total (N s). */
+    remaining: number
+    total: number
+    done: boolean
+    /** Time since it started (s): impulse merges into it only within MERGE_WINDOW. */
+    age: number
+}
+
+/** Contacts with the same obstacle within this time of an intruder's start add to it (the solver spreads one hit
+ * over a few steps); later ones are new hits, gated by the deadband. */
+const MERGE_WINDOW = 0.1
+
+/** Signed distance from p to the shape (negative inside) and the outward normal at the nearest surface point. */
+function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, out: Vec3): number {
+    switch (sh.kind) {
+    case 'plane': {
+        const n = sh.normal
+        out[0] = n.x; out[1] = n.y; out[2] = n.z
+        return (px - sh.point.x) * n.x + (py - sh.point.y) * n.y + (pz - sh.point.z) * n.z
+    }
+    case 'ball': {
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z, l = Math.hypot(dx, dy, dz) || 1
+        out[0] = dx / l; out[1] = dy / l; out[2] = dz / l
+        return l - sh.radius
+    }
+    case 'box': {
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z
+        const a = sh.axes, h = [sh.half.x, sh.half.y, sh.half.z]
+        const l = [dx * a[0].x + dy * a[0].y + dz * a[0].z, dx * a[1].x + dy * a[1].y + dz * a[1].z, dx * a[2].x + dy * a[2].y + dz * a[2].z]
+        const q = [Math.abs(l[0]) - h[0], Math.abs(l[1]) - h[1], Math.abs(l[2]) - h[2]]
+        let nl: Vec3, d: number
+        if (q[0] > 0 || q[1] > 0 || q[2] > 0) {
+            const m = [Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)]
+            d = Math.hypot(m[0], m[1], m[2])
+            nl = [m[0] * Math.sign(l[0]) / d, m[1] * Math.sign(l[1]) / d, m[2] * Math.sign(l[2]) / d]
+        } else {
+            // inside: out through the nearest face
+            const k = q[0] > q[1] ? (q[0] > q[2] ? 0 : 2) : (q[1] > q[2] ? 1 : 2)
+            d = q[k]
+            nl = [0, 0, 0]; nl[k] = Math.sign(l[k]) || 1
+        }
+        out[0] = nl[0] * a[0].x + nl[1] * a[1].x + nl[2] * a[2].x
+        out[1] = nl[0] * a[0].y + nl[1] * a[1].y + nl[2] * a[2].y
+        out[2] = nl[0] * a[0].z + nl[1] * a[1].z + nl[2] * a[2].z
+        return d
+    }
+    case 'cylinder': {
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z, ax = sh.axis
+        const y = dx * ax.x + dy * ax.y + dz * ax.z
+        const rx = dx - y * ax.x, ry = dy - y * ax.y, rz = dz - y * ax.z, rl = Math.hypot(rx, ry, rz) || 1e-9
+        const qr = rl - sh.radius, qy = Math.abs(y) - sh.halfHeight
+        if (qr > 0 || qy > 0) {
+            const mr = Math.max(qr, 0), my = Math.max(qy, 0), d = Math.hypot(mr, my) || 1e-9
+            const sy = Math.sign(y)
+            out[0] = (mr * rx / rl + my * sy * ax.x) / d; out[1] = (mr * ry / rl + my * sy * ax.y) / d; out[2] = (mr * rz / rl + my * sy * ax.z) / d
+            return d
+        }
+        if (qr > qy) { out[0] = rx / rl; out[1] = ry / rl; out[2] = rz / rl; return qr }
+        const sy = Math.sign(y) || 1
+        out[0] = ax.x * sy; out[1] = ax.y * sy; out[2] = ax.z * sy
+        return qy
+    }
+    }
+}
+
+/**
+ * The damage solver: a {@link ShellLattice} in the body's local frame, dented by impacts (`addIntruder`,
+ * `applyImpact`, `applyImpactPatch`) and advanced by `step(dt)` once per physics step (a fixed `dt`). Asleep at rest
+ * (a step costs nothing); an impact wakes the region around it. Out: `positions` (the deformed nodes), `crush`,
+ * `plasticStrain`, `keyDisplacement` and the other read-outs, and `bindPoints` for a mesh that bends with it.
+ * The adapters (`@threepipe/soft-damage/rapier`) feed it from a physics engine; see the package README for the contract.
+ */
+export class DamageLattice {
+    readonly lattice: ShellLattice
+    readonly options: DamageSolverOptions
+    readonly numNodes: number
+    readonly numEdges: number
+    readonly numTets: number
+
+    /** Current node positions in the car's local frame (simulation state; Float64 measured 15-35 % faster per step than
+     * Float32 here and has no rounding noise floor). `getPositions()` gives a Float32Array copy for upload. */
+    readonly positions: Float64Array
+    readonly velocities: Float64Array
+    /** Accumulated compressive plastic strain per node, summed over its in-layer (membrane) edges, for crease shading.
+     * Struts and layer-to-layer diagonals are left out: their compression is shell squash, not an in-surface crease
+     * (deformation.md 4: compression restricted to the surface tangent plane). */
+    readonly crush: Float32Array
+    /** Per node symmetric tensor sum(dEp * d d^T) over compressive yields of its in-layer edges: xx, yy, zz, xy, xz, yz. */
+    readonly compressionTensor: Float32Array
+    /** Current plastic rest lengths and accumulated plastic strain per edge. */
+    readonly restLength: Float64Array
+    readonly plasticStrain: Float32Array
+    readonly edgeActive: Uint8Array
+    /** Current plastic rest volumes (6 V) per tet. */
+    readonly restVolume6: Float64Array
+
+    /**
+     * The ground under the car, a half-space in the lattice's (car) frame: nodes stay where dot(normal, p) >= offset.
+     * The car sets it each step from its pose. Without it a crumpling front buckles down through the floor (only
+     * the undamaged car collider touched the ground during the hit) and the rebuilt collider then props the car up
+     * on its own nose.
+     */
+    floor: {normal: XYZ, offset: number} | null = null
+    yieldEvents = 0
+    volumeYieldEvents = 0
+    brokenEdges = 0
+    kineticEnergy = 0
+    stepsSimulated = 0
+
+    /** 1 for nodes simulated in the current active window (region solve), 0 for nodes held as rigid frame. */
+    readonly nodeActive: Uint8Array
+
+    private readonly _prev: Float64Array
+    private readonly _invMassFull: Float32Array
+    /** Effective inverse mass: 1/m for active nodes, 0 for kinematic (inactive) ones. */
+    private readonly _invMass: Float32Array
+    private _activeNodes = new Uint32Array(0)
+    private _activeEdges = new Uint32Array(0)
+    private _activeTets = new Uint32Array(0)
+    private _activeHardpoints = new Uint32Array(0)
+    private _activeMass = 0
+    private _regionDirty = false
+    private readonly _origLength: Float64Array
+    private readonly _origVolume6: Float64Array
+    /** Current (hardened) yield strains per edge, compression and tension. */
+    private readonly _yieldC: Float32Array
+    private readonly _yieldT: Float32Array
+    private readonly _edgeCompliance: Float32Array
+    private readonly _hardpointIds: Uint32Array
+    private readonly _totalMass: number
+    private _pending: PendingImpact[] = []
+    private _intruders: Intruder[] = []
+    /** Spread hits below the deadband so far, per key (see addIntruder), and the lattice's clock (s, asleep too). */
+    private readonly _spread = new Map<number, {x: number, y: number, z: number, t: number}>()
+    private _time = 0
+    private _asleep = true
+    private _quietSteps = 0
+    /** Seconds of plastic window left. */
+    private _plasticTime = 0
+    /** Edge -> tets adjacency (CSR) and per-tet compaction flag, for the volumetric compaction limit. */
+    private readonly _edgeTetStart: Uint32Array
+    private readonly _edgeTetIds: Uint32Array
+    private readonly _tetCompacted: Uint8Array
+    private readonly _nodeCompacted: Uint8Array
+    /** Per tet inverse of the rest shape matrix [X0-X3, X1-X3, X2-X3] (column-major), for bindings and F. */
+    readonly tetRestInv: Float64Array
+
+    constructor(lattice: ShellLattice, options: Partial<DamageSolverOptions> = {}) {
+        this.lattice = lattice
+        this.options = {...DEFAULT_SOLVER, ...options}
+        const N = this.numNodes = lattice.numNodes
+        const E = this.numEdges = lattice.numEdges
+        const T = this.numTets = lattice.numTets
+        this.positions = Float64Array.from(lattice.restPos)
+        this._prev = new Float64Array(3 * N)
+        this.velocities = new Float64Array(3 * N)
+        this.crush = new Float32Array(N)
+        this.compressionTensor = new Float32Array(6 * N)
+        this._invMassFull = new Float32Array(N)
+        this._invMass = new Float32Array(N)
+        this.nodeActive = new Uint8Array(N)
+        let m = 0
+        for (let i = 0; i < N; i++) { this._invMassFull[i] = 1 / lattice.nodeMass[i]; m += lattice.nodeMass[i] }
+        this._totalMass = m
+        this._origLength = new Float64Array(E)
+        const p = lattice.restPos, ed = lattice.edges
+        for (let e = 0; e < E; e++) {
+            // same arithmetic as solveEdges and Float64 storage, so the rest pose has exactly zero constraint error
+            const a = 3 * ed[2 * e], b = 3 * ed[2 * e + 1]
+            const dx = p[a] - p[b], dy = p[a + 1] - p[b + 1], dz = p[a + 2] - p[b + 2]
+            this._origLength[e] = Math.sqrt(dx * dx + dy * dy + dz * dz)
+        }
+        this.restLength = Float64Array.from(this._origLength)
+        this.plasticStrain = new Float32Array(E)
+        this.edgeActive = new Uint8Array(E).fill(1)
+        this._yieldC = Float32Array.from(lattice.edgeYieldCompression)
+        this._yieldT = Float32Array.from(lattice.edgeYieldTension)
+        this._edgeCompliance = new Float32Array(E)
+        for (let e = 0; e < E; e++) this._edgeCompliance[e] = lattice.zones[lattice.edgeZone[e]].compliance
+        this._origVolume6 = new Float64Array(T)
+        this.tetRestInv = new Float64Array(9 * T)
+        const M = new Float64Array(9), tt = lattice.tets
+        for (let t = 0; t < T; t++) {
+            const i0 = tt[4 * t], i1 = tt[4 * t + 1], i2 = tt[4 * t + 2], i3 = tt[4 * t + 3]
+            this._origVolume6[t] = tetVolume6(p, i0, i1, i2, i3)
+            for (let r = 0; r < 3; r++) {
+                M[r] = p[3 * i0 + r] - p[3 * i3 + r]
+                M[3 + r] = p[3 * i1 + r] - p[3 * i3 + r]
+                M[6 + r] = p[3 * i2 + r] - p[3 * i3 + r]
+            }
+            mat3Inverse(M, this.tetRestInv, 9 * t)
+        }
+        this.restVolume6 = Float64Array.from(this._origVolume6)
+        this._tetCompacted = new Uint8Array(T)
+        this._nodeCompacted = new Uint8Array(N)
+        {
+            const key = new Map<number, number>()
+            for (let e = 0; e < E; e++) key.set(ed[2 * e] * N + ed[2 * e + 1], e)
+            const cnt = new Uint32Array(E + 1), pairs: number[] = []
+            for (let t = 0; t < T; t++) for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+                const a = tt[4 * t + i], b = tt[4 * t + j], e = key.get(Math.min(a, b) * N + Math.max(a, b))
+                if (e === undefined) throw new Error('DamageLattice: tet edge missing from the edge list')
+                pairs.push(e, t); cnt[e]++
+            }
+            this._edgeTetStart = new Uint32Array(E + 1)
+            for (let e = 0; e < E; e++) this._edgeTetStart[e + 1] = this._edgeTetStart[e] + cnt[e]
+            const fill = this._edgeTetStart.slice(0, E)
+            this._edgeTetIds = new Uint32Array(pairs.length / 2)
+            for (let k = 0; k < pairs.length; k += 2) this._edgeTetIds[fill[pairs[k]]++] = pairs[k + 1]
+        }
+        const hp: number[] = []
+        for (let i = 0; i < N; i++) if (lattice.hardpoint[i]) hp.push(i)
+        this._hardpointIds = Uint32Array.from(hp)
+    }
+
+    get asleep() { return this._asleep }
+    get numHardpoints() { return this._hardpointIds.length }
+
+    /** Wakes the lattice with every node active (applyImpact wakes only the region around the hit). */
+    wake() { this.activate(null, Infinity) }
+
+    sleep() {
+        this._asleep = true
+        this.velocities.fill(0)
+        this._pending.length = 0
+        this._intruders.length = 0
+        this._quietSteps = 0
+        this.nodeActive.fill(0)
+        this._invMass.fill(0)
+        this._plasticTime = 0
+        this._nodeCompacted.fill(0)
+        this._regionDirty = true
+    }
+
+    /** Marks the nodes within `radius` of `point` (all if point is null) active and wakes the lattice. */
+    activate(point: XYZ | null, radius: number) {
+        const p = this.positions, act = this.nodeActive, r2 = radius * radius
+        for (let i = 0; i < this.numNodes; i++) {
+            if (act[i]) continue
+            if (point && (p[3 * i] - point.x) ** 2 + (p[3 * i + 1] - point.y) ** 2 + (p[3 * i + 2] - point.z) ** 2 > r2) continue
+            act[i] = 1
+            this._invMass[i] = this._invMassFull[i]
+            this.velocities[3 * i] = this.velocities[3 * i + 1] = this.velocities[3 * i + 2] = 0
+            this._regionDirty = true
+        }
+        this._asleep = false
+        this._quietSteps = 0
+    }
+
+    /** Number of nodes in the current active window. */
+    get numActiveNodes() { if (this._regionDirty) this._rebuildRegion(); return this._activeNodes.length }
+
+    private _rebuildRegion() {
+        const act = this.nodeActive, ed = this.lattice.edges, tt = this.lattice.tets, ea = this.edgeActive
+        const nodes: number[] = [], edges: number[] = [], tets: number[] = [], hard: number[] = []
+        let m = 0
+        for (let i = 0; i < this.numNodes; i++) if (act[i]) { nodes.push(i); m += this.lattice.nodeMass[i]; if (this.lattice.hardpoint[i]) hard.push(i) }
+        for (let e = 0; e < this.numEdges; e++) if (ea[e] && (act[ed[2 * e]] || act[ed[2 * e + 1]])) edges.push(e)
+        for (let t = 0; t < this.numTets; t++) if (act[tt[4 * t]] || act[tt[4 * t + 1]] || act[tt[4 * t + 2]] || act[tt[4 * t + 3]]) tets.push(t)
+        this._activeNodes = Uint32Array.from(nodes)
+        this._activeEdges = Uint32Array.from(edges)
+        this._activeTets = Uint32Array.from(tets)
+        this._activeHardpoints = Uint32Array.from(hard)
+        this._activeMass = m
+        this._regionDirty = false
+    }
+
+    /**
+     * An obstacle intruding into the car (the shape imprint the velocity splat can't give): the obstacle's shape, in
+     * the car's frame, moves into the car along `dir` (unit, the impulse direction) at `speed` (the closing speed of
+     * the contact). Every substep, nodes inside the shape are projected out to its surface; the momentum this gives
+     * them is counted against the lattice's share of the impulse (impactTransfer x |J|, less the deadband), and the
+     * intruder slows in proportion and stops when it is spent or has travelled maxDisplacement. The resistance comes
+     * from the structure (the edges pull pushed nodes back into the shape every substep), so the crush depth follows
+     * from the material: a wall flattens and folds the face it meets, a pole cuts a notch.
+     * Calls with the same `key` (the same obstacle) within one hit add their impulse to that intruder.
+     * `spread`: the obstacle gives way and spreads its hit over many steps, each below the deadband (a guard rail on
+     * load-limited joints): those impulses add up while they keep coming within MERGE_WINDOW of each other, and the
+     * hit dents once their sum passes the deadband (a rigid obstacle's hit passes it in one step).
+     * Returns false if the impulse is below the deadband.
+     */
+    addIntruder(shape: IntruderShape, impulseLocal: XYZ, speed: number, key = 0, spread = false): boolean {
+        const o = this.options
+        if (spread) {
+            const b = this._spread.get(key)
+            if (b && this._time - b.t < MERGE_WINDOW) impulseLocal = {x: impulseLocal.x + b.x, y: impulseLocal.y + b.y, z: impulseLocal.z + b.z}
+        }
+        const jm = Math.hypot(impulseLocal.x, impulseLocal.y, impulseLocal.z)
+        const old = this._intruders.find(x => x.key === key && !x.done && x.age < MERGE_WINDOW)
+        if (old) {
+            const add = jm * o.impactTransfer
+            old.remaining += add; old.total += add
+            // keep the first contact's pose: the intruder's offset is measured from it (a moving obstacle's new pose
+            // plus the offset would count its penetration twice)
+            return true
+        }
+        const J = jm * o.impactTransfer - o.minImpulse
+        if (spread) {
+            if (!(J > 0)) { this._spread.set(key, {x: impulseLocal.x, y: impulseLocal.y, z: impulseLocal.z, t: this._time}); return false }
+            this._spread.delete(key)
+        }
+        if (!(J > 0) || !(speed > 0)) return false
+        const dir: Vec3 = [impulseLocal.x / jm, impulseLocal.y / jm, impulseLocal.z / jm]
+        // the crush front moves at most maxSplatSpeed (as the splat's piston): faster, the material compacts within one
+        // step, before the once-per-step plasticity sees it, and springs back (an 80 km/h wall hit kept less crush
+        // than a 50 km/h one); the momentum is then delivered over more steps
+        const v0 = Math.min(speed, o.maxSplatSpeed)
+        // activate the nodes near the shape (within the activation radius of any node it can reach); an intruder that
+        // reaches no node is not added (a stale one would swallow the next real hit from the same obstacle)
+        const p = this.positions, tmp: Vec3 = [0, 0, 0], reach = o.maxDisplacement + 0.1
+        let cx = 0, cy = 0, cz = 0, n = 0, ext = 0
+        for (let i = 0; i < this.numNodes; i++) {
+            if (shapeDistance(shape, p[3 * i] - dir[0] * reach, p[3 * i + 1] - dir[1] * reach, p[3 * i + 2] - dir[2] * reach, tmp) < 0) {
+                cx += p[3 * i]; cy += p[3 * i + 1]; cz += p[3 * i + 2]; n++
+            }
+        }
+        if (!n) return false
+        this._intruders.push({key, shape, dir, speed: v0, speed0: v0, offset: 0, remaining: J, total: J, done: false, age: 0})
+        const c = {x: cx / n, y: cy / n, z: cz / n}
+        for (let i = 0; i < this.numNodes; i++) {
+            if (shapeDistance(shape, p[3 * i] - dir[0] * reach, p[3 * i + 1] - dir[1] * reach, p[3 * i + 2] - dir[2] * reach, tmp) < 0)
+                ext = Math.max(ext, Math.hypot(p[3 * i] - c.x, p[3 * i + 1] - c.y, p[3 * i + 2] - c.z))
+        }
+        this.activate(c, Math.max(o.activationRadius, ext + 0.75))
+        this._plasticTime = o.plasticWindow
+        return true
+    }
+
+    /** Intruders still moving (the page can show the hit is still crushing). */
+    get numIntruders() { return this._intruders.filter(x => !x.done).length }
+
+    /** Keeps the nodes above the floor (a contact without friction or bounce: the projection's velocity is lost in
+     * postSolve, like a node stopped by the ground). */
+    private _solveFloor() {
+        const f = this.floor
+        if (!f) return
+        const p = this.positions, w = this._invMass, an = this._activeNodes, {x: nx, y: ny, z: nz} = f.normal
+        for (const i of an) {
+            if (w[i] === 0) continue
+            const d = p[3 * i] * nx + p[3 * i + 1] * ny + p[3 * i + 2] * nz - f.offset
+            if (d >= 0) continue
+            p[3 * i] -= d * nx; p[3 * i + 1] -= d * ny; p[3 * i + 2] -= d * nz
+        }
+    }
+
+    /** One substep of the intruders: advance, project the nodes inside out to the surface, count the momentum. */
+    private _solveIntruders(sdt: number) {
+        if (!this._intruders.length) return
+        const p = this.positions, mass = this.lattice.nodeMass, w = this._invMass, an = this._activeNodes, n: Vec3 = [0, 0, 0]
+        const dmax = this.options.maxDisplacement
+        for (const it of this._intruders) {
+            if (!it.done) it.offset += it.speed * sdt
+            const ox = it.dir[0] * it.offset, oy = it.dir[1] * it.offset, oz = it.dir[2] * it.offset
+            let consumed = 0
+            for (const i of an) {
+                if (w[i] === 0) continue
+                const d = shapeDistance(it.shape, p[3 * i] - ox, p[3 * i + 1] - oy, p[3 * i + 2] - oz, n)
+                if (d >= 0) continue
+                const dx = -d * n[0], dy = -d * n[1], dz = -d * n[2]
+                p[3 * i] += dx; p[3 * i + 1] += dy; p[3 * i + 2] += dz
+                const along = dx * it.dir[0] + dy * it.dir[1] + dz * it.dir[2]
+                if (along > 0) consumed += mass[i] * along / sdt
+            }
+            if (it.done) continue
+            it.remaining -= consumed
+            it.speed = it.speed0 * Math.max(0, it.remaining) / it.total
+            if (it.remaining <= 0 || it.offset >= dmax || it.speed < 0.05) it.done = true
+        }
+    }
+
+    /**
+     * Gaussian velocity splat (deformation.md 5, step 4): nodes within 3 radius of `pointLocal` on the side the
+     * impulse comes from get dv_i = s J n w_i / sum_j(w_j m_j), w_i = exp(-d^2 / 2 r^2), so the momentum injected is
+     * exactly s J. If that would move the patch faster than maxSplatSpeed, the patch is set to that speed and the
+     * remaining momentum is delivered over the following steps. Returns false if the impulse is below the gate.
+     */
+    applyImpact(pointLocal: XYZ, impulseLocal: XYZ, radius: number): boolean {
+        return this.applyImpactPatch([pointLocal], [1], impulseLocal, radius)
+    }
+
+    /**
+     * The same splat over a contact patch: node weights are the sum of Gaussians around several points (each scaled by
+     * its point weight), and the deadband applies once to the whole impulse. Used for the obstacle's footprint on the
+     * car (a wall meets the whole front face, a pole a narrow strip), which a rigid hull's 1-4 contact points don't
+     * give.
+     */
+    applyImpactPatch(points: XYZ[], pointWeights: ArrayLike<number>, impulseLocal: XYZ, radius: number): boolean {
+        const o = this.options
+        const jm = Math.hypot(impulseLocal.x, impulseLocal.y, impulseLocal.z)
+        const J = jm * o.impactTransfer - o.minImpulse
+        if (!(J > 0) || !(radius > 0) || !points.length) return false
+        const dir: Vec3 = [impulseLocal.x / jm, impulseLocal.y / jm, impulseLocal.z / jm]
+        const pos = this.positions, nrm = this.lattice.normal, mass = this.lattice.nodeMass
+        const ids: number[] = [], ws: number[] = []
+        const r2 = 2 * radius * radius, cut2 = 9 * radius * radius
+        let mw = 0
+        // centre and extent of the patch, for the activation window
+        let pw = 0, cx = 0, cy = 0, cz = 0
+        for (let k = 0; k < points.length; k++) { const w = pointWeights[k]; pw += w; cx += points[k].x * w; cy += points[k].y * w; cz += points[k].z * w }
+        if (!(pw > 0)) return false
+        const centre = {x: cx / pw, y: cy / pw, z: cz / pw}
+        let spread = 0
+        for (const q of points) spread = Math.max(spread, Math.hypot(q.x - centre.x, q.y - centre.y, q.z - centre.z))
+        for (let i = 0; i < this.numNodes; i++) {
+            if (this.lattice.hardpoint[i]) continue // hardpoints belong to the rigid frame (Rapier's share)
+            // impacted side only: full weight where the surface faces the impulse, fading out by dot(n, dir) = 0.5
+            const facing = nrm[3 * i] * dir[0] + nrm[3 * i + 1] * dir[1] + nrm[3 * i + 2] * dir[2]
+            const side = Math.min(1, Math.max(0, 1 - 2 * facing))
+            if (side <= 0) continue
+            let g = 0
+            for (let k = 0; k < points.length; k++) {
+                const dx = pos[3 * i] - points[k].x, dy = pos[3 * i + 1] - points[k].y, dz = pos[3 * i + 2] - points[k].z
+                const d2 = dx * dx + dy * dy + dz * dz
+                if (d2 <= cut2) g += pointWeights[k] / pw * Math.exp(-d2 / r2)
+            }
+            // a single point keeps the plain Gaussian (weight 1 at the centre); a patch is normalised by its densest node
+            const w = g * side
+            if (w < 1e-4 / points.length) continue
+            ids.push(i); ws.push(w); mw += w * mass[i]
+        }
+        if (!ids.length) return false
+        if (points.length > 1) {
+            const top = Math.max(...ws)
+            for (let k = 0; k < ws.length; k++) ws[k] /= top
+            mw /= top
+        }
+        const imp: PendingImpact = {nodes: Uint32Array.from(ids), weights: Float32Array.from(ws), dir, remaining: J, speed: o.maxSplatSpeed}
+        this.activate(centre, Math.max(o.activationRadius, 3 * radius + 0.5 + spread))
+        this._plasticTime = o.plasticWindow
+        const u = J / mw
+        if (u <= o.maxSplatSpeed) {
+            const v = this.velocities
+            for (let k = 0; k < ids.length; k++) {
+                const i = ids[k]
+                const dv = u * ws[k]
+                v[3 * i] += dv * dir[0]; v[3 * i + 1] += dv * dir[1]; v[3 * i + 2] += dv * dir[2]
+            }
+        } else {
+            this._pending.push(imp)
+            this._deliverPending()
+        }
+        return true
+    }
+
+    /** Piston top-up: brings each struck node's speed along the impact direction up to speed * w_i while momentum lasts.
+     * Compacted material is still pushed (an intruder drives the crushed stack into the next layer); the stiff volume
+     * floor keeps it from inverting. (Skipping compacted nodes was tried: pole dents then stopped at 17 cm from 12 to
+     * 30 m/s.) */
+    private _deliverPending() {
+        const v = this.velocities, mass = this.lattice.nodeMass
+        for (let k = this._pending.length - 1; k >= 0; k--) {
+            const p = this._pending[k], d = p.dir
+            let need = 0
+            for (let j = 0; j < p.nodes.length; j++) {
+                const i = p.nodes[j]
+                const vn = v[3 * i] * d[0] + v[3 * i + 1] * d[1] + v[3 * i + 2] * d[2]
+                need += mass[i] * Math.max(0, p.speed * p.weights[j] - vn)
+            }
+            if (need > 0) {
+                const f = Math.min(1, p.remaining / need)
+                for (let j = 0; j < p.nodes.length; j++) {
+                    const i = p.nodes[j]
+                    const vn = v[3 * i] * d[0] + v[3 * i + 1] * d[1] + v[3 * i + 2] * d[2]
+                    const dv = Math.max(0, p.speed * p.weights[j] - vn) * f
+                    v[3 * i] += dv * d[0]; v[3 * i + 1] += dv * d[1]; v[3 * i + 2] += dv * d[2]
+                }
+                p.remaining -= need * f
+            }
+            if (p.remaining <= 1e-6 * this._totalMass) this._pending.splice(k, 1)
+        }
+    }
+
+    /** Advances one physics step (substeps inside). Returns false when asleep (no work done). */
+    step(dt: number): boolean {
+        this._time += dt
+        if (this._asleep) return false
+        const o = this.options
+        if (this._regionDirty) this._rebuildRegion()
+        if (this._pending.length) { this._deliverPending(); this._plasticTime = o.plasticWindow }
+        // a moving intruder keeps the plastic window open; finished ones are dropped (the shape then springs back
+        // elastically onto its plastic rest state)
+        for (const it of this._intruders) it.age += dt
+        if (this._intruders.some(x => !x.done)) this._plasticTime = o.plasticWindow
+        else if (this._intruders.length) this._intruders.length = 0
+        const sdt = dt / o.substeps
+        for (let s = 0; s < o.substeps; s++) {
+            this._preSolve(sdt)
+            this._solveEdges(sdt)
+            this._solveVolumes(sdt)
+            this._solveIntruders(sdt)
+            this._solveFloor()
+            this._solvePins(sdt)
+            this._solveBackstop()
+            this._postSolve(sdt)
+        }
+        const settling = this._plasticTime <= 0 && !this._pending.length && !this._intruders.length
+        const v = this.velocities, keep = 1 - (settling ? o.settleDamping : o.damping), an = this._activeNodes
+        for (const n of an) { const i = 3 * n; v[i] *= keep; v[i + 1] *= keep; v[i + 2] *= keep }
+        if (this._plasticTime > 0) { this._plasticity(); this._plasticTime -= dt }
+        this.stepsSimulated++
+
+        let ke = 0
+        const mass = this.lattice.nodeMass
+        for (const i of an) { ke += mass[i] * (v[3 * i] * v[3 * i] + v[3 * i + 1] * v[3 * i + 1] + v[3 * i + 2] * v[3 * i + 2]) }
+        this.kineticEnergy = ke *= 0.5
+        if (ke < 0.5 * this._activeMass * o.sleepVelocity * o.sleepVelocity && !this._pending.length && !this._intruders.length) {
+            if (++this._quietSteps >= o.sleepSteps) this.sleep()
+        } else this._quietSteps = 0
+        return true
+    }
+
+    // TMP 10-softBodies.html preSolve (no gravity: the lattice lives in the car's frame) and postSolve
+    private _preSolve(sdt: number) {
+        const p = this.positions, q = this._prev, v = this.velocities, an = this._activeNodes
+        for (const n of an) {
+            const i = 3 * n
+            q[i] = p[i]; p[i] += v[i] * sdt
+            q[i + 1] = p[i + 1]; p[i + 1] += v[i + 1] * sdt
+            q[i + 2] = p[i + 2]; p[i + 2] += v[i + 2] * sdt
+        }
+    }
+
+    private _postSolve(sdt: number) {
+        const p = this.positions, q = this._prev, v = this.velocities, inv = 1 / sdt, an = this._activeNodes
+        for (const n of an) {
+            const i = 3 * n
+            v[i] = (p[i] - q[i]) * inv; v[i + 1] = (p[i + 1] - q[i + 1]) * inv; v[i + 2] = (p[i + 2] - q[i + 2]) * inv
+        }
+    }
+
+    // TMP solveEdges with per-edge compliance and plastic rest length. Fixed sweep order: alternating the sweep
+    // direction between substeps (symmetric Gauss-Seidel) was measured to blow up this over-constrained lattice
+    // (kinetic energy 0.17 J -> 1e7 J within 5 steps after a 0.5 m/s nudge, compliance 0 to 1e-6).
+    private _solveEdges(sdt: number) {
+        const p = this.positions, w = this._invMass, ed = this.lattice.edges, rest = this.restLength
+        // (broken edges leave the active list at the next region rebuild; they only break in the plastic pass)
+        const comp = this._edgeCompliance, idt2 = 1 / (sdt * sdt), list = this._activeEdges
+        for (const e of list) {
+            const ia = ed[2 * e], ib = ed[2 * e + 1], a = 3 * ia, b = 3 * ib
+            const wa = w[ia], wb = w[ib]
+            const dx = p[a] - p[b], dy = p[a + 1] - p[b + 1], dz = p[a + 2] - p[b + 2]
+            const len = Math.sqrt(dx * dx + dy * dy + dz * dz)
+            if (len < 1e-9) continue
+            const sc = -(len - rest[e]) / (wa + wb + comp[e] * idt2) / len
+            p[a] += dx * sc * wa; p[a + 1] += dy * sc * wa; p[a + 2] += dz * sc * wa
+            p[b] -= dx * sc * wb; p[b + 1] -= dy * sc * wb; p[b + 2] -= dz * sc * wb
+        }
+    }
+
+    // Signed tet volume constraint C = 6V - 6V0 with the gradients of 6V (Jolt / TMP-consistent form; no abs(), so an
+    // inverted tet is pushed back to positive orientation, deformation.md section 1)
+    // Below the volume floor the constraint switches to a stiff (compliance 0) one-sided floor constraint: the soft
+    // bilateral part carries volume plasticity without locking, the floor part does the anti-inversion.
+    private _solveVolumes(sdt: number) {
+        const p = this.positions, w = this._invMass, tt = this.lattice.tets, rest = this.restVolume6, ov = this._origVolume6
+        const alpha = this.options.volumeCompliance / (sdt * sdt), list = this._activeTets, floor = this.options.volumeFloor
+        for (const t of list) {
+            const n0 = tt[4 * t], n1 = tt[4 * t + 1], n2 = tt[4 * t + 2], n3 = tt[4 * t + 3]
+            const i0 = 3 * n0, i1 = 3 * n1, i2 = 3 * n2, i3 = 3 * n3
+            const x0 = p[i0], y0 = p[i0 + 1], z0 = p[i0 + 2]
+            const ax = p[i1] - x0, ay = p[i1 + 1] - y0, az = p[i1 + 2] - z0
+            const bx = p[i2] - x0, by = p[i2 + 1] - y0, bz = p[i2 + 2] - z0
+            const cx = p[i3] - x0, cy = p[i3 + 1] - y0, cz = p[i3 + 2] - z0
+            const g1x = by * cz - bz * cy, g1y = bz * cx - bx * cz, g1z = bx * cy - by * cx
+            const g2x = cy * az - cz * ay, g2y = cz * ax - cx * az, g2z = cx * ay - cy * ax
+            const g3x = ay * bz - az * by, g3y = az * bx - ax * bz, g3z = ax * by - ay * bx
+            const g0x = -(g1x + g2x + g3x), g0y = -(g1y + g2y + g3y), g0z = -(g1z + g2z + g3z)
+            const w0 = w[n0], w1 = w[n1], w2 = w[n2], w3 = w[n3]
+            const den = w0 * (g0x * g0x + g0y * g0y + g0z * g0z) + w1 * (g1x * g1x + g1y * g1y + g1z * g1z) +
+                w2 * (g2x * g2x + g2y * g2y + g2z * g2z) + w3 * (g3x * g3x + g3y * g3y + g3z * g3z) + alpha
+            const V6 = ax * g1x + ay * g1y + az * g1z, fl = floor * ov[t]
+            // a tet collapsed to a line has zero gradients: skip it (the floor branch divides by den without compliance)
+            if (den - alpha < 1e-20) continue
+            const s = V6 < fl ? -(V6 - fl) / (den - alpha) : -(V6 - rest[t]) / den
+            p[i0] += s * w0 * g0x; p[i0 + 1] += s * w0 * g0y; p[i0 + 2] += s * w0 * g0z
+            p[i1] += s * w1 * g1x; p[i1 + 1] += s * w1 * g1y; p[i1 + 2] += s * w1 * g1z
+            p[i2] += s * w2 * g2x; p[i2 + 1] += s * w2 * g2y; p[i2 + 2] += s * w2 * g2z
+            p[i3] += s * w3 * g3x; p[i3 + 1] += s * w3 * g3y; p[i3 + 2] += s * w3 * g3z
+        }
+    }
+
+    /** Hardpoints: XPBD attachment of the node to its rest position (C = |x - X|), soft by pinCompliance. */
+    private _solvePins(sdt: number) {
+        const p = this.positions, r = this.lattice.restPos, w = this._invMass, ids = this._activeHardpoints
+        const alpha = this.options.pinCompliance / (sdt * sdt)
+        for (const i of ids) {
+            const f = w[i] / (w[i] + alpha)
+            p[3 * i] -= (p[3 * i] - r[3 * i]) * f
+            p[3 * i + 1] -= (p[3 * i + 1] - r[3 * i + 1]) * f
+            p[3 * i + 2] -= (p[3 * i + 2] - r[3 * i + 2]) * f
+        }
+    }
+
+    /** Max-displacement backstop (Jolt skin constraint with the rest pose as the skin). */
+    private _solveBackstop() {
+        const p = this.positions, r = this.lattice.restPos, dmax = this.options.maxDisplacement, d2max = dmax * dmax
+        const an = this._activeNodes
+        for (const i of an) {
+            const dx = p[3 * i] - r[3 * i], dy = p[3 * i + 1] - r[3 * i + 1], dz = p[3 * i + 2] - r[3 * i + 2]
+            const d2 = dx * dx + dy * dy + dz * dz
+            if (d2 <= d2max) continue
+            const f = dmax / Math.sqrt(d2)
+            p[3 * i] = r[3 * i] + dx * f; p[3 * i + 1] = r[3 * i + 1] + dy * f; p[3 * i + 2] = r[3 * i + 2] + dz * f
+        }
+    }
+
+    /**
+     * Return mapping on edge rest lengths and tet rest volumes, once per step on end-of-step strain
+     * (deformation.md section 2, "Recommended plasticity rule").
+     */
+    private _plasticity() {
+        const o = this.options, p = this.positions, v = this.velocities, w = this._invMass
+        const ed = this.lattice.edges, ez = this.lattice.edgeZone, zones = this.lattice.zones
+        const rest = this.restLength, orig = this._origLength, yc = this._yieldC, yt = this._yieldT, act = this.edgeActive
+        const crush = this.crush, ct = this.compressionTensor, flow = o.yieldFlow, ydamp = o.yieldDamping
+        // 1. tet rest volumes; tets at the volume floor (or inverted) are "compacted"
+        const tt = this.lattice.tets, tz = this.lattice.tetZone, rv = this.restVolume6, ov = this._origVolume6
+        const floor = o.volumeFloor, ceil = o.volumeCeiling, tl = this._activeTets, compacted = this._tetCompacted
+        const nc = this._nodeCompacted, an = this._activeNodes, cLimit = floor * o.compactionRatio
+        for (const i of an) nc[i] = 0
+        for (const t of tl) {
+            const V = tetVolume6(p, tt[4 * t], tt[4 * t + 1], tt[4 * t + 2], tt[4 * t + 3])
+            compacted[t] = V <= cLimit * ov[t] ? 1 : 0
+            if (compacted[t]) { nc[tt[4 * t]] = nc[tt[4 * t + 1]] = nc[tt[4 * t + 2]] = nc[tt[4 * t + 3]] = 1 }
+            const V0 = rv[t], eps = (V - V0) / V0, y = zones[tz[t]].volumeYield
+            const ae = Math.abs(eps)
+            if (ae <= y) continue
+            let V1 = V0 * (1 + (eps < 0 ? -1 : 1) * (ae - y) * flow)
+            if (V1 < floor * ov[t]) V1 = floor * ov[t]
+            else if (V1 > ceil * ov[t]) V1 = ceil * ov[t]
+            if (Math.abs(V1 - V0) > 1e-6 * ov[t]) { rv[t] = V1; this.volumeYieldEvents++ }
+        }
+        // 2. edge rest lengths. An edge of a compacted tet does not yield: the folds have bottomed out, and its rest
+        // length is what pulls an inverted tet back. Without this, edges (floor 0.35 L each, so 4 % volume) kept
+        // accepting compression past the 15 % volume floor and locked mirrored tets in (10 inverted after a 20 m/s
+        // pole hit).
+        const etStart = this._edgeTetStart, etIds = this._edgeTetIds
+        const el = this._activeEdges
+        for (const e of el) {
+            if (!act[e]) continue
+            const ia = ed[2 * e], ib = ed[2 * e + 1], a = 3 * ia, b = 3 * ib
+            const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2]
+            const len = Math.sqrt(dx * dx + dy * dy + dz * dz)
+            const L0 = rest[e], eps = (len - L0) / L0, y = eps < 0 ? yc[e] : yt[e]
+            const z = zones[ez[e]]
+            if (o.breakable && len / orig[e] - 1 > z.breakStrain) { act[e] = 0; this.brokenEdges++; this._regionDirty = true; continue }
+            const ae = Math.abs(eps)
+            if (ae <= y) continue
+            let locked = false
+            for (let j = etStart[e]; j < etStart[e + 1]; j++) if (compacted[etIds[j]]) { locked = true; break }
+            if (locked) continue
+            const sign = eps < 0 ? -1 : 1
+            const dEp = (ae - y) * flow
+            let L1 = L0 * (1 + sign * dEp)
+            const lo = z.compressionLimit * orig[e], hi = z.expansionLimit * orig[e]
+            if (L1 < lo) L1 = lo
+            else if (L1 > hi) L1 = hi
+            const change = Math.abs(L1 - L0) / orig[e]
+            if (change > 1e-6) {
+                rest[e] = L1
+                const hard = 1 + z.hardening * change // isotropic hardening
+                yc[e] *= hard; yt[e] *= hard
+                this.plasticStrain[e] += change
+                this.yieldEvents++
+                const kind = this.lattice.edgeKind[e]
+                if (sign < 0 && (kind === EDGE_OUTER || kind === EDGE_INNER)) {
+                    crush[ia] += change; crush[ib] += change
+                    const il = 1 / (len || 1), ux = dx * il, uy = dy * il, uz = dz * il
+                    for (let c = 6 * ia, side = 0; side < 2; side++, c = 6 * ib) {
+                        ct[c] += change * ux * ux; ct[c + 1] += change * uy * uy; ct[c + 2] += change * uz * uz
+                        ct[c + 3] += change * ux * uy; ct[c + 4] += change * ux * uz; ct[c + 5] += change * uy * uz
+                    }
+                }
+            }
+            // plastic dissipation: damp the relative velocity along the yielding edge (momentum conserving)
+            if (len > 1e-9 && ydamp > 0) {
+                const il = 1 / len, ux = dx * il, uy = dy * il, uz = dz * il
+                const vr = (v[b] - v[a]) * ux + (v[b + 1] - v[a + 1]) * uy + (v[b + 2] - v[a + 2]) * uz
+                const wa = w[ia], wb = w[ib], ws = wa + wb
+                const dv = ws > 0 ? vr * ydamp / ws : 0
+                v[a] += ux * dv * wa; v[a + 1] += uy * dv * wa; v[a + 2] += uz * dv * wa
+                v[b] -= ux * dv * wb; v[b + 1] -= uy * dv * wb; v[b + 2] -= uz * dv * wb
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Read-outs
+
+    /** Node positions as a Float32Array (3 per node), e.g. for a node texture upload. */
+    getPositions(out = new Float32Array(3 * this.numNodes)) {
+        const p = this.positions
+        for (let i = 0; i < p.length; i++) out[i] = p[i]
+        return out
+    }
+
+    /** Displacement (m) of a named key point: length of the weighted mean node displacement from rest. */
+    keyDisplacement(name: string): number {
+        const kp = this.lattice.keyPoints.find(k => k.name === name)
+        if (!kp) throw new Error(`DamageLattice: no key point '${name}'`)
+        const p = this.positions, r = this.lattice.restPos
+        let sx = 0, sy = 0, sz = 0, sw = 0
+        for (let k = 0; k < kp.nodes.length; k++) {
+            const i = kp.nodes[k], wt = kp.weights[k]
+            sx += wt * (p[3 * i] - r[3 * i]); sy += wt * (p[3 * i + 1] - r[3 * i + 1]); sz += wt * (p[3 * i + 2] - r[3 * i + 2]); sw += wt
+        }
+        return Math.hypot(sx, sy, sz) / sw
+    }
+
+    keyDisplacements(): Record<string, number> {
+        const out: Record<string, number> = {}
+        for (const kp of this.lattice.keyPoints) out[kp.name] = this.keyDisplacement(kp.name)
+        return out
+    }
+
+    /** Node displacement magnitude from rest. */
+    displacement(i: number) {
+        const p = this.positions, r = this.lattice.restPos
+        return Math.hypot(p[3 * i] - r[3 * i], p[3 * i + 1] - r[3 * i + 1], p[3 * i + 2] - r[3 * i + 2])
+    }
+
+    /** Principal compression direction per node (unit vector, zero where nothing yielded in compression). */
+    compressionDirections(out = new Float32Array(3 * this.numNodes)) {
+        const ct = this.compressionTensor
+        for (let i = 0; i < this.numNodes; i++) {
+            const c = 6 * i, xx = ct[c], yy = ct[c + 1], zz = ct[c + 2], xy = ct[c + 3], xz = ct[c + 4], yz = ct[c + 5]
+            if (xx + yy + zz <= 0) { out[3 * i] = out[3 * i + 1] = out[3 * i + 2] = 0; continue }
+            // power iteration on the PSD tensor, deterministic start
+            let x = 0.577, y = 0.577, z = 0.577
+            for (let it = 0; it < 16; it++) {
+                const nx = xx * x + xy * y + xz * z, ny = xy * x + yy * y + yz * z, nz = xz * x + yz * y + zz * z
+                const l = Math.hypot(nx, ny, nz) || 1
+                x = nx / l; y = ny / l; z = nz / l
+            }
+            out[3 * i] = x; out[3 * i + 1] = y; out[3 * i + 2] = z
+        }
+        return out
+    }
+
+    /** Signed volume ratio V / V_original per tet into `out`; returns the count of tets with V <= 0. */
+    volumeRatios(out = new Float32Array(this.numTets)) {
+        const p = this.positions, tt = this.lattice.tets
+        let inverted = 0
+        for (let t = 0; t < this.numTets; t++) {
+            out[t] = tetVolume6(p, tt[4 * t], tt[4 * t + 1], tt[4 * t + 2], tt[4 * t + 3]) / this._origVolume6[t]
+            if (out[t] <= 0) inverted++
+        }
+        return inverted
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Embedding
+
+    /**
+     * Binds external points (render-mesh vertices in the car's local frame, rest pose) to the lattice: each point
+     * gets the tet that contains it, or the nearest one by largest negative barycentric (TMP computeSkinningInfo).
+     * `pointGroups` restricts each point to tets of the same panel group.
+     */
+    bindPoints(points: ArrayLike<number>, pointGroups?: ArrayLike<number>): LatticeBinding {
+        return new LatticeBinding(this, points, pointGroups)
+    }
+
+    /**
+     * Per-node deformation gradient F_i by least squares over the node's lattice neighbours (Müller 2005 A_pq A_qq^-1,
+     * Sumner 2007 embedded deformation), column-major, 9 floats per node. Smooth across tets, for normals.
+     */
+    nodeGradients(out = new Float32Array(9 * this.numNodes)) {
+        const adj = this._adjacency()
+        const p = this.positions, r = this.lattice.restPos
+        for (let i = 0; i < this.numNodes; i++) {
+            let a00 = 0, a01 = 0, a02 = 0, a10 = 0, a11 = 0, a12 = 0, a20 = 0, a21 = 0, a22 = 0 // A_pq = sum d D^T
+            for (let k = adj.start[i]; k < adj.start[i + 1]; k++) {
+                const j = adj.ids[k]
+                const Dx = r[3 * j] - r[3 * i], Dy = r[3 * j + 1] - r[3 * i + 1], Dz = r[3 * j + 2] - r[3 * i + 2]
+                const dx = p[3 * j] - p[3 * i], dy = p[3 * j + 1] - p[3 * i + 1], dz = p[3 * j + 2] - p[3 * i + 2]
+                a00 += dx * Dx; a01 += dx * Dy; a02 += dx * Dz
+                a10 += dy * Dx; a11 += dy * Dy; a12 += dy * Dz
+                a20 += dz * Dx; a21 += dz * Dy; a22 += dz * Dz
+            }
+            const q = adj.aqqInv, c = 9 * i
+            // F = A_pq * A_qq^-1, both column-major (A_qq^-1 symmetric)
+            for (let col = 0; col < 3; col++) {
+                const q0 = q[c + 3 * col], q1 = q[c + 3 * col + 1], q2 = q[c + 3 * col + 2]
+                out[c + 3 * col] = a00 * q0 + a01 * q1 + a02 * q2
+                out[c + 3 * col + 1] = a10 * q0 + a11 * q1 + a12 * q2
+                out[c + 3 * col + 2] = a20 * q0 + a21 * q1 + a22 * q2
+            }
+        }
+        return out
+    }
+
+    private _adj?: {start: Uint32Array, ids: Uint32Array, aqqInv: Float64Array}
+
+    private _adjacency() {
+        if (this._adj) return this._adj
+        const N = this.numNodes, ed = this.lattice.edges, kind = this.lattice.edgeKind, r = this.lattice.restPos
+        const count = new Uint32Array(N + 1)
+        for (let e = 0; e < this.numEdges; e++) if (kind[e] !== EDGE_BEAM) { count[ed[2 * e]]++; count[ed[2 * e + 1]]++ }
+        const start = new Uint32Array(N + 1)
+        for (let i = 0; i < N; i++) start[i + 1] = start[i] + count[i]
+        const fill = start.slice(0, N), ids = new Uint32Array(start[N])
+        for (let e = 0; e < this.numEdges; e++) if (kind[e] !== EDGE_BEAM) {
+            const a = ed[2 * e], b = ed[2 * e + 1]
+            ids[fill[a]++] = b; ids[fill[b]++] = a
+        }
+        const aqqInv = new Float64Array(9 * N), M = new Float64Array(9)
+        for (let i = 0; i < N; i++) {
+            M.fill(0)
+            for (let k = start[i]; k < start[i + 1]; k++) {
+                const j = ids[k], D = [r[3 * j] - r[3 * i], r[3 * j + 1] - r[3 * i + 1], r[3 * j + 2] - r[3 * i + 2]]
+                for (let cc = 0; cc < 3; cc++) for (let rr = 0; rr < 3; rr++) M[3 * cc + rr] += D[rr] * D[cc]
+            }
+            mat3Inverse(M, aqqInv, 9 * i)
+        }
+        return this._adj = {start, ids, aqqInv}
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Binding of external points (render mesh) to the lattice
+
+export class LatticeBinding {
+    /** The lattice the points follow; see `retarget`. */
+    lattice: DamageLattice
+    readonly numPoints: number
+    /** Rest positions of the bound points. */
+    readonly restPoints: Float32Array
+    /** Containing (or nearest) tet per point. */
+    readonly tet: Int32Array
+    /** Node ids and barycentric weights per point (4 each): GPU skinIndex / skinWeight. */
+    readonly nodeIds: Uint32Array
+    readonly weights: Float32Array
+    /** Largest negative barycentric per point: 0 inside the tet, > 0 outside (extrapolated). */
+    readonly outside: Float32Array
+
+    constructor(lattice: DamageLattice, points: ArrayLike<number>, pointGroups?: ArrayLike<number>) {
+        this.lattice = lattice
+        const n = this.numPoints = points.length / 3
+        this.restPoints = Float32Array.from(points)
+        this.tet = new Int32Array(n).fill(-1)
+        this.nodeIds = new Uint32Array(4 * n)
+        this.weights = new Float32Array(4 * n)
+        this.outside = new Float32Array(n).fill(Infinity)
+        this._compute(pointGroups)
+    }
+
+    /** Ported from TMP 12-softBodySkinning.html computeSkinningInfo: hash the points, every tet queries its bounding
+     * sphere (+ border) and keeps, per point, the tet with the smallest max(-barycentric). Points still unbound get a
+     * second pass with a growing border, then a brute-force pass (TMP leaves them unbound). */
+    private _compute(pointGroups?: ArrayLike<number>) {
+        const L = this.lattice, lat = L.lattice, X = lat.restPos, tt = lat.tets, inv = L.tetRestInv
+        const pts = this.restPoints, n = this.numPoints
+        const minDist = this.outside
+        const bestB = new Float64Array(3 * n)
+        let spacing = 0
+        for (let e = 0; e < lat.numEdges; e++) {
+            if (lat.edgeKind[e] === EDGE_BEAM) continue
+            const a = 3 * lat.edges[2 * e], b = 3 * lat.edges[2 * e + 1]
+            spacing = Math.max(spacing, Math.hypot(X[a] - X[b], X[a + 1] - X[b + 1], X[a + 2] - X[b + 2]))
+        }
+        const hash = new SpatialHash(spacing, Math.max(1, n))
+        hash.create(pts)
+        const center = new Float64Array(3)
+        const tryTet = (t: number, id: number) => {
+            if (pointGroups && pointGroups[id] !== lat.tetGroup[t]) return
+            const i3 = tt[4 * t + 3], c = 9 * t
+            const px = pts[3 * id] - X[3 * i3], py = pts[3 * id + 1] - X[3 * i3 + 1], pz = pts[3 * id + 2] - X[3 * i3 + 2]
+            const b0 = inv[c] * px + inv[c + 3] * py + inv[c + 6] * pz
+            const b1 = inv[c + 1] * px + inv[c + 4] * py + inv[c + 7] * pz
+            const b2 = inv[c + 2] * px + inv[c + 5] * py + inv[c + 8] * pz
+            const b3 = 1 - b0 - b1 - b2
+            const dist = Math.max(0, -b0, -b1, -b2, -b3)
+            if (dist < minDist[id]) { minDist[id] = dist; this.tet[id] = t; bestB[3 * id] = b0; bestB[3 * id + 1] = b1; bestB[3 * id + 2] = b2 }
+        }
+        const pass = (border: number) => {
+            for (let t = 0; t < lat.numTets; t++) {
+                center.fill(0)
+                for (let j = 0; j < 4; j++) for (let r = 0; r < 3; r++) center[r] += 0.25 * X[3 * tt[4 * t + j] + r]
+                let rMax = 0
+                for (let j = 0; j < 4; j++) {
+                    const k = 3 * tt[4 * t + j]
+                    rMax = Math.max(rMax, Math.hypot(center[0] - X[k], center[1] - X[k + 1], center[2] - X[k + 2]))
+                }
+                rMax += border
+                hash.query(center, 0, rMax)
+                for (let j = 0; j < hash.querySize; j++) {
+                    const id = hash.queryIds[j]
+                    if (minDist[id] <= 0) continue // already inside a tet
+                    if ((pts[3 * id] - center[0]) ** 2 + (pts[3 * id + 1] - center[1]) ** 2 + (pts[3 * id + 2] - center[2]) ** 2 > rMax * rMax) continue
+                    tryTet(t, id)
+                }
+            }
+        }
+        let border = 0.05
+        pass(border)
+        const unbound = () => { let c = 0; for (let i = 0; i < n; i++) if (this.tet[i] < 0) c++; return c }
+        for (let k = 0; k < 3 && unbound() > 0; k++) { border *= 4; pass(border) }
+        if (unbound() > 0) for (let id = 0; id < n; id++) if (this.tet[id] < 0) for (let t = 0; t < lat.numTets; t++) tryTet(t, id)
+        for (let id = 0; id < n; id++) {
+            const t = this.tet[id]
+            if (t < 0) throw new Error(`LatticeBinding: point ${id} has no tet in its group`)
+            const b0 = bestB[3 * id], b1 = bestB[3 * id + 1], b2 = bestB[3 * id + 2]
+            const ws = [b0, b1, b2, 1 - b0 - b1 - b2]
+            for (let k = 0; k < 4; k++) { this.nodeIds[4 * id + k] = tt[4 * t + k]; this.weights[4 * id + k] = ws[k] }
+        }
+        // points outside their tet: clamped (non-negative, renormalised) weights and a fixed offset from the clamped
+        // point, instead of extrapolating the barycentrics. Extrapolated weights magnify the tet's deformation (parts
+        // of a real model that stick out of the fitted lattice, like a grille or a radiator, shot out of a crushed
+        // front as spikes). Points inside their tet are unchanged (offset 0, same weights).
+        const rp = this.lattice.lattice.restPos
+        this.offsets = new Float32Array(3 * n)
+        for (let id = 0; id < n; id++) {
+            const w = this.weights, o = 4 * id
+            if (w[o] >= 0 && w[o + 1] >= 0 && w[o + 2] >= 0 && w[o + 3] >= 0) continue
+            let sum = 0
+            for (let k = 0; k < 4; k++) { w[o + k] = Math.max(0, w[o + k]); sum += w[o + k] }
+            for (let k = 0; k < 4; k++) w[o + k] /= sum
+            let x = 0, y = 0, z = 0
+            for (let k = 0; k < 4; k++) { const nn = 3 * this.nodeIds[o + k]; x += w[o + k] * rp[nn]; y += w[o + k] * rp[nn + 1]; z += w[o + k] * rp[nn + 2] }
+            this.offsets[3 * id] = pts[3 * id] - x; this.offsets[3 * id + 1] = pts[3 * id + 1] - y; this.offsets[3 * id + 2] = pts[3 * id + 2] - z
+        }
+    }
+
+    /** Per point: rest position minus its (clamped) barycentric point; 0 inside the tet. */
+    offsets!: Float32Array
+
+    /**
+     * Follow another lattice built from the same ShellLattice (a fresh, undamaged one): the binding (tets, weights)
+     * depends only on the rest geometry, so it carries over without the bind search.
+     */
+    retarget(lattice: DamageLattice) {
+        if (lattice.lattice !== this.lattice.lattice) throw new Error('LatticeBinding.retarget: a different lattice build')
+        this.lattice = lattice
+    }
+
+    /** Deformed point positions: x = sum_k w_k x_k (TMP updateVisMesh), plus the point's offset (0 inside its tet). */
+    deformPoints(out = new Float32Array(3 * this.numPoints)) {
+        const p = this.lattice.positions, ids = this.nodeIds, w = this.weights
+        for (let i = 0; i < this.numPoints; i++) {
+            let x = 0, y = 0, z = 0
+            for (let k = 0; k < 4; k++) {
+                const n = 3 * ids[4 * i + k], wk = w[4 * i + k]
+                x += wk * p[n]; y += wk * p[n + 1]; z += wk * p[n + 2]
+            }
+            const of = this.offsets
+            out[3 * i] = x + of[3 * i]; out[3 * i + 1] = y + of[3 * i + 1]; out[3 * i + 2] = z + of[3 * i + 2]
+        }
+        return out
+    }
+
+    /**
+     * Deformation gradient per point, column-major 3x3 (9 floats each).
+     * mode 'tet': F = Ds Dm^-1 of the point's tet (exact for the linear embedding, constant per tet, faceted).
+     * mode 'smooth': F = sum_k w_k F_k of the per-node least-squares gradients (C0 across tets, deformation.md 4).
+     * `nodeGradients`: the lattice's per-node gradients if already computed for this state (shared by many bindings).
+     */
+    gradients(out = new Float32Array(9 * this.numPoints), mode: 'tet' | 'smooth' = 'tet', nodeGradients?: Float32Array) {
+        const L = this.lattice
+        if (mode === 'smooth') {
+            const Fn = nodeGradients ?? L.nodeGradients(), ids = this.nodeIds, w = this.weights
+            for (let i = 0; i < this.numPoints; i++) for (let c = 0; c < 9; c++) {
+                let s = 0
+                for (let k = 0; k < 4; k++) s += w[4 * i + k] * Fn[9 * ids[4 * i + k] + c]
+                out[9 * i + c] = s
+            }
+            return out
+        }
+        const p = L.positions, tt = L.lattice.tets, inv = L.tetRestInv
+        for (let i = 0; i < this.numPoints; i++) {
+            const t = this.tet[i], c = 9 * t
+            const n0 = 3 * tt[4 * t], n1 = 3 * tt[4 * t + 1], n2 = 3 * tt[4 * t + 2], n3 = 3 * tt[4 * t + 3]
+            // Ds columns: x0 - x3, x1 - x3, x2 - x3
+            const d00 = p[n0] - p[n3], d10 = p[n0 + 1] - p[n3 + 1], d20 = p[n0 + 2] - p[n3 + 2]
+            const d01 = p[n1] - p[n3], d11 = p[n1 + 1] - p[n3 + 1], d21 = p[n1 + 2] - p[n3 + 2]
+            const d02 = p[n2] - p[n3], d12 = p[n2 + 1] - p[n3 + 1], d22 = p[n2 + 2] - p[n3 + 2]
+            for (let col = 0; col < 3; col++) {
+                const m0 = inv[c + 3 * col], m1 = inv[c + 3 * col + 1], m2 = inv[c + 3 * col + 2]
+                out[9 * i + 3 * col] = d00 * m0 + d01 * m1 + d02 * m2
+                out[9 * i + 3 * col + 1] = d10 * m0 + d11 * m1 + d12 * m2
+                out[9 * i + 3 * col + 2] = d20 * m0 + d21 * m1 + d22 * m2
+            }
+        }
+        return out
+    }
+
+    /** Transforms rest normals by the cofactor of F (det(F) F^-T, columns f2 x f3, f3 x f1, f1 x f2) and normalises. */
+    transformNormals(restNormals: ArrayLike<number>, out = new Float32Array(3 * this.numPoints), mode: 'tet' | 'smooth' = 'smooth', F = this.gradients(undefined, mode)) {
+        for (let i = 0; i < this.numPoints; i++) {
+            const c = 9 * i
+            const f1x = F[c], f1y = F[c + 1], f1z = F[c + 2], f2x = F[c + 3], f2y = F[c + 4], f2z = F[c + 5], f3x = F[c + 6], f3y = F[c + 7], f3z = F[c + 8]
+            const c1x = f2y * f3z - f2z * f3y, c1y = f2z * f3x - f2x * f3z, c1z = f2x * f3y - f2y * f3x
+            const c2x = f3y * f1z - f3z * f1y, c2y = f3z * f1x - f3x * f1z, c2z = f3x * f1y - f3y * f1x
+            const c3x = f1y * f2z - f1z * f2y, c3y = f1z * f2x - f1x * f2z, c3z = f1x * f2y - f1y * f2x
+            const nx = restNormals[3 * i], ny = restNormals[3 * i + 1], nz = restNormals[3 * i + 2]
+            const x = c1x * nx + c2x * ny + c3x * nz, y = c1y * nx + c2y * ny + c3y * nz, z = c1z * nx + c2z * ny + c3z * nz
+            const l = Math.hypot(x, y, z) || 1
+            out[3 * i] = x / l; out[3 * i + 1] = y / l; out[3 * i + 2] = z / l
+        }
+        return out
+    }
+}
