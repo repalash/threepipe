@@ -75,6 +75,8 @@ Bodies live in world space. A bound object can be nested: its local pose is made
 
 Drive the steps yourself with `advance(dt)` (returns the steps and the interpolation `alpha`) or `step()`, and read the poses from the bodies.
 
+Hooks run around every fixed step: `beforeStep` (game logic, inputs) and `afterStep`. Each binding's `prevPos`/`prevRot` is the start of the interpolation, stored before a frame's last step only; with `storePosesEveryStep` it is stored before every step, so a `beforeStep` hook reads the pose the last step left from it without a call into Rapier (a replay recorder).
+
 ### The clock
 
 ```ts

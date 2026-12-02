@@ -242,6 +242,50 @@ describe('RapierPhysics bindings', () => {
         physics.free()
     })
 
+    test('storePosesEveryStep: a beforeStep hook reads each pose the last step left, a body asleep included', () => {
+        const physics = new RapierPhysics(RAPIER, {storePosesEveryStep: true})
+        addGroundAndRamp(physics)
+        const falling = physics.addBall(0.5, {position: {x: 5, y: 10, z: 0}}).body
+        // a box just above the ground: it lands and falls asleep within a frame of 12 steps at some point
+        const resting = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 0.52, z: 0}}).body
+        // a box placed asleep on the ground: its first contact wakes it, it moves in that step (the solver settles it
+        // into the ground), and placeAsleep puts it back to sleep after the step: asleep in a pose the step changed
+        const placed = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: -5, y: 0.5, z: 0}, sleeping: true}).body
+        const a = counted(), b = counted(), c = counted()
+        physics.bind(a, falling)
+        physics.bind(b, resting)
+        physics.bind(c, placed)
+        const placedStart = placed.translation().y
+        const after = new Map<object, {x: number, y: number, z: number, w: number}>()
+        let checked = 0, checkedAsleep = 0
+        physics.afterStep.push(() => {
+            for (const [o, body] of [[a, falling], [b, resting], [c, placed]] as const) {
+                const t = body.translation(), r = body.rotation()
+                after.set(o, {x: t.x, y: t.y, z: t.z, w: r.w})
+            }
+        })
+        physics.beforeStep.push(() => {
+            for (const binding of physics.bindings) {
+                const p = after.get(binding.object)
+                if (!p) continue
+                expect(binding.prevPos.x).toBe(p.x)
+                expect(binding.prevPos.y).toBe(p.y)
+                expect(binding.prevPos.z).toBe(p.z)
+                expect(binding.prevRot.w).toBe(p.w)
+                checked++
+                if (binding.body.isSleeping()) checkedAsleep++
+            }
+        })
+        // frames of 12 steps: most steps are not a frame's last
+        for (let f = 0; f < 60; f++) physics.update(12 * H)
+        expect(resting.isSleeping()).toBe(true)
+        expect(placed.isSleeping()).toBe(true)
+        expect(placed.translation().y).not.toBe(placedStart) // the case: it moved in the step that woke it
+        expect(checked).toBeGreaterThan(1000)
+        expect(checkedAsleep).toBeGreaterThan(10)
+        physics.free()
+    })
+
     test('a frame with no time in it changes nothing (the clock hook)', () => {
         const physics = new RapierPhysics(RAPIER)
         const {body} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 10, z: 0}})

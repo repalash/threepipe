@@ -25,7 +25,8 @@ export interface PhysicsBinding {
     readonly body: RAPIER.RigidBody
     /**
      * The body's world pose before the last fixed step of the frame (the start of the interpolation), or the pose it
-     * sleeps in. The current pose is the body's.
+     * sleeps in. The current pose is the body's. With {@link RapierPhysics.storePosesEveryStep}: before every step, so
+     * in a `beforeStep` hook it is the state the last step left (a recorder reads it without a call into Rapier).
      */
     readonly prevPos: Vector3
     readonly prevRot: Quaternion
@@ -35,6 +36,8 @@ export interface PhysicsBinding {
     _awake: boolean
     /** @internal a fixed body never moves: written when bound or snapped only */
     _fixed: boolean
+    /** @internal prevPos/prevRot hold the pose the body sleeps in: not read again until it wakes or is snapped */
+    _rest: boolean
     /** @internal the parent's inverse world matrix, null when the parent is the identity */
     _parentInv: Matrix4 | null
     /** @internal */
@@ -54,6 +57,8 @@ export interface RapierPhysicsOptions {
     solverIterations?: number
     /** Most CCD substeps per step (Rapier's default 1). */
     maxCcdSubsteps?: number
+    /** Store the bound bodies' poses before every step (default false), see {@link RapierPhysics.storePosesEveryStep}. */
+    storePosesEveryStep?: boolean
 }
 
 /** The result of {@link RapierPhysics.advance}: the same object every call (no allocation per frame). */
@@ -163,6 +168,13 @@ export class RapierPhysics {
     budget: boolean
     /** Smoothed cost of one fixed step (ms), from the frames' measured stepping time (for the budget and stats). */
     stepCost = 0.5
+    /**
+     * Store the bound bodies' poses ({@link PhysicsBinding.prevPos}) before every fixed step, not only before a frame's
+     * last one (the only one the drawn pose is between). On, a `beforeStep` hook reads each binding's pose after the
+     * step just done from `prevPos`/`prevRot` without a call into Rapier: a replay recorder sampling the bodies every
+     * few steps. It costs a pose read per awake bound body per step instead of per frame.
+     */
+    storePosesEveryStep: boolean
 
     /** Wall time of the last fixed step (ms). */
     lastStepMs = 0
@@ -213,6 +225,7 @@ export class RapierPhysics {
         if (options.maxCcdSubsteps !== undefined) this.world.maxCcdSubsteps = options.maxCcdSubsteps
         this.maxStepsPerFrame = options.maxStepsPerFrame ?? RapierPhysics.MAX_STEPS_PER_FRAME
         this.budget = options.budget ?? false
+        this.storePosesEveryStep = options.storePosesEveryStep ?? false
         // autoDrain: the queue is cleared at the start of each step, so events nobody reads don't pile up
         this._events = new R.EventQueue(true)
         const w = this.world as any
@@ -251,10 +264,11 @@ export class RapierPhysics {
     /**
      * One fixed step: the bindings' previous poses, the beforeStep hooks, the step, the events, the afterStep hooks.
      * @param storePoses - store the bound bodies' poses before the step, the start of the interpolation (default true;
-     * {@link advance} stores them only before the frame's last step, the only one the drawn pose is between)
+     * {@link advance} stores them only before the frame's last step, the only one the drawn pose is between, unless
+     * {@link storePosesEveryStep})
      */
     step(storePoses = true) {
-        if (storePoses) this._storePoses()
+        if (storePoses || this.storePosesEveryStep) this._storePoses()
         for (const f of this.beforeStep) f()
         const t0 = performance.now()
         this._worldStep()
@@ -262,7 +276,7 @@ export class RapierPhysics {
         this.stepTime += this.lastStepMs
         this.steps++
         if (this._resleep.length) {
-            for (const b of this._resleep) if (b.isValid()) b.sleep()
+            for (const b of this._resleep) if (b.isValid()) this._sleep(b)
             this._resleep.length = 0
         }
         if (this._impactListeners.length) this._events.drainContactForceEvents(this._onForceEvent)
@@ -380,8 +394,11 @@ export class RapierPhysics {
     private readonly _tmpScale = new Vector3()
 
     /**
-     * The start poses of the interpolation, before the frame's last step. A sleeping body is skipped: its start pose is
-     * the pose it fell asleep in (stored by _sync), which is where it is when it wakes.
+     * The start poses of the interpolation, before the frame's last step (or every step). A sleeping body's pose is
+     * stored once, the first time it is seen asleep, then skipped until it wakes: it does not move while it sleeps, and
+     * the pose it rests in is where it is when it wakes. Rapier puts a body to sleep at the start of a step, before it
+     * integrates, so a body that falls asleep on its own rests where it was last stored awake; a body put to sleep
+     * after a step moved it ({@link placeAsleep}: its first contact woke it) is read again (_sleep).
      *
      * The bindings are visited in a dense array with one `isSleeping()` call (a wasm call that returns a boolean, no
      * garbage) for a sleeping body. Visiting Rapier's active set instead (`islands.forEachActiveRigidBodyHandle`) skips
@@ -392,7 +409,10 @@ export class RapierPhysics {
      */
     private _storePoses() {
         for (const b of this._bindings) {
-            if (b._fixed || b.body.isSleeping()) continue
+            if (b._fixed) continue
+            const asleep = b.body.isSleeping()
+            if (asleep && b._rest) continue
+            b._rest = asleep
             b.body.translation(b.prevPos)
             b.body.rotation(b.prevRot)
         }
@@ -427,6 +447,7 @@ export class RapierPhysics {
                 if (!b._awake) continue
                 // fell asleep since the last frame: its final pose, kept as the start of the interpolation when it wakes
                 b._awake = false
+                b._rest = true
                 body.translation(b.prevPos)
                 body.rotation(b.prevRot)
                 this._write(b, b.prevPos, b.prevRot)
@@ -460,7 +481,7 @@ export class RapierPhysics {
         }
         const b: PhysicsBinding = {
             object, body, prevPos: new Vector3(), prevRot: new Quaternion(), interpolate: options.interpolate ?? true,
-            _awake: true, _fixed: body.isFixed(), _parentInv: null, _parentRotInv: null,
+            _awake: true, _fixed: body.isFixed(), _rest: false, _parentInv: null, _parentRotInv: null,
         }
         this._refreshParent(b)
         body.translation(b.prevPos)
@@ -566,6 +587,7 @@ export class RapierPhysics {
         if (!b) return
         b._fixed = b.body.isFixed() // the body type may have changed
         b._awake = true
+        b._rest = false
         b.body.translation(b.prevPos)
         b.body.rotation(b.prevRot)
         this._write(b, b.prevPos, b.prevRot)
@@ -784,8 +806,18 @@ export class RapierPhysics {
      * pair when they start touching (a box on the ground, a stack).
      */
     placeAsleep(body: RAPIER.RigidBody) {
-        body.sleep()
+        this._sleep(body)
         this._resleep.push(body)
+    }
+
+    /**
+     * Puts a body to sleep. Its pose may have changed since its binding stored one (its first contact woke it and moved
+     * it within the step, before the re-sleep): the next store reads it again.
+     */
+    private _sleep(body: RAPIER.RigidBody) {
+        body.sleep()
+        const b = this._byHandle.get(body.handle)
+        if (b) b._rest = false
     }
 
     /** Removes a body and its colliders, and unbinds its object. */
