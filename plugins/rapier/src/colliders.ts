@@ -105,14 +105,11 @@ export function geometryColliderDesc(R: RapierModule, geometry: BufferGeometry, 
     if (shape === 'box') {
         desc = R.ColliderDesc.cuboid(Math.max(half.x, 1e-4), Math.max(half.y, 1e-4), Math.max(half.z, 1e-4))
     } else if (shape === 'sphere') {
-        let radius: number
-        const p = (geometry as BufferGeometry & {parameters?: {radius?: number}}).parameters
-        if (geometry.type === 'SphereGeometry' && p?.radius !== undefined) radius = p.radius * Math.max(sa.x, sa.y, sa.z)
-        else {
-            if (!geometry.boundingSphere) geometry.computeBoundingSphere()
-            radius = geometry.boundingSphere!.radius * Math.max(sa.x, sa.y, sa.z)
-            center.copy(geometry.boundingSphere!.center).multiply(scale as Vector3)
-        }
+        // from the vertices (the bounding sphere: exact for a sphere), not a SphereGeometry's constructor parameters,
+        // which stay as they were when its vertices are scaled or moved (geometry.scale, applyMatrix4)
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+        const radius = geometry.boundingSphere!.radius * Math.max(sa.x, sa.y, sa.z)
+        center.copy(geometry.boundingSphere!.center).multiply(scale as Vector3)
         desc = R.ColliderDesc.ball(Math.max(radius, 1e-4))
     } else { // capsule, cylinder: along y in Rapier, rotated onto the geometry's axis
         const capsule = shape === 'capsule'

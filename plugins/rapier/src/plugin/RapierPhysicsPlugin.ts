@@ -526,6 +526,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         const p = this.physics!
         // a collider component that was a fixed collider until this body came above it
         for (const c of this._colliderComps) if (c.collider && this._fixedSeq.has(c.collider) && this._bodyOf(c) === r.comp) this._removeCollider(c)
+        // or that was on a body above until this body came between them: that body is rebuilt without it, below
+        const previous = new Set<BodyRecord>()
+        for (const c of this._colliderComps) {
+            if (!c.collider || this._bodyOf(c) !== r.comp || r.colliders.includes(c.collider)) continue
+            for (const other of this._records.values()) if (other !== r && other.colliders.includes(c.collider)) previous.add(other)
+        }
         this._flushRemovals()
         for (const col of r.colliders) {
             this._colliderObjects.delete(col.handle)
@@ -564,6 +570,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         // Rapier updates a body's mass from changed colliders in the next step; now, so `body.mass()` is right at once
         r.body.recomputeMassPropertiesFromColliders()
         this._needsRedraw = true
+        for (const other of previous) this._buildColliders(other)
     }
 
     /** Started body components and their Rapier bodies. */

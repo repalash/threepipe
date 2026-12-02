@@ -323,7 +323,11 @@ export class RapierPhysics {
             this._accumulator -= h
             n++
         }
-        if (n > 0) for (const d of this._driven) { d.from.copy(d.to); d.fromRot.copy(d.toRot) }
+        this._drivenMoved = false
+        if (n > 0) for (const d of this._driven) {
+            if (d.moving) this._drivenMoved = true
+            d.from.copy(d.to); d.fromRot.copy(d.toRot)
+        }
         // a frame slower than the cap: the time beyond it is dropped once, keeping less than a step for interpolation
         if (this._accumulator >= h) this._accumulator = h * 0.999
         this._advance.steps = n
@@ -340,6 +344,8 @@ export class RapierPhysics {
     /** Something changed outside the frame loop (bind, snap): the next update reports {@link moved}. */
     private _needsRedraw = false
     private _debugDirty = false
+    /** A driven kinematic body moved in the last {@link advance}. */
+    private _drivenMoved = false
 
     /**
      * The frame: advances the world by the frame's time step ({@link clock}, else `deltaTime`) and moves the bound
@@ -383,7 +389,9 @@ export class RapierPhysics {
         this.frameTime = this._drawn < 0 ? Math.min(fdt, this._dt * this.maxStepsPerFrame) : Math.max(0, drawn - this._drawn) * this._dt
         this._drawn = drawn
         this.alpha = alpha
-        this.moved = redraw
+        // a driven kinematic body that moved is motion too (its object was moved, but the shadows and the debug lines
+        // follow the frame's report), even with every bound body asleep
+        this.moved = redraw || this._drivenMoved
         if (!still) this._sync(alpha)
         this._refreshDebug(this.moved)
         return this.moved
@@ -489,7 +497,8 @@ export class RapierPhysics {
      * body is awake. A body drives one object; binding an object again replaces its binding.
      */
     bind(object: Bindable, body: RAPIER.RigidBody, options: {interpolate?: boolean} = {}): PhysicsBinding {
-        if (this._byObject.has(object)) this.unbind(object)
+        // a binding or a drive registration (drive) of the object goes first
+        this.unbind(object)
         const other = this._byHandle.get(body.handle)
         if (other) {
             console.warn('RapierPhysics: the body already drives another object, unbinding that one', other.object)

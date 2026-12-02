@@ -464,6 +464,52 @@ describe('RapierPhysics bindings', () => {
         expect(hull.shape.type).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         const tri = geometryColliderDesc(RAPIER, new SphereGeometry(1, 8, 6), 'trimesh')!
         expect(tri.shape.type).toBe(RAPIER.ShapeType.TriMesh)
+        // a sphere scaled in its vertices: the radius from the geometry, not its constructor parameters
+        const scaled = geometryColliderDesc(RAPIER, new SphereGeometry(1, 16, 8).scale(2, 2, 2), 'auto')!
+        expect(scaled.shape.type).toBe(RAPIER.ShapeType.Ball)
+        expect((scaled.shape as RAPIER.Ball).radius).toBeCloseTo(2, 5)
+        const moved = geometryColliderDesc(RAPIER, new SphereGeometry(0.5, 16, 8).translate(0, 1, 0), 'sphere')!
+        expect((moved.shape as RAPIER.Ball).radius).toBeCloseTo(0.5, 5)
+        expect(moved.translation.y).toBeCloseTo(1, 5)
+    })
+
+    test('bind after drive: the object stops driving its kinematic body', () => {
+        const physics = new RapierPhysics(RAPIER)
+        const o = new Object3D()
+        o.position.set(0, 3, 0)
+        const {body: kin} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {type: 'kinematic', position: {x: 0, y: 3, z: 0}})
+        physics.drive(o, kin)
+        const {body: ball} = physics.addBall(0.5, {position: {x: 5, y: 3, z: 0}})
+        physics.bind(o, ball)
+        for (let i = 0; i < 30; i++) physics.update(1 / 60)
+        // the object follows the falling ball; the kinematic body stays where it was
+        expect(o.position.x).toBeCloseTo(5, 5)
+        expect(o.position.y).toBeLessThan(2.5)
+        const t = kin.translation()
+        expect([t.x, t.y, t.z].map(v => +v.toFixed(5))).toEqual([0, 3, 0])
+        physics.free()
+    })
+
+    test('a driven kinematic body that moves is reported as motion, with nothing else awake', () => {
+        const physics = new RapierPhysics(RAPIER)
+        const debug = new RapierDebugView(physics)
+        debug.visible = true
+        const platform = new Object3D()
+        const {body: kin} = physics.addBox({x: 2, y: 0.25, z: 2}, {type: 'kinematic'})
+        physics.drive(platform, kin)
+        physics.update(1 / 60)
+        // at rest: no motion
+        expect(physics.update(1 / 60)).toBe(false)
+        const lines0 = Float32Array.from(debug.lines.geometry.getAttribute('position').array as ArrayLike<number>)
+        platform.position.x = 1
+        expect(physics.update(1 / 60)).toBe(true)
+        // the debug lines follow the body
+        const lines1 = debug.lines.geometry.getAttribute('position').array as ArrayLike<number>
+        expect(Array.from(lines1).some((v, i) => v !== lines0[i])).toBe(true)
+        // reached: no motion again
+        physics.update(1 / 60)
+        expect(physics.update(1 / 60)).toBe(false)
+        physics.free()
     })
 
     test('fixed colliders from meshes follow their visibility', () => {

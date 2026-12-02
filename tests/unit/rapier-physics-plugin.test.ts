@@ -203,6 +203,32 @@ describe('RapierPhysicsPlugin with components', () => {
         expect(plugin.physics!.world.bodies.len()).toBe(0)
     })
 
+    test('a body component added below a body takes its collider components off the body above', () => {
+        const ctx = setup({running: true})
+        const {ecp, add, frame, plugin} = ctx
+        const group = add(new Group())
+        const a = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
+        a.position.set(-2, 0, 0)
+        const b = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
+        b.position.set(2, 3, 0)
+        group.updateMatrixWorld(true)
+        ecp.addComponent(a as any, rp.RapierColliderComponent)
+        const cb = ecp.addComponent(b as any, rp.RapierColliderComponent).component
+        const fixed = ecp.addComponent(group as any, rp.RapierBodyComponent).component
+        fixed.type = 'fixed'
+        expect(fixed.body!.numColliders()).toBe(2)
+        const own = ecp.addComponent(b as any, rp.RapierBodyComponent).component
+        // b's collider is on its own body only: none left on the fixed body above
+        expect(own.body!.numColliders()).toBe(1)
+        expect(cb.collider!.parent()).toBe(own.body)
+        expect(fixed.body!.numColliders()).toBe(1)
+        frame()
+        expect(plugin.physics!.world.colliders.len()).toBe(2)
+        // b falls (nothing invisible holds it up)
+        for (let i = 0; i < 30; i++) frame()
+        expect(b.position.y).toBeLessThan(2.5)
+    })
+
     test('a kinematic body component follows its object', () => {
         const ctx = setup({running: true})
         const {ecp, add, frame} = ctx
