@@ -67,7 +67,7 @@ async function init() {
         updateOverlay()
         const c = controls()
         if (c) c.pointerSpeed = settings.mouseSpeed
-        if (!c?.isLocked || !keys.size) return
+        if (!c?.isLocked || !keys.size || !camera.canUserInteract) return // no walking during an animation
         const has = (...codes: string[]) => codes.some(code => keys.has(code))
         const forward = Number(has('KeyW', 'ArrowUp')) - Number(has('KeyS', 'ArrowDown'))
         const right = Number(has('KeyD', 'ArrowRight')) - Number(has('KeyA', 'ArrowLeft'))
