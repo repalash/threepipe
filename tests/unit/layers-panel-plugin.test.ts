@@ -1028,6 +1028,28 @@ describe('LayersPanelPlugin', () => {
         expect(part(row(list, 'body'), 'lyp-caret').dataset.state).toBe('')
     })
 
+    test('the leaf selection follows showLeafChildren: selected with it on, then off, then cleared, the row goes', () => {
+        const {layers, list, picking, sun, modelRoot} = setup()
+        const body = mesh('body')
+        const inner = mesh('inner')
+        body.add(inner)
+        modelRoot.add(body)
+        layers.showLeafChildren = true
+        layers.setExpanded(body as any, true)
+        picking.select([inner])
+        flush()
+        expect(names(list)).toContain('inner')
+        // off: the selected child keeps its row (it holds the selection)
+        layers.showLeafChildren = false
+        flush()
+        expect(names(list)).toContain('inner')
+        // the selection moves away: the row and the caret go, though the selection was made with the option on
+        picking.select([sun])
+        flush()
+        expect(names(list)).not.toContain('inner')
+        expect(part(row(list, 'body'), 'lyp-caret').dataset.state).toBe('')
+    })
+
     test('clicks: a click on a selected row unselects it with clickToUnselect; a double-click focuses, the name renames', () => {
         const {layers, list, picking, sun, watch} = setup()
         row(list, 'Sun').fire('click')

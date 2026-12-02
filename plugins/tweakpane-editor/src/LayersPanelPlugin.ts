@@ -304,7 +304,7 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
     private _structureDirty = true
     /** The selected objects and the objects that hold them, as of the last build: a child of these always shows */
     private _holdsSel = new Set<IObject3D>()
-    /** A selected object is inside an object of {@link leafTypes} (the rows change with the selection) */
+    /** As of the last build: a selected object is inside an object of {@link leafTypes}, so its row depends on the selection */
     private _selInLeaf = false
     private _frame = 0
     /** The rows in the DOM, filled for the part of the list in view */
@@ -715,14 +715,19 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
                 }
             }
         }
-        // a selection inside a mesh (or a light, a camera...) adds its row to that mesh, and takes it away again after
-        const inLeaf = !this.showLeafChildren && this._selected().some(s => {
+        // a selection inside a mesh (or a light, a camera...) adds its row to that mesh, and takes it away again after:
+        // compared with the last build (which sets _selInLeaf), so a change of showLeafChildren or leafTypes counts too
+        const leafChanged = this._selInLeaf || this._selectionInLeaf()
+        this.refresh(opened || leafChanged || this._selectionBehindMore())
+    }
+
+    /** A selected object is inside an object of {@link leafTypes} whose children do not show ({@link showLeafChildren} off) */
+    private _selectionInLeaf() {
+        if (this.showLeafChildren) return false
+        return this._selected().some(s => {
             for (let p = s.parent as IObject3D | null; p; p = p.parent as IObject3D | null) if (this._isLeaf(p)) return true
             return false
         })
-        const leafChanged = inLeaf || this._selInLeaf
-        this._selInLeaf = inLeaf
-        this.refresh(opened || leafChanged || this._selectionBehindMore())
     }
 
     /** A selected object is not in the list, and an object that holds it has a "… N more" row: the build shows all */
@@ -1058,6 +1063,8 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
             holdsSel.add(s)
             s.traverseAncestors(a => holdsSel.add(a as IObject3D))
         }
+        // whatever made this build (the selection, showLeafChildren, leafTypes...), the next selection change compares with it
+        this._selInLeaf = this._selectionInLeaf()
         // one pass for the search: an object stays when it or an object inside it matches
         const keep = new Set<IObject3D>()
         const mark = (o: IObject3D): boolean => {
