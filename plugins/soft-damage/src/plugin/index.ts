@@ -3,8 +3,8 @@
  * (threepipe's `EntityComponentPlugin`) gives an object soft damage in the `RapierPhysicsPlugin`'s world
  * (`@threepipe/rapier/plugin`); the damage paint ({@link softDamagePaintExtension}) and the x-ray with threepipe's fat
  * lines ({@link ThreepipeDamageXray}). Everything of `.`, `./rapier` and `./three` is exported here too, except the
-x-ray with three/examples' lines (`DamageXray`): threepipe's import maps don't map three/examples, use
-{@link ThreepipeDamageXray}.
+ * x-ray with three/examples' lines (`DamageXray`): threepipe's import maps don't map three/examples, use
+ * {@link ThreepipeDamageXray}.
  * @module
  */
 export * from '../index'
