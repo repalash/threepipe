@@ -36,9 +36,9 @@ export interface RapierDamageBodyOptions {
     /** Solver options of the damage lattice. */
     solver?: Partial<DamageSolverOptions>
     /**
-     * A dynamic body to use: the hull's colliders are added to it, and it stays the caller's (not removed by
-     * {@link RapierDamageBody.dispose}). Without it, a body is created with `bodyOptions` (default: CCD on, angular
-     * damping 0.05) and removed by dispose.
+     * A dynamic body to use: the hull's colliders are added to it, and it stays the caller's
+     * ({@link RapierDamageBody.dispose} takes only the hull's colliders off it). Without it, a body is created with
+     * `bodyOptions` (default: CCD on, angular damping 0.05) and removed by dispose.
      */
     body?: RAPIER.RigidBody
     bodyOptions?: BodyOptions
@@ -270,12 +270,19 @@ export class RapierDamageBody {
         this.fed.length = 0
     }
 
-    /** Stops stepping and removes the loose parts' bodies; the body too unless it was given in the options. */
+    /**
+     * Stops stepping and removes what it made: the loose parts' bodies, the hull's colliders, and the body unless it was
+     * given in the options. Newest first: Rapier reuses a removed arena index last-in first-out, and its results follow
+     * the order of its arenas, so a world that goes on (a new body, a replay) gets the same indices for the same
+     * creations and replays the same steps.
+     */
     dispose() {
         const i = this.physics.beforeStep.indexOf(this._stepHook)
         if (i >= 0) this.physics.beforeStep.splice(i, 1)
-        this.parts.reset()
+        this.parts.dispose()
         this._tracked.length = 0
+        for (let k = this.colliders.length - 1; k >= 0; k--) this.physics.removeCollider(this.colliders[k], false)
+        this.colliders = []
         if (this._ownsBody) this.physics.removeBody(this.body)
     }
 

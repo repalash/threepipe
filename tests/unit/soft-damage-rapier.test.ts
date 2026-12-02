@@ -148,7 +148,7 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
-    test('a given body stays the caller\'s; the hull\'s groups default to their own group', () => {
+    test('a given body stays the caller\'s (dispose takes only the hull off it); the hull\'s groups default to their own group', () => {
         const physics = world()
         const body = physics.createBody({position: {x: 0, y: ON_FLOOR, z: 0}})
         const car = new RapierDamageBody(physics, {lattice, body})
@@ -158,7 +158,9 @@ describe('RapierDamageBody', () => {
         const mass = car.colliders.reduce((m, c) => m + c.mass(), 0)
         expect(mass).toBeCloseTo(1200, 3)
         car.dispose()
+        // the caller's body stays, without the hull
         expect(body.isValid()).toBe(true)
+        expect(body.numColliders()).toBe(0)
         const g = interactionGroups(2)
         const car2 = new RapierDamageBody(physics, {lattice, body, groups: g, mass: 600})
         expect(car2.colliders[0].collisionGroups()).toBe(g >>> 0)

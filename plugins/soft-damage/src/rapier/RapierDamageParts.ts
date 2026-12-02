@@ -39,6 +39,8 @@ export interface PartRuntime {
     load: number
     peak: number
     wear: number
+    /** The creation order of its body (0: none), for {@link RapierDamageParts.dispose}. */
+    seq: number
 }
 
 /**
@@ -58,10 +60,11 @@ export class RapierDamageParts {
     onChange: ((id: string, state: PartState, body: RAPIER.RigidBody | null) => void) | null = null
     private readonly _groups: number
     private readonly _groupsClear: number
+    private _seq = 0
 
     constructor(readonly car: RapierDamageBody, specs: PartSpec[]) {
         this.parts = specs.map(spec => ({spec, state: 'attached', body: null, joint: null, mounts: (spec.mounts ?? []).map(() => true), carContactIn: -1,
-            vPrev: null, hingeFrame: null, events: new Map(), angle: 0, load: 0, peak: 0, wear: 0}))
+            vPrev: null, hingeFrame: null, events: new Map(), angle: 0, load: 0, peak: 0, wear: 0, seq: 0}))
         const o = car.options, hull = o.groups ?? DEFAULT_HULL_GROUPS
         this._groups = o.partGroups ?? interactionGroups(0xffff, 0xffff & ~(hull >>> 16))
         this._groupsClear = o.partGroupsClear ?? interactionGroups(0xffff)
@@ -191,6 +194,7 @@ export class RapierDamageParts {
         this._world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z).setMass(p.spec.mass)
             .setFriction(0.5).setRestitution(0.1).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0)
             .setCollisionGroups(this._groups), b)
+        p.seq = ++this._seq
         return b
     }
 
@@ -278,11 +282,20 @@ export class RapierDamageParts {
     }
 
     /** Back to attached: part bodies removed (a fresh body). */
-    reset() {
-        for (const p of this.parts) {
+    /** Every part back on: the loose parts' bodies removed (in the parts' order). */
+    reset() { this._reset(this.parts) }
+
+    /**
+     * As {@link reset}, removing the loose parts' bodies newest first: Rapier reuses a removed arena index last-in
+     * first-out, so a world that goes on gets the same indices for the same creations, and replays the same steps.
+     */
+    dispose() { this._reset([...this.parts].sort((a, b) => b.seq - a.seq)) }
+
+    private _reset(parts: PartRuntime[]) {
+        for (const p of parts) {
             if (p.body) this.car.physics.removeBody(p.body)
             p.body = null; p.joint = null; p.state = 'attached'; p.mounts = p.mounts.map(() => true); p.carContactIn = -1
-            p.vPrev = null; p.hingeFrame = null; p.angle = 0; p.load = p.peak = p.wear = 0
+            p.vPrev = null; p.hingeFrame = null; p.angle = 0; p.load = p.peak = p.wear = 0; p.seq = 0
             this.onChange?.(p.spec.id, 'attached', null)
         }
     }
