@@ -72,7 +72,9 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
 
     onMouseMove(event: MouseEvent) {
 
-        if (!this.isLocked) return
+        // disabled (also while the camera's interactions are off, when the viewer does not update the controls): the move
+        // is dropped, so it does not turn the camera at once when they are enabled again
+        if (!this.isLocked || !this.enabled) return
 
         this._movementX += event.movementX || (event as any).mozMovementX || (event as any).webkitMovementX || 0
         this._movementY += event.movementY || (event as any).mozMovementY || (event as any).webkitMovementY || 0

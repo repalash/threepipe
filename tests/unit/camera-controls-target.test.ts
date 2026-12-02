@@ -172,12 +172,35 @@ describe('FirstPersonControls2', () => {
         expect(cam.quaternion.angleTo(turned)).toBeLessThan(1e-3)
     })
 
+    test('a turn from outside before the first update stays too', () => {
+        const cam = new PerspectiveCamera2('') as any
+        cam.position.set(0, 0, 5)
+        cam.lookAt(0, 0, 0)
+        const controls = new FirstPersonControls2(cam, element())
+        cam.lookAt(5, 0, 5) // fitObject or setView right after the controls are made
+        const turned = cam.quaternion.clone()
+        controls.update()
+        expect(cam.quaternion.angleTo(turned)).toBeLessThan(1e-3)
+    })
+
     test('the default look speed is 0.2 (three.js has 0.005, its examples set 0.2)', () => {
         expect(new FirstPersonControls2(new PerspectiveCamera2('') as any, element()).lookSpeed).toBe(0.2)
     })
 })
 
 describe('PointerLockControls2', () => {
+    test('mouse moves while disabled are dropped, also when the viewer does not update the controls meanwhile', () => {
+        const doc = {addEventListener() {}, removeEventListener() {}}
+        const cam = new PerspectiveCamera2('') as any
+        const controls = new PointerLockControls2(cam, {ownerDocument: doc, addEventListener() {}, removeEventListener() {}} as any)
+        controls.isLocked = true
+        controls.enabled = false // as setInteractions(false) does; the viewer then skips update()
+        controls.onMouseMove({movementX: 100, movementY: 0} as any)
+        controls.enabled = true
+        controls.update()
+        expect(cam.quaternion.angleTo(new Quaternion())).toBe(0)
+    })
+
     test('disabled controls do not apply mouse moves, also not later when enabled again', () => {
         const doc = {addEventListener() {}, removeEventListener() {}}
         const cam = new PerspectiveCamera2('') as any
