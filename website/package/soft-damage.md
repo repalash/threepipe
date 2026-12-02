@@ -149,15 +149,18 @@ car.damage.positions // the deformed nodes, in the body's frame
 - **Options from the game**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
   `friction`, `restitution`, `impactThreshold` (N s per step), `solver` (the lattice's options), `parts` (loose
-  panels), `onHull` (called after each rebuild, to add your own colliders).
+  panels), `onHull` (called after each hull build: set extra mass properties there, such as a ballast for a lower
+  centre of mass than the hull's own).
 - **Several damage bodies**: add them to a `DamageRoster` and feed it the impacts
   (`physics.onImpact(e => roster.handleImpact(e))`). Two cars dent each other, each its own side of the contact.
 - **A driven obstacle** (a crash-test sled, a ram): `car.trackObstacle(body)`. Its velocity before each step gives the
   closing speed, and its impulse is not capped.
 - **Loose panels** (`parts: PartSpec[]`): a hinged part (a door, a hood) swings on a revolute joint once its latch is
   crushed; a mounted part (a bumper) hangs from its last mount on a ball joint. Past `detach`, or when a joint's load
-  wears it out, the part is free. `car.parts.onChange(id, state, body)` reports each change.
-- `car.reset()` gives a fresh lattice and hull; `car.dispose()` removes what it made, newest first.
+  wears it out, the part is free. `car.parts.onChange = (id, state, body) => ...` is told of each change.
+- `car.reset()` gives a fresh lattice and hull; `car.dispose()` removes what it made, newest first (Rapier reuses
+  freed slots last in, first out). What a world that goes on does next still depends on the order things were
+  removed, and on more of its history: remove your own bodies in an order you keep, and compare runs in fresh worlds.
 
 ## three.js
 
