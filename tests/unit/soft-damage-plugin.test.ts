@@ -152,6 +152,31 @@ describe('SoftDamagePlugin with components', () => {
         }
     })
 
+    test('meshes sharing a material all get the paint; it stays while one of them plays, and a user\'s own stays', () => {
+        const ctx = setup()
+        const {ecp, add} = ctx
+        const shared = new tp.PhysicalMaterial(), own = new tp.PhysicalMaterial()
+        own.registerMaterialExtensions([sd.softDamagePaintExtension])
+        const car = (x: number, material: InstanceType<typeof tp.PhysicalMaterial>) => {
+            const m = add(new Mesh(new BoxGeometry(1.7, 1.3, 4.2, 4, 4, 8).translate(0, 0.65, 0), material))
+            m.position.set(x, -0.29, 0)
+            return {m, comp: ecp.addComponent(m as any, sd.SoftDamageComponent).component}
+        }
+        const a = car(-3, shared), b = car(3, shared), c = car(9, own)
+        ecp.start()
+        for (const x of [a, b, c]) {
+            expect(x.m.geometry.getAttribute('damage')).toBeTruthy()
+            expect(x.m.geometry.getAttribute('restPosition')).toBeTruthy()
+        }
+        expect(shared.materialExtensions!.filter(e => e === sd.softDamagePaintExtension).length).toBe(1)
+        ecp.removeComponent(a.m as any, a.comp.uuid)
+        expect(shared.materialExtensions).toContain(sd.softDamagePaintExtension)
+        ecp.stop()
+        expect(shared.materialExtensions).not.toContain(sd.softDamagePaintExtension)
+        // added by the user, not the plugin: kept
+        expect(own.materialExtensions).toContain(sd.softDamagePaintExtension)
+    })
+
     test('determinism: the same play in a fresh viewer gives the same dent and pose, bit for bit', () => {
         const run = () => {
             const ctx = setup()
@@ -171,12 +196,23 @@ describe('SoftDamagePlugin with components', () => {
         const start = car.position.clone()
         drive(ctx, comp, 120)
         const body = comp.damage!.body
+        const mask = car.layers.mask
         ctx.damage.xray = 'xray'
-        expect(car.visible).toBe(false)
+        ctx.frame()
+        // the car's mesh hidden by its layers, not `visible`: the x-ray is under it and stays drawn
+        expect(car.visible).toBe(true)
+        expect(car.layers.mask).toBe(0)
+        const xrayRoot = car.children.find(o => o.name === 'Soft damage x-ray')!
+        const springs = xrayRoot.children.find(o => o.name === 'Damage x-ray: springs')!
+        expect(springs.visible).toBe(true)
+        let shown = true
+        for (let o: Object3D | null = springs; o; o = o.parent) shown &&= o.visible
+        expect(shown).toBe(true)
         ctx.ecp.stop()
         expect(comp.damage).toBe(null)
         expect(car.geometry).toBe(original)
         expect(car.visible).toBe(true)
+        expect(car.layers.mask).toBe(mask)
         expect(car.position.equals(start)).toBe(true)
         expect(material.materialExtensions).not.toContain(sd.softDamagePaintExtension)
         expect(car.children.length).toBe(0)
@@ -187,8 +223,8 @@ describe('SoftDamagePlugin with components', () => {
         ctx.damage.xray = 'off'
         drive(ctx, comp, 120)
         // dented again from undamaged. Close to the first play, not bit for bit: Rapier's world keeps state from its
-        // history that removing and recreating does not reset (issues/open/rapier-plugin-replay-compound-bodies.md in
-        // threepipe-webgi); a fresh viewer replays exactly (the test above)
+        // history that removing and recreating does not reset (a body with several colliders, see @threepipe/rapier's
+        // README); a fresh viewer replays exactly (the test above)
         expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
         expect(car.geometry).not.toBe(original)
     })

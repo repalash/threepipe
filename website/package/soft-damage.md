@@ -212,7 +212,7 @@ damage.xray = 'over'
 
 - **Components are data**, as `@threepipe/rapier`'s: saved with their objects, with a generated UI. When the
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
-  goes, and the object gets its pose, its meshes' geometries, its materials and its visibility back.
+  goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
   - `SoftDamageComponent`: `mass`, `fit` (fit the stand-in lattice to the object's bounds, else its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
@@ -228,8 +228,10 @@ damage.xray = 'over'
 - **Units**: the physics is in metres (the lattice's 0.25 m spacing, the masses, the dents). A model up to twice the
   stand-in's size keeps that spacing; a larger one gets a coarser lattice, so a car modelled in centimetres still
   builds quickly, and a warning says to scale it to metres.
+- **The x-ray** (`damage.xray`): 'over' draws the lattice over the body; 'xray' hides the body's meshes by their layers (not
+  `visible`, which would hide the x-ray under the object and the meshes left out of the damage, such as the wheels).
 - **The paint**: `softDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and
-  chips the paint where the metal bent, from the damage attributes. Optional chip and steel textures:
+  chips the paint where the metal bent, from the damage attributes. A material shared by several meshes or cars gets it once, and loses it when the last of them stops (only if the plugin added it). Optional chip and steel textures:
   `loadSoftDamageTextures(viewer, chipsUrl, steelUrl)` (none ship with the package).
 - **UI and serialization**: `enabled` and `xray` are in the plugin's UI and saved with the viewer config; Repair all
   and the count of damage bodies are in the UI.

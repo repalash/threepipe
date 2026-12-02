@@ -38,9 +38,10 @@ import {SoftDamageComponent} from './SoftDamageComponent'
 interface MeshRecord {
     mesh: Mesh
     geometry: BufferGeometry
-    visible: boolean
+    /** The mesh's layers mask, restored at the stop (the x-ray's 'xray' mode hides the mesh by its layers). */
+    layers: number
     frustumCulled: boolean
-    /** Materials the plugin added the paint extension to (removed again at the stop). */
+    /** The mesh's physical materials with the paint (released at the stop, see `_paintUsers`). */
     painted: IMaterial[]
 }
 
@@ -94,6 +95,11 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     private readonly _records = new Map<SoftDamageComponent, DamageRecord>()
     private readonly _pendingRemovals: {seq: number, damage: RapierDamageBody}[] = []
     private readonly _lattices = new Map<string, ShellLattice>()
+    /**
+     * The meshes using each material's paint extension: a material shared by meshes (or cars) gets it once, and loses it
+     * when its last user stops, only if this plugin added it (`owned`).
+     */
+    private readonly _paintUsers = new Map<IMaterial, {count: number, owned: boolean}>()
     private _seq = 0
     private _physics: RapierPhysics | null = null
     private _offImpact: (() => void) | null = null
@@ -333,12 +339,14 @@ export class SoftDamagePlugin extends AViewerPluginSync {
             const mats = (Array.isArray(m.material) ? m.material : [m.material]) as IMaterial[]
             const painted: IMaterial[] = []
             if (c.paint) for (const mat of mats) {
-                if (!(mat as PhysicalMaterial).isPhysicalMaterial || mat.materialExtensions?.includes(softDamagePaintExtension)) continue
-                mat.registerMaterialExtensions([softDamagePaintExtension])
+                if (!(mat as PhysicalMaterial).isPhysicalMaterial || painted.includes(mat)) continue
+                this._paintAcquire(mat)
                 painted.push(mat)
             }
+            // every mesh with a painted material gets the attributes, also when the material is shared and already has
+            // the extension (else it reads no damage)
             if (painted.length) initDamageAttributes(g)
-            records.push({mesh: m, geometry: original, visible: m.visible, frustumCulled: m.frustumCulled, painted})
+            records.push({mesh: m, geometry: original, layers: m.layers.mask, frustumCulled: m.frustumCulled, painted})
             m.geometry = g
             // the bounds change as it bends
             m.frustumCulled = false
@@ -352,7 +360,9 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         xrayRoot.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z)
         o.add(xrayRoot)
         const xray = new ThreepipeDamageXray()
-        xray.onBodyVisible = v => { for (const r of records) r.mesh.visible = v && r.visible }
+        // the body hidden by its meshes' layers, not `visible`: the object itself may be a mesh, and hiding it would hide
+        // the x-ray under it (and the children left out of the damage, the wheels); as ViewOverridesPlugin hides lights
+        xray.onBodyVisible = v => { for (const r of records) r.mesh.layers.mask = v ? r.layers : 0 }
         xray.onChange = () => this._viewer?.setDirty(this)
         const r: DamageRecord = {comp: c, damage, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1,
             pose, seq: ++this._seq}
@@ -379,9 +389,9 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         for (const m of r.meshes) {
             m.mesh.geometry.dispose()
             m.mesh.geometry = m.geometry
-            m.mesh.visible = m.visible
+            m.mesh.layers.mask = m.layers
             m.mesh.frustumCulled = m.frustumCulled
-            for (const mat of m.painted) mat.unregisterMaterialExtensions([softDamagePaintExtension])
+            for (const mat of m.painted) this._paintRelease(mat)
         }
         o.position.copy(r.pose.position)
         o.quaternion.copy(r.pose.quaternion)
@@ -405,6 +415,24 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         pending.sort((a, b) => b.seq - a.seq)
         for (const r of pending) r.damage.dispose()
         pending.length = 0
+    }
+
+    private _paintAcquire(mat: IMaterial) {
+        let u = this._paintUsers.get(mat)
+        if (!u) {
+            const had = !!mat.materialExtensions?.includes(softDamagePaintExtension)
+            if (!had) mat.registerMaterialExtensions([softDamagePaintExtension])
+            u = {count: 0, owned: !had}
+            this._paintUsers.set(mat, u)
+        }
+        u.count++
+    }
+
+    private _paintRelease(mat: IMaterial) {
+        const u = this._paintUsers.get(mat)
+        if (!u || --u.count > 0) return
+        this._paintUsers.delete(mat)
+        if (u.owned) mat.unregisterMaterialExtensions([softDamagePaintExtension])
     }
 
     /** Started components and their damage bodies. */
