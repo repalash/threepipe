@@ -4,6 +4,7 @@ import type {ICamera, ICameraEventMap, ICameraSetDirtyOptions} from '../ICamera'
 import {CameraView, ICameraView} from '../camera/CameraView'
 import {Box3B} from '../../three/math/Box3B'
 import {getFittingDistance} from '../../three/utils/camera'
+import {worldToLocalQuaternion} from '../../three/utils/misc'
 import {cameraLooksAtTargetOnDirty} from '../camera/cameraLooksAtTarget'
 
 /** The distance of a camera's target while controls without a target move it, and the target last put there */
@@ -232,9 +233,17 @@ export const iCameraCommons = {
 
     setView: function<T extends ICameraView = CameraView>(this: ICamera, view: T): void {
         this.position.copy(view.position)
-        this.target.copy(view.target)
+        this.target.copy(view.target) // always in world space
         // this.up.copy(view.up)
         this.quaternion.copy(view.quaternion)
+        // a view in world space (getView(true), the default) for a camera under a parent: its position and rotation in
+        // the parent's space, as getView made them from
+        const parent = this.parent
+        if (parent && view.isWorldSpace !== false) {
+            parent.updateWorldMatrix(true, false)
+            parent.worldToLocal(this.position)
+            worldToLocalQuaternion(parent, this.quaternion)
+        }
         this.zoom = view.zoom
         this.setDirty()
     },

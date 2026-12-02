@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, describe, expect, test} from 'vitest'
-import {BoxGeometry, EventDispatcher, Mesh, Quaternion, Vector3} from 'three'
+import {BoxGeometry, EventDispatcher, Group, Mesh, Quaternion, Vector3} from 'three'
 import {animateCameraToViewSpherical, CameraView, CameraViewPlugin, FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
 
 /** Controls without a target that turn the camera, as FirstPersonControls2 and PointerLockControls2 do */
@@ -113,6 +113,44 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         controls.turn(new Vector3(5, 0, 5))
         cam.setDirty()
         expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+    })
+
+    test('fitObject faces the object for a camera under a rotated parent, also while target-less controls are in use', () => {
+        const parent = new Group()
+        parent.rotation.y = Math.PI / 2
+        const cam = camera()
+        parent.add(cam)
+        cam.position.set(0, 0, 0)
+        cam.updateMatrixWorld(true)
+        const box = new Mesh(new BoxGeometry(1, 1, 1))
+        box.position.set(0, 0, -5)
+        box.updateMatrixWorld()
+        cam.fitObject(box, 1.5, {min: 5, max: 5})
+        cam.updateMatrixWorld(true)
+        const toBox = new Vector3(0, 0, -5).sub(cam.getWorldPosition(new Vector3())).normalize()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(toBox)).toBeLessThan(1e-6)
+        expect(cam.getWorldPosition(new Vector3()).distanceTo(new Vector3(0, 0, -5))).toBeCloseTo(5, 6)
+    })
+
+    test('setView of a world space view (getView(true)) keeps the world pose of a camera under a moved parent', () => {
+        const parent = new Group()
+        parent.position.set(2, 1, 0)
+        parent.rotation.set(0.3, 1.1, 0)
+        parent.updateMatrixWorld(true)
+        const cam = new PerspectiveCamera2('') as any
+        parent.add(cam)
+        cam.position.set(1, 2, 3)
+        cam.lookAt(0, 0, 0)
+        cam.updateMatrixWorld(true)
+        const view = cam.getView(true)
+        const position = cam.getWorldPosition(new Vector3())
+        const quaternion = cam.getWorldQuaternion(new Quaternion())
+        cam.position.set(0, 0, 0)
+        cam.quaternion.identity()
+        cam.setView(view)
+        cam.updateMatrixWorld(true)
+        expect(cam.getWorldPosition(new Vector3()).distanceTo(position)).toBeLessThan(1e-6)
+        expect(cam.getWorldQuaternion(new Quaternion()).angleTo(quaternion)).toBeLessThan(1e-6)
     })
 
     test('CameraViewPlugin.animateToTarget with no duration turns the camera to the center, also while target-less controls are in use', async() => {
