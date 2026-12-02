@@ -71,7 +71,8 @@ export function autoShape(geometry: BufferGeometry, options: GeometryShapeOption
         const size = geometry.boundingBox!.getSize(new Vector3())
         return isUniform(s) && near(size.x, size.y) && near(size.x, size.z) ? 'sphere' : 'convex'
     }
-    case 'CapsuleGeometry': return primitiveIntact(geometry) && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'capsule' : 'convex'
+    // a capsule's ends are spheres: any uneven scale makes them ellipsoids (a cylinder only needs x and z equal)
+    case 'CapsuleGeometry': return primitiveIntact(geometry) && isUniform(s) ? 'capsule' : 'convex'
     case 'CylinderGeometry':
         return p && p.radiusTop === p.radiusBottom && primitiveIntact(geometry) && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'cylinder' : 'convex'
     default: return options.dynamic === false ? 'trimesh' : 'convex'

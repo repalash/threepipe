@@ -479,6 +479,11 @@ describe('RapierPhysics bindings', () => {
         expect(type(new CylinderGeometry(0.5, 0.5, 2, 16))).toBe(RAPIER.ShapeType.Cylinder)
         expect(type(new CylinderGeometry(0.5, 0.5, 2, 16).translate(1, 2, 3))).toBe(RAPIER.ShapeType.Cylinder)
         expect(type(new CapsuleGeometry(0.3, 1, 4, 8))).toBe(RAPIER.ShapeType.Capsule)
+        // scaled by the object: a capsule only evenly (its ends are spheres), a cylinder along its axis too
+        const scaled = (g: BufferGeometry, sc: {x: number, y: number, z: number}) => geometryColliderDesc(RAPIER, g, 'auto', {scale: sc})!.shape.type
+        expect(scaled(new CapsuleGeometry(1, 2, 4, 8), {x: 1, y: 0.25, z: 1})).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(scaled(new CapsuleGeometry(1, 2, 4, 8), {x: 2, y: 2, z: 2})).toBe(RAPIER.ShapeType.Capsule)
+        expect(scaled(new CylinderGeometry(0.5, 0.5, 2, 16), {x: 1, y: 3, z: 1})).toBe(RAPIER.ShapeType.Cylinder)
         expect(type(new BoxGeometry(1, 2, 3).translate(0, 1, 0))).toBe(RAPIER.ShapeType.Cuboid)
         // rotated or scaled unevenly: a hull of the vertices
         expect(type(new CylinderGeometry(0.5, 0.5, 2, 16).rotateZ(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
