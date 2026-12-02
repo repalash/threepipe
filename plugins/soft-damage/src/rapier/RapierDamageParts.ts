@@ -281,7 +281,6 @@ export class RapierDamageParts {
         }
     }
 
-    /** Back to attached: part bodies removed (a fresh body). */
     /** Every part back on: the loose parts' bodies removed (in the parts' order). */
     reset() { this._reset(this.parts) }
 
