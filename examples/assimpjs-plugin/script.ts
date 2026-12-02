@@ -26,7 +26,7 @@ async function init() {
     // Direct way to convert without using the viewer
     const files = [
         'https://threejs.org/examples/models/obj/male02/male02.obj',
-        'https://threejs.org/examples/models/obj/male02/male02.mtl', // mtl doesnt work?
+        'https://threejs.org/examples/models/obj/male02/male02.mtl', // the materials, with the names of the textures
     ]
     const fe = files.map(async f=>fetch(`${f}`).then(async t=>t.arrayBuffer()))
     const responses = await Promise.all(fe)
@@ -40,8 +40,9 @@ async function init() {
         return
     }
 
-    // load the fbx file
-    await viewer.load<IObject3D>({path: 'file.fbx', file: fbx}, {
+    // load the fbx file. It names its textures relative to the model (as the mtl did), so its path is in the folder of
+    // the model: the textures load from there (a path like 'file.fbx' looks for them next to this page)
+    await viewer.load<IObject3D>({path: 'https://threejs.org/examples/models/obj/male02/male02.fbx', file: fbx}, {
         autoCenter: true,
         autoScale: true,
     })
