@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - With controls without a target, the camera's `target` follows the view (straight ahead, at its distance), so turning interactions off (a drag of `TransformControlsPlugin`, the start of a camera animation) keeps the view instead of snapping back to the old target; `PointerLockControls2.moveForward` and `moveRight` send `change`, so the target follows a walk too
 - `camera.fitObject()` (and `CameraViewPlugin.animateToFitObject` with no duration) turns the camera to the objects itself, also while controls without a target are in use; `FirstPersonControls2` keeps a turn of the camera made from outside (`setView`, `fitObject`) instead of going back to its own look direction on the next update
 - `FirstPersonControls2.lookSpeed` is 0.2 by default (was 0.005, the default of three.js, which turned about 2° a second with the pointer near the edge; every three.js example that uses these controls sets 0.2)
+- A loaded file with point clouds or raw shader materials (`PointsMaterial`, `RawShaderMaterial`: no threepipe class) logged `No material template found for type` as an error and `Failed to convert material to IMaterial` as a warning for each material. These materials are upgraded in place, as before, now without the error and the warning
 
 ## [0.7.0] - 2026-12-01
 
