@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, describe, expect, test} from 'vitest'
 import {BoxGeometry, EventDispatcher, Mesh, Quaternion, Vector3} from 'three'
-import {CameraViewPlugin, FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
+import {animateCameraToViewSpherical, CameraView, CameraViewPlugin, FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
 
 /** Controls without a target that turn the camera, as FirstPersonControls2 and PointerLockControls2 do */
 class TurnControls extends EventDispatcher<any> {
@@ -103,6 +103,21 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         cam.updateMatrixWorld()
         const toCenter = center.clone().sub(cam.getWorldPosition(new Vector3())).normalize()
         expect(cam.getWorldDirection(new Vector3()).angleTo(toCenter)).toBeLessThan(1e-6)
+    })
+
+    test('a spherical camera animation run directly (interactions on) faces the moving target, also with target-less controls', () => {
+        const cam = camera()
+        ;(cam.controls as TurnControls).turn(new Vector3(-5, 0, 5)) // looking away
+        const view = new CameraView()
+        view.position.set(0, 4, -3) // the offset from the target changes along the way
+        view.target.set(1, 0, 0)
+        view.quaternion.copy(cam.quaternion)
+        view.zoom = 1
+        const anim = animateCameraToViewSpherical(cam, view) // as PopmotionPlugin.animateCamera, without CameraViewPlugin
+        anim.onUpdate!(0.5)
+        cam.updateMatrixWorld()
+        const toTarget = cam.target.clone().sub(cam.getWorldPosition(new Vector3())).normalize()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(toTarget)).toBeLessThan(1e-4)
     })
 
     test('fitObject turns the camera to the object, also while target-less controls are in use', () => {

@@ -4,6 +4,7 @@ import type {ICamera, ICameraEventMap, ICameraSetDirtyOptions} from '../ICamera'
 import {CameraView, ICameraView} from '../camera/CameraView'
 import {Box3B} from '../../three/math/Box3B'
 import {getFittingDistance} from '../../three/utils/camera'
+import {cameraLooksAtTargetOnDirty} from '../camera/cameraLooksAtTarget'
 
 export const iCameraCommons = {
     setDirty: function(this: ICamera, options?: ICameraSetDirtyOptions): void {
@@ -32,7 +33,7 @@ export const iCameraCommons = {
         }
         // controls without a target (first person, pointer lock, device orientation) turn the camera themselves: while the
         // user can use them, looking at the target would undo each turn
-        else if (this.userData.autoLookAtTarget && !(this.controls && !this.controls.target && this.controls.enabled !== false && this.canUserInteract)) {
+        else if (cameraLooksAtTargetOnDirty(this)) {
             this.lookAt(this.target)
         }
         // todo refresh target on rotation change if autoLookAtTarget is false? (calculate distanceToTarget from the current/prev target and position
