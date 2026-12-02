@@ -1,0 +1,190 @@
+/**
+ * @threepipe/soft-damage/three: computeVertexNormalsFast gives three.js' computeVertexNormals result (ported from the
+ * wreck-arena game's tests); the DamageDeformer's meshes follow the lattice (positions from the binding, normals equal to
+ * computeVertexNormals, only when the lattice moved, a nested mesh through its transform, a rigid group as one piece);
+ * the damage attributes; the x-ray writes the lattice's springs and points.
+ */
+import {beforeAll, describe, expect, test} from 'vitest'
+import {BufferAttribute, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3} from 'three'
+import {buildShellLattice, DamageLattice, EDGE_BEAM, EDGE_INNER, EDGE_OUTER, ShellLattice, standInBody} from '../../plugins/soft-damage/src'
+import {computeVertexNormalsFast, DamageDeformer, DamageXray, initDamageAttributes, updateDamageAttributes} from '../../plugins/soft-damage/src/three'
+
+const DT = 1 / 120
+const maxDiff = (a: ArrayLike<number>, b: ArrayLike<number>) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m }
+
+let body: ReturnType<typeof standInBody>
+let lattice: ShellLattice
+beforeAll(() => {
+    body = standInBody()
+    lattice = buildShellLattice(body.lattice)
+})
+
+/** The stand-in's surface as an indexed triangle mesh at `spacing` (m), in the lattice's frame. */
+function surfaceGeometry(spacing = 0.06) {
+    const s = body.surface.tessellate(spacing)
+    const q = s.quads as ArrayLike<number>, index: number[] = []
+    for (let i = 0; i < q.length; i += 4) index.push(q[i], q[i + 1], q[i + 2], q[i], q[i + 2], q[i + 3])
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(Float32Array.from(s.positions as ArrayLike<number>), 3))
+    g.setIndex(index)
+    g.computeVertexNormals()
+    return g
+}
+
+/** A lattice after a 20 m/s wall hit (four patches on the nose), settled. */
+function dented() {
+    const L = new DamageLattice(lattice)
+    for (const x of [-0.78, 0.78]) for (const y of [0.35, 0.82]) L.applyImpact({x, y, z: 2.08}, {x: 0, y: 0, z: -1200 * 20 / 4}, 0.4)
+    for (let i = 0; i < 2400 && !L.asleep; i++) L.step(DT)
+    return L
+}
+
+describe('computeVertexNormalsFast', () => {
+    test.each([true, false])('the same normals as three.js (indexed: %s)', indexed => {
+        const base = new SphereGeometry(1, 48, 32)
+        const g1 = indexed ? base : base.toNonIndexed(), g2 = g1.clone()
+        // a dent
+        for (const g of [g1, g2]) {
+            const p = g.getAttribute('position').array as Float32Array
+            for (let i = 0; i < p.length; i += 3) if (p[i + 2] > 0.5) p[i + 2] -= 0.3 * (p[i + 2] - 0.5)
+        }
+        g1.computeVertexNormals()
+        computeVertexNormalsFast(g2)
+        expect(maxDiff(g1.getAttribute('normal').array, g2.getAttribute('normal').array)).toBeLessThan(1e-6)
+    })
+
+    test('falls back to three.js for an interleaved position attribute', () => {
+        const ref = new SphereGeometry(1, 16, 12)
+        const p = ref.getAttribute('position')
+        const data = new Float32Array(p.count * 4)
+        for (let i = 0; i < p.count; i++) data.set([p.getX(i), p.getY(i), p.getZ(i), 0], 4 * i)
+        const g = new BufferGeometry()
+        g.setAttribute('position', new InterleavedBufferAttribute(new InterleavedBuffer(data, 4), 3, 0))
+        g.setIndex(ref.getIndex())
+        ref.computeVertexNormals()
+        computeVertexNormalsFast(g)
+        expect(maxDiff(g.getAttribute('normal').array, ref.getAttribute('normal').array)).toBeLessThan(1e-6)
+    })
+})
+
+describe('DamageDeformer', () => {
+    test('a mesh follows the lattice: positions from the binding, normals as computeVertexNormals', () => {
+        const L = new DamageLattice(lattice)
+        const g = surfaceGeometry()
+        const rest = Float32Array.from(g.getAttribute('position').array as Float32Array)
+        const mesh = new Mesh(g, new MeshBasicMaterial())
+        const d = new DamageDeformer(L)
+        const part = d.addMesh(mesh)
+        // at rest: the first update writes the rest pose back
+        expect(d.update(L, 0)).toBe(true)
+        expect(maxDiff(g.getAttribute('position').array, rest)).toBeLessThan(1e-5)
+        // the same version again: nothing to do
+        expect(d.update(L, 0)).toBe(false)
+        // dent a fresh lattice of the same build (a repair is the same): the deformer follows it
+        const D = dented()
+        expect(d.update(D, 1)).toBe(true)
+        expect(d.damage).toBe(D)
+        const pos = g.getAttribute('position').array as Float32Array
+        expect(maxDiff(pos, part.binding.deformPoints())).toBe(0)
+        let moved = 0
+        for (let i = 0; i < pos.length; i += 3) if (rest[i + 2] > 1.9) moved = Math.max(moved, rest[i + 2] - pos[i + 2])
+        expect(moved).toBeGreaterThan(0.05)
+        const ref = g.clone()
+        ref.computeVertexNormals()
+        expect(maxDiff(g.getAttribute('normal').array, ref.getAttribute('normal').array)).toBeLessThan(1e-6)
+    })
+
+    test('a nested mesh (its geometry in its own frame) bends through its transform', () => {
+        const D = dented()
+        // the surface under a parent with a pose: its geometry in the mesh's frame
+        const toLattice = new Matrix4().compose(new Vector3(0.3, 0.1, -0.2), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4), new Vector3(1, 1, 1))
+        const local = surfaceGeometry(0.1).applyMatrix4(toLattice.clone().invert())
+        const nested = new Mesh(local, new MeshBasicMaterial())
+        // what it must show: its points in the lattice's frame, bound and deformed there
+        const lp = local.getAttribute('position').array as Float32Array, bound = new Float32Array(lp.length), v = new Vector3()
+        for (let i = 0; i < lp.length; i += 3) v.set(lp[i], lp[i + 1], lp[i + 2]).applyMatrix4(toLattice).toArray(bound, i)
+        const expected = D.bindPoints(bound).deformPoints()
+        const d = new DamageDeformer(new DamageLattice(lattice))
+        d.addMesh(nested, {toLattice})
+        d.update(D, 1)
+        const shown = nested.geometry.clone().applyMatrix4(toLattice).getAttribute('position').array as Float32Array
+        expect(maxDiff(shown, expected)).toBeLessThan(1e-5)
+        let moved = 0
+        for (let i = 0; i < bound.length; i += 3) moved = Math.max(moved, Math.abs(shown[i + 2] - bound[i + 2]))
+        expect(moved).toBeGreaterThan(0.05)
+        // a rigid mesh must be in the lattice's frame
+        expect(() => d.addMesh(new Mesh(surfaceGeometry(0.2)), {toLattice, rigid: 'x'})).toThrow()
+    })
+
+    test('a loose part keeps its shape; a rigid group moves as one piece', () => {
+        const L = new DamageLattice(lattice)
+        const skin = new Mesh(surfaceGeometry(0.1), new MeshBasicMaterial())
+        // an "engine": two boxes in the nose, one rigid group
+        const box = (z: number) => {
+            const g = new BufferGeometry()
+            const p: number[] = []
+            for (let x = -0.3; x <= 0.3001; x += 0.05) for (let y = 0.4; y <= 0.8001; y += 0.05) p.push(x, y, z)
+            g.setAttribute('position', new BufferAttribute(Float32Array.from(p), 3))
+            return new Mesh(g, new MeshBasicMaterial())
+        }
+        const e1 = box(1.4), e2 = box(1.6)
+        const d = new DamageDeformer(L)
+        const sp = d.addMesh(skin)
+        d.addMesh(e1, {rigid: 'engine', sample: 4})
+        d.addMesh(e2, {rigid: 'engine', sample: 4})
+        expect(d.rigidGroups.get('engine')!.parts.length).toBe(2)
+        d.update(L, 0)
+        sp.loose = true
+        const before = Float32Array.from(skin.geometry.getAttribute('position').array as Float32Array)
+        d.update(dented(), 1)
+        // loose: untouched
+        expect(maxDiff(skin.geometry.getAttribute('position').array, before)).toBe(0)
+        // the rigid meshes keep their geometry and share one pose (moved back by the crush)
+        expect(e1.position.equals(e2.position) && e1.quaternion.equals(e2.quaternion)).toBe(true)
+        expect(e1.position.length()).toBeGreaterThan(0.005)
+    })
+
+    test('damage attributes: zero at rest, crush and distortion after a hit', () => {
+        const L = dented()
+        const g = surfaceGeometry(0.1)
+        initDamageAttributes(g)
+        expect(maxDiff(g.getAttribute('restPosition').array, g.getAttribute('position').array)).toBe(0)
+        const damage = g.getAttribute('damage').array as Float32Array
+        expect(damage.every(x => x === 0)).toBe(true)
+        const binding = L.bindPoints(g.getAttribute('position').array as Float32Array)
+        updateDamageAttributes(g, binding, L.crush, L.nodeGradients())
+        let crush = 0, distortion = 0
+        for (let i = 0; i < damage.length; i += 2) { crush = Math.max(crush, damage[i]); distortion = Math.max(distortion, damage[i + 1]) }
+        expect(crush).toBeGreaterThan(0.05)
+        expect(distortion).toBeGreaterThan(0.05)
+    })
+})
+
+describe('DamageXray (three/examples fat lines)', () => {
+    test('draws the skin, inner skin and beams, and the outer nodes, at the lattice\'s positions', () => {
+        const L = dented()
+        const x = new DamageXray()
+        const root = new Group()
+        let bodyVisible = true
+        x.onBodyVisible = v => { bodyVisible = v }
+        x.attach(root, lattice)
+        expect(root.children.length).toBe(2)
+        // off: draws nothing
+        expect(x.lines!.visible).toBe(false)
+        x.mode = 'xray'
+        expect(bodyVisible).toBe(false)
+        x.update(L)
+        const drawn: number[] = []
+        for (let e = 0; e < lattice.numEdges; e++) if ([EDGE_OUTER, EDGE_INNER, EDGE_BEAM].includes(lattice.edgeKind[e])) drawn.push(e)
+        const P = ((x.lines as any).geometry.attributes.instanceStart as InterleavedBufferAttribute).data.array as Float32Array
+        expect(P.length).toBe(drawn.length * 6)
+        const e = drawn[drawn.length >> 1], a = lattice.edges[2 * e], i = drawn.length >> 1
+        expect([P[6 * i], P[6 * i + 1], P[6 * i + 2]]).toEqual([a, a, a].map((n, k) => Math.fround(L.positions[3 * n + k])))
+        expect(x.points!.count).toBe(lattice.numOuter)
+        x.cycle()
+        expect(x.mode).toBe('off')
+        expect(bodyVisible).toBe(true)
+        x.dispose()
+        expect(root.children.length).toBe(0)
+    })
+})
