@@ -11,8 +11,13 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Changed
+
+- `DropzonePlugin.promptForUrl()` returns what `load()` returns (the loaded assets), since it sends no `drop` event; it returned nothing
+
 ### Fixed
 
+- `DropzonePlugin.promptForFile()`: the file dialog takes several files, like a drop, so a model can be opened with the files it uses (an .obj with its .mtl and textures, a .gltf with its .bin); it took one file
 - Controls without a target (`threeFirstPerson`, `pointerLock`, `deviceOrientation`) turn the camera again: with `autoLookAtTarget` on (the viewer sets it on its camera), each update of the camera turned it back to its `target`, so looking around did nothing. While the user can use such controls, the camera no longer looks at its target; with the controls disabled or interactions off (a camera animation), it still does
 - With controls without a target, the camera's `target` follows the view (straight ahead, at the distance it had when the controls started or when it was last set from outside, also while walking), so turning interactions off (a drag of `TransformControlsPlugin`, the start of a camera animation) keeps the view instead of snapping back to the old target; `PointerLockControls2.moveForward` and `moveRight` send `change`, so the target follows a walk too; disabled `PointerLockControls2` (`enabled = false`) no longer turn the camera with the mouse moves made meanwhile
 - `FirstPersonControls2` sends `change` only when the camera moved or turned, not on every frame, so progressive rendering settles while it is in use
