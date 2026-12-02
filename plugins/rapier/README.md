@@ -119,8 +119,10 @@ const body = ecp.addComponent(box, RapierBodyComponent).component // with no col
 body.mass = 10
 
 ecp.stop()  // removes the bodies and puts the objects back where they were before start
-ecp.start() // plays again: the same steps from the same state
+ecp.start() // plays again from the same state
 ```
+
+A play after a stop replays the first one exactly for bodies with one collider each. A body with several colliders (a compound) can differ slightly: Rapier's broad phase and contact order keep state that removing and re-creating bodies does not reset. Each fresh viewer gives the same result every time.
 
 - **Components are data**, saved with their objects (in the scene file), with a generated UI in the object's Components folder. When the EntityComponentPlugin starts, each registers its body or collider with the plugin; when it stops, it unregisters and the objects get their poses from before the start back. They never run per frame.
   - `RapierBodyComponent`: `type` (dynamic, fixed, or kinematic: the object drives the body), `mass` (0: the object's `userData.physicsMass` if set, else from the colliders' density; a `physicsMass` of 0 makes a dynamic body fixed, as threepipe's ground plane is marked), `ccd`, `linearDamping`, `angularDamping`, `canSleep`, `startAsleep` (a body placed at rest, like a stacked wall: asleep until something hits it). `component.body` is the Rapier body while it plays.
