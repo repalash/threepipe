@@ -3,6 +3,8 @@
     "compilerOptions": {
         "paths": {
             "threepipe": ["../dist/"],
+            "@threepipe/rapier": ["../plugins/rapier/dist"],
+            "@threepipe/rapier/plugin": ["../plugins/rapier/dist/plugin"],
             "@threepipe/plugin-*": ["../plugins/*/dist"],
             "@threepipe/plugins-*": ["../plugins/*/dist"]
         },
