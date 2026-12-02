@@ -543,6 +543,18 @@ describe('RapierPhysics bindings', () => {
         expect(maxY()).toBeCloseTo(3.5, 3)
         physics.update(0.5)
         expect(maxY()).toBeCloseTo(body.translation().y + 0.5, 3)
+        // the GPU buffer: kept while the line count stays, freed (geometry dispose, the old attribute still on it)
+        // before a new one when it changes
+        let disposed = 0, attrOnDispose: unknown = null
+        view.lines.geometry.addEventListener('dispose', () => { disposed++; attrOnDispose = pos() })
+        const before = pos()
+        physics.update(1 / 60)
+        expect(disposed).toBe(0)
+        physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 3, y: 3, z: 0}})
+        physics.update(1 / 60)
+        expect(disposed).toBe(1)
+        expect(attrOnDispose).toBe(before)
+        expect(pos()).not.toBe(before)
         view.dispose()
         physics.free()
     })

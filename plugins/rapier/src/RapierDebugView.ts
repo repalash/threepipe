@@ -42,7 +42,9 @@ export class RapierDebugView {
             (old.array as Float32Array).set(vertices)
             old.needsUpdate = true
         } else {
-            if (old) g.deleteAttribute('position')
+            // a new size: dispose the geometry first, while the old attribute is on it, so the renderer frees its GPU buffer
+            // (deleteAttribute alone leaves the buffer allocated); the geometry is uploaded again on the next render
+            if (old) { g.dispose(); g.deleteAttribute('position') }
             g.setAttribute('position', new Float32BufferAttribute(vertices, 3))
         }
         g.computeBoundingSphere()

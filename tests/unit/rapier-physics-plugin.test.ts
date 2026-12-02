@@ -229,6 +229,31 @@ describe('RapierPhysicsPlugin with components', () => {
         expect(b.position.y).toBeLessThan(2.5)
     })
 
+    test('a body whose only collider component goes to a nested body gets no fallback collider around it', () => {
+        const ctx = setup({running: true})
+        const {ecp, add, frame, plugin} = ctx
+        const group = add(new Group())
+        const b = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
+        b.position.set(0, 3, 0)
+        group.updateMatrixWorld(true)
+        ecp.addComponent(b as any, rp.RapierColliderComponent)
+        const fixed = ecp.addComponent(group as any, rp.RapierBodyComponent).component
+        fixed.type = 'fixed'
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            const own = ecp.addComponent(b as any, rp.RapierBodyComponent).component
+            expect(own.body!.numColliders()).toBe(1)
+            // the group's own geometry is none: no box around the child's mesh on the fixed body
+            expect(fixed.body!.numColliders()).toBe(0)
+            frame()
+            expect(plugin.physics!.world.colliders.len()).toBe(1)
+            for (let i = 0; i < 30; i++) frame()
+            expect(b.position.y).toBeLessThan(2.5)
+        } finally {
+            warn.mockRestore()
+        }
+    })
+
     test('a kinematic body component follows its object', () => {
         const ctx = setup({running: true})
         const {ecp, add, frame} = ctx

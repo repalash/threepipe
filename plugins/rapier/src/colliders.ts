@@ -168,18 +168,24 @@ export function objectColliderDesc(R: RapierModule, object: Object3D, shape: Col
 /**
  * A box around every mesh under `root` (its own geometry included), in `frame` (a body's pose), for an object with no
  * geometry of its own (a group). Null when there is no geometry.
+ * @param skip - leaves out an object below `root` and everything under it when it returns true (a child with a body of
+ * its own: its geometry is its body's)
  */
-export function boundsColliderDesc(R: RapierModule, root: Object3D, frame: Frame): RAPIER.ColliderDesc | null {
+export function boundsColliderDesc(R: RapierModule, root: Object3D, frame: Frame, skip?: (object: Object3D) => boolean): RAPIER.ColliderDesc | null {
     root.updateWorldMatrix(true, true)
     const inv = _m.compose(_v.set(frame.position.x, frame.position.y, frame.position.z), _q.set(frame.quaternion.x, frame.quaternion.y, frame.quaternion.z, frame.quaternion.w), _s.set(1, 1, 1)).invert()
     const total = new Box3()
     const local = new Matrix4()
-    root.traverse(o => {
+    const visit = (o: Object3D) => {
+        if (o !== root && skip?.(o)) return
         const g = (o as Object3D & {geometry?: BufferGeometry}).geometry
-        if (!g?.isBufferGeometry || !g.getAttribute('position')?.count) return
-        if (!g.boundingBox) g.computeBoundingBox()
-        total.union(_box.copy(g.boundingBox!).applyMatrix4(local.multiplyMatrices(inv, o.matrixWorld)))
-    })
+        if (g?.isBufferGeometry && g.getAttribute('position')?.count) {
+            if (!g.boundingBox) g.computeBoundingBox()
+            total.union(_box.copy(g.boundingBox!).applyMatrix4(local.multiplyMatrices(inv, o.matrixWorld)))
+        }
+        for (const c of o.children) visit(c)
+    }
+    visit(root)
     if (total.isEmpty()) return null
     const half = total.getSize(_v).multiplyScalar(0.5), c = total.getCenter(_v2)
     return R.ColliderDesc.cuboid(Math.max(half.x, 1e-4), Math.max(half.y, 1e-4), Math.max(half.z, 1e-4)).setTranslation(c.x, c.y, c.z)

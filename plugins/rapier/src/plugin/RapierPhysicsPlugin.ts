@@ -553,7 +553,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
             this._colliderObjects.set(c.collider.handle, c.object)
         }
         if (!r.colliders.length) {
-            const desc = objectColliderDesc(p.R, o, 'auto', frame, {dynamic}) ?? boundsColliderDesc(p.R, o, frame)
+            // the meshes this body owns: a child with a body of its own makes that body's collider
+            const nested = (x: Object3D) => !!EntityComponentPlugin.GetComponent(x as IObject3D, RapierBodyComponent)
+            const desc = objectColliderDesc(p.R, o, 'auto', frame, {dynamic}) ?? boundsColliderDesc(p.R, o, frame, nested)
             if (desc) {
                 const col = p.addCollider(desc, {}, r.body)
                 r.colliders.push(col)
