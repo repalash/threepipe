@@ -42,6 +42,9 @@ export const iCameraCommons = {
         else if (cameraLooksAtTargetOnDirty(this)) {
             this.lookAt(this.target)
         }
+        // set from outside (setView, fitObject, an animation, the app): the distance to the target that controls without a
+        // target keep is the one now, also when the target itself is the same
+        if (changeKey !== 'controls' && this.controls && !this.controls.target && targetAhead.has(this)) iCameraCommons.rememberTargetDistance.call(this)
         // todo refresh target on rotation change if autoLookAtTarget is false? (calculate distanceToTarget from the current/prev target and position
 
         this.dispatchEvent({...options, type: 'update', bubbleToParent: false, camera: this}) // does not bubble
@@ -116,12 +119,14 @@ export const iCameraCommons = {
 
     /**
      * Remembers how far the target is from the camera (4 if it is at the camera), the distance that
-     * {@link keepTargetAhead} keeps. The camera calls it when it makes controls without a target, before they move it.
+     * {@link keepTargetAhead} keeps. The camera calls it when it makes controls without a target, before they move it,
+     * and {@link setDirty} when the camera or its target is set from outside.
      */
     rememberTargetDistance: function(this: ICamera): TargetAhead {
-        const distance = this.target.distanceTo(this.getWorldPosition(cameraPosition)) || 4
-        const state = {distance, target: this.target.clone()}
-        targetAhead.set(this, state)
+        let state = targetAhead.get(this)
+        if (!state) targetAhead.set(this, state = {distance: 0, target: new Vector3()})
+        state.distance = this.target.distanceTo(this.getWorldPosition(cameraPosition)) || 4
+        state.target.copy(this.target)
         return state
     },
 

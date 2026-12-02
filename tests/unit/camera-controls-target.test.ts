@@ -306,4 +306,24 @@ describe('PointerLockControls2', () => {
         cam.setDirty()
         expect(cam.getWorldDirection(new Vector3()).angleTo(look)).toBeLessThan(1e-6)
     })
+    test('a view set from outside with the same target (setView, fitObject) gives the distance that walking keeps', () => {
+        const doc = {addEventListener() {}, removeEventListener() {}}
+        const cam = new PerspectiveCamera2('') as any
+        cam.setControlsCtor('lock', (object: any) => new PointerLockControls2(object, {ownerDocument: doc, addEventListener() {}, removeEventListener() {}} as any))
+        cam.userData.autoLookAtTarget = true
+        cam.userData.__isMainCamera = true
+        cam.position.set(0, 0, 5)
+        cam.target.set(0, 0, 0)
+        cam.lookAt(cam.target)
+        cam.controlsMode = 'lock'
+        const controls = cam.controls as PointerLockControls2
+        controls.moveForward(1) // 5 ahead
+        expect(cam.target.toArray().map((x: number) => +x.toFixed(6))).toEqual([0, 0, -1])
+        // framed again at 10 from the same center (the target does not change)
+        cam.setView(new CameraView('', new Vector3(0, 0, 9), new Vector3(0, 0, -1), new Quaternion()))
+        cam.updateMatrixWorld()
+        controls.moveForward(1)
+        expect(cam.position.toArray().map((x: number) => +x.toFixed(6))).toEqual([0, 0, 8])
+        expect(cam.target.toArray().map((x: number) => +x.toFixed(6))).toEqual([0, 0, -2]) // still 10 ahead
+    })
 })
