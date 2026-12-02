@@ -721,11 +721,19 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
         this.refresh(opened || leafChanged || this._selectionBehindMore())
     }
 
-    /** A selected object is inside an object of {@link leafTypes} whose children do not show ({@link showLeafChildren} off) */
+    /**
+     * A selected object is inside an object of {@link leafTypes} whose children do not show ({@link showLeafChildren}
+     * off), in the model root. Not outside it: a child of the default camera has no row (its pinned row does not open).
+     */
     private _selectionInLeaf() {
         if (this.showLeafChildren) return false
+        const root = this._viewer?.scene.modelRoot
         return this._selected().some(s => {
-            for (let p = s.parent as IObject3D | null; p; p = p.parent as IObject3D | null) if (this._isLeaf(p)) return true
+            let leaf = false
+            for (let p = s.parent as IObject3D | null; p; p = p.parent as IObject3D | null) {
+                if (p === root) return leaf
+                if (this._isLeaf(p)) leaf = true
+            }
             return false
         })
     }
