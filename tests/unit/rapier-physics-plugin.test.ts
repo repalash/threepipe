@@ -284,6 +284,39 @@ describe('RapierPhysicsPlugin with components', () => {
         }
     })
 
+    test('a collider component made from a group\'s bounds leaves out nested bodies, on a body and as a fixed collider', () => {
+        for (const withBody of [true, false]) {
+            const ctx = setup({running: true})
+            const {ecp, add, frame, plugin} = ctx
+            const group = add(new Group())
+            const child = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
+            child.position.set(0, 3, 0)
+            group.updateMatrixWorld(true)
+            // a collider component on the group (no geometry of its own): a box around its meshes, the child's
+            const cg = ecp.addComponent(group as any, rp.RapierColliderComponent).component
+            const fixed = withBody ? ecp.addComponent(group as any, rp.RapierBodyComponent).component : null
+            if (fixed) fixed.type = 'fixed'
+            expect(cg.collider).toBeTruthy()
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+            try {
+                const own = ecp.addComponent(child as any, rp.RapierBodyComponent).component
+                frame()
+                // the group's box no longer covers the child: no collider left from the group's meshes
+                expect(cg.collider).toBeNull()
+                expect(plugin.physics!.world.colliders.len()).toBe(1)
+                for (let i = 0; i < 30; i++) frame()
+                expect(child.position.y).toBeLessThan(2.5)
+                // the child's body removed: the group's box covers the child again
+                ecp.removeComponent(child as any, own.uuid)
+                frame()
+                expect(cg.collider).toBeTruthy()
+                expect(plugin.physics!.world.colliders.len()).toBe(1)
+            } finally {
+                warn.mockRestore()
+            }
+        }
+    })
+
     test('a kinematic body component follows its object', () => {
         const ctx = setup({running: true})
         const {ecp, add, frame} = ctx
