@@ -1,0 +1,306 @@
+import type {RAPIER} from '@threepipe/rapier'
+import {HINGE_TEAR, MOUNT_TEAR, PartSpec} from '../body'
+import {regionDisplacement} from '../contract'
+import {interactionGroups, qmul, rotate, V3} from './math'
+import type {DamageImpact, RapierDamageBody} from './RapierDamageBody'
+
+/** A contact slides (Coulomb friction counts in a part's joint load) above this slip speed (m/s). */
+const SLIDING = 0.05
+/** A hinged part is at its closed limit (resting on the body) within this angle (rad). */
+const CLOSED_ANGLE = 0.03
+/** A latch's or mount's crush is the mean displacement of the outer nodes within this distance of it (m, at rest). */
+const CRUSH_RADIUS = 0.3
+/** A part torn off by the crush starts colliding with its body after this long (s), once it is clear of the hull. */
+const CLEAR_DELAY = 0.25
+
+export type PartState = 'attached' | 'hinged' | 'hanging' | 'detached'
+
+export interface PartRuntime {
+    spec: PartSpec
+    state: PartState
+    body: RAPIER.RigidBody | null
+    joint: RAPIER.ImpulseJoint | null
+    /** Bumper mounts still holding. */
+    mounts: boolean[]
+    /** Steps until a detached part also collides with its body (once it is out of the hull). */
+    carContactIn: number
+    /** Joint load (see `_jointLoad`): the part's velocity after the previous step (none right after a change of
+     * state). */
+    vPrev: V3 | null
+    /** Hinged parts: the opening sense (+1 / -1 about the hinge axis) and the direction from the hinge line to the
+     * part's centre (part frame, perpendicular to the line). */
+    hingeFrame: {sign: number, edgeDir: V3} | null
+    /** Contact impulses on the part from the last step's force events, by the other collider (for pairs whose
+     * manifolds read no impulse: triangle meshes, see `RapierDamageBody.handleImpact`). */
+    events: Map<number, V3>
+    /** Hinged parts: how far open (rad, 0 = closed) after the last step. */
+    angle: number
+    /** The latest joint load and the largest (N), and the fatigue so far (N s above the yield load). */
+    load: number
+    peak: number
+    wear: number
+}
+
+/**
+ * Loose panels of a {@link RapierDamageBody}. Each fixed step, the crush of each part's latch (or mount) region is read
+ * from the lattice: past `unlatch`, a hinged part becomes its own rigid body on a revolute joint with limits and hinge
+ * friction (and a kick open, as a sprung latch), and a mounted part hangs from its other mount on a ball joint; past
+ * `detach`, it is free. A jointed part also tears off by load: its joint wears by (load - yield) dt past `tear.yield`
+ * and lets go past `tear.limit`.
+ *
+ * A part body starts at the body's pose, so its geometry stays in the body's frame (a view freezes the mesh in its
+ * dented shape and lets it follow the part's body). Part bodies don't collide with the hull while they may be inside it
+ * (`partGroups`), only once a detached part is clear of it (`partGroupsClear`).
+ */
+export class RapierDamageParts {
+    readonly parts: PartRuntime[]
+    /** Told when a part changes state (its body: null once it is back on). */
+    onChange: ((id: string, state: PartState, body: RAPIER.RigidBody | null) => void) | null = null
+    private readonly _groups: number
+    private readonly _groupsClear: number
+
+    constructor(readonly car: RapierDamageBody, specs: PartSpec[]) {
+        this.parts = specs.map(spec => ({spec, state: 'attached', body: null, joint: null, mounts: (spec.mounts ?? []).map(() => true), carContactIn: -1,
+            vPrev: null, hingeFrame: null, events: new Map(), angle: 0, load: 0, peak: 0, wear: 0}))
+        const o = car.options, hull = o.groups ?? DEFAULT_HULL_GROUPS
+        this._groups = o.partGroups ?? interactionGroups(0xffff, 0xffff & ~(hull >>> 16))
+        this._groupsClear = o.partGroupsClear ?? interactionGroups(0xffff)
+    }
+
+    private get _world() { return this.car.physics.world }
+
+    /**
+     * The force in a loose part's joint over the last step (N), from Newton's law on the part: its only other forces
+     * are gravity and its contacts (not the body's hull: they don't collide while jointed), so the joint impulse is
+     * m dv - m g dt - sum of contact impulses. rapier.js has no joint impulses; its contacts give normal impulses only
+     * (the default friction model solves friction per manifold and writes none back), so a sliding contact adds
+     * Coulomb friction mu N against the slip, and a sticking one none (a lower bound).
+     */
+    private _jointLoad(p: PartRuntime) {
+        const b = p.body!, v = b.linvel(), m = b.mass(), w = this._world, g = w.gravity, dt = this.car.physics.dt
+        const prev = p.vPrev
+        p.vPrev = {x: v.x, y: v.y, z: v.z}
+        let jx = m * (v.x - (prev?.x ?? 0) - g.x * dt), jy = m * (v.y - (prev?.y ?? 0) - g.y * dt), jz = m * (v.z - (prev?.z ?? 0) - g.z * dt)
+        if (!prev) { p.events.clear(); return 0 }
+        const c = b.collider(0)
+        w.contactPairsWith(c, o => {
+            // the impulse on the part (normal), and the slip for friction: the part's velocity relative to the other
+            // body's, in the contact plane (at the centres: a panel's slip is mostly its sliding, not its spin)
+            let nx = 0, ny = 0, nz = 0, jn = 0, mu = 0, count = 0
+            w.contactPair(c, o, (man, flipped) => {
+                const mn = man.normal(), s = flipped ? -1 : 1
+                mu = man.friction()
+                for (let i = 0; i < man.numContacts(); i++) {
+                    count++
+                    const j = man.contactImpulse(i)
+                    if (!(j > 0)) continue
+                    // the impulse on the part is along the normal into it: minus the outward normal
+                    nx -= mn.x * s * j; ny -= mn.y * s * j; nz -= mn.z * s * j; jn += j
+                }
+            })
+            // a clustered pair (triangle mesh): contacts without impulses; the force event has the clusters' sum
+            const ev = p.events.get(o.handle)
+            if (!(jn > 0) && count && ev) { nx = ev.x; ny = ev.y; nz = ev.z; jn = Math.hypot(nx, ny, nz) }
+            if (!(jn > 0)) return
+            jx -= nx; jy -= ny; jz -= nz
+            const ob = o.parent(), ov = ob ? ob.linvel() : {x: 0, y: 0, z: 0}
+            const ux = nx / jn, uy = ny / jn, uz = nz / jn
+            let sx = v.x - ov.x, sy = v.y - ov.y, sz = v.z - ov.z
+            const sn = sx * ux + sy * uy + sz * uz
+            sx -= sn * ux; sy -= sn * uy; sz -= sn * uz
+            const sl = Math.hypot(sx, sy, sz)
+            // sliding: Coulomb friction against the slip
+            if (sl > SLIDING) { const jt = mu * jn / sl; jx += sx * jt; jy += sy * jt; jz += sz * jt }
+        })
+        p.events.clear()
+        // a hinged part at its closed limit rests on the body (a hood on the fenders, a door in its frame), which the
+        // limit stands in for: of the joint's impulse, the body takes the push along the panel's normal (the opening
+        // direction at its centre), the hinge only the in-plane load (a crash's fore-aft jerk on a loose hood, a door
+        // dragged along)
+        const hf = p.hingeFrame, h = p.spec.hinge
+        if (hf && h) {
+            const qc = this.car.body.rotation(), qp = b.rotation()
+            const rel = qmul({x: -qc.x, y: -qc.y, z: -qc.z, w: qc.w}, qp)
+            p.angle = 2 * Math.atan2(rel.x * h.axis.x + rel.y * h.axis.y + rel.z * h.axis.z, rel.w) * hf.sign
+            if (p.angle < CLOSED_ANGLE) {
+                const ax = rotate(qc, h.axis), e = rotate(qp, hf.edgeDir)
+                const nx = hf.sign * (ax.y * e.z - ax.z * e.y), ny = hf.sign * (ax.z * e.x - ax.x * e.z), nz = hf.sign * (ax.x * e.y - ax.y * e.x)
+                const push = jx * nx + jy * ny + jz * nz
+                if (push > 0) { jx -= push * nx; jy -= push * ny; jz -= push * nz }
+            }
+        }
+        return Math.hypot(jx, jy, jz) / dt
+    }
+
+    /** Every step: joint loads of loose parts; detached parts start colliding with the body once they had time to
+     * leave its hull. */
+    tick() {
+        const dt = this.car.physics.dt
+        for (const p of this.parts) {
+            if (!p.joint || !p.body) continue
+            // asleep, nothing moves: the load is what it was when it fell asleep (a sleeping pair sends no force events,
+            // so it couldn't be recomputed for a mesh contact anyway), and no wear
+            if (p.body.isSleeping()) { p.vPrev = {x: 0, y: 0, z: 0}; p.events.clear(); continue }
+            p.load = this._jointLoad(p)
+            p.peak = Math.max(p.peak, p.load)
+            const tear = p.spec.tear ?? (p.state === 'hinged' ? HINGE_TEAR : MOUNT_TEAR)
+            p.wear += Math.max(0, p.load - tear.yield) * dt
+            if (p.wear > tear.limit) this._free(p, false)
+        }
+        for (const p of this.parts) {
+            if (p.carContactIn < 0 || !p.body) continue
+            if (p.carContactIn > 1) { p.carContactIn--; continue }
+            // and only once it is clear of the body: re-enabled while overlapping, the solver pushes the two apart, and
+            // a panel lying on the ground under the crushed front lifted the car off its front wheels. One that never
+            // clears stays out of the body's way, as debris under it
+            const c = p.body.collider(0), at = c.translation(), rot = c.rotation()
+            if (this.car.colliders.some(cc => cc.intersectsShape(c.shape, at, rot))) continue
+            c.setCollisionGroups(this._groupsClear)
+            p.carContactIn = -1
+        }
+    }
+
+    /** After a lattice step that moved it: unlatch, hang or free the parts whose regions are crushed past their limits. */
+    update() {
+        const crush = (p: V3) => regionDisplacement(this.car.damage, p, CRUSH_RADIUS)
+        for (const p of this.parts) {
+            if (p.state === 'detached') continue
+            const s = p.spec
+            if (s.hinge && s.latch) {
+                const c = crush(s.latch)
+                if (p.state === 'attached' && c > s.unlatch) this._hinge(p)
+                if (p.state === 'hinged' && c > s.detach) this._free(p)
+            } else if (s.mounts) {
+                let changed = false
+                s.mounts.forEach((m, i) => { if (p.mounts[i] && crush(m) > s.unlatch) { p.mounts[i] = false; changed = true } })
+                if (!changed) continue
+                const left = p.mounts.filter(Boolean).length
+                if (left === 0) this._free(p)
+                else if (p.state === 'attached') this._hang(p)
+            }
+        }
+    }
+
+    private _body(p: PartRuntime) {
+        const R = this.car.physics.R, car = this.car.body, t = car.translation(), q = car.rotation(), v = car.linvel(), w = car.angvel()
+        const b = this._world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
+            .setLinvel(v.x, v.y, v.z).setAngvel(w).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true))
+        const h = p.spec.box.half, c = p.spec.box.center
+        // force events at any force: the joint load estimate needs the contact impulses of pairs whose manifolds don't
+        // carry them (see _jointLoad)
+        this._world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z).setMass(p.spec.mass)
+            .setFriction(0.5).setRestitution(0.1).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0)
+            .setCollisionGroups(this._groups), b)
+        return b
+    }
+
+    private _hinge(p: PartRuntime) {
+        const R = this.car.physics.R, h = p.spec.hinge!
+        p.body = this._body(p)
+        const joint = this._world.createImpulseJoint(R.JointData.revolute(h.point, h.point, h.axis), this.car.body, p.body, true) as RAPIER.RevoluteImpulseJoint
+        joint.setContactsEnabled(false)
+        // the opening sense: the part's centre must move along `open` for a positive angle about the axis
+        const c = p.spec.box.center, r = {x: c.x - h.point.x, y: c.y - h.point.y, z: c.z - h.point.z}
+        const t = {x: h.axis.y * r.z - h.axis.z * r.y, y: h.axis.z * r.x - h.axis.x * r.z, z: h.axis.x * r.y - h.axis.y * r.x}
+        const sign = t.x * h.open.x + t.y * h.open.y + t.z * h.open.z >= 0 ? 1 : -1
+        joint.setLimits(sign > 0 ? 0 : -h.maxAngle, sign > 0 ? h.maxAngle : 0)
+        p.hingeFrame = hingeFrame(p.spec, sign)
+        // hinge friction: a velocity motor towards 0 (the flapping settles)
+        joint.configureMotorVelocity(0, 2)
+        // the latch springs it open a little: a spin about the hinge line (the centre of mass moves on its circle, else
+        // the joint would have to correct the linear velocity, a load that isn't there)
+        const q = this.car.body.rotation(), kick = 1.5 * sign, t0 = this.car.body.translation()
+        const ax = rotate(q, h.axis), w = p.body.angvel(), v = p.body.linvel(), com = p.body.worldCom(), hp = rotate(q, h.point)
+        const r0 = {x: com.x - t0.x - hp.x, y: com.y - t0.y - hp.y, z: com.z - t0.z - hp.z}
+        p.body.setAngvel({x: w.x + ax.x * kick, y: w.y + ax.y * kick, z: w.z + ax.z * kick}, true)
+        p.body.setLinvel({x: v.x + kick * (ax.y * r0.z - ax.z * r0.y), y: v.y + kick * (ax.z * r0.x - ax.x * r0.z), z: v.z + kick * (ax.x * r0.y - ax.y * r0.x)}, true)
+        p.joint = joint
+        p.vPrev = null
+        p.state = 'hinged'
+        this.onChange?.(p.spec.id, p.state, p.body)
+    }
+
+    private _hang(p: PartRuntime) {
+        const R = this.car.physics.R
+        const i = p.mounts.findIndex(Boolean), m = p.spec.mounts![i]
+        p.body = this._body(p)
+        p.joint = this._world.createImpulseJoint(R.JointData.spherical(m, m), this.car.body, p.body, true)
+        p.joint.setContactsEnabled(false)
+        p.vPrev = null
+        p.state = 'hanging'
+        this.onChange?.(p.spec.id, p.state, p.body)
+    }
+
+    /** Frees a part: `pop` for one torn off by the crush (see below), none for one torn off its joint by load (it is
+     * already moving with what tore it). */
+    private _free(p: PartRuntime, pop = true) {
+        const wasLoose = !!p.body
+        if (!p.body) p.body = this._body(p)
+        if (p.joint) { if (p.joint.isValid()) this._world.removeImpulseJoint(p.joint, true); p.joint = null }
+        // torn off in a hit, the panel keeps part of the body's speed from before the impact (the body has already
+        // stopped against the obstacle) and pops up as it lets go; it collides with the body once out of the hull
+        if (pop || !wasLoose) {
+            const v0 = this.car.preImpactVelocity, v = p.body.linvel()
+            p.body.setLinvel({x: v.x + v0.x * 0.4, y: v.y + 2.5 + Math.max(0, v0.y) * 0.4, z: v.z + v0.z * 0.4}, true)
+        }
+        p.carContactIn = Math.round(CLEAR_DELAY / this.car.physics.dt)
+        p.state = 'detached'
+        this.onChange?.(p.spec.id, p.state, p.body)
+    }
+
+    /** Keeps a force event's impulse on a loose part (for its joint load); true if it involved one. */
+    recordImpact(e: DamageImpact) {
+        for (const p of this.parts) {
+            if (!p.joint || !p.body) continue
+            const h = p.body.collider(0).handle, f = e.totalForceVector, dt = this.car.physics.dt
+            if (e.collider2.handle === h) p.events.set(e.collider1.handle, {x: f.x * dt, y: f.y * dt, z: f.z * dt})
+            else if (e.collider1.handle === h) p.events.set(e.collider2.handle, {x: -f.x * dt, y: -f.y * dt, z: -f.z * dt})
+            else continue
+            return true
+        }
+        return false
+    }
+
+    /** The body was moved (a respawn): jointed parts keep their place on it, at rest like the body. */
+    followCar(from: {position: V3, rotation: {x: number, y: number, z: number, w: number}}) {
+        const t1 = this.car.body.translation(), q1 = this.car.body.rotation()
+        const qi = {x: -from.rotation.x, y: -from.rotation.y, z: -from.rotation.z, w: from.rotation.w}
+        for (const p of this.parts) {
+            if (!p.joint || !p.body) continue
+            const t = p.body.translation(), q = p.body.rotation()
+            const rel = rotate(qi, {x: t.x - from.position.x, y: t.y - from.position.y, z: t.z - from.position.z}), r = rotate(q1, rel)
+            p.body.setTranslation({x: t1.x + r.x, y: t1.y + r.y, z: t1.z + r.z}, true)
+            p.body.setRotation(qmul(q1, qmul(qi, q)), true)
+            p.body.setLinvel({x: 0, y: 0, z: 0}, true)
+            p.body.setAngvel({x: 0, y: 0, z: 0}, true)
+            p.vPrev = null
+        }
+    }
+
+    /** Back to attached: part bodies removed (a fresh body). */
+    reset() {
+        for (const p of this.parts) {
+            if (p.body) this.car.physics.removeBody(p.body)
+            p.body = null; p.joint = null; p.state = 'attached'; p.mounts = p.mounts.map(() => true); p.carContactIn = -1
+            p.vPrev = null; p.hingeFrame = null; p.angle = 0; p.load = p.peak = p.wear = 0
+            this.onChange?.(p.spec.id, 'attached', null)
+        }
+    }
+
+    states() { return Object.fromEntries(this.parts.map(p => [p.spec.id, p.state])) as Record<string, PartState> }
+}
+
+/**
+ * Default interaction groups of a damage body's hull: member of group 16 only (bit 15), colliding with all. Loose
+ * parts filter that group out while they may be inside the hull. Everything with the default groups (all) still hits
+ * the hull.
+ */
+export const DEFAULT_HULL_GROUPS = interactionGroups(0x8000, 0xffff)
+
+/** A hinged part's frame about its hinge line: the direction from the line to the box centre (body frame at rest). */
+function hingeFrame(spec: PartSpec, sign: number) {
+    const h = spec.hinge!, a = h.axis, c = spec.box.center
+    const r = {x: c.x - h.point.x, y: c.y - h.point.y, z: c.z - h.point.z}, ra = r.x * a.x + r.y * a.y + r.z * a.z
+    const rp = {x: r.x - ra * a.x, y: r.y - ra * a.y, z: r.z - ra * a.z}, rl = Math.hypot(rp.x, rp.y, rp.z) || 1e-6
+    return {sign, edgeDir: {x: rp.x / rl, y: rp.y / rl, z: rp.z / rl}}
+}
