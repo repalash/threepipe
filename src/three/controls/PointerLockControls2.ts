@@ -178,6 +178,12 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
 
     update() {
 
+        // disabled controls do not turn the camera: the mouse moves made meanwhile are dropped, not applied later at once
+        if (!this.enabled) {
+            this._movementX = 0
+            this._movementY = 0
+            return
+        }
         if (Math.abs(this._movementX) < 0.0001 && Math.abs(this._movementY) < 0.0001) return
 
         _euler.setFromQuaternion(this.object.quaternion)

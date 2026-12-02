@@ -64,6 +64,17 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         expect(cam.getWorldDirection(new Vector3()).angleTo(target.clone().sub(cam.position).normalize())).toBeLessThan(1e-6)
     })
 
+    test('with the controls disabled, a change of them does not move the target', () => {
+        const cam = camera()
+        const controls = cam.controls as TurnControls
+        controls.enabled = false
+        const target = cam.target.clone()
+        controls.turn(new Vector3(5, 0, 5))
+        expect(cam.target.distanceTo(target)).toBeLessThan(1e-9)
+        cam.setDirty()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(target.clone().sub(cam.position).normalize())).toBeLessThan(1e-6)
+    })
+
     test('while the user cannot use the controls (an animation), setDirty looks at a target set from outside', () => {
         const cam = camera()
         ;(cam.controls as TurnControls).turn(new Vector3(5, 0, 5))
@@ -167,6 +178,20 @@ describe('FirstPersonControls2', () => {
 })
 
 describe('PointerLockControls2', () => {
+    test('disabled controls do not apply mouse moves, also not later when enabled again', () => {
+        const doc = {addEventListener() {}, removeEventListener() {}}
+        const cam = new PerspectiveCamera2('') as any
+        const controls = new PointerLockControls2(cam, {ownerDocument: doc, addEventListener() {}, removeEventListener() {}} as any)
+        controls.isLocked = true
+        controls.enabled = false
+        controls.onMouseMove({movementX: 100, movementY: 0} as any)
+        controls.update()
+        expect(cam.quaternion.angleTo(new Quaternion())).toBe(0)
+        controls.enabled = true
+        controls.update()
+        expect(cam.quaternion.angleTo(new Quaternion())).toBe(0)
+    })
+
     test('walking (moveForward, moveRight) keeps the target straight ahead: turning interactions off keeps the view', () => {
         const doc = {addEventListener() {}, removeEventListener() {}}
         const cam = new PerspectiveCamera2('') as any
