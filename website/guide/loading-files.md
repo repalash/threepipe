@@ -24,7 +24,7 @@ const object = await viewer.load<IObject3D>('https://example.com/file.glb')
 ::: details AssetManager
 AssetManager internally uses [AssetImporter](https://threepipe.org/docs/classes/AssetImporter.html), which provides an API for managing three.js [LoadingManager](https://threejs.org/docs/#api/en/loaders/LoadingManager) and adding and registering loaders for different file types.
 
-If the purpose is not to add files to the scene then [`viewer.assetManager.importer.import()`](https://threepipe.org/docs/classes/AssetImporter.html#import) method can be used to import files from the `AssetImporter`. [`viewer.assetManager.loadImported()`](https://threepipe.org/docs/classes/AssetManager.html#loadImported)
+If the purpose is not to add files to the scene then [`viewer.assetManager.importer.import()`](https://threepipe.org/docs/classes/AssetImporter.html#import) method can be used to import files from the `AssetImporter`. [`viewer.assetManager.loadImported()`](https://threepipe.org/docs/classes/AssetManager.html#loadimported)
 can then be called to load the imported files after any processing.
 The `viewer.load()`, `viewer.assetManager.addAsset()`
 and `viewer.assetManager.addAssetSingle()` methods perform combination of `import` and `loadImported`.
