@@ -73,7 +73,7 @@ By default, the render pipeline([`ViewerRenderManager`](https://threepipe.org/do
 [RenderPass](https://threepipe.org/docs/classes/ExtendedRenderPass.html) for rendering the scene hierarchy and [ScreenPass](https://threepipe.org/docs/classes/ScreenPass.html) for rendering the final output on the canvas.
 
 More passes can be added and removed from the pipeline
-using the [registerPass](https://threepipe.org/docs/classes/RenderManager.html#registerPass) and [unregisterPass](https://threepipe.org/docs/classes/RenderManager.html#unregisterPass) methods.
+using the [registerPass](https://threepipe.org/docs/classes/RenderManager.html#registerpass) and [unregisterPass](https://threepipe.org/docs/classes/RenderManager.html#unregisterpass) methods.
 
 The pipeline passes need to follow the interface of [IPipelinePass](https://threepipe.org/docs/interfaces/IPipelinePass.html) and [PipelinePassPlugin](../plugin/PipelinePassPlugin).
 Which adds some important parameters over the three.js Pass,
