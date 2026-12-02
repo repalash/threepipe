@@ -59,6 +59,8 @@ export interface RapierPhysicsOptions {
     maxCcdSubsteps?: number
     /** Store the bound bodies' poses before every step (default false), see {@link RapierPhysics.storePosesEveryStep}. */
     storePosesEveryStep?: boolean
+    /** Compute each impact's contact point and normal (default true), see {@link RapierPhysics.impactContacts}. */
+    impactContacts?: boolean
 }
 
 /** The result of {@link RapierPhysics.advance}: the same object every call (no allocation per frame). */
@@ -175,6 +177,12 @@ export class RapierPhysics {
      * few steps. It costs a pose read per awake bound body per step instead of per frame.
      */
     storePosesEveryStep: boolean
+    /**
+     * Compute each impact's {@link Impact.point} and {@link Impact.normal} (default true): one `world.contactPair` query
+     * per event, a wasm-to-JS callback per contact manifold of the pair (a triangle mesh pair has one per triangle). Off,
+     * both are left at zero: for listeners that read only the forces and colliders, or query the pair themselves.
+     */
+    impactContacts: boolean
 
     /** Wall time of the last fixed step (ms). */
     lastStepMs = 0
@@ -226,6 +234,7 @@ export class RapierPhysics {
         this.maxStepsPerFrame = options.maxStepsPerFrame ?? RapierPhysics.MAX_STEPS_PER_FRAME
         this.budget = options.budget ?? false
         this.storePosesEveryStep = options.storePosesEveryStep ?? false
+        this.impactContacts = options.impactContacts ?? true
         // autoDrain: the queue is cleared at the start of each step, so events nobody reads don't pile up
         this._events = new R.EventQueue(true)
         const w = this.world as any
@@ -659,7 +668,7 @@ export class RapierPhysics {
         mp.x = mp.y = mp.z = mp.n = 0
         this._mNormal.set(0, 0, 0)
         this._mNormalSet = false
-        w.contactPair(c1, c2, this._onManifold)
+        if (this.impactContacts) w.contactPair(c1, c2, this._onManifold)
         const d = e.maxForceDirection(), f = e.totalForce()
         const total = e.totalForceMagnitude()
         const k = mp.n > 0 ? 1 / mp.n : 0

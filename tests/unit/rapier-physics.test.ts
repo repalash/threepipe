@@ -159,6 +159,31 @@ describe('RapierPhysics world', () => {
         physics.free()
     })
 
+    test('impactContacts off: the same impacts with their forces, no point or normal', () => {
+        const drop = (impactContacts: boolean) => {
+            const physics = new RapierPhysics(RAPIER, {impactContacts})
+            addGroundAndRamp(physics)
+            const impacts: Impact[] = []
+            physics.onImpact(e => impacts.push(e))
+            physics.addBox({x: 1, y: 0.5, z: 2}, {position: {x: 0, y: 5.5, z: 0}}, {mass: 1000, impactThreshold: 20000})
+            for (let i = 0; i < 300; i++) physics.step()
+            const hash = physics.stateHash()
+            physics.free()
+            return {impacts, hash}
+        }
+        const on = drop(true), off = drop(false)
+        expect(off.impacts.length).toBe(on.impacts.length)
+        expect(off.impacts.length).toBeGreaterThan(0)
+        expect(off.impacts.map(e => e.totalForce)).toEqual(on.impacts.map(e => e.totalForce))
+        expect(off.impacts.map(e => e.impulse)).toEqual(on.impacts.map(e => e.impulse))
+        expect(off.hash).toBe(on.hash) // the query changes nothing in the world
+        for (const e of off.impacts) {
+            expect(e.point).toEqual({x: 0, y: 0, z: 0})
+            expect(e.normal).toEqual({x: 0, y: 0, z: 0})
+        }
+        expect(on.impacts.some(e => e.normal.y !== 0)).toBe(true)
+    })
+
     test('drawn time advances by the frame time at 30 fps (no step dropped or doubled)', () => {
         const physics = new RapierPhysics(RAPIER)
         let prev = -1, worst = 0, seed = 7

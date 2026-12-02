@@ -95,6 +95,8 @@ physics.onImpact(e => console.log(e.point, e.normal, e.impulse, e.body1 === body
 
 Thresholds are forces (N, impulse / dt): at 120 Hz a light tap is ~2 kN. A resting body pushes on its support every step, so a threshold of 0 reports every resting contact.
 
+The point and normal cost a `world.contactPair` query per event. Listeners that read only the forces and colliders can turn them off: `new RapierPhysics(RAPIER, {impactContacts: false})` (or `physics.impactContacts = false`); they are zero then.
+
 ## threepipe
 
 ```ts

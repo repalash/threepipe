@@ -29,9 +29,9 @@ export interface Impact {
     /** The colliders' bodies (null for a collider attached to no body). */
     body1: RAPIER.RigidBody | null
     body2: RAPIER.RigidBody | null
-    /** The mean of the pair's solver contact points (world space). */
+    /** The mean of the pair's solver contact points (world space); zero with `impactContacts` off. */
     point: V3
-    /** The contact normal (world, unit), from collider1 towards collider2. */
+    /** The contact normal (world, unit), from collider1 towards collider2; zero with `impactContacts` off. */
     normal: V3
     /** The impulse of the pair in this step (N s): totalForce * the step's dt. */
     impulse: number
