@@ -232,6 +232,27 @@ describe('FirstPersonControls2', () => {
         expect(cam.quaternion.angleTo(turned)).toBeLessThan(1e-3)
     })
 
+    test('sends change only when the camera moved or turned, so the viewer can settle', () => {
+        const cam = new PerspectiveCamera2('') as any
+        cam.position.set(0, 0, 5)
+        cam.lookAt(0, 0, 0)
+        const controls = new FirstPersonControls2(cam, element())
+        let changes = 0
+        controls.addEventListener('change', () => changes++)
+        controls.update() // can settle the rotation once (from the camera's to the controls' angles)
+        changes = 0
+        for (let i = 0; i < 5; i++) controls.update() // the pointer is in the middle, no keys
+        expect(changes).toBe(0)
+        controls.moveForward = true
+        controls.update()
+        expect(changes).toBe(1)
+        controls.moveForward = false
+        changes = 0
+        controls.pointerX = 200 // the pointer right of the middle: the camera turns
+        controls.update()
+        expect(changes).toBe(1)
+    })
+
     test('the default look speed is 0.2 (three.js has 0.005, its examples set 0.2)', () => {
         expect(new FirstPersonControls2(new PerspectiveCamera2('') as any, element()).lookSpeed).toBe(0.2)
     })

@@ -260,6 +260,7 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
     private _lastTime = -1 // in ms
     /** The rotation that the controls last gave the object (or found on it): a different one was set from outside (setView, fitObject) */
     private _lastQuaternion = new Quaternion()
+    private _lastPosition = new Vector3()
 
     update() {
         // the camera was turned from outside since the last update: look from there, not from the angles kept here
@@ -270,6 +271,7 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
         // console.log(delta)
 
         if (!this.enabled) return
+        this._lastPosition.copy(this.object.position)
 
         if (this.heightSpeed) {
 
@@ -330,8 +332,10 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
         this.targetPosition.setFromSphericalCoords(1, phi, theta).add(position)
 
         this.object.lookAt(this.targetPosition)
+        // only when the camera moved or turned: a change every frame keeps the viewer from settling (progressive rendering)
+        const changed = !this._lastQuaternion.equals(this.object.quaternion) || !this._lastPosition.equals(this.object.position)
         this._lastQuaternion.copy(this.object.quaternion)
-        this.dispatchEvent(_changeEvent)
+        if (changed) this.dispatchEvent(_changeEvent)
 
     }
 
