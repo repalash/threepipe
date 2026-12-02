@@ -207,6 +207,8 @@ function addStyles() {
 .example-card-collapsed .example-card-toggle svg { transform: none; }
 .example-card-body { overflow-y: auto; padding: 0 6px 6px; }
 .example-card-collapsed .example-card-body { display: none; }
+/* collapsed, the head is all of the card: as much space under the title and icons as above them */
+.example-card-collapsed .example-card-head { padding-bottom: 8px; }
 .example-card p { margin: 0 6px 6px; color: var(--ec-dim); }
 .example-card-content { margin: 6px 6px 0; padding-top: 6px; border-top: 1px solid var(--ec-line); }
 .example-card-content:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
