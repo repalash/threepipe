@@ -146,7 +146,7 @@ car.damage.positions // the deformed nodes, in the body's frame
 - **The body**: a dynamic body with the lattice in its frame. Its collider is a compound of convex hulls of the
   lattice's outer nodes (5 slices along, 3 across), rebuilt from the dented nodes once a crush settles. Pass `body` to
   use your own (a vehicle's chassis): the hull's colliders go on it, and it stays yours.
-- **Options from the game**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
+- **Options**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
   `friction`, `restitution`, `impactThreshold` (N s per step), `solver` (the lattice's options), `parts` (loose
   panels), `onHull` (called after each hull build: set extra mass properties there, such as a ballast for a lower
@@ -225,6 +225,9 @@ damage.xray = 'over'
   damaged cars dent each other.
 - **Another body shape**: `damage.bodyFor = component => bodyLattice(...)`. The default is the stand-in body, fitted to
   the object's bounds.
+- **Units**: the physics is in metres (the lattice's 0.25 m spacing, the masses, the dents). A model up to twice the
+  stand-in's size keeps that spacing; a larger one gets a coarser lattice, so a car modelled in centimetres still
+  builds quickly, and a warning says to scale it to metres.
 - **The paint**: `softDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and
   chips the paint where the metal bent, from the damage attributes. Optional chip and steel textures:
   `loadSoftDamageTextures(viewer, chipsUrl, steelUrl)` (none ship with the package).
@@ -252,4 +255,4 @@ damage.xray = 'over'
   into Tetrahedra".
 - `computeVertexNormalsFast`: three.js r168's `BufferGeometry.computeVertexNormals` (MIT).
 - The plastic parameters follow BeamNG's beam semantics (`beamDeform`, `deformLimit`, `beamStrength`).
-- Ported from the wreck-arena game's damage (threepipe-webgi).
+- Ported from the car damage of wreck-arena, a destruction driving demo built on threepipe.

@@ -80,6 +80,13 @@ interface DamageRecord {
 @uiFolderContainer('Soft Damage')
 export class SoftDamagePlugin extends AViewerPluginSync {
     public static readonly PluginType = 'SoftDamagePlugin'
+    /** The stand-in body's height (m, its roof), for fitting it to an object's bounds. */
+    static readonly STAND_IN_HEIGHT = Math.max(...STAND_IN_BODY.sections.map(s => s.top))
+    /** A fitted object up to this many times the stand-in keeps the lattice's spacing in metres; a larger one gets a
+     * coarser lattice (the node count of one this many times the stand-in). */
+    static MAX_UNSCALED = 2
+    /** A fitted object larger than the stand-in by more than this factor is reported (a model in centimetres). */
+    static LARGE_SCALE = 4
     dependencies = [EntityComponentPlugin]
 
     // before the settings: @onChange calls _applyXray as the fields initialise, which reads _records
@@ -263,9 +270,16 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         if (!lattice) {
             let b: BodyLattice
             if (fitted) {
+                // the lattice's spacing and shell thickness are in metres (0.25 and 0.08 m): a model up to MAX_UNSCALED
+                // times the stand-in (a van, a truck) keeps them; a larger one gets them scaled up with it, so its node
+                // count stays that of a model MAX_UNSCALED times the stand-in (a car modelled in centimetres is 100
+                // times larger: at 0.25 m it would have millions of nodes, and the page would hang)
+                const ratio = Math.max(size.length / STAND_IN_BODY.length, size.width / STAND_IN_BODY.width, size.height / SoftDamagePlugin.STAND_IN_HEIGHT)
+                const k = Math.max(1, ratio / SoftDamagePlugin.MAX_UNSCALED)
+                if (ratio > SoftDamagePlugin.LARGE_SCALE) console.warn(`SoftDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} units, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (scale the model to metres for real masses and dents)`, c.object)
                 const d = fitBody(STAND_IN_BODY, size)
                 const cage = bodyCage(d)
-                b = bodyLattice(d, cage.beams, cage.keyPoints)
+                b = bodyLattice(d, cage.beams, cage.keyPoints, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {})
             } else b = standInBody()
             lattice = buildShellLattice(b.lattice)
             this._lattices.set(key, lattice)

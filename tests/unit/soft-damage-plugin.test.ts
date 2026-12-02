@@ -126,6 +126,32 @@ describe('SoftDamagePlugin with components', () => {
         expect(car.position.z + 2.1 - nose).toBeLessThan(6.05)
     })
 
+    test('a model in centimetres: the lattice is scaled with it (the node count of a model twice the stand-in), with a warning', () => {
+        const nodes = (scale: number) => {
+            const ctx = setup()
+            const car = ctx.add(new Mesh(new BoxGeometry(1.7 * scale, 1.3 * scale, 4.2 * scale, 4, 4, 8).translate(0, 0.65 * scale, 0), new tp.PhysicalMaterial()))
+            const comp = ctx.ecp.addComponent(car as any, sd.SoftDamageComponent).component
+            ctx.ecp.start()
+            const n = comp.damage!.lattice.numNodes
+            ctx.ecp.stop()
+            return n
+        }
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            const metres = nodes(1), twice = nodes(2)
+            expect(twice).toBeGreaterThan(metres)
+            expect(warn).not.toHaveBeenCalled()
+            const t0 = performance.now()
+            const cm = nodes(100)
+            expect(performance.now() - t0).toBeLessThan(5000)
+            expect(cm).toBe(twice)
+            expect(warn).toHaveBeenCalledTimes(1)
+            expect(String(warn.mock.calls[0][0])).toContain('metres')
+        } finally {
+            warn.mockRestore()
+        }
+    })
+
     test('determinism: the same play in a fresh viewer gives the same dent and pose, bit for bit', () => {
         const run = () => {
             const ctx = setup()

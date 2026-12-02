@@ -64,7 +64,8 @@ export interface RapierDamageBodyOptions {
      * and once it is clear of it (default all). */
     partGroups?: number
     partGroupsClear?: number
-    /** Called after each hull (re)build, before the next step: set extra mass properties here (a ballast). */
+    /** Called after each hull (re)build, before the next step: set extra mass properties here (a ballast). The first call
+     * is from the constructor, before `parts` and the other fields are set: read only `body` and `colliders` there. */
     onHull?: (body: RapierDamageBody) => void
     /** Contact parameters, see `CONTACT` of the core. */
     contact?: Partial<typeof CONTACT>
