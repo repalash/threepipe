@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, describe, expect, test} from 'vitest'
+import {afterAll, beforeAll, describe, expect, onTestFinished, test, vi} from 'vitest'
 import {BoxGeometry, EventDispatcher, Group, Mesh, Quaternion, Vector3} from 'three'
 import {animateCameraToViewSpherical, CameraView, CameraViewPlugin, FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
 
@@ -236,6 +236,10 @@ describe('FirstPersonControls2', () => {
         const cam = new PerspectiveCamera2('') as any
         cam.position.set(0, 0, 5)
         cam.lookAt(0, 0, 0)
+        // a clock that moves 16 ms each time it is read: each update moves by the same time, also within one millisecond
+        let time = 0
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => time += 16)
+        onTestFinished(() => clock.mockRestore())
         const controls = new FirstPersonControls2(cam, element())
         let changes = 0
         controls.addEventListener('change', () => changes++)
@@ -251,10 +255,6 @@ describe('FirstPersonControls2', () => {
         controls.pointerX = 200 // the pointer right of the middle: the camera turns
         controls.update()
         expect(changes).toBe(1)
-    })
-
-    test('the default look speed is 0.2 (three.js has 0.005, its examples set 0.2)', () => {
-        expect(new FirstPersonControls2(new PerspectiveCamera2('') as any, element()).lookSpeed).toBe(0.2)
     })
 })
 

@@ -24,8 +24,8 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
     @serialize() @uiToggle() enableKeys = true
 
     @serialize() @uiInput() movementSpeed = 1.0
-    /** Degrees per second per pixel of the pointer from the centre. three.js has 0.005, which every three.js example sets to 0.2 */
-    @serialize() @uiInput() lookSpeed = 0.2
+    /** Degrees per second per pixel of the pointer from the centre. The default of three.js; its examples set 0.2 */
+    @serialize() @uiInput() lookSpeed = 0.005
 
     @serialize() @uiToggle() lookVertical = true
     @serialize() @uiToggle() autoForward = false
