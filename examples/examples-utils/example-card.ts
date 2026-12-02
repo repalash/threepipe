@@ -3,8 +3,8 @@ import {formatShortcut, lucideIcon, shortcutsOf, ThreeViewer, UiConfigForm, UiOb
 export interface ExampleCardOptions {
     /** The name of the example. Default: the title of the page */
     title?: string
-    /** One or two sentences: what the example shows and what to try */
-    description?: string
+    /** What the example shows and what to try: one or two sentences, or a list of short paragraphs (a phone shows the first) */
+    description?: string | string[]
     /** The controls, as uiconfig configs (as in the Tweakpane panel). A folder is a group. */
     actions?: UiObjectConfig[]
     /** The example's own elements (a list of results, a legend), shown under the controls as they are */
@@ -83,9 +83,10 @@ export function createExampleCard(viewer: ThreeViewer, options: ExampleCardOptio
     body.className = 'example-card-body'
     body.id = 'example-card-body'
     toggle.setAttribute('aria-controls', body.id)
-    if (options.description) {
+    for (const text of ([] as string[]).concat(options.description ?? [])) {
         const p = document.createElement('p')
-        p.textContent = options.description
+        p.className = 'example-card-text'
+        p.textContent = text
         body.appendChild(p)
     }
     let form: UiConfigForm | undefined
@@ -213,6 +214,7 @@ function addStyles() {
 @media (max-width: 640px) {
     .example-card { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 40%; }
     .example-card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+    .example-card-text + .example-card-text { display: none; }
 }
 `
     document.head.appendChild(style)
