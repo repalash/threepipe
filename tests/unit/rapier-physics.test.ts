@@ -311,6 +311,19 @@ describe('RapierPhysics bindings', () => {
         physics.free()
     })
 
+    test('the last frame\'s step cap and budget', () => {
+        const physics = new RapierPhysics(RAPIER)
+        physics.update(1 / 60)
+        expect(physics.lastCap).toBe(RapierPhysics.MAX_STEPS_PER_FRAME)
+        expect(physics.lastBudgetMs).toBe(Infinity)
+        physics.budget = true
+        physics.stepCost = 4 // ms a step: a 60 fps frame's budget (8.33 ms) fits 2
+        physics.update(1 / 60)
+        expect(physics.lastBudgetMs).toBeCloseTo(1000 / 120, 6)
+        expect(physics.lastCap).toBe(2)
+        physics.free()
+    })
+
     test('a frame with no time in it changes nothing (the clock hook)', () => {
         const physics = new RapierPhysics(RAPIER)
         const {body} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 10, z: 0}})

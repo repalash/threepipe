@@ -191,6 +191,12 @@ export class RapierPhysics {
     /** Steps the last {@link update} did, and their wall time with the hooks and events (ms). */
     lastSteps = 0
     lastFrameStepMs = 0
+    /**
+     * The most steps the last stepping {@link update} allowed ({@link maxStepsPerFrame}, or fewer under the
+     * {@link budget}), and its budget (ms; Infinity without one): for a frame-time graph.
+     */
+    lastCap = RapierPhysics.MAX_STEPS_PER_FRAME
+    lastBudgetMs = Infinity
 
     /**
      * The frame's clock: this frame's time step (s) from the given delta time (s). Null: the delta time as given. A
@@ -359,9 +365,10 @@ export class RapierPhysics {
         }
         const fdt = single ? this.minSteps * this._dt : dt
         const t0 = performance.now()
-        const cap = single ? this.minSteps : this.budget ?
-            Math.max(this.minSteps, Math.max(RapierPhysics.FRAME_BUDGET_MS, RapierPhysics.FRAME_BUDGET_SHARE * fdt * 1000) / Math.max(this.stepCost, 1e-3)) :
-            this.maxStepsPerFrame
+        const budgetMs = this.budget ? Math.max(RapierPhysics.FRAME_BUDGET_MS, RapierPhysics.FRAME_BUDGET_SHARE * fdt * 1000) : Infinity
+        const cap = single ? this.minSteps : this.budget ? Math.max(this.minSteps, budgetMs / Math.max(this.stepCost, 1e-3)) : this.maxStepsPerFrame
+        this.lastBudgetMs = budgetMs
+        this.lastCap = Math.min(this.maxStepsPerFrame, Math.floor(cap))
         const {steps, alpha} = this.advance(fdt, cap)
         this.lastSteps = steps
         this.lastFrameStepMs = performance.now() - t0
