@@ -36,6 +36,8 @@ interface BodyRecord {
     colliders: RAPIER.Collider[]
     /** Creation order, see {@link RapierPhysicsPlugin._flushRemovals}. */
     seq: number
+    /** Its collider is the fallback from its object's meshes (it has no collider components), see `_buildColliders`. */
+    fallback: boolean
 }
 
 interface SavedPose {
@@ -244,9 +246,13 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
      * A body component removed while its collider components play on: they go on the next body above, or become fixed
      * colliders. (At a stop the colliders stop too, and nothing is left to do.)
      */
-    private _onUnregister = (e: {component: unknown}) => {
+    private _onUnregister = (e: {component: unknown, object?: Object3D}) => {
         if (!(e.component instanceof RapierBodyComponent) || !this.physics) return
         const rebuild = new Set<BodyRecord>()
+        // the body above, if its collider is the fallback from its meshes: the removed body's meshes are its own again
+        const above = e.object ? EntityComponentPlugin.GetComponentInParent(e.object as IObject3D, RapierBodyComponent) as RapierBodyComponent | null : null
+        const ra = above && this._records.get(above)
+        if (ra?.fallback) rebuild.add(ra)
         for (const c of this._colliderComps) {
             if (c.collider) continue
             const body = this._bodyOf(c)
@@ -492,7 +498,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
             angularDamping: c.angularDamping, canSleep: c.canSleep, sleeping: c.startAsleep && type === 'dynamic' && c.canSleep,
         })
         const mass = c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
-        const r: BodyRecord = {comp: c, body, type, mass, colliders: [], seq: ++this._seq}
+        const r: BodyRecord = {comp: c, body, type, mass, colliders: [], seq: ++this._seq, fallback: false}
         this._records.set(c, r)
         c.body = body
         this._buildColliders(r)
@@ -501,7 +507,17 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         // a kinematic body follows its object (moved by code, an animation or a gizmo); the others move their object
         if (type === 'kinematic') p.drive(o, body)
         else p.bind(o, body)
+        // the body above, if its collider is the fallback from its meshes: those under this body are this body's now
+        this._rebuildFallbackFrom(o.parent)
         this._needsRedraw = true
+    }
+
+    /** Rebuilds the nearest body at or above `object` if its collider is the fallback from its meshes (the meshes it
+     * owns changed: a body was added or removed below it). */
+    private _rebuildFallbackFrom(object: Object3D | null) {
+        const bc = object ? EntityComponentPlugin.GetComponentInParent(object as IObject3D, RapierBodyComponent) as RapierBodyComponent | null : null
+        const r = bc && this._records.get(bc)
+        if (r?.fallback) this._buildColliders(r)
     }
 
     private _removeBody(c: RapierBodyComponent) {
@@ -552,7 +568,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
             r.colliders.push(c.collider)
             this._colliderObjects.set(c.collider.handle, c.object)
         }
-        if (!r.colliders.length) {
+        r.fallback = !r.colliders.length
+        if (r.fallback) {
             // the meshes this body owns: a child with a body of its own makes that body's collider
             const nested = (x: Object3D) => !!EntityComponentPlugin.GetComponent(x as IObject3D, RapierBodyComponent)
             const desc = objectColliderDesc(p.R, o, 'auto', frame, {dynamic}) ?? boundsColliderDesc(p.R, o, frame, nested)

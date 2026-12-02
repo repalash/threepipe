@@ -254,6 +254,36 @@ describe('RapierPhysicsPlugin with components', () => {
         }
     })
 
+    test('a body added below a body with a fallback collider takes its meshes; removed, they go back', () => {
+        const ctx = setup({running: true})
+        const {ecp, add, frame, plugin} = ctx
+        const group = add(new Group())
+        const child = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
+        child.position.set(0, 3, 0)
+        group.updateMatrixWorld(true)
+        // no collider components: the group's body gets a box around its meshes (the child's)
+        const fixed = ecp.addComponent(group as any, rp.RapierBodyComponent).component
+        fixed.type = 'fixed'
+        expect(fixed.body!.numColliders()).toBe(1)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            const own = ecp.addComponent(child as any, rp.RapierBodyComponent).component
+            expect(own.body!.numColliders()).toBe(1)
+            expect(fixed.body!.numColliders()).toBe(0)
+            frame()
+            expect(plugin.physics!.world.colliders.len()).toBe(1)
+            for (let i = 0; i < 30; i++) frame()
+            expect(child.position.y).toBeLessThan(2.5)
+            // the child's body removed while playing: its mesh is the group's again
+            ecp.removeComponent(child as any, own.uuid)
+            frame()
+            expect(fixed.body!.numColliders()).toBe(1)
+            expect(plugin.physics!.world.colliders.len()).toBe(1)
+        } finally {
+            warn.mockRestore()
+        }
+    })
+
     test('a kinematic body component follows its object', () => {
         const ctx = setup({running: true})
         const {ecp, add, frame} = ctx
