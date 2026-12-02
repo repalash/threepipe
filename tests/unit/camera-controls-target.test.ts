@@ -54,6 +54,16 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         expect(cam.getWorldDirection(new Vector3()).angleTo(look)).toBeLessThan(1e-6)
     })
 
+    test('while interactions are off (an animation), a change of the controls does not move the target', () => {
+        const cam = camera()
+        cam.setInteractions(false, 'animation')
+        const target = cam.target.clone()
+        ;(cam.controls as TurnControls).turn(new Vector3(5, 0, 5)) // as an app calling moveForward, or input applied late
+        expect(cam.target.distanceTo(target)).toBeLessThan(1e-9)
+        cam.setDirty()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(target.clone().sub(cam.position).normalize())).toBeLessThan(1e-6)
+    })
+
     test('while the user cannot use the controls (an animation), setDirty looks at a target set from outside', () => {
         const cam = camera()
         ;(cam.controls as TurnControls).turn(new Vector3(5, 0, 5))
