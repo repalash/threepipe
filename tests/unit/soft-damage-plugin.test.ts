@@ -231,12 +231,20 @@ describe('SoftDamagePlugin with components', () => {
 
     test('a state change rebuilds the damage body (undamaged); repair resets it', () => {
         const ctx = setup()
-        const {comp} = arena(ctx)
+        const {car, comp} = arena(ctx)
+        const start = car.position.clone()
         drive(ctx, comp, 120)
         expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)
         const before = comp.damage!
+        // rebuilt where the car is (not put back to its pose from before the play), with its velocity
+        const at = car.position.clone()
+        before.body.setLinvel({x: 0.5, y: 0, z: 0}, true)
         comp.mass = 900
         expect(comp.damage).not.toBe(before)
+        expect(car.position.distanceTo(at)).toBeLessThan(1e-4)
+        const b = comp.damage!.body.translation()
+        expect(Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z)).toBeLessThan(1e-4)
+        expect(comp.damage!.body.linvel().x).toBeCloseTo(0.5, 5)
         expect(comp.damage!.readouts().dent).toBe(0)
         expect(comp.damage!.colliders.reduce((m, c) => m + c.mass(), 0)).toBeCloseTo(900, 3)
         comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
@@ -244,6 +252,9 @@ describe('SoftDamagePlugin with components', () => {
         expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)
         comp.repair()
         expect(comp.damage!.readouts().dent).toBe(0)
+        // the stop still restores the pose from before the play
+        ctx.ecp.stop()
+        expect(car.position.equals(start)).toBe(true)
     })
 
     test('onRemove stops the components and takes the listeners off', () => {

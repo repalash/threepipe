@@ -5,7 +5,7 @@
  * the minImpulse deadband).
  */
 import {describe, expect, test} from 'vitest'
-import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, LatticeBinding, ShellLattice, standInBody} from '../../plugins/soft-damage/src'
+import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, LatticeBinding, seededRandom, ShellLattice, SpatialHash, standInBody} from '../../plugins/soft-damage/src'
 
 /** A check with its detail as the failure message. */
 const check = (name: string, ok: boolean, detail: string) => expect(ok, `${name}: ${detail}`).toBe(true)
@@ -345,4 +345,36 @@ describe('soft-damage lattice (stand-in body)', () => {
             `stand-in breakStrain 0.3 with breakable on: ${dflt.brokenEdges} torn`)
     }, 120_000)
 
+
+})
+
+describe('SpatialHash', () => {
+    test('a query returns every object in the cells of its box, each once, also when cells share buckets', () => {
+        const r = seededRandom(7)
+        let collided = 0
+        for (let trial = 0; trial < 400; trial++) {
+            // few objects: a small table (2 per object), so the 27 cells of a query share buckets often
+            const n = 2 + Math.floor(r() * 6), spacing = 1, pos = new Float64Array(3 * n)
+            for (let i = 0; i < 3 * n; i++) pos[i] = (r() - 0.5) * 6
+            const hash = new SpatialHash(spacing, n)
+            hash.create(pos)
+            const q = new Float64Array([(r() - 0.5) * 4, (r() - 0.5) * 4, (r() - 0.5) * 4]), d = 1
+            hash.query(q, 0, d)
+            const got = Array.from(hash.queryIds.subarray(0, hash.querySize))
+            expect(new Set(got).size).toBe(got.length)
+            const cells = new Set<number>()
+            const c = (v: number) => Math.floor(v / spacing)
+            for (let x = c(q[0] - d); x <= c(q[0] + d); x++) for (let y = c(q[1] - d); y <= c(q[1] + d); y++) for (let z = c(q[2] - d); z <= c(q[2] + d); z++) {
+                const h = hash.hashCoords(x, y, z)
+                if (cells.has(h)) collided++
+                cells.add(h)
+            }
+            for (let i = 0; i < n; i++) {
+                const inBox = [0, 1, 2].every(k => c(pos[3 * i + k]) >= c(q[k] - d) && c(pos[3 * i + k]) <= c(q[k] + d))
+                if (inBox) expect(got).toContain(i)
+            }
+        }
+        // the case this checks happened
+        expect(collided).toBeGreaterThan(0)
+    })
 })

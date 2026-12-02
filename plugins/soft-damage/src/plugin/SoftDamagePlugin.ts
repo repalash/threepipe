@@ -246,12 +246,20 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         this._remove(c)
     }
 
-    /** Rebuilds the damage body after a change of its component's state (the damage is lost). */
+    /**
+     * Rebuilds the damage body after a change of its component's state (the damage is lost). It goes on where it is,
+     * with its velocity: the object is not put back to its pose from before the play, which the stop still restores.
+     */
     refreshComponent(c: SoftDamageComponent) {
-        if (!this._records.has(c)) return
-        this._remove(c)
+        const r = this._records.get(c)
+        if (!r) return
+        const b = r.damage.body, v = b.linvel(), w = b.angvel()
+        const linvel = {x: v.x, y: v.y, z: v.z}, angvel = {x: w.x, y: w.y, z: w.z}
+        this._remove(c, false)
         this._flushRemovals()
-        this._create(c)
+        this._create(c, r.pose)
+        const body = this._records.get(c)?.damage.body
+        if (body) { body.setLinvel(linvel, true); body.setAngvel(angvel, true) }
     }
 
     /** The damage body of a component's object, or of any object below it. */
@@ -293,14 +301,15 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         return lattice
     }
 
-    private _create(c: SoftDamageComponent) {
+    /** @param pose - the pose the stop restores (default: the object's now, before the play) */
+    private _create(c: SoftDamageComponent, pose?: DamageRecord['pose']) {
         const rp = this._rapier(), p = this._physicsNow()
         if (!rp || !p || this._records.has(c)) return
         this._flushRemovals()
         const o = c.object as IObject3D
         if (EntityComponentPlugin.GetComponent(o, 'RapierBodyComponent')) console.warn('SoftDamageComponent: the object also has a RapierBodyComponent: remove it, the damage body is the object\'s body', o)
         // the pose to restore at the stop, before the binding writes the body's (float32) pose to the object
-        const pose = {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()}
+        pose ??= {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()}
         o.updateMatrixWorld(true)
         const position = new Vector3(), quaternion = new Quaternion(), scale = new Vector3()
         o.matrixWorld.decompose(position, quaternion, scale)
@@ -374,7 +383,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         this._viewer?.setDirty(this)
     }
 
-    private _remove(c: SoftDamageComponent) {
+    /** @param restorePose - put the object back to its pose from before the play (false: a rebuild, it stays) */
+    private _remove(c: SoftDamageComponent, restorePose = true) {
         const r = this._records.get(c)
         if (!r) return
         this._records.delete(c)
@@ -393,12 +403,14 @@ export class SoftDamagePlugin extends AViewerPluginSync {
             m.mesh.frustumCulled = m.frustumCulled
             for (const mat of m.painted) this._paintRelease(mat)
         }
-        o.position.copy(r.pose.position)
-        o.quaternion.copy(r.pose.quaternion)
-        o.scale.copy(r.pose.scale)
-        o.updateMatrix()
-        o.updateMatrixWorld(true)
-        o.setDirty?.({change: 'transform', source: SoftDamagePlugin.PluginType})
+        if (restorePose) {
+            o.position.copy(r.pose.position)
+            o.quaternion.copy(r.pose.quaternion)
+            o.scale.copy(r.pose.scale)
+            o.updateMatrix()
+            o.updateMatrixWorld(true)
+            o.setDirty?.({change: 'transform', source: SoftDamagePlugin.PluginType})
+        }
         this._pendingRemovals.push({seq: r.seq, damage: r.damage})
         this.count = this._records.size
         this._viewer?.setDirty(this)

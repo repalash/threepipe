@@ -196,6 +196,9 @@ export class SpatialHash {
     readonly cellEntries: Int32Array
     readonly queryIds: Int32Array
     querySize = 0
+    /** Per bucket, the last query that visited it (each bucket once per query, see {@link query}). */
+    private readonly _visited: Int32Array
+    private _queryStamp = 0
 
     constructor(spacing: number, maxNumObjects: number) {
         this.spacing = spacing
@@ -203,6 +206,7 @@ export class SpatialHash {
         this.cellStart = new Int32Array(this.tableSize + 1)
         this.cellEntries = new Int32Array(maxNumObjects)
         this.queryIds = new Int32Array(maxNumObjects)
+        this._visited = new Int32Array(this.tableSize)
     }
 
     hashCoords(xi: number, yi: number, zi: number) {
@@ -231,16 +235,23 @@ export class SpatialHash {
         }
     }
 
-    /** Collects into queryIds[0..querySize) the objects in cells overlapping the box of half size maxDist. */
+    /**
+     * Collects into queryIds[0..querySize) the objects in cells overlapping the box of half size maxDist (and others
+     * sharing their buckets). Each bucket is visited once: distinct cells of the box can share a bucket, and a bucket
+     * visited twice repeated its ids, which could fill queryIds (sized for every object once) and drop the objects of
+     * the buckets after it. Distinct buckets hold distinct objects, so the result always fits.
+     */
     query(pos: ArrayLike<number>, nr: number, maxDist: number) {
         const x0 = this.intCoord(pos[3 * nr] - maxDist), y0 = this.intCoord(pos[3 * nr + 1] - maxDist), z0 = this.intCoord(pos[3 * nr + 2] - maxDist)
         const x1 = this.intCoord(pos[3 * nr] + maxDist), y1 = this.intCoord(pos[3 * nr + 1] + maxDist), z1 = this.intCoord(pos[3 * nr + 2] + maxDist)
         this.querySize = 0
+        const stamp = ++this._queryStamp, visited = this._visited
         for (let xi = x0; xi <= x1; xi++) for (let yi = y0; yi <= y1; yi++) for (let zi = z0; zi <= z1; zi++) {
             const h = this.hashCoords(xi, yi, zi)
+            if (visited[h] === stamp) continue
+            visited[h] = stamp
             const end = this.cellStart[h + 1]
-            // distinct cells can share a bucket, so ids may repeat; callers must tolerate duplicates (TMP does too)
-            for (let i = this.cellStart[h]; i < end && this.querySize < this.queryIds.length; i++) this.queryIds[this.querySize++] = this.cellEntries[i]
+            for (let i = this.cellStart[h]; i < end; i++) this.queryIds[this.querySize++] = this.cellEntries[i]
         }
     }
 }
