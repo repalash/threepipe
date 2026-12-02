@@ -1,0 +1,148 @@
+---
+prev:
+  text: '@threepipe/plugin-annotations'
+  link: './plugin-annotations'
+
+next: false
+
+aside: false
+---
+
+# @threepipe/rapier
+
+[Rapier](https://rapier.rs) physics for [three.js](https://threejs.org) scenes, with a [threepipe](https://threepipe.org/) plugin.
+
+[Github](https://github.com/repalash/threepipe/tree/dev/plugins/rapier) &mdash;
+[Example](https://threepipe.org/examples/#rapier-physics-plugin) &mdash;
+[API Reference](https://threepipe.org/docs/)
+
+[![NPM Package](https://img.shields.io/npm/v/@threepipe/rapier.svg)](https://www.npmjs.com/package/@threepipe/rapier)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://opensource.org/license/apache-2-0/)
+
+```bash
+npm install @threepipe/rapier @dimforge/rapier3d-compat
+```
+
+<iframe src="https://threepipe.org/examples/rapier-physics-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe Rapier Physics Plugin Example"></iframe>
+
+Two entry points:
+
+| Import | What | Needs |
+|---|---|---|
+| `@threepipe/rapier` | `RapierPhysics`: a fixed-step world with three.js objects following its bodies; collider helpers; a debug line view | three.js, your Rapier module |
+| `@threepipe/rapier/plugin` | `RapierPhysicsPlugin` with `RapierBodyComponent` and `RapierColliderComponent` (threepipe's `EntityComponentPlugin`), and everything of `.` | threepipe, your Rapier module |
+
+## What it does
+
+- **A fixed timestep**: the world steps at 120 Hz (`stepRate`) from the frame time, at most `maxStepsPerFrame` steps a frame (12, so a slow frame can't start a death spiral; the time over it is dropped once). An optional `budget` limits a frame's steps by their measured cost. The same steps from the same state give the same result (across machines with Rapier's deterministic build).
+- **Objects follow bodies** (`bind(object, body)`), drawn between the last two steps (interpolated), so motion is smooth at any frame rate. A sleeping body is skipped (one `isSleeping()` call), a body that falls asleep gets its final pose once, and a fixed body is never visited. It writes `position`, `quaternion` and `matrix` directly, and the loop allocates nothing (rapier.js 0.21's pose getters still box their floats: about 84 bytes per awake body per frame). `update()` returns whether anything moved: redraw only then, so **a resting scene stops redrawing**.
+- **Objects driving kinematic bodies** (`drive(object, body)`): the body follows the object (moved by code, an animation, a gizmo) over the frame's steps and pushes dynamic bodies.
+- **The clock hook**: `clock(deltaTime)` returns the frame's time step. A frame with no time in it changes nothing (no step, no write, no redraw), which a converge-mode recording needs.
+- **Impacts** (`onImpact`): point, normal, impulse, forces and the two colliders and bodies, for colliders with an `impactThreshold`. Contact start and stop (`onCollision`) for colliders with `collisionEvents` and sensors.
+- **CCD** per body (`ccd`, `softCcd`), and `maxCcdSubsteps` for the world.
+- **Colliders from meshes**: box, sphere, capsule, cylinder, convex hull, triangle mesh, or `auto` from the geometry type (`objectColliderDesc`, `addObject`); fixed triangle meshes for a level (`createFixedColliders`, with visibility).
+- **A debug view** (`RapierDebugView`): lines along every collider.
+
+## Your Rapier
+
+The package never imports Rapier at runtime: you pass your module in, so there is one copy of its WebAssembly and any build works:
+
+- `@dimforge/rapier3d-compat`: the standard build (WebAssembly inlined, loaded by `init()`);
+- `@dimforge/rapier3d-deterministic-compat`: bit-identical results across platforms (same API; the types come from the standard build, so it may need `as any as RapierModule`).
+
+Tested with Rapier 0.21.
+
+## three.js
+
+```ts
+import * as THREE from 'three'
+import RAPIER from '@dimforge/rapier3d-compat'
+import {RapierPhysics, RapierDebugView} from '@threepipe/rapier'
+
+const physics = await RapierPhysics.create(RAPIER) // awaits RAPIER.init()
+
+// a fixed ground, a box from a mesh (body and collider at the mesh's world pose, the mesh bound to the body)
+physics.addFixedBox({x: 10, y: 0.5, z: 10}, {x: 0, y: -0.5, z: 0})
+const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial())
+box.position.set(0, 4, 0)
+scene.add(box)
+physics.addObject(box)
+
+// or a body of your own, bound to any object
+const {body} = physics.addBall(0.5, {position: {x: 0.2, y: 6, z: 0}})
+physics.bind(ballMesh, body)
+
+const debug = new RapierDebugView(physics)
+scene.add(debug.lines)
+debug.visible = true
+
+const clock = new THREE.Clock()
+renderer.setAnimationLoop(() => {
+    // steps the world and moves the bound objects; true when something moved
+    if (physics.update(clock.getDelta())) renderer.render(scene, camera)
+})
+```
+
+Bodies live in world space. A bound object can be nested: its local pose is made through its parent's world matrix, taken when it is bound (`refreshParent(object)` after the parent moves).
+
+Drive the steps yourself with `advance(dt)` (returns the steps and the interpolation `alpha`) or `step()`, and read the poses from the bodies.
+
+### The clock
+
+```ts
+// a recording: one video frame of time per captured frame, none while a frame converges
+physics.clock = (deltaTime) => recording ? (frameReady ? 1 / 30 : 0) : deltaTime
+```
+
+`frameDelta` is the frame's time step from the clock, `frameTime` the time the drawn world moved (less than the frame time when the step cap or the budget dropped some): move what follows the physics (a chase camera) by it.
+
+### Impacts
+
+```ts
+const {body} = physics.addBox({x: 1, y: 0.5, z: 2}, {position: {x: 0, y: 5, z: 0}}, {mass: 1000, impactThreshold: 20000})
+physics.onImpact(e => console.log(e.point, e.normal, e.impulse, e.body1 === body || e.body2 === body))
+```
+
+Thresholds are forces (N, impulse / dt): at 120 Hz a light tap is ~2 kN. A resting body pushes on its support every step, so a threshold of 0 reports every resting contact.
+
+## threepipe
+
+```ts
+import {EntityComponentPlugin, Mesh, BoxGeometry, PhysicalMaterial, ThreeViewer} from 'threepipe'
+import {RapierPhysicsPlugin, RapierBodyComponent, RapierColliderComponent} from '@threepipe/rapier/plugin'
+import RAPIER from '@dimforge/rapier3d-compat'
+
+const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
+await RAPIER.init()
+const rapier = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER)) // or `await plugin.init(RAPIER)` later
+const ecp = viewer.getPlugin(EntityComponentPlugin)!
+
+const ground = viewer.scene.addObject(new Mesh(new BoxGeometry(20, 1, 20), new PhysicalMaterial()))
+ground.position.y = -0.5
+ecp.addComponent(ground, RapierColliderComponent) // no body above it: a fixed collider
+
+const box = viewer.scene.addObject(new Mesh(new BoxGeometry(1, 1, 1), new PhysicalMaterial()))
+box.position.y = 4
+const body = ecp.addComponent(box, RapierBodyComponent).component // with no collider component: an 'auto' collider
+body.mass = 10
+
+ecp.stop()  // removes the bodies and puts the objects back where they were before start
+ecp.start() // plays again: the same steps from the same state
+```
+
+- **Components are data**, saved with their objects (in the scene file), with a generated UI in the object's Components folder. When the EntityComponentPlugin starts, each registers its body or collider with the plugin; when it stops, it unregisters and the objects get their poses from before the start back. They never run per frame.
+  - `RapierBodyComponent`: `type` (dynamic, fixed, or kinematic: the object drives the body), `mass` (0: the object's `userData.physicsMass` if set, else from the colliders' density; a `physicsMass` of 0 makes a dynamic body fixed, as threepipe's ground plane is marked), `ccd`, `linearDamping`, `angularDamping`, `canSleep`. `component.body` is the Rapier body while it plays.
+  - `RapierColliderComponent`: `shape` (auto, box, sphere, capsule, cylinder, convex, trimesh), `friction`, `restitution`, `density`, `sensor`, `collisionMembership` and `collisionFilter` (16 bits each), `impactThreshold`. It goes on the nearest body component on its object or a parent; with none, it is a fixed collider. `component.collider` while it plays; `rapier.objectOfCollider(collider)` finds the object from an impact.
+- **One system loop** on the viewer's `preFrame`: it steps the world, moves the objects of awake bodies, and calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when something moved (no per-object `setDirty`).
+- **The code API feeds the same loop**: make bodies with `rapier.physics` and `rapier.bind(object, body)`.
+- **The clock** follows threepipe's converge-mode recording (`CanvasRecorderPlugin`): no time while a frame converges, one video frame after. Set `rapier.clock` to use your own.
+- **UI and serialization**: running, gravity, step rate, max steps per frame, budget and the debug view are in the plugin's UI and saved with the viewer config.
+
+Round bodies need angular damping (about 1.5): Rapier has no rolling resistance, so a ball rolls forever and keeps the pile it touches awake.
+
+## Notes
+
+- A triangle mesh has no volume: it gives a dynamic body no mass. Use it for fixed and kinematic bodies; `auto` picks a convex hull for dynamic ones.
+- Closed triangle meshes must face outward (`signedVolume` > 0): an inside-out mesh pushes resting bodies the wrong way and they never sleep.
+- Shapes have no scale: the object's world scale is baked in when the collider is made.
+- rapier.js 0.21's `World.step` maps the pieces of torn soft bodies after every step, a cost in every body and collider of the world even with no soft bodies. `RapierPhysics.step` skips it while the world has none (`RapierPhysics.SKIP_SOFT_BODY_MAPPING`).
