@@ -350,6 +350,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         const r = this._records.get(c)
         if (!r) return
         const b = r.body
+        // takes effect at the next start: rebuilding a playing body would only put it back to sleep
+        if (key === 'startAsleep') return
         if (key === 'linearDamping') b.setLinearDamping(c.linearDamping)
         else if (key === 'angularDamping') b.setAngularDamping(c.angularDamping)
         else if (key === 'ccd') b.enableCcd(c.ccd)
@@ -485,13 +487,15 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         this._flushRemovals()
         const body = p.createBody({
             type, position, rotation: quaternion, ccd: c.ccd, linearDamping: c.linearDamping,
-            angularDamping: c.angularDamping, canSleep: c.canSleep,
+            angularDamping: c.angularDamping, canSleep: c.canSleep, sleeping: c.startAsleep && type === 'dynamic' && c.canSleep,
         })
         const mass = c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
         const r: BodyRecord = {comp: c, body, type, mass, colliders: [], seq: ++this._seq}
         this._records.set(c, r)
         c.body = body
         this._buildColliders(r)
+        // after the colliders (adding one wakes the body), and again after the next step (new contacts wake it)
+        if (c.startAsleep && type === 'dynamic' && c.canSleep) p.placeAsleep(body)
         // a kinematic body follows its object (moved by code, an animation or a gizmo); the others move their object
         if (type === 'kinematic') p.drive(o, body)
         else p.bind(o, body)

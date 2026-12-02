@@ -18,7 +18,7 @@ export class RapierBodyComponent extends Object3DComponent {
     static ComponentType = 'RapierBodyComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
         {key: 'type', type: literalStrings(rapierBodyTypes)},
-        'mass', 'ccd', 'linearDamping', 'angularDamping', 'canSleep',
+        'mass', 'ccd', 'linearDamping', 'angularDamping', 'canSleep', 'startAsleep',
     ]
 
     /**
@@ -37,13 +37,20 @@ export class RapierBodyComponent extends Object3DComponent {
     /** Round bodies need more (1.5): Rapier has no rolling resistance and a rolling ball never sleeps. */
     angularDamping = 0.2
     canSleep = true
+    /**
+     * Start asleep: a body placed at rest (a stacked wall, a tower) stays still until something touches it, instead of
+     * settling for a moment when the components start. Rapier wakes both bodies of a contact pair when they start
+     * touching (during the first step), so the plugin puts it back to sleep after that step: it moves by one step of
+     * gravity (under a millimetre) and then sleeps until something hits it.
+     */
+    startAsleep = false
 
     /** The Rapier body while the component plays (set by the plugin), for impulses, velocities and joints. */
     body: RAPIER.RigidBody | null = null
 
     constructor() {
         super()
-        for (const key of ['type', 'mass', 'ccd', 'linearDamping', 'angularDamping', 'canSleep'] as const) {
+        for (const key of ['type', 'mass', 'ccd', 'linearDamping', 'angularDamping', 'canSleep', 'startAsleep'] as const) {
             this.onStateChange(key, () => this._plugin()?.refreshBody(this, key))
         }
     }

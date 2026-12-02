@@ -284,6 +284,46 @@ describe('RapierPhysicsPlugin with components', () => {
         expect(lines.visible).toBe(false)
     })
 
+    test('startAsleep: a stack placed at rest stays still until hit; without it the stack is awake at the start', () => {
+        const column = (asleep: boolean) => {
+            const ctx = setup()
+            const {ecp, add, plugin, frame} = ctx
+            const ground = add(new Mesh(new BoxGeometry(20, 1, 20)))
+            ground.position.y = -0.5
+            ecp.addComponent(ground as any, rp.RapierColliderComponent)
+            const boxes: Mesh[] = []
+            const comps: InstanceType<typeof rp.RapierBodyComponent>[] = []
+            for (let i = 0; i < 5; i++) {
+                const m = add(new Mesh(new BoxGeometry(1, 1, 1)))
+                m.position.set(0, 0.5 + i, 0)
+                m.updateMatrix()
+                const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+                c.startAsleep = asleep
+                comps.push(c)
+                boxes.push(m)
+            }
+            ecp.start()
+            frame()
+            const awakeAfterOne = plugin.physics!.awakeCount()
+            for (let i = 0; i < 60; i++) frame()
+            return {ctx, boxes, comps, awakeAfterOne}
+        }
+        const still = column(true)
+        expect(still.awakeAfterOne).toBe(0)
+        expect(still.ctx.plugin.physics!.awakeCount()).toBe(0)
+        // the first contacts wake the stack during the first step (Rapier), so it moves one step (under 1 mm), then sleeps
+        still.boxes.forEach((m, i) => expect(Math.abs(m.position.y - (0.5 + i))).toBeLessThan(1e-3))
+        const ys = still.boxes.map(m => m.position.y)
+        for (let i = 0; i < 60; i++) still.ctx.frame()
+        still.boxes.forEach((m, i) => expect(m.position.y).toBe(ys[i]))
+        // a hit wakes it
+        still.comps[4].body!.applyImpulse({x: 20, y: 0, z: 0}, true)
+        for (let i = 0; i < 30; i++) still.ctx.frame()
+        expect(still.boxes[4].position.x).toBeGreaterThan(0.1)
+        const awake = column(false)
+        expect(awake.awakeAfterOne).toBe(5)
+    })
+
     test('removing the plugin unregisters the components and restores the poses', () => {
         const ctx = setup({running: true})
         const {plugin, frame, viewer} = ctx
