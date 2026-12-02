@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, describe, expect, test} from 'vitest'
 import {BoxGeometry, EventDispatcher, Mesh, Quaternion, Vector3} from 'three'
-import {FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
+import {CameraViewPlugin, FirstPersonControls2, PerspectiveCamera2, PointerLockControls2} from 'threepipe'
 
 /** Controls without a target that turn the camera, as FirstPersonControls2 and PointerLockControls2 do */
 class TurnControls extends EventDispatcher<any> {
@@ -81,6 +81,18 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         controls.turn(new Vector3(5, 0, 5))
         cam.setDirty()
         expect(cam.getWorldDirection(new Vector3()).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+    })
+
+    test('CameraViewPlugin.animateToTarget with no duration turns the camera to the center, also while target-less controls are in use', async() => {
+        const cam = camera()
+        ;(cam.controls as TurnControls).turn(new Vector3(-5, 0, 5)) // looking away from the center
+        const plugin = new CameraViewPlugin()
+        ;(plugin as any)._viewer = {scene: {mainCamera: cam}, setDirty() {}}
+        const center = new Vector3(3, 0, 0)
+        await plugin.animateToTarget(4, center, 0)
+        cam.updateMatrixWorld()
+        const toCenter = center.clone().sub(cam.getWorldPosition(new Vector3())).normalize()
+        expect(cam.getWorldDirection(new Vector3()).angleTo(toCenter)).toBeLessThan(1e-6)
     })
 
     test('fitObject turns the camera to the object, also while target-less controls are in use', () => {
