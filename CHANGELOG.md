@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- New package [`@threepipe/rapier`](https://github.com/repalash/threepipe/tree/dev/plugins/rapier): Rapier physics for three.js scenes (`RapierPhysics`: a fixed-step world with objects following bodies, interpolated, redrawn only when something moved) and a threepipe plugin (`@threepipe/rapier/plugin`: `RapierPhysicsPlugin` with `RapierBodyComponent` and `RapierColliderComponent` through the `EntityComponentPlugin`). The user passes their own Rapier module. Example: `examples/rapier-physics-plugin`
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
