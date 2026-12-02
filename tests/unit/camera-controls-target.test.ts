@@ -54,6 +54,17 @@ describe('controls without a target turn the camera, with autoLookAtTarget', () 
         expect(cam.getWorldDirection(new Vector3()).angleTo(look)).toBeLessThan(1e-6)
     })
 
+    test('a target set from outside (setView, fitObject, an animation) gives the distance kept from then on', () => {
+        const cam = camera()
+        const controls = cam.controls as TurnControls
+        controls.turn(new Vector3(5, 0, 5))
+        expect(cam.target.distanceTo(cam.position)).toBeCloseTo(5, 6)
+        cam.target.set(0, 0, 3) // 2 in front of the camera, set from outside
+        controls.turn(new Vector3(-5, 0, 5))
+        expect(cam.target.distanceTo(cam.position)).toBeCloseTo(2, 6)
+        expect(cam.target.clone().sub(cam.position).angleTo(cam.getWorldDirection(new Vector3()))).toBeLessThan(1e-6)
+    })
+
     test('while interactions are off (an animation), a change of the controls does not move the target', () => {
         const cam = camera()
         cam.setInteractions(false, 'animation')
@@ -215,7 +226,7 @@ describe('PointerLockControls2', () => {
         expect(cam.quaternion.angleTo(new Quaternion())).toBe(0)
     })
 
-    test('walking (moveForward, moveRight) keeps the target straight ahead: turning interactions off keeps the view', () => {
+    test('walking (moveForward, moveRight) keeps the target straight ahead at the same distance: turning interactions off keeps the view', () => {
         const doc = {addEventListener() {}, removeEventListener() {}}
         const cam = new PerspectiveCamera2('') as any
         cam.setControlsCtor('lock', (object: any) => new PointerLockControls2(object, {ownerDocument: doc, addEventListener() {}, removeEventListener() {}} as any))
@@ -230,8 +241,8 @@ describe('PointerLockControls2', () => {
         controls.moveForward(2)
         controls.moveRight(1)
         expect(cam.position.toArray().map((x: number) => +x.toFixed(6))).toEqual([1, 0, 3])
+        expect(cam.target.toArray().map((x: number) => +x.toFixed(6))).toEqual([1, 0, -2]) // still 5 ahead of the camera
         const look = cam.getWorldDirection(new Vector3())
-        expect(cam.target.clone().sub(cam.position).angleTo(look)).toBeLessThan(1e-6)
         cam.setInteractions(false, 'drag')
         cam.setDirty()
         expect(cam.getWorldDirection(new Vector3()).angleTo(look)).toBeLessThan(1e-6)

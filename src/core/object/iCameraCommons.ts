@@ -6,6 +6,11 @@ import {Box3B} from '../../three/math/Box3B'
 import {getFittingDistance} from '../../three/utils/camera'
 import {cameraLooksAtTargetOnDirty} from '../camera/cameraLooksAtTarget'
 
+/** The distance of a camera's target while controls without a target move it, and the target last put there */
+interface TargetAhead {distance: number, target: Vector3}
+const targetAhead = new WeakMap<ICamera, TargetAhead>()
+const cameraPosition = new Vector3()
+
 export const iCameraCommons = {
     setDirty: function(this: ICamera, options?: ICameraSetDirtyOptions): void {
         if (!this._positionWorld) return // not initialized yet
@@ -88,6 +93,37 @@ export const iCameraCommons = {
         // todo
         this.uiConfig?.uiRefresh?.(true, 'postFrame', 1)
     },
+    /**
+     * For controls without a target (first person, pointer lock, device orientation), which turn and move the camera
+     * themselves: puts the camera's target straight ahead of it, so that looking at the target (when interactions are
+     * off, at the start of an animation) keeps the view.
+     *
+     * The target keeps the same distance from the camera while it turns and walks: the distance it had when these
+     * controls first moved the camera, or after it was last set from outside (setView, fitObject, an animation).
+     */
+    keepTargetAhead: function(this: ICamera) {
+        this.getWorldPosition(cameraPosition)
+
+        // the target is not the one put here last time: someone set it, keep how far it is now
+        const last = targetAhead.get(this)
+        const state = last && last.target.equals(this.target) ? last : iCameraCommons.rememberTargetDistance.call(this)
+
+        // straight ahead of the camera, at that distance
+        this.getWorldDirection(this.target).multiplyScalar(state.distance).add(cameraPosition)
+        state.target.copy(this.target)
+    },
+
+    /**
+     * Remembers how far the target is from the camera (4 if it is at the camera), the distance that
+     * {@link keepTargetAhead} keeps. The camera calls it when it makes controls without a target, before they move it.
+     */
+    rememberTargetDistance: function(this: ICamera): TargetAhead {
+        const distance = this.target.distanceTo(this.getWorldPosition(cameraPosition)) || 4
+        const state = {distance, target: this.target.clone()}
+        targetAhead.set(this, state)
+        return state
+    },
+
     refreshTarget: function(this: ICamera, distanceFromTarget = 4, setDirty = true) {
         if (this.controls?.enabled && this.controls.target) {
             if (this.controls.target !== this.target) this.target.copy(this.controls.target)
