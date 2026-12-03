@@ -234,7 +234,7 @@ interface SideFit {foot: number, top: number}
  *   the median of the highest height still within `beltFraction` of the way in from a bin's lower body half width to
  *   its roof's (where the tumblehome starts).
  * - **Ends**: over `endTaper`; the drop of the top and the narrowing over its outer half (the mean of both ends), the
- *   underside's lift over all of it (kept when over 3 cm); the crown from the roof's top at the middle and at 3/4 of its
+ *   underside's lift over all of it (kept when over 3 cm); the crown from the roof's top at the middle and at half its
  *   half width; the edge radius `edgeRadius`.
  * - **Zones**: the firewall `firewallSetback` behind the windscreen's base (the front ramp's foot), the nose zone kept
  *   within `noseZone` of the length; the bulkhead in the middle of the rear ramp, at least `minTailZone` from the end.
@@ -434,10 +434,10 @@ export function bodyFromProfile(p: BodyProfile, options: FitOptions = {}): BodyF
     if (!(roofHalfWidth === roofHalfWidth)) roofHalfWidth = 0.75 * halfW
     roofHalfWidth = clamp(roofHalfWidth, 0.2 * halfW, halfW)
 
-    // the crown: bodyPoint lifts every top by crown (1 - xn^2), so the top at xn = 3/4 is 7/16 of it under the middle, and
-    // the profile's tops (at the middle) are the sections' tops plus the crown
-    const ci = Math.min(nx - 1, Math.floor(0.75 * roofHalfWidth / cell))
-    const crown = clamp(median(roofBins.map(b => p.topAt[b * nx] - p.topAt[b * nx + ci])) / (7 / 16), 0, 0.06)
+    // the crown: bodyPoint lifts every top by crown (1 - xn^2), so the top at xn = 1/2 (clear of the roof's rounded edges)
+    // is 1/4 of it under the middle, and the profile's tops (at the middle) are the sections' tops plus the crown
+    const ci = Math.min(nx - 1, Math.floor(0.5 * roofHalfWidth / cell))
+    const crown = clamp(median(roofBins.map(b => p.topAt[b * nx] - p.topAt[b * nx + ci])) / 0.25, 0, 0.06)
     const sections: BodySection[] = [
         {name: 'nose', zMin: round(noseMin), zMax: round(halfL), top: round(noseTop - crown)},
         {name: 'cabin', zMin: round(cabMin), zMax: round(cabMax), top: round(roof - crown)},
