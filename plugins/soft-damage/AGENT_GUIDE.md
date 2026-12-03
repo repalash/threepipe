@@ -349,8 +349,8 @@ coupe and a delivery van; their models are in a private repository, the study's 
   for the body.
 - **A sliding hull on a triangle mesh**: the body has no wheel physics and slides on its floor; on a triangle-mesh
   ground it can catch on the edge between two triangles and dent itself. Use a box ground.
-- **A lattice that does not build**: `buildShellLattice` rejects a twisted prism (the inner layer folding at a sharp
-  corner of the grid). `buildBodyLattice` retries with less smoothing and a slightly different spacing; the plugin uses
-  it. A description that never builds has a ramp steeper than 45 degrees or an end drop steeper than half its taper.
+- **A lattice that does not build**: `buildShellLattice` keeps the inner layer from folding at sharp corners of the
+  grid (it shortens or holds back the moves that would twist a prism) and throws only when it cannot: a shell too thick
+  for its grid (reduce `thickness`), a ramp steeper than 45 degrees, or an end drop steeper than half its taper.
 - **Determinism**: the same steps in a fresh world repeat bit for bit. Rapier's deterministic build repeats across
   machines; the standard build may not.

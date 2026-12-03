@@ -302,40 +302,20 @@ export function fitBody(d: BodyDescription, size: {length: number, width: number
 /** What {@link bodyLattice} and {@link standInBody} return. */
 export type BodyLattice = ReturnType<typeof bodyLattice>
 
-/** What {@link buildBodyLattice} returns: the built lattice, the body it was built from, and the spacing and inner
- * smoothing it took. */
+/** What {@link buildBodyLattice} returns: the built lattice and the body it was built from. */
 export interface BuiltBodyLattice {
     lattice: ShellLattice
     body: BodyLattice
-    spacing: number
-    innerSmoothing: number
 }
 
 /**
  * A description's lattice, built: the cage of {@link bodyCage} (or `cage`), {@link bodyLattice}, then
- * `buildShellLattice`. The build rejects a twisted prism (where the inner layer folds over at a sharp corner of the
- * grid, as at the foot of a steep ramp), and whether a corner twists depends on where the grid's nodes fall: a
- * description that builds at one spacing can fail at another (the wreck-arena game's hand-written cars, made at
- * 0.25 m, fail at some of 0.2-0.5 m). When the first build fails, this tries again with fewer smoothing passes of the
- * inner layer (2, then 1), then with the spacing 4 % and 8 % finer and coarser, and returns the first that builds (a
- * lattice that builds the first time is the same as `buildShellLattice` gives). Throws the first error when none does.
+ * `buildShellLattice`, in one call.
  */
 export function buildBodyLattice(d: BodyDescription, opts: BodyLatticeOptions & {cage?: {beams: BeamSpec[], keyPoints: KeyPointSpec[]}} = {}): BuiltBodyLattice {
     const cage = opts.cage ?? bodyCage(d)
-    const spacing = opts.spacing ?? 0.25
-    let first: unknown = null
-    for (const s of [1, 1.04, 0.96, 1.08, 0.92].map(f => spacing * f)) {
-        const body = bodyLattice(d, cage.beams, cage.keyPoints, {...opts, spacing: s})
-        for (const smoothing of [3, 2, 1]) {
-            if (smoothing !== 3) body.lattice.innerSmoothing = smoothing
-            try {
-                return {lattice: buildShellLattice(body.lattice), body, spacing: s, innerSmoothing: smoothing}
-            } catch (e) {
-                first ??= e
-            }
-        }
-    }
-    throw first
+    const body = bodyLattice(d, cage.beams, cage.keyPoints, opts)
+    return {lattice: buildShellLattice(body.lattice), body}
 }
 
 /**

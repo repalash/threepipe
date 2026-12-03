@@ -3,7 +3,7 @@
  * surface comes back as the stand-in's description; a wing on struts over the tail is not the body; a model in
  * centimetres fits with `unit`; without wheels the axles are found or defaulted, and said so; overrides replace fields;
  * a flat panel with vertices only at its corners still shows in the profile. And buildBodyLattice: a description whose
- * first build twists a prism builds on a retry, one that builds at once is buildShellLattice's.
+ * twisted a prism at a coarse spacing builds now (the inner layer kept from folding).
  */
 import {describe, expect, test} from 'vitest'
 import {
@@ -124,22 +124,25 @@ describe('fitBodyToMesh', () => {
     })
 })
 
-describe('buildBodyLattice', () => {
-    test('a description whose first build twists a prism builds on a retry, and says what it took', () => {
-        // the stand-in at 0.5 m spacing twists a prism (it was made at 0.25 m)
-        const cage = bodyCage(STAND_IN_BODY)
-        expect(() => buildShellLattice(bodyLattice(STAND_IN_BODY, cage.beams, cage.keyPoints, {spacing: 0.5}).lattice)).toThrow(/twisted prism/)
+describe('buildShellLattice: the inner layer is kept from twisting', () => {
+    test('a body that twisted a prism at a coarse spacing builds (the stand-in at 0.5 m), every tet the same way round', () => {
+        // the stand-in was made at 0.25 m; at 0.5 m the plain relaxation of the inner layer folded it at a sharp corner
         const b = buildBodyLattice(STAND_IN_BODY, {spacing: 0.5})
-        expect(b.lattice.numTets).toBeGreaterThan(0)
-        expect(b.spacing !== 0.5 || b.innerSmoothing !== 3).toBe(true)
+        const L = b.lattice, X = L.restPos
+        expect(L.numTets).toBeGreaterThan(0)
+        for (let t = 0; t < L.numTets; t++) {
+            const i = (k: number) => 3 * L.tets[4 * t + k]
+            const ax = X[i(1)] - X[i(0)], ay = X[i(1) + 1] - X[i(0) + 1], az = X[i(1) + 2] - X[i(0) + 2]
+            const bx = X[i(2)] - X[i(0)], by = X[i(2) + 1] - X[i(0) + 1], bz = X[i(2) + 2] - X[i(0) + 2]
+            const cx = X[i(3)] - X[i(0)], cy = X[i(3) + 1] - X[i(0) + 1], cz = X[i(3) + 2] - X[i(0) + 2]
+            expect(ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)).toBeGreaterThan(0)
+        }
     })
 
-    test('one that builds at once is buildShellLattice\'s lattice', () => {
+    test('buildBodyLattice is the cage, bodyLattice and buildShellLattice in one call', () => {
         const cage = bodyCage(STAND_IN_BODY)
         const plain = buildShellLattice(bodyLattice(STAND_IN_BODY, cage.beams, cage.keyPoints).lattice)
         const b = buildBodyLattice(STAND_IN_BODY)
-        expect(b.spacing).toBe(0.25)
-        expect(b.innerSmoothing).toBe(3)
         expect(b.lattice.restPos).toEqual(plain.restPos)
         expect(b.lattice.tets).toEqual(plain.tets)
     })

@@ -124,8 +124,7 @@ console.log(damageReadouts(damage)) // {dent, frontCrush, rearCrush, keys, aslee
 
 `fitBody(STAND_IN_BODY, {length, width, height})` scales the stand-in to a model's size. `bodyLattice(description,
 beams, keyPoints)` builds the lattice of your own body description; `buildBodyLattice(description)` does the cage, the
-lattice and the build in one call, and retries a build that twists a prism (with less smoothing of the inner layer, then
-a spacing a few percent off): whether a sharp corner of the grid twists depends on where its nodes fall.
+lattice and the build in one call.
 
 ## Auto-fit
 
