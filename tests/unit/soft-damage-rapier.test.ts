@@ -188,6 +188,19 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('body options given for a position keep the adapter\'s defaults (CCD on, angular damping 0.05)', () => {
+        const physics = world()
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 2, z: 0}}})
+        expect(car.body.isCcdEnabled()).toBe(true)
+        expect(car.body.angularDamping()).toBeCloseTo(0.05, 6)
+        expect(car.body.translation().y).toBeCloseTo(2, 6)
+        // and they can still be turned off
+        const car2 = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 5, y: 2, z: 0}, ccd: false}})
+        expect(car2.body.isCcdEnabled()).toBe(false)
+        car.dispose(); car2.dispose()
+        physics.free()
+    })
+
     test('a given body stays the caller\'s (dispose takes only the hull off it); the hull\'s groups default to their own group', () => {
         const physics = world()
         const body = physics.createBody({position: {x: 0, y: ON_FLOOR, z: 0}})

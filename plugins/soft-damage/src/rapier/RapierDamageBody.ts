@@ -260,7 +260,9 @@ export class RapierDamageBody {
         this.contact = {...CONTACT, ...options.contact}
         this._preImpactSteps = Math.round(PRE_IMPACT_WINDOW / physics.dt)
         this._ownsBody = !options.body
-        this.body = options.body ?? physics.createBody(options.bodyOptions ?? {ccd: true, angularDamping: 0.05})
+        // the adapter's defaults under the caller's options (a position alone keeps CCD on: a fast light prop is a rigid
+        // contact, which tunnels without it)
+        this.body = options.body ?? physics.createBody({ccd: true, angularDamping: 0.05, ...options.bodyOptions})
         this._rebuildHull(this.lattice.restPos)
         this.parts = new RapierDamageParts(this, options.parts ?? [])
         // after each fixed step, after its impact events (the rigid impacts were fed then): the lattice follows the step
