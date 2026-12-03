@@ -58,6 +58,7 @@
         "dist",
         "src",
         "README.md",
+        "AGENT_GUIDE.md",
         "CHANGELOG.md",
         "docs",
         "tsconfig.json"
