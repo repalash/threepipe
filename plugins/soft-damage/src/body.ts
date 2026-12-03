@@ -1,4 +1,4 @@
-import {BeamSpec, KeyPointSpec, ShellLatticeOptions, ShellSurface, Vec3, ZoneMaterial} from './lattice'
+import {BeamSpec, buildShellLattice, KeyPointSpec, ShellLattice, ShellLatticeOptions, ShellSurface, Vec3, ZoneMaterial} from './lattice'
 
 /**
  * Body descriptions: a car body as a three-box side profile (sections joined by ramps, a tumblehome, rounded edges,
@@ -204,13 +204,17 @@ export function tessellateBody(d: BodyDescription, spacing: number): ShellSurfac
     }
 }
 
+/** The lattice options of {@link bodyLattice}: the grid's spacing (m, default 0.25), the shell's thickness (m, default
+ * 0.08), the seed of the yield jitter (default 1), and the mass the nodes carry (kg, default 800). */
+export interface BodyLatticeOptions {spacing?: number, thickness?: number, seed?: number, totalMass?: number}
+
 /**
  * A body lattice from a description, cage beams and key points (any car whose shape the three-box description can
  * follow; `bodyCage` gives the beams and key points from the description). `standInBody` is this with the stand-in's
  * own beams and key points. Returns the lattice build options (`buildShellLattice(result.lattice)`), the description,
  * the grid's cell counts and the surface (for a render mesh: `surface.tessellate(0.04)`, or sample `surface.point`).
  */
-export function bodyLattice(d: BodyDescription, beams: BeamSpec[], keyPoints: KeyPointSpec[], opts: {spacing?: number, thickness?: number, seed?: number, totalMass?: number} = {}) {
+export function bodyLattice(d: BodyDescription, beams: BeamSpec[], keyPoints: KeyPointSpec[], opts: BodyLatticeOptions = {}) {
     const spacing = opts.spacing ?? 0.25
     const surface = tessellateBody(d, spacing)
     const lattice: ShellLatticeOptions = {
@@ -297,6 +301,42 @@ export function fitBody(d: BodyDescription, size: {length: number, width: number
 
 /** What {@link bodyLattice} and {@link standInBody} return. */
 export type BodyLattice = ReturnType<typeof bodyLattice>
+
+/** What {@link buildBodyLattice} returns: the built lattice, the body it was built from, and the spacing and inner
+ * smoothing it took. */
+export interface BuiltBodyLattice {
+    lattice: ShellLattice
+    body: BodyLattice
+    spacing: number
+    innerSmoothing: number
+}
+
+/**
+ * A description's lattice, built: the cage of {@link bodyCage} (or `cage`), {@link bodyLattice}, then
+ * `buildShellLattice`. The build rejects a twisted prism (where the inner layer folds over at a sharp corner of the
+ * grid, as at the foot of a steep ramp), and whether a corner twists depends on where the grid's nodes fall: a
+ * description that builds at one spacing can fail at another (the wreck-arena game's hand-written cars, made at
+ * 0.25 m, fail at some of 0.2-0.5 m). When the first build fails, this tries again with fewer smoothing passes of the
+ * inner layer (2, then 1), then with the spacing 4 % and 8 % finer and coarser, and returns the first that builds (a
+ * lattice that builds the first time is the same as `buildShellLattice` gives). Throws the first error when none does.
+ */
+export function buildBodyLattice(d: BodyDescription, opts: BodyLatticeOptions & {cage?: {beams: BeamSpec[], keyPoints: KeyPointSpec[]}} = {}): BuiltBodyLattice {
+    const cage = opts.cage ?? bodyCage(d)
+    const spacing = opts.spacing ?? 0.25
+    let first: unknown = null
+    for (const s of [1, 1.04, 0.96, 1.08, 0.92].map(f => spacing * f)) {
+        const body = bodyLattice(d, cage.beams, cage.keyPoints, {...opts, spacing: s})
+        for (const smoothing of [3, 2, 1]) {
+            if (smoothing !== 3) body.lattice.innerSmoothing = smoothing
+            try {
+                return {lattice: buildShellLattice(body.lattice), body, spacing: s, innerSmoothing: smoothing}
+            } catch (e) {
+                first ??= e
+            }
+        }
+    }
+    throw first
+}
 
 /**
  * Cage beams and key points from a description: cross-car diagonals at the A, B and C pillars (the firewall, the middle

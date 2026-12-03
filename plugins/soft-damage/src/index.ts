@@ -16,9 +16,11 @@ export type {
 } from './lattice'
 export {
     standInZones, STAND_IN_BODY, ZONE_NOSE, ZONE_CABIN, ZONE_TAIL, ZONE_DOOR, profileTop, roundBoxParam, bodyPoint,
-    tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, HINGE_TEAR, MOUNT_TEAR,
+    tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, buildBodyLattice, HINGE_TEAR, MOUNT_TEAR,
 } from './body'
-export type {BodySection, BodyDescription, BodyLattice, PartSpec} from './body'
+export type {BodySection, BodyDescription, BodyLattice, BodyLatticeOptions, BuiltBodyLattice, PartSpec} from './body'
+export {sampleBodyProfile, bodyFromProfile, fitBodyToMesh, profileZ, FIT_RULES} from './fit'
+export type {FitMesh, FitWheel, ProfileOptions, BodyProfile, BodyFit, FitOptions} from './fit'
 export {matchShape, extractRotation} from './shapematch'
 export type {Quat} from './shapematch'
 export {applyContact, CONTACT, lightObstacleCap, damageReadouts, regionDisplacement, END_FACE} from './contract'
