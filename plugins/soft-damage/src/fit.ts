@@ -437,7 +437,10 @@ export function bodyFromProfile(p: BodyProfile, options: FitOptions = {}): BodyF
     // the crown: bodyPoint lifts every top by crown (1 - xn^2), so the top at xn = 1/2 (clear of the roof's rounded edges)
     // is 1/4 of it under the middle, and the profile's tops (at the middle) are the sections' tops plus the crown
     const ci = Math.min(nx - 1, Math.floor(0.5 * roofHalfWidth / cell))
-    const crown = clamp(median(roofBins.map(b => p.topAt[b * nx] - p.topAt[b * nx + ci])) / 0.25, 0, 0.06)
+    // (no bin with both points, an open top whose highest parts are side rails: no crown, as the belt and roof width
+    // above default for what isn't there)
+    const crownDrop = median(roofBins.map(b => p.topAt[b * nx] - p.topAt[b * nx + ci]))
+    const crown = crownDrop === crownDrop ? clamp(crownDrop / 0.25, 0, 0.06) : 0
     const sections: BodySection[] = [
         {name: 'nose', zMin: round(noseMin), zMax: round(halfL), top: round(noseTop - crown)},
         {name: 'cabin', zMin: round(cabMin), zMax: round(cabMax), top: round(roof - crown)},

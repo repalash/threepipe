@@ -124,6 +124,23 @@ describe('fitBodyToMesh', () => {
         expect(fit.description.beltY).toBe(0.95)
     })
 
+    test('an open top with no underside (only its walls) fits to a usable description: every field a number', () => {
+        // a 4 x 1.7 m tub, no roof over the middle and no floor: side walls 0.3 to 0.8 m up, rising to 1.0 m over the
+        // middle 2 m (rails), and end walls. The highest bins have only the rails: nothing at the centre line to measure
+        // the crown on
+        const walls = [box([-0.85, 0.3, -2], [-0.8, 0.8, 2]), box([0.8, 0.3, -2], [0.85, 0.8, 2]), box([-0.85, 0.8, -1], [-0.8, 1, 1]), box([0.8, 0.8, -1], [0.85, 1, 1]),
+            box([-0.85, 0.3, 1.95], [0.85, 0.8, 2]), box([-0.85, 0.3, -2], [0.85, 0.8, -1.95])]
+        const d = fitBodyToMesh(walls).description
+        const bad: string[] = []
+        const visit = (v: unknown, path: string) => {
+            if (typeof v === 'number') { if (!Number.isFinite(v)) bad.push(path) } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) visit(x, path + '.' + k)
+        }
+        visit(d, 'd')
+        expect(d.crown).toBe(0)
+        expect(bad).toEqual([])
+        expect(() => buildBodyLattice(d)).not.toThrow()
+    })
+
     test('a flat panel with vertices only at its corners still shows in the profile (its triangles are sampled)', () => {
         // a body box from z -2 to 2, and a roof panel as one quad (two triangles) at y 1.5 from z -1 to 1
         const roof: FitMesh = {positions: [-0.6, 1.5, -1, 0.6, 1.5, -1, 0.6, 1.5, 1, -0.6, 1.5, 1], index: [0, 2, 1, 0, 3, 2]}
