@@ -8,7 +8,7 @@
 import {describe, expect, test} from 'vitest'
 import {
     bodyLattice, bodyCage, buildBodyLattice, buildShellLattice, DamageLattice, damageReadouts, fitBodyToMesh, FitMesh,
-    FitWheel, sampleBodyProfile, STAND_IN_BODY, tessellateBody,
+    FitWheel, sampleBodyProfile, scaleBody, STAND_IN_BODY, tessellateBody,
 } from '../../plugins/soft-damage/src'
 
 /** The stand-in's outer surface as a triangle mesh (4 cm quads, two triangles each). */
@@ -97,6 +97,17 @@ describe('fitBodyToMesh', () => {
         for (let i = 0; i < 3; i++) expect(cm.sections[i].top).toBeCloseTo(m.sections[i].top * 100, 0)
         expect(cm.axles[0]).toBeCloseTo(m.axles[0] * 100, 0)
         expect(cm.firewallZ).toBeCloseTo(m.firewallZ * 100, 0)
+        // every length, the beads' ridges too (a crease seed: 1.5 cm on the car is 1.5 units in centimetres); the ratios
+        // kept. The cm mesh is the m mesh times 100 in float32, so the fits agree to rounding (0.5 unit)
+        const k = scaleBody(m, 100)
+        expect(cm.beads.length).toBe(k.beads.length)
+        cm.beads.forEach((b, i) => {
+            expect(b.height).toBeCloseTo(k.beads[i].height, 6)
+            expect(Math.abs(b.z - k.beads[i].z)).toBeLessThan(0.5)
+            expect(b.scale).toBe(k.beads[i].scale)
+        })
+        for (const f of ['crown', 'edgeRadius', 'endTaper', 'endDrop', 'beltY', 'roofHalfWidth', 'mountHalfWidth'] as const) expect(Math.abs(cm[f] - k[f])).toBeLessThan(0.5)
+        expect(cm.endNarrow).toBeCloseTo(m.endNarrow, 3)
     })
 
     test('without wheels: the axles at 31 % of the length when no wheel arches are found, and a note says so', () => {

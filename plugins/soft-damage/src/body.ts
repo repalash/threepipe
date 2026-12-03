@@ -299,6 +299,25 @@ export function fitBody(d: BodyDescription, size: {length: number, width: number
     }
 }
 
+/**
+ * A description in other units: every length times `k` (sizes, heights, stations, radii, the beads' ridge heights), the
+ * ratios kept (`endNarrow`, the beads' yield scales). Not {@link fitBody}, which fits a description to another car's
+ * size and keeps the beads' ridges at their size (a stamped bead is the same on a bigger car).
+ */
+export function scaleBody(d: BodyDescription, k: number): BodyDescription {
+    return {
+        ...d,
+        length: d.length * k, width: d.width * k, floorY: d.floorY * k,
+        sections: d.sections.map(s => ({name: s.name, zMin: s.zMin * k, zMax: s.zMax * k, top: s.top * k})),
+        beltY: d.beltY * k, roofHalfWidth: d.roofHalfWidth * k,
+        endTaper: d.endTaper * k, endDrop: d.endDrop * k, endLift: d.endLift === undefined ? undefined : d.endLift * k,
+        crown: d.crown * k, edgeRadius: d.edgeRadius * k,
+        firewallZ: d.firewallZ * k, bulkheadZ: d.bulkheadZ * k,
+        beads: d.beads.map(b => ({z: b.z * k, scale: b.scale, height: b.height * k})),
+        axles: d.axles.map(z => z * k), mountHalfWidth: d.mountHalfWidth * k,
+    }
+}
+
 /** What {@link bodyLattice} and {@link standInBody} return. */
 export type BodyLattice = ReturnType<typeof bodyLattice>
 

@@ -16,7 +16,7 @@ export type {
 } from './lattice'
 export {
     standInZones, STAND_IN_BODY, ZONE_NOSE, ZONE_CABIN, ZONE_TAIL, ZONE_DOOR, profileTop, roundBoxParam, bodyPoint,
-    tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, buildBodyLattice, HINGE_TEAR, MOUNT_TEAR,
+    tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, scaleBody, buildBodyLattice, HINGE_TEAR, MOUNT_TEAR,
 } from './body'
 export type {BodySection, BodyDescription, BodyLattice, BodyLatticeOptions, BuiltBodyLattice, PartSpec} from './body'
 export {sampleBodyProfile, bodyFromProfile, fitBodyToMesh, profileZ, FIT_RULES} from './fit'

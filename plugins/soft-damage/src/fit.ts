@@ -1,5 +1,5 @@
 import type {Vec3} from './lattice'
-import {BodyDescription, BodySection, fitBody} from './body'
+import {BodyDescription, BodySection, scaleBody} from './body'
 
 /**
  * Auto-fit: a {@link BodyDescription} fitted to a car mesh, so a lattice can be built for any car without a hand-written
@@ -475,7 +475,8 @@ export function bodyFromProfile(p: BodyProfile, options: FitOptions = {}): BodyF
         beads,
         axles: axles.map(round), mountHalfWidth: round(mount),
     }
-    if (unit !== 1) d = fitBody(d, {length: d.length * unit, width: d.width * unit, height: (roof - crown) * unit})
+    // back to the model's units: every length, the beads' ridges included (fitBody would keep them at their metre size)
+    if (unit !== 1) d = scaleBody(d, unit)
     if (options.overrides) d = {...d, ...options.overrides}
     return {description: d, profile: p, wheels, axlesFrom, top: tm, notes}
 }
