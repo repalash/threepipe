@@ -1,5 +1,5 @@
 import type {BodyOptions, RAPIER, RapierPhysics} from '@threepipe/rapier'
-import {buildShellLattice, DamageLattice, DamageSolverOptions, IntruderShape, ShellLattice, ShellLatticeOptions} from '../lattice'
+import {buildShellLattice, DamageLattice, DamageSolverOptions, IntruderShape, ObstacleReaction, ShellLattice, ShellLatticeOptions} from '../lattice'
 import type {PartSpec} from '../body'
 import {applyContact, CONTACT, damageReadouts, END_FACE, lightObstacleCap} from '../contract'
 import {cross3, norm, Q4, rotate, V3} from './math'
@@ -18,7 +18,8 @@ export interface DamageImpact {
 /** An impact on the hull as the damage measures it ({@link RapierDamageBody.onImpact}). */
 export interface HullImpact {
     other: RAPIER.Collider
-    /** The impulse on the body in this event (N s), after the cap for light dynamic objects. */
+    /** The impulse on the body in this event (N s): a rigid contact's (after the cap for light dynamic objects), or a
+     * crush's in this step (the lattice's reaction). */
     impulse: number
     /** The closing speed along the impulse (m/s; at most `CONTACT.minClosing` is a push, not a hit). */
     closing: number
@@ -26,7 +27,7 @@ export interface HullImpact {
     point: V3
 }
 
-/** Contact data per impact event fed to the lattice (a debug read-out). */
+/** Contact data per impact event or crush step fed to the lattice (a debug read-out). */
 export interface FedImpact {step: number, points: number, impulse: number, accepted: number}
 
 export interface RapierDamageBodyOptions {
@@ -48,7 +49,7 @@ export interface RapierDamageBodyOptions {
     /** Rapier interaction groups of the hull's colliders (memberships in the high 16 bits, filter in the low 16; default
      * {@link DEFAULT_HULL_GROUPS}: a group of its own, so loose parts can leave it out, colliding with all). */
     groups?: number
-    /** Report hull impacts above this impulse per step (N s, default 200). */
+    /** Report hull impacts above this impulse per step (N s, default 200): a rigid contact's, or a crush's per step. */
     impactThreshold?: number
     friction?: number
     restitution?: number
@@ -74,26 +75,102 @@ export interface RapierDamageBodyOptions {
 /** A contact point (body frame) and its impulse (N s). */
 interface P {p: V3, j: number}
 
+/** An obstacle's shape in its collider's frame (a box: a cuboid, or a slab for shapes without a closed form), or
+ * another damage body's hull box ('car', posed with that body each step). */
+type ColliderShape =
+    | {kind: 'box', center: V3, axes: [V3, V3, V3], half: V3}
+    | {kind: 'cylinder', halfHeight: number, radius: number}
+    | {kind: 'ball', radius: number}
+type LocalShape = ColliderShape | {kind: 'car'}
+
+/** What stops the body in a crush: see {@link RapierDamageBody._classify}. */
+interface ObstacleClass {
+    /** Its body (null: a collider without one, part of the fixed world). */
+    body: RAPIER.RigidBody | null
+    car: RapierDamageBody | null
+    /** It moves under the reaction (a dynamic body): it takes the opposite impulse. */
+    dynamic: boolean
+}
+
+/**
+ * An obstacle the body crushes against (see the core's contract): the lattice carries the contact, the hull's contact
+ * with it is off for the cells in `off`.
+ */
+interface Crush extends ObstacleClass {
+    /** The lattice's obstacle key. */
+    key: number
+    /** The collider that started it (another car: its body's colliders all count). */
+    collider: RAPIER.Collider
+    /** 'crush' while it closes; 'rest' once it has stopped (the lattice still keeps the nodes out of it). */
+    phase: 'crush' | 'rest'
+    local: LocalShape
+    /** Its shape in the body's frame at the start of the step (where the lattice sweeps it from). */
+    shape: IntruderShape
+    /** The hull cells (collider handles) whose contact with it is off. */
+    off: Set<number>
+    /** The contact's normal (body frame, into the body): the direction of the reactions, summed with a decay of
+     * NORMAL_DECAY per step (one step's pushes on a pole are mostly sideways and pointed anywhere), starting from the
+     * contact that started it. The point (body frame): the last step's pushes', else the contact's. */
+    normal: V3
+    reactions: V3
+    point: V3
+    /** Coulomb friction between the lattice and the obstacle: the mean of the hull's and the obstacle's (Rapier's default
+     * rule). */
+    friction: number
+}
+
 /** A manifold point's weight in a clustered contact pair (see handleImpact): how far it is inside this (m). */
 const CLUSTER_TOUCH = 0.01
 /** After an impact, the velocity from before it is kept this long (s): the crush runs on after the body stopped. */
 const PRE_IMPACT_WINDOW = 0.3
+/** The fastest other body the contact search looks out for (m/s, relative): a crush starts the step the hull would
+ * first touch the obstacle, so the search covers what the two can close in a step. */
+const DETECT_SPEED = 40
+/** Slack of the contact search (m): a contact this far beyond what the step closes still starts the crush. */
+const DETECT_MARGIN = 0.005
+/** Closer than this (m), a cell touches the obstacle: its closest points' normal is not reliable. */
+const DETECT_TOUCH = 0.001
+/** The share of a crush's summed reactions kept per step, for its normal: the last few steps count. */
+const NORMAL_DECAY = 0.8
+/** The summed reactions a crush starts with, along the contact's normal (N s): the first pushes don't turn it alone. */
+const NORMAL_PRIOR = 100
+/** A resting crush contact whose cells are all clear of its obstacle ends once the lattice sleeps or the hull is this
+ * far from it (m). */
+const CLEAR_DISTANCE = 0.25
+
+const add3 = (a: V3, b: V3): V3 => ({x: a.x + b.x, y: a.y + b.y, z: a.z + b.z})
+const sub3 = (a: V3, b: V3): V3 => ({x: a.x - b.x, y: a.y - b.y, z: a.z - b.z})
+const scale3 = (a: V3, k: number): V3 => ({x: a.x * k, y: a.y * k, z: a.z * k})
+const dot3 = (a: V3, b: V3) => a.x * b.x + a.y * b.y + a.z * b.z
+const len3 = (a: V3) => Math.hypot(a.x, a.y, a.z)
+const conj = (q: Q4): Q4 => ({x: -q.x, y: -q.y, z: -q.z, w: q.w})
+const v3 = (v: V3): V3 => ({x: v.x, y: v.y, z: v.z})
 
 /**
- * A Rapier body with soft damage: the damage lattice in its local frame, fed from its contacts and stepped with the
- * world, and its collider rebuilt from the dented lattice when a crush settles. Built on `@threepipe/rapier`'s
- * {@link RapierPhysics} (any Rapier build: pass the deterministic one for repeatable results across machines).
+ * A Rapier body with soft damage: the damage lattice in its local frame, stepped with the world, its collider rebuilt
+ * from the dented lattice, and its crashes run through its crush. Built on `@threepipe/rapier`'s {@link RapierPhysics}
+ * (any Rapier build: pass the deterministic one for repeatable results across machines).
  *
  * - Collider: convex hulls of the outer lattice nodes in a grid of cells along and across the body (a compound, so a
- *   crushed front is not filled in as one convex hull would). Rebuilt from the dented nodes when the lattice falls
- *   asleep after a hit, not while it crushes.
- * - Impacts: call {@link handleImpact} for every impact event (`physics.onImpact(e => body.handleImpact(e))`, or a
- *   {@link DamageRoster} for several bodies). The contact manifolds of the pair give the impulse, its direction and
- *   the points; the obstacle's shape (box, cylinder or ball from its collider, the other body's hull box for another
- *   damage body, a slab at the contact for other shapes) intrudes into the lattice at the closing speed; the footprint
- *   splat is the fallback (the core's `applyContact`).
- * - Each fixed step (a `beforeStep` hook): the lattice steps, loose parts update, the hull is rebuilt when the crush
- *   settled, and the velocities before the step are kept for the next step's closing speeds.
+ *   crushed front is not filled in as one convex hull would). Rebuilt from the dented nodes when a crush ends and when
+ *   the lattice falls asleep, not while it crushes.
+ * - Crushes (the core's contract): before each step, the obstacles the hull would first touch in it are found (the
+ *   static world, a held rail, another damage body, a tracked or heavy body; closing faster than `crushSpeed`). From
+ *   then on the hull does not collide with that obstacle (`RapierPhysics.contactFilters`); the obstacle, where it
+ *   really is, is pressed into the lattice each step, and the reaction of the nodes it pushes is applied to the body
+ *   (and its opposite to a moving obstacle) at their positions, so the car moves on through its crush, decelerated by
+ *   its structure, and an off-centre hit turns it. When it has stopped (or the crush is at its limit, then stopped as
+ *   by a rigid contact), the hull is rebuilt from the dented nodes and its contact turned on again where it is clear
+ *   of the obstacle: the dented nose rests against it.
+ * - Rigid impacts (light dynamic bodies: a cone, a crate): call {@link handleImpact} for every impact event
+ *   (`physics.onImpact(e => body.handleImpact(e))`, or a {@link DamageRoster} for several bodies). The contact
+ *   manifolds of the pair give the impulse (capped by what the light body can deliver), its direction and the points;
+ *   the obstacle's shape intrudes into the lattice at the closing speed; the footprint splat is the fallback (the
+ *   core's `applyContact`). Impacts with obstacles that crush are only reported ({@link onImpact}).
+ * - Before each fixed step (a `beforeStep` hook): the contacts that start a crush in it are searched. After it (an
+ *   `afterStep` hook, after the impact events): the crush contacts are pressed, the lattice steps, their reactions are
+ *   applied (they act in the next step), loose parts update, and the hull is rebuilt when a crush ended or the lattice
+ *   settled.
  *
  * Frame: the lattice's (+z forward, +y up, the origin on the ground under the middle of the car), the body's local
  * frame.
@@ -102,27 +179,27 @@ export class RapierDamageBody {
     readonly lattice: ShellLattice
     damage: DamageLattice
     readonly body: RAPIER.RigidBody
-    /** The hull's colliders (rebuilt when a crush settles). */
+    /** The hull's colliders (rebuilt when a crush ends and when the lattice settles). */
     colliders: RAPIER.Collider[] = []
     /** Bumped each time the lattice moved (re-skin the meshes when it changes). */
     version = 0
     readonly fed: FedImpact[] = []
     /** Loose panels (hinges, mounts), if any. */
     readonly parts: RapierDamageParts
-    /** Use the obstacle's shape as an intruder (else only the footprint splat). */
+    /** A rigid impact uses the obstacle's shape as an intruder (else only the footprint splat). */
     intruders = true
-    /** Told of every impact on the hull with an impulse, whether it dents or not (hit feedback, sounds). */
+    /** Told of every impact on the hull with an impulse, whether it dents or not (hit feedback, sounds): a rigid impact
+     * once per obstacle and step (its contact events with the hull's cells together), a crush each step. */
     onImpact: ((e: HullImpact) => void) | null = null
     /**
-     * Whether a dynamic collider's body is held by load-limited joints that give no momentum back (a guard rail piece
-     * on its posts): the impulse the solver applied is then the body's real momentum change, so its own mass does not
-     * cap it, and its hit adds up over its pieces and steps as one obstacle with the returned key. Null: not held.
+     * Whether a dynamic collider's body is held by load-limited joints (a guard rail piece on its posts): such a body is
+     * an obstacle that crushes whatever its own mass, and takes the reaction (its joints pass the load on).
      */
-    heldBy: ((collider: RAPIER.Collider) => number | null) | null = null
+    heldBy: ((collider: RAPIER.Collider) => boolean) | null = null
     /**
-     * The other damage body a rigid body is, if any (a {@link DamageRoster} sets it). Another car is an obstacle that
-     * moves: the closing speed needs its velocity before the step, and it intrudes as one obstacle (its hull's box),
-     * keyed by the car, not by the hull cell that touched.
+     * The other damage body a rigid body is, if any (a {@link DamageRoster} sets it). Two damage bodies crush each other:
+     * each presses the other's hull box into its lattice (each to the middle of their overlap), and they share the
+     * reactions so that momentum is conserved.
      */
     carOf: ((body: RAPIER.RigidBody) => RapierDamageBody | null) | null = null
     /** The body's velocity before the latest impact (what a torn-off panel carries on with). */
@@ -131,13 +208,39 @@ export class RapierDamageBody {
     readonly contact: typeof CONTACT
 
     private readonly _stepHook: () => void
+    private readonly _detectHook = () => this._detect()
     private readonly _ownsBody: boolean
     private readonly _o: RapierDamageBodyOptions
     private _vCar: V3 = {x: 0, y: 0, z: 0}
     private _hullBox: {center: V3, half: V3} = {center: {x: 0, y: 0, z: 0}, half: {x: 0, y: 0, z: 0}}
     private _lastImpactStep = -100
-    private readonly _tracked: {body: RAPIER.RigidBody, v: V3}[] = []
+    private readonly _tracked: RAPIER.RigidBody[] = []
     private readonly _preImpactSteps: number
+    /** The crush contacts in the order they started, and their lookup by the obstacle's collider (another damage body:
+     * by its rigid body). */
+    private readonly _crushes: Crush[] = []
+    private readonly _byCollider = new Map<number, Crush>()
+    private readonly _byBody = new Map<number, Crush>()
+    /** The linear velocity before the step of each dynamic body near the hull (recorded by the contact search before the
+     * step): a rigid impact's closing speed and momentum cap use it, the obstacle's velocity after the step being its
+     * bounce. */
+    private readonly _vBefore = new Map<number, V3>()
+    /** The step's rigid impacts by the obstacle's collider handle (see handleImpact). */
+    private readonly _impacts = new Map<number, {other: RAPIER.Collider, points: P[], n: V3}>()
+    private _crushKey = 0
+    /** The hull's collider handles, and whether they have the contact filter hook on (while there are crushes). */
+    private _cells = new Set<number>()
+    /** The centre of each hull cell's points (body frame). */
+    private _cellCenters: V3[] = []
+    private _hooksOn = false
+    /** The contact filter: drops the pairs of a hull cell and an obstacle it crushes (decided before the step). */
+    private readonly _filter = (c1: number, c2: number, b1: number | null, b2: number | null) => {
+        if (!this._crushes.length) return true
+        let cell: number, oc: number, ob: number | null
+        if (this._cells.has(c1)) { cell = c1; oc = c2; ob = b2 } else if (this._cells.has(c2)) { cell = c2; oc = c1; ob = b1 } else return true
+        const cr = this._byCollider.get(oc) ?? (ob !== null ? this._byBody.get(ob) : undefined)
+        return !cr || !cr.off.has(cell)
+    }
 
     constructor(readonly physics: RapierPhysics, readonly options: RapierDamageBodyOptions) {
         this._o = options
@@ -150,22 +253,33 @@ export class RapierDamageBody {
         this.body = options.body ?? physics.createBody(options.bodyOptions ?? {ccd: true, angularDamping: 0.05})
         this._rebuildHull(this.lattice.restPos)
         this.parts = new RapierDamageParts(this, options.parts ?? [])
-        // after each fixed step's event drain (the impacts were fed then), before the next step
+        // after each fixed step, after its impact events (the rigid impacts were fed then): the lattice follows the step
+        // just done, so its nodes match the body's pose as it is drawn, and the reactions act in the next step
         this._stepHook = () => {
             const wasAwake = !this.damage.asleep
-            if (wasAwake) this._updateFloor()
+            this._applyImpacts()
+            this._pressCrushes()
+            if (!this.damage.asleep) this._updateFloor()
             if (this.damage.step(this.physics.dt)) { this.version++; this.parts.update() }
-            // the crush settled: the collider takes the dented shape (else loose panels rest on, and later hits meet,
-            // the undamaged hull: a torn-off hood floated over a crushed front)
-            if (wasAwake && this.damage.asleep) this._rebuildHull(this.damage.positions)
+            const ended = this._react()
+            // a crush ended, or the lattice settled: the collider takes the dented shape (else loose panels rest on, and
+            // later hits meet, the undamaged hull: a torn-off hood floated over a crushed front)
+            if (ended || wasAwake && this.damage.asleep) this._rebuildHull(this.damage.positions)
+            this._restCrushes()
             this.parts.tick()
             const v = this.body.linvel(); this._vCar = {x: v.x, y: v.y, z: v.z}
             // remember the speed before an impact for a while after it (the crush runs on after the car has stopped)
             if (this.physics.steps - this._lastImpactStep > this._preImpactSteps) this.preImpactVelocity = this._vCar
-            for (const t of this._tracked) { const b = t.body.linvel(); t.v = {x: b.x, y: b.y, z: b.z} }
         }
-        physics.beforeStep.push(this._stepHook)
+        physics.afterStep.push(this._stepHook)
+        // before each step, with the velocities it will integrate (set by anything since the last one): the obstacles the
+        // hull would first touch in it start a crush
+        physics.beforeStep.push(this._detectHook)
+        physics.contactFilters.push(this._filter)
     }
+
+    /** The hull's friction. */
+    private get _friction() { return this._o.friction ?? 0.5 }
 
     /** The body's velocity before the current step (another body's closing speed against this one). */
     get velocityBefore(): Readonly<V3> { return this._vCar }
@@ -173,19 +287,21 @@ export class RapierDamageBody {
     get hullBox(): Readonly<{center: V3, half: V3}> { return this._hullBox }
     /** The physics step count when the body last took an impact (its hull or a panel; -100: none since the reset). */
     get lastImpactStep() { return this._lastImpactStep }
+    /** Obstacles the lattice carries the contact with: crushing, or resting against the dented body. */
+    get numCrushes() { return this._crushes.length }
+    /** Whether a crush is in progress (an obstacle is still closing). */
+    get crushing() { return this._crushes.some(c => c.phase === 'crush') }
 
     /**
-     * A dynamic body driven into this one at a known speed (a crash-test sled, a ram): its velocity before each step
-     * gives the closing speed of its contacts, and its impulse is not capped by its own momentum.
+     * A dynamic body driven into this one (a crash-test sled, a ram): an obstacle that crushes whatever its mass (else
+     * a body lighter than `CONTACT.heavyShare` of this one is knocked away by the rigid contact).
      */
     trackObstacle(body: RAPIER.RigidBody) {
-        if (this._tracked.some(t => t.body === body)) return
-        const v = body.linvel()
-        this._tracked.push({body, v: {x: v.x, y: v.y, z: v.z}})
+        if (!this._tracked.includes(body)) this._tracked.push(body)
     }
 
     untrackObstacle(body: RAPIER.RigidBody) {
-        const i = this._tracked.findIndex(t => t.body === body)
+        const i = this._tracked.indexOf(body)
         if (i >= 0) this._tracked.splice(i, 1)
     }
 
@@ -197,7 +313,7 @@ export class RapierDamageBody {
         const hit = this.physics.world.castRayAndGetNormal(new R.Ray({x: c.x, y: c.y, z: c.z}, {x: 0, y: -1, z: 0}), 4, true,
             R.QueryFilterFlags.EXCLUDE_SENSORS, this._o.floorGroups, undefined, this.body)
         if (!hit) { this.damage.floor = null; return }
-        const qi = {x: -q.x, y: -q.y, z: -q.z, w: q.w}
+        const qi = conj(q)
         const normal = rotate(qi, {x: hit.normal.x, y: hit.normal.y, z: hit.normal.z})
         const point = rotate(qi, {x: c.x - t.x, y: c.y - hit.timeOfImpact - t.y, z: c.z - t.z})
         this.damage.floor = {normal, offset: normal.x * point.x + normal.y * point.y + normal.z * point.z}
@@ -212,7 +328,7 @@ export class RapierDamageBody {
      * Replaces the body's collider with convex hulls of the outer lattice nodes at `positions`, one per cell of a grid
      * over the body's length and width (nodes picked by their rest position, so a cell follows its own nodes as they
      * are crushed), with masses by node count. Across too: a pole's notch is in the middle of the width, and a
-     * full-width slice filled it in.
+     * full-width slice filled it in. The crush contacts' cells are set again (see {@link _setOff}).
      */
     private _rebuildHull(positions: ArrayLike<number>) {
         const o = this._o, p = this.physics, R = p.R, rp = this.lattice.restPos, n = this.lattice.numOuter
@@ -236,17 +352,20 @@ export class RapierDamageBody {
         }
         for (const c of this.colliders) p.removeCollider(c, false)
         this.colliders = []
-        const lo = {x: Infinity, y: Infinity, z: Infinity}, hi = {x: -Infinity, y: -Infinity, z: -Infinity}
+        const lo = {x: Infinity, y: Infinity, z: Infinity}, hi = {x: -Infinity, y: -Infinity, z: -Infinity}, cellCenters: V3[] = []
         const total = cells.reduce((m, sl) => m + sl.length, 0)
         const mass = o.mass ?? 1200, groups = o.groups ?? DEFAULT_HULL_GROUPS
         const colliderOptions = {
-            friction: o.friction ?? 0.5, restitution: o.restitution ?? 0.05,
+            friction: this._friction, restitution: o.restitution ?? 0.05,
             membership: groups >>> 16 & 0xffff, filter: groups & 0xffff, impactThreshold: (o.impactThreshold ?? 200) / p.dt,
         }
         for (const sl of cells) {
             const desc = sl.length >= 12 ? R.ColliderDesc.convexHull(Float32Array.from(sl)) : null
             if (!desc) continue
             this.colliders.push(p.addCollider(desc, {...colliderOptions, mass: mass * sl.length / total}, this.body))
+            let cx = 0, cy = 0, cz = 0
+            for (let i = 0; i < sl.length; i += 3) { cx += sl[i]; cy += sl[i + 1]; cz += sl[i + 2] }
+            cellCenters.push({x: cx * 3 / sl.length, y: cy * 3 / sl.length, z: cz * 3 / sl.length})
             // the hull's bounds: its shape when it hits another car (the hull's points are in the body's frame)
             for (let i = 0; i < sl.length; i += 3) {
                 lo.x = Math.min(lo.x, sl[i]); lo.y = Math.min(lo.y, sl[i + 1]); lo.z = Math.min(lo.z, sl[i + 2])
@@ -254,15 +373,25 @@ export class RapierDamageBody {
             }
         }
         if (this.colliders.length) this._hullBox = {center: {x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2, z: (lo.z + hi.z) / 2}, half: {x: (hi.x - lo.x) / 2, y: (hi.y - lo.y) / 2, z: (hi.z - lo.z) / 2}}
+        this._cells = new Set(this.colliders.map(c => c.handle))
+        this._cellCenters = cellCenters
+        // Rapier updates a body's mass properties at its next step: until then the old cells and the new counted both
+        // (2400 kg for a 1200 kg body), for anything that applies an impulse or reads the mass before it
+        this.body.recomputeMassPropertiesFromColliders()
+        if (this._hooksOn) this._setHooks(true, true)
+        for (const c of this._crushes) this._setOff(c)
         o.onHull?.(this)
     }
 
     /** Whether a collider handle is one of the hull's. */
-    isHullCollider(handle: number) { return this.colliders.some(c => c.handle === handle) }
+    isHullCollider(handle: number) { return this._cells.has(handle) }
 
-    /** A fresh, undamaged lattice and hull (a repair, a restart); loose parts back on. The body is not moved. */
+    /** A fresh, undamaged lattice and hull (a repair, a restart); loose parts back on, crush contacts ended. The body is
+     * not moved. */
     reset() {
         this.parts.reset()
+        this._endCrushes()
+        this._impacts.clear()
         this.preImpactVelocity = {x: 0, y: 0, z: 0}
         this._lastImpactStep = -100
         this.damage = new DamageLattice(this.lattice, this._o.solver)
@@ -278,20 +407,380 @@ export class RapierDamageBody {
      * creations and replays the same steps.
      */
     dispose() {
-        const i = this.physics.beforeStep.indexOf(this._stepHook)
-        if (i >= 0) this.physics.beforeStep.splice(i, 1)
+        const i = this.physics.afterStep.indexOf(this._stepHook)
+        if (i >= 0) this.physics.afterStep.splice(i, 1)
+        const d = this.physics.beforeStep.indexOf(this._detectHook)
+        if (d >= 0) this.physics.beforeStep.splice(d, 1)
+        const f = this.physics.contactFilters.indexOf(this._filter)
+        if (f >= 0) this.physics.contactFilters.splice(f, 1)
         this.parts.dispose()
+        this._endCrushes()
+        this._impacts.clear()
         this._tracked.length = 0
         for (let k = this.colliders.length - 1; k >= 0; k--) this.physics.removeCollider(this.colliders[k], false)
         this.colliders = []
+        this._cells.clear()
         if (this._ownsBody) this.physics.removeBody(this.body)
     }
 
     /** Gameplay read-outs: the deepest dent, the front and rear crush, the key points (see `damageReadouts`). */
     readouts(endFace = END_FACE) { return damageReadouts(this.damage, endFace) }
 
+    // ---------- crushes ----------
+
+    /**
+     * What a collider is to a crush: an obstacle that stops the body (the static world: a collider without a body, a
+     * fixed or kinematic body; another damage body; a held or tracked body; a dynamic body of at least `heavyShare` of
+     * this body's mass), or null (this body, or a light dynamic body: the rigid contact knocks it away).
+     */
+    private _classify(co: RAPIER.Collider): ObstacleClass | null {
+        const b = co.parent()
+        if (!b) return {body: null, car: null, dynamic: false}
+        if (b.handle === this.body.handle) return null
+        if (!b.isDynamic()) return {body: b, car: null, dynamic: false}
+        const car = this.carOf?.(b) ?? null
+        if (car) return {body: b, car, dynamic: true}
+        if (this._tracked.some(t => t.handle === b.handle) || this.heldBy?.(co)) return {body: b, car: null, dynamic: true}
+        if (b.mass() >= this.contact.heavyShare * this.body.mass()) return {body: b, car: null, dynamic: true}
+        return null
+    }
+
+    /** The crush contact with an obstacle's collider (another damage body: with its body), if any. */
+    private _crushOf(co: RAPIER.Collider, car: RapierDamageBody | null) {
+        return car ? this._byBody.get(car.body.handle) : this._byCollider.get(co.handle)
+    }
+
+    /** The hull's bounding radius about the centre of mass (m). */
+    private _radius() {
+        const hb = this._hullBox, c = this.body.localCom()
+        return len3(hb.half) + len3(sub3(hb.center, c))
+    }
+
+    /**
+     * Before the step: the obstacles the hull would first touch in it, closing faster than `crushSpeed`, start a crush
+     * (or an obstacle resting against the body starts one again). The search: the colliders in the hull's box grown by
+     * what the step can close, then each hull cell's contact with them (its normal and the velocities at its point).
+     */
+    private _detect() {
+        this._vBefore.clear()
+        if (!this.colliders.length) return
+        const p = this.physics, R = p.R, dt = p.dt, body = this.body
+        const t = body.translation(), q = body.rotation(), v = body.linvel(), w = body.angvel(), hb = this._hullBox
+        const rad = this._radius()
+        const reach = (len3(v) + len3(w) * rad + DETECT_SPEED) * dt + DETECT_MARGIN
+        const center = add3(v3(t), rotate(q, hb.center))
+        const found: RAPIER.Collider[] = []
+        p.world.intersectionsWithShape(center, q, new R.Cuboid(hb.half.x + reach, hb.half.y + reach, hb.half.z + reach), c => { found.push(c); return true },
+            R.QueryFilterFlags.EXCLUDE_SENSORS, this._o.groups ?? DEFAULT_HULL_GROUPS, undefined, body)
+        for (const co of found) {
+            if (!co.isValid()) continue
+            // every dynamic body in reach (DETECT_SPEED covers one closing at up to 40 m/s), light ones too
+            const parent = co.parent()
+            if (parent && parent.isDynamic() && !this._vBefore.has(parent.handle)) this._vBefore.set(parent.handle, v3(parent.linvel()))
+            const cls = this._classify(co)
+            if (!cls) continue
+            if (this._crushOf(co, cls.car)?.phase === 'crush') continue
+            const ob = cls.body, ov = ob ? ob.linvel() : {x: 0, y: 0, z: 0}, ow = ob ? ob.angvel() : {x: 0, y: 0, z: 0}
+            // the most the two can close at any point of the hull: can't crush, skip the cells
+            const oc = ob ? ob.worldCom() : center
+            const most = len3(sub3(v3(v), v3(ov))) + len3(w) * rad + len3(ow) * (len3(sub3(v3(oc), center)) + rad)
+            if (most <= this.contact.crushSpeed) continue
+            let best: {point: V3, normal: V3, closing: number} | null = null
+            for (let k = 0; k < this.colliders.length; k++) {
+                const cell = this.colliders[k], cc = add3(v3(t), rotate(q, this._cellCenters[k]))
+                const vc = v3(body.velocityAtPoint(cc)), vo = ob ? v3(ob.velocityAtPoint(cc)) : {x: 0, y: 0, z: 0}
+                // does the cell reach the obstacle within the step, moving as it does at its centre? (a shape cast: its
+                // normal at the hit is exact, where the closest points' of two shapes a millimetre apart were off by
+                // degrees against a large ground box, and a sliding car's speed along it read as closing)
+                const hit = cell.castCollider(vc, co, vo, 0, dt, false)
+                if (!hit) continue
+                let point: V3, n: V3 | null
+                // apart by more than a touch at the start: the normal at the hit; touching (a cast that hits at once, the
+                // two closer than DETECT_TOUCH), it is as degenerate as the closest points' (a hit 0.1 mm away gave one
+                // 50 degrees off the ground's)
+                if (len3(sub3(vc, vo)) * hit.time_of_impact > DETECT_TOUCH) {
+                    // the obstacle's outward normal at the hit, reversed: a hull cell's rounded edge on a flat face (the
+                    // nose settling on the ground) gave its own facet's normal, tilted forward, and the car's speed along
+                    // the ground read as closing
+                    const oq = co.rotation(), ot = v3(co.translation())
+                    n = scale3(rotate(oq, v3(hit.normal2)), -1)
+                    point = add3(add3(ot, rotate(oq, v3(hit.witness2))), scale3(vo, hit.time_of_impact))
+                } else {
+                    // touching or overlapping already: the contact's normal (see _contactNormal)
+                    const sc = cell.contactCollider(co, DETECT_MARGIN)
+                    if (!sc) continue
+                    point = scale3(add3(v3(sc.point1), v3(sc.point2)), 0.5)
+                    n = this._contactNormal(cell, co, sc)
+                    if (!n) continue
+                }
+                // the normal points out of the cell, towards the obstacle
+                const vp = sub3(v3(body.velocityAtPoint(point)), ob ? v3(ob.velocityAtPoint(point)) : {x: 0, y: 0, z: 0})
+                const closing = dot3(vp, n)
+                if (closing <= this.contact.crushSpeed) continue
+                if (!best || closing > best.closing) best = {point, normal: n, closing}
+            }
+            if (best) this._startCrush(co, cls, best.point, best.normal)
+        }
+    }
+
+    /**
+     * The normal of a hull cell's contact with a collider (world, out of the cell): the closest points' normal while they
+     * are apart; touching or overlapping, that normal is degenerate (a nose resting on the ground gave one 45 degrees
+     * off vertical), so the contact manifold's from the last step, if the pair has one with contacts.
+     */
+    private _contactNormal(cell: RAPIER.Collider, co: RAPIER.Collider, sc: RAPIER.ShapeContact): V3 | null {
+        if (sc.distance > DETECT_TOUCH) return v3(sc.normal1)
+        let n: V3 | null = null
+        this.physics.world.contactPair(cell, co, (m, flipped) => {
+            if (n || !m.numContacts()) return
+            const mn = m.normal(), s = flipped ? -1 : 1
+            n = {x: mn.x * s, y: mn.y * s, z: mn.z * s}
+        })
+        return n
+    }
+
+    /**
+     * Starts a crush against an obstacle (or starts one again for an obstacle resting against the body): its contact
+     * with every hull cell is off from this step. `point` and `normal` (world, out of the body towards the obstacle) are
+     * the contact's. Another damage body starts its side of it too.
+     */
+    private _startCrush(co: RAPIER.Collider, cls: ObstacleClass, point: V3, normal: V3) {
+        const t = this.body.translation(), qi = conj(this.body.rotation())
+        let c = this._crushOf(co, cls.car)
+        if (!c) {
+            c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : this._localShape(co, point, normal),
+                shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
+                point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2}
+            this._crushes.push(c)
+            if (cls.car) this._byBody.set(cls.car.body.handle, c)
+            else this._byCollider.set(co.handle, c)
+            c.shape = this._shapeNow(c)
+        }
+        c.phase = 'crush'
+        this._setOff(c)
+        this._setHooks(true)
+        this._lastImpactStep = this.physics.steps
+        // the other damage body crushes too (it may not have found the contact itself: its search is its own)
+        const other = cls.car
+        if (other && other._crushOf(this.colliders[0], this)?.phase !== 'crush' && this.colliders.length)
+            other._startCrush(this.colliders[0], {body: this.body, car: this, dynamic: true}, point, scale3(normal, -1))
+    }
+
+    /** The obstacle's shape in its collider's frame. A shape without a closed form (a triangle mesh, a convex hull) is a
+     * slab 3 m wide and 1 m deep with its face at the contact `point`, across `normal` (world, towards it). */
+    private _localShape(co: RAPIER.Collider, point: V3, normal: V3): ColliderShape {
+        const T = this.physics.R.ShapeType
+        switch (co.shapeType()) {
+        case T.Cuboid: {
+            const h = co.halfExtents()
+            if (h) return {kind: 'box', center: {x: 0, y: 0, z: 0}, axes: [{x: 1, y: 0, z: 0}, {x: 0, y: 1, z: 0}, {x: 0, y: 0, z: 1}], half: v3(h)}
+            break
+        }
+        case T.Cylinder: return {kind: 'cylinder', halfHeight: co.halfHeight(), radius: co.radius()}
+        case T.Ball: return {kind: 'ball', radius: co.radius()}
+        default: break
+        }
+        // an infinite plane is right for a flat floor but cut the full width of the car at a wall's corner
+        const nn = norm(normal), t1 = Math.abs(nn.y) < 0.9 ? norm(cross3(nn, {x: 0, y: 1, z: 0})) : norm(cross3(nn, {x: 1, y: 0, z: 0}))
+        const t2 = cross3(nn, t1), ot = co.translation(), oqi = conj(co.rotation())
+        return {kind: 'box', center: rotate(oqi, sub3(add3(point, nn), v3(ot))), axes: [rotate(oqi, t1), rotate(oqi, t2), rotate(oqi, nn)], half: {x: 1.5, y: 1.5, z: 1}}
+    }
+
+    /**
+     * A crush obstacle's shape in the body's frame now. Another damage body: its hull box, moved back by half of the two
+     * hull boxes' overlap along the contact's normal, so each body crushes to the middle of the overlap (the two crushes
+     * add up to it; an even split, whatever the two structures' strengths). Moved back by the other body's measured
+     * crush instead, the two lattices fed each other and the crush went on growing after the hit.
+     */
+    private _shapeNow(c: Crush): IntruderShape {
+        if (c.local.kind !== 'car') return this._inBodyFrame(c.local, c.collider)
+        const t = v3(this.body.translation()), qi = conj(this.body.rotation())
+        const car = c.car!, ot = v3(car.body.translation()), oq = car.body.rotation(), hb = car.hullBox, mine = this._hullBox
+        const ax = (a: V3) => rotate(qi, rotate(oq, a))
+        const axes: [V3, V3, V3] = [ax({x: 1, y: 0, z: 0}), ax({x: 0, y: 1, z: 0}), ax({x: 0, y: 0, z: 1})]
+        const cb = rotate(qi, sub3(add3(ot, rotate(oq, hb.center)), t))
+        // towards the other body, and the two boxes' extents along it
+        const d = scale3(c.normal, -1)
+        const ra = Math.abs(mine.half.x * d.x) + Math.abs(mine.half.y * d.y) + Math.abs(mine.half.z * d.z)
+        const rb = Math.abs(hb.half.x * dot3(axes[0], d)) + Math.abs(hb.half.y * dot3(axes[1], d)) + Math.abs(hb.half.z * dot3(axes[2], d))
+        const overlap = Math.max(0, ra + rb - dot3(sub3(cb, mine.center), d))
+        return {kind: 'box', center: add3(cb, scale3(d, overlap / 2)), axes, half: {...hb.half}}
+    }
+
+    /** A shape in a collider's frame, posed with the collider, in the body's frame now. */
+    private _inBodyFrame(L: ColliderShape, co: RAPIER.Collider): IntruderShape {
+        const t = v3(this.body.translation()), qi = conj(this.body.rotation()), ot = v3(co.translation()), oq = co.rotation()
+        const ax = (a: V3) => rotate(qi, rotate(oq, a))
+        switch (L.kind) {
+        case 'box': return {kind: 'box', center: rotate(qi, sub3(add3(ot, rotate(oq, L.center)), t)), axes: [ax(L.axes[0]), ax(L.axes[1]), ax(L.axes[2])], half: {...L.half}}
+        case 'cylinder': return {kind: 'cylinder', center: rotate(qi, sub3(ot, t)), axis: ax({x: 0, y: 1, z: 0}), halfHeight: L.halfHeight, radius: L.radius}
+        case 'ball': return {kind: 'ball', center: rotate(qi, sub3(ot, t)), radius: L.radius}
+        }
+    }
+
+    /** Each step, before the lattice's: every crush obstacle pressed where it is now, swept from where it was. */
+    private _pressCrushes() {
+        for (const c of [...this._crushes]) {
+            if (!c.collider.isValid() && !c.car || c.car && !c.car.body.isValid() || c.body && !c.body.isValid()) { this._endCrush(c); continue }
+            const now = this._shapeNow(c)
+            this.damage.pressObstacle(c.key, now, {from: c.shape, crushing: c.phase === 'crush', friction: c.friction})
+            c.shape = now
+        }
+    }
+
+    /**
+     * After the lattice's step: each crush's reaction on the body (and the opposite on a moving obstacle), then its
+     * closing speed: stopped, or at the crush's limit (then stopped as by a rigid contact), it ends. Returns true when a
+     * crush ended (the hull is rebuilt).
+     */
+    private _react() {
+        let ended = false
+        const dt = this.physics.dt, max = this.damage.options.maxDisplacement
+        for (const c of this._crushes) {
+            const r = this.damage.obstacleReaction(c.key)
+            if (!r) continue
+            const closing0 = this._closing(c)
+            if (r.pushes > 0) this._applyReaction(c, r, closing0)
+            const closing = this._closing(c)
+            // the crush would reach the rigid frame (a hardpoint) or the lattice's backstop in the next step
+            const reach = Math.max(0, closing) * dt + this.contact.limitMargin
+            const limit = r.hardpoint || r.hardpointDistance <= this.contact.limitMargin || r.maxDisplacement + reach >= max
+            if (limit && closing > 0) this._stop(c, closing)
+            if (c.phase === 'crush' && (closing <= this.contact.crushEnd || limit)) { c.phase = 'rest'; ended = true }
+        }
+        return ended
+    }
+
+    /**
+     * The reaction of a crush's pushes on the body: the impulse the obstacle gave the lattice, at the pushes' positions
+     * (its moment), and its opposite on a moving obstacle. Against another damage body each side applies half of its
+     * own reaction to both bodies: the two halves sum to equal and opposite impulses (momentum conserved), the mean of
+     * the two lattices' reactions.
+     *
+     * Inelastic: the reaction can stop the closing at the contact but not push the bodies apart (it is scaled down to
+     * leave the closing speed at zero, and is nothing once they separate). The lattice's elastic energy is not given
+     * back as a rebound: its yield strain (1 % and more, a yield force through its compliance) is five times and more
+     * steel's 0.2 %, so for the same force it stores that much more, and returning it threw the stand-in back off a
+     * 50 km/h wall at 4 m/s (e = 0.3, a metre of gap; barrier tests rebound at e = 0.1-0.2).
+     */
+    private _applyReaction(c: Crush, r: ObstacleReaction, closing: number) {
+        const body = this.body, t = v3(body.translation()), q = body.rotation()
+        const J = r.impulse, jm = len3(J)
+        if (!(jm > 0)) return
+        c.reactions = add3(scale3(c.reactions, NORMAL_DECAY), J)
+        c.normal = norm(c.reactions)
+        c.point = r.point
+        const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
+        const moving = c.dynamic && c.body ? c.body : null
+        // the share that brings the closing speed at the contact to zero, at most all of it
+        const share = c.car ? 0.5 : 1, jn = dot3(J, c.normal) * share
+        const k = invEffectiveMass(body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
+        const s = share * (jn > 0 ? Math.max(0, Math.min(1, closing / (jn * k))) : 1)
+        // a hit while it crushes (resting against the dented body after, it is a push)
+        if (c.phase === 'crush') {
+            this._lastImpactStep = this.physics.steps
+            this.fed.push({step: this.physics.steps, points: r.pushes, impulse: jm, accepted: 1})
+            // another damage body's colliders are replaced when its hull is rebuilt: its current one
+            if (this.onImpact && jm >= (this._o.impactThreshold ?? 200))
+                this.onImpact({other: c.car?.colliders[0] ?? c.collider, impulse: jm, closing, point: pw})
+        }
+        if (!(s > 0)) return
+        const Jw = rotate(q, scale3(J, s)), Lw = rotate(q, scale3(r.moment, s))
+        // the moment about the frame's origin (the body's translation), moved to the centre of mass
+        const com = v3(body.worldCom())
+        body.applyImpulse(Jw, true)
+        body.applyTorqueImpulse(add3(Lw, cross3(sub3(t, com), Jw)), true)
+        if (moving) {
+            const oc = v3(moving.worldCom())
+            moving.applyImpulse(scale3(Jw, -1), true)
+            moving.applyTorqueImpulse(scale3(add3(Lw, cross3(sub3(t, oc), Jw)), -1), true)
+        }
+    }
+
+    /** The closing speed at a crush's contact (m/s, positive: the body moves into the obstacle). */
+    private _closing(c: Crush) {
+        const t = v3(this.body.translation()), q = this.body.rotation()
+        const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
+        const vb = v3(this.body.velocityAtPoint(pw)), vo = c.body ? v3(c.body.velocityAtPoint(pw)) : {x: 0, y: 0, z: 0}
+        return -dot3(sub3(vb, vo), nw)
+    }
+
+    /** The crush is at its limit: the closing speed at the contact is removed by one impulse along its normal, as a rigid
+     * contact would (the effective masses of both bodies at the point). */
+    private _stop(c: Crush, closing: number) {
+        const t = v3(this.body.translation()), q = this.body.rotation()
+        const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
+        const moving = c.dynamic && c.body ? c.body : null
+        const k = invEffectiveMass(this.body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
+        if (!(k > 0)) return
+        const j = scale3(nw, closing / k)
+        this.body.applyImpulseAtPoint(j, pw, true)
+        moving?.applyImpulseAtPoint(scale3(j, -1), pw, true)
+    }
+
+    /**
+     * After the reactions (and a hull rebuild): resting crush contacts give each cell its contact back once it is clear
+     * of the obstacle, and end when all are and the lattice sleeps (or the body has left the obstacle).
+     */
+    private _restCrushes() {
+        for (const c of [...this._crushes]) {
+            if (c.phase !== 'rest') continue
+            for (const cell of this.colliders) if (c.off.has(cell.handle) && !this._overlaps(cell, c)) c.off.delete(cell.handle)
+            if (!c.off.size && (this.damage.asleep || !this._near(c, CLEAR_DISTANCE))) this._endCrush(c)
+        }
+    }
+
+    /** The cells whose contact with a crush's obstacle is off: all while it crushes, those still inside it after. */
+    private _setOff(c: Crush) {
+        c.off = new Set(this.colliders.filter(cell => c.phase === 'crush' || this._overlaps(cell, c)).map(cell => cell.handle))
+    }
+
+    /** The obstacle's colliders (another damage body: its hull's). */
+    private _obstacleColliders(c: Crush) {
+        return c.car ? c.car.colliders : c.collider.isValid() ? [c.collider] : []
+    }
+
+    /** Whether a hull cell is inside a crush's obstacle deeper than `restSlop`. */
+    private _overlaps(cell: RAPIER.Collider, c: Crush) {
+        for (const oc of this._obstacleColliders(c)) {
+            const sc = cell.contactCollider(oc, 0)
+            if (sc && sc.distance < -this.contact.restSlop) return true
+        }
+        return false
+    }
+
+    /** Whether any hull cell is within `distance` of a crush's obstacle. */
+    private _near(c: Crush, distance: number) {
+        for (const oc of this._obstacleColliders(c)) for (const cell of this.colliders) if (cell.contactCollider(oc, distance)) return true
+        return false
+    }
+
+    private _endCrush(c: Crush) {
+        this.damage.releaseObstacle(c.key)
+        this._crushes.splice(this._crushes.indexOf(c), 1)
+        if (this._byCollider.get(c.collider.handle) === c) this._byCollider.delete(c.collider.handle)
+        if (c.car && this._byBody.get(c.car.body.handle) === c) this._byBody.delete(c.car.body.handle)
+        if (!this._crushes.length) this._setHooks(false)
+    }
+
+    private _endCrushes() {
+        while (this._crushes.length) this._endCrush(this._crushes[this._crushes.length - 1])
+    }
+
+    /** The contact filter hook on the hull's cells: on while there are crushes (Rapier calls the filter only for pairs
+     * with a hooked collider). */
+    private _setHooks(on: boolean, force = false) {
+        if (on === this._hooksOn && !force) return
+        this._hooksOn = on
+        const R = this.physics.R
+        for (const c of this.colliders) c.setActiveHooks(on ? R.ActiveHooks.FILTER_CONTACT_PAIRS : R.ActiveHooks.NONE)
+    }
+
+    // ---------- rigid impacts ----------
+
     /** Feeds an impact event to the lattice if it involves the hull (or a loose part's joint load). Returns true if it
-     * did. */
+     * did. Only a light dynamic body dents (the rigid impact); an obstacle that crushes is reported (its crushes are the
+     * step's). */
     handleImpact(e: DamageImpact) {
         if (this.parts.recordImpact(e)) return true
         const mine = this.isHullCollider(e.collider1.handle) ? 1 : this.isHullCollider(e.collider2.handle) ? 2 : 0
@@ -300,12 +789,10 @@ export class RapierDamageBody {
         const other = mine === 1 ? e.collider2 : e.collider1
         // removed since the event was raised (by an earlier impact listener: a prop shattered into debris)
         if (!other.isValid()) return false
-        const q = this.body.rotation()
-        const qi = {x: -q.x, y: -q.y, z: -q.z, w: q.w}
         const points: P[] = []
         let n: V3 = {x: 0, y: 0, z: 0}
         // this event's pair only: each cell of the compound touching the obstacle raises its own event (looping over
-        // all cells here would count a hit once per cell); same-obstacle events within a hit add up in the intruder
+        // all cells here would count a hit once per cell); the step's events with one obstacle are added up below
         const mineC = mine === 1 ? e.collider1 : e.collider2
         // Rapier 0.21 clusters the manifolds of a pair that has several (a triangle mesh: one per triangle) before the
         // solver, and the impulses stay in the clusters, which rapier.js doesn't expose: the pair's manifolds keep their
@@ -338,94 +825,90 @@ export class RapierDamageBody {
                 n = {x: n.x + r.nw.x * j, y: n.y + r.nw.y * j, z: n.z + r.nw.z * j}
             }
         }
-        let total = points.reduce((s, p) => s + p.j, 0)
-        if (!(total > 0)) return true
-        // a light dynamic object can't deliver more than its own momentum (about 2 m v for a bounce), whatever the
-        // solver applied in this step (a breakable rigid joint stops the body for a step before it breaks and gives the
-        // momentum back): props dent the car little, walls and posts fully. A body held by load-limited joints that
-        // give nothing back (a guard rail on its posts) delivers what the solver applied: its joints pass the load on,
-        // its own mass is no bound; so does a tracked obstacle
-        const ob0 = other.parent()
-        const held = this.heldBy?.(other) ?? null
-        // another damage body: it takes its own side of this contact pair (the roster gives it the same event)
-        const otherCar = ob0 && this.carOf ? this.carOf(ob0) : null
-        const tracked = ob0 && this._tracked.length ? this._tracked.find(t => t.body.handle === ob0.handle) ?? null : null
-        if (ob0 && ob0.isDynamic() && !tracked && held === null) {
-            const vc = this._vCar, vo = otherCar ? otherCar.velocityBefore : ob0.linvel()
-            const rel = Math.hypot(vc.x - vo.x, vc.y - vo.y, vc.z - vo.z)
-            const cap = lightObstacleCap(ob0.mass(), rel)
-            if (total > cap) { const k = cap / total; for (const p of points) p.j *= k; total = cap }
-        }
-        // the impulse on the body pushes into it: minus the outward normal, in the body's frame
-        const nl = rotate(qi, n), nlen = Math.hypot(nl.x, nl.y, nl.z) || 1
-        const dir = {x: -nl.x / nlen, y: -nl.y / nlen, z: -nl.z / nlen}
-        // impulse-weighted contact centre (body frame)
-        const c = points.reduce((a, p) => ({x: a.x + p.p.x * p.j / total, y: a.y + p.p.y * p.j / total, z: a.z + p.p.z * p.j / total}), {x: 0, y: 0, z: 0})
-        // the closing speed along the impulse, from the other body's velocity before the step (the world is at rest; a
-        // dynamic prop counts as at rest: light, and capped above)
-        const vOther = tracked ? tracked.v : otherCar ? otherCar.velocityBefore : {x: 0, y: 0, z: 0}
-        const vRel = rotate(qi, {x: this._vCar.x - vOther.x, y: this._vCar.y - vOther.y, z: this._vCar.z - vOther.z})
-        // the obstacle moves into the body at minus the body's relative velocity, along dir
-        const closing = -(vRel.x * dir.x + vRel.y * dir.y + vRel.z * dir.z)
-        if (this.onImpact) {
-            const t = this.body.translation(), cw = rotate(q, c)
-            this.onImpact({other, impulse: total, closing, point: {x: t.x + cw.x, y: t.y + cw.y, z: t.z + cw.z}})
-        }
-        // the obstacle's key: a rail run, another car (its first collider: one key for all its cells), or the collider.
-        // Both of the first come in parts that add up (`spread`): a rail run's hit over its pieces and steps, a car's
-        // over its hull cells, each cell pair its own event (a car coming down on a roof touched it with three cells in
-        // one step, 400-700 N s each, none past the deadband alone)
-        const key = held ?? (otherCar?.colliders.length ? otherCar.colliders[0].handle : other.handle)
-        let t: V3 | null = null
-        const result = applyContact(this.damage, {
-            impulse: {x: dir.x * total, y: dir.y * total, z: dir.z * total},
-            closing,
-            shape: this.intruders ? () => this._shapeInCarFrame(other, qi, c, dir, otherCar) : undefined,
-            key,
-            spread: held !== null || otherCar !== null,
-            points: points.map(p => p.p),
-            weights: points.map(p => p.j),
-            // the obstacle's footprint on the body: the distance from a node to the other collider
-            distance: local => {
-                if (!t) t = this.body.translation()
-                const r = rotate(q, local), world = {x: t.x + r.x, y: t.y + r.y, z: t.z + r.z}
-                const pr = other.projectPoint(world, true)
-                if (!pr) return null
-                return pr.isInside ? 0 : Math.hypot(pr.point.x - world.x, pr.point.y - world.y, pr.point.z - world.z)
-            },
-        }, this.contact)
-        // a contact that is not closing (a block resting against the car, both sliding) is a push, not a hit
-        if (result.kind !== 'push') this.fed.push({step: this.physics.steps, points: points.length, impulse: total, accepted: result.accepted})
+        if (!points.some(p => p.j > 0)) return true
+        // the step's contacts with one obstacle add up (each cell of the hull touching it raises its own event, each
+        // under the deadband on its own): the momentum cap and the deadband apply to their sum, after the step's events
+        // (_applyImpacts, in the step hook)
+        let acc = this._impacts.get(other.handle)
+        if (!acc) this._impacts.set(other.handle, acc = {other, points: [], n: {x: 0, y: 0, z: 0}})
+        for (const pt of points) acc.points.push(pt)
+        acc.n = add3(acc.n, n)
         return true
     }
 
-    /** The other collider's shape in the body's frame, or a slab at the contact for shapes without a closed form. */
-    private _shapeInCarFrame(other: RAPIER.Collider, qi: Q4, contact: V3, dir: V3, otherCar: RapierDamageBody | null = null): IntruderShape {
-        const t = this.body.translation(), ot = other.translation(), oq = other.rotation()
-        const center = rotate(qi, {x: ot.x - t.x, y: ot.y - t.y, z: ot.z - t.z})
-        const axis = (v: V3) => rotate(qi, rotate(oq, v))
-        // another car (its hull cells are convex hulls, no closed form): the box of its hull, posed with that car (the
-        // cells' colliders sit at the body's origin)
-        if (otherCar) {
-            const hb = otherCar.hullBox, cw = rotate(oq, hb.center)
-            return {kind: 'box', center: rotate(qi, {x: ot.x + cw.x - t.x, y: ot.y + cw.y - t.y, z: ot.z + cw.z - t.z}),
-                axes: [axis({x: 1, y: 0, z: 0}), axis({x: 0, y: 1, z: 0}), axis({x: 0, y: 0, z: 1})], half: {...hb.half}}
+    /** Applies the step's rigid impacts (see handleImpact): one per obstacle, its events' contacts together. */
+    private _applyImpacts() {
+        if (!this._impacts.size) return
+        const q = this.body.rotation(), qi = conj(q)
+        for (const {other, points, n} of this._impacts.values()) {
+            if (!other.isValid()) continue
+            let total = points.reduce((s, p) => s + p.j, 0)
+            if (!(total > 0)) continue
+            const ob = other.parent()
+            // an obstacle that crushes: its crushes start before the step (a contact that reaches the solver closes under
+            // crushSpeed, or rests against the dented body), so this is only reported
+            const crushes = this._classify(other) !== null
+            // a light dynamic object can't deliver more than its own momentum (about 2 m v for a bounce), whatever the
+            // solver applied in this step (a breakable rigid joint stops the body for a step before it breaks and gives the
+            // momentum back): props dent the car little
+            if (!crushes && ob && ob.isDynamic()) {
+                const vc = this._vCar, vo = this._vBefore.get(ob.handle) ?? ob.linvel()
+                const cap = lightObstacleCap(ob.mass(), Math.hypot(vc.x - vo.x, vc.y - vo.y, vc.z - vo.z))
+                if (total > cap) { const k = cap / total; for (const p of points) p.j *= k; total = cap }
+            }
+            // the impulse on the body pushes into it: minus the outward normal, in the body's frame
+            const nl = rotate(qi, n), nlen = Math.hypot(nl.x, nl.y, nl.z) || 1
+            const dir = {x: -nl.x / nlen, y: -nl.y / nlen, z: -nl.z / nlen}
+            // impulse-weighted contact centre (body frame)
+            const c = points.reduce((a, p) => ({x: a.x + p.p.x * p.j / total, y: a.y + p.p.y * p.j / total, z: a.z + p.p.z * p.j / total}), {x: 0, y: 0, z: 0})
+            // the closing speed along the impulse, from the velocities before the step: a prop falling onto a parked car
+            // closes at its own speed (a fixed body's linvel is zero, a kinematic one's is its own motion)
+            const vOther = !ob ? {x: 0, y: 0, z: 0} : this.carOf?.(ob)?.velocityBefore ?? this._vBefore.get(ob.handle) ?? ob.linvel()
+            const vRel = rotate(qi, {x: this._vCar.x - vOther.x, y: this._vCar.y - vOther.y, z: this._vCar.z - vOther.z})
+            // the obstacle moves into the body at minus the body's relative velocity, along dir
+            const closing = -(vRel.x * dir.x + vRel.y * dir.y + vRel.z * dir.z)
+            if (this.onImpact) {
+                const t = this.body.translation(), cw = rotate(q, c)
+                this.onImpact({other, impulse: total, closing, point: {x: t.x + cw.x, y: t.y + cw.y, z: t.z + cw.z}})
+            }
+            if (crushes) continue
+            let t: V3 | null = null
+            const result = applyContact(this.damage, {
+                impulse: {x: dir.x * total, y: dir.y * total, z: dir.z * total},
+                closing,
+                shape: this.intruders ? () => this._intruderShape(other, qi, c, dir) : undefined,
+                key: other.handle,
+                points: points.map(p => p.p),
+                weights: points.map(p => p.j),
+                // the obstacle's footprint on the body: the distance from a node to the other collider
+                distance: local => {
+                    if (!t) t = this.body.translation()
+                    const r = rotate(q, local), world = {x: t.x + r.x, y: t.y + r.y, z: t.z + r.z}
+                    const pr = other.projectPoint(world, true)
+                    if (!pr) return null
+                    return pr.isInside ? 0 : Math.hypot(pr.point.x - world.x, pr.point.y - world.y, pr.point.z - world.z)
+                },
+            }, this.contact)
+            // a contact that is not closing (a block resting against the car, both sliding) is a push, not a hit
+            if (result.kind !== 'push') this.fed.push({step: this.physics.steps, points: points.length, impulse: total, accepted: result.accepted})
         }
-        const T = this.physics.R.ShapeType
-        switch (other.shapeType()) {
-        case T.Cuboid: {
-            const h = other.halfExtents()
-            if (!h) break
-            return {kind: 'box', center, axes: [axis({x: 1, y: 0, z: 0}), axis({x: 0, y: 1, z: 0}), axis({x: 0, y: 0, z: 1})], half: {x: h.x, y: h.y, z: h.z}}
-        }
-        case T.Cylinder: return {kind: 'cylinder', center, axis: axis({x: 0, y: 1, z: 0}), halfHeight: other.halfHeight(), radius: other.radius()}
-        case T.Ball: return {kind: 'ball', center, radius: other.radius()}
-        default: break
-        }
-        // no closed form (triangle meshes): a slab, 3 m wide and 1 m deep, with its face at the contact. An infinite
-        // plane is right for a flat floor but cut the full width of the car at a wall's corner
-        const nn = dir, t1 = Math.abs(nn.y) < 0.9 ? norm(cross3(nn, {x: 0, y: 1, z: 0})) : norm(cross3(nn, {x: 1, y: 0, z: 0}))
-        const t2 = cross3(nn, t1)
-        return {kind: 'box', center: {x: contact.x - nn.x, y: contact.y - nn.y, z: contact.z - nn.z}, axes: [t1, t2, nn], half: {x: 1.5, y: 1.5, z: 1}}
+        this._impacts.clear()
     }
+
+    /** A rigid impact's intruder: the other collider's shape in the body's frame (a slab at the contact for shapes
+     * without a closed form). */
+    private _intruderShape(other: RAPIER.Collider, qi: Q4, contact: V3, dir: V3): IntruderShape {
+        const t = v3(this.body.translation()), q = conj(qi)
+        return this._inBodyFrame(this._localShape(other, add3(t, rotate(q, contact)), rotate(q, scale3(dir, -1))), other)
+    }
+}
+
+/** The inverse effective mass of a body at a world point along a unit direction: 1/m + (r x n) . I^-1 (r x n). */
+function invEffectiveMass(b: RAPIER.RigidBody, p: V3, n: V3) {
+    const c = b.worldCom(), r = {x: p.x - c.x, y: p.y - c.y, z: p.z - c.z}, rn = cross3(r, n)
+    const I = b.effectiveWorldInvInertia()
+    const ix = I.m11 * rn.x + I.m12 * rn.y + I.m13 * rn.z
+    const iy = I.m12 * rn.x + I.m22 * rn.y + I.m23 * rn.z
+    const iz = I.m13 * rn.x + I.m23 * rn.y + I.m33 * rn.z
+    return b.invMass() + rn.x * ix + rn.y * iy + rn.z * iz
 }

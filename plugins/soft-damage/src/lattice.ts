@@ -538,6 +538,16 @@ export function buildShellLattice(opts: ShellLatticeOptions): ShellLattice {
 export interface DamageSolverOptions {
     /** XPBD substeps per step, one iteration each (Small Steps). Tune yields at a fixed count. */
     substeps: number
+    /**
+     * Substeps per step while an obstacle crushes ({@link DamageLattice.pressObstacle}). A crush sweeps the obstacle
+     * through the lattice at the real closing speed, and the stiff edges converge only over many substeps: the stand-in's
+     * nose pushed in by a wall at 2 m/s (lattice only) resisted with a mean 57, 127, 170, 193 and 220 kN (12-42 cm of
+     * crush) at 8, 16, 24, 32 and 64 substeps. At 8 a crush was a quarter of its converged strength and every 50 km/h hit
+     * ran to the crush's limit (the yields hardly mattered: 2.5x the nose's yield gave 14 % more). 24: the stand-in stops
+     * from 50 km/h in about 54 cm at 15 g mean; 32 gave the same within 2 cm for 1.3x the cost. Impacts the body takes
+     * rigidly keep `substeps` (their dents are tuned at it).
+     */
+    crushSubsteps: number
     /** Velocity damping per step while awake (fraction). */
     damping: number
     /** Velocity damping per step once the hit is over (plastic window closed, no pending momentum or intruder): what is
@@ -577,14 +587,18 @@ export interface DamageSolverOptions {
     maxDisplacement: number
     /** Enable edge tearing at the zones' breakStrain. */
     breakable: boolean
-    /** Share of the contact impulse that goes into the lattice (s in deformation.md 5). */
+    /** Share of the contact impulse that goes into the lattice (s in deformation.md 5), for an impact the body takes
+     * rigidly ({@link DamageLattice.addIntruder}, {@link DamageLattice.applyImpactPatch}: a light obstacle knocked away).
+     * A crush ({@link DamageLattice.pressObstacle}) has no transfer share: the obstacle pushes the nodes where it is. */
     impactTransfer: number
-    /** Peak node speed of a splat, m/s. Momentum beyond it is delivered over the next steps as a piston that keeps the
-     * struck patch moving at this speed until the momentum is spent (the crash pulse). Keeps per-substep motion well
-     * under the shell thickness so tets cannot be jumped over. */
+    /** Peak node speed of a splat or of a rigid impact's intruder, m/s. Momentum beyond it is delivered over the next
+     * steps as a piston that keeps the struck patch moving at this speed until the momentum is spent. Keeps per-substep
+     * motion well under the shell thickness so tets cannot be jumped over. (A crush moves at the body's real closing
+     * speed.) */
     maxSplatSpeed: number
-    /** Deadband, N s: subtracted from the transferred impulse (Wreckfest's minimum-momentum gate, "reduced deform
-     * strength in minor impacts"); impulses below it do nothing. */
+    /** Deadband of a rigid impact, N s: subtracted from the transferred impulse (Wreckfest's minimum-momentum gate,
+     * "reduced deform strength in minor impacts"); impulses below it do nothing. (A crush is gated by the adapter's
+     * closing speed, `CONTACT.crushSpeed`.) */
     minImpulse: number
     /** Region solve (deformation.md 6): an impact activates the nodes within this distance (m, at least 3 splat radii
      * + 0.5 m); the other nodes act as part of the rigid frame (kinematic) until the lattice sleeps. Besides the cost,
@@ -600,6 +614,7 @@ export interface DamageSolverOptions {
 
 export const DEFAULT_SOLVER: DamageSolverOptions = {
     substeps: 8,
+    crushSubsteps: 24,
     damping: 0.01,
     settleDamping: 0.08,
     yieldFlow: 1,
@@ -652,6 +667,133 @@ interface Intruder {
 /** Contacts with the same obstacle within this time of an intruder's start add to it (the solver spreads one hit
  * over a few steps); later ones are new hits, gated by the deadband. */
 const MERGE_WINDOW = 0.1
+
+/**
+ * What an obstacle pressed into the lattice did to it in the last step ({@link DamageLattice.pressObstacle}), in the
+ * car's frame. The impulse is the one the obstacle gave the nodes it pushed out of itself: the momentum of the
+ * projections (node mass x correction / substep), summed over the substeps.
+ */
+export interface ObstacleReaction {
+    /** The impulse on the lattice (N s), pointing into the car. */
+    impulse: XYZ
+    /** Its moment about the frame's origin (N m s): the sum of each push's position x its impulse. */
+    moment: XYZ
+    /** The impulse-weighted point of the pushes (m), and their impulse-weighted displacement from rest (m). */
+    point: XYZ
+    displacement: XYZ
+    /** The nodes pushed (counted once per substep). */
+    pushes: number
+    /** The largest displacement from rest of a pushed node (m). */
+    maxDisplacement: number
+    /** Whether it pushed a hardpoint (the rigid frame). */
+    hardpoint: boolean
+    /** How far the nearest hardpoint is from it moved on by one more step of its motion in this step (m; negative
+     * inside; Infinity without hardpoints): a crush whose obstacle would reach the rigid frame in the next step is at its
+     * limit. A hardpoint beside its path (a pole between the suspension mounts) stays clear. */
+    hardpointDistance: number
+}
+
+interface Obstacle {
+    from: IntruderShape
+    to: IntruderShape
+    crushing: boolean
+    friction: number
+    /** Accumulators of the step (see ObstacleReaction). */
+    jx: number, jy: number, jz: number
+    mx: number, my: number, mz: number
+    px: number, py: number, pz: number
+    dx: number, dy: number, dz: number
+    w: number
+    pushes: number
+    maxDisp: number
+    hardpoint: boolean
+    hardDist: number
+}
+
+/** A sleeping lattice wakes when a pressed obstacle is this far inside one of its nodes (m). */
+const OBSTACLE_WAKE_DEPTH = 0.002
+/** Nodes within this distance of a crushing obstacle (beyond its travel in the step) are activated before it reaches
+ * them (m): a kinematic node it passes into would be thrown out with a step's worth of penetration at once. */
+const OBSTACLE_AHEAD = 0.1
+
+const lerp3 = (a: XYZ, b: XYZ, f: number): XYZ => ({x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f})
+const unit3 = (a: XYZ): XYZ => { const l = Math.hypot(a.x, a.y, a.z) || 1; return {x: a.x / l, y: a.y / l, z: a.z / l} }
+const dist3 = (a: XYZ, b: XYZ) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** A shape part way (f, 0..1) from `a` to `b` (the same kind; else `b`): centres and points linearly, axes and
+ * normals by normalised linear interpolation, a box's axes orthonormalised again (small rotations between steps). */
+function lerpShape(a: IntruderShape, b: IntruderShape, f: number): IntruderShape {
+    if (f >= 1 || a.kind !== b.kind) return b
+    switch (b.kind) {
+    case 'ball': return {kind: 'ball', center: lerp3((a as typeof b).center, b.center, f), radius: b.radius}
+    case 'plane': return {kind: 'plane', point: lerp3((a as typeof b).point, b.point, f), normal: unit3(lerp3((a as typeof b).normal, b.normal, f))}
+    case 'cylinder': {
+        const s = a as typeof b
+        return {kind: 'cylinder', center: lerp3(s.center, b.center, f), axis: unit3(lerp3(s.axis, b.axis, f)), halfHeight: b.halfHeight, radius: b.radius}
+    }
+    case 'box': {
+        const s = a as typeof b
+        return {kind: 'box', center: lerp3(s.center, b.center, f), axes: orthonormal(s.axes.map((x, k) => lerp3(x, b.axes[k], f)) as [XYZ, XYZ, XYZ]), half: b.half}
+    }
+    }
+}
+
+/** Three near-orthonormal axes made orthonormal (Gram-Schmidt, the first kept). */
+function orthonormal([a, b, c]: [XYZ, XYZ, XYZ]): [XYZ, XYZ, XYZ] {
+    const x = unit3(a), bx = b.x * x.x + b.y * x.y + b.z * x.z
+    const y = unit3({x: b.x - bx * x.x, y: b.y - bx * x.y, z: b.z - bx * x.z})
+    const cx = c.x * x.x + c.y * x.y + c.z * x.z, cy = c.x * y.x + c.y * y.y + c.z * y.z
+    return [x, y, unit3({x: c.x - cx * x.x - cy * y.x, y: c.y - cx * x.y - cy * y.y, z: c.z - cx * x.z - cy * y.z})]
+}
+
+/** Pose `b` moved on by the motion from `a` to `b` (one more step of it; small rotations). */
+function extrapolateShape(a: IntruderShape, b: IntruderShape): IntruderShape {
+    if (a.kind !== b.kind) return b
+    const ex = (p: XYZ, q: XYZ): XYZ => ({x: 2 * q.x - p.x, y: 2 * q.y - p.y, z: 2 * q.z - p.z})
+    switch (b.kind) {
+    case 'ball': return {...b, center: ex((a as typeof b).center, b.center)}
+    case 'plane': return {...b, point: ex((a as typeof b).point, b.point), normal: unit3(ex((a as typeof b).normal, b.normal))}
+    case 'cylinder': { const s = a as typeof b; return {...b, center: ex(s.center, b.center), axis: unit3(ex(s.axis, b.axis))} }
+    case 'box': {
+        const s = a as typeof b
+        return {...b, center: ex(s.center, b.center), axes: orthonormal([ex(s.axes[0], b.axes[0]), ex(s.axes[1], b.axes[1]), ex(s.axes[2], b.axes[2])])}
+    }
+    }
+}
+
+/** Where a point fixed to a shape at pose `a` is at pose `b`, minus where it was (m): a box's rotation is followed
+ * (its axes), the other shapes translate (a cylinder's spin about its own axis does not move its surface). */
+function shapeMotion(a: IntruderShape, b: IntruderShape, px: number, py: number, pz: number, out: Vec3) {
+    out[0] = out[1] = out[2] = 0
+    if (a.kind !== b.kind) return
+    switch (b.kind) {
+    case 'ball': case 'cylinder': { const c0 = (a as typeof b).center; out[0] = b.center.x - c0.x; out[1] = b.center.y - c0.y; out[2] = b.center.z - c0.z; return }
+    case 'plane': { const p0 = (a as typeof b).point; out[0] = b.point.x - p0.x; out[1] = b.point.y - p0.y; out[2] = b.point.z - p0.z; return }
+    case 'box': {
+        const s = a as typeof b, dx = px - s.center.x, dy = py - s.center.y, dz = pz - s.center.z
+        let x = b.center.x - px, y = b.center.y - py, z = b.center.z - pz
+        for (let k = 0; k < 3; k++) {
+            const l = dx * s.axes[k].x + dy * s.axes[k].y + dz * s.axes[k].z, ax = b.axes[k]
+            x += l * ax.x; y += l * ax.y; z += l * ax.z
+        }
+        out[0] = x; out[1] = y; out[2] = z
+    }
+    }
+}
+
+/** How far any point of a shape moves from pose `a` to pose `b` at most (m, a bound). */
+function shapeTravel(a: IntruderShape, b: IntruderShape): number {
+    if (a.kind !== b.kind) return 0
+    switch (b.kind) {
+    case 'ball': return dist3((a as typeof b).center, b.center)
+    case 'plane': return dist3((a as typeof b).point, b.point) + dist3((a as typeof b).normal, b.normal)
+    case 'cylinder': { const s = a as typeof b; return dist3(s.center, b.center) + dist3(s.axis, b.axis) * (b.halfHeight + b.radius) }
+    case 'box': {
+        const s = a as typeof b, h = [b.half.x, b.half.y, b.half.z]
+        return dist3(s.center, b.center) + s.axes.reduce((m, ax, k) => m + dist3(ax, b.axes[k]) * h[k], 0)
+    }
+    }
+}
 
 /** Signed distance from p to the shape (negative inside) and the outward normal at the nearest surface point. */
 function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, out: Vec3): number {
@@ -706,9 +848,67 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
     }
 }
 
+/** A downward exit must end at least this far above the floor (m): a node can't get out under an obstacle that stands
+ * on the ground (the floor is closer than this to its bottom face). */
+const FLOOR_GAP = 0.02
+
 /**
- * The damage solver: a {@link ShellLattice} in the body's local frame, dented by impacts (`addIntruder`,
- * `applyImpact`, `applyImpactPatch`) and advanced by `step(dt)` once per physics step (a fixed `dt`). Asleep at rest
+ * The shortest way out of a shape for a point inside it: the depth (m) along the unit direction written to `out`.
+ * An exit downwards (against the floor's normal) counts only if it ends clear above the floor (`FLOOR_GAP`): a wall box
+ * or a pole stands on the ground, and its bottom face is no way out. A node at the ground pushed out through it slid
+ * under the wall and stayed in it (17 cm in a 50 km/h wall hit). Upward and sideways exits always count (the ground's
+ * own top face is the floor: a test on the exit point alone refused it when the ground, swept between two poses of a
+ * pitching car, sat a few cm off the floor plane, and threw the node out through a side 100 m away). With no exit left,
+ * the nearest.
+ */
+function shapeExit(sh: IntruderShape, px: number, py: number, pz: number, floor: {normal: XYZ, offset: number} | null, out: Vec3): number {
+    let best = Infinity, bx = 0, by = 0, bz = 0, any = Infinity, ax = 0, ay = 0, az = 0
+    const tryExit = (depth: number, dx: number, dy: number, dz: number) => {
+        if (depth < any) { any = depth; ax = dx; ay = dy; az = dz }
+        if (floor) {
+            const n = floor.normal
+            if (dx * n.x + dy * n.y + dz * n.z < -0.1 && (px + dx * depth) * n.x + (py + dy * depth) * n.y + (pz + dz * depth) * n.z < floor.offset + FLOOR_GAP) return
+        }
+        if (depth < best) { best = depth; bx = dx; by = dy; bz = dz }
+    }
+    switch (sh.kind) {
+    case 'plane': tryExit(-shapeDistance(sh, px, py, pz, out), sh.normal.x, sh.normal.y, sh.normal.z); break
+    case 'ball': { const d = shapeDistance(sh, px, py, pz, out); tryExit(-d, out[0], out[1], out[2]); break }
+    case 'box': {
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z, h = [sh.half.x, sh.half.y, sh.half.z]
+        for (let k = 0; k < 3; k++) {
+            const a = sh.axes[k], l = dx * a.x + dy * a.y + dz * a.z
+            tryExit(h[k] - l, a.x, a.y, a.z)
+            tryExit(h[k] + l, -a.x, -a.y, -a.z)
+        }
+        break
+    }
+    case 'cylinder': {
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z, a = sh.axis
+        const y = dx * a.x + dy * a.y + dz * a.z
+        let rx = dx - y * a.x, ry = dy - y * a.y, rz = dz - y * a.z
+        const rl = Math.hypot(rx, ry, rz)
+        if (rl > 1e-9) { rx /= rl; ry /= rl; rz /= rl } else {
+            // on the axis: any radial direction
+            const t = Math.abs(a.y) < 0.9 ? {x: 0, y: 1, z: 0} : {x: 1, y: 0, z: 0}
+            rx = a.y * t.z - a.z * t.y; ry = a.z * t.x - a.x * t.z; rz = a.x * t.y - a.y * t.x
+            const l = Math.hypot(rx, ry, rz); rx /= l; ry /= l; rz /= l
+        }
+        tryExit(sh.radius - rl, rx, ry, rz)
+        tryExit(sh.halfHeight - y, a.x, a.y, a.z)
+        tryExit(sh.halfHeight + y, -a.x, -a.y, -a.z)
+        break
+    }
+    }
+    if (best === Infinity) { best = any; bx = ax; by = ay; bz = az }
+    out[0] = bx; out[1] = by; out[2] = bz
+    return best
+}
+
+/**
+ * The damage solver: a {@link ShellLattice} in the body's local frame, crushed by obstacles pressed into it
+ * (`pressObstacle`), dented by impacts the body takes rigidly (`addIntruder`, `applyImpact`, `applyImpactPatch`), and
+ * advanced by `step(dt)` once per physics step (a fixed `dt`). Asleep at rest
  * (a step costs nothing); an impact wakes the region around it. Out: `positions` (the deformed nodes), `crush`,
  * `plasticStrain`, `keyDisplacement` and the other read-outs, and `bindPoints` for a mesh that bends with it.
  * The adapters (`@threepipe/soft-damage/rapier`) feed it from a physics engine; see the package README for the contract.
@@ -773,9 +973,7 @@ export class DamageLattice {
     private readonly _totalMass: number
     private _pending: PendingImpact[] = []
     private _intruders: Intruder[] = []
-    /** Spread hits below the deadband so far, per key (see addIntruder), and the lattice's clock (s, asleep too). */
-    private readonly _spread = new Map<number, {x: number, y: number, z: number, t: number}>()
-    private _time = 0
+    private readonly _obstacles = new Map<number, Obstacle>()
     private _asleep = true
     private _quietSteps = 0
     /** Seconds of plastic window left. */
@@ -862,6 +1060,8 @@ export class DamageLattice {
     /** Wakes the lattice with every node active (applyImpact wakes only the region around the hit). */
     wake() { this.activate(null, Infinity) }
 
+    /** Puts the lattice to sleep (at rest, no work per step). Pending impacts and intruders end; pressed obstacles stay
+     * (they wake it when pressed into it). */
     sleep() {
         this._asleep = true
         this.velocities.fill(0)
@@ -909,25 +1109,156 @@ export class DamageLattice {
     }
 
     /**
-     * An obstacle intruding into the car (the shape imprint the velocity splat can't give): the obstacle's shape, in
-     * the car's frame, moves into the car along `dir` (unit, the impulse direction) at `speed` (the closing speed of
-     * the contact). Every substep, nodes inside the shape are projected out to its surface; the momentum this gives
-     * them is counted against the lattice's share of the impulse (impactTransfer x |J|, less the deadband), and the
-     * intruder slows in proportion and stops when it is spent or has travelled maxDisplacement. The resistance comes
-     * from the structure (the edges pull pushed nodes back into the shape every substep), so the crush depth follows
-     * from the material: a wall flattens and folds the face it meets, a pole cuts a notch.
+     * An obstacle the car's body is pressed into, where it really is: the contact of a crush. The body's collider does
+     * not touch it (the adapter turns that contact off); the lattice does. Call it every step, before {@link step},
+     * with the obstacle's shape in the car's frame now (`shape`) and at the start of the step just simulated (`from`):
+     * over the substeps it moves from one to the other, so the car's motion into it during the step is swept through
+     * the lattice. Every substep, the nodes inside it are projected out to its surface, with Coulomb friction
+     * (`friction`, default 0) against sliding along it, and the momentum this gives them is summed with its moment
+     * ({@link obstacleReaction}): the adapter applies that impulse to the body (and its opposite to a moving obstacle),
+     * so the structure's own resistance (the edges, their yield and hardening, the compression limits and the
+     * hardpoints) decelerates the car through its crush. Without friction a pole slid between the nodes (a node ahead
+     * of it slips around the cylinder and the edge across closes again behind it) and passed through the shell.
+     *
+     * `crushing`: the hit is in progress, so the plastic window stays open and the lattice stays awake. Off (the crush
+     * has ended, the obstacle rests against the dented body): it keeps the nodes out of the obstacle and its elastic
+     * push is still summed (the rebound), but the lattice may settle and sleep, and a sleeping lattice wakes when the
+     * obstacle is pressed into one of its nodes. The obstacle stays until {@link releaseObstacle}.
+     * The nodes it reaches this step (and those just ahead of it) are activated.
+     */
+    pressObstacle(key: number, shape: IntruderShape, o: {from?: IntruderShape, crushing?: boolean, friction?: number} = {}) {
+        const from = o.from ?? shape, crushing = o.crushing ?? true, friction = o.friction ?? 0
+        let ob = this._obstacles.get(key)
+        if (!ob) {
+            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity}
+            this._obstacles.set(key, ob)
+        }
+        ob.from = from; ob.to = shape; ob.crushing = crushing; ob.friction = friction
+        // a resting obstacle wakes a sleeping lattice only when pressed into it (step); a crushing one activates what it
+        // can reach in this step and the next
+        if (!crushing && this._asleep) return
+        const ahead = crushing ? 2 * shapeTravel(from, shape) + OBSTACLE_AHEAD : OBSTACLE_WAKE_DEPTH
+        this._activateNear(shape, ahead, crushing ? 0.75 : 0)
+    }
+
+    /** Removes a pressed obstacle ({@link pressObstacle}). */
+    releaseObstacle(key: number) { this._obstacles.delete(key) }
+
+    /** Whether an obstacle is pressed with this key. */
+    hasObstacle(key: number) { return this._obstacles.has(key) }
+
+    /** What a pressed obstacle did in the last step (zero when nothing was pushed or the lattice slept), or null if no
+     * obstacle has this key. */
+    obstacleReaction(key: number): ObstacleReaction | null {
+        const ob = this._obstacles.get(key)
+        if (!ob) return null
+        const w = ob.w || 1
+        return {impulse: {x: ob.jx, y: ob.jy, z: ob.jz}, moment: {x: ob.mx, y: ob.my, z: ob.mz},
+            point: {x: ob.px / w, y: ob.py / w, z: ob.pz / w}, displacement: {x: ob.dx / w, y: ob.dy / w, z: ob.dz / w},
+            pushes: ob.pushes, maxDisplacement: ob.maxDisp, hardpoint: ob.hardpoint, hardpointDistance: ob.hardDist}
+    }
+
+    /**
+     * Activates the region around the nodes within `ahead` of a shape (none: nothing), as wide as the activation radius
+     * or the patch's extent plus `margin`, whichever is larger. Already active nodes stay as they are.
+     */
+    private _activateNear(shape: IntruderShape, ahead: number, margin: number) {
+        const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        let cx = 0, cy = 0, cz = 0, n = 0, inactive = 0
+        for (let i = 0; i < this.numNodes; i++) {
+            if (shapeDistance(shape, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp) >= ahead) continue
+            cx += p[3 * i]; cy += p[3 * i + 1]; cz += p[3 * i + 2]; n++
+            if (!this.nodeActive[i]) inactive++
+        }
+        if (!inactive) return
+        const c = {x: cx / n, y: cy / n, z: cz / n}
+        let ext = 0
+        for (let i = 0; i < this.numNodes; i++) {
+            if (shapeDistance(shape, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp) < ahead) ext = Math.max(ext, Math.hypot(p[3 * i] - c.x, p[3 * i + 1] - c.y, p[3 * i + 2] - c.z))
+        }
+        this.activate(c, Math.max(this.options.activationRadius, ext + margin))
+    }
+
+    /**
+     * One substep of the pressed obstacles, from `f0` to `f` (0..1] of the way through the step: each at its pose part
+     * way from where it was to where it is, the nodes inside it projected out, then friction (Macklin et al. 2014,
+     * "Unified Particle Physics for Real-Time Applications", 6.1): the node's slide along the surface in the substep,
+     * relative to the obstacle, is removed while it is under friction x the push (static), else cut by that much
+     * (kinetic). The pushes and their friction are summed as the obstacle's reaction.
+     */
+    private _solveObstacles(sdt: number, f0: number, f: number) {
+        if (!this._obstacles.size) return
+        const p = this.positions, q = this._prev, r = this.lattice.restPos, mass = this.lattice.nodeMass, hard = this.lattice.hardpoint
+        const w = this._invMass, an = this._activeNodes, n: Vec3 = [0, 0, 0], m: Vec3 = [0, 0, 0]
+        for (const ob of this._obstacles.values()) {
+            const sh0 = lerpShape(ob.from, ob.to, f0), sh = lerpShape(ob.from, ob.to, f)
+            for (const i of an) {
+                if (w[i] === 0) continue
+                if (shapeDistance(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], n) >= 0) continue
+                const depth = shapeExit(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)
+                let ux = depth * n[0], uy = depth * n[1], uz = depth * n[2]
+                if (ob.friction > 0) {
+                    // the slide relative to the obstacle's surface, after the push
+                    shapeMotion(sh0, sh, q[3 * i], q[3 * i + 1], q[3 * i + 2], m)
+                    let tx = p[3 * i] + ux - q[3 * i] - m[0], ty = p[3 * i + 1] + uy - q[3 * i + 1] - m[1], tz = p[3 * i + 2] + uz - q[3 * i + 2] - m[2]
+                    const tn = tx * n[0] + ty * n[1] + tz * n[2]
+                    tx -= tn * n[0]; ty -= tn * n[1]; tz -= tn * n[2]
+                    const tl = Math.hypot(tx, ty, tz), lim = ob.friction * depth
+                    const cut = tl <= lim ? 1 : lim / tl
+                    ux -= tx * cut; uy -= ty * cut; uz -= tz * cut
+                }
+                const x = p[3 * i] += ux, y = p[3 * i + 1] += uy, z = p[3 * i + 2] += uz
+                // the push's impulse (XPBD: a correction u in a substep is a velocity change u / sdt) and its moment
+                const k = mass[i] / sdt, jx = ux * k, jy = uy * k, jz = uz * k, jm = depth * k
+                ob.jx += jx; ob.jy += jy; ob.jz += jz
+                ob.mx += y * jz - z * jy; ob.my += z * jx - x * jz; ob.mz += x * jy - y * jx
+                const ex = x - r[3 * i], ey = y - r[3 * i + 1], ez = z - r[3 * i + 2]
+                ob.px += x * jm; ob.py += y * jm; ob.pz += z * jm
+                ob.dx += ex * jm; ob.dy += ey * jm; ob.dz += ez * jm; ob.w += jm
+                ob.pushes++
+                ob.maxDisp = Math.max(ob.maxDisp, Math.hypot(ex, ey, ez))
+                if (hard[i]) ob.hardpoint = true
+            }
+        }
+    }
+
+    /** The distance from a shape to the nearest hardpoint (m, negative inside; Infinity without hardpoints). */
+    private _hardpointDistance(shape: IntruderShape) {
+        const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        let d = Infinity
+        for (const i of this._hardpointIds) d = Math.min(d, shapeDistance(shape, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp))
+        return d
+    }
+
+    /** Wakes the region around the deepest node a pressed obstacle is inside of (beyond the wake depth); false if none. */
+    private _wakeByObstacles() {
+        const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        for (const ob of this._obstacles.values()) {
+            let best = -1, deepest = -OBSTACLE_WAKE_DEPTH
+            for (let i = 0; i < this.numNodes; i++) {
+                const d = shapeDistance(ob.to, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp)
+                if (d < deepest) { deepest = d; best = i }
+            }
+            if (best < 0) continue
+            this._activateNear(ob.to, OBSTACLE_WAKE_DEPTH, 0)
+            return true
+        }
+        return false
+    }
+
+    /**
+     * An intruder for an impact the body took rigidly (a light obstacle the hull's contact knocked away): the shape
+     * imprint the velocity splat can't give. The obstacle's shape, in the car's frame, moves into the car along `dir`
+     * (unit, the impulse direction) at `speed` (the closing speed of the contact). Every substep, nodes inside the shape
+     * are projected out to its surface; the momentum this gives them is counted against the lattice's share of the
+     * impulse (impactTransfer x |J|, less the deadband), and the intruder slows in proportion and stops when it is spent
+     * or has travelled maxDisplacement. The obstacle is not where the intruder is (the hull's contact already moved the
+     * two apart); a crush, where the body moves on into the obstacle, is {@link pressObstacle}.
      * Calls with the same `key` (the same obstacle) within one hit add their impulse to that intruder.
-     * `spread`: the obstacle gives way and spreads its hit over many steps, each below the deadband (a guard rail on
-     * load-limited joints): those impulses add up while they keep coming within MERGE_WINDOW of each other, and the
-     * hit dents once their sum passes the deadband (a rigid obstacle's hit passes it in one step).
      * Returns false if the impulse is below the deadband.
      */
-    addIntruder(shape: IntruderShape, impulseLocal: XYZ, speed: number, key = 0, spread = false): boolean {
+    addIntruder(shape: IntruderShape, impulseLocal: XYZ, speed: number, key = 0): boolean {
         const o = this.options
-        if (spread) {
-            const b = this._spread.get(key)
-            if (b && this._time - b.t < MERGE_WINDOW) impulseLocal = {x: impulseLocal.x + b.x, y: impulseLocal.y + b.y, z: impulseLocal.z + b.z}
-        }
         const jm = Math.hypot(impulseLocal.x, impulseLocal.y, impulseLocal.z)
         const old = this._intruders.find(x => x.key === key && !x.done && x.age < MERGE_WINDOW)
         if (old) {
@@ -938,10 +1269,6 @@ export class DamageLattice {
             return true
         }
         const J = jm * o.impactTransfer - o.minImpulse
-        if (spread) {
-            if (!(J > 0)) { this._spread.set(key, {x: impulseLocal.x, y: impulseLocal.y, z: impulseLocal.z, t: this._time}); return false }
-            this._spread.delete(key)
-        }
         if (!(J > 0) || !(speed > 0)) return false
         const dir: Vec3 = [impulseLocal.x / jm, impulseLocal.y / jm, impulseLocal.z / jm]
         // the crush front moves at most maxSplatSpeed (as the splat's piston): faster, the material compacts within one
@@ -971,6 +1298,8 @@ export class DamageLattice {
 
     /** Intruders still moving (the page can show the hit is still crushing). */
     get numIntruders() { return this._intruders.filter(x => !x.done).length }
+    /** Pressed obstacles ({@link pressObstacle}). */
+    get numObstacles() { return this._obstacles.size }
 
     /** Keeps the nodes above the floor (a contact without friction or bounce: the projection's velocity is lost in
      * postSolve, like a node stopped by the ground). */
@@ -995,10 +1324,12 @@ export class DamageLattice {
             if (!it.done) it.offset += it.speed * sdt
             const ox = it.dir[0] * it.offset, oy = it.dir[1] * it.offset, oz = it.dir[2] * it.offset
             let consumed = 0
+            // the floor in the shape's frame (the shape is offset by the intruder's travel)
+            const fl = this.floor ? {normal: this.floor.normal, offset: this.floor.offset - (this.floor.normal.x * ox + this.floor.normal.y * oy + this.floor.normal.z * oz)} : null
             for (const i of an) {
                 if (w[i] === 0) continue
-                const d = shapeDistance(it.shape, p[3 * i] - ox, p[3 * i + 1] - oy, p[3 * i + 2] - oz, n)
-                if (d >= 0) continue
+                if (shapeDistance(it.shape, p[3 * i] - ox, p[3 * i + 1] - oy, p[3 * i + 2] - oz, n) >= 0) continue
+                const d = -shapeExit(it.shape, p[3 * i] - ox, p[3 * i + 1] - oy, p[3 * i + 2] - oz, fl, n)
                 const dx = -d * n[0], dy = -d * n[1], dz = -d * n[2]
                 p[3 * i] += dx; p[3 * i + 1] += dy; p[3 * i + 2] += dz
                 const along = dx * it.dir[0] + dy * it.dir[1] + dz * it.dir[2]
@@ -1115,22 +1446,30 @@ export class DamageLattice {
 
     /** Advances one physics step (substeps inside). Returns false when asleep (no work done). */
     step(dt: number): boolean {
-        this._time += dt
-        if (this._asleep) return false
+        for (const ob of this._obstacles.values()) {
+            ob.jx = ob.jy = ob.jz = ob.mx = ob.my = ob.mz = ob.px = ob.py = ob.pz = ob.dx = ob.dy = ob.dz = ob.w = 0
+            ob.pushes = 0; ob.maxDisp = 0; ob.hardpoint = false
+            ob.hardDist = this._hardpointDistance(extrapolateShape(ob.from, ob.to))
+        }
+        // asleep: no work, unless a pressed obstacle has moved into a node
+        if (this._asleep && !(this._obstacles.size && this._wakeByObstacles())) return false
         const o = this.options
         if (this._regionDirty) this._rebuildRegion()
         if (this._pending.length) { this._deliverPending(); this._plasticTime = o.plasticWindow }
-        // a moving intruder keeps the plastic window open; finished ones are dropped (the shape then springs back
-        // elastically onto its plastic rest state)
+        // a moving intruder or a crushing obstacle keeps the plastic window open; finished intruders are dropped (the
+        // shape then springs back elastically onto its plastic rest state)
         for (const it of this._intruders) it.age += dt
-        if (this._intruders.some(x => !x.done)) this._plasticTime = o.plasticWindow
-        else if (this._intruders.length) this._intruders.length = 0
-        const sdt = dt / o.substeps
-        for (let s = 0; s < o.substeps; s++) {
+        let crushing = false
+        for (const ob of this._obstacles.values()) if (ob.crushing) crushing = true
+        if (this._intruders.some(x => !x.done) || crushing) this._plasticTime = o.plasticWindow
+        if (this._intruders.length && this._intruders.every(x => x.done)) this._intruders.length = 0
+        const substeps = crushing ? o.crushSubsteps : o.substeps, sdt = dt / substeps
+        for (let s = 0; s < substeps; s++) {
             this._preSolve(sdt)
             this._solveEdges(sdt)
             this._solveVolumes(sdt)
             this._solveIntruders(sdt)
+            this._solveObstacles(sdt, s / substeps, (s + 1) / substeps)
             this._solveFloor()
             this._solvePins(sdt)
             this._solveBackstop()
@@ -1146,7 +1485,7 @@ export class DamageLattice {
         const mass = this.lattice.nodeMass
         for (const i of an) { ke += mass[i] * (v[3 * i] * v[3 * i] + v[3 * i + 1] * v[3 * i + 1] + v[3 * i + 2] * v[3 * i + 2]) }
         this.kineticEnergy = ke *= 0.5
-        if (ke < 0.5 * this._activeMass * o.sleepVelocity * o.sleepVelocity && !this._pending.length && !this._intruders.length) {
+        if (ke < 0.5 * this._activeMass * o.sleepVelocity * o.sleepVelocity && !this._pending.length && !this._intruders.length && !crushing) {
             if (++this._quietSteps >= o.sleepSteps) this.sleep()
         } else this._quietSteps = 0
         return true

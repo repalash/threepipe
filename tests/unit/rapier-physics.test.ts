@@ -123,6 +123,44 @@ describe('RapierPhysics world', () => {
         expect(run(false)).toBeGreaterThan(10.02)
     })
 
+    test('contact filters: a pair dropped by a filter has no contacts (the CCD skips it too); kept, it collides', () => {
+        const run = (drop: boolean) => {
+            const physics = new RapierPhysics(RAPIER)
+            // a ground without a body, and a fast CCD ball through a thin dynamic plate (as in the CCD test above)
+            physics.addFixedBox({x: 20, y: 1, z: 20}, {x: 0, y: -1, z: 0})
+            physics.addBox({x: 0.02, y: 2, z: 2}, {position: {x: 10, y: 3, z: 0}, gravityScale: 0}, {density: 5000})
+            const box = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 2, z: 0}})
+            const ball = physics.addBall(0.1, {position: {x: 0.5, y: 3, z: 0}, linearVelocity: {x: 120, y: 0, z: 0}, gravityScale: 0, ccd: true}, {density: 1000})
+            for (const c of [box.collider, ball.collider]) c.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS)
+            const seen: (number | null)[][] = []
+            physics.contactFilters.push((c1, c2, b1, b2) => {
+                seen.push([c1, c2, b1, b2])
+                return !drop
+            })
+            for (let i = 0; i < 120; i++) physics.step()
+            const out = {boxY: box.body.translation().y, ballX: ball.body.translation().x, seen}
+            physics.free()
+            return out
+        }
+        const kept = run(false), dropped = run(true)
+        // kept: the box rests on the ground, the ball stops at the plate
+        expect(kept.boxY).toBeCloseTo(0.5, 1)
+        expect(kept.ballX).toBeLessThan(10)
+        // dropped: both pass through
+        expect(dropped.boxY).toBeLessThan(-1)
+        expect(dropped.ballX).toBeGreaterThan(10.02)
+        // asked with the colliders' and bodies' handles, null for a collider without a body
+        expect(kept.seen.some(s => s.includes(null))).toBe(true)
+        // no filter: every pair is kept (rapier.js fails on a collider with active hooks in a step without hooks)
+        const physics = new RapierPhysics(RAPIER)
+        physics.addFixedBox({x: 20, y: 1, z: 20}, {x: 0, y: -1, z: 0})
+        const box = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 2, z: 0}})
+        box.collider.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS)
+        for (let i = 0; i < 120; i++) physics.step()
+        expect(box.body.translation().y).toBeCloseTo(0.5, 1)
+        physics.free()
+    })
+
     test('a pile of 300 bodies settles (no NaN, none below the ground, all asleep) and is deterministic', () => {
         const a = pileRun(300, 20)
         console.log(`pile: all asleep after ${(a.allAsleepAt * H).toFixed(1)} s, ${a.settleMs.toFixed(2)} ms per step while settling, worst ${a.worstMs.toFixed(2)} ms`)

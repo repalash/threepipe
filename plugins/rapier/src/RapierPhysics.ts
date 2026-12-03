@@ -221,6 +221,24 @@ export class RapierPhysics {
     readonly beforeStep: (() => void)[] = []
     /** Called after each fixed step, after the impact and collision listeners. */
     readonly afterStep: (() => void)[] = []
+    /**
+     * Contact filters: Rapier's `filterContactPair` physics hook. During each step Rapier asks about every pair of
+     * colliders whose bounds overlap where at least one collider has `ActiveHooks.FILTER_CONTACT_PAIRS` in its active
+     * hooks (`collider.setActiveHooks`); a pair is solved only if every filter returns true, else it has no contacts this
+     * step (no impulse, no events; Rapier's CCD skips it too). The handles are the colliders' and their bodies' (null
+     * for a collider without a body). The filters run inside the world step: they must not call into the world or any of
+     * its bodies and colliders (rapier.js throws on the re-entrant borrow), so decide from state prepared before the
+     * step (a `beforeStep` hook). The hooks are passed to every step (rapier.js fails on a collider with active hooks
+     * in a step without them), and with no filter every pair is kept.
+     */
+    readonly contactFilters: ((collider1: number, collider2: number, body1: number | null, body2: number | null) => boolean)[] = []
+    private readonly _hooks: RAPIER.PhysicsHooks = {
+        filterContactPair: (c1, c2, b1, b2) => {
+            for (const f of this.contactFilters) if (!f(c1, c2, b1, b2)) return null
+            return this.R.SolverFlags.COMPUTE_IMPULSE
+        },
+        filterIntersectionPair: () => true,
+    }
     private readonly _impactListeners: ((impact: Impact) => void)[] = []
     private readonly _collisionListeners: ((e: CollisionEvent) => void)[] = []
 
@@ -268,12 +286,13 @@ export class RapierPhysics {
     }
 
     private _worldStep() {
+        const hooks = this._hooks
         if (this._directStep && RapierPhysics.SKIP_SOFT_BODY_MAPPING) {
             const w = this.world as any
             w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies,
-                w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver, this._events)
+                w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver, this._events, hooks)
             if (w.softBodies.len() > 0) w.mapNewSoftBodies()
-        } else this.world.step(this._events)
+        } else this.world.step(this._events, hooks)
     }
 
     /**

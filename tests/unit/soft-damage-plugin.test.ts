@@ -263,6 +263,8 @@ describe('SoftDamagePlugin with components', () => {
         const start = car.position.clone()
         drive(ctx, comp, 120)
         expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)
+        // backed off the wall: the dented nose rests against it, and an undamaged hull rebuilt there would start inside it
+        for (let i = 0; i < 40; i++) { comp.damage!.body.setLinvel({x: 0, y: 0, z: -3}, true); ctx.frame() }
         const before = comp.damage!
         // rebuilt where the car is (not put back to its pose from before the play), with its velocity
         const at = car.position.clone()

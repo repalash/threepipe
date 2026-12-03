@@ -1,12 +1,15 @@
 /**
  * @threepipe/soft-damage/rapier: a RapierDamageBody on @threepipe/rapier's RapierPhysics. The stand-in body driven into a
- * wall dents its nose, and a second run gives the same state bit for bit; a body resting against a wall is a push, not
- * a hit; a tracked obstacle (a sled) dents the side; two damage bodies dent each other through a DamageRoster; the hull
- * is rebuilt from the dented lattice once the crush settles; a loose part hanging on its last mount holds its weight
- * (the joint load estimate, as in the wreck-arena game's tests); reset and dispose.
+ * wall crushes its nose, and a second run gives the same state bit for bit; the crush slows it over many steps and
+ * ends with the dented nose against the wall or the pole; an off-centre pole turns it; a body resting against a wall
+ * is a push, not a hit; a tracked obstacle (a sled) crushes the side; two damage bodies crush each other through a
+ * DamageRoster and their momentum is conserved; a light prop is knocked away by the hull's rigid contact; the hull is
+ * rebuilt from the dented lattice once the crush ends; a loose part hanging on its last mount holds its weight (the
+ * joint load estimate, as in the wreck-arena game's tests); reset and dispose.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
+import {Quaternion, Vector3} from 'three'
 import {RapierPhysics} from '../../plugins/rapier/src'
 import {buildShellLattice, PartSpec, ShellLattice, standInBody} from '../../plugins/soft-damage/src'
 import {DamageRoster, DEFAULT_HULL_GROUPS, interactionGroups, RapierDamageBody, RapierDamageBodyOptions} from '../../plugins/soft-damage/src/rapier'
@@ -18,8 +21,10 @@ beforeAll(async() => {
 })
 
 const kmh = (v: number) => v / 3.6
-/** The stand-in's floor is 0.3 m above its origin (its wheels' ground): with no wheels it rests on its floor. */
-const ON_FLOOR = -0.29
+/** The stand-in's floor is 0.3 m above its origin (its wheels' ground), and its crumple beads' ridges stand 1.5 cm below
+ * it: with no wheels it rests on them. (Dropped 1 cm onto them, a body sliding at speed could be jolted by Rapier: see
+ * issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi.) */
+const ON_FLOOR = -0.285
 /** Turned to face -z (its nose is +z in its own frame). */
 const FACING_BACK = {x: 0, y: 1, z: 0, w: 0}
 
@@ -99,16 +104,28 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
-    test('a tracked obstacle (a sled) dents the side of a parked body', () => {
+    test('a tracked obstacle (a sled) crushes the side of a parked body, and pushes it along', () => {
         const physics = world()
         const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: ON_FLOOR, z: 0}}})
-        // a 1500 kg block from +x at 50 km/h
-        const {body: sled} = physics.addBox({x: 0.5, y: 0.6, z: 1.8}, {position: {x: 4, y: 0.61, z: 0}, linearVelocity: {x: -kmh(50), y: 0, z: 0}, ccd: true, linearDamping: 0}, {mass: 1500, friction: 0.4})
+        // a 1500 kg block from +x at 50 km/h, its face 0.3-1.5 m up (a side-impact barrier's: at the floor it meets the
+        // sills' hardpoints, the rigid frame, which stop it as a rigid contact would), flying level
+        const {body: sled} = physics.addBox({x: 0.5, y: 0.6, z: 1.8}, {position: {x: 4, y: 0.9, z: 0}, linearVelocity: {x: -kmh(50), y: 0, z: 0}, ccd: true, linearDamping: 0, gravityScale: 0}, {mass: 1500, friction: 0.4})
         car.trackObstacle(sled)
         physics.onImpact(e => car.handleImpact(e))
-        for (let i = 0; i < 360; i++) physics.step()
-        expect(car.readouts().keys.doorL).toBeGreaterThan(0.03)
-        expect(car.readouts().keys.doorR).toBeLessThan(0.01)
+        let crushed = false, carV = 0, sledV = 0
+        for (let i = 0; i < 360; i++) {
+            physics.step()
+            crushed ||= car.crushing
+            // a quarter of a second in (the hit is at about 0.18 s), before the ground's friction has slowed them much
+            if (i === 30) { carV = car.body.linvel().x; sledV = sled.linvel().x }
+        }
+        expect(crushed).toBe(true)
+        expect(car.readouts().keys.doorL).toBeGreaterThan(0.05)
+        // the far side: what the cabin's cage passes on (it racks a little under a crush this deep)
+        expect(car.readouts().keys.doorR).toBeLessThan(car.readouts().keys.doorL / 2)
+        // the block took the reaction: the two moved on together (the car slides on its hull, so friction slows both)
+        expect(carV).toBeLessThan(-3)
+        expect(Math.abs(sledV - carV)).toBeLessThan(1)
         car.untrackObstacle(sled)
         physics.free()
     })
@@ -141,9 +158,11 @@ describe('RapierDamageBody', () => {
         expect(car.readouts().dent).toBe(0)
         expect(car.hullBox.half.z).toBeCloseTo(out.box0.z, 6)
         expect(car.lastImpactStep).toBe(-100)
-        const hooks = physics.beforeStep.length, body = car.body
+        const hooks = physics.beforeStep.length, after = physics.afterStep.length, filters = physics.contactFilters.length, body = car.body
         car.dispose()
         expect(physics.beforeStep.length).toBe(hooks - 1)
+        expect(physics.afterStep.length).toBe(after - 1)
+        expect(physics.contactFilters.length).toBe(filters - 1)
         expect(body.isValid()).toBe(false)
         physics.free()
     })
@@ -169,6 +188,161 @@ describe('RapierDamageBody', () => {
     })
 })
 
+/**
+ * The stand-in at `speed` (km/h) into a wall, a pole, or a pole 0.5 m off its centre line (+x, its left), its nose 1 cm
+ * from the obstacle's face at z = 4, for `steps`: per step the body's speed (along z), its yaw (deg), and the gap from
+ * the nose to the obstacle (from the lattice's outer nodes in the world; negative inside it).
+ */
+function crash(kind: 'wall' | 'pole' | 'offpole', speed: number, steps = 240) {
+    const physics = world()
+    const face = 4, r = 0.15, px = kind === 'offpole' ? 0.5 : 0
+    if (kind === 'wall') physics.addFixedBox({x: 3, y: 1.5, z: 0.5}, {x: 0, y: 1.5, z: face + 0.5})
+    else physics.addCollider(RAPIER.ColliderDesc.cylinder(1.5, r).setTranslation(px, 1.5, face + r), {}, null)
+    const car = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: face - 2.11}}})
+    physics.onImpact(e => car.handleImpact(e))
+    // a step at rest first: Rapier's scene queries (the crush's contact search) see a new collider once a step has put
+    // it in the broad phase
+    physics.step()
+    car.body.setLinvel({x: 0, y: 0, z: kmh(speed)}, true)
+    const gap = () => {
+        const t = car.body.translation(), q = car.body.rotation(), p = car.damage.positions
+        let g = Infinity
+        for (let k = 0; k < lattice.numOuter; k++) {
+            const w = new Vector3(p[3 * k], p[3 * k + 1], p[3 * k + 2]).applyQuaternion(new Quaternion(q.x, q.y, q.z, q.w)).add(new Vector3(t.x, t.y, t.z))
+            if (w.y < 0 || w.y > 3) continue
+            g = Math.min(g, kind === 'wall' ? face - w.z : Math.hypot(w.x - px, w.z - face - r) - r)
+        }
+        return g
+    }
+    const v: number[] = [], yaw: number[] = [], gaps: number[] = []
+    let crushing = 0
+    for (let i = 0; i < steps; i++) {
+        physics.step()
+        const q = car.body.rotation()
+        v.push(car.body.linvel().z); yaw.push(2 * Math.atan2(q.y, q.w) * 180 / Math.PI); gaps.push(gap())
+        if (car.crushing) crushing++
+    }
+    return {physics, car, v, yaw, gaps, crushing}
+}
+
+describe('the crush (the body moves on through its crush)', () => {
+    test('a 50 km/h wall: the speed falls over many steps, not in one, through about half a metre of crush', () => {
+        const {physics, car, v, crushing} = crash('wall', 50)
+        const v0 = kmh(50), stop = v.findIndex(x => x <= 0)
+        // the old coupling stopped the body in one step (13.2 -> -0.8 m/s, about 170 g)
+        const drops = v.slice(0, stop + 1).map((x, i) => (i ? v[i - 1] : v0) - x)
+        expect(stop).toBeGreaterThanOrEqual(6)
+        expect(Math.max(...drops)).toBeLessThan(0.4 * v0)
+        expect(crushing).toBeGreaterThanOrEqual(6)
+        // the body travelled into its crush: 0.3-0.6 m (the barrier tests' 0.4-0.6 m for a 50 km/h car)
+        expect(car.body.translation().z - (4 - 2.11)).toBeGreaterThan(0.3)
+        expect(car.body.translation().z - (4 - 2.11)).toBeLessThan(0.6)
+        expect(car.readouts().frontCrush).toBeGreaterThan(0.25)
+        physics.free()
+    })
+
+    test('at the end the dented nose touches the wall and the pole (gap under 1 cm), after a small rebound', () => {
+        for (const kind of ['wall', 'pole'] as const) {
+            const {physics, car, v, gaps} = crash(kind, 50, 360)
+            expect(Math.abs(gaps[gaps.length - 1])).toBeLessThan(0.01)
+            // the rebound: the lattice's elastic store is not given back (see RapierDamageBody._applyReaction)
+            expect(-Math.min(...v)).toBeLessThan(0.5)
+            expect(car.damage.asleep).toBe(true)
+            physics.free()
+        }
+    })
+
+    test('an off-centre pole turns the car', () => {
+        const {physics, yaw, v} = crash('offpole', 30)
+        // the pole on the car's left (+x) stops that corner: the car turns left (+yaw about y)
+        expect(yaw[yaw.length - 1]).toBeGreaterThan(5)
+        expect(v[v.length - 1]).toBeLessThan(kmh(30) / 2)
+        const centred = crash('pole', 30)
+        expect(Math.abs(centred.yaw[centred.yaw.length - 1])).toBeLessThan(2)
+        physics.free(); centred.physics.free()
+    })
+
+    test('two damage bodies head-on: both crush, and their momentum is conserved (within 1 %)', () => {
+        // no gravity and no ground: nothing outside the two bodies acts on them (on the ground, Rapier's contact with the
+        // stand-in's sliding hull jolted it along the line now and then: issues/open/rapier-hull-cell-ground-jolt.md)
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: 3}, rotation: FACING_BACK}})
+        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: -3}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        physics.step()
+        // 50 km/h and 30 km/h: the momentum is not zero
+        a.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        b.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
+        const momentum = () => a.body.mass() * a.body.linvel().z + b.body.mass() * b.body.linvel().z
+        const p0 = momentum(), scale = a.body.mass() * kmh(50)
+        // the bodies' linear damping (0.05 /s) is the one other thing that changes their momentum: taken out
+        const damped = (t: number) => p0 * Math.exp(-0.05 * t)
+        let worst = 0, crushed = 0
+        for (let i = 0; i < 120; i++) {
+            physics.step()
+            if (a.crushing && b.crushing) crushed++
+            worst = Math.max(worst, Math.abs(momentum() - damped((i + 1) * physics.dt)))
+        }
+        expect(crushed).toBeGreaterThan(3)
+        expect(worst).toBeLessThan(0.01 * scale)
+        expect(a.readouts().frontCrush).toBeGreaterThan(0.05)
+        expect(b.readouts().frontCrush).toBeGreaterThan(0.05)
+        // they move on together, the way the faster one was going
+        expect(a.body.linvel().z).toBeLessThan(0)
+        expect(Math.abs(a.body.linvel().z - b.body.linvel().z)).toBeLessThan(0.5)
+        physics.free()
+    })
+
+    test('a light prop is knocked away by the hull\'s rigid contact and dents little, with no crush', () => {
+        const physics = world()
+        // a 20 kg crate in the path of a 30 km/h car
+        const {body: crate} = physics.addBox({x: 0.3, y: 0.3, z: 0.3}, {position: {x: 0, y: 0.3, z: 4.3}}, {mass: 20, friction: 0.4})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 4 - 2.11}}})
+        physics.onImpact(e => car.handleImpact(e))
+        let impacts = 0, crushes = 0
+        car.onImpact = () => { impacts++ }
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
+        for (let i = 0; i < 10; i++) { physics.step(); crushes = Math.max(crushes, car.numCrushes) }
+        // it bounced off ahead of the car, which lost little speed (the car slides on its hull: 0.04 m/s a step to the
+        // ground's friction besides)
+        expect(crate.linvel().z).toBeGreaterThan(car.body.linvel().z)
+        expect(car.body.linvel().z).toBeGreaterThan(kmh(30) - 1)
+        for (let i = 0; i < 110; i++) { physics.step(); crushes = Math.max(crushes, car.numCrushes) }
+        expect(crushes).toBe(0)
+        expect(impacts).toBeGreaterThan(0)
+        expect(car.readouts().dent).toBeLessThan(0.05)
+        physics.free()
+    })
+
+    test('a light prop thrown at a car at rest dents it: its closing speed is its own speed before the hit', () => {
+        // no gravity and no ground: only the block and the car (on the ground, the block's blow presses the car into it
+        // faster than crushSpeed, a crush of the floor)
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let closing = 0
+        car.onImpact = e => { closing = Math.max(closing, e.closing) }
+        // a 300 kg block (under heavyShare, 0.3 of the 1200 kg car: a prop, not a crush) coming down onto the roof at
+        // 7.7 m/s (a 3 m fall). It touches several of the hull's cells, each a contact event with a share of its impulse
+        // under the deadband (600 N s): they count together
+        let top = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) top = Math.max(top, lattice.restPos[3 * i + 1])
+        physics.addBox({x: 0.4, y: 0.2, z: 0.4}, {position: {x: 0, y: top + 0.3, z: 0}, linearVelocity: {x: 0, y: -7.7, z: 0}, linearDamping: 0}, {mass: 300, friction: 0.4})
+        for (let i = 0; i < 240; i++) physics.step()
+        expect(car.numCrushes).toBe(0)
+        expect(closing).toBeGreaterThan(7)
+        // one hit (the step's contacts with the block together), and it dents
+        const hits = car.fed.filter(f => f.accepted > 0)
+        expect(hits.length).toBe(1)
+        expect(hits[0].points).toBeGreaterThan(4)
+        expect(car.readouts().dent).toBeGreaterThan(0.005)
+        physics.free()
+    })
+})
+
 describe('RapierDamageParts', () => {
     /** A bumper on two mounts at the nose's corners. */
     const bumper: PartSpec = {id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
@@ -179,7 +353,8 @@ describe('RapierDamageParts', () => {
         // the wall takes the stand-in's -x corner only (it faces -z: its +x side is at world -x)
         physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: -3.5, y: 1, z: -6})
         const car = new RapierDamageBody(physics, {lattice, parts: [bumper],
-            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK, linearVelocity: {x: 0, y: 0, z: -kmh(30)}}})
+            // 25 km/h: the corner crushes through the body's whole motion now, and at 30 both mounts went
+            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK, linearVelocity: {x: 0, y: 0, z: -kmh(25)}}})
         const changes: string[] = []
         car.parts.onChange = (id, state) => changes.push(`${id} ${state}`)
         physics.onImpact(e => car.handleImpact(e))
@@ -221,6 +396,8 @@ describe('RapierDamageParts', () => {
         const p = car.parts.parts[0]
         expect(p.state).toBe('detached')
         expect(p.body!.isValid()).toBe(true)
+        // the dented nose rests against the wall with the bumper between them: backed off, the bumper drops clear
+        for (let i = 0; i < 120; i++) { car.body.setLinvel({x: 0, y: 0, z: 2}, true); physics.step() }
         // its groups: all once clear (default), the hull's filtered out before
         expect(p.carContactIn).toBe(-1)
         expect(p.body!.collider(0).collisionGroups()).toBe(interactionGroups(0xffff) >>> 0)
