@@ -70,15 +70,27 @@ for (const link of catalog.links) {
 // --remote: each of our files answers on its URL (a HEAD; the CDN gives the size without the body)
 if (remoteChecks.length) {
     const queue = [...new Set(remoteChecks.map(([, u]) => u))]
-    const missing = new Set()
+    const missing = new Map() // url → what it answered
+    // a failed request or a 429/5xx under load is asked again (with a pause); 404 and 410 mean the file is not there
+    const check = async url => {
+        let answer
+        for (let attempt = 0; attempt < 4; attempt++) {
+            if (attempt) await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
+            const response = await fetch(url, {method: 'HEAD'}).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error'}))
+            if (response.ok) return undefined
+            answer = response.status
+            if (answer === 404 || answer === 410) break
+        }
+        return answer
+    }
     await Promise.all(Array.from({length: 16}, async() => {
         while (queue.length) {
             const url = queue.shift()
-            const response = await fetch(url, {method: 'HEAD'}).catch(() => undefined)
-            if (!response?.ok) missing.add(url)
+            const answer = await check(url)
+            if (answer !== undefined) missing.set(url, answer)
         }
     }))
-    for (const [asset, url] of remoteChecks) if (missing.has(url)) problems.push(`${asset}: ${url} does not answer`)
+    for (const [asset, url] of remoteChecks) if (missing.has(url)) problems.push(`${asset}: ${url} answers ${missing.get(url)}`)
     console.log(`checked ${new Set(remoteChecks.map(([, u]) => u)).size} URLs on the CDN, ${missing.size} missing`)
 }
 const models = catalog.rows.filter(r => r.kind === 'model')
