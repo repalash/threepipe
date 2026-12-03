@@ -480,6 +480,10 @@ async function* lists() {
     for (const listFile of fs.readdirSync(LISTS).filter(f => f.endsWith('.json')).sort()) {
         const list = JSON.parse(fs.readFileSync(path.join(LISTS, listFile), 'utf8'))
         for (const a of list.assets) {
+            if (a.manifest) { // a catalog-shaped manifest published by another session or tool: its rows, as they are
+                yield* manifestRows(a, list)
+                continue
+            }
             const rootUrl = a.url ?? a.zip
             // a file we make from the source (`encode`) takes the source's name with its own extension
             const rootName = a.entry ?? path.basename(new URL(rootUrl).pathname).replace(/\.[^.]+$/, a.encode === 'draco' ? '.drc' : '$&')
@@ -525,6 +529,50 @@ async function* lists() {
             }
         }
     }
+}
+
+/**
+ * Rows from a manifest in the catalog's own shape (e.g. https://files.threepipe.org/p/ssgi-worlds/props/manifest.json:
+ * `props` [{kind, set_name, name, label, tags, url, files: [{lod, url, bytes, triangles}], metadata: {recipe}, doc, params, …}]
+ * and `catalog`, a row for the gallery scene). The list entry can set license and authors for all of them.
+ */
+async function* manifestRows(a, list) {
+    const manifest = await getJson(a.manifest)
+    const tag = list.tag ? [list.tag] : []
+    const common = {license: a.license ?? manifest.license ?? null, authors: a.authors ?? manifest.authors, linked: true, images: [], links: [], changes: null, source_url: a.source_url ?? manifest.gallery ?? a.manifest}
+    const items = manifest.props ?? manifest.assets ?? manifest.items ?? []
+    for (const p of items) {
+        const files = (p.files ?? []).map(f => ({format: 'glb', lod: f.lod, url: f.url, size: f.bytes, triangles: f.triangles}))
+        if (files[0]) files[0] = {default: true, ...files[0]}
+        const {recipe, ...metadata} = p.metadata ?? {}
+        yield {
+            ...common, fromManifest: true, kind: p.kind ?? 'model', set_name: p.set_name, name: p.name, label: p.label ?? p.name,
+            tags: [...new Set([...p.tags ?? [], ...files.length > 1 ? ['lods'] : [], ...tag])], url: p.url,
+            size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
+            extra: Object.fromEntries(Object.entries({...metadata, recipe, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
+                anchors: p.anchors && Object.keys(p.anchors).length ? p.anchors : undefined, moving: p.moving?.length ? p.moving : undefined,
+                lodDistances: p.lodDistances}).filter(([, v]) => v !== undefined)),
+        }
+    }
+    const c = manifest.catalog // the gallery: a scene that uses every item
+    if (c) {
+        const {recipe, ...metadata} = c.metadata ?? {}
+        yield {
+            ...common, fromManifest: true, kind: c.kind ?? 'scene', set_name: c.set_name, name: c.name, label: c.label ?? c.name,
+            tags: [...new Set([...c.tags ?? [], 'page', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: 'page', url: c.url}],
+            extra: {...metadata, recipe, page_url: c.url},
+            uses: items.map(p => `${p.set_name}/${p.name}`),
+        }
+    }
+}
+
+/** A row from a manifest: everything known already (counts, files, recipe); nothing is read or rendered here. */
+function manifestRow(m, fields) {
+    for (const used of m.uses ?? []) links.add(`${m.set_name}/${m.name}|uses|${used}`)
+    const row = linkedRow(m, {...fields, files: m.files, extra: m.extra})
+    row.triangles = m.triangles ?? null
+    row.poly = m.triangles ? polyClass(m.triangles) : null
+    return row
 }
 
 // ---- any format other than glTF ----
@@ -613,8 +661,21 @@ function addOther(m, fields) {
 
 // Poly Haven asks API clients to name themselves (https://github.com/Poly-Haven/Public-API)
 const API_HEADERS = {'user-agent': 'threepipe-asset-catalog (https://threepipe.org)'}
+/** fetch with retries: a source's API can time out or refuse for a moment under many requests (ambientCG did) */
+async function fetchRetry(url, options = {}, tries = 5) {
+    for (let i = 1; ; i++) {
+        try {
+            const response = await fetch(url, options)
+            if (response.status !== 429 && response.status < 500) return response
+            if (i >= tries) return response
+        } catch (e) {
+            if (i >= tries) throw e
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** i))
+    }
+}
 const getJson = async url => {
-    const response = await fetch(url, {headers: API_HEADERS})
+    const response = await fetchRetry(url, {headers: API_HEADERS})
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
     return response.json()
 }
@@ -690,10 +751,10 @@ async function ambientcgAssets(type) {
         found.push(...page.foundAssets)
         if (!page.foundAssets.length || found.length >= page.numberOfResults || args.limit && found.length >= parseInt(args.limit)) break
     }
-    return pool(limited(found), 8, async a => {
+    return pool(limited(found), 4, async a => {
         const downloads = a.downloadFolders?.default?.downloadFiletypeCategories?.zip?.downloads ?? []
         if (!downloads.length) return {a, downloads}
-        const response = await fetch(downloads[0].downloadLink, {method: 'HEAD', redirect: 'manual', headers: API_HEADERS})
+        const response = await fetchRetry(downloads[0].downloadLink, {method: 'HEAD', redirect: 'manual', headers: API_HEADERS})
         const location = response.headers.get('location')
         const base = location ? location.slice(0, location.lastIndexOf('/') + 1) : undefined
         return {a, downloads: downloads.map(d => ({attribute: d.attribute, size: d.size, url: base ? base + d.fileName : d.downloadLink, page: d.downloadLink}))}
@@ -738,6 +799,8 @@ function linkedRow(m, fields) {
     const metadata = {...Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v !== undefined && v !== null))}
     return {...rest, kind: m.kind, metadata: JSON.stringify(metadata), screenshots: JSON.stringify(remoteImages ?? []), tags: JSON.stringify([...new Set(m.tags)].sort()),
         links: JSON.stringify(m.links ?? []), files: JSON.stringify(files), url: m.url, previews: `p/samples/${m.set_name}/${m.name}`, linked: true,
+        // the source's own preview until our render replaces it (render-catalog's setUrls, Palash 2026-12-03: rows now, our renders replace)
+        thumb_url: remoteImages?.[0]?.url ?? null,
         size: m.size ?? null, triangles: null, poly: null, width, height, over_limit: false}
 }
 
@@ -832,10 +895,14 @@ for (const [set, list] of Object.entries(sets)) {
         const unique = `${m.set_name}/${m.name.toLowerCase()}`
         if (names.has(unique)) throw new Error(`${m.set_name}/${m.name}: this name is already used by ${names.get(unique)}`)
         names.set(unique, m.label)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, wip, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, wip, fromManifest: _fm, uses: _uses, ...fields} = m
         delete fields.files // a row's files go into metadata, with its default file first
         delete fields.license_note // in metadata, for a file of a list
         try {
+            if (m.fromManifest) {
+                rows.push(manifestRow(m, fields))
+                continue
+            }
             if (m.kind === 'hdri' || m.kind === 'material') {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue

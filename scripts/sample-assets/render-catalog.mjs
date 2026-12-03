@@ -222,8 +222,9 @@ function setUrls(row, dir) {
     const named = list => list.find(n => names.includes(n))
     // thumb.webp and preview.mp4: an older render, until this model is rendered again
     const thumb = named(['thumb-512.webp', 'thumb.webp']), video = named(['video-512-dark.mp4', 'video-512.mp4', 'preview.mp4'])
-    row.thumb_url = thumb ? url(thumb) : null
-    row.video_url = video ? url(video) : null
+    // our render replaces what the row had (a source's preview for linked HDRIs and materials); none yet: the row keeps it
+    row.thumb_url = thumb ? url(thumb) : row.thumb_url ?? null
+    row.video_url = video ? url(video) : row.video_url ?? null
     // every file of the last render is there: it wrote the marker last (a dotfile: cloud:upload leaves it out)
     return names.includes(DONE)
 }
