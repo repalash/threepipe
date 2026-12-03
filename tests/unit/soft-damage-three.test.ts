@@ -94,6 +94,18 @@ describe('DamageDeformer', () => {
         expect(maxDiff(g.getAttribute('normal').array, ref.getAttribute('normal').array)).toBeLessThan(1e-6)
     })
 
+    test('the deformed geometry\'s bounds follow its points (raycasts test them first)', () => {
+        const g = surfaceGeometry()
+        g.computeBoundingBox(); g.computeBoundingSphere()
+        const d = new DamageDeformer(new DamageLattice(lattice))
+        d.addMesh(new Mesh(g, new MeshBasicMaterial()))
+        d.update(dented(), 1)
+        const ref = g.clone()
+        ref.computeBoundingBox(); ref.computeBoundingSphere()
+        expect(g.boundingBox!.equals(ref.boundingBox!)).toBe(true)
+        expect(g.boundingSphere!.equals(ref.boundingSphere!)).toBe(true)
+    })
+
     test('a nested mesh (its geometry in its own frame) bends through its transform', () => {
         const D = dented()
         // the surface under a parent with a pose: its geometry in the mesh's frame
