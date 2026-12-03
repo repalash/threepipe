@@ -39,12 +39,27 @@ function render() {
 }
 
 async function newLink() {
-    const name = await UI.prompt('New access link', '', {placeholder: 'Name: laptop, CI, …', ok: 'Create', text: 'Anyone with the link can act as you; give it only to your own agents.'})
-    if (name === null) return
-    let link
-    try { link = await UI.send('POST', '/api/v1/access-links', {name}, signedOut) }
-    catch (e) { if (e.message !== 'signed out') toast('Could not create the link: ' + e.message, true); return }
-    await load()
+    // the dialog stays open, its button busy, until the link exists (it closed at once before, and the link showed up
+    // seconds later with nothing on the screen in between); an error shows in it
+    const link = await UI.dialog({title: 'New access link', input: true, value: '', placeholder: 'Name: laptop, CI, …', ok: 'Create',
+        text: 'Anyone with the link can act as you; give it only to your own agents.', body: '<p class="err" data-err hidden></p>',
+        result: (d, finish) => {
+            const name = d.querySelector('input[name="v"]').value.trim()
+            if (!name) return finish(null) // as before: no name, no link
+            const button = d.querySelector('button.primary'), err = d.querySelector('[data-err]')
+            button.disabled = true
+            button.textContent = 'Creating…'
+            err.hidden = true
+            UI.send('POST', '/api/v1/access-links', {name}, signedOut).then(finish, e => {
+                if (e.message === 'signed out') return finish(null)
+                button.disabled = false
+                button.textContent = 'Create'
+                err.textContent = 'Could not create the link: ' + e.message
+                err.hidden = false
+            })
+        }})
+    if (!link) return
+    load() // the list refreshes behind the next dialog
     // the link is shown once: only its hash is stored
     await UI.dialog({title: 'Copy the link now', text: 'It is shown only once. Give it to your agent: it reads the instructions there. In a .env file, keep it in quotes.', ok: 'Done',
         body: '<div class="field"><input readonly data-link value="' + esc(link.url) + '"><button type="button" data-copy-new>' + icon('copy') + 'Copy</button></div>',
