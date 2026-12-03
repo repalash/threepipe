@@ -64,8 +64,10 @@ class FakeElement {
         this.parent.children = this.parent.children.filter(x => x !== this)
         this.parent = undefined
     }
-    contains(e: FakeElement) {
-        return e === this || this.all().includes(e)
+    contains(e: FakeElement | null) {
+        // as Node.contains: an argument that is not a node (the window, a plain object) throws
+        if (e !== null && typeof (e as any)?.nodeType !== 'number') throw new TypeError('Failed to execute \'contains\' on \'Node\': parameter 1 is not of type \'Node\'.')
+        return e === this || this.all().includes(e as FakeElement)
     }
     /** tags, comma separated */
     closest(selector: string): FakeElement | null {
@@ -1266,6 +1268,16 @@ describe('AnnotationsPlugin', () => {
         windowListeners.get('keydown')!({key: 'Escape', target: doc.body, preventDefault: noop, stopImmediatePropagation: noop})
         expect(plugin.adding).toBe(false)
         expect(adding).toEqual([true, false, true, false])
+    })
+
+    test('a key or a pointer event sent to the window (by a script) is on the page: no throw, Escape still cancels', () => {
+        const {plugin} = setup()
+        const win = {} // the window: an event target that is not a node
+        plugin.startAdding()
+        expect(() => windowListeners.get('pointerdown')!({target: win, clientX: 5, clientY: 5})).not.toThrow()
+        expect(() => windowListeners.get('keydown')!({key: 'h', target: win, preventDefault: noop, stopImmediatePropagation: noop})).not.toThrow()
+        windowListeners.get('keydown')!({key: 'Escape', target: win, preventDefault: noop, stopImmediatePropagation: noop})
+        expect(plugin.adding).toBe(false)
     })
 
     test('not editable: no placing, no dragging, no edit tools; turning editable off cancels placing', () => {
