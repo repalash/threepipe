@@ -358,6 +358,28 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a long light plank into the side: its small shares on several cells add up before the reporting threshold', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        const events: number[] = []
+        physics.onImpact(e => { if (car.isHullCollider(e.collider1.handle) || car.isHullCollider(e.collider2.handle)) events.push(e.impulse); car.handleImpact(e) })
+        let reported = 0
+        car.onImpact = e => { reported = Math.max(reported, e.impulse) }
+        let side = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
+        // a 100 kg plank 4 m long and 0.5 m tall, flat against the side (+x) and coming in at 4 m/s: it meets the side's
+        // cells along the car at once
+        physics.addBox({x: 0.03, y: 0.25, z: 2}, {position: {x: side + 0.1, y: 0.75, z: 0}, linearVelocity: {x: -4, y: 0, z: 0}, linearDamping: 0, angularDamping: 0}, {mass: 100, friction: 0.4})
+        for (let i = 0; i < 60; i++) physics.step()
+        // every share under the threshold, their sum over it: reported, and fed to the lattice as one hit
+        expect(Math.max(...events)).toBeLessThan(200)
+        expect(reported).toBeGreaterThan(200)
+        const hits = car.fed.filter(f => f.impulse > 200)
+        expect(hits.length).toBe(1)
+        expect(hits[0].points).toBeGreaterThan(4)
+        physics.free()
+    })
+
     test('a light prop thrown at a car at rest dents it: its closing speed is its own speed before the hit', () => {
         // no gravity and no ground: only the block and the car (on the ground, the block's blow presses the car into it
         // faster than crushSpeed, a crush of the floor)
@@ -388,6 +410,20 @@ describe('RapierDamageParts', () => {
     /** A bumper on two mounts at the nose's corners. */
     const bumper: PartSpec = {id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
         mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}
+
+    test('a panel let go by a spinning car starts with the car\'s velocity at the panel\'s centre of mass', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, parts: [bumper], bodyOptions: {position: {x: 0, y: 0, z: 0}}})
+        physics.step()
+        // spinning about y at 2 rad/s in place: the bumper, 2 m ahead of the centre, moves sideways at about 4 m/s
+        car.body.setLinvel({x: 0, y: 0, z: 0}, true)
+        car.body.setAngvel({x: 0, y: 2, z: 0}, true)
+        const b = (car.parts as unknown as {_body(p: unknown): RAPIER.RigidBody})._body(car.parts.parts[0])
+        const expected = car.body.velocityAtPoint(b.worldCom()), v = b.linvel()
+        expect(Math.hypot(expected.x, expected.y, expected.z)).toBeGreaterThan(3.5)
+        expect(Math.hypot(v.x - expected.x, v.y - expected.y, v.z - expected.z)).toBeLessThan(1e-4)
+        physics.free()
+    })
 
     test('a corner hit leaves the bumper on one mount; lifted and held, it holds its weight (the joint load estimate)', () => {
         const physics = world()
