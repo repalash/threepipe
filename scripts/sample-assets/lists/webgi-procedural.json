@@ -2,6 +2,7 @@
     "about": "Procedural assets made with threepipe-webgi's worlds kit (PR #12), published by their manifests. Licence and credit for all of them: CC BY 4.0, threepipe (Palash, 2026-12-03).",
     "tag": "procedural",
     "assets": [
-        {"manifest": "https://files.threepipe.org/p/ssgi-worlds/props/manifest.json", "license": "CC-BY-4.0", "authors": ["threepipe"]}
+        {"manifest": "https://files.threepipe.org/p/ssgi-worlds/props/manifest.json", "license": "CC-BY-4.0", "authors": ["threepipe"]},
+        {"manifest": "https://files.threepipe.org/p/ssgi-worlds/scenes/manifest.json", "license": "CC-BY-4.0", "authors": ["threepipe"]}
     ]
 }

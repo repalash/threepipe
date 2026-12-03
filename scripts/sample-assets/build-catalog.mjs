@@ -545,8 +545,10 @@ async function* manifestRows(a, list) {
         const files = (p.files ?? []).map(f => ({format: 'glb', lod: f.lod, url: f.url, size: f.bytes, triangles: f.triangles}))
         if (files[0]) files[0] = {default: true, ...files[0]}
         const {recipe, ...metadata} = p.metadata ?? {}
+        // a port of someone else's work keeps their credit (amiens: a port of mrdoob's Codevember 2026 / 18)
+        const authors = [...common.authors ?? [], ...metadata.port_of ? [metadata.port_of] : []]
         yield {
-            ...common, fromManifest: true, kind: p.kind ?? 'model', set_name: p.set_name, name: p.name, label: p.label ?? p.name,
+            ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: p.set_name, name: p.name, label: p.label ?? p.name,
             tags: [...new Set([...p.tags ?? [], ...files.length > 1 ? ['lods'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
             extra: Object.fromEntries(Object.entries({...metadata, recipe, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
