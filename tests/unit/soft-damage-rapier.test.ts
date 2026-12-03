@@ -317,6 +317,24 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a car set moving just before the step that hits a light prop closes at that speed', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let closing = 0
+        car.onImpact = e => { closing = Math.max(closing, e.closing) }
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        // a 100 kg block 1 cm ahead of the nose, at the hull's mid height; the car at rest for a step, then set to
+        // 30 km/h: the hit is in the next step
+        physics.addBox({x: 0.3, y: 0.3, z: 0.3}, {position: {x: 0, y: 0.7, z: nose + 0.31}, linearDamping: 0}, {mass: 100, friction: 0.4})
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
+        physics.step()
+        expect(closing).toBeGreaterThan(kmh(30) - 1)
+        physics.free()
+    })
+
     test('a light prop thrown at a car at rest dents it: its closing speed is its own speed before the hit', () => {
         // no gravity and no ground: only the block and the car (on the ground, the block's blow presses the car into it
         // faster than crushSpeed, a crush of the floor)

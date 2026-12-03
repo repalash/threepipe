@@ -211,6 +211,7 @@ export class RapierDamageBody {
     private readonly _detectHook = () => this._detect()
     private readonly _ownsBody: boolean
     private readonly _o: RapierDamageBodyOptions
+    /** The body's velocity before the current step (recorded by the contact search, before the step). */
     private _vCar: V3 = {x: 0, y: 0, z: 0}
     private _hullBox: {center: V3, half: V3} = {center: {x: 0, y: 0, z: 0}, half: {x: 0, y: 0, z: 0}}
     private _lastImpactStep = -100
@@ -267,9 +268,8 @@ export class RapierDamageBody {
             if (ended || wasAwake && this.damage.asleep) this._rebuildHull(this.damage.positions)
             this._restCrushes()
             this.parts.tick()
-            const v = this.body.linvel(); this._vCar = {x: v.x, y: v.y, z: v.z}
             // remember the speed before an impact for a while after it (the crush runs on after the car has stopped)
-            if (this.physics.steps - this._lastImpactStep > this._preImpactSteps) this.preImpactVelocity = this._vCar
+            if (this.physics.steps - this._lastImpactStep > this._preImpactSteps) this.preImpactVelocity = v3(this.body.linvel())
         }
         physics.afterStep.push(this._stepHook)
         // before each step, with the velocities it will integrate (set by anything since the last one): the obstacles the
@@ -462,6 +462,8 @@ export class RapierDamageBody {
      * what the step can close, then each hull cell's contact with them (its normal and the velocities at its point).
      */
     private _detect() {
+        // the velocities this step integrates (set by anything since the last step: a respawn, a scripted throw)
+        this._vCar = v3(this.body.linvel())
         this._vBefore.clear()
         if (!this.colliders.length) return
         const p = this.physics, R = p.R, dt = p.dt, body = this.body
