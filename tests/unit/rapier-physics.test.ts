@@ -534,8 +534,10 @@ describe('RapierPhysics bindings', () => {
         // cylinder: a hull. A full one open at the ends has a cylinder's outline still
         expect(type(new CylinderGeometry(1, 1, 2, 32, 1, false, 0, Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         expect(type(new CylinderGeometry(1, 1, 2, 32, 1, true))).toBe(RAPIER.ShapeType.Cylinder)
-        // a half sphere: its bounding box is not a cube
+        // a half sphere: its bounding box is not a cube. An octant's is: a hull too, from its angles. A whole one is a ball
         expect(type(new SphereGeometry(1, 16, 8, 0, Math.PI))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(type(new SphereGeometry(1, 32, 16, 0, Math.PI / 2, 0, Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(type(new SphereGeometry(1, 32, 16))).toBe(RAPIER.ShapeType.Ball)
         // a cylinder asked for explicitly: its axis from the extents (x), radius 0.5, half height 1
         const desc = geometryColliderDesc(RAPIER, new CylinderGeometry(0.5, 0.5, 2, 16).rotateZ(Math.PI / 2), 'cylinder')!
         const cyl = desc.shape as RAPIER.Cylinder

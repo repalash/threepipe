@@ -22,7 +22,7 @@ export interface GeometryShapeOptions {
     dynamic?: boolean
 }
 
-interface GeometryParams {width?: number, height?: number, depth?: number, radius?: number, radiusTop?: number, radiusBottom?: number, length?: number, thetaLength?: number}
+interface GeometryParams {width?: number, height?: number, depth?: number, radius?: number, radiusTop?: number, radiusBottom?: number, length?: number, phiLength?: number, thetaStart?: number, thetaLength?: number}
 const _v = new Vector3(), _v2 = new Vector3(), _s = new Vector3(), _q = new Quaternion(), _q2 = new Quaternion()
 const _box = new Box3(), _m = new Matrix4()
 const Y = new Vector3(0, 1, 0)
@@ -69,7 +69,9 @@ export function autoShape(geometry: BufferGeometry, options: GeometryShapeOption
     case 'SphereGeometry': {
         if (!geometry.boundingBox) geometry.computeBoundingBox()
         const size = geometry.boundingBox!.getSize(new Vector3())
-        return isUniform(s) && near(size.x, size.y) && near(size.x, size.z) ? 'sphere' : 'convex'
+        // and all of it (an octant's bounding box is a cube too): phi a turn, theta from pole to pole
+        const whole = !p || (p.phiLength ?? 2 * Math.PI) >= 2 * Math.PI - 1e-6 && (p.thetaStart ?? 0) <= 1e-6 && (p.thetaLength ?? Math.PI) >= Math.PI - 1e-6
+        return whole && isUniform(s) && near(size.x, size.y) && near(size.x, size.z) ? 'sphere' : 'convex'
     }
     // a capsule's ends are spheres: any uneven scale makes them ellipsoids (a cylinder only needs x and z equal)
     case 'CapsuleGeometry': return primitiveIntact(geometry) && isUniform(s) ? 'capsule' : 'convex'
