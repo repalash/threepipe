@@ -22,7 +22,7 @@ export interface GeometryShapeOptions {
     dynamic?: boolean
 }
 
-interface GeometryParams {width?: number, height?: number, depth?: number, radius?: number, radiusTop?: number, radiusBottom?: number, length?: number}
+interface GeometryParams {width?: number, height?: number, depth?: number, radius?: number, radiusTop?: number, radiusBottom?: number, length?: number, thetaLength?: number}
 const _v = new Vector3(), _v2 = new Vector3(), _s = new Vector3(), _q = new Quaternion(), _q2 = new Quaternion()
 const _box = new Box3(), _m = new Matrix4()
 const Y = new Vector3(0, 1, 0)
@@ -73,8 +73,11 @@ export function autoShape(geometry: BufferGeometry, options: GeometryShapeOption
     }
     // a capsule's ends are spheres: any uneven scale makes them ellipsoids (a cylinder only needs x and z equal)
     case 'CapsuleGeometry': return primitiveIntact(geometry) && isUniform(s) ? 'capsule' : 'convex'
+    // all the way round (a sector, thetaLength under a turn, is not the cylinder: its vertices are still the
+    // constructor's, so primitiveIntact can't tell)
     case 'CylinderGeometry':
-        return p && p.radiusTop === p.radiusBottom && primitiveIntact(geometry) && Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'cylinder' : 'convex'
+        return p && p.radiusTop === p.radiusBottom && (p.thetaLength ?? 2 * Math.PI) >= 2 * Math.PI - 1e-6 && primitiveIntact(geometry) &&
+            Math.abs(Math.abs(s.x) - Math.abs(s.z)) < 1e-6 ? 'cylinder' : 'convex'
     default: return options.dynamic === false ? 'trimesh' : 'convex'
     }
 }

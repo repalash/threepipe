@@ -530,6 +530,12 @@ describe('RapierPhysics bindings', () => {
         expect(type(new SphereGeometry(1, 16, 8).scale(1, 2, 1))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         // as tall as wide, turned onto z: the bounding box can't tell, the first vertex can
         expect(type(new CylinderGeometry(0.5, 0.5, 1, 16).rotateX(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        // a sector of a cylinder (a quarter: its bounding box is square, its first vertex on the top rim) is not the full
+        // cylinder: a hull. A full one open at the ends has a cylinder's outline still
+        expect(type(new CylinderGeometry(1, 1, 2, 32, 1, false, 0, Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        expect(type(new CylinderGeometry(1, 1, 2, 32, 1, true))).toBe(RAPIER.ShapeType.Cylinder)
+        // a half sphere: its bounding box is not a cube
+        expect(type(new SphereGeometry(1, 16, 8, 0, Math.PI))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         // a cylinder asked for explicitly: its axis from the extents (x), radius 0.5, half height 1
         const desc = geometryColliderDesc(RAPIER, new CylinderGeometry(0.5, 0.5, 2, 16).rotateZ(Math.PI / 2), 'cylinder')!
         const cyl = desc.shape as RAPIER.Cylinder
