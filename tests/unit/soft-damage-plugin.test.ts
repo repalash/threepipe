@@ -257,6 +257,29 @@ describe('SoftDamagePlugin with components', () => {
         expect(car.geometry).not.toBe(original)
     })
 
+    test('turning the x-ray off on a settled car brings its shadow back (the shadow maps are reset)', () => {
+        const ctx = setup()
+        const {car, comp} = arena(ctx)
+        drive(ctx, comp, 600)
+        expect(comp.damage!.damage.asleep).toBe(true)
+        ctx.damage.xray = 'xray'
+        ctx.frame()
+        expect(car.layers.mask).toBe(0)
+        const reset = ctx.viewer.renderManager.resetShadows as ReturnType<typeof vi.fn>
+        reset.mockClear()
+        // the lattice asleep and unchanged: only the visibility change can ask for new shadow maps
+        ctx.damage.xray = 'off'
+        ctx.frame()
+        expect(car.layers.mask).not.toBe(0)
+        expect(reset).toHaveBeenCalled()
+        // and stop, after the x-ray hid the body, gives its meshes back their shadow too
+        ctx.damage.xray = 'xray'
+        ctx.frame()
+        reset.mockClear()
+        ctx.ecp.stop()
+        expect(reset).toHaveBeenCalled()
+    })
+
     test('a state change rebuilds the damage body (undamaged); repair resets it', () => {
         const ctx = setup()
         const {car, comp} = arena(ctx)

@@ -481,7 +481,13 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         const xray = new ThreepipeDamageXray()
         // the body hidden by its meshes' layers, not `visible`: the object itself may be a mesh, and hiding it would hide
         // the x-ray under it (and the children left out of the damage, the wheels); as ViewOverridesPlugin hides lights
-        xray.onBodyVisible = v => { for (const r of records) r.mesh.layers.mask = v ? r.layers : 0 }
+        // threepipe renders shadow maps on demand: shown or hidden, the body's shadow changes (a settled car's lattice
+        // asks for none)
+        xray.onBodyVisible = v => {
+            for (const r of records) r.mesh.layers.mask = v ? r.layers : 0
+            this._viewer?.renderManager.resetShadows()
+            this._viewer?.setDirty(this)
+        }
         xray.onChange = () => this._viewer?.setDirty(this)
         const r: DamageRecord = {comp: c, damage, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1,
             pose, seq: ++this._seq}
@@ -513,6 +519,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
             m.mesh.frustumCulled = m.frustumCulled
             for (const mat of m.painted) this._paintRelease(mat)
         }
+        // the original shape, shown again if the x-ray hid it: a new shadow
+        this._viewer?.renderManager.resetShadows()
         if (restorePose) {
             o.position.copy(r.pose.position)
             o.quaternion.copy(r.pose.quaternion)
