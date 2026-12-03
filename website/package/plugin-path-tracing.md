@@ -14,7 +14,7 @@ next:
 Provides plugin(s) for [path-tracing](https://en.wikipedia.org/wiki/Path_tracing).
 
 Exports 
-- [ThreeGpuPathTracer](https://threepipe.org/plugins/path-tracing/docs/classes/ThreeGpuPathTracer.html) - adds support for full scene path tracing with GPU acceleration using [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer)
+- [ThreeGpuPathTracerPlugin](https://threepipe.org/plugins/path-tracing/docs/classes/ThreeGpuPathTracerPlugin.html) - adds support for full scene path tracing with GPU acceleration using [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer)
 
 It provides options to configure the path tracing parameters such as bounces, samples per frame, and more.
 

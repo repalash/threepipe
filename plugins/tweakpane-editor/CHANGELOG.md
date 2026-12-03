@@ -11,6 +11,10 @@ All notable changes to this plugin will be documented in this file.
 - `InspectorPlugin`: the head shows the actions of the selected object as icons (`InspectorPlugin.BarActions`: Focus, Hide or show, Select the parent; the label and the key in the tooltip; the icon and the label follow the state of the action, so Hide or show shows the crossed eye while the object is hidden), then the `context-menu` buttons of the open tab as in a folder header: buttons while they fit, the rest in a ⋮ menu (uiconfig-tweakpane `mountFolderActions`). A button with the `inline` tag stays in the settings. No "Configuration" header. The actions run through `viewer.actions`. Focus and Select Parent are no longer buttons in the settings.
 - `peerDependencies.threepipe` is `>=0.7.1-0` (was `>=0.7.0-next.1`): the inspector head shows the icons of the `PickingPlugin` actions and `picking.selectParent`, which threepipe 0.7.0 does not have (with 0.7.0 the head has no icons).
 
+### Fixed
+
+- `LayersPanelPlugin`: an object selected inside a mesh (or a line, points, a camera or a light, the `leafTypes`) has its row. A click in the viewport can select a mesh that is the child of another mesh, as in many glTF files; the list marked the parent but had no row for the selection, and the parent could not be opened. The children of such an object still show only when they are or hold the selection (`showLeafChildren` shows all)
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
