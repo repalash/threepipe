@@ -216,6 +216,8 @@ function setUrls(row, dir) {
         if (stats.points && !stats.triangles) tags.add('pointcloud')
         row.tags = JSON.stringify([...tags].sort())
     }
+    // the exposure its preview was rendered with (auto for HDRIs a source doesn't normalise), for apps to start from
+    if (row.kind === 'hdri') metadata.exposure = done.exposure ?? 1
     if (videos.length) metadata.videos = videos
     if (thumbnails.length) metadata.thumbnails = thumbnails
     row.metadata = JSON.stringify(metadata)
@@ -294,7 +296,7 @@ for (const row of catalog.rows) {
             fs.mkdirSync(frames, {recursive: true})
             // the uploaded file, or the one in --out (served with CORS) before an upload
             const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
-            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${row.kind}`, {timeout: 120_000})
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${row.kind}${row.autoExposure ? '&exposure=auto' : ''}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) =>
                 setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000))])
@@ -314,7 +316,7 @@ for (const row of catalog.rows) {
             // videos: a stills-only run (--video 0) keeps them.
             const made = renderedNames(sizes, result.frames, result.hasBackground, !!args['hevc-host'])
             for (const name of staleFiles(dir, made, !!result.frames)) fs.rmSync(path.join(dir, name))
-            fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, hevc: !!args['hevc-host'], at: new Date().toISOString(), ...result.stats ? {stats: result.stats} : {}, ...result.needsLights ? {needsLights: true} : {}}))
+            fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, hevc: !!args['hevc-host'], at: new Date().toISOString(), ...result.stats ? {stats: result.stats} : {}, ...result.needsLights ? {needsLights: true} : {}, ...result.exposure !== undefined ? {exposure: result.exposure} : {}}))
             setUrls(row, dir)
             console.log(`${row.name}: render ${((renderedAt - start) / 1000).toFixed(1)} s, encode ${((Date.now() - renderedAt) / 1000).toFixed(1)} s, ${result.frames} frames${result.hasBackground ? ', own background' : ''}${result.hasView ? ', a set view' : ''}`)
             fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))

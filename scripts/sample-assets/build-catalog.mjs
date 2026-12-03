@@ -776,7 +776,8 @@ async function* ambientcgHdris() {
             .map(d => ({format: 'zip', load_as: AMBIENTCG_LOAD_AS, resolution: d.attribute.toLowerCase(), url: d.url, size: d.size}))
         const main = list.find(f => f.resolution === HDRI_DEFAULT_RES) ?? list[0]
         if (!main) continue
-        yield {...ambientcgRow(a), kind: 'hdri', url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main)],
+        // ambientCG doesn't normalise its HDRIs (some are 30x darker than others): their previews are exposed from their own brightness
+        yield {...ambientcgRow(a), kind: 'hdri', autoExposure: true, url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main)],
             width: resolutionOrder(main.resolution) * 1024, height: resolutionOrder(main.resolution) * 512}
     }
 }

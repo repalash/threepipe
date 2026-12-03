@@ -2,6 +2,9 @@
 // loads: no ground and a transparent background, so a model that has its own ground or background keeps it.
 import {
     Box3,
+    DataUtils,
+    HalfFloatType,
+    RGBAFormat,
     DirectionalLight2,
     HemisphereLight2,
     Mesh,
@@ -52,6 +55,26 @@ const kind = query.get('kind') ?? 'model'
 const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], hdri: [0, 0.12, 1], material: [0, 0.35, 1]}
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
 // Parts named in ballHide (material names, comma separated) are hidden (a floor)
+// hdri mode: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
+const exposureParam = query.get('exposure') ?? undefined
+/** The preview exposure of an HDRI from its log-average luminance (Reinhard's key, 0.18: the median of Poly Haven's HDRIs, which look right at exposure 1) */
+function autoExposure(texture: any) {
+    const data = texture?.image?.data
+    if (!data) return 1
+    const half = texture.type === HalfFloatType, f = half ? DataUtils.fromHalfFloat : (v: number) => v
+    const step = texture.format === RGBAFormat ? 4 : 3
+    let sum = 0, n = 0
+    for (let i = 0; i < data.length; i += step * 4) { // every 4th pixel is plenty
+        const l = 0.2126 * f(data[i]) + 0.7152 * f(data[i + 1]) + 0.0722 * f(data[i + 2])
+        if (Number.isFinite(l)) {
+            sum += Math.log(1e-4 + Math.max(l, 0))
+            n++
+        }
+    }
+    const e = 0.18 / Math.exp(sum / Math.max(n, 1))
+    return Math.round(Math.min(256, Math.max(1 / 64, e)) * 1000) / 1000
+}
+let previewExposure: number | undefined
 const ball = query.get('ball') ?? undefined
 const ballSurface = query.get('ballSurface') ?? undefined
 const ballHide = (query.get('ballHide') ?? '').split(',').filter(Boolean)
@@ -194,8 +217,11 @@ async function render() {
     ground.autoBakeShadows = false
     if (kind === 'hdri') {
         // the HDRI lights the balls and is the background, tone mapped like them
-        if (!await viewer.setEnvironmentMap(url, {fileExtension: loadAs, setBackground: true})) throw new Error('the HDRI did not load')
+        const env = await viewer.setEnvironmentMap(url, {fileExtension: loadAs, setBackground: true})
+        if (!env) throw new Error('the HDRI did not load')
         if (tonemap) tonemap.tonemapBackground = true
+        previewExposure = exposureParam === 'auto' ? autoExposure(env) : parseFloat(exposureParam ?? '1') || 1
+        if (tonemap) tonemap.exposure = previewExposure
     } else await viewer.setEnvironmentMap(ENVIRONMENT)
 
     // a view in the file's coordinates: the camera the file was saved with, the model's camera, or from inside a room
@@ -325,7 +351,7 @@ async function render() {
     const gl = viewer.renderManager.webglRenderer.getContext()
     const info = gl.getExtension('WEBGL_debug_renderer_info')
     const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
-    return {still: await toDataUrl(still), frames: frameCount, hasBackground, hasView: !!view, animated, renderer, needsLights, stats: tiles || kind !== 'model' ? undefined : measure(viewer.scene.modelRoot)}
+    return {still: await toDataUrl(still), frames: frameCount, hasBackground, hasView: !!view, animated, renderer, needsLights, exposure: previewExposure, stats: tiles || kind !== 'model' ? undefined : measure(viewer.scene.modelRoot)}
 }
 
 (window as any).__render = render().catch(e => ({error: String(e?.stack ?? e)}))
