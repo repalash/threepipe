@@ -13,15 +13,15 @@ next:
 threepipe cloud keeps a public catalog of sample assets: models from the
 [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), the
 [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes), [Poly Haven](https://polyhaven.com) and threepipe's own
-demos, and the textures inside them; HDRIs and materials from [Poly Haven](https://polyhaven.com) (ambientCG's are being
-added); and procedural assets made with threepipe (props and their gallery scene). Each one comes with a thumbnail, its
+demos, and the textures inside them; HDRIs and materials from [Poly Haven](https://polyhaven.com) and
+[ambientCG](https://ambientcg.com); and procedural assets made with threepipe (props and their gallery scene). Each one comes with a thumbnail, its
 licence and credit, and counts to filter on (size, triangles); models also have turntable videos.
 
 The catalog is two database tables you can query from any app, script or agent, with no key. They hold no files,
 only URLs: you find assets with a query, then load each file from its URL.
 
-As of December 2026 it holds about 3,000 assets: 225 models (26 of them procedural props), 934 textures embedded in
-them, 1,000 HDRIs, 874 materials and 1 procedural scene.
+As of December 2026 it holds about 5,500 assets: 225 models (26 of them procedural props), 934 textures embedded in
+them, 1,440 HDRIs, 2,919 materials and 1 procedural scene.
 
 ## Finding assets
 
