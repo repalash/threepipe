@@ -115,6 +115,7 @@ test('model-viewer', async({page}) => expect(page).toHaveTitle('Model Viewer Sam
 // test('monkey-type-3d', async({page}) => expect(page).toHaveTitle('Monkey Type 3D'))
 test('msaa-ssaa', async({page}) => expect(page).toHaveTitle('MSAA + SSAA'))
 test('multi-viewer-test', async({page}) => expect(page).toHaveTitle('Multiple Viewers Test'))
+test('transparent-rgbm', async({page}) => expect(page).toHaveTitle('Transparent Materials (RGBM)'))
 test('noise-bump-material-plugin', async({page}) => expect(page).toHaveTitle('SparkleBump(NoiseBump) Material Plugin'))
 test('notes-plugin', async({page}) => expect(page).toHaveTitle('Notes Plugin'))
 test('object-constraints-plugin', async({page}) => expect(page).toHaveTitle('Object Constraints Plugin'))

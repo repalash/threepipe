@@ -36,7 +36,7 @@ This package exports several plugins to add support for several file types using
 - [PCDLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/PCDLoadPlugin.html) - Load Point cloud data (.pcd) files
 - [TiltLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/TiltLoadPlugin.html) - Load Tilt Brush (.tilt) files
 - [VRMLLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/VRMLLoadPlugin.html) - Load VRML (.wrl) files
-- [MPDLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/MPDLoadPlugin.html) - Load LDraw (.mpd) files
+- [LDrawLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/LDrawLoadPlugin.html) - Load LDraw (.mpd) files
 - [VTKLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/VTKLoadPlugin.html) - Load VTK (.vtk) files
 - [XYZLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/XYZLoadPlugin.html) - Load XYZ (.xyz) files
 - [AmbientCGLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/AmbientCGLoadPlugin.html) - Load [ambientCG](https://ambientcg.com) material zips as a PhysicalMaterial and HDRI zips as an environment map (`fileExtension: 'acgzip'`)
