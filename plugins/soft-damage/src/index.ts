@@ -1,8 +1,8 @@
 /**
  * `@threepipe/soft-damage`: soft-body car damage. This entry is the core, pure TypeScript with no imports: the
  * two-layer plastic shell lattice (dents, limits, tears, regions, sleeping), the read-outs, the binding of mesh points
- * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, and the contract the
- * physics adapters follow. The adapters are `@threepipe/soft-damage/rapier` (physics), `@threepipe/soft-damage/three`
+ * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, the auto-fit of a
+ * description to a car mesh (`fitBodyToMesh`), and the contract the physics adapters follow. The adapters are `@threepipe/soft-damage/rapier` (physics), `@threepipe/soft-damage/three`
  * (meshes and the x-ray) and `@threepipe/soft-damage/plugin` (the threepipe plugin).
  * @module
  */

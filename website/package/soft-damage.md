@@ -16,6 +16,8 @@ from physics contacts, with a [Rapier](https://rapier.rs) adapter, mesh deformat
 
 [Github](https://github.com/repalash/threepipe/tree/dev/plugins/soft-damage) &mdash;
 [Example](https://threepipe.org/examples/#soft-damage-plugin) &mdash;
+[Example (glTF car)](https://threepipe.org/examples/#soft-damage-car) &mdash;
+[Agent guide](https://github.com/repalash/threepipe/blob/dev/plugins/soft-damage/AGENT_GUIDE.md) &mdash;
 [API Reference](https://threepipe.org/docs/)
 
 [![NPM Package](https://img.shields.io/npm/v/@threepipe/soft-damage.svg)](https://www.npmjs.com/package/@threepipe/soft-damage)
@@ -31,7 +33,7 @@ Four entry points:
 
 | Import | What | Needs |
 |---|---|---|
-| `@threepipe/soft-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the adapter contract (`applyContact`, `damageReadouts`) | nothing (pure TypeScript, runs in Node and Workers) |
+| `@threepipe/soft-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the auto-fit of a description to a car mesh (`fitBodyToMesh`), `buildBodyLattice`, the adapter contract (`applyContact`, `damageReadouts`) | nothing (pure TypeScript, runs in Node and Workers) |
 | `@threepipe/soft-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
 | `@threepipe/soft-damage/three` | `DamageDeformer` (meshes bend with the lattice), `computeVertexNormalsFast`, the paint attributes, `DamageXray` (the lattice drawn with three/examples' fat lines) | three.js |
 | `@threepipe/soft-damage/plugin` | `SoftDamagePlugin` with `SoftDamageComponent` (threepipe's `EntityComponentPlugin`), the damage paint as a material extension, `ThreepipeDamageXray`, and everything of `.`, `./rapier` and `./three` except `DamageXray` | threepipe, `@threepipe/rapier/plugin`, your Rapier module |
@@ -42,6 +44,8 @@ Four entry points:
   (volumes), solved with XPBD in the body's frame. Edges yield past their strain (a dent stays), stop at their
   compression and stretch limits, and break past their break strain. A cage of beams (diagonals at the pillars, along the
   sides) and hardpoints (the sills, the suspension mounts) stiffens it. Zones give the nose, the cabin, the tail and the doors their own stiffness.
+- **Auto-fit**: a body description fitted to any car mesh (`fitBodyToMesh`), its wheels apart; or the stand-in body
+  scaled to a size, or a hand-written description.
 - **Asleep at rest**: a step costs nothing until a hit wakes the region around it, and only that region is solved.
 - **Contacts in, dents out**: an obstacle's shape intrudes into the lattice at its closing speed, or its impulse is
   spread over its footprint on the body. A body resting against a wall is a push, not a hit.
@@ -51,6 +55,10 @@ Four entry points:
 - **Loose panels**: bumpers, doors and hoods come off on joints when their mounts are crushed, and tear off by load.
 - **The x-ray**: the lattice drawn over the body or instead of it, coloured by strain (blue at rest, amber squeezed,
   red stretched, crimson bent for good).
+
+**Adding soft damage to a car** (an agent or a person): [the agent guide](https://github.com/repalash/threepipe/blob/dev/plugins/soft-damage/AGENT_GUIDE.md) has the steps for threepipe, for
+three.js with Rapier and for another physics engine, the contract's pitfalls, an adapter template and a deformer
+template (both tested), and how to check the result.
 
 ## The adapter contract
 
@@ -115,7 +123,36 @@ console.log(damageReadouts(damage)) // {dent, frontCrush, rearCrush, keys, aslee
 ```
 
 `fitBody(STAND_IN_BODY, {length, width, height})` scales the stand-in to a model's size. `bodyLattice(description,
-beams, keyPoints)` builds the lattice of your own body description.
+beams, keyPoints)` builds the lattice of your own body description; `buildBodyLattice(description)` does the cage, the
+lattice and the build in one call, and retries a build that twists a prism (with less smoothing of the inner layer, then
+a spacing a few percent off): whether a sharp corner of the grid twists depends on where its nodes fall.
+
+## Auto-fit
+
+`fitBodyToMesh` fits a body description to a car mesh: the profile is sampled every 5 cm along the car (the top, the
+underside, the half width at each height; `sampleBodyProfile`), and each field comes from a rule (`bodyFromProfile`,
+`FIT_RULES`): the roof plateau, the ramps and the hood, trunk or bed either side as a two-segment fit (ramps widened to
+45 degrees, steeper twists the lattice), the belt line, the ends, the crown, the firewall at the windscreen's base, the
+bulkhead, the axles and mounts from the wheels. The rules port how the wreck-arena game's eight cars were measured by
+hand, calibrated on them; the agent guide has the comparison, field by field and by crash.
+
+```ts
+import {buildBodyLattice, fitBodyToMesh} from '@threepipe/soft-damage'
+
+// the body's meshes in the car frame (+z forward, +y up, the origin on the ground under the middle, metres), without
+// the wheels; the wheels apart, as bounds (or centres and radii)
+const fit = fitBodyToMesh([{positions, index}], {wheels: [{min: [0.6, 0, 0.9], max: [0.85, 0.62, 1.53]}, /* ... */]})
+console.log(fit.notes) // what it assumed: no roof (an open car), a body off centre, no wheels
+const {lattice} = buildBodyLattice(fit.description)
+```
+
+- **Wheels**: they are not the body. Without them, the axles are found at the wheel arches (the underside near the
+  sides rising above the sills), or put 31 % of the length either side of the middle, and `notes` says so; a wheel left
+  in the body's meshes is taken for the body (its floor on the ground, its width over the tyres).
+- **Overrides**: `{overrides: {firewallZ: 0.8}}` keeps hand-measured fields; a hand-written description replaces it.
+- **Units**: `unit` is the model's units per metre (100 for centimetres).
+- **Where it is weak**: an open car (its windscreen is its highest part: the fit says "no roof"), the base of a curved
+  windscreen, a sloping engine lid; the crashes are sensitive to the ends' shape, which it measures.
 
 ## Rapier
 
@@ -213,21 +250,26 @@ damage.xray = 'over'
 - **Components are data**, as `@threepipe/rapier`'s: saved with their objects, with a generated UI. When the
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
-  - `SoftDamageComponent`: `mass`, `fit` (fit the stand-in lattice to the object's bounds, else its own size),
+  - `SoftDamageComponent`: `mass`, `fit` (`'shape'`: a description fitted to the object's meshes, the default;
+    `'bounds'`: the stand-in scaled to their bounds; `'none'`: the stand-in at its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
-    `component.repair()` gives a fresh lattice.
+    `component.repair()` gives a fresh lattice. `component.bodyFit` is the shape fit (its description and notes).
   - The damage body is the object's rigid body: the object must not also have a `RapierBodyComponent`.
   - Meshes with `userData.softDamageIgnore` are left alone.
+  - **Wheels** (`damage.isWheel`): an object named like a wheel (`wheelNames`: wheel, tyre, tire; not `notWheelNames`:
+    steer, arch, well, house), or with `userData.softDamageWheel = true`; `false` makes it, and all under it, body. A
+    wheel's meshes are left out of the fit and of the bending (they ride with the body; there is no wheel physics, the
+    body slides on its floor), and their bounds give the fit its axles and track.
 - **One system loop** on the viewer's `preFrame`, after the physics step: it bends the meshes and draws the x-ray, and
   calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.
 - **Impacts**: every impact of the world goes to the damage bodies through one `DamageRoster` (`damage.roster`), so two
   damaged cars dent each other.
-- **Another body shape**: `damage.bodyFor = component => bodyLattice(...)`. The default is the stand-in body, fitted to
-  the object's bounds.
+- **Another body shape**: `damage.bodyFor = component => bodyLattice(...)` (a hand-written description) overrides the
+  component's `fit`. The default is the shape fit; a failed fit warns and falls back to the bounds.
 - **Units**: the physics is in metres (the lattice's 0.25 m spacing, the masses, the dents). A model up to twice the
-  stand-in's size keeps that spacing; a larger one gets a coarser lattice, so a car modelled in centimetres still
-  builds quickly, and a warning says to scale it to metres.
+  stand-in's size keeps that spacing; a larger one gets a coarser lattice (and the shape fit works at that scale), so a
+  car modelled in centimetres still builds quickly, and a warning says to scale it to metres.
 - **The x-ray** (`damage.xray`): 'over' draws the lattice over the body; 'xray' hides the body's meshes by their layers (not
   `visible`, which would hide the x-ray under the object and the meshes left out of the damage, such as the wheels).
 - **The paint**: `softDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and
@@ -258,3 +300,10 @@ damage.xray = 'over'
 - `computeVertexNormalsFast`: three.js r168's `BufferGeometry.computeVertexNormals` (MIT).
 - The plastic parameters follow BeamNG's beam semantics (`beamDeform`, `deformLimit`, `beamStrength`).
 - Ported from the car damage of wreck-arena, a destruction driving demo built on threepipe.
+- The example `soft-damage-car` loads Car Concept from the
+  [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept):
+  &copy; 2024 Darmstadt Graphics Group GmbH (Eric Chadwick, model and textures),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Khronos (&copy; 2015) and 3D Commerce (&copy; 2017) logos
+  on it are trademarks of the Khronos Group, not under CC BY
+  ([Khronos legal mark](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/LICENSES/LicenseRef-LegalMark-Khronos.txt)).
+  It is not in the package.
