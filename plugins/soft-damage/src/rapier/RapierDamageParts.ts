@@ -194,6 +194,9 @@ export class RapierDamageParts {
         this._world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z).setMass(p.spec.mass)
             .setFriction(0.5).setRestitution(0.1).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0)
             .setCollisionGroups(this._groups), b)
+        // the car's velocity where the panel's mass is (the car's linvel is its centre of mass's: a spinning car's panel
+        // off that centre moves with the spin too)
+        b.setLinvel(car.velocityAtPoint(b.worldCom()), true)
         p.seq = ++this._seq
         return b
     }

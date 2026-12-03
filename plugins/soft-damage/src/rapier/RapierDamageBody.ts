@@ -49,7 +49,9 @@ export interface RapierDamageBodyOptions {
     /** Rapier interaction groups of the hull's colliders (memberships in the high 16 bits, filter in the low 16; default
      * {@link DEFAULT_HULL_GROUPS}: a group of its own, so loose parts can leave it out, colliding with all). */
     groups?: number
-    /** Report hull impacts above this impulse per step (N s, default 200): a rigid contact's, or a crush's per step. */
+    /** Report hull impacts above this impulse per step (N s, default 200): a rigid impact's (an obstacle's contacts with
+     * all the hull's cells in the step together), or a crush's per step. The cells raise contact events at any force, so
+     * an obstacle's share on each cell is not lost before they are added up. */
     impactThreshold?: number
     friction?: number
     restitution?: number
@@ -366,7 +368,8 @@ export class RapierDamageBody {
         const mass = o.mass ?? 1200, groups = o.groups ?? DEFAULT_HULL_GROUPS
         const colliderOptions = {
             friction: this._friction, restitution: o.restitution ?? 0.05,
-            membership: groups >>> 16 & 0xffff, filter: groups & 0xffff, impactThreshold: (o.impactThreshold ?? 200) / p.dt,
+            // events at any force: an obstacle's contacts with several cells are added up before the threshold (handleImpact)
+            membership: groups >>> 16 & 0xffff, filter: groups & 0xffff, impactThreshold: 0,
         }
         for (const sl of cells) {
             const desc = sl.length >= 12 ? R.ColliderDesc.convexHull(Float32Array.from(sl)) : null
@@ -797,7 +800,6 @@ export class RapierDamageBody {
         if (this.parts.recordImpact(e)) return true
         const mine = this.isHullCollider(e.collider1.handle) ? 1 : this.isHullCollider(e.collider2.handle) ? 2 : 0
         if (!mine) return false
-        this._lastImpactStep = this.physics.steps
         const other = mine === 1 ? e.collider2 : e.collider1
         // removed since the event was raised (by an earlier impact listener: a prop shattered into debris)
         if (!other.isValid()) return false
@@ -884,7 +886,12 @@ export class RapierDamageBody {
             const vRel = rotate(qi, vRelW)
             // the obstacle moves into the body at minus the body's relative velocity, along dir
             const closing = -(vRel.x * dir.x + vRel.y * dir.y + vRel.z * dir.z)
-            if (this.onImpact) this.onImpact({other, impulse: total, closing, point: pw})
+            // reported, and remembered as the last impact, above the threshold (the cells report every contact: a hull
+            // resting on the ground raises events each step)
+            if (total >= (this._o.impactThreshold ?? 200)) {
+                this._lastImpactStep = this.physics.steps
+                this.onImpact?.({other, impulse: total, closing, point: pw})
+            }
             if (crushes) continue
             let t: V3 | null = null
             const result = applyContact(this.damage, {
