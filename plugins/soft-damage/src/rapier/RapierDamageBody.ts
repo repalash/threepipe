@@ -272,6 +272,8 @@ export class RapierDamageBody {
             if (!this.damage.asleep) this._updateFloor()
             if (this.damage.step(this.physics.dt)) { this.version++; this.parts.update() }
             const ended = this._react()
+            // the panels come loose once the crush is over (parts.update waits for it)
+            if (ended) this.parts.update()
             // a crush ended, or the lattice settled: the collider takes the dented shape (else loose panels rest on, and
             // later hits meet, the undamaged hull: a torn-off hood floated over a crushed front)
             if (ended || wasAwake && this.damage.asleep) this._rebuildHull(this.damage.positions)

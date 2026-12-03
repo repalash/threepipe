@@ -12,6 +12,13 @@ const CLOSED_ANGLE = 0.03
 const CRUSH_RADIUS = 0.3
 /** A part torn off by the crush starts colliding with its body after this long (s), once it is clear of the hull. */
 const CLEAR_DELAY = 0.25
+/** A part's box takes the dent of the lattice's outer nodes resting within this of it (m: about half the lattice's
+ * spacing, so a thin panel between two node layers still finds them). */
+const DENT_MARGIN = 0.15
+/** The thinnest a dented part's box gets along an axis (m). */
+const DENT_MIN = 0.02
+/** How far a new part's box ends clear of what its dented panel rests on (m). */
+const DENT_CLEARANCE = 0.01
 
 export type PartState = 'attached' | 'hinged' | 'hanging' | 'detached'
 
@@ -163,8 +170,15 @@ export class RapierDamageParts {
         }
     }
 
-    /** After a lattice step that moved it: unlatch, hang or free the parts whose regions are crushed past their limits. */
+    /**
+     * After a lattice step that moved it: unlatch, hang or free the parts whose regions are crushed past their limits.
+     * Not while the body crushes into something: the panels crumple with the lattice until the crush ends, then come
+     * loose (from their dented shape, `_dentedBox`). A panel let go mid-crush is a rigid box at its rest length, on a
+     * joint, ahead of a nose still crushing: a hood unlatched 6 cm into a 50 km/h wall hit hit the wall the next step at
+     * 12 m/s and put 1.7 kN s through its hinge (223 kN), torn off.
+     */
     update() {
+        if (this.car.crushing) return
         const crush = (p: V3) => regionDisplacement(this.car.damage, p, CRUSH_RADIUS)
         for (const p of this.parts) {
             if (p.state === 'detached') continue
@@ -184,16 +198,83 @@ export class RapierDamageParts {
         }
     }
 
+    /**
+     * The part's box as its panel is now: each face moved by the mean movement, along its axis, of the lattice's outer
+     * nodes at that face (resting within DENT_MARGIN of the face, inside the box's span on the other axes widened by the
+     * same margin), in the body's frame. A panel let go after a crush against a wall starts where its dented panel is
+     * (its meshes freeze in their dented shape on it), not in its rest place inside the wall: a hood box at its rest
+     * length was 30 cm into the wall the nose rested on (pushed out at once: 10-220 kN on its hinge, torn off).
+     */
+    private _dentedBox(p: PartRuntime): {center: V3, half: V3} {
+        const {center: c, half: h} = p.spec.box, d = this.car.damage, rp = d.lattice.restPos, pos = d.positions, m = DENT_MARGIN
+        const lo = [c.x - h.x, c.y - h.y, c.z - h.z], hi = [c.x + h.x, c.y + h.y, c.z + h.z]
+        // per face: the sum of the movements along its axis, and the count
+        const sLo = [0, 0, 0], nLo = [0, 0, 0], sHi = [0, 0, 0], nHi = [0, 0, 0]
+        for (let i = 0; i < d.lattice.numOuter; i++) {
+            let inside = true
+            for (let k = 0; k < 3 && inside; k++) inside = rp[3 * i + k] >= lo[k] - m && rp[3 * i + k] <= hi[k] + m
+            if (!inside) continue
+            for (let k = 0; k < 3; k++) {
+                const r = rp[3 * i + k], move = pos[3 * i + k] - r
+                if (Math.abs(r - lo[k]) <= m) { sLo[k] += move; nLo[k]++ }
+                if (Math.abs(r - hi[k]) <= m) { sHi[k] += move; nHi[k]++ }
+            }
+        }
+        const center = [0, 0, 0], half = [0, 0, 0]
+        for (let k = 0; k < 3; k++) {
+            let a = lo[k] + (nLo[k] ? sLo[k] / nLo[k] : 0), b = hi[k] + (nHi[k] ? sHi[k] / nHi[k] : 0)
+            // a box no thinner than DENT_MIN (a panel squashed flat)
+            if (b - a < DENT_MIN) { const mid = (a + b) / 2; a = mid - DENT_MIN / 2; b = mid + DENT_MIN / 2 }
+            center[k] = (a + b) / 2; half[k] = (b - a) / 2
+        }
+        return {center: {x: center[0], y: center[1], z: center[2]}, half: {x: half[0], y: half[1], z: half[2]}}
+    }
+
+    /**
+     * A new part's box that starts inside something it collides with (not its own body: the wall the crushed nose rests
+     * on) gives up the face toward it: that face moves in by the depth and DENT_CLEARANCE, at most down to DENT_MIN (a
+     * few passes, the deepest first). The box stays within its dented panel, which rests on the obstacle; moved instead,
+     * it would fight its joint. Inside it, Rapier pushed it out in one step (7.6 kN on a hood's hinge, torn off).
+     */
+    private _clearOfObstacles(col: RAPIER.Collider, b: RAPIER.RigidBody, center: V3, half: V3) {
+        const w = this._world, car = this.car
+        for (let pass = 0; pass < 3; pass++) {
+            let n: V3 | null = null, depth = 0
+            w.intersectionsWithShape(col.translation(), col.rotation(), col.shape, o => {
+                if (o.handle === col.handle || car.isHullCollider(o.handle)) return true
+                const ob = o.parent()
+                if (ob && (ob.handle === b.handle || ob.handle === car.body.handle)) return true
+                const sc = col.contactCollider(o, 0)
+                if (sc && -sc.distance > depth) { depth = -sc.distance; n = {x: sc.normal1.x, y: sc.normal1.y, z: sc.normal1.z} }
+                return true
+            }, undefined, this._groups)
+            if (!n) return
+            // the box's face toward it: the body-frame axis most along the normal (the normal points out of the box)
+            const q = b.rotation(), nl = rotate({x: -q.x, y: -q.y, z: -q.z, w: q.w}, n)
+            const a = [nl.x, nl.y, nl.z], hk = [half.x, half.y, half.z], ck = [center.x, center.y, center.z]
+            let k = 0
+            for (let i = 1; i < 3; i++) if (Math.abs(a[i]) > Math.abs(a[k])) k = i
+            const shrink = Math.min(depth + DENT_CLEARANCE, 2 * hk[k] - DENT_MIN)
+            if (!(shrink > 0)) return
+            hk[k] -= shrink / 2
+            ck[k] -= Math.sign(a[k]) * shrink / 2
+            half = {x: hk[0], y: hk[1], z: hk[2]}; center = {x: ck[0], y: ck[1], z: ck[2]}
+            col.setHalfExtents(half)
+            col.setTranslationWrtParent(center)
+        }
+    }
+
     private _body(p: PartRuntime) {
         const R = this.car.physics.R, car = this.car.body, t = car.translation(), q = car.rotation(), v = car.linvel(), w = car.angvel()
         const b = this._world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
             .setLinvel(v.x, v.y, v.z).setAngvel(w).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true))
-        const h = p.spec.box.half, c = p.spec.box.center
+        const {half: h, center: c} = this._dentedBox(p)
         // force events at any force: the joint load estimate needs the contact impulses of pairs whose manifolds don't
         // carry them (see _jointLoad)
-        this._world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z).setMass(p.spec.mass)
+        const col = this._world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z).setMass(p.spec.mass)
             .setFriction(0.5).setRestitution(0.1).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0)
             .setCollisionGroups(this._groups), b)
+        this._clearOfObstacles(col, b, {...c}, {...h})
         // the car's velocity where the panel's mass is (the car's linvel is its centre of mass's: a spinning car's panel
         // off that centre moves with the spin too)
         b.setLinvel(car.velocityAtPoint(b.worldCom()), true)

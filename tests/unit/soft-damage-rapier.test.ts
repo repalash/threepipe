@@ -465,6 +465,42 @@ describe('RapierDamageParts', () => {
         physics.free()
     })
 
+    test('a hood unlatched by a 50 km/h wall crush comes loose when the crush ends, from its dented shape, and stays on its hinge', () => {
+        // a hood on a hinge at the windscreen's foot whose latch lets go early and whose hinge holds (detach far off).
+        // Let go mid-crush, it was a rigid box at its rest length on a hinge ahead of a nose still crushing: it hit the
+        // wall at 12 m/s (223 kN through its hinge, torn off); after the crush at its rest length, it started 30 cm
+        // inside the wall the nose rests on
+        const hood: PartSpec = {id: 'hood', mass: 14, box: {center: {x: 0, y: 0.9, z: 1.45}, half: {x: 0.6, y: 0.03, z: 0.55}},
+            hinge: {point: {x: 0, y: 0.95, z: 0.85}, axis: {x: 1, y: 0, z: 0}, open: {x: 0, y: 1, z: 0}, maxAngle: 1.1},
+            latch: {x: 0, y: 0.85, z: 2.0}, unlatch: 0.02, detach: 5}
+        const physics = world()
+        physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -6})
+        const car = new RapierDamageBody(physics, {lattice, parts: [hood],
+            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK, linearVelocity: {x: 0, y: 0, z: -kmh(50)}}})
+        physics.onImpact(e => car.handleImpact(e))
+        const p = car.parts.parts[0]
+        // whether a collider is more than 5 mm inside anything
+        const inside = (c: RAPIER.Collider) => {
+            let deep = false
+            physics.world.contactPairsWith(c, o => physics.world.contactPair(c, o, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < -0.005) deep = true }))
+            return deep
+        }
+        let looseMidCrush = false, startedInside = false, first = true
+        for (let i = 0; i < 240; i++) {
+            physics.step()
+            if (p.state !== 'attached' && car.crushing) looseMidCrush = true
+            if (p.body && first) { first = false; startedInside = inside(p.body.collider(0)) }
+        }
+        expect(looseMidCrush).toBe(false)
+        expect(startedInside).toBe(false)
+        expect(p.state).toBe('hinged')
+        // the box took the dent: shorter than at rest
+        expect(p.body!.collider(0).halfExtents().z).toBeLessThan(0.5)
+        // the hinge carries the hood's weight and its swing, not a blow (its yield is HINGE_TEAR's 1 kN)
+        expect(p.peak).toBeLessThan(1000)
+        physics.free()
+    })
+
     test('a corner hit leaves the bumper on one mount; lifted and held, it holds its weight (the joint load estimate)', () => {
         const physics = world()
         // the wall takes the stand-in's -x corner only (it faces -z: its +x side is at world -x)
