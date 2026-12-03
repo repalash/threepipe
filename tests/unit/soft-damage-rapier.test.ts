@@ -433,6 +433,30 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a position-driven kinematic body pushed into a parked car crushes it from the step it hits (its scheduled motion counts)', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        // a kinematic ram 1 cm ahead of the nose (+z), driven by its next pose at 10 m/s towards the car (-z): Rapier
+        // gives it that velocity only in the step
+        const ram = physics.world.createRigidBody(physics.R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.7, nose + 0.51))
+        physics.world.createCollider(physics.R.ColliderDesc.cuboid(1.5, 0.5, 0.5), ram)
+        physics.step()
+        let crushStep = -1
+        for (let i = 0; i < 20; i++) {
+            const t = ram.translation()
+            ram.setNextKinematicTranslation({x: t.x, y: t.y, z: t.z - 10 * physics.dt})
+            physics.step()
+            if (crushStep < 0 && car.numCrushes > 0) crushStep = i
+        }
+        // the first step it moves, it reaches the car (1 cm at 8 cm a step): the crush starts then
+        expect(crushStep).toBe(0)
+        expect(car.readouts().dent).toBeGreaterThan(0.02)
+        physics.free()
+    })
+
     test('a light prop thrown at a car at rest dents it: its closing speed is its own speed before the hit', () => {
         // no gravity and no ground: only the block and the car (on the ground, the block's blow presses the car into it
         // faster than crushSpeed, a crush of the floor)
