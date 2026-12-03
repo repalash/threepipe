@@ -167,6 +167,27 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('dispose in a crush after the caller removed the body with its hull (the game\'s order) does not touch the removed colliders', () => {
+        const physics = world()
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        physics.addFixedBox({x: 3, y: 1.5, z: 0.5}, {x: 0, y: 1.5, z: nose + 0.51})
+        const body = physics.createBody({position: {x: 0, y: ON_FLOOR, z: 0}, ccd: true})
+        const car = new RapierDamageBody(physics, {lattice, body})
+        physics.onImpact(e => car.handleImpact(e))
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        for (let i = 0; i < 4; i++) physics.step()
+        expect(car.crushing).toBe(true)
+        // the caller removes its body, and with it the hull's colliders, then disposes the damage body
+        physics.removeBody(body)
+        expect(() => car.dispose()).not.toThrow()
+        expect(physics.contactFilters.length).toBe(0)
+        // the world steps on
+        expect(() => { for (let i = 0; i < 10; i++) physics.step() }).not.toThrow()
+        physics.free()
+    })
+
     test('a given body stays the caller\'s (dispose takes only the hull off it); the hull\'s groups default to their own group', () => {
         const physics = world()
         const body = physics.createBody({position: {x: 0, y: ON_FLOOR, z: 0}})

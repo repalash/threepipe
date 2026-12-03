@@ -790,7 +790,8 @@ export class RapierDamageBody {
         if (on === this._hooksOn && !force) return
         this._hooksOn = on
         const R = this.physics.R
-        for (const c of this.colliders) c.setActiveHooks(on ? R.ActiveHooks.FILTER_CONTACT_PAIRS : R.ActiveHooks.NONE)
+        // (a cell the caller removed with its body before dispose is gone: rapier.js aborts on it)
+        for (const c of this.colliders) if (c.isValid()) c.setActiveHooks(on ? R.ActiveHooks.FILTER_CONTACT_PAIRS : R.ActiveHooks.NONE)
     }
 
     // ---------- rigid impacts ----------
