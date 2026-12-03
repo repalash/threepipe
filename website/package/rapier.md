@@ -89,6 +89,8 @@ Drive the steps yourself with `advance(dt)` (returns the steps and the interpola
 
 Hooks run around every fixed step: `beforeStep` (game logic, inputs) and `afterStep`. Each binding's `prevPos`/`prevRot` is the start of the interpolation, stored before a frame's last step only; with `storePosesEveryStep` it is stored before every step, so a `beforeStep` hook reads the pose the last step left from it without a call into Rapier (a replay recorder). `lastSteps`, `lastCap` and `lastBudgetMs` describe the last frame's stepping, for a frame-time graph.
 
+Contact filters (Rapier's `filterContactPair` physics hook): push a function to `contactFilters` and set `ActiveHooks.FILTER_CONTACT_PAIRS` on the colliders it is about (`collider.setActiveHooks`). During each step Rapier asks about every pair with such a collider whose bounds overlap; the pair gets contacts only if every filter returns true (else no impulse, no events, and the CCD skips it). The filters run inside the world step, so they must not call into the world: decide from state a `beforeStep` hook prepared. Without a filter every pair is kept.
+
 ### The clock
 
 ```ts
