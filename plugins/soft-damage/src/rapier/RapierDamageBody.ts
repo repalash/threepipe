@@ -2,7 +2,7 @@ import type {BodyOptions, RAPIER, RapierPhysics} from '@threepipe/rapier'
 import {buildShellLattice, DamageLattice, DamageSolverOptions, IntruderShape, ObstacleReaction, ShellLattice, ShellLatticeOptions} from '../lattice'
 import type {PartSpec} from '../body'
 import {applyContact, CONTACT, damageReadouts, END_FACE, lightObstacleCap} from '../contract'
-import {cross3, norm, Q4, rotate, V3} from './math'
+import {cross3, norm, Q4, qmul, rotate, V3} from './math'
 import {DEFAULT_HULL_GROUPS, RapierDamageParts} from './RapierDamageParts'
 
 /** The impact {@link RapierDamageBody.handleImpact} reads: `@threepipe/rapier`'s `Impact` fits it. */
@@ -260,7 +260,9 @@ export class RapierDamageBody {
         this.contact = {...CONTACT, ...options.contact}
         this._preImpactSteps = Math.round(PRE_IMPACT_WINDOW / physics.dt)
         this._ownsBody = !options.body
-        this.body = options.body ?? physics.createBody(options.bodyOptions ?? {ccd: true, angularDamping: 0.05})
+        // the adapter's defaults under the caller's options (a position alone keeps CCD on: a fast light prop is a rigid
+        // contact, which tunnels without it)
+        this.body = options.body ?? physics.createBody({ccd: true, angularDamping: 0.05, ...options.bodyOptions})
         this._rebuildHull(this.lattice.restPos)
         this.parts = new RapierDamageParts(this, options.parts ?? [])
         // after each fixed step, after its impact events (the rigid impacts were fed then): the lattice follows the step
@@ -473,6 +475,22 @@ export class RapierDamageBody {
      * (or an obstacle resting against the body starts one again). The search: the colliders in the hull's box grown by
      * what the step can close, then each hull cell's contact with them (its normal and the velocities at its point).
      */
+    /**
+     * A body's motion in the coming step: its velocities, or for a position-driven kinematic body, the motion to its next
+     * pose (`setNextKinematicTranslation` / `Rotation`: Rapier gives it that velocity only during the step, so before it
+     * its velocities are the last step's, at rest for one just starting to move).
+     */
+    private _motion(b: RAPIER.RigidBody): Motion {
+        if (b.bodyType() !== this.physics.R.RigidBodyType.KinematicPositionBased) return motionOf(b)
+        const dt = this.physics.dt, t = v3(b.translation()), q = b.rotation(), t1 = v3(b.nextTranslation()), q1 = b.nextRotation()
+        const com = v3(b.worldCom()), lc = rotate(conj(q), sub3(com, t)), com1 = add3(t1, rotate(q1, lc))
+        // the rotation from q to q1 as an axis times its angle, over the step (the short way round)
+        let dq = qmul(q1, conj(q))
+        if (dq.w < 0) dq = {x: -dq.x, y: -dq.y, z: -dq.z, w: -dq.w}
+        const s = Math.hypot(dq.x, dq.y, dq.z), angle = 2 * Math.atan2(s, dq.w), k = s > 1e-12 ? angle / s / dt : 2 / dt
+        return {v: scale3(sub3(com1, com), 1 / dt), w: {x: dq.x * k, y: dq.y * k, z: dq.z * k}, com}
+    }
+
     private _detect() {
         // the velocities this step integrates (set by anything since the last step: a respawn, a scripted throw)
         this._mCar = motionOf(this.body)
@@ -499,15 +517,17 @@ export class RapierDamageBody {
             const cls = this._classify(co)
             if (!cls) continue
             if (this._crushOf(co, cls.car)?.phase === 'crush') continue
-            const ob = cls.body, ov = ob ? ob.linvel() : {x: 0, y: 0, z: 0}, ow = ob ? ob.angvel() : {x: 0, y: 0, z: 0}
+            // the obstacle's motion in the step (a position-driven kinematic one's to its next pose)
+            const ob = cls.body, om = ob ? this._motion(ob) : null
+            const ov = om ? om.v : {x: 0, y: 0, z: 0}, ow = om ? om.w : {x: 0, y: 0, z: 0}
             // the most the two can close at any point of the hull: can't crush, skip the cells
-            const oc = ob ? ob.worldCom() : center
+            const oc = om ? om.com : center
             const most = len3(sub3(v3(v), v3(ov))) + len3(w) * rad + len3(ow) * (len3(sub3(v3(oc), center)) + rad)
             if (most <= this.contact.crushSpeed) continue
             let best: {point: V3, normal: V3, closing: number} | null = null
             for (let k = 0; k < this.colliders.length; k++) {
                 const cell = this.colliders[k], cc = add3(v3(t), rotate(q, this._cellCenters[k]))
-                const vc = v3(body.velocityAtPoint(cc)), vo = ob ? v3(ob.velocityAtPoint(cc)) : {x: 0, y: 0, z: 0}
+                const vc = pointVelocity(this._mCar, cc), vo = om ? pointVelocity(om, cc) : {x: 0, y: 0, z: 0}
                 // does the cell reach the obstacle within the step, moving as it does at its centre? (a shape cast: its
                 // normal at the hit is exact, where the closest points' of two shapes a millimetre apart were off by
                 // degrees against a large ground box, and a sliding car's speed along it read as closing)
@@ -533,7 +553,7 @@ export class RapierDamageBody {
                     if (!n) continue
                 }
                 // the normal points out of the cell, towards the obstacle
-                const vp = sub3(v3(body.velocityAtPoint(point)), ob ? v3(ob.velocityAtPoint(point)) : {x: 0, y: 0, z: 0})
+                const vp = sub3(pointVelocity(this._mCar, point), om ? pointVelocity(om, point) : {x: 0, y: 0, z: 0})
                 const closing = dot3(vp, n)
                 if (closing <= this.contact.crushSpeed) continue
                 if (!best || closing > best.closing) best = {point, normal: n, closing}

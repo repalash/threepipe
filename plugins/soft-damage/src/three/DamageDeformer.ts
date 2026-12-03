@@ -159,7 +159,10 @@ export class DamageDeformer {
             if (part.paint) updateDamageAttributes(g, part.binding, damage.crush, nodeGradients)
             p.needsUpdate = true
             ;(g.getAttribute('normal') as BufferAttribute).needsUpdate = true
-            // no bounding sphere update: a damage body's meshes should not be frustum culled
+            // the bounds follow (three.js raycasts test them before the triangles: a picker missed a panel bent out of
+            // its rest box); a damage body's meshes should not be frustum culled all the same
+            if (g.boundingBox) g.computeBoundingBox()
+            if (g.boundingSphere) g.computeBoundingSphere()
         }
         // the rigid groups: one fit of all their meshes' points (shape matching): the group slides and turns with the
         // crushed points around it as one piece (each mesh's own mean displacement slid an engine's meshes apart);

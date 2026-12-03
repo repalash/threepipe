@@ -188,6 +188,19 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('body options given for a position keep the adapter\'s defaults (CCD on, angular damping 0.05)', () => {
+        const physics = world()
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 2, z: 0}}})
+        expect(car.body.isCcdEnabled()).toBe(true)
+        expect(car.body.angularDamping()).toBeCloseTo(0.05, 6)
+        expect(car.body.translation().y).toBeCloseTo(2, 6)
+        // and they can still be turned off
+        const car2 = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 5, y: 2, z: 0}, ccd: false}})
+        expect(car2.body.isCcdEnabled()).toBe(false)
+        car.dispose(); car2.dispose()
+        physics.free()
+    })
+
     test('a given body stays the caller\'s (dispose takes only the hull off it); the hull\'s groups default to their own group', () => {
         const physics = world()
         const body = physics.createBody({position: {x: 0, y: ON_FLOOR, z: 0}})
@@ -417,6 +430,30 @@ describe('the crush (the body moves on through its crush)', () => {
         for (let i = 0; i < 30; i++) physics.step()
         // kept through the crash
         expect(car.preImpactVelocity.z).toBeCloseTo(kmh(50), 1)
+        physics.free()
+    })
+
+    test('a position-driven kinematic body pushed into a parked car crushes it from the step it hits (its scheduled motion counts)', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        // a kinematic ram 1 cm ahead of the nose (+z), driven by its next pose at 10 m/s towards the car (-z): Rapier
+        // gives it that velocity only in the step
+        const ram = physics.world.createRigidBody(physics.R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 0.7, nose + 0.51))
+        physics.world.createCollider(physics.R.ColliderDesc.cuboid(1.5, 0.5, 0.5), ram)
+        physics.step()
+        let crushStep = -1
+        for (let i = 0; i < 20; i++) {
+            const t = ram.translation()
+            ram.setNextKinematicTranslation({x: t.x, y: t.y, z: t.z - 10 * physics.dt})
+            physics.step()
+            if (crushStep < 0 && car.numCrushes > 0) crushStep = i
+        }
+        // the first step it moves, it reaches the car (1 cm at 8 cm a step): the crush starts then
+        expect(crushStep).toBe(0)
+        expect(car.readouts().dent).toBeGreaterThan(0.02)
         physics.free()
     })
 
