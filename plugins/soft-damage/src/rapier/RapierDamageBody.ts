@@ -188,8 +188,8 @@ export class RapierDamageBody {
     readonly parts: RapierDamageParts
     /** A rigid impact uses the obstacle's shape as an intruder (else only the footprint splat). */
     intruders = true
-    /** Told of every impact on the hull with an impulse (a rigid contact's, or a crush's each step), whether it dents or
-     * not (hit feedback, sounds). */
+    /** Told of every impact on the hull with an impulse, whether it dents or not (hit feedback, sounds): a rigid impact
+     * once per obstacle and step (its contact events with the hull's cells together), a crush each step. */
     onImpact: ((e: HullImpact) => void) | null = null
     /**
      * Whether a dynamic collider's body is held by load-limited joints (a guard rail piece on its posts): such a body is
@@ -221,6 +221,12 @@ export class RapierDamageBody {
     private readonly _crushes: Crush[] = []
     private readonly _byCollider = new Map<number, Crush>()
     private readonly _byBody = new Map<number, Crush>()
+    /** The linear velocity before the step of each dynamic body near the hull (recorded by the contact search before the
+     * step): a rigid impact's closing speed and momentum cap use it, the obstacle's velocity after the step being its
+     * bounce. */
+    private readonly _vBefore = new Map<number, V3>()
+    /** The step's rigid impacts by the obstacle's collider handle (see handleImpact). */
+    private readonly _impacts = new Map<number, {other: RAPIER.Collider, points: P[], n: V3}>()
     private _crushKey = 0
     /** The hull's collider handles, and whether they have the contact filter hook on (while there are crushes). */
     private _cells = new Set<number>()
@@ -251,6 +257,7 @@ export class RapierDamageBody {
         // just done, so its nodes match the body's pose as it is drawn, and the reactions act in the next step
         this._stepHook = () => {
             const wasAwake = !this.damage.asleep
+            this._applyImpacts()
             this._pressCrushes()
             if (!this.damage.asleep) this._updateFloor()
             if (this.damage.step(this.physics.dt)) { this.version++; this.parts.update() }
@@ -384,6 +391,7 @@ export class RapierDamageBody {
     reset() {
         this.parts.reset()
         this._endCrushes()
+        this._impacts.clear()
         this.preImpactVelocity = {x: 0, y: 0, z: 0}
         this._lastImpactStep = -100
         this.damage = new DamageLattice(this.lattice, this._o.solver)
@@ -407,6 +415,7 @@ export class RapierDamageBody {
         if (f >= 0) this.physics.contactFilters.splice(f, 1)
         this.parts.dispose()
         this._endCrushes()
+        this._impacts.clear()
         this._tracked.length = 0
         for (let k = this.colliders.length - 1; k >= 0; k--) this.physics.removeCollider(this.colliders[k], false)
         this.colliders = []
@@ -453,6 +462,7 @@ export class RapierDamageBody {
      * what the step can close, then each hull cell's contact with them (its normal and the velocities at its point).
      */
     private _detect() {
+        this._vBefore.clear()
         if (!this.colliders.length) return
         const p = this.physics, R = p.R, dt = p.dt, body = this.body
         const t = body.translation(), q = body.rotation(), v = body.linvel(), w = body.angvel(), hb = this._hullBox
@@ -464,6 +474,9 @@ export class RapierDamageBody {
             R.QueryFilterFlags.EXCLUDE_SENSORS, this._o.groups ?? DEFAULT_HULL_GROUPS, undefined, body)
         for (const co of found) {
             if (!co.isValid()) continue
+            // every dynamic body in reach (DETECT_SPEED covers one closing at up to 40 m/s), light ones too
+            const parent = co.parent()
+            if (parent && parent.isDynamic() && !this._vBefore.has(parent.handle)) this._vBefore.set(parent.handle, v3(parent.linvel()))
             const cls = this._classify(co)
             if (!cls) continue
             if (this._crushOf(co, cls.car)?.phase === 'crush') continue
@@ -776,12 +789,10 @@ export class RapierDamageBody {
         const other = mine === 1 ? e.collider2 : e.collider1
         // removed since the event was raised (by an earlier impact listener: a prop shattered into debris)
         if (!other.isValid()) return false
-        const q = this.body.rotation()
-        const qi = conj(q)
         const points: P[] = []
         let n: V3 = {x: 0, y: 0, z: 0}
         // this event's pair only: each cell of the compound touching the obstacle raises its own event (looping over
-        // all cells here would count a hit once per cell); same-obstacle events within a hit add up in the intruder
+        // all cells here would count a hit once per cell); the step's events with one obstacle are added up below
         const mineC = mine === 1 ? e.collider1 : e.collider2
         // Rapier 0.21 clusters the manifolds of a pair that has several (a triangle mesh: one per triangle) before the
         // solver, and the impulses stay in the clusters, which rapier.js doesn't expose: the pair's manifolds keep their
@@ -814,56 +825,74 @@ export class RapierDamageBody {
                 n = {x: n.x + r.nw.x * j, y: n.y + r.nw.y * j, z: n.z + r.nw.z * j}
             }
         }
-        let total = points.reduce((s, p) => s + p.j, 0)
-        if (!(total > 0)) return true
-        const ob = other.parent()
-        // an obstacle that crushes: its crushes start before the step (a contact that reaches the solver closes under
-        // crushSpeed, or rests against the dented body), so this is only reported
-        const crushes = this._classify(other) !== null
-        // a light dynamic object can't deliver more than its own momentum (about 2 m v for a bounce), whatever the
-        // solver applied in this step (a breakable rigid joint stops the body for a step before it breaks and gives the
-        // momentum back): props dent the car little
-        if (!crushes && ob && ob.isDynamic()) {
-            const vc = this._vCar, vo = ob.linvel()
-            const cap = lightObstacleCap(ob.mass(), Math.hypot(vc.x - vo.x, vc.y - vo.y, vc.z - vo.z))
-            if (total > cap) { const k = cap / total; for (const p of points) p.j *= k; total = cap }
-        }
-        // the impulse on the body pushes into it: minus the outward normal, in the body's frame
-        const nl = rotate(qi, n), nlen = Math.hypot(nl.x, nl.y, nl.z) || 1
-        const dir = {x: -nl.x / nlen, y: -nl.y / nlen, z: -nl.z / nlen}
-        // impulse-weighted contact centre (body frame)
-        const c = points.reduce((a, p) => ({x: a.x + p.p.x * p.j / total, y: a.y + p.p.y * p.j / total, z: a.z + p.p.z * p.j / total}), {x: 0, y: 0, z: 0})
-        // the closing speed along the impulse, from the velocities before the step (a light prop counts as at rest: it
-        // is capped above)
-        const vOther = crushes && ob ? (this.carOf?.(ob)?.velocityBefore ?? ob.linvel()) : {x: 0, y: 0, z: 0}
-        const vRel = rotate(qi, {x: this._vCar.x - vOther.x, y: this._vCar.y - vOther.y, z: this._vCar.z - vOther.z})
-        // the obstacle moves into the body at minus the body's relative velocity, along dir
-        const closing = -(vRel.x * dir.x + vRel.y * dir.y + vRel.z * dir.z)
-        if (this.onImpact) {
-            const t = this.body.translation(), cw = rotate(q, c)
-            this.onImpact({other, impulse: total, closing, point: {x: t.x + cw.x, y: t.y + cw.y, z: t.z + cw.z}})
-        }
-        if (crushes) return true
-        let t: V3 | null = null
-        const result = applyContact(this.damage, {
-            impulse: {x: dir.x * total, y: dir.y * total, z: dir.z * total},
-            closing,
-            shape: this.intruders ? () => this._intruderShape(other, qi, c, dir) : undefined,
-            key: other.handle,
-            points: points.map(p => p.p),
-            weights: points.map(p => p.j),
-            // the obstacle's footprint on the body: the distance from a node to the other collider
-            distance: local => {
-                if (!t) t = this.body.translation()
-                const r = rotate(q, local), world = {x: t.x + r.x, y: t.y + r.y, z: t.z + r.z}
-                const pr = other.projectPoint(world, true)
-                if (!pr) return null
-                return pr.isInside ? 0 : Math.hypot(pr.point.x - world.x, pr.point.y - world.y, pr.point.z - world.z)
-            },
-        }, this.contact)
-        // a contact that is not closing (a block resting against the car, both sliding) is a push, not a hit
-        if (result.kind !== 'push') this.fed.push({step: this.physics.steps, points: points.length, impulse: total, accepted: result.accepted})
+        if (!points.some(p => p.j > 0)) return true
+        // the step's contacts with one obstacle add up (each cell of the hull touching it raises its own event, each
+        // under the deadband on its own): the momentum cap and the deadband apply to their sum, after the step's events
+        // (_applyImpacts, in the step hook)
+        let acc = this._impacts.get(other.handle)
+        if (!acc) this._impacts.set(other.handle, acc = {other, points: [], n: {x: 0, y: 0, z: 0}})
+        for (const pt of points) acc.points.push(pt)
+        acc.n = add3(acc.n, n)
         return true
+    }
+
+    /** Applies the step's rigid impacts (see handleImpact): one per obstacle, its events' contacts together. */
+    private _applyImpacts() {
+        if (!this._impacts.size) return
+        const q = this.body.rotation(), qi = conj(q)
+        for (const {other, points, n} of this._impacts.values()) {
+            if (!other.isValid()) continue
+            let total = points.reduce((s, p) => s + p.j, 0)
+            if (!(total > 0)) continue
+            const ob = other.parent()
+            // an obstacle that crushes: its crushes start before the step (a contact that reaches the solver closes under
+            // crushSpeed, or rests against the dented body), so this is only reported
+            const crushes = this._classify(other) !== null
+            // a light dynamic object can't deliver more than its own momentum (about 2 m v for a bounce), whatever the
+            // solver applied in this step (a breakable rigid joint stops the body for a step before it breaks and gives the
+            // momentum back): props dent the car little
+            if (!crushes && ob && ob.isDynamic()) {
+                const vc = this._vCar, vo = this._vBefore.get(ob.handle) ?? ob.linvel()
+                const cap = lightObstacleCap(ob.mass(), Math.hypot(vc.x - vo.x, vc.y - vo.y, vc.z - vo.z))
+                if (total > cap) { const k = cap / total; for (const p of points) p.j *= k; total = cap }
+            }
+            // the impulse on the body pushes into it: minus the outward normal, in the body's frame
+            const nl = rotate(qi, n), nlen = Math.hypot(nl.x, nl.y, nl.z) || 1
+            const dir = {x: -nl.x / nlen, y: -nl.y / nlen, z: -nl.z / nlen}
+            // impulse-weighted contact centre (body frame)
+            const c = points.reduce((a, p) => ({x: a.x + p.p.x * p.j / total, y: a.y + p.p.y * p.j / total, z: a.z + p.p.z * p.j / total}), {x: 0, y: 0, z: 0})
+            // the closing speed along the impulse, from the velocities before the step: a prop falling onto a parked car
+            // closes at its own speed (a fixed body's linvel is zero, a kinematic one's is its own motion)
+            const vOther = !ob ? {x: 0, y: 0, z: 0} : this.carOf?.(ob)?.velocityBefore ?? this._vBefore.get(ob.handle) ?? ob.linvel()
+            const vRel = rotate(qi, {x: this._vCar.x - vOther.x, y: this._vCar.y - vOther.y, z: this._vCar.z - vOther.z})
+            // the obstacle moves into the body at minus the body's relative velocity, along dir
+            const closing = -(vRel.x * dir.x + vRel.y * dir.y + vRel.z * dir.z)
+            if (this.onImpact) {
+                const t = this.body.translation(), cw = rotate(q, c)
+                this.onImpact({other, impulse: total, closing, point: {x: t.x + cw.x, y: t.y + cw.y, z: t.z + cw.z}})
+            }
+            if (crushes) continue
+            let t: V3 | null = null
+            const result = applyContact(this.damage, {
+                impulse: {x: dir.x * total, y: dir.y * total, z: dir.z * total},
+                closing,
+                shape: this.intruders ? () => this._intruderShape(other, qi, c, dir) : undefined,
+                key: other.handle,
+                points: points.map(p => p.p),
+                weights: points.map(p => p.j),
+                // the obstacle's footprint on the body: the distance from a node to the other collider
+                distance: local => {
+                    if (!t) t = this.body.translation()
+                    const r = rotate(q, local), world = {x: t.x + r.x, y: t.y + r.y, z: t.z + r.z}
+                    const pr = other.projectPoint(world, true)
+                    if (!pr) return null
+                    return pr.isInside ? 0 : Math.hypot(pr.point.x - world.x, pr.point.y - world.y, pr.point.z - world.z)
+                },
+            }, this.contact)
+            // a contact that is not closing (a block resting against the car, both sliding) is a push, not a hit
+            if (result.kind !== 'push') this.fed.push({step: this.physics.steps, points: points.length, impulse: total, accepted: result.accepted})
+        }
+        this._impacts.clear()
     }
 
     /** A rigid impact's intruder: the other collider's shape in the body's frame (a slab at the contact for shapes

@@ -316,6 +316,31 @@ describe('the crush (the body moves on through its crush)', () => {
         expect(car.readouts().dent).toBeLessThan(0.05)
         physics.free()
     })
+
+    test('a light prop thrown at a car at rest dents it: its closing speed is its own speed before the hit', () => {
+        // no gravity and no ground: only the block and the car (on the ground, the block's blow presses the car into it
+        // faster than crushSpeed, a crush of the floor)
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let closing = 0
+        car.onImpact = e => { closing = Math.max(closing, e.closing) }
+        // a 300 kg block (under heavyShare, 0.3 of the 1200 kg car: a prop, not a crush) coming down onto the roof at
+        // 7.7 m/s (a 3 m fall). It touches several of the hull's cells, each a contact event with a share of its impulse
+        // under the deadband (600 N s): they count together
+        let top = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) top = Math.max(top, lattice.restPos[3 * i + 1])
+        physics.addBox({x: 0.4, y: 0.2, z: 0.4}, {position: {x: 0, y: top + 0.3, z: 0}, linearVelocity: {x: 0, y: -7.7, z: 0}, linearDamping: 0}, {mass: 300, friction: 0.4})
+        for (let i = 0; i < 240; i++) physics.step()
+        expect(car.numCrushes).toBe(0)
+        expect(closing).toBeGreaterThan(7)
+        // one hit (the step's contacts with the block together), and it dents
+        const hits = car.fed.filter(f => f.accepted > 0)
+        expect(hits.length).toBe(1)
+        expect(hits[0].points).toBeGreaterThan(4)
+        expect(car.readouts().dent).toBeGreaterThan(0.005)
+        physics.free()
+    })
 })
 
 describe('RapierDamageParts', () => {
