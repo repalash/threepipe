@@ -317,6 +317,47 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a car set moving just before the step that hits a light prop closes at that speed', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let closing = 0
+        car.onImpact = e => { closing = Math.max(closing, e.closing) }
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        // a 100 kg block 1 cm ahead of the nose, at the hull's mid height; the car at rest for a step, then set to
+        // 30 km/h: the hit is in the next step
+        physics.addBox({x: 0.3, y: 0.3, z: 0.3}, {position: {x: 0, y: 0.7, z: nose + 0.31}, linearDamping: 0}, {mass: 100, friction: 0.4})
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
+        physics.step()
+        expect(closing).toBeGreaterThan(kmh(30) - 1)
+        physics.free()
+    })
+
+    test('a light prop spinning in place closes at its contact point\'s speed (its spin counts), and the hit is reported at a real point', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let closing = 0, finite = true
+        car.onImpact = e => { closing = Math.max(closing, e.closing); finite &&= [e.point.x, e.point.y, e.point.z].every(Number.isFinite) }
+        let side = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
+        // a 300 kg bar 3 m long (under heavyShare: a prop), its centre at rest 1.4 m out from the car's side (+x), lying
+        // along z and turning about y at 8 rad/s: its end sweeps round at 12 m/s and meets the side
+        const {body: bar} = physics.addBox({x: 1.5, y: 0.05, z: 0.05}, {position: {x: side + 1.4, y: 0.6, z: 0}, rotation: {x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2},
+            angularVelocity: {x: 0, y: 8, z: 0}, angularDamping: 0, linearDamping: 0, ccd: true}, {mass: 300, friction: 0.4})
+        for (let i = 0; i < 60; i++) physics.step()
+        // its end struck the side and it turns slower
+        expect(bar.angvel().y).toBeLessThan(6)
+        expect(finite).toBe(true)
+        // the end reaches the side (1.4 m from the bar's centre) with the bar 21 degrees short of square to it: its 12 m/s
+        // goes into the side at 12 sin 21 = 4.3 m/s (the old closing speed, from the bodies' linear velocities: 0)
+        expect(closing).toBeGreaterThan(3.5)
+        expect(closing).toBeLessThan(5.5)
+        physics.free()
+    })
+
     test('a light prop thrown at a car at rest dents it: its closing speed is its own speed before the hit', () => {
         // no gravity and no ground: only the block and the car (on the ground, the block's blow presses the car into it
         // faster than crushSpeed, a crush of the floor)
