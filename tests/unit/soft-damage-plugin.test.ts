@@ -372,6 +372,29 @@ describe('SoftDamagePlugin fit', () => {
         expect(body.geometry).toBe(bodyGeometry)
     })
 
+    test('a container named like a wheel (Wheels over four wheel groups) gives four wheels, a wheel of several meshes one', () => {
+        const ctx = setup()
+        const {root, comp} = wheeledCar(ctx)
+        // regroup: one 'Wheels' container over the four wheel groups, each wheel with a tyre and a rim
+        const container = new Group()
+        container.name = 'Wheels'
+        for (const g of root.children.filter(c => c.type === 'Group')) {
+            const rim = new Mesh(new CylinderGeometry(0.2, 0.2, 0.22).rotateZ(Math.PI / 2), new tp.PhysicalMaterial())
+            rim.name = 'rim'
+            g.add(rim)
+            container.add(g)
+        }
+        root.add(container)
+        root.updateMatrixWorld(true)
+        ctx.ecp.start()
+        const fit = comp.bodyFit!
+        expect(fit.wheels.length).toBe(4)
+        expect(fit.axlesFrom).toBe('wheels')
+        expect(fit.description.axles[0]).toBeCloseTo(1.3, 2)
+        expect(fit.description.axles[1]).toBeCloseTo(-1.3, 2)
+        expect(fit.description.mountHalfWidth).toBeGreaterThan(0.5)
+    })
+
     test('a wheel can be unmarked: userData.softDamageWheel false makes a wheel-named object a body part', () => {
         const ctx = setup()
         const {root, wheels, comp} = wheeledCar(ctx)

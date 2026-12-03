@@ -96,6 +96,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     public static readonly PluginType = 'SoftDamagePlugin'
     /** The stand-in body's height (m, its roof), for fitting it to an object's bounds. */
     static readonly STAND_IN_HEIGHT = Math.max(...STAND_IN_BODY.sections.map(s => s.top))
+    /** Wheel meshes whose bounds come this close (body frame units) are one wheel (its tyre, rim, brake). */
+    static WHEEL_TOUCH = 0.01
     /** A fitted object up to this many times the stand-in keeps the lattice's spacing in metres; a larger one gets a
      * coarser lattice (the node count of one this many times the stand-in). */
     static MAX_UNSCALED = 2
@@ -424,11 +426,18 @@ export class SoftDamagePlugin extends AViewerPluginSync {
             toLattice.set(m, t)
             bounds.union(boundsIn(m, t))
         }
+        // one entry per wheel: the meshes under a wheel object are clustered by their overlapping bounds, so a container
+        // named like a wheel ('Wheels' over four wheel groups) gives four wheels, and one wheel's tyre, rim and brake
+        // (which overlap) one
         const wheels: BodyMeshes['wheels'] = []
         for (const [root, list] of wheelMeshes) {
-            const wb = new Box3()
-            for (const m of list) if ((m.geometry as BufferGeometry).getAttribute('position')) wb.union(boundsIn(m, new Matrix4().multiplyMatrices(toBody, m.matrixWorld)))
-            if (!wb.isEmpty()) wheels.push({root, min: wb.min.toArray(), max: wb.max.toArray()})
+            const boxes = list.filter(m => (m.geometry as BufferGeometry).getAttribute('position'))
+                .map(m => boundsIn(m, new Matrix4().multiplyMatrices(toBody, m.matrixWorld)).clone())
+            for (const cluster of overlapClusters(boxes, SoftDamagePlugin.WHEEL_TOUCH)) {
+                const wb = new Box3()
+                for (const i of cluster) wb.union(boxes[i])
+                if (!wb.isEmpty()) wheels.push({root, min: wb.min.toArray(), max: wb.max.toArray()})
+            }
         }
         const damage = new RapierDamageBody(p, {
             lattice: this._lattice(c, {meshes, toLattice, bounds, wheels}),
@@ -550,6 +559,18 @@ export class SoftDamagePlugin extends AViewerPluginSync {
 
     /** Started components and their damage bodies. */
     get components(): ReadonlySet<SoftDamageComponent> { return this._comps }
+}
+
+/** Groups boxes into clusters of boxes that overlap (directly or through others), within `margin`. */
+function overlapClusters(boxes: Box3[], margin: number) {
+    const parent = boxes.map((_, i) => i)
+    const find = (i: number): number => parent[i] === i ? i : (parent[i] = find(parent[i]))
+    const near = (a: Box3, b: Box3) => a.min.x <= b.max.x + margin && b.min.x <= a.max.x + margin && a.min.y <= b.max.y + margin &&
+        b.min.y <= a.max.y + margin && a.min.z <= b.max.z + margin && b.min.z <= a.max.z + margin
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (near(boxes[i], boxes[j])) parent[find(i)] = find(j)
+    const groups = new Map<number, number[]>()
+    for (let i = 0; i < boxes.length; i++) { const r = find(i); groups.set(r, [...groups.get(r) ?? [], i]) }
+    return [...groups.values()]
 }
 
 /** The geometry with its positions as a plain Float32 attribute (the deformer writes them in place). */
