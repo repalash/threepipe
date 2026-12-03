@@ -31,8 +31,10 @@ Four entry points:
   compression and stretch limits, and break past their break strain. A cage of beams (diagonals at the pillars, along the
   sides) and hardpoints (the sills, the suspension mounts) stiffens it. Zones give the nose, the cabin, the tail and the doors their own stiffness.
 - **Asleep at rest**: a step costs nothing until a hit wakes the region around it, and only that region is solved.
-- **Contacts in, dents out**: an obstacle's shape intrudes into the lattice at its closing speed, or its impulse is
-  spread over its footprint on the body. A body resting against a wall is a push, not a hit.
+- **The car moves through its crush**: a wall, a pole or another car is pressed into the lattice where it really is,
+  and the reaction of the nodes it stops decelerates the body (and turns it, off centre): a 50 km/h wall takes the
+  stand-in 0.42 m into its crush over 75 ms at 19 g mean, and its dented nose ends against the wall. A light prop is
+  knocked away by the body's collider and dents by its impulse. A body resting against a wall is a push, not a hit.
 - **Read-outs**: the deepest dent, the front and rear crush, and each key point's displacement (`damageReadouts`).
 - **Meshes that follow**: any mesh is bound to the lattice (tet-barycentric) and bends with it; rigid parts (an
   engine) move as one piece, fitted by shape matching.
@@ -43,25 +45,35 @@ Four entry points:
 ## The adapter contract
 
 The core knows no physics engine. An adapter (`./rapier`, or your own for another engine) does this every fixed
-physics step:
+physics step.
 
-In, for each contact of the body with something else in the step:
+**A crush** (the body hits something that stops it: the static world, a held rail, another damage body, a driven or
+heavy body; `CONTACT.heavyShare` of the body's mass or more), closing faster than `CONTACT.crushSpeed` (1.1 m/s):
 
-- the impulse on the body (N s), in the body's frame, pointing into it: the solver's contact impulses of the step,
-  summed;
-- the contact points (body frame) with their share of the impulse;
-- the closing speed along the impulse (m/s), from the other body's velocity *before* the step;
-- the other body's shape in the body's frame (an `IntruderShape`: a box, a cylinder, a ball or a plane), and a key for
-  it, one per obstacle;
-- a light dynamic obstacle's impulse capped by the momentum it can deliver (`lightObstacleCap`).
+- From the step the body would first touch it, the body's collider does not collide with it (Rapier: a contact filter
+  hook). Instead the obstacle's shape (an `IntruderShape`: a box, a cylinder, a ball or a plane), in the body's frame
+  where it really is, is pressed into the lattice: `damage.pressObstacle(key, shapeNow, {from: shapeBefore, friction})`,
+  so the body's motion into it during the step is swept through the lattice's substeps.
+- After `damage.step(dt)`, `damage.obstacleReaction(key)` is the impulse the obstacle gave the nodes it pushed out of
+  itself, and its moment. Apply it to the body (and its opposite to a moving obstacle): the structure's resistance
+  decelerates the car through its crush. It is inelastic: it stops the closing at the contact but does not push the
+  bodies apart.
+- When the closing speed at the contact is about zero (`crushEnd`), or the crush is at its limit (a node near
+  `maxDisplacement`, or the obstacle about to reach a hardpoint: then the closing speed is removed as by a rigid
+  contact, so nothing tunnels), the crush ends: the collider is rebuilt from the dented nodes and its contact with the
+  obstacle turned on again where it is clear of it (`restSlop`). The obstacle stays pressed (not crushing) while the
+  rebuilt collider still overlaps it (a convex cell fills in a pole's notch) and until the lattice sleeps.
 
-Then `damage.step(dt)` with the fixed step, after the contacts of the step were fed.
+**A rigid impact** (a light dynamic obstacle, which the collider's contact knocks away), for each contact in the step:
+the impulse on the body (N s, body frame, into it), the contact points with their share, the closing speed from the
+other body's velocity *before* the step, the other body's shape and a key for it, and the impulse capped by the
+momentum it can deliver (`lightObstacleCap`). `applyContact(damage, contact)` does the push gate, the intruder and the
+footprint splat when the shape reaches no node.
+
+Then `damage.step(dt)` with the fixed step.
 
 Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
-turns true after a hit, the crush has settled, and the body's collider should be rebuilt from the dented nodes.
-
-`applyContact(damage, contact)` is the engine-independent part of the "in" side: the push gate, the intruder, and the
-footprint splat when the shape reaches no node.
+turns true after a hit, the lattice has settled, and the body's collider should be rebuilt from the dented nodes.
 
 ### Pitfalls
 
@@ -71,11 +83,18 @@ footprint splat when the shape reaches no node.
   (`RapierPhysics`'s impact `impulse` is `totalForce * dt`). A force fed as an impulse dents 120 times too deep.
 - **The impulse capped by the closing momentum.** The solver can apply more impulse in one step than a light object
   carries (a prop held by a joint for a step). Uncapped, a traffic cone dents the car like a wall.
-- **One obstacle per other car.** Another car's hull is a compound of cells, and each cell raises its own contact.
-  Give them one key, so the cells' contacts add up into one hit. With a key per cell, one hit is split into several,
-  each below the deadband, and nothing dents.
-- **The hull rebuilt after the crush settles, not during it.** A collider that changes every step pushes back on what
-  it hits. Rebuilt once the lattice is asleep, loose panels rest on the dented shape and the next hit meets it.
+- **The crush starts before the solver sees the contact.** Decide it before the step (the hull's cells cast along
+  their velocity: does a cell reach the obstacle in this step, and how fast does it close along the obstacle's normal
+  there?) and drop the pair's contact for that step. A rigid contact that has already stopped the body cannot be
+  undone. The closest points of two shapes that touch have no reliable normal (one 50 degrees off a flat ground's):
+  take the contact manifold's then.
+- **A crush resolved finely.** The obstacle sweeps through the lattice at the real closing speed, and the stiff edges
+  converge only over many substeps: the solver option `crushSubsteps` (24) applies while an obstacle crushes. At the
+  lattice's 8 the stand-in's nose resisted with a quarter of its converged force and every 50 km/h hit ran to the limit.
+- **One obstacle per other car.** Another car's hull is a compound of cells, each with its own contact: press one shape
+  for the whole car (its hull's box), each car to the middle of the two boxes' overlap, and share the reactions.
+- **The hull rebuilt when the crush ends, not during it.** A collider that changes every step pushes back on what
+  it hits. Rebuilt then, the dented nose rests against the obstacle, and loose panels rest on the dented shape.
 - **The closing speed from before the step.** After the step, the hit has already changed the velocities.
 - **A sliding hull on a triangle mesh.** A body with no wheels slides on its floor. In a test, a sliding hull caught on
   the edge between two triangles of a flat triangle-mesh floor, and the kick dented the car. A box ground did not do
@@ -132,17 +151,22 @@ car.damage.positions // the deformed nodes, in the body's frame
 ```
 
 - **The body**: a dynamic body with the lattice in its frame. Its collider is a compound of convex hulls of the
-  lattice's outer nodes (5 slices along, 3 across), rebuilt from the dented nodes once a crush settles. Pass `body` to
+  lattice's outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when a crush ends and when the
+  lattice settles. While it crushes, the hull's contact with the obstacle is off (`RapierPhysics.contactFilters`) and the
+  lattice carries it; `car.crushing` tells. Pass `body` to
   use your own (a vehicle's chassis): the hull's colliders go on it, and it stays yours.
 - **Options**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
-  `friction`, `restitution`, `impactThreshold` (N s per step), `solver` (the lattice's options), `parts` (loose
+  `friction`, `restitution`, `impactThreshold` (N s per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
+  and the rest), `solver` (the lattice's options), `parts` (loose
   panels), `onHull` (called after each hull build: set extra mass properties there, such as a ballast for a lower
   centre of mass than the hull's own).
 - **Several damage bodies**: add them to a `DamageRoster` and feed it the impacts
-  (`physics.onImpact(e => roster.handleImpact(e))`). Two cars dent each other, each its own side of the contact.
-- **A driven obstacle** (a crash-test sled, a ram): `car.trackObstacle(body)`. Its velocity before each step gives the
-  closing speed, and its impulse is not capped.
+  (`physics.onImpact(e => roster.handleImpact(e))`). Two cars crush each other, each to the middle of their overlap,
+  and their momentum is conserved (they share the reactions).
+- **A driven obstacle** (a crash-test sled, a ram): `car.trackObstacle(body)`. It crushes whatever its mass (a lighter
+  dynamic body than `heavyShare` of the car's is knocked away by the collider), and takes the reaction. A body held by
+  load-limited joints (a guard rail piece): `car.heldBy = collider => ...` returns true for it, the same.
 - **Loose panels** (`parts: PartSpec[]`): a hinged part (a door, a hood) swings on a revolute joint once its latch is
   crushed; a mounted part (a bumper) hangs from its last mount on a ball joint. Past `detach`, or when a joint's load
   wears it out, the part is free. `car.parts.onChange = (id, state, body) => ...` is told of each change.

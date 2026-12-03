@@ -4,11 +4,11 @@ import type {DamageImpact, RapierDamageBody} from './RapierDamageBody'
 /**
  * The damage bodies of one world, for what involves more than one of them.
  *
+ * - A body finds the other damage body of a contact (`RapierDamageBody.carOf`): two damage bodies crush each other,
+ *   each pressing the other's hull box into its lattice (each to the middle of their overlap), as one obstacle per
+ *   body, and they share the reactions so that momentum is conserved.
  * - Every impact goes to each body in turn ({@link handleImpact}): a body takes the events on its own colliders and
- *   leaves the rest, so a contact pair of two damage bodies dents both, each its own side of the pair (its manifolds,
- *   its impulse, its lattice).
- * - A body finds the other damage body of a contact (`RapierDamageBody.carOf`): that body's velocity before the step
- *   for the closing speed, and its hull's box for the intruding shape, as one obstacle.
+ *   leaves the rest (a rigid impact with a light prop, a loose panel's joint load).
  *
  * The order is the order the bodies were added, so a run's impact handling is the same each time.
  */

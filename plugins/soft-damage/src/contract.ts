@@ -4,29 +4,64 @@ import type {DamageLattice, IntruderShape, XYZ} from './lattice'
  * The contract between a physics engine and the damage lattice. An adapter (`@threepipe/soft-damage/rapier`, or your
  * own for another engine) does, every fixed physics step:
  *
- * In, for each contact of the body with something else in the step:
+ * A crush (the body hits something that stops it: the static world, a held rail, another damage body, a heavy or
+ * driven body), closing faster than `crushSpeed`:
+ * - from the step the body would first touch it, the body's own collider does not collide with it (a contact filter);
+ *   instead the obstacle's shape, in the body's frame where it really is, is pressed into the lattice
+ *   (`DamageLattice.pressObstacle`, with its pose before the step and now: the body's motion into it is swept through
+ *   the lattice's substeps);
+ * - after the lattice step, the obstacle's reaction (`DamageLattice.obstacleReaction`: the impulse of the pushes and its
+ *   moment) is applied to the body, and its opposite to the obstacle if it moves. The body decelerates through its
+ *   crush by the structure's resistance, and an off-centre hit turns it;
+ * - when the closing speed at the contact is about zero (`crushEnd`), or the crush is at its limit (a pushed node near
+ *   `maxDisplacement`, or a hardpoint reached: then the closing speed is removed as by a rigid contact, so nothing
+ *   tunnels), the crush ends: the collider is rebuilt from the dented nodes and its contact with the obstacle turned on
+ *   again where it is clear of it (within `restSlop`). The dented nose rests against the obstacle; the lattice keeps
+ *   the obstacle pressed (not crushing) for the rebound and where the rebuilt collider still overlaps it (a pole's
+ *   notch, which a convex cell fills in).
+ *
+ * A rigid impact (a light dynamic obstacle, which the collider's contact knocks away): for each contact of the body
+ * in the step,
  * - the impulse on the body (N s), in the body's frame, pointing into it: the solver's contact impulses of the step,
  *   summed (impulses, not forces: a force event's force times the step);
  * - the contact points (body frame) with their share of the impulse;
  * - the closing speed along the impulse (m/s), from the other body's velocity *before* the step (after the step the
- *   hit has already changed it; the world's static parts are at rest);
- * - the other body's shape in the body's frame ({@link IntruderShape}), and a key for it: one key per obstacle (one
- *   per other car, not one per collider of its compound hull, or one hit is split into several, each below the
- *   deadband);
- * - a light dynamic obstacle's impulse capped by the momentum it can deliver ({@link lightObstacleCap}).
+ *   hit has already changed it);
+ * - the other body's shape in the body's frame ({@link IntruderShape}), and a key for it (one per obstacle);
+ * - the impulse capped by the momentum the obstacle can deliver ({@link lightObstacleCap}).
  *
  * Then `damage.step(dt)` with the fixed step, after the contacts of the step were fed.
  *
  * Out: the deformed nodes (`damage.positions`), the read-outs ({@link damageReadouts}), and `damage.asleep`: when it
- * turns true after a hit the crush has settled, and the body's collider should be rebuilt from the dented nodes (not
+ * turns true after a hit the lattice has settled, and the body's collider should be rebuilt from the dented nodes (not
  * while it crushes: a collider changing every step pushes back on what it hits).
  *
- * {@link applyContact} is the engine-independent part of the "in" side: the push gate, the intruder, and the footprint
- * splat when the shape reaches no node.
+ * {@link applyContact} is the engine-independent part of a rigid impact: the push gate, the intruder, and the
+ * footprint splat when the shape reaches no node.
  */
 
-/** Defaults of {@link applyContact}. */
+/** Contact parameters: the crush (see the module notes) and the rigid impact ({@link applyContact}). */
 export const CONTACT = {
+    /**
+     * A contact with an obstacle that stops the body, closing faster than this (m/s), is a crush (see the module
+     * notes); slower, the collider's rigid contact takes it and nothing dents. 1.1 m/s (4 km/h) is the bumper
+     * standards' no-damage impact (ECE R42 4 km/h, US Part 581 2.5 mph), and about the old rigid impact's deadband
+     * (600 N s over a 0.45 transfer share stops a 1200 kg body from 1.1 m/s).
+     */
+    crushSpeed: 1.1,
+    /** A crush ends when the closing speed at the contact falls to this (m/s): the body has stopped against it. */
+    crushEnd: 0.1,
+    /** A crush is at its limit when a pushed node would come within this (m) of the lattice's `maxDisplacement` in the
+     * next step. */
+    limitMargin: 0.02,
+    /** After a crush, a rebuilt collider cell gets its contact with the obstacle back when it is no deeper inside it than
+     * this (m); deeper (a convex cell filling in a pole's notch) the lattice keeps carrying that contact. The rigid
+     * contact pushes such an overlap out at its own rate, a jolt above a few millimetres. */
+    restSlop: 0.005,
+    /** A dynamic body is an obstacle that crushes when its mass is at least this share of the damage body's (a quarter
+     * of the energy of a wall hit at the same speed, for 0.3: m M / (m + M) = 0.23 M); lighter (a cone, a crate, a
+     * barrel), the collider's contact knocks it away and it dents by the rigid impact (`lightObstacleCap`). */
+    heavyShare: 0.3,
     /** A contact closing at or under this speed (m/s) is a push (a body resting against the car), not a hit. */
     minClosing: 0.2,
     /** Outer nodes within this distance (m) of the obstacle form its footprint on the body (the splat fallback). */
@@ -35,7 +70,7 @@ export const CONTACT = {
     splatRadius: 0.2,
 }
 
-/** One contact of a body in a fixed step, in the body's frame (see the module notes). */
+/** One rigid contact of a body in a fixed step, in the body's frame (see the module notes). */
 export interface DamageContact {
     /** The impulse on the body (N s, body frame), pointing into it. */
     impulse: XYZ
@@ -48,8 +83,6 @@ export interface DamageContact {
     shape?: () => IntruderShape
     /** The obstacle (one per other body); contacts with the same key within a hit add up. Default 0. */
     key?: number
-    /** The obstacle gives way and spreads its hit over many steps (a guard rail on its posts, another car's cells). */
-    spread?: boolean
     /** The contact points (body frame) and their impulses: the footprint when no node is near the obstacle. */
     points: XYZ[]
     weights: ArrayLike<number>
@@ -68,7 +101,7 @@ export interface ContactResult {
 }
 
 /**
- * Feeds one contact to the lattice: a push is ignored; else the obstacle's shape intrudes into the lattice at the
+ * Feeds one rigid contact to the lattice: a push is ignored; else the obstacle's shape intrudes into the lattice at the
  * closing speed (`DamageLattice.addIntruder`), and if it reaches no node (or there is no shape), the impulse is
  * splatted over the obstacle's footprint on the body: the outer nodes within `footprintReach` of it, weighted by
  * closeness, or the contact points when no node is that close (`DamageLattice.applyImpactPatch`).
@@ -77,7 +110,7 @@ export function applyContact(damage: DamageLattice, c: DamageContact, o: typeof 
     const intruders = c.shape !== undefined
     if (intruders && c.closing <= o.minClosing) return {kind: 'push', accepted: 0}
     const shape = c.shape ? c.shape() : null
-    if (shape && c.closing > o.minClosing && damage.addIntruder(shape, c.impulse, c.closing, c.key ?? 0, c.spread ?? false)) return {kind: 'intruder', accepted: 1}
+    if (shape && c.closing > o.minClosing && damage.addIntruder(shape, c.impulse, c.closing, c.key ?? 0)) return {kind: 'intruder', accepted: 1}
     const pos = damage.positions, n = damage.lattice.numOuter, reach = o.footprintReach
     const fp: XYZ[] = [], fw: number[] = []
     if (c.distance) for (let i = 0; i < n; i++) {
