@@ -277,8 +277,6 @@ export class RapierDamageBody {
             if (ended || wasAwake && this.damage.asleep) this._rebuildHull(this.damage.positions)
             this._restCrushes()
             this.parts.tick()
-            // remember the speed before an impact for a while after it (the crush runs on after the car has stopped)
-            if (this.physics.steps - this._lastImpactStep > this._preImpactSteps) this.preImpactVelocity = v3(this.body.linvel())
         }
         physics.afterStep.push(this._stepHook)
         // before each step, with the velocities it will integrate (set by anything since the last one): the obstacles the
@@ -477,6 +475,10 @@ export class RapierDamageBody {
         // the velocities this step integrates (set by anything since the last step: a respawn, a scripted throw)
         this._mCar = motionOf(this.body)
         this._vCar = this._mCar.v
+        // the speed before an impact, remembered for a while after it (the crush runs on after the car has stopped): taken
+        // before each step with no impact lately, before this one can start a crush (a car launched just before the step
+        // it hits in has this speed, not the last step's)
+        if (this.physics.steps - this._lastImpactStep > this._preImpactSteps) this.preImpactVelocity = this._vCar
         this._vBefore.clear()
         if (!this.colliders.length) return
         const p = this.physics, R = p.R, dt = p.dt, body = this.body
