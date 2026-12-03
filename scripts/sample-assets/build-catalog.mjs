@@ -895,7 +895,9 @@ for (const [set, list] of Object.entries(sets)) {
         const unique = `${m.set_name}/${m.name.toLowerCase()}`
         if (names.has(unique)) throw new Error(`${m.set_name}/${m.name}: this name is already used by ${names.get(unique)}`)
         names.set(unique, m.label)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, wip, fromManifest: _fm, uses: _uses, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, wip, ...fields} = m
+        delete fields.fromManifest // read below from m
+        delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
         delete fields.license_note // in metadata, for a file of a list
         try {

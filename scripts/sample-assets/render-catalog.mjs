@@ -241,18 +241,30 @@ let done = 0
 const size = parseInt(args.size)
 // One tab for all models: closing a page restarts the server, so it stays open and goes to the next model.
 if (args['hevc-host']) await prepareMac()
-const browser = args.browser !== 'launch' ? await connect() :
-    // Metal: without it Chromium on a Mac renders with SwiftShader, on the CPU
-    process.platform === 'darwin' ? await chromium.launch({channel: 'chromium', args: ['--use-angle=metal']}) :
-        await chromium.launch({executablePath: args.chromium, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']})
-const context = await browser.newContext({viewport: {width: size, height: size}})
-const page = await context.newPage()
+let browser, page
 let current = ''
-await page.exposeFunction('__frame', (name, data) => fs.promises.writeFile(path.join(frames, name), decode(data)))
-page.on('pageerror', e => console.log(`  ${current}: page error: ${String(e.message).slice(0, 200)}`))
-page.on('console', m => {
-    if (m.type() === 'error' || m.type() === 'warning') console.log(`  ${current}: ${m.type()}: ${m.text().slice(0, 200)}`)
-})
+/** A browser and its one tab; again after a crash, and every RESTART_EVERY assets (a long run leaks: the browser closed after 600 HDRIs) */
+async function openBrowser() {
+    if (browser) await browser.close().catch(() => {})
+    browser = args.browser !== 'launch' ? await connect() :
+        // Metal: without it Chromium on a Mac renders with SwiftShader, on the CPU
+        process.platform === 'darwin' ? await chromium.launch({channel: 'chromium', args: ['--use-angle=metal']}) :
+            await chromium.launch({executablePath: args.chromium, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']})
+    const context = await browser.newContext({viewport: {width: size, height: size}})
+    page = await context.newPage()
+    await page.exposeFunction('__frame', (name, data) => fs.promises.writeFile(path.join(frames, name), decode(data)))
+    page.on('pageerror', e => console.log(`  ${current}: page error: ${String(e.message).slice(0, 200)}`))
+    page.on('console', m => {
+        if (m.type() === 'error' || m.type() === 'warning') console.log(`  ${current}: ${m.type()}: ${m.text().slice(0, 200)}`)
+    })
+}
+const RESTART_EVERY = 100
+const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
+// the dev server serving the page stopped: every asset after it would fail, so the run ends (rerun it, it continues)
+const serverGone = e => /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/.test(String(e?.message ?? e))
+let refusedInARow = 0
+await openBrowser()
+let sinceRestart = 0
 for (const row of catalog.rows) {
     if (!['model', 'hdri', 'material'].includes(row.kind)) continue
     const dir = path.join(args.out, row.previews)
@@ -262,48 +274,69 @@ for (const row of catalog.rows) {
     fs.mkdirSync(dir, {recursive: true})
     fs.rmSync(path.join(dir, DONE), {force: true})
     current = row.name
-    const start = Date.now()
-    try {
-        // a file already in the bucket, or one in the folder to upload
-        const {views, animations, play, files} = JSON.parse(row.metadata ?? '{}')
-        // the extension to load it as, when its URL's own doesn't pick the loader
-        const loadAs = files?.[0]?.load_as ? `&format=${encodeURIComponent(files[0].load_as)}` : ''
-        const view = views?.[0]
-        const clips = play?.length ? `&play=${encodeURIComponent(JSON.stringify(play))}&playSeconds=${Math.max(...animations.filter(a => play.includes(a.name)).map(a => a.seconds))}` : ''
-        // the render has twice the pixels of the largest video, and 2048 px for the stills
-        const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
-        fs.rmSync(frames, {recursive: true, force: true})
-        fs.mkdirSync(frames, {recursive: true})
-        // the uploaded file, or the one in --out (served with CORS) before an upload
-        const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
-        await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${row.kind}`, {timeout: 120_000})
-        // a timeout of our own: older Playwright versions take no options here
-        const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) =>
-            setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000))])
-        if (result.error) throw new Error(result.error)
-        const still = decode(result.still)
-        for (const t of THUMBS) await sharp(still).resize(t, t, {kernel: 'lanczos3'}).webp({quality: 85, alphaQuality: 100}).toFile(path.join(dir, `thumb-${t}.webp`))
-        const renderedAt = Date.now()
-        if (result.frames) encodeVideos(frames, dir, sizes, result.hasBackground)
-        if (result.frames && !result.hasBackground && args['hevc-host']) await encodeHevc(frames, dir, sizes)
-        if (!rendererChecked) {
-            rendererChecked = true
-            console.log(`  WebGL: ${result.renderer}`)
+    if (sinceRestart >= RESTART_EVERY) {
+        await openBrowser()
+        sinceRestart = 0
+    }
+    sinceRestart++
+    for (let attempt = 1; ; attempt++) {
+        const start = Date.now()
+        try {
+            // a file already in the bucket, or one in the folder to upload
+            const {views, animations, play, files} = JSON.parse(row.metadata ?? '{}')
+            // the extension to load it as, when its URL's own doesn't pick the loader
+            const loadAs = files?.[0]?.load_as ? `&format=${encodeURIComponent(files[0].load_as)}` : ''
+            const view = views?.[0]
+            const clips = play?.length ? `&play=${encodeURIComponent(JSON.stringify(play))}&playSeconds=${Math.max(...animations.filter(a => play.includes(a.name)).map(a => a.seconds))}` : ''
+            // the render has twice the pixels of the largest video, and 2048 px for the stills
+            const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
+            fs.rmSync(frames, {recursive: true, force: true})
+            fs.mkdirSync(frames, {recursive: true})
+            // the uploaded file, or the one in --out (served with CORS) before an upload
+            const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${row.kind}`, {timeout: 120_000})
+            // a timeout of our own: older Playwright versions take no options here
+            const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) =>
+                setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000))])
+            if (result.error) throw new Error(result.error)
+            const still = decode(result.still)
+            for (const t of THUMBS) await sharp(still).resize(t, t, {kernel: 'lanczos3'}).webp({quality: 85, alphaQuality: 100}).toFile(path.join(dir, `thumb-${t}.webp`))
+            const renderedAt = Date.now()
+            if (result.frames) encodeVideos(frames, dir, sizes, result.hasBackground)
+            if (result.frames && !result.hasBackground && args['hevc-host']) await encodeHevc(frames, dir, sizes)
+            if (!rendererChecked) {
+                rendererChecked = true
+                console.log(`  WebGL: ${result.renderer}`)
+            }
+            fs.rmSync(frames, {recursive: true, force: true})
+            // this render replaces the files of an earlier one: what it didn't write again goes (a model that has its own
+            // background now keeps no -dark, -light or alpha videos, which setUrls would publish). Videos only when it made
+            // videos: a stills-only run (--video 0) keeps them.
+            const made = renderedNames(sizes, result.frames, result.hasBackground, !!args['hevc-host'])
+            for (const name of staleFiles(dir, made, !!result.frames)) fs.rmSync(path.join(dir, name))
+            fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, hevc: !!args['hevc-host'], at: new Date().toISOString(), ...result.stats ? {stats: result.stats} : {}, ...result.needsLights ? {needsLights: true} : {}}))
+            setUrls(row, dir)
+            console.log(`${row.name}: render ${((renderedAt - start) / 1000).toFixed(1)} s, encode ${((Date.now() - renderedAt) / 1000).toFixed(1)} s, ${result.frames} frames${result.hasBackground ? ', own background' : ''}${result.hasView ? ', a set view' : ''}`)
+            fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
+            done++
+            refusedInARow = 0
+            break
+        } catch (e) {
+            if (browserGone(e) && attempt < 2) { // the browser died: a new one, and this asset once more
+                console.log(`  ${row.name}: the browser closed (${String(e.message ?? e).slice(0, 80)}), opening it again`)
+                await openBrowser()
+                sinceRestart = 0
+                continue
+            }
+            failed.push(row.name)
+            console.log(`${row.name}: FAILED ${String(e.message ?? e).slice(0, 240)}`)
+            refusedInARow = serverGone(e) ? refusedInARow + 1 : 0
+            break
         }
-        fs.rmSync(frames, {recursive: true, force: true})
-        // this render replaces the files of an earlier one: what it didn't write again goes (a model that has its own
-        // background now keeps no -dark, -light or alpha videos, which setUrls would publish). Videos only when it made
-        // videos: a stills-only run (--video 0) keeps them.
-        const made = renderedNames(sizes, result.frames, result.hasBackground, !!args['hevc-host'])
-        for (const name of staleFiles(dir, made, !!result.frames)) fs.rmSync(path.join(dir, name))
-        fs.writeFileSync(path.join(dir, DONE), JSON.stringify({sizes, hevc: !!args['hevc-host'], at: new Date().toISOString(), ...result.stats ? {stats: result.stats} : {}, ...result.needsLights ? {needsLights: true} : {}}))
-        setUrls(row, dir)
-        console.log(`${row.name}: render ${((renderedAt - start) / 1000).toFixed(1)} s, encode ${((Date.now() - renderedAt) / 1000).toFixed(1)} s, ${result.frames} frames${result.hasBackground ? ', own background' : ''}${result.hasView ? ', a set view' : ''}`)
-        fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
-        done++
-    } catch (e) {
-        failed.push(row.name)
-        console.log(`${row.name}: FAILED ${String(e.message ?? e).slice(0, 240)}`)
+    }
+    if (refusedInARow >= 5) {
+        console.log(`the page server at ${args.page} stopped answering: ending the run (rerun it to continue)`)
+        break
     }
     await page.goto('about:blank').catch(() => {}) // frees the model before the next one
 }
