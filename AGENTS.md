@@ -10,6 +10,7 @@
 - Recognise when hallucinating or going around in circles without reason, and take a step back to see the context, understand the broader goals and plan next steps before proceeding 
 - Before implementing a feature related to threepipe, three.js, start with research both yourself and using explore agents/subagents to learn about all patterns, flows we use in the framework and anything relevant to the task
 - threepipe can be used in node.js with polyfill
+- Search the internet first for anything outside the repo (a tool, library, API, setting, or a fact newer than your training): read the primary sources (official docs, the repo and its README, the package page) with web search, `curl` or `gh api`, use several sources instead of the first post that ranks, do it without asking, and never answer from memory what a search can check
 - Always go through references like blender source code, three.js source code, shader libraries, github repos etc. Clone them as an when required in ./.repos/ to go through. Port exising implementation of maths functions instead of dessigning them on the fly or trying to reverse engineer. (when already available as open source)
 - Keep the broader goal in mind as well when implementing subtasks, don't lose context
 - Understand the intent behind user requests before diving into making implementation changes. Ask back ASAP when in any doubt. No question is stupid but some questions can be trivial/non-sense, always research first
