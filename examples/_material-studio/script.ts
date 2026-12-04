@@ -25,7 +25,7 @@ import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {applyRealScale, applyStandFinish, DEFAULT_STAND, findSweep, frameBall, placeTilingView, realSizeOf, setupMaterialStudio, STAND_FINISHES, TilingView} from '../_render-model/studio.js'
 
 // Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
-const BALL = getUrlQueryParam('ball') || 'https://files.threepipe.org/s/catalog-review/shaderball-studio.glb'
+const BALL = getUrlQueryParam('ball') || 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb'
 const STUDIO_HDRI = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr'
 const CATALOG = 'https://cloud.threepipe.org/api/v1/table/threepipe_assets/select'
 const SAMPLES = ['poly-haven/rusty_corrugated_iron', 'poly-haven/trident_maple_bark', 'poly-haven/rough_wood', 'ambientcg/Metal032',
