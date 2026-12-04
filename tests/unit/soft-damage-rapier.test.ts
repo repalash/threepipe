@@ -180,6 +180,32 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('a car into a parked car\'s side: the side reaches its frame and the nose crumples on (one force, each by its stiffness)', () => {
+        const physics = world()
+        let nose = -Infinity, side = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) { nose = Math.max(nose, lattice.restPos[3 * i + 2]); side = Math.max(side, lattice.restPos[3 * i]) }
+        // a at 50 km/h (+z), its nose 0.5 cm from b's side (b turned a quarter about y), at rest for a step first
+        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: -nose - 0.005}}})
+        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: side + 0.005}, rotation: {x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        for (let i = 0; i < 12; i++) physics.step()
+        // the closing is gone and the momentum shared (a little to the ground's friction)
+        const va = a.body.linvel().z, vb = b.body.linvel().z
+        expect(Math.abs(va - vb)).toBeLessThan(0.5)
+        expect(va + vb).toBeGreaterThan(0.9 * kmh(50))
+        for (let i = 0; i < 240; i++) physics.step()
+        // the door is against the cabin at once (its hardpoints a few cm in): the nose takes the crash, about as into a
+        // wall at the closing energy's (half of 50 km/h's: 36 cm into a wall at 50). Split evenly and stopped rigidly once
+        // the door was against the cabin, the nose crushed 3 cm
+        expect(a.readouts().frontCrush).toBeGreaterThan(0.12)
+        expect(b.readouts().dent).toBeLessThan(0.5 * a.readouts().dent)
+        physics.free()
+    })
+
     test('reset gives an undamaged lattice and hull; dispose removes the body and the hook', () => {
         const {physics, car, out} = wallCrash(50, 2)
         expect(out.readouts.dent).toBeGreaterThan(0.05)
