@@ -18,8 +18,8 @@ import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {findSweep, frameBall, setupMaterialStudio} from '../_render-model/studio.js'
 
-// Jesus Sandoval's shader ball with its sphere as its own part (material Surface); the stand is Carpaint
-const BALL = getUrlQueryParam('ball') || 'https://files.threepipe.org/s/catalog-review/shaderball-surface.glb'
+// Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
+const BALL = getUrlQueryParam('ball') || 'https://files.threepipe.org/s/catalog-review/shaderball-studio.glb'
 const STUDIO_HDRI = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr'
 const CATALOG = 'https://cloud.threepipe.org/api/v1/table/threepipe_assets/select'
 const SAMPLES = ['poly-haven/rusty_corrugated_iron', 'poly-haven/trident_maple_bark', 'poly-haven/rough_wood', 'ambientcg/Metal032',
@@ -105,7 +105,8 @@ async function init() {
     })
     ui.appendChild(materialUi)
     // each object's own panel (its uiConfig), under a name that says what it is in the studio
-    const panels: [string, UiObjectConfig | undefined][] = [['Stand', studio.stand.uiConfig], ['Backdrop', studio.backdrop?.uiConfig],
+    const panels: [string, UiObjectConfig | undefined][] = [['Stand body', studio.stand.body.uiConfig], ['Stand rings', studio.stand.metal.uiConfig],
+        ['Stand plate', studio.stand.rubber.uiConfig], ['Backdrop', studio.backdrop?.uiConfig],
         ['Key light', studio.key.uiConfig], ['Camera', viewer.scene.mainCamera.uiConfig]]
     for (const [label, config] of panels) if (config) ui.appendChild(config, {label, expanded: false})
     ui.setupPlugins(SSReflectionPlugin, SSAOPlugin, SSContactShadowsPlugin, SSGIPlugin, BloomPlugin, TemporalAAPlugin, ProgressivePlugin)

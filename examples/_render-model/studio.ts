@@ -2,8 +2,10 @@
 // stills of every material) and by the material studio playground (examples/_material-studio), so both show the same.
 //
 // Everything but the sphere stays the same from one material to the next, so the material is judged against it:
-// - the stand: photographic middle grey (18% reflectance), a satin non-metal; the file's own stand is near-black car
-//   paint, which hid every shadow and reflection;
+// - the stand: three finishes that show its form against each other (the file's single near-black car paint hid every
+//   shadow and reflection): the body in graphite lacquer (a mid-dark grey under a glossy clear coat, so it catches
+//   highlights), the rings around the pipes in brushed aluminium, the bottom plate in matte rubber. Its parts are named
+//   in the studio's ball file (Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate; a file without them gets the body finish);
 // - the pipes keep their chrome and the colour chart its texture: fixed references next to the material;
 // - the backdrop: the file's own curved studio sweep (TenselDensity_Plane), neutral grey: seamless, no horizon line;
 // - one key light with soft shadows (contact shadows act only towards a light), on top of the studio HDRI;
@@ -12,7 +14,8 @@ import {Box3, Color, DirectionalLight2, PCFSoftShadowMap, PhysicalMaterial, Prog
 import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
 
 export interface MaterialStudio {
-    stand: PhysicalMaterial
+    /** the stand's finishes: the body (graphite lacquer), the rings (brushed aluminium), the bottom plate (rubber) */
+    stand: {body: PhysicalMaterial, metal: PhysicalMaterial, rubber: PhysicalMaterial}
     backdrop?: PhysicalMaterial
     key: DirectionalLight2
 }
@@ -20,8 +23,6 @@ export interface MaterialStudio {
 export interface MaterialStudioOptions {
     /** the backdrop's colour, also the background behind it */
     stageColor?: string
-    standColor?: string
-    standRoughness?: number
     backdropRoughness?: number
     /** the key light's intensity, on top of the HDRI */
     keyIntensity?: number
@@ -30,10 +31,17 @@ export interface MaterialStudioOptions {
 /** Sets up the studio around a loaded shader ball (its sphere already wears the material). */
 export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: MaterialStudioOptions = {}): MaterialStudio {
     const stageColor = o.stageColor ?? '#8f8f8f'
-    const stand = new PhysicalMaterial({name: 'Stand', color: new Color(o.standColor ?? '#767676'), roughness: o.standRoughness ?? 0.5, metalness: 0})
+    const stand = {
+        body: new PhysicalMaterial({name: 'Stand body (graphite lacquer)', color: new Color('#4a4a4a'), roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08}),
+        metal: new PhysicalMaterial({name: 'Stand rings (brushed aluminium)', color: new Color('#d2d2d2'), roughness: 0.3, metalness: 1}),
+        rubber: new PhysicalMaterial({name: 'Stand plate (rubber)', color: new Color('#1d1d1d'), roughness: 0.9, metalness: 0}),
+    }
+    const finishOf: Record<string, PhysicalMaterial> = {Stand_Body: stand.body, Carpaint: stand.body, Stand_Ring: stand.metal, Stand_Cap: stand.metal, Stand_Plate: stand.rubber}
     model.traverse((m: any) => {
         if (!m.isMesh) return
-        if (m.material?.name === 'Carpaint') m.material = stand
+        // the cloth is Carpaint too in the file: it is a surface (it wears the material in cloth mode), not the stand
+        const finish = /cloth/i.test(m.name) ? undefined : finishOf[m.material?.name]
+        if (finish) m.material = finish
         m.castShadow = true
         m.receiveShadow = true
     })
