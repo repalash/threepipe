@@ -11,13 +11,13 @@ import {GBufferMaterial} from '../plugins/pipeline/GBufferMaterial'
 import {shaderReplaceString} from './shader-helpers'
 
 /**
- * The size mode and shape defines of the material of a Points object: a {@link PointsMaterial2}'s own, or for a plain
- * three.js `PointsMaterial` the same as a converted one would have (attenuated or pixels, square).
+ * The size and shape defines of the material of a Points object: a {@link PointsMaterial2}'s own, or for a plain
+ * three.js `PointsMaterial` the ones of three.js' points shader (attenuated or pixels, square, and no object scale).
  */
-export function pointsDefinesOf(material: Material | undefined): {POINTS_SIZE_MODE: number, POINTS_SHAPE: number} {
+export function pointsDefinesOf(material: Material | undefined): Record<string, number> {
     const m = material as any
     if (m?.isPointsMaterial2) return {POINTS_SIZE_MODE: m.defines.POINTS_SIZE_MODE, POINTS_SHAPE: m.defines.POINTS_SHAPE}
-    return {POINTS_SIZE_MODE: m?.sizeAttenuation === false ? 0 : 2, POINTS_SHAPE: 0}
+    return {POINTS_SIZE_MODE: m?.sizeAttenuation === false ? 0 : 2, POINTS_SHAPE: 0, POINTS_NO_OBJECT_SCALE: 1}
 }
 
 const tempSize = new Vector2()

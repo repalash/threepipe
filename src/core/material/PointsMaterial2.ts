@@ -59,13 +59,18 @@ uniform float pointsPixelRatio;
 
 /**
  * Sets `gl_PointSize` from `size` (already multiplied by the pixel ratio by three.js), the size mode
- * (`POINTS_SIZE_MODE`: 0 pixels, 1 world, 2 attenuated), the object's scale (the length of the first column of the
- * model-view matrix, as the view matrix doesn't scale; Potree does the same) and the pixel limits. After
- * `#include <project_vertex>` (`mvPosition`).
+ * (`POINTS_SIZE_MODE`: 0 pixels, 1 world, 2 attenuated), the object's scale (the mean length of the axes of the
+ * model-view matrix, as the view matrix doesn't scale; Potree uses the first axis) and the pixel limits. After
+ * `#include <project_vertex>` (`mvPosition`). `POINTS_NO_OBJECT_SCALE` leaves out the object's scale (three.js' own
+ * points shader, for a plain PointsMaterial).
  */
 export const pointsSizeVertexGLSL = /* glsl */`
 	{
-		float pointsObjectScale = length( vec3( modelViewMatrix[ 0 ] ) );
+		#ifdef POINTS_NO_OBJECT_SCALE
+			float pointsObjectScale = 1.0;
+		#else
+			float pointsObjectScale = ( length( vec3( modelViewMatrix[ 0 ] ) ) + length( vec3( modelViewMatrix[ 1 ] ) ) + length( vec3( modelViewMatrix[ 2 ] ) ) ) / 3.0;
+		#endif
 		bool pointsPerspective = projectionMatrix[ 2 ][ 3 ] == - 1.0; // isPerspectiveMatrix, written out for shaders without <common>
 		#if POINTS_SIZE_MODE == 1
 			// world units: projected like a length at this depth, projectionMatrix[1][1] = 1 / tan(fov / 2) (perspective) or 2 / height (orthographic)
@@ -104,6 +109,9 @@ const PointsMaterialBase = PointsMaterial as unknown as new <TE extends Material
  * The size is in world units by default ({@link sizeMode}), with the object's scale applied, kept between
  * {@link minPixelSize} and {@link maxPixelSize} on screen; the points are circles ({@link shape}). A three.js
  * `PointsMaterial` converted to it keeps its size: `sizeAttenuation` becomes the `'attenuated'` mode, none `'pixels'`.
+ *
+ * Points don't cast shadows: three.js draws the shadow map with a depth material that doesn't size them (Points
+ * objects have `castShadow` off).
  *
  * @category Materials
  */
@@ -275,9 +283,11 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
             console.error('Material type is not supported:', parameters.type)
             return this
         }
-        const p = parameters as PointsMaterial2Parameters & {isPointsMaterial2?: boolean}
-        // a three.js PointsMaterial (or its parameters): keep its size and its square points
-        const fromThree = p.sizeMode === undefined && !p.isPointsMaterial2 && p.sizeAttenuation !== undefined
+        const p = parameters as PointsMaterial2Parameters & {isPointsMaterial2?: boolean, isMaterial?: boolean, type?: string}
+        // a three.js PointsMaterial, or one saved by three.js: it keeps its size and its square points. Other
+        // parameters set the mode through sizeAttenuation (false is 'pixels') and keep the shape
+        const fromThree = !p.isPointsMaterial2 && p.sizeMode === undefined && p.sizeAttenuation !== undefined &&
+            (p.isMaterial || p.type === 'PointsMaterial')
         iMaterialCommons.setValues(super.setValues).call(this, parameters, allowInvalidType, clearCurrentUserData, time)
         if (fromThree) {
             this.sizeMode = p.sizeAttenuation ? 'attenuated' : 'pixels'

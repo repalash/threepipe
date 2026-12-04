@@ -41,6 +41,18 @@ describe('PointsMaterial2', () => {
         expect(pixels.sizeMode).toBe('pixels')
     })
 
+    it('its own parameters with sizeAttenuation set the mode and keep the shape', () => {
+        const m = new tp.PointsMaterial2({size: 4, sizeAttenuation: false})
+        expect(m.sizeMode).toBe('pixels')
+        expect(m.shape).toBe('circle')
+    })
+
+    it('a material saved by three.js (toJSON) keeps its size and square points', () => {
+        const json = new PointsMaterial({size: 0.02}).toJSON()
+        const m = new tp.PointsMaterial2().setValues(json)
+        expect([m.sizeMode, m.shape, m.size]).toEqual(['attenuated', 'square', 0.02])
+    })
+
     it('the material manager converts a three.js PointsMaterial into it', () => {
         const manager = new tp.MaterialManager()
         const m = manager.convertToIMaterial(new PointsMaterial({size: 2, sizeAttenuation: false, color: 0xff0000})) as any
@@ -97,7 +109,17 @@ describe('the GBuffer material of Points', () => {
         expect(key).toContain('"POINTS_SIZE_MODE":1')
         expect(key).toContain('"POINTS_SHAPE":1')
         expect(key).toContain('"POINTS_FACING_NORMAL":1') // no normal attribute: facing the camera
+        expect(key).not.toContain('POINTS_NO_OBJECT_SCALE')
         material.sizeMode = 'pixels'
         expect(gbuffer.customProgramCacheKey()).not.toBe(key)
+    })
+})
+
+describe('pointsDefinesOf', () => {
+    it('a plain three.js PointsMaterial gets the size of three.js: attenuated or pixels, square, no object scale', async() => {
+        const {pointsDefinesOf} = await import('../../src/utils/points-material')
+        expect(pointsDefinesOf(new PointsMaterial())).toEqual({POINTS_SIZE_MODE: 2, POINTS_SHAPE: 0, POINTS_NO_OBJECT_SCALE: 1})
+        expect(pointsDefinesOf(new PointsMaterial({sizeAttenuation: false}))).toEqual({POINTS_SIZE_MODE: 0, POINTS_SHAPE: 0, POINTS_NO_OBJECT_SCALE: 1})
+        expect(pointsDefinesOf(new tp.PointsMaterial2({shape: 'square'}))).toEqual({POINTS_SIZE_MODE: 1, POINTS_SHAPE: 0})
     })
 })
