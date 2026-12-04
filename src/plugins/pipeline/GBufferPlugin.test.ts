@@ -121,6 +121,41 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(pass.preprocessObject(o)).not.toBe(vs)
     })
 
+    test('a hidden material (visible false) keeps the shared path: three.js skips it, a forced variant would be drawn', () => {
+        const {pass} = plugin()
+        const hidden = opaque()
+        hidden.visible = false
+        const o = mesh(hidden)
+        // three.js checks the visibility of the object's material: the source's, not the variant's
+        expect(pass.preprocessObject(o)).toBe(hidden)
+        expect(o.forcedOverrideMaterial).toBeUndefined()
+        const shown = opaque()
+        const a = mesh([shown, hidden])
+        a.geometry.addGroup(0, 18, 0); a.geometry.addGroup(18, 18, 1)
+        expect(pass.preprocessObject(a)).toEqual([shown, hidden])
+        expect(a.forcedOverrideMaterial).toBeUndefined()
+    })
+
+    test('a material array changed in place (other materials, same versions) gets the variants of its new materials', () => {
+        const {pass} = plugin()
+        const plain = opaque(), plain2 = opaque(), mapped = opaque({normalMap: new tp.Texture()})
+        // the same version counters, so only the identity tells them apart
+        mapped.version = plain.version
+        const list = [plain, plain2]
+        const o = mesh(list)
+        o.geometry.addGroup(0, 18, 0); o.geometry.addGroup(18, 18, 1)
+        const vs = pass.preprocessObject(o)
+        pass.postprocessObject(o)
+        // the mesh's own array (the upgraded object keeps its materials in currentMaterial), changed in place
+        const own = o.material
+        expect(Array.isArray(own)).toBe(true)
+        own[1] = mapped
+        const vs2 = pass.preprocessObject(o)
+        pass.postprocessObject(o)
+        expect(vs2[1]).not.toBe(vs[1])
+        expect(vs2[1]).toBe(pass.preprocessObject(mesh(mapped)))
+    })
+
     test('the key of a material is cached until its version changes', () => {
         const {p} = plugin()
         const m = opaque()

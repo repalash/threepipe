@@ -77,11 +77,11 @@ export class GBufferPlugin
 
     private readonly _variants = new Map<string, GBufferMaterial>()
     /** The extensions of the shared material the variants were made with (a change drops them). */
-    private _variantsBase = ''
+    private _variantsBase: MaterialExtension[] = []
     /** Bumped when the variants are dropped: the cached arrays of variants made before are stale. */
     private _variantsGen = 0
     private readonly _keys = new WeakMap<IMaterial, {version: number, exts: number, key: string}>()
-    private readonly _arrays = new WeakMap<IMaterial[], {gen: number, versions: number[], variants: GBufferMaterial[]}>()
+    private readonly _arrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], versions: number[], variants: GBufferMaterial[]}>()
 
     /**
      * The key of the variant for a source material: what changes the program of a GBufferMaterial drawing it. Cached
@@ -105,6 +105,9 @@ export class GBufferPlugin
     /** Whether a variant can draw the material: an opaque material that the pass draws (see {@link _variantFor}). */
     protected _variantDraws(m: IMaterial | undefined) {
         if (!m || m.allowOverride === false || (m as any).isGBufferMaterial) return false
+        // three.js checks the visibility of the object's material (of each group's for an array): forced on the object,
+        // a variant's would stand in for it, and a hidden mesh would be drawn
+        if (m.visible === false) return false
         if (m.transparent || Math.abs(m.transmission || 0) > 0 || m.userData.pluginsDisabled) return false
         return (m.userData.renderToDepth ?? m.userData.renderToGBuffer) !== false
     }
@@ -140,16 +143,21 @@ export class GBufferPlugin
         // an upgraded object (its `material` is `forcedOverrideMaterial ?? currentMaterial`): a plain three.js object would
         // not draw a forced material
         if (!this.materialVariants || !this.material || !object.isMesh || object.forcedOverrideMaterial !== undefined || object.currentMaterial === undefined) return undefined
-        const base = (this.material.materialExtensions || []).map(e => e.uuid || '').join(',')
-        if (base !== this._variantsBase) { this._disposeVariants(); this._variantsBase = base }
+        // compared entry by entry (this runs for every object in every frame: no string or array per call)
+        const base = this.material.materialExtensions || [], made = this._variantsBase
+        let same = base.length === made.length
+        for (let i = 0; same && i < base.length; i++) same = base[i] === made[i]
+        if (!same) { this._disposeVariants(); this._variantsBase = [...base] }
         const m = object.material
         if (!Array.isArray(m)) return m && this._variantDraws(m) ? this._variantOf(m) : undefined
         if (!m.length || !m.every(x => this._variantDraws(x))) return undefined
         // the same array for the same materials (no new array each frame)
         const cached = this._arrays.get(m)
-        if (cached && cached.gen === this._variantsGen && cached.versions.length === m.length && cached.versions.every((ver, i) => ver === m[i].version)) return cached.variants
+        // (an entry replaced in place, by a material that happens to have the same version, needs its own variant)
+        if (cached && cached.gen === this._variantsGen && cached.sources.length === m.length &&
+            cached.sources.every((src, i) => src === m[i] && cached.versions[i] === m[i].version)) return cached.variants
         const variants = m.map(x => this._variantOf(x))
-        this._arrays.set(m, {gen: this._variantsGen, versions: m.map(x => x.version), variants})
+        this._arrays.set(m, {gen: this._variantsGen, sources: [...m], versions: m.map(x => x.version), variants})
         return variants
     }
 
