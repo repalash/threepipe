@@ -163,6 +163,9 @@ export class DamageDeformer {
             // its rest box); a damage body's meshes should not be frustum culled all the same
             if (g.boundingBox) g.computeBoundingBox()
             if (g.boundingSphere) g.computeBoundingSphere()
+            // a threepipe geometry tells its listeners (its BVH: BVHPlugin refits it, else picking tests the rest shape's
+            // tree); not bubbled to the scene each frame (the plugin re-renders and resets the shadows itself)
+            ;(g as BufferGeometry & {setDirty?: (o?: {bubbleToObject?: boolean}) => void}).setDirty?.({bubbleToObject: false})
         }
         // the rigid groups: one fit of all their meshes' points (shape matching): the group slides and turns with the
         // crushed points around it as one piece (each mesh's own mean displacement slid an engine's meshes apart);
