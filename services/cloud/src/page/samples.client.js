@@ -162,7 +162,7 @@ function draw() {
 
 /* ---------- the asset panel ---------- */
 /** A file's name in the list: its own label, its level of detail, or its format and resolution */
-const fileLabel = f => f.label || (f.lod != null ? 'LOD ' + f.lod + ' · ' + (f.format || ext(f.url)) : [f.format || ext(f.url), f.resolution].filter(Boolean).join(' '))
+const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' + f.lod + ' · ' + (f.format || ext(f.url)) : [f.format || ext(f.url), f.resolution].filter(Boolean).join(' '))
 let open = '' // the asset in the panel
 async function drawPanel() {
     if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; return }
@@ -206,7 +206,7 @@ async function drawPanel() {
         + '<div class="progress" id="progress"></div>'
         + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon('cube') + 'View in 3D</button><span class="note">' + esc(size(main.size)) + (r.kind === 'hdri' ? ' HDR' : '') + '</span></div>' : '')
         + '</div>'
-        + '<div class="stage-bar" id="stagebar"' + (live ? '' : ' hidden') + '></div>'
+        + '<div class="stage-bar" id="stagebar" hidden></div>'
         + '<div class="acts-bar">'
         + (editable ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '')
         + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
@@ -224,7 +224,7 @@ async function drawPanel() {
         + '<button class="icon" data-copy="' + esc(call) + '" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
-        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f)) + (f.default ? '<small>default</small>' : '') + '</span>'
+        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f, files.length > 1)) + (f.default ? '<small>default</small>' : '') + '</span>'
             + '<span class="z">' + esc([f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)].filter(Boolean).join(' · ')) + '</span>'
             + '<button class="icon ghost" data-copy="' + esc(f.url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
             + '<a class="btn icon ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>').join('')
@@ -308,7 +308,7 @@ function drawStageBar(a) {
     const bar = el('stagebar'); if (!bar) return
     bar.hidden = false
     bar.innerHTML = '<span class="muted">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
-        + (a.r.kind === 'hdri' ? '<label class="muted">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' : '')
+        + (a.r.kind === 'hdri' ? '<label class="muted exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' : '')
         + '<button data-reset>' + icon('refresh') + 'Reset view</button>'
 }
 function closeViewerOnly() {
@@ -318,10 +318,14 @@ function closeViewerOnly() {
 function closeStage() { stageToken++; stageFor = null; closeViewerOnly() }
 
 /* ---------- events ---------- */
+const filtersKey = () => FILTERS.map(k => S[k]).join('\u0001')
+/** Applies a change to the view: the list is drawn again only when a filter changed, not when an asset opens or closes */
 function go(changes, push) {
+    const before = filtersKey()
     Object.assign(S, changes)
     writeUrl(push)
-    draw(); drawPanel()
+    if (filtersKey() !== before) draw()
+    drawPanel()
 }
 document.addEventListener('click', e => {
     const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in]')
@@ -357,18 +361,27 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.a && !do
 let typing
 el('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => go({q: el('q').value.trim()}, false), 250) })
 for (const k of ['set', 'license', 'order']) el(k).addEventListener('change', () => go({[k]: el(k).value}, true))
-window.addEventListener('popstate', () => { readUrl(); draw(); drawPanel() })
-// a turntable plays while the pointer is on its card
+window.addEventListener('popstate', () => { const before = filtersKey(); readUrl(); if (filtersKey() !== before) draw(); drawPanel() })
+// a turntable plays while the pointer is on its card. The still and the video swap in one step when the video presents
+// its first frame (its frame 0 is the still's view), so there is no moment with neither, and no fade with both
+const swap = (v, on) => { v.classList.toggle('on', on); v.parentElement.classList.toggle('playing', on) }
 el('content').addEventListener('pointerover', e => {
     const v = e.target.closest('.sample')?.querySelector('video')
-    if (!v || v.classList.contains('on') || e.pointerType === 'touch') return
+    if (!v || v.dataset.want === '1' || e.pointerType === 'touch') return
+    v.dataset.want = '1'
     if (!v.src) v.src = v.dataset.src
-    v.play().then(() => { v.classList.add('on'); v.parentElement.classList.add('playing') }).catch(() => undefined)
+    const shown = () => { if (v.dataset.want === '1') swap(v, true) }
+    v.play().then(() => {
+        if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(shown)
+        else v.addEventListener('timeupdate', shown, {once: true})
+    }).catch(() => undefined)
 })
 el('content').addEventListener('pointerout', e => {
     const c = e.target.closest('.sample')
     if (!c || c.contains(e.relatedTarget)) return
-    const v = c.querySelector('video'); if (v) { v.pause(); v.classList.remove('on'); v.parentElement.classList.remove('playing') }
+    const v = c.querySelector('video'); if (!v) return
+    v.dataset.want = ''
+    swap(v, false); v.pause(); v.currentTime = 0 // the next hover starts from the still's view
 })
 
 /* ---------- start ---------- */
