@@ -83,10 +83,10 @@ function drawToolbar() {
 function alphaVideo(url) { // the turntable with alpha: it sits on the card in either theme
     return url && url.endsWith('-dark.mp4') ? url.replace('-dark.mp4', safari ? '-alpha.mov' : '-alpha.webm') : url
 }
-function card(r) {
+function card(r, big) {
     const id = assetId(r), sub = r.kind === 'model' || r.kind === 'scene' ? [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)] : [size(r.size)]
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
-        + '<span class="img">' + (r.thumb_url ? '<img src="' + esc(r.thumb_url) + '" alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
+        + '<span class="img">' + (r.thumb_url ? '<img src="' + esc(r.thumb_url) + '"' + (/thumb-512\./.test(r.thumb_url) ? ' srcset="' + esc(r.thumb_url) + ' 512w, ' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
         + (S.kind ? '' : '<span class="badge">' + esc(KIND_ONE[r.kind] || r.kind) + '</span>') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
@@ -115,11 +115,11 @@ async function drawHome() {
         + '</div>'
     const featured = table('select', {where: FEATURED.map(id => { const [s, n] = id.split('/'); return '(set_name == ' + lit(s) + ' & name == ' + lit(n) + ')' }).join(' | '), select: CARD, limit: 10})
         .then(rows => FEATURED.map(id => rows.find(r => assetId(r) === id)).filter(Boolean))
-    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map(card).join('') })
+    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
         .catch(() => { if (el('featured')) el('featured').remove() })
     ROWS.forEach((r, i) => table('list', {where: r.where + ' & !json_contains(tags, "broken")', select: CARD, order: r.order, limit: 16}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
-        el('row' + i).innerHTML = items.map(card).join('')
+        el('row' + i).innerHTML = items.map(r => card(r)).join('')
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
     }).catch(() => { const x = el('row' + i); if (x) x.closest('.row').remove() }))
 }
@@ -146,7 +146,7 @@ async function more() {
         const {items, total} = await table('list', {where: where(), select: CARD, order: S.order || 'name', limit: PAGE, offset: grid.offset})
         if (token !== grid.token) return
         grid.total = total; grid.offset += items.length
-        el('grid').insertAdjacentHTML('beforeend', items.map(card).join(''))
+        el('grid').insertAdjacentHTML('beforeend', items.map(r => card(r)).join(''))
         el('found').textContent = total.toLocaleString() + (total === 1 ? ' asset' : ' assets')
         if (grid.offset >= total) el('more').innerHTML = total ? '' : '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
@@ -358,12 +358,12 @@ el('content').addEventListener('pointerover', e => {
     const v = e.target.closest('.sample')?.querySelector('video')
     if (!v || v.classList.contains('on') || e.pointerType === 'touch') return
     if (!v.src) v.src = v.dataset.src
-    v.play().then(() => v.classList.add('on')).catch(() => undefined)
+    v.play().then(() => { v.classList.add('on'); v.parentElement.classList.add('playing') }).catch(() => undefined)
 })
 el('content').addEventListener('pointerout', e => {
     const c = e.target.closest('.sample')
     if (!c || c.contains(e.relatedTarget)) return
-    const v = c.querySelector('video'); if (v) { v.pause(); v.classList.remove('on') }
+    const v = c.querySelector('video'); if (v) { v.pause(); v.classList.remove('on'); v.parentElement.classList.remove('playing') }
 })
 
 /* ---------- start ---------- */

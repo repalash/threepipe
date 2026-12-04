@@ -49,6 +49,8 @@
 .sample.k-hdri .img img, .sample.k-scene .img img, .sample.k-material .img img { object-fit: cover }
 .sample .img video { opacity: 0; transition: opacity .2s }
 .sample .img video.on { opacity: 1 }
+/* the turntable has alpha: the still under it hides while it plays, or the model shows twice */
+.sample .img.playing img { opacity: 0 }
 .sample:hover .img img { transform: scale(1.03) }
 /* a material's render is a sphere with a wide margin: shown larger, so the surface reads */
 .sample.k-material .img img { transform: scale(1.7) }
