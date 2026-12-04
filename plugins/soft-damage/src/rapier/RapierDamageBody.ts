@@ -459,6 +459,13 @@ export class RapierDamageBody {
         return null
     }
 
+    /** Whether a contact with this normal (body frame, out of the body towards the obstacle) is on the body's underside:
+     * within CONTACT.floorCone of straight down. */
+    private _onFloor(n: V3) {
+        const l = len3(n)
+        return l > 0 && -n.y / l >= Math.cos(this.contact.floorCone * Math.PI / 180)
+    }
+
     /** The crush contact with an obstacle's collider (another damage body: with its body), if any. */
     private _crushOf(co: RAPIER.Collider, car: RapierDamageBody | null) {
         return car ? this._byBody.get(car.body.handle) : this._byCollider.get(co.handle)
@@ -556,6 +563,8 @@ export class RapierDamageBody {
                 const vp = sub3(pointVelocity(this._mCar, point), om ? pointVelocity(om, point) : {x: 0, y: 0, z: 0})
                 const closing = dot3(vp, n)
                 if (closing <= this.contact.crushSpeed) continue
+                // the floor landing or resting on it: no crush (CONTACT.floorCone)
+                if (this._onFloor(rotate(conj(q), n))) continue
                 if (!best || closing > best.closing) best = {point, normal: n, closing}
             }
             if (best) this._startCrush(co, cls, best.point, best.normal)
@@ -885,7 +894,7 @@ export class RapierDamageBody {
             if (!(total > 0)) continue
             const ob = other.parent()
             // an obstacle that crushes: its crushes start before the step (a contact that reaches the solver closes under
-            // crushSpeed, or rests against the dented body), so this is only reported
+            // crushSpeed, rests against the dented body, or is on the floor: CONTACT.floorCone), so this is only reported
             const crushes = this._classify(other) !== null
             // impulse-weighted contact centre (body frame) and in the world
             const c = points.reduce((a, p) => ({x: a.x + p.p.x * p.j / total, y: a.y + p.p.y * p.j / total, z: a.z + p.p.z * p.j / total}), {x: 0, y: 0, z: 0})

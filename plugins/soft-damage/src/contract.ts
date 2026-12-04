@@ -5,7 +5,7 @@ import type {DamageLattice, IntruderShape, XYZ} from './lattice'
  * own for another engine) does, every fixed physics step:
  *
  * A crush (the body hits something that stops it: the static world, a held rail, another damage body, a heavy or
- * driven body), closing faster than `crushSpeed`:
+ * driven body), closing faster than `crushSpeed`, anywhere but on the body's underside (`floorCone`):
  * - from the step the body would first touch it, the body's own collider does not collide with it (a contact filter);
  *   instead the obstacle's shape, in the body's frame where it really is, is pressed into the lattice
  *   (`DamageLattice.pressObstacle`, with its pose before the step and now: the body's motion into it is swept through
@@ -58,6 +58,15 @@ export const CONTACT = {
      * this (m); deeper (a convex cell filling in a pole's notch) the lattice keeps carrying that contact. The rigid
      * contact pushes such an overlap out at its own rate, a jolt above a few millimetres. */
     restSlop: 0.005,
+    /**
+     * A contact on the body's underside is not a crush: its normal (into the body) within this angle (degrees) of the
+     * body's up axis. The floor lands or rests on the ground, its bumper scrapes a ramp: the suspension and the stiff floor
+     * pan take that, not a crumple zone (a hull touching the ground at 2-4 m/s off a jump crushed the floor 8-10 cm and
+     * lost most of its speed as a wall crash would). Such a contact with an obstacle that would crush stays rigid and does
+     * not dent (as the rigid impact path, with the ground as its intruder, a Rapier contact kick of 1.5 kN s on a car at
+     * rest on its floor dented it 24 cm). A car on its roof or side meets the ground off this cone: a crush.
+     */
+    floorCone: 45,
     /** A dynamic body is an obstacle that crushes when its mass is at least this share of the damage body's (a quarter
      * of the energy of a wall hit at the same speed, for 0.3: m M / (m + M) = 0.23 M); lighter (a cone, a crate, a
      * barrel), the collider's contact knocks it away and it dents by the rigid impact (`lightObstacleCap`). */

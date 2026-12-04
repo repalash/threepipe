@@ -350,6 +350,31 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('landing on its floor at 4 m/s is no crush and no dent (the rigid contact takes it), landing on its roof crushes', () => {
+        let top = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) top = Math.max(top, lattice.restPos[3 * i + 1])
+        const drop = (roof: boolean) => {
+            const physics = world()
+            // 10 cm above the ground, coming down at 4 m/s (a drop of 0.8 m): on its floor, or turned over onto its roof
+            const car = new RapierDamageBody(physics, {lattice, bodyOptions: roof
+                ? {position: {x: 0, y: top + 0.1, z: 0}, rotation: {x: 0, y: 0, z: 1, w: 0}, linearVelocity: {x: 0, y: -4, z: 0}}
+                : {position: {x: 0, y: ON_FLOOR + 0.1, z: 0}, linearVelocity: {x: 0, y: -4, z: 0}}})
+            physics.onImpact(e => car.handleImpact(e))
+            let crushes = 0
+            for (let i = 0; i < 120; i++) { physics.step(); crushes = Math.max(crushes, car.numCrushes) }
+            const out = {crushes, dent: car.readouts().dent}
+            physics.free()
+            return out
+        }
+        // the floor: it crushed against the ground like a wall (a jump's landing dented the floor 8-10 cm and lost the car
+        // most of its speed in the wreck-arena game)
+        const floor = drop(false), roof = drop(true)
+        expect(floor.crushes).toBe(0)
+        expect(floor.dent).toBe(0)
+        expect(roof.crushes).toBeGreaterThan(0)
+        expect(roof.dent).toBeGreaterThan(0.05)
+    })
+
     test('a light prop is knocked away by the hull\'s rigid contact and dents little, with no crush', () => {
         const physics = world()
         // a 20 kg crate in the path of a 30 km/h car
