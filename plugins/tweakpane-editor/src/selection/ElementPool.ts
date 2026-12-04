@@ -47,7 +47,6 @@ export class ElementPool<T extends Element> {
         }
     }
 
-    /** Remove all elements */
     clear() {
         this._els.forEach(e => e.remove())
         this._els.clear()

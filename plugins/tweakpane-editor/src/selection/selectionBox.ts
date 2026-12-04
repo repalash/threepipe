@@ -8,7 +8,6 @@ import {isHelperObject} from './selectionHierarchy'
 
 /** A box around objects: the unit cube [-0.5, 0.5]^3 mapped to the world */
 export interface BoxInfo {
-    /** Maps the unit cube to the world */
     matrix: Matrix4
     /** The 8 corners in the world; bit 0, 1, 2 of the index is the +x, +y, +z side of the box */
     corners: Vector3[]

@@ -169,7 +169,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     private _pickingSaved?: {widget: boolean, hover: boolean}
     /** The overlay draws on the next frame: the view, the selection, the hover or a setting changed */
     private _overlayDirty = true
-    /** The overlay is on the screen */
     private _overlayShown = false
     /** The transform gizmo whose drag start cancels the press (bound at a press: the TransformControlsPlugin can come later) */
     private _gizmo?: TransformControlsPlugin['transformControls']
@@ -993,12 +992,10 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     // endregion
 }
 
-/** A CSS length in pixels */
 function px(v: number) {
     return v.toFixed(1) + 'px'
 }
 
-/** The attributes of an SVG rect */
 function rectAttrs(r: ScreenRect) {
     return {x: r.minX.toFixed(1), y: r.minY.toFixed(1), width: (r.maxX - r.minX).toFixed(1), height: (r.maxY - r.minY).toFixed(1)}
 }
@@ -1009,7 +1006,6 @@ function fmt(v: number) {
     return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2)
 }
 
-/** A span element of a label */
 function span(text: string, style: string) {
     const s = document.createElement('span')
     s.textContent = text
