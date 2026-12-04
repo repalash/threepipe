@@ -1,5 +1,5 @@
 import {Camera, Euler, Object3D, OrthographicCamera, Quaternion, Vector3} from 'three'
-import {generateUiConfig, uiDropdown, uiInput, uiNumber, UiObjectConfig, uiToggle, uiVector} from 'uiconfig.js'
+import {generateUiConfig, uiInput, uiNumber, UiObjectConfig, uiToggle, uiVector} from 'uiconfig.js'
 import {onChange, onChange2, onChange3, serialize} from 'ts-browser-helpers'
 import type {ICamera, ICameraEventMap, ICameraUserData, TCameraControlsMode} from '../ICamera'
 import {ICameraSetDirtyOptions} from '../ICamera'
@@ -10,6 +10,7 @@ import {copyUserData, ThreeSerialization} from '../../utils'
 import {iCameraCommons} from '../object/iCameraCommons'
 import {bindToValue} from '../../three/utils/decorators'
 import {makeICameraCommonUiConfig, objectExtensionsUiConfig} from '../object/IObjectUi'
+import {UiTags} from '../../ui/uiconfig'
 
 // todo: extract out common functions with perspective camera into iCameraCommons
 // todo: maybe change domElement to some wrapper/base class of viewer
@@ -19,16 +20,14 @@ export class OrthographicCamera2<TE extends ICameraEventMap = ICameraEventMap> e
         return this._controls
     }
 
-    @uiInput('Name') declare name: string
+    @uiInput('Name', {tags: [UiTags.Basic]}) declare name: string
 
     @serialize('camControls')
     private _controls?: ICameraControls
     private _currentControlsMode: TCameraControlsMode = '';
     ['_canvas']?: HTMLCanvasElement
 
-    @uiDropdown('Controls Mode', undefined, (t: OrthographicCamera2)=>({
-        children: ['none', ...t.controlsCtors.keys()].map(k=>({label: k, value: k === 'none' ? '' : k})),
-    }))
+    // its dropdown is in makeICameraCommonUiConfig: it lists the modes again when a plugin adds one
     @serialize()
     @onChange2(OrthographicCamera2.prototype.refreshCameraControls)
         controlsMode: TCameraControlsMode
@@ -40,7 +39,7 @@ export class OrthographicCamera2<TE extends ICameraEventMap = ICameraEventMap> e
         userData: ICameraUserData = {}
 
     @onChange3(OrthographicCamera2.prototype.setDirty)
-    @uiNumber('Zoom')
+    @uiNumber('Zoom', {tags: [UiTags.Basic]})
     @serialize() declare zoom: number
 
     @onChange3(OrthographicCamera2.prototype.setDirty)
@@ -285,7 +284,12 @@ export class OrthographicCamera2<TE extends ICameraEventMap = ICameraEventMap> e
     }
 
     private _controlsChanged = ()=>{
-        if (this._controls && this._controls.target) this.refreshTarget(undefined, false)
+        const controls = this._controls
+        // controls with a target (orbit): the camera takes it
+        if (controls?.target) this.refreshTarget(undefined, false)
+        // controls without a target (first person, pointer lock) turn and move the camera: the target stays ahead of it,
+        // only while the user can use them (not while interactions are off or the controls are disabled)
+        else if (controls && controls.enabled !== false && this.canUserInteract) iCameraCommons.keepTargetAhead.call(this)
         this.setDirty({change: 'controls'})
     }
 
@@ -294,6 +298,8 @@ export class OrthographicCamera2<TE extends ICameraEventMap = ICameraEventMap> e
         this._controls = this.controlsCtors.get(mode)?.(this, this._canvas) ?? undefined
         if (!this._controls && mode !== '') console.error('ICamera - Unable to create controls with mode ' + mode + '. Are you missing a plugin?')
         this._controls?.addEventListener && this._controls.addEventListener('change', this._controlsChanged)
+        // controls without a target: the distance of the target that they keep, before they move the camera
+        if (this._controls && !this._controls.target) iCameraCommons.rememberTargetDistance.call(this)
         this._currentControlsMode = this._controls ? mode : ''
         // todo maybe set target like this:
         //  if (this._controls) this._controls.target = this.target

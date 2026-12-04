@@ -1,7 +1,7 @@
-import {createStyles, Dropzone} from 'threepipe'
+import {createStyles, Dropzone, isTextTarget} from 'threepipe'
 import tippy, {Instance} from 'tippy.js'
 import {addTooltipStyles, EDITOR_TOOLTIP_PROPS} from './tooltips'
-import {isTextTarget, readStored, writeStored} from './dom-utils'
+import {readStored, writeStored} from './dom-utils'
 import styles from './EditorSplash.css?inline'
 
 /** A sample of {@link EditorSplash}: a card in the Samples grid, and a row in the Recent list after it is opened */

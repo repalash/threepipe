@@ -1,9 +1,8 @@
 import {defineConfig} from 'vite'
-import dts from 'vite-plugin-dts'
 import packageJson from './package.json' with {type: 'json'};
 import license from 'rollup-plugin-license';
 import path from 'node:path';
-import {fixDtsImports, globalsReplacePlugin, glsl} from '../../scripts/vite-utils.mjs';
+import {declarations, globalsReplacePlugin, glsl} from '../../scripts/vite-utils.mjs';
 
 const isProd = process.env.NODE_ENV === 'production'
 const { name, version, author } = packageJson
@@ -48,7 +47,7 @@ export default defineConfig({
         },
     },
     plugins: [
-        isProd ? dts({tsconfigPath: './tsconfig.json', afterBuild: fixDtsImports}) : null,
+        isProd ? declarations() : null,
         ...globalsReplacePlugin(globals, isProd),
         glsl({ // todo: minify glsl.
             include: 'src/**/*.glsl',
@@ -59,7 +58,7 @@ export default defineConfig({
         @license
         ${name} v${version}
         Copyright 2023<%= moment().format('YYYY') > 2023 ? '-' + moment().format('YYYY') : null %> ${author}
-        Modified GNU GPL-3.0-only, see LICENSE
+        webgi Free Forever License, see LICENSE
         See ./dependencies.txt for any bundled third-party dependencies and licenses.
       `,
             thirdParty: {
