@@ -597,8 +597,7 @@ export class EditorFrame {
     /**
      * The keyboard of a phone opens (the visible part of the page gets shorter) over the focused field. The frame is fixed
      * to the window, so the page does not get shorter, and the browser must move the view up to the field. iOS does not
-     * always do it (at the first focus after a load or after a switch from another app). Then the page scrolls so that
-     * the field is {@link KeyboardMargin} above the keyboard. When the browser already shows the field, nothing changes.
+     * always do it (at the first focus after a load or after a switch from another app).
      */
     private _revealField = () => {
         const vv = window.visualViewport

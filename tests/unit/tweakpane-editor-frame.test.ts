@@ -445,12 +445,10 @@ describe('EditorFrame', () => {
         vv.offsetTop = 300
         vv.fire('resize', {})
         expect(scrollBy).not.toHaveBeenCalled()
-        // no field in focus: no scroll
         vv.offsetTop = 0
         doc.activeElement = body()
         vv.fire('resize', {})
         expect(scrollBy).not.toHaveBeenCalled()
-        // the frame removed: it no longer listens
         doc.activeElement = field
         f.dispose()
         vv.fire('resize', {})
