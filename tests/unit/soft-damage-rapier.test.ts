@@ -40,17 +40,26 @@ function hash(a: Float64Array) {
     return h.toString(16)
 }
 
-/** The stand-in at `speed` (km/h) into a wall 3.4 m ahead of its nose, for `seconds`. */
+/**
+ * The stand-in at `speed` (km/h) into a wall, its nose 1 cm from the wall's face (at z = -5.5) and at rest for a step
+ * first, for `seconds`. Started 3.4 m off, it slid on its hull to the wall, and ground contacts kicked it about on the
+ * way (an 80 km/h car met the wall at 14 m/s, spinning at 4 rad/s, after one cell took 7 kN s from the ground:
+ * issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi). A car has wheels; the stand-in slides on its hull.
+ */
 function wallCrash(speed = 50, seconds = 3, options: Partial<RapierDamageBodyOptions> = {}) {
     const physics = world()
     // the wall's face at z = -5.5
     physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -6})
+    let nose = -Infinity
+    for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
     const car = new RapierDamageBody(physics, {lattice, ...options,
-        bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK, linearVelocity: {x: 0, y: 0, z: -kmh(speed)}}})
+        bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
     physics.onImpact(e => car.handleImpact(e))
     const box0 = {...car.hullBox.half}
     let impacts = 0
     car.onImpact = () => { impacts++ }
+    physics.step()
+    car.body.setLinvel({x: 0, y: 0, z: -kmh(speed)}, true)
     for (let i = 0; i < Math.round(seconds / physics.dt); i++) physics.step()
     const out = {readouts: car.readouts(), state: physics.stateHash(), lattice: hash(car.damage.positions), fed: car.fed.length, impacts,
         asleep: car.damage.asleep, box0, box1: {...car.hullBox.half}, z: car.body.translation().z}
@@ -97,9 +106,13 @@ describe('RapierDamageBody', () => {
         physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -2.11 - 0.5 - 0.01})
         const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK}})
         physics.onImpact(e => car.handleImpact(e))
+        // settled on the ground first: it starts 1.5 cm above it (on its floor's bead ridges), and that drop is a rigid
+        // contact with the ground, fed as one (under the deadband: nothing dents)
+        for (let i = 0; i < 30; i++) physics.step()
+        const fed = car.fed.length
         // pushed gently into it
         for (let i = 0; i < 240; i++) { car.body.applyImpulse({x: 0, y: 0, z: -2}, true); physics.step() }
-        expect(car.fed.length).toBe(0)
+        expect(car.fed.length).toBe(fed)
         expect(car.readouts().dent).toBe(0)
         physics.free()
     })
@@ -132,13 +145,21 @@ describe('RapierDamageBody', () => {
 
     test('two damage bodies dent each other (a DamageRoster)', () => {
         const physics = world()
-        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: 3}, linearVelocity: {x: 0, y: 0, z: -kmh(30)}, rotation: FACING_BACK}})
-        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: -3}, linearVelocity: {x: 0, y: 0, z: kmh(30)}}})
+        // nose to nose, 1 cm apart, at rest for a step, then 30 km/h each: the hit at the first step. Sliding 0.9 m on their
+        // hulls first, a ground contact kicked one up at 1.7 m/s before they met (issues/open/rapier-hull-cell-ground-jolt.md
+        // in threepipe-webgi), and the two crushes then differed as that kick decided
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: nose + 0.005}, rotation: FACING_BACK}})
+        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: -nose - 0.005}}})
         const roster = new DamageRoster()
         roster.add(a); roster.add(b)
         expect(roster.carOf(a.body)).toBe(a)
         expect(roster.carOf(physics.createBody())).toBe(null)
         physics.onImpact(e => roster.handleImpact(e))
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: -kmh(30)}, true)
+        b.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
         for (let i = 0; i < 360; i++) physics.step()
         expect(a.readouts().frontCrush).toBeGreaterThan(0.03)
         expect(b.readouts().frontCrush).toBeGreaterThan(0.03)
@@ -512,9 +533,14 @@ describe('RapierDamageParts', () => {
             latch: {x: 0, y: 0.85, z: 2.0}, unlatch: 0.02, detach: 5}
         const physics = world()
         physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -6})
+        // the nose 1 cm from the wall, at rest for a step, then 50 km/h (see wallCrash: not 3.4 m on its hull first)
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
         const car = new RapierDamageBody(physics, {lattice, parts: [hood],
-            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK, linearVelocity: {x: 0, y: 0, z: -kmh(50)}}})
+            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
         physics.onImpact(e => car.handleImpact(e))
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
         const p = car.parts.parts[0]
         // whether a collider is more than 5 mm inside anything
         const inside = (c: RAPIER.Collider) => {
@@ -542,12 +568,18 @@ describe('RapierDamageParts', () => {
         const physics = world()
         // the wall takes the stand-in's -x corner only (it faces -z: its +x side is at world -x)
         physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: -3.5, y: 1, z: -6})
+        // the nose 1 cm from the wall's face, at rest for a step, then 25 km/h: the hit at the first step. Sliding 3.4 m on
+        // its hull first, ground contacts kicked it about on the way (issues/open/rapier-hull-cell-ground-jolt.md in
+        // threepipe-webgi): it met the wall at whatever speed and angle they left, 3-5 m/s
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
         const car = new RapierDamageBody(physics, {lattice, parts: [bumper],
-            // 25 km/h: the corner crushes through the body's whole motion now, and at 30 both mounts went
-            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK, linearVelocity: {x: 0, y: 0, z: -kmh(25)}}})
+            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
         const changes: string[] = []
         car.parts.onChange = (id, state) => changes.push(`${id} ${state}`)
         physics.onImpact(e => car.handleImpact(e))
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: -kmh(25)}, true)
         for (let i = 0; i < 240; i++) physics.step()
         const p = car.parts.parts[0]
         expect(changes).toEqual(['bumper hanging'])
