@@ -1004,6 +1004,10 @@ export class DamageLattice {
     private readonly _totalMass: number
     private _pending: PendingImpact[] = []
     private _intruders: Intruder[] = []
+    /** A spread obstacle's impulses under the deadband so far, by key, and when the last came (see addIntruder). */
+    private readonly _spread = new Map<number, {x: number, y: number, z: number, t: number}>()
+    /** Time stepped (s), asleep or not. */
+    private _time = 0
     private readonly _obstacles = new Map<number, Obstacle>()
     private _asleep = true
     private _quietSteps = 0
@@ -1305,10 +1309,17 @@ export class DamageLattice {
      * or has travelled maxDisplacement. The obstacle is not where the intruder is (the hull's contact already moved the
      * two apart); a crush, where the body moves on into the obstacle, is {@link pressObstacle}.
      * Calls with the same `key` (the same obstacle) within one hit add their impulse to that intruder.
+     * `spread`: the obstacle gives way and spreads its hit over many steps, each below the deadband (a guard rail on
+     * load-limited joints): those impulses add up while they keep coming within MERGE_WINDOW of each other, and the
+     * hit dents once their sum passes the deadband (a rigid obstacle's hit passes it in one step).
      * Returns false if the impulse is below the deadband.
      */
-    addIntruder(shape: IntruderShape, impulseLocal: XYZ, speed: number, key = 0): boolean {
+    addIntruder(shape: IntruderShape, impulseLocal: XYZ, speed: number, key = 0, spread = false): boolean {
         const o = this.options
+        if (spread) {
+            const b = this._spread.get(key)
+            if (b && this._time - b.t < MERGE_WINDOW) impulseLocal = {x: impulseLocal.x + b.x, y: impulseLocal.y + b.y, z: impulseLocal.z + b.z}
+        }
         const jm = Math.hypot(impulseLocal.x, impulseLocal.y, impulseLocal.z)
         const old = this._intruders.find(x => x.key === key && !x.done && x.age < MERGE_WINDOW)
         if (old) {
@@ -1319,6 +1330,10 @@ export class DamageLattice {
             return true
         }
         const J = jm * o.impactTransfer - o.minImpulse
+        if (spread) {
+            if (!(J > 0)) { this._spread.set(key, {x: impulseLocal.x, y: impulseLocal.y, z: impulseLocal.z, t: this._time}); return false }
+            this._spread.delete(key)
+        }
         if (!(J > 0) || !(speed > 0)) return false
         const dir: Vec3 = [impulseLocal.x / jm, impulseLocal.y / jm, impulseLocal.z / jm]
         // the crush front moves at most maxSplatSpeed (as the splat's piston): faster, the material compacts within one
@@ -1502,6 +1517,7 @@ export class DamageLattice {
 
     /** Advances one physics step (substeps inside). Returns false when asleep (no work done). */
     step(dt: number): boolean {
+        this._time += dt
         for (const ob of this._obstacles.values()) {
             ob.jx = ob.jy = ob.jz = ob.nx = ob.ny = ob.nz = ob.nmx = ob.nmy = ob.nmz = ob.mx = ob.my = ob.mz = ob.px = ob.py = ob.pz = ob.dx = ob.dy = ob.dz = ob.w = 0
             ob.pushes = 0; ob.maxDisp = 0; ob.hardpoint = false

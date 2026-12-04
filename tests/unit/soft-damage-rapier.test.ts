@@ -44,6 +44,35 @@ function lowestPoint(c: RAPIER.Collider) {
     return lo
 }
 
+/**
+ * A 10 kg slab held to the world by a load-limited joint, as a guard rail piece on its bolts and hinges: along one axis
+ * an elastic-plastic spring (`k` N/m up to `cap` N, beyond which its rest moves on, so it does not throw back what pushed
+ * it: wreck-arena's rail joints, physics/plastic.ts), the rest locked. A spring starts with no force: a kick moves the
+ * piece before the joint holds it (a damper capped at the same force held it at once, and hid that).
+ */
+function heldPiece(physics: RapierPhysics, half: {x: number, y: number, z: number}, at: {x: number, y: number, z: number}, axis: 'x' | 'z', k: number, cap: number) {
+    const R = physics.R, M = R.JointAxesMask, mass = 10
+    const {body: piece} = physics.addBox(half, {position: at, linearDamping: 0, angularDamping: 0}, {mass})
+    const anchor = physics.world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(at.x, at.y, at.z))
+    const free = axis === 'x' ? M.LinY | M.LinZ : M.LinX | M.LinY, ax = axis === 'x' ? R.JointAxis.LinX : R.JointAxis.LinZ
+    const joint = physics.world.createImpulseJoint(R.JointData.generic({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0}, {x: 1, y: 0, z: 0},
+        free | M.AngX | M.AngY | M.AngZ), anchor, piece, true)
+    const raw = physics.world.impulseJoints.raw as any, c = 2 * Math.sqrt(k * mass)
+    raw.jointConfigureMotorModel(joint.handle, ax, R.MotorModel.ForceBased)
+    raw.jointConfigureMotor(joint.handle, ax, 0, 0, k, c)
+    raw.jointSetMotorMaxForce(joint.handle, ax, cap)
+    // plasticity: past its yield (cap / k from its rest), the rest moves on
+    let rest = 0
+    physics.afterStep.push(() => {
+        if (!joint.isValid()) return
+        const e = piece.translation()[axis] - at[axis] - rest, lim = cap / k
+        if (Math.abs(e) <= lim) return
+        rest += e > 0 ? e - lim : e + lim
+        raw.jointConfigureMotor(joint.handle, ax, rest, 0, k, c)
+    })
+    return piece
+}
+
 function hash(a: Float64Array) {
     let h = 2166136261 >>> 0
     for (const x of new Uint32Array(a.buffer, a.byteOffset, a.length * 2)) { h ^= x; h = Math.imul(h, 16777619) >>> 0 }
@@ -519,35 +548,73 @@ describe('the crush (the body moves on through its crush)', () => {
         }
     })
 
-    test('a light piece held by joints (heldBy) stops the car as a heavy obstacle does: it crushes about as much as into a wall', () => {
-        const crushInto = (held: boolean) => {
-            // no gravity and no ground. A 10 kg slab (a guard rail piece) 1 cm ahead of the nose, fixed to the world by a
-            // joint; or a wall there
+    test('a light piece held by load-limited joints (heldBy) is a rigid contact: its joints\' load dents the car, less than a wall, uncapped', () => {
+        const crushInto = (kind: 'wall' | 'held' | 'loose joint') => {
+            // no gravity and no ground. A 10 kg slab (a guard rail piece) 1 cm ahead of the nose, held to the world by a
+            // load-limited joint along the hit (giving way at 100 kN); or a wall there. 'loose joint': the same piece not
+            // told as held (the light-object cap)
             const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
             let nose = -Infinity
             for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
             const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
             const at = {x: 0, y: 0.7, z: nose + 0.01 + 0.1}
-            if (held) {
-                const {body: piece} = physics.addBox({x: 1.5, y: 0.3, z: 0.1}, {position: at, linearDamping: 0, angularDamping: 0}, {mass: 10})
-                const anchor = physics.world.createRigidBody(physics.R.RigidBodyDesc.fixed().setTranslation(at.x, at.y, at.z))
-                physics.world.createImpulseJoint(physics.R.JointData.fixed({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0, w: 1}), piece, anchor, true)
-                car.heldBy = c => c.parent()?.handle === piece.handle
+            if (kind !== 'wall') {
+                const piece = heldPiece(physics, {x: 1.5, y: 0.3, z: 0.1}, at, 'z', 1e6, 1e5)
+                if (kind === 'held') car.heldBy = c => c.parent()?.handle === piece.handle ? 1 : null
             } else physics.addFixedBox({x: 1.5, y: 0.3, z: 0.1}, at)
             physics.onImpact(e => car.handleImpact(e))
             physics.step()
             car.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
             for (let i = 0; i < 120; i++) physics.step()
-            const out = car.readouts().frontCrush
+            const out = {crush: car.readouts().frontCrush, vz: car.body.linvel().z}
             physics.free()
             return out
         }
-        const wall = crushInto(false), piece = crushInto(true)
-        expect(wall).toBeGreaterThan(0.05)
-        // the piece's own 10 kg in the reaction's effective mass: a push that stopped it stopped nothing of the car, which
-        // went on into it at its speed, its joint holding the piece in place
-        expect(piece).toBeLessThan(1.3 * wall)
-        expect(piece).toBeGreaterThan(0.5 * wall)
+        const wall = crushInto('wall'), held = crushInto('held'), loose = crushInto('loose joint')
+        expect(wall.crush).toBeGreaterThan(0.05)
+        // its joints give way at their limit: less than a wall (the dent grows with the limit: 0.4, 1.9, 13 and 23 cm at
+        // 20, 50, 100 and 200 kN against the wall's 20); the load they pass on dents it, its steps' shares added up
+        // (spread: each under the deadband), more than the piece's own momentum would (the light-object cap)
+        expect(held.crush).toBeLessThan(wall.crush)
+        expect(held.crush).toBeGreaterThan(0.02)
+        expect(held.crush).toBeGreaterThan(loose.crush + 0.01)
+        // and it is not thrown back: on an unlimited fixed joint, Rapier's solver threw the car (its hull a compound of
+        // cells) back at 2x its speed (issues/open/upstream-rapier-compound-light-jointed-body.md in threepipe-webgi)
+        expect(held.vz).toBeGreaterThan(-0.3 * kmh(30))
+    })
+
+    test.each([false, true])('a car glancing off a guard rail piece held by joints at 25 deg is turned along it, as off a wall (wall: %s)', wallInstead => {
+        // no gravity and no ground. A 10 kg slab 8 m long along z (its face at x = -0.1), held to the world by a joint that
+        // gives sideways as a guard rail's bolts and hinges do (a spring of 200 kN/m capped at 30 kN: wreck-arena's rails
+        // are such joints); or a wall there. The car at 30 km/h, 25 deg off the slab's line, its nearest corner 5 cm from
+        // the face
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const half = {x: 0.1, y: 0.3, z: 4}, at = {x: 0, y: 0.7, z: 0}
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0, angularDamping: 0}})
+        if (wallInstead) physics.addFixedBox(half, at)
+        else {
+            const piece = heldPiece(physics, half, at, 'x', 2e5, 3e4)
+            car.heldBy = c => c.parent()?.handle === piece.handle ? 1 : null
+            // its posts behind it every 2 m (fixed: a wall in all but name), 20 cm back from its back face
+            for (const z of [-4, -2, 0, 2, 4]) physics.addFixedBox({x: 0.08, y: 0.4, z: 0.08}, {x: half.x + 0.2 + 0.08, y: 0.5, z})
+        }
+        const a = 25 * Math.PI / 180, c = Math.cos(a), s = Math.sin(a)
+        let reach = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) reach = Math.max(reach, lattice.restPos[3 * i] * c + lattice.restPos[3 * i + 2] * s)
+        car.body.setTranslation({x: -half.x - 0.05 - reach, y: 0.7 - 0.6, z: -2}, true)
+        car.body.setRotation({x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2)}, true)
+        physics.onImpact(e => car.handleImpact(e))
+        physics.step()
+        const v = kmh(30)
+        car.body.setLinvel({x: s * v, y: 0, z: c * v}, true)
+        for (let i = 0; i < 180; i++) physics.step()
+        const lv = car.body.linvel(), speed = Math.hypot(lv.x, lv.z)
+        // turned along the face: most of its speed kept, moving along z (off the yielding piece up to 20 deg away from it,
+        // as real cars leave guard rails: TTI's 15), not into it. (The rail run whose crush failed so, a chain of pieces
+        // on hinges and bolts, is wreck-arena's: its rails test, the Golf at 25 deg, stopped at 0-3 % of its speed.)
+        expect(speed).toBeGreaterThan(0.5 * v)
+        expect(Math.abs(Math.atan2(lv.x, lv.z)) * 180 / Math.PI).toBeLessThan(20)
+        physics.free()
     })
 
     test('a light prop is knocked away by the hull\'s rigid contact and dents little, with no crush', () => {

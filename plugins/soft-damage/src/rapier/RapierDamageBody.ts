@@ -95,9 +95,6 @@ interface ObstacleClass {
     car: RapierDamageBody | null
     /** It moves under the reaction (a dynamic body): it takes the opposite impulse. */
     dynamic: boolean
-    /** Held by load-limited joints ({@link RapierDamageBody.heldBy}): its joints pass the load on, so it stops the body as
-     * a heavy obstacle would, not as its own mass. */
-    held?: boolean
 }
 
 /**
@@ -213,7 +210,7 @@ const pointVelocity = (m: Motion, p: V3): V3 => add3(m.v, cross3(m.w, sub3(p, m.
  *   crushed front is not filled in as one convex hull would). Rebuilt from the dented nodes when a crush ends and when
  *   the lattice falls asleep, not while it crushes.
  * - Crushes (the core's contract): before each step, the obstacles the hull would first touch in it are found (the
- *   static world, a held rail, another damage body, a tracked or heavy body; closing faster than `crushSpeed`). From
+ *   static world, another damage body, a tracked or heavy body; closing faster than `crushSpeed`). From
  *   then on the hull does not collide with that obstacle (`RapierPhysics.contactFilters`); the obstacle, where it
  *   really is, is pressed into the lattice each step, and the reaction of the nodes it pushes is applied to the body
  *   (and its opposite to a moving obstacle) at their positions, so the car moves on through its crush, decelerated by
@@ -250,10 +247,17 @@ export class RapierDamageBody {
      * once per obstacle and step (its contact events with the hull's cells together), a crush each step. */
     onImpact: ((e: HullImpact) => void) | null = null
     /**
-     * Whether a dynamic collider's body is held by load-limited joints (a guard rail piece on its posts): such a body is
-     * an obstacle that crushes whatever its own mass, and takes the reaction (its joints pass the load on).
+     * Whether a dynamic collider's body is held by load-limited joints that give no momentum back (a guard rail piece
+     * on its posts), as the key of the obstacle it is part of (a rail run: its pieces are one obstacle; negative, apart
+     * from the collider handles other obstacles are keyed by); null: not held.
+     * Such a body stays a rigid contact, never a crush: what stops the car is its joints, and only the solver loads them
+     * in the step (a crush's reaction, applied after the step, threw a 10 kg rail piece off at 75 m/s, its yielding
+     * joints could not hold it, the crush read the piece as moving away and ended, and the car went on into the rail,
+     * onto a post: at 25 deg stopped instead of turned along it). The impulse the solver applied is its real load, so its
+     * own mass does not cap it; it closes at the car's speed against the world its joints hold it to (its own motion is
+     * its giving way); and its hit adds up over its pieces and steps as one obstacle (`spread`).
      */
-    heldBy: ((collider: RAPIER.Collider) => boolean) | null = null
+    heldBy: ((collider: RAPIER.Collider) => number | null) | null = null
     /**
      * The other damage body a rigid body is, if any (a {@link DamageRoster} sets it). Two damage bodies crush each other:
      * each presses the other's hull box into its lattice (each to the middle of their overlap), and they share the
@@ -530,8 +534,9 @@ export class RapierDamageBody {
 
     /**
      * What a collider is to a crush: an obstacle that stops the body (the static world: a collider without a body, a
-     * fixed or kinematic body; another damage body; a held or tracked body; a dynamic body of at least `heavyShare` of
-     * this body's mass), or null (this body, or a light dynamic body: the rigid contact knocks it away).
+     * fixed or kinematic body; another damage body; a tracked body; a dynamic body of at least `heavyShare` of this body's
+     * mass), or null (this body; a light dynamic body: the rigid contact knocks it away; a body held by joints, see
+     * {@link heldBy}: the rigid contact, which the solver couples with its joints).
      */
     private _classify(co: RAPIER.Collider): ObstacleClass | null {
         const b = co.parent()
@@ -540,7 +545,7 @@ export class RapierDamageBody {
         if (!b.isDynamic()) return {body: b, car: null, dynamic: false}
         const car = this.carOf?.(b) ?? null
         if (car) return {body: b, car, dynamic: true}
-        if (this.heldBy?.(co)) return {body: b, car: null, dynamic: true, held: true}
+        if ((this.heldBy?.(co) ?? null) !== null) return null
         if (this._tracked.some(t => t.handle === b.handle)) return {body: b, car: null, dynamic: true}
         if (b.mass() >= this.contact.heavyShare * this.body.mass()) return {body: b, car: null, dynamic: true}
         return null
@@ -928,13 +933,9 @@ export class RapierDamageBody {
             if (c.body) g -= dot3(P.J, vo) + dot3(add3(P.Lb, cross3(sub3(bc, oL!), P.J)), wo)
             return g
         }
-        // how much a part changes another's rate when applied in full: the bodies' inverse mass and inertia between them. A
-        // held obstacle's own mass does not count: its joints pass the load on (a 10 kg guard rail piece took the whole
-        // reaction's effect, so the car went on into it at its speed, crushing 50 cm and stopped by the rail as a wall, not
-        // turned along it); it still takes the opposite impulse, and bends or lets go by its joints' limits
-        const free = moving && !c.held ? moving : null
-        const Ib = body.effectiveWorldInvInertia(), Io = free ? free.effectiveWorldInvInertia() : null
-        const im = body.invMass() + (free ? free.invMass() : 0)
+        // how much a part changes another's rate when applied in full: the bodies' inverse mass and inertia between them
+        const Ib = body.effectiveWorldInvInertia(), Io = moving ? moving.effectiveWorldInvInertia() : null
+        const im = body.invMass() + (moving ? moving.invMass() : 0)
         const resp = (A: typeof N, B: typeof N) => dot3(A.J, B.J) * im + dot3(A.Lb, mulSym(Ib, B.Lb)) + (Io && A.Lo && B.Lo ? dot3(A.Lo, mulSym(Io, B.Lo)) : 0)
         const gN = rate(N), gT = rate(T), KNN = resp(N, N), KNT = resp(N, T), KTT = resp(T, T)
         // two passes of projected Gauss-Seidel: the pushes' share a in [0, 1], the friction's b in [0, a]
@@ -984,8 +985,7 @@ export class RapierDamageBody {
         const t = v3(this.body.translation()), q = this.body.rotation()
         const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
         const moving = c.dynamic && c.body ? c.body : null
-        const free = moving && !c.held ? moving : null
-        const k = invEffectiveMass(this.body, pw, nw) + (free ? invEffectiveMass(free, pw, nw) : 0)
+        const k = invEffectiveMass(this.body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
         if (!(k > 0)) return
         const jn = closing / k
         let j = scale3(nw, jn)
@@ -994,7 +994,7 @@ export class RapierDamageBody {
         const vr = sub3(vb, vo), vt = sub3(vr, scale3(nw, dot3(vr, nw))), st = len3(vt)
         if (st > 1e-9) {
             const tw = scale3(vt, 1 / st)
-            const kt = invEffectiveMass(this.body, pw, tw) + (free ? invEffectiveMass(free, pw, tw) : 0)
+            const kt = invEffectiveMass(this.body, pw, tw) + (moving ? invEffectiveMass(moving, pw, tw) : 0)
             if (kt > 0) j = sub3(j, scale3(tw, Math.min(st / kt, c.friction * jn)))
         }
         this.body.applyImpulseAtPoint(j, pw, true)
@@ -1134,13 +1134,15 @@ export class RapierDamageBody {
             // the relative velocity at the contact, from the motions before the step (spins included): a prop falling
             // onto a parked car closes at its own speed, a bar swung about its middle at its end's (a fixed body has no
             // motion, a kinematic one its own)
+            // a body held by joints (see heldBy): against the world it is held to
+            const heldKey = ob && !crushes ? this.heldBy?.(other) ?? null : null
             const rec = ob ? this._vBefore.get(ob.handle) : undefined
-            const vOther = !ob ? {x: 0, y: 0, z: 0} : this.carOf?.(ob)?.velocityBeforeAt(pw) ?? (rec ? pointVelocity(rec, pw) : v3(ob.velocityAtPoint(pw)))
+            const vOther = !ob || heldKey !== null ? {x: 0, y: 0, z: 0} : this.carOf?.(ob)?.velocityBeforeAt(pw) ?? (rec ? pointVelocity(rec, pw) : v3(ob.velocityAtPoint(pw)))
             const vRelW = sub3(pointVelocity(this._mCar, pw), vOther)
             // a light dynamic object can't deliver more than its own momentum (about 2 m v for a bounce), whatever the
             // solver applied in this step (a breakable rigid joint stops the body for a step before it breaks and gives the
-            // momentum back): props dent the car little
-            if (!crushes && ob && ob.isDynamic()) {
+            // momentum back): props dent the car little. A body held by joints is not capped: its joints pass the load on
+            if (!crushes && ob && ob.isDynamic() && heldKey === null) {
                 const cap = lightObstacleCap(ob.mass(), len3(vRelW))
                 if (total > cap) { const k = cap / total; for (const p of points) p.j *= k; total = cap }
                 // nothing closing at the contact: nothing delivered
@@ -1164,7 +1166,10 @@ export class RapierDamageBody {
                 impulse: {x: dir.x * total, y: dir.y * total, z: dir.z * total},
                 closing,
                 shape: this.intruders ? () => this._intruderShape(other, qi, c, dir) : undefined,
-                key: other.handle,
+                // a held body's hit: its obstacle's (a rail run's pieces as one), adding up over its steps (spread: each
+                // under the deadband, the run giving way)
+                key: heldKey ?? other.handle,
+                spread: heldKey !== null,
                 points: points.map(p => p.p),
                 weights: points.map(p => p.j),
                 // the obstacle's footprint on the body: the distance from a node to the nearest of its colliders that touched
