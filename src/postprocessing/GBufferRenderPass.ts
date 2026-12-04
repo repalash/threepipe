@@ -25,7 +25,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
      * Draw the flags of the materials that have `userData.renderToFlags` set to `true` and are not drawn into the target
      * (like the helper widgets): only the flags output of `GBufferMaterial`, no depth and no normal, after all the
      * other objects. See `IMaterialUserData.renderToFlags`. GBufferPlugin sets it when its target has the flags
-     * texture (multiple render targets, WebGL2). The other passes leave it `false`.
+     * texture (multiple render targets). The other passes leave it `false`.
      */
     renderFlagsOnly = false
 
@@ -90,7 +90,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
      * Sets `object.forcedOverrideMaterial` for the render of this pass, and saves the one that the object had: a plugin
      * can set one for the whole frame, as ViewOverridesPlugin does for fat lines. {@link restoreObjectMaterial} puts it back.
      */
-    forceObjectMaterial(object: IObject3D, material: Material) {
+    forceObjectMaterial(object: IObject3D, material: Material | Material[]) {
         if (!this._savedForcedMaterials.has(object)) this._savedForcedMaterials.set(object, object.forcedOverrideMaterial)
         object.forcedOverrideMaterial = material
     }
