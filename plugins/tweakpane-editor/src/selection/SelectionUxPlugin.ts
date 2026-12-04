@@ -258,7 +258,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         this.select(p ? [p] : [])
     }
 
-    /** Whether more than one object can be selected: the Multi-Select setting of the PickingPlugin */
     private get _multi() {
         return this._picking?.picker?.multiSelectEnabled !== false
     }
@@ -301,7 +300,7 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
      */
     private _worldPerPixel(h: number) {
         const cam = this._viewer!.scene.mainCamera
-        const c = cam as any // orthographic or perspective
+        const c = cam as any
         if (c.isOrthographicCamera) return (c.top - c.bottom) / c.zoom / h
         const dist = c.target ? cam.position.distanceTo(c.target) : cam.position.length()
         return 2 * dist * Math.tan((c.fov || 45) * Math.PI / 360) / (c.zoom || 1) / h
@@ -439,7 +438,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         if (e.button !== 0) return
         // the second press of a double click: the click behind of the first one does not happen
         this._cancelClickBehind()
-        // a new gesture: this plugin's until something takes it
         this._taken = null
         // the transform gizmo gets the press when the pointer is on one of its axes. A mouse hover finds the axis
         // before the press; a touch has no hover (nor a press after a release, which clears the axis), and the gizmo
@@ -462,7 +460,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         this._gizmo?.addEventListener('mouseDown', this._onGizmoDrag)
     }
 
-    /** The transform gizmo starts to move the object: the gesture is not a click */
     private _onGizmoDrag = () => {
         this._take('gizmo')
     }
@@ -483,7 +480,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         // a held button moves the camera: no hover while it moves (a raycast per frame costs frames on a big model)
         this._pointerHeld = !!e.buttons
         if (!e.buttons) this._pointerDirty = true
-        // a drag: the camera controls have it
         if (this._state && this._state.start.distanceTo(this._local(e)) >= SelectionUxPlugin.ClickDistance) this._take('drag')
     }
 
@@ -676,7 +672,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     // endregion
 }
 
-/** A text field, where the keys are typing */
 function isTextField(target: EventTarget | null): boolean {
     const t = target as HTMLElement | null
     return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || !!t.isContentEditable)

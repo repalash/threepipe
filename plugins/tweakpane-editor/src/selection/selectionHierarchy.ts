@@ -16,7 +16,7 @@ export type SelectionLevel = IObject3D[]
  */
 export function isHelperObject(o: IObject3D): boolean {
     return o.assetType === 'widget' || !!o.userData.isWidgetRoot || !!o.userData.isMultiSelectDummy ||
-        (o.parent as any)?.target === o // the target child of a directional or spot light
+        (o.parent as any)?.target === o
 }
 
 /**
@@ -28,7 +28,6 @@ export function isExcluded(o: IObject3D): boolean {
     return !o.visible || o.userData.userSelectable === false || o.userData.bboxVisible === false
 }
 
-/** A child that is not a helper ({@link isHelperObject}) and not excluded ({@link isExcluded}) */
 const isContentChild = (c: IObject3D) => !isHelperObject(c) && !isExcluded(c)
 
 /** The children of `o` that are not helpers ({@link isHelperObject}) and not excluded ({@link isExcluded}) */
@@ -80,7 +79,6 @@ function chainEnd(o: IObject3D): IObject3D {
     return o
 }
 
-/** The index of the level that holds `o`, -1 when no level holds it */
 function levelIndex(levels: SelectionLevel[], o: IObject3D): number {
     return levels.findIndex(l => l.includes(o))
 }
@@ -126,7 +124,6 @@ export function isFrame(root: IObject3D, o: IObject3D): boolean {
     if (o.parent !== root || countChildren(chainEnd(o), hasContent) < 2) return false
     const ud = o.userData
     if (ud.rootPath || ud.gltfAsset || ud.glTF2ExportSettings) return true
-    // the only top-level object with meshes: `o` is that object
     return someInTree(o, isMesh) && countChildren(root, c => someInTree(c, isMesh)) === 1
 }
 
