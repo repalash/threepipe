@@ -29,6 +29,8 @@ export function setupCatalogEffects(viewer: ThreeViewer) {
     if (ssr) Object.assign(ssr, {stepCount: 32, intensity: 1, tolerance: 1, power: 1.1})
     const bloom = viewer.getPlugin(BloomPlugin)?.pass as any
     if (bloom) Object.assign(bloom, {intensity: 0.05, threshold: 2})
+    const tonemap = viewer.getPlugin(TonemapPlugin)
+    if (tonemap) tonemap.contrast = 1.05
 }
 
 export interface MaterialStudio {

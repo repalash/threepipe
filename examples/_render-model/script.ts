@@ -224,7 +224,7 @@ async function render() {
     const animation = viewer.addPluginSync(GLTFAnimationPlugin)
     const recorder = viewer.addPluginSync(CanvasRecorderPlugin)
     const tonemap = viewer.getPlugin(TonemapPlugin)
-    if (tonemap) Object.assign(tonemap, {tonemapBackground: false, contrast: 1.05})
+    if (tonemap) tonemap.tonemapBackground = false // contrast: setupCatalogEffects
     viewer.scene.backgroundColor = null as any
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
     ground.visible = false
