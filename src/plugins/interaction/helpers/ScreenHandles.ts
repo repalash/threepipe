@@ -2,7 +2,7 @@ import {Plane, Ray, Raycaster, Vector2, Vector3} from 'three'
 import {createStyles} from 'ts-browser-helpers'
 import type {ThreeViewer} from '../../../viewer'
 import type {UndoManagerPlugin} from '../UndoManagerPlugin'
-import {isEditableTarget} from '../../../utils'
+import {isTextTarget} from '../../../utils/shortcuts'
 import styles from './ScreenHandles.css?inline'
 
 /** A point in the viewer container, in pixels. `behind`: the world point is behind the camera */
@@ -198,7 +198,7 @@ export class ScreenHandles<T = unknown> {
     ownsKey(e: KeyboardEvent): boolean {
         const container = this._viewer?.container
         const t = e.target as Node | null
-        if (!container || isEditableTarget(t)) return false
+        if (!container || isTextTarget(t)) return false
         if (t && container.contains(t)) return true
         const page = !t || t === document.body || t === document.documentElement || t === (window as unknown)
         return page && this._pressedHere
