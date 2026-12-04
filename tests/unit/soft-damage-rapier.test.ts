@@ -317,6 +317,41 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free(); centred.physics.free()
     })
 
+    test('a glancing hit along a wall crushes the approach only: the crush ends, and the car slides on along the wall', () => {
+        for (const speed of [30, 50]) {
+            // no gravity and no ground: the stand-in has no wheels, and sliding on its hull the ground's friction would
+            // slow it as much as the wall. A long wall along z, its face at x = 3; the car at 25 degrees to it (the
+            // guard rail tests' angle), its nose turned towards it
+            const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+            physics.addFixedBox({x: 0.5, y: 1, z: 40}, {x: 3.5, y: 1, z: 20}, undefined, {friction: 0.5})
+            const a = 25 * Math.PI / 180, v0 = kmh(speed)
+            const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0.5, z: 0}, rotation: {x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2)}}})
+            physics.onImpact(e => car.handleImpact(e))
+            physics.step()
+            car.body.setLinvel({x: v0 * Math.sin(a), y: 0, z: v0 * Math.cos(a)}, true)
+            // the first crush (the nose's corner; the tail swings in after it, a crush of its own): its first and last step
+            let first = -1, last = -1, along = 0
+            for (let i = 0; i < 300; i++) {
+                physics.step()
+                if (car.crushing && (first < 0 || last === i - 1)) { if (first < 0) first = i; last = i }
+                if (i === 120) along = car.body.linvel().z
+            }
+            expect(first).toBeGreaterThan(0)
+            // the crush takes the closing along the wall's normal (3.5 m/s at 30 km/h) and ends: its friction leans the
+            // lattice's impulse towards the slide, and measured along that lean the car sliding on still read as
+            // closing, so the crush never ended (crushing to the end of the run, 24 substeps a step, the hull's contact
+            // with the wall off)
+            expect(last - first).toBeLessThan(30)
+            // it slides on: friction can take at most its share of the normal impulse from the speed along the wall
+            // (0.5 x 3.5 m/s at 30 km/h), so it keeps well over half of its speed
+            expect(along).toBeGreaterThan(0.5 * v0)
+            expect(car.numCrushes).toBe(0)
+            expect(car.damage.asleep).toBe(true)
+            expect(car.readouts().dent).toBeGreaterThan(0.02)
+            physics.free()
+        }
+    })
+
     test('two damage bodies head-on: both crush, and their momentum is conserved (within 1 %)', () => {
         // no gravity and no ground: nothing outside the two bodies acts on them (on the ground, Rapier's contact with the
         // stand-in's sliding hull jolted it along the line now and then: issues/open/rapier-hull-cell-ground-jolt.md)

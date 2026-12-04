@@ -619,8 +619,14 @@ const MERGE_WINDOW = 0.1
  * projections (node mass x correction / substep), summed over the substeps.
  */
 export interface ObstacleReaction {
-    /** The impulse on the lattice (N s), pointing into the car. */
+    /** The impulse on the lattice (N s), pointing into the car: the pushes and their friction. */
     impulse: XYZ
+    /** The pushes alone, without their friction (N s): along the obstacle's surface normals, so their direction is the
+     * contact's normal however fast the car slides along it (with friction, the impulse leans towards the slide by up to
+     * atan(friction)). */
+    normalImpulse: XYZ
+    /** The pushes' moment alone, without their friction's (N m s, about the frame's origin). */
+    normalMoment: XYZ
     /** Its moment about the frame's origin (N m s): the sum of each push's position x its impulse. */
     moment: XYZ
     /** The impulse-weighted point of the pushes (m), and their impulse-weighted displacement from rest (m). */
@@ -645,6 +651,8 @@ interface Obstacle {
     friction: number
     /** Accumulators of the step (see ObstacleReaction). */
     jx: number, jy: number, jz: number
+    nx: number, ny: number, nz: number
+    nmx: number, nmy: number, nmz: number
     mx: number, my: number, mz: number
     px: number, py: number, pz: number
     dx: number, dy: number, dz: number
@@ -1075,7 +1083,7 @@ export class DamageLattice {
         const from = o.from ?? shape, crushing = o.crushing ?? true, friction = o.friction ?? 0
         let ob = this._obstacles.get(key)
         if (!ob) {
-            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity}
+            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, nx: 0, ny: 0, nz: 0, nmx: 0, nmy: 0, nmz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity}
             this._obstacles.set(key, ob)
         }
         ob.from = from; ob.to = shape; ob.crushing = crushing; ob.friction = friction
@@ -1098,7 +1106,7 @@ export class DamageLattice {
         const ob = this._obstacles.get(key)
         if (!ob) return null
         const w = ob.w || 1
-        return {impulse: {x: ob.jx, y: ob.jy, z: ob.jz}, moment: {x: ob.mx, y: ob.my, z: ob.mz},
+        return {impulse: {x: ob.jx, y: ob.jy, z: ob.jz}, normalImpulse: {x: ob.nx, y: ob.ny, z: ob.nz}, normalMoment: {x: ob.nmx, y: ob.nmy, z: ob.nmz}, moment: {x: ob.mx, y: ob.my, z: ob.mz},
             point: {x: ob.px / w, y: ob.py / w, z: ob.pz / w}, displacement: {x: ob.dx / w, y: ob.dy / w, z: ob.dz / w},
             pushes: ob.pushes, maxDisplacement: ob.maxDisp, hardpoint: ob.hardpoint, hardpointDistance: ob.hardDist}
     }
@@ -1156,7 +1164,10 @@ export class DamageLattice {
                 // the push's impulse (XPBD: a correction u in a substep is a velocity change u / sdt) and its moment
                 const k = mass[i] / sdt, jx = ux * k, jy = uy * k, jz = uz * k, jm = depth * k
                 ob.jx += jx; ob.jy += jy; ob.jz += jz
+                const nx = jm * n[0], ny = jm * n[1], nz = jm * n[2]
+                ob.nx += nx; ob.ny += ny; ob.nz += nz
                 ob.mx += y * jz - z * jy; ob.my += z * jx - x * jz; ob.mz += x * jy - y * jx
+                ob.nmx += y * nz - z * ny; ob.nmy += z * nx - x * nz; ob.nmz += x * ny - y * nx
                 const ex = x - r[3 * i], ey = y - r[3 * i + 1], ez = z - r[3 * i + 2]
                 ob.px += x * jm; ob.py += y * jm; ob.pz += z * jm
                 ob.dx += ex * jm; ob.dy += ey * jm; ob.dz += ez * jm; ob.w += jm
@@ -1392,7 +1403,7 @@ export class DamageLattice {
     /** Advances one physics step (substeps inside). Returns false when asleep (no work done). */
     step(dt: number): boolean {
         for (const ob of this._obstacles.values()) {
-            ob.jx = ob.jy = ob.jz = ob.mx = ob.my = ob.mz = ob.px = ob.py = ob.pz = ob.dx = ob.dy = ob.dz = ob.w = 0
+            ob.jx = ob.jy = ob.jz = ob.nx = ob.ny = ob.nz = ob.nmx = ob.nmy = ob.nmz = ob.mx = ob.my = ob.mz = ob.px = ob.py = ob.pz = ob.dx = ob.dy = ob.dz = ob.w = 0
             ob.pushes = 0; ob.maxDisp = 0; ob.hardpoint = false
             ob.hardDist = this._hardpointDistance(extrapolateShape(ob.from, ob.to))
         }

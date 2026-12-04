@@ -110,15 +110,18 @@ interface Crush extends ObstacleClass {
     shape: IntruderShape
     /** The hull cells (collider handles) whose contact with it is off. */
     off: Set<number>
-    /** The contact's normal (body frame, into the body): the direction of the reactions, summed with a decay of
-     * NORMAL_DECAY per step (one step's pushes on a pole are mostly sideways and pointed anywhere), starting from the
-     * contact that started it. The point (body frame): the last step's pushes', else the contact's. */
+    /** The contact's normal (body frame, into the body): the direction of the reactions' pushes (without their
+     * friction), summed with a decay of NORMAL_DECAY per step (one step's pushes on a pole are mostly sideways and pointed
+     * anywhere), starting from the contact that started it. The point (body frame): the last step's pushes', else the
+     * contact's. */
     normal: V3
     reactions: V3
     point: V3
     /** Coulomb friction between the lattice and the obstacle: the mean of the hull's and the obstacle's (Rapier's default
      * rule). */
     friction: number
+    /** Whether it has pushed the lattice yet (a crush starts the step before the hull would touch the obstacle). */
+    pushed: boolean
 }
 
 /** A manifold point's weight in a clustered contact pair (see handleImpact): how far it is inside this (m). */
@@ -602,7 +605,7 @@ export class RapierDamageBody {
         if (!c) {
             c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : this._localShape(co, point, normal),
                 shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
-                point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2}
+                point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2, pushed: false}
             this._crushes.push(c)
             if (cls.car) this._byBody.set(cls.car.body.handle, c)
             else this._byCollider.set(co.handle, c)
@@ -692,12 +695,15 @@ export class RapierDamageBody {
             const r = this.damage.obstacleReaction(c.key)
             if (!r) continue
             const closing0 = this._closing(c)
-            if (r.pushes > 0) this._applyReaction(c, r, closing0)
-            const closing = this._closing(c)
+            // the closing after the reaction: the pushes' (see _applyReaction); none, the contact's before it has pushed
+            // (it is still coming), and nothing once it has (it has left the lattice: judged at the last pushes' centre
+            // with the body turning away, a glancing car's crush ran on, and its pushes ended)
+            let closing: number
+            if (r.pushes > 0) { c.pushed = true; closing = this._applyReaction(c, r, closing0) } else closing = c.pushed ? 0 : this._closing(c)
             // the crush would reach the rigid frame (a hardpoint) or the lattice's backstop in the next step
             const reach = Math.max(0, closing) * dt + this.contact.limitMargin
             const limit = r.hardpoint || r.hardpointDistance <= this.contact.limitMargin || r.maxDisplacement + reach >= max
-            if (limit && closing > 0) this._stop(c, closing)
+            if (limit) { const cp = this._closing(c); if (cp > 0) this._stop(c, cp) }
             if (c.phase === 'crush' && (closing <= this.contact.crushEnd || limit)) { c.phase = 'rest'; ended = true }
         }
         return ended
@@ -709,25 +715,65 @@ export class RapierDamageBody {
      * own reaction to both bodies: the two halves sum to equal and opposite impulses (momentum conserved), the mean of
      * the two lattices' reactions.
      *
-     * Inelastic: the reaction can stop the closing at the contact but not push the bodies apart (it is scaled down to
-     * leave the closing speed at zero, and is nothing once they separate). The lattice's elastic energy is not given
-     * back as a rebound: its yield strain (1 % and more, a yield force through its compliance) is five times and more
-     * steel's 0.2 %, so for the same force it stores that much more, and returning it threw the stand-in back off a
-     * 50 km/h wall at 4 m/s (e = 0.3, a metre of gap; barrier tests rebound at e = 0.1-0.2).
+     * Inelastic: the reaction can stop the closing but not push the bodies apart. Its two parts, the pushes (along the
+     * obstacle's surface) and their friction, are each scaled down, as a contact's normal and friction impulses are
+     * solved (two passes of projected Gauss-Seidel): the pushes to leave the bodies' motion into them at zero, the
+     * friction to no more than stops the slide along it and to at most the pushes' share (Coulomb's limit on what is
+     * applied: the lattice limits each node's friction by its push). A part's motion is the rate its pushes would do work:
+     * the sum over its pushes of each impulse times the relative velocity at its node, which is the impulse with the
+     * linear velocity plus the moment with the angular velocity, J.v + L.w. So every push counts where it is, as the
+     * body turns: judged at one point (the pushes' centre) with one normal, a car rolling onto the ground was closing
+     * there at nothing while its other side sank, unheld, half a metre into the ground (the cells kept off it). And the
+     * friction's turn counts in what the pushes must stop (a nose scraping a wall is swung into it). Scaled as one along
+     * the reaction's direction, friction included, a car sliding along a wall read as closing along the friction's lean:
+     * the pushes were let through, and its crush never ended.
+     *
+     * The lattice's elastic energy is not given back as a rebound: its yield strain (1 % and more, a yield force through
+     * its compliance) is five times and more steel's 0.2 %, so for the same force it stores that much more, and returning
+     * it threw the stand-in back off a 50 km/h wall at 4 m/s (e = 0.3, a metre of gap; barrier tests rebound at
+     * e = 0.1-0.2).
      */
-    private _applyReaction(c: Crush, r: ObstacleReaction, closing: number) {
+    private _applyReaction(c: Crush, r: ObstacleReaction, closing: number): number {
         const body = this.body, t = v3(body.translation()), q = body.rotation()
         const J = r.impulse, jm = len3(J)
-        if (!(jm > 0)) return
-        c.reactions = add3(scale3(c.reactions, NORMAL_DECAY), J)
+        if (!(jm > 0)) return this._closing(c)
+        // the normal from the pushes alone: their friction leans the impulse towards the slide (by up to atan(friction)),
+        // and along that lean a car sliding on along a wall read as still closing, so its crush never ended
+        c.reactions = add3(scale3(c.reactions, NORMAL_DECAY), r.normalImpulse)
         c.normal = norm(c.reactions)
         c.point = r.point
-        const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
+        const pw = add3(t, rotate(q, c.point))
         const moving = c.dynamic && c.body ? c.body : null
-        // the share that brings the closing speed at the contact to zero, at most all of it
-        const share = c.car ? 0.5 : 1, jn = dot3(J, c.normal) * share
-        const k = invEffectiveMass(body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
-        const s = share * (jn > 0 ? Math.max(0, Math.min(1, closing / (jn * k))) : 1)
+        const share = c.car ? 0.5 : 1
+        // the two parts in the world: the pushes and their friction, each an impulse and its moment about the origin
+        const JNw = rotate(q, scale3(r.normalImpulse, share)), LNw = rotate(q, scale3(r.normalMoment, share))
+        const JTw = sub3(rotate(q, scale3(J, share)), JNw), LTw = sub3(rotate(q, scale3(r.moment, share)), LNw)
+        // each part as it acts on the body (its moment about the body's centre of mass) and on a moving obstacle (the
+        // opposite, about its own)
+        const bc = v3(body.worldCom()), oc = moving ? v3(moving.worldCom()) : null
+        const part = (Jw: V3, Lw: V3) => ({J: Jw, Lb: add3(Lw, cross3(sub3(t, bc), Jw)), Lo: oc ? add3(Lw, cross3(sub3(t, oc), Jw)) : null})
+        const N = part(JNw, LNw), T = part(JTw, LTw)
+        // a part's rate of work on the bodies' relative motion (negative: it opposes it)
+        const vb = v3(body.linvel()), wb = v3(body.angvel())
+        const vo = c.body ? v3(c.body.linvel()) : {x: 0, y: 0, z: 0}, wo = c.body ? v3(c.body.angvel()) : {x: 0, y: 0, z: 0}
+        const oL = c.body ? v3(c.body.worldCom()) : null
+        const rate = (P: typeof N) => {
+            let g = dot3(P.J, vb) + dot3(P.Lb, wb)
+            // the obstacle's motion at the pushes (the moment about its centre of mass when it has a body)
+            if (c.body) g -= dot3(P.J, vo) + dot3(add3(P.Lb, cross3(sub3(bc, oL!), P.J)), wo)
+            return g
+        }
+        // how much a part changes another's rate when applied in full: the bodies' inverse mass and inertia between them
+        const Ib = body.effectiveWorldInvInertia(), Io = moving ? moving.effectiveWorldInvInertia() : null
+        const im = body.invMass() + (moving ? moving.invMass() : 0)
+        const resp = (A: typeof N, B: typeof N) => dot3(A.J, B.J) * im + dot3(A.Lb, mulSym(Ib, B.Lb)) + (Io && A.Lo && B.Lo ? dot3(A.Lo, mulSym(Io, B.Lo)) : 0)
+        const gN = rate(N), gT = rate(T), KNN = resp(N, N), KNT = resp(N, T), KTT = resp(T, T)
+        // two passes of projected Gauss-Seidel: the pushes' share a in [0, 1], the friction's b in [0, a]
+        let a = 0, b = 0
+        if (gN < 0) for (let k = 0; k < 2; k++) {
+            a = KNN > 0 ? Math.max(0, Math.min(1, -(gN + b * KNT) / KNN)) : 1
+            b = KTT > 0 ? Math.max(0, Math.min(a, -(gT + a * KNT) / KTT)) : 0
+        }
         // a hit while it crushes (resting against the dented body after, it is a push)
         if (c.phase === 'crush') {
             this._lastImpactStep = this.physics.steps
@@ -736,17 +782,18 @@ export class RapierDamageBody {
             if (this.onImpact && jm >= (this._o.impactThreshold ?? 200))
                 this.onImpact({other: c.car?.colliders[0] ?? c.collider, impulse: jm, closing, point: pw})
         }
-        if (!(s > 0)) return
-        const Jw = rotate(q, scale3(J, s)), Lw = rotate(q, scale3(r.moment, s))
+        // the closing left at the pushes (m/s): their impulse-weighted mean, from the rate after the reaction
+        const jn = len3(JNw), after = jn > 0 ? -(gN + a * KNN + b * KNT) / jn : 0
+        if (!(a > 0)) return after
+        const Jw = add3(scale3(JNw, a), scale3(JTw, b)), Lw = add3(scale3(LNw, a), scale3(LTw, b))
         // the moment about the frame's origin (the body's translation), moved to the centre of mass
-        const com = v3(body.worldCom())
         body.applyImpulse(Jw, true)
-        body.applyTorqueImpulse(add3(Lw, cross3(sub3(t, com), Jw)), true)
+        body.applyTorqueImpulse(add3(Lw, cross3(sub3(t, bc), Jw)), true)
         if (moving) {
-            const oc = v3(moving.worldCom())
             moving.applyImpulse(scale3(Jw, -1), true)
-            moving.applyTorqueImpulse(scale3(add3(Lw, cross3(sub3(t, oc), Jw)), -1), true)
+            moving.applyTorqueImpulse(scale3(add3(Lw, cross3(sub3(t, oc!), Jw)), -1), true)
         }
+        return after
     }
 
     /** The closing speed at a crush's contact (m/s, positive: the body moves into the obstacle). */
@@ -757,15 +804,29 @@ export class RapierDamageBody {
         return -dot3(sub3(vb, vo), nw)
     }
 
-    /** The crush is at its limit: the closing speed at the contact is removed by one impulse along its normal, as a rigid
-     * contact would (the effective masses of both bodies at the point). */
+    /**
+     * The crush is at its limit: the closing speed at the contact is removed by one impulse along its normal, with
+     * Coulomb friction against the slide at the point (at most the crush's friction times that impulse), as a rigid
+     * contact would (the effective masses of both bodies at the point). Without the friction, a normal a few degrees off
+     * the motion (a pole's pushes on its two flanks are never quite equal) turned the stop into a sideways kick: the car
+     * slid on across the pole, into its notch.
+     */
     private _stop(c: Crush, closing: number) {
         const t = v3(this.body.translation()), q = this.body.rotation()
         const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
         const moving = c.dynamic && c.body ? c.body : null
         const k = invEffectiveMass(this.body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
         if (!(k > 0)) return
-        const j = scale3(nw, closing / k)
+        const jn = closing / k
+        let j = scale3(nw, jn)
+        // the slide at the point (the relative velocity across the normal)
+        const vb = v3(this.body.velocityAtPoint(pw)), vo = c.body ? v3(c.body.velocityAtPoint(pw)) : {x: 0, y: 0, z: 0}
+        const vr = sub3(vb, vo), vt = sub3(vr, scale3(nw, dot3(vr, nw))), st = len3(vt)
+        if (st > 1e-9) {
+            const tw = scale3(vt, 1 / st)
+            const kt = invEffectiveMass(this.body, pw, tw) + (moving ? invEffectiveMass(moving, pw, tw) : 0)
+            if (kt > 0) j = sub3(j, scale3(tw, Math.min(st / kt, c.friction * jn)))
+        }
         this.body.applyImpulseAtPoint(j, pw, true)
         moving?.applyImpulseAtPoint(scale3(j, -1), pw, true)
     }
@@ -960,6 +1021,11 @@ export class RapierDamageBody {
         const t = v3(this.body.translation()), q = conj(qi)
         return this._inBodyFrame(this._localShape(other, add3(t, rotate(q, contact)), rotate(q, scale3(dir, -1))), other)
     }
+}
+
+/** A symmetric 3x3 matrix (a body's world inverse inertia) times a vector. */
+function mulSym(I: {m11: number, m12: number, m13: number, m22: number, m23: number, m33: number}, v: V3): V3 {
+    return {x: I.m11 * v.x + I.m12 * v.y + I.m13 * v.z, y: I.m12 * v.x + I.m22 * v.y + I.m23 * v.z, z: I.m13 * v.x + I.m23 * v.y + I.m33 * v.z}
 }
 
 /** The inverse effective mass of a body at a world point along a unit direction: 1/m + (r x n) . I^-1 (r x n). */
