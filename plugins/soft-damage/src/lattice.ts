@@ -674,8 +674,14 @@ const MERGE_WINDOW = 0.1
  * projections (node mass x correction / substep), summed over the substeps.
  */
 export interface ObstacleReaction {
-    /** The impulse on the lattice (N s), pointing into the car. */
+    /** The impulse on the lattice (N s), pointing into the car: the pushes and their friction. */
     impulse: XYZ
+    /** The pushes alone, without their friction (N s): along the obstacle's surface normals, so their direction is the
+     * contact's normal however fast the car slides along it (with friction, the impulse leans towards the slide by up to
+     * atan(friction)). */
+    normalImpulse: XYZ
+    /** The pushes' moment alone, without their friction's (N m s, about the frame's origin). */
+    normalMoment: XYZ
     /** Its moment about the frame's origin (N m s): the sum of each push's position x its impulse. */
     moment: XYZ
     /** The impulse-weighted point of the pushes (m), and their impulse-weighted displacement from rest (m). */
@@ -700,6 +706,8 @@ interface Obstacle {
     friction: number
     /** Accumulators of the step (see ObstacleReaction). */
     jx: number, jy: number, jz: number
+    nx: number, ny: number, nz: number
+    nmx: number, nmy: number, nmz: number
     mx: number, my: number, mz: number
     px: number, py: number, pz: number
     dx: number, dy: number, dz: number
@@ -708,9 +716,13 @@ interface Obstacle {
     maxDisp: number
     hardpoint: boolean
     hardDist: number
+    /** How deep each node was inside it when the lattice fell asleep (m, negative inside, 0 outside; null: pressed since,
+     * or never asleep): a sleeping lattice wakes when the obstacle presses a node deeper than that. */
+    sleepDepth: Float32Array | null
 }
 
-/** A sleeping lattice wakes when a pressed obstacle is this far inside one of its nodes (m). */
+/** A sleeping lattice wakes when a pressed obstacle is this much deeper inside one of its nodes than when it fell asleep
+ * (m). */
 const OBSTACLE_WAKE_DEPTH = 0.002
 /** Nodes within this distance of a crushing obstacle (beyond its travel in the step) are activated before it reaches
  * them (m): a kinematic node it passes into would be thrown out with a step's worth of penetration at once. */
@@ -851,6 +863,22 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
 /** A downward exit must end at least this far above the floor (m): a node can't get out under an obstacle that stands
  * on the ground (the floor is closer than this to its bottom face). */
 const FLOOR_GAP = 0.02
+
+/**
+ * Whether a point is inside a shape, where a shape standing on the floor reaches down through it: a point within
+ * `FLOOR_GAP` of the floor counts as inside when that height above the floor is (a pole's or a wall's bottom face on the
+ * ground is no boundary, as no way out, see shapeExit). A node on the floor under a pole's bottom face, at its height,
+ * read as outside: kept up there by the floor, it stayed 5 cm inside the pole's footprint after a 50 km/h pole crush.
+ * The ground itself (its top face is the floor) is unchanged: that height is above it.
+ */
+function insideOnFloor(sh: IntruderShape, px: number, py: number, pz: number, floor: {normal: XYZ, offset: number} | null, out: Vec3) {
+    if (shapeDistance(sh, px, py, pz, out) < 0) return true
+    if (!floor) return false
+    const n = floor.normal, h = px * n.x + py * n.y + pz * n.z - floor.offset
+    if (h >= FLOOR_GAP) return false
+    const up = FLOOR_GAP - h
+    return shapeDistance(sh, px + n.x * up, py + n.y * up, pz + n.z * up, out) < 0
+}
 
 /**
  * The shortest way out of a shape for a point inside it: the depth (m) along the unit direction written to `out`.
@@ -1073,6 +1101,13 @@ export class DamageLattice {
         this._plasticTime = 0
         this._nodeCompacted.fill(0)
         this._regionDirty = true
+        // where the pressed obstacles are now: a node held inside one (a hardpoint pinned to the rigid frame, a node at the
+        // backstop or on the floor) does not wake it again, only a press deeper does
+        const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        for (const ob of this._obstacles.values()) {
+            const d = ob.sleepDepth ??= new Float32Array(this.numNodes)
+            for (let i = 0; i < this.numNodes; i++) d[i] = Math.min(0, shapeDistance(ob.to, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp))
+        }
     }
 
     /** Marks the nodes within `radius` of `point` (all if point is null) active and wakes the lattice. */
@@ -1130,7 +1165,7 @@ export class DamageLattice {
         const from = o.from ?? shape, crushing = o.crushing ?? true, friction = o.friction ?? 0
         let ob = this._obstacles.get(key)
         if (!ob) {
-            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity}
+            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, nx: 0, ny: 0, nz: 0, nmx: 0, nmy: 0, nmz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity, sleepDepth: null}
             this._obstacles.set(key, ob)
         }
         ob.from = from; ob.to = shape; ob.crushing = crushing; ob.friction = friction
@@ -1153,7 +1188,7 @@ export class DamageLattice {
         const ob = this._obstacles.get(key)
         if (!ob) return null
         const w = ob.w || 1
-        return {impulse: {x: ob.jx, y: ob.jy, z: ob.jz}, moment: {x: ob.mx, y: ob.my, z: ob.mz},
+        return {impulse: {x: ob.jx, y: ob.jy, z: ob.jz}, normalImpulse: {x: ob.nx, y: ob.ny, z: ob.nz}, normalMoment: {x: ob.nmx, y: ob.nmy, z: ob.nmz}, moment: {x: ob.mx, y: ob.my, z: ob.mz},
             point: {x: ob.px / w, y: ob.py / w, z: ob.pz / w}, displacement: {x: ob.dx / w, y: ob.dy / w, z: ob.dz / w},
             pushes: ob.pushes, maxDisplacement: ob.maxDisp, hardpoint: ob.hardpoint, hardpointDistance: ob.hardDist}
     }
@@ -1194,7 +1229,7 @@ export class DamageLattice {
             const sh0 = lerpShape(ob.from, ob.to, f0), sh = lerpShape(ob.from, ob.to, f)
             for (const i of an) {
                 if (w[i] === 0) continue
-                if (shapeDistance(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], n) >= 0) continue
+                if (!insideOnFloor(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)) continue
                 const depth = shapeExit(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)
                 let ux = depth * n[0], uy = depth * n[1], uz = depth * n[2]
                 if (ob.friction > 0) {
@@ -1211,7 +1246,10 @@ export class DamageLattice {
                 // the push's impulse (XPBD: a correction u in a substep is a velocity change u / sdt) and its moment
                 const k = mass[i] / sdt, jx = ux * k, jy = uy * k, jz = uz * k, jm = depth * k
                 ob.jx += jx; ob.jy += jy; ob.jz += jz
+                const nx = jm * n[0], ny = jm * n[1], nz = jm * n[2]
+                ob.nx += nx; ob.ny += ny; ob.nz += nz
                 ob.mx += y * jz - z * jy; ob.my += z * jx - x * jz; ob.mz += x * jy - y * jx
+                ob.nmx += y * nz - z * ny; ob.nmy += z * nx - x * nz; ob.nmz += x * ny - y * nx
                 const ex = x - r[3 * i], ey = y - r[3 * i + 1], ez = z - r[3 * i + 2]
                 ob.px += x * jm; ob.py += y * jm; ob.pz += z * jm
                 ob.dx += ex * jm; ob.dy += ey * jm; ob.dz += ez * jm; ob.w += jm
@@ -1230,20 +1268,29 @@ export class DamageLattice {
         return d
     }
 
-    /** Wakes the region around the deepest node a pressed obstacle is inside of (beyond the wake depth); false if none. */
+    /**
+     * Wakes the region around a pressed obstacle that is pressed into a node: deeper than the wake depth, and than the node
+     * was inside it when the lattice fell asleep (a node the lattice's own constraints hold inside it, a hardpoint pinned to
+     * the rigid frame, was pushed out and pulled back every substep: it woke the lattice each time it fell asleep, a side
+     * hit's block resting against the sill never let it sleep). False if none.
+     */
     private _wakeByObstacles() {
         const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        let woke = false
         for (const ob of this._obstacles.values()) {
-            let best = -1, deepest = -OBSTACLE_WAKE_DEPTH
-            for (let i = 0; i < this.numNodes; i++) {
+            const base = ob.sleepDepth
+            let pressed = false
+            for (let i = 0; i < this.numNodes && !pressed; i++) {
                 const d = shapeDistance(ob.to, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp)
-                if (d < deepest) { deepest = d; best = i }
+                if (d < -OBSTACLE_WAKE_DEPTH && d < (base ? base[i] : 0) - OBSTACLE_WAKE_DEPTH) pressed = true
             }
-            if (best < 0) continue
+            if (!pressed) continue
             this._activateNear(ob.to, OBSTACLE_WAKE_DEPTH, 0)
-            return true
+            woke = true
         }
-        return false
+        // awake: the depths at sleep are stale
+        if (woke) for (const ob of this._obstacles.values()) ob.sleepDepth = null
+        return woke
     }
 
     /**
@@ -1447,7 +1494,7 @@ export class DamageLattice {
     /** Advances one physics step (substeps inside). Returns false when asleep (no work done). */
     step(dt: number): boolean {
         for (const ob of this._obstacles.values()) {
-            ob.jx = ob.jy = ob.jz = ob.mx = ob.my = ob.mz = ob.px = ob.py = ob.pz = ob.dx = ob.dy = ob.dz = ob.w = 0
+            ob.jx = ob.jy = ob.jz = ob.nx = ob.ny = ob.nz = ob.nmx = ob.nmy = ob.nmz = ob.mx = ob.my = ob.mz = ob.px = ob.py = ob.pz = ob.dx = ob.dy = ob.dz = ob.w = 0
             ob.pushes = 0; ob.maxDisp = 0; ob.hardpoint = false
             ob.hardDist = this._hardpointDistance(extrapolateShape(ob.from, ob.to))
         }

@@ -5,7 +5,7 @@
  * the minImpulse deadband).
  */
 import {describe, expect, test} from 'vitest'
-import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, LatticeBinding, seededRandom, ShellLattice, SpatialHash, standInBody} from '../../plugins/soft-damage/src'
+import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, LatticeBinding, seededRandom, ShellLattice, SpatialHash, standInBody, XYZ} from '../../plugins/soft-damage/src'
 
 /** A check with its detail as the failure message. */
 const check = (name: string, ok: boolean, detail: string) => expect(ok, `${name}: ${detail}`).toBe(true)
@@ -287,6 +287,32 @@ describe('soft-damage lattice (stand-in body)', () => {
         const woke = L.applyImpact({x: 0, y: 0.6, z: 2.1}, {x: 0, y: 0, z: -CAR_MASS * 8}, 0.4)
         const tap = L.applyImpact({x: 0, y: 0.6, z: -2.1}, {x: 0, y: 0, z: 100}, 0.4)
         check('applyImpact wakes, deadband ignores taps', woke && !L.asleep && !tap, `8 m/s hit woke it: ${woke && !L.asleep}; 100 N s tap rejected: ${!tap}`)
+    }, 120_000)
+
+    test('a pressed obstacle resting on a hardpoint lets the lattice sleep; pressed deeper, it wakes it', () => {
+        const L = new DamageLattice(lattice)
+        // the outermost hardpoint on the +x side (a sill): a block against that side, 1.5 cm into it (a side hit's block
+        // resting against the dented door, the sill's pin holding it inside)
+        let h = -1
+        for (let i = 0; i < lattice.numNodes; i++) if (lattice.hardpoint[i] && (h < 0 || lattice.restPos[3 * i] > lattice.restPos[3 * h])) h = i
+        expect(h).toBeGreaterThanOrEqual(0)
+        const hp = {x: lattice.restPos[3 * h], y: lattice.restPos[3 * h + 1], z: lattice.restPos[3 * h + 2]}
+        const block = (depth: number) => ({kind: 'box' as const, center: {x: hp.x + 0.5 - depth, y: hp.y + 0.3, z: hp.z}, axes: [{x: 1, y: 0, z: 0}, {x: 0, y: 1, z: 0}, {x: 0, y: 0, z: 1}] as [XYZ, XYZ, XYZ], half: {x: 0.5, y: 0.5, z: 0.6}})
+        L.wake()
+        L.pressObstacle(1, block(0.015), {crushing: false})
+        let wakes = 0, wasAsleep = false
+        for (let i = 0; i < 1200; i++) {
+            L.pressObstacle(1, block(0.015), {crushing: false})
+            L.step(DT)
+            if (wasAsleep && !L.asleep) wakes++
+            wasAsleep = L.asleep
+        }
+        // the pin pulls the hardpoint back into the block every substep: it fell asleep and the block woke it again, 93
+        // times in these 10 s, though nothing moved
+        check('asleep, the block resting', L.asleep && wakes === 0, `asleep ${L.asleep}, woken ${wakes} times by the block at rest`)
+        L.pressObstacle(1, block(0.025), {crushing: false})
+        L.step(DT)
+        check('pressed 1 cm deeper, it wakes', !L.asleep, `asleep ${L.asleep}`)
     }, 120_000)
 
     // 8. read-outs for crease shading: crush is concentrated, compression runs along the load
