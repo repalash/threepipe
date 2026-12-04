@@ -806,6 +806,22 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
 const FLOOR_GAP = 0.02
 
 /**
+ * Whether a point is inside a shape, where a shape standing on the floor reaches down through it: a point within
+ * `FLOOR_GAP` of the floor counts as inside when that height above the floor is (a pole's or a wall's bottom face on the
+ * ground is no boundary, as no way out, see shapeExit). A node on the floor under a pole's bottom face, at its height,
+ * read as outside: kept up there by the floor, it stayed 5 cm inside the pole's footprint after a 50 km/h pole crush.
+ * The ground itself (its top face is the floor) is unchanged: that height is above it.
+ */
+function insideOnFloor(sh: IntruderShape, px: number, py: number, pz: number, floor: {normal: XYZ, offset: number} | null, out: Vec3) {
+    if (shapeDistance(sh, px, py, pz, out) < 0) return true
+    if (!floor) return false
+    const n = floor.normal, h = px * n.x + py * n.y + pz * n.z - floor.offset
+    if (h >= FLOOR_GAP) return false
+    const up = FLOOR_GAP - h
+    return shapeDistance(sh, px + n.x * up, py + n.y * up, pz + n.z * up, out) < 0
+}
+
+/**
  * The shortest way out of a shape for a point inside it: the depth (m) along the unit direction written to `out`.
  * An exit downwards (against the floor's normal) counts only if it ends clear above the floor (`FLOOR_GAP`): a wall box
  * or a pole stands on the ground, and its bottom face is no way out. A node at the ground pushed out through it slid
@@ -1147,7 +1163,7 @@ export class DamageLattice {
             const sh0 = lerpShape(ob.from, ob.to, f0), sh = lerpShape(ob.from, ob.to, f)
             for (const i of an) {
                 if (w[i] === 0) continue
-                if (shapeDistance(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], n) >= 0) continue
+                if (!insideOnFloor(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)) continue
                 const depth = shapeExit(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)
                 let ux = depth * n[0], uy = depth * n[1], uz = depth * n[2]
                 if (ob.friction > 0) {
