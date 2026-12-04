@@ -593,6 +593,36 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a plank of two colliders (one body) into the side: its colliders\' shares add up as one obstacle\'s', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, impactThreshold: 250, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        const colliders = new Set<number>()
+        let eventMax = 0
+        physics.onImpact(e => {
+            const mine = car.isHullCollider(e.collider1.handle) ? 1 : car.isHullCollider(e.collider2.handle) ? 2 : 0
+            if (mine) { colliders.add((mine === 1 ? e.collider2 : e.collider1).handle); eventMax = Math.max(eventMax, e.impulse) }
+            car.handleImpact(e)
+        })
+        let reported = 0
+        car.onImpact = e => { reported = Math.max(reported, e.impulse) }
+        let side = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
+        // the plank of the test above (100 kg, 4 m long, flat against the side, at 4 m/s) as one body of two 2 m halves
+        const R = physics.R
+        const plank = physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(side + 0.1, 0.75, 0).setLinvel(-4, 0, 0))
+        for (const z of [-1, 1]) physics.world.createCollider(R.ColliderDesc.cuboid(0.03, 0.25, 1).setTranslation(0, 0, z).setMass(50).setFriction(0.4), plank)
+        for (let i = 0; i < 60; i++) physics.step()
+        // both halves touched the hull, each share under the threshold
+        expect(colliders.size).toBe(2)
+        expect(eventMax).toBeLessThan(250)
+        // their sum is one obstacle's hit: reported over the threshold and fed once in its step, with both halves' contacts
+        expect(reported).toBeGreaterThan(250)
+        const hits = car.fed.filter(f => f.impulse > 250)
+        expect(hits.length).toBe(1)
+        expect(car.fed.filter(f => f.step === hits[0].step).length).toBe(1)
+        physics.free()
+    })
+
     test('a car launched just before the step that starts its crash keeps that speed as its speed before the impact', () => {
         const physics = world()
         let nose = -Infinity

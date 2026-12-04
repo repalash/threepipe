@@ -246,8 +246,9 @@ export class RapierDamageBody {
     /** The motion before the step of each dynamic body near the hull (recorded by the contact search before the step): a
      * rigid impact's closing speed and momentum cap use it, the obstacle's motion after the step being its bounce. */
     private readonly _vBefore = new Map<number, Motion>()
-    /** The step's rigid impacts by the obstacle's collider handle (see handleImpact). */
-    private readonly _impacts = new Map<number, {other: RAPIER.Collider, points: P[], n: V3}>()
+    /** The step's rigid impacts by obstacle: its rigid body (`b<handle>`: a compound's colliders together), or a collider
+     * without one (`c<handle>`); with the impulse each of its colliders delivered (see handleImpact). */
+    private readonly _impacts = new Map<string, {colliders: Map<number, {co: RAPIER.Collider, j: number}>, points: P[], n: V3}>()
     private _crushKey = 0
     /** The hull's collider handles. */
     private _cells = new Set<number>()
@@ -1007,11 +1008,15 @@ export class RapierDamageBody {
             }
         }
         if (!points.some(p => p.j > 0)) return true
-        // the step's contacts with one obstacle add up (each cell of the hull touching it raises its own event, each
-        // under the deadband on its own): the momentum cap and the deadband apply to their sum, after the step's events
-        // (_applyImpacts, in the step hook)
-        let acc = this._impacts.get(other.handle)
-        if (!acc) this._impacts.set(other.handle, acc = {other, points: [], n: {x: 0, y: 0, z: 0}})
+        // the step's contacts with one obstacle add up (each cell of the hull touching it raises its own event, and each
+        // collider of a compound obstacle, each under the deadband on its own): the momentum cap and the deadband apply to
+        // their sum, after the step's events (_applyImpacts, in the step hook)
+        const ob = other.parent(), key = ob ? 'b' + ob.handle : 'c' + other.handle
+        let acc = this._impacts.get(key)
+        if (!acc) this._impacts.set(key, acc = {colliders: new Map(), points: [], n: {x: 0, y: 0, z: 0}})
+        const share = points.reduce((s, p) => s + p.j, 0)
+        const col = acc.colliders.get(other.handle)
+        if (col) col.j += share; else acc.colliders.set(other.handle, {co: other, j: share})
         for (const pt of points) acc.points.push(pt)
         acc.n = add3(acc.n, n)
         return true
@@ -1021,8 +1026,12 @@ export class RapierDamageBody {
     private _applyImpacts() {
         if (!this._impacts.size) return
         const q = this.body.rotation(), qi = conj(q)
-        for (const {other, points, n} of this._impacts.values()) {
-            if (!other.isValid()) continue
+        for (const {colliders, points, n} of this._impacts.values()) {
+            // the obstacle's colliders still there (an earlier listener may have removed some); the one that took most of
+            // the impulse stands for it (its class, its shape as the intruder, the lattice's key for the hit)
+            const cos = [...colliders.values()].filter(c => c.co.isValid())
+            if (!cos.length) continue
+            const other = cos.reduce((a, c) => c.j > a.j ? c : a).co
             let total = points.reduce((s, p) => s + p.j, 0)
             if (!(total > 0)) continue
             const ob = other.parent()
@@ -1068,13 +1077,18 @@ export class RapierDamageBody {
                 key: other.handle,
                 points: points.map(p => p.p),
                 weights: points.map(p => p.j),
-                // the obstacle's footprint on the body: the distance from a node to the other collider
+                // the obstacle's footprint on the body: the distance from a node to the nearest of its colliders that touched
                 distance: local => {
                     if (!t) t = this.body.translation()
                     const r = rotate(q, local), world = {x: t.x + r.x, y: t.y + r.y, z: t.z + r.z}
-                    const pr = other.projectPoint(world, true)
-                    if (!pr) return null
-                    return pr.isInside ? 0 : Math.hypot(pr.point.x - world.x, pr.point.y - world.y, pr.point.z - world.z)
+                    let d: number | null = null
+                    for (const {co} of cos) {
+                        const pr = co.projectPoint(world, true)
+                        if (!pr) continue
+                        const di = pr.isInside ? 0 : Math.hypot(pr.point.x - world.x, pr.point.y - world.y, pr.point.z - world.z)
+                        if (d === null || di < d) d = di
+                    }
+                    return d
                 },
             }, this.contact)
             // a contact that is not closing (a block resting against the car, both sliding) is a push, not a hit
