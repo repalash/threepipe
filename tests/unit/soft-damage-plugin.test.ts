@@ -257,6 +257,20 @@ describe('SoftDamagePlugin with components', () => {
         expect(car.geometry).not.toBe(original)
     })
 
+    test('a car stopped while the damage plugin is disabled: its body still goes before the next step (no invisible obstacle)', () => {
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        drive(ctx, comp, 60)
+        const body = comp.damage!.body
+        ctx.damage.enabled = false
+        ctx.ecp.stop()
+        expect(body.isValid()).toBe(true)
+        // the physics plugin goes on stepping: the queued removal happens before its next step all the same
+        ctx.frame()
+        expect(body.isValid()).toBe(false)
+        ctx.damage.enabled = true
+    })
+
     test('turning the x-ray off on a settled car brings its shadow back (the shadow maps are reset)', () => {
         const ctx = setup()
         const {car, comp} = arena(ctx)
