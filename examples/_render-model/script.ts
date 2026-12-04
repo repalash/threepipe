@@ -2,6 +2,7 @@
 // loads: no ground and a transparent background, so a model that has its own ground or background keeps it.
 import {
     Box3,
+    Color,
     DataUtils,
     HalfFloatType,
     RGBAFormat,
@@ -78,6 +79,10 @@ let previewExposure: number | undefined
 const ball = query.get('ball') ?? undefined
 const ballSurface = query.get('ballSurface') ?? undefined
 const ballHide = (query.get('ballHide') ?? '').split(',').filter(Boolean)
+// the studio of a material on a shader ball: the backdrop and floor colour (a mid grey that light and dark materials
+// both read against), and how close the ball is framed
+const stageColor = query.get('stageColor') ?? '#8f8f8f'
+const BALL_FIT = 1.2
 const ENVIRONMENT = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, Poly Haven
 const INSIDE_ARC = 8 // degrees
 const FIT = 1.5 // distance to the model, as in render3d-cli
@@ -168,6 +173,28 @@ async function shaderBall(viewer: ThreeViewer, material: any) {
     return model
 }
 
+/**
+ * The studio of a material on the shader ball: everything but the sphere stays the same from one material to the next,
+ * so the material is judged against it. A mid-grey satin stand (the ball's own stand is near-black car paint, which hid
+ * shadows and reflections), the chrome pipes as they are, a glossy floor with soft baked shadows and planar reflections,
+ * contact shadows where the stand meets the floor, and a backdrop of the floor's colour.
+ */
+function materialStage(viewer: ThreeViewer, model: any, ground: AdvancedGroundPlugin) {
+    const stand = new PhysicalMaterial({name: 'Stand', color: new Color(0x6e6e6e), roughness: 0.45, metalness: 0})
+    model.traverse((o: any) => { if (o.material?.name === 'Carpaint') o.material = stand })
+    ground.visible = true
+    ground.groundReflection = true
+    ground.bakedShadows = true
+    const floor = ground.material as any
+    if (floor) {
+        floor.color?.set(stageColor)
+        floor.roughness = 0.3
+        floor.setDirty?.()
+    }
+    viewer.getPlugin(SSContactShadowsPlugin)!.enabled = true
+    viewer.scene.backgroundColor = new Color(stageColor)
+}
+
 /** What an HDRI or a material is shown on: two balls (chrome, matte) or one sphere with the material. */
 function previewObjects(viewer: ThreeViewer, material?: any) {
     const group = new Object3D()
@@ -234,6 +261,7 @@ async function render() {
     // a zip gives what was in it, a list
     const model = Array.isArray(loaded) ? loaded.length === 1 ? loaded[0] : viewer.scene.modelRoot : loaded
     if (!model || Array.isArray(loaded) && !loaded.length) throw new Error('nothing loaded')
+    if (kind === 'material' && ball) materialStage(viewer, model, ground)
     // a file that loaded nothing to draw (a parse error the loader only logged) fails, not an empty preview
     if (kind === 'model' && !model.tilesRenderer) {
         const loadedStats = measure(viewer.scene.modelRoot)
@@ -294,11 +322,13 @@ async function render() {
         // threepipe scene is marked centered and scaled, and loads where it was), and fitToView keeps the direction from
         // the camera to that middle
         viewer.scene.updateMatrixWorld(true)
-        const center = viewer.scene.getBounds(true).getCenter(new Vector3())
+        // a shader ball is framed on itself, not on its floor
+        const framed = kind === 'material' && ball ? model : undefined
+        const center = (framed ? new Box3().setFromObject(framed, true) : viewer.scene.getBounds(true)).getCenter(new Vector3())
         camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
         camera.target.copy(center)
         camera.setDirty()
-        await viewer.fitToView(undefined, FIT, 0.1)
+        await viewer.fitToView(framed, framed ? BALL_FIT : FIT, 0.1)
     }
 
     if (tiles) {
