@@ -5,9 +5,9 @@
  * the damage attributes; the x-ray writes the lattice's springs and points.
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
-import {BufferAttribute, BufferGeometry, EventDispatcher, Group, Intersection, Object3D, Raycaster, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3} from 'three'
+import {BoxGeometry, BufferAttribute, BufferGeometry, EventDispatcher, Group, Intersection, Object3D, Raycaster, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3} from 'three'
 import {buildShellLattice, DamageLattice, EDGE_BEAM, EDGE_INNER, EDGE_OUTER, ShellLattice, standInBody} from '../../plugins/soft-damage/src'
-import {computeVertexNormalsFast, DamageDeformer, DamageXray, initDamageAttributes, updateDamageAttributes} from '../../plugins/soft-damage/src/three'
+import {computeVertexNormalsFast, DamageDeformer, DamageXray, findRigidBlock, initDamageAttributes, splitByBlock, updateDamageAttributes} from '../../plugins/soft-damage/src/three'
 
 const DT = 1 / 120
 const maxDiff = (a: ArrayLike<number>, b: ArrayLike<number>) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m }
@@ -258,5 +258,45 @@ describe('DamageXray (three/examples fat lines)', () => {
         x.dispose()
         expect(root.children.length).toBe(0)
         expect(pointsDisposed).toBe(1)
+    })
+})
+
+describe('rigid block of a model part', () => {
+    /** An engine group as a modeller makes it: the block (40 x 30 x 40 cm), a radiator plate 3 cm deep in front of it,
+     * and a hose 4 cm thick running forward from it, three separate pieces in one geometry (flat shaded: BoxGeometry
+     * lists each corner once per face). */
+    function engineGroup() {
+        const parts = [
+            new BoxGeometry(0.4, 0.3, 0.4).translate(0, 0.5, 1.2),
+            new BoxGeometry(0.6, 0.35, 0.03).translate(0, 0.5, 1.7),
+            new BoxGeometry(0.04, 0.04, 0.45).translate(0.1, 0.62, 1.45),
+        ]
+        const pos: number[] = [], nrm: number[] = [], index: number[] = []
+        for (const g of parts) {
+            const base = pos.length / 3
+            pos.push(...(g.getAttribute('position').array as Float32Array)); nrm.push(...(g.getAttribute('normal').array as Float32Array))
+            for (const i of g.index!.array as Uint16Array) index.push(base + i)
+        }
+        const g = new BufferGeometry()
+        g.setAttribute('position', new BufferAttribute(Float32Array.from(pos), 3))
+        g.setAttribute('normal', new BufferAttribute(Float32Array.from(nrm), 3))
+        g.setIndex(index)
+        return g
+    }
+
+    test('the block is the compact piece, not the radiator plate or the hose; the split puts those with the bending body', () => {
+        const g = engineGroup()
+        const b = findRigidBlock(g, 'engine')!
+        expect(b.name).toBe('engine')
+        for (const [v, want] of [[b.center.x, 0], [b.center.y, 0.5], [b.center.z, 1.2], [b.half.x, 0.2], [b.half.y, 0.15], [b.half.z, 0.2]]) expect(v).toBeCloseTo(want, 5)
+        const {block, rest} = splitByBlock(g, b)
+        // 12 triangles a box: the block's 12 inside, the plate's and the hose's 24 outside, every vertex kept with its normal
+        expect(block!.index!.count / 3).toBe(12)
+        expect(rest!.index!.count / 3).toBe(24)
+        expect(block!.getAttribute('position').count + rest!.getAttribute('position').count).toBe(g.getAttribute('position').count)
+        expect(block!.getAttribute('normal').count).toBe(block!.getAttribute('position').count)
+        block!.computeBoundingBox(); rest!.computeBoundingBox()
+        expect(block!.boundingBox!.max.z).toBeCloseTo(1.4, 5)
+        expect(rest!.boundingBox!.max.z).toBeCloseTo(1.715, 5)
     })
 })
