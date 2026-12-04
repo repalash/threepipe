@@ -37,16 +37,13 @@
 /* a row of the front page: one row of cards that fits the width (the rest is behind See all); no sideways scrolling on
    a desktop, where a trackpad's slight sideways drag would lock it and fight the page's own scroll. Phones swipe (below) */
 .strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; column-gap: 12px; row-gap: 0; overflow: hidden; padding: 0 24px }
-.strip.wide { grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)) }
 
 /* ---------- cards ---------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 16px 12px; padding: 16px 24px }
-.grid.wide { grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)) }
 .sample, .sample:hover { text-decoration: none }
 .sample { display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; border-radius: 10px; min-width: 0; cursor: pointer }
 .sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .sample .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--canvas) }
-.sample.k-hdri .img, .sample.k-scene .img { aspect-ratio: 3 / 2 }
 .sample .img img, .sample .img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .25s ease }
 .sample.k-hdri .img img, .sample.k-scene .img img, .sample.k-material .img img { object-fit: cover }
 .sample .img video { opacity: 0 }
@@ -73,6 +70,9 @@
 .results-h { display: flex; align-items: baseline; gap: 8px; padding: 16px 24px 0; color: var(--muted); font-size: 12px }
 .results-h b { color: var(--fg); font-size: 13px; font-weight: 600 }
 .results-h .clear { margin-left: auto; cursor: pointer }
+.chip { height: 22px; padding: 0 6px 0 8px; gap: 4px; border-radius: 11px; font-size: 11px; background: var(--field); box-shadow: none; border: 0 }
+.chip .i { width: 12px; height: 12px; color: var(--muted) }
+.chip:hover { background: var(--field-hover) }
 .sentinel { height: 1px }
 /* the placeholder row while the next page loads: the grid's own width, not the centred .more of ui.css */
 #more { display: block; padding: 0 }
@@ -80,7 +80,6 @@
 
 /* ---------- the asset panel ---------- */
 .stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden }
-.stage.k-hdri, .stage.k-scene { aspect-ratio: 4 / 3 }
 .stage > img, .stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 .stage.k-hdri > img, .stage.k-scene > img, .stage.k-material > img { object-fit: cover }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
@@ -102,17 +101,30 @@
 .code { position: relative }
 .code pre { margin: 0; padding: 10px 36px 10px 10px; border-radius: var(--radius); background: var(--field); font: 11px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all }
 .code button { position: absolute; top: 4px; right: 4px }
-.tags { display: flex; flex-wrap: wrap; gap: 4px }
+.tags, .sb.tags { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px }
 .tags a { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--field); color: var(--fg); text-decoration: none; cursor: pointer }
 .tags a:hover { background: var(--field-hover) }
 .credit { font-size: 11.5px; line-height: 1.5 }
 .credit .lic { font-weight: 500 }
 .warn { color: var(--warning) }
 
+/* ---------- resizable side bar and panel (desktop): widths in --side-w and --panel-w, set by the drag handles ---------- */
+@media (min-width: 761px) {
+    .frame { position: relative; grid-template-columns: var(--side-w, 240px) minmax(0, 1fr) auto }
+    #panel.wide { width: var(--panel-w, min(420px, 40vw)) }
+}
+.resizer { position: absolute; top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: col-resize; z-index: 6; touch-action: none }
+.resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; transition: background .12s }
+.resizer:hover::after, .resizer.on::after { background: var(--accent) }
+.resizer.side { left: var(--side-w, 240px) }
+.resizer.panel { right: var(--panel-w, min(420px, 40vw)); margin-left: 0; margin-right: -5px }
+.frame:has(#panel:empty) .resizer.panel { display: none }
+@media (max-width: 760px) { .resizer { display: none } }
+
 /* ---------- narrow screens ---------- */
 /* a laptop or tablet: the asset panel slides over the list instead of squeezing it to one column */
 @media (max-width: 1200px) and (min-width: 761px) {
-    #panel.wide { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 60vw); z-index: 5; box-shadow: var(--shadow-pop) }
+    #panel.wide { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w, min(440px, 60vw)); z-index: 5; box-shadow: var(--shadow-pop) }
 }
 @media (max-width: 1100px) {
     .featured { grid-template-columns: 1fr 1fr; grid-template-rows: none; height: auto; min-height: 0 }
@@ -132,10 +144,8 @@
     .featured { grid-template-columns: 1fr; gap: 12px }
     .featured .sample:first-child { grid-column: auto }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px }
-    .grid.wide { grid-template-columns: minmax(0, 1fr) }
     /* phones swipe a row sideways, as app stores do */
-    .strip, .strip.wide { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42vw; grid-auto-rows: auto; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none }
-    .strip.wide { grid-auto-columns: 72vw }
+    .strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42vw; grid-auto-rows: auto; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none }
     .strip .sample { scroll-snap-align: start }
     .stage, .stage.k-hdri, .stage.k-scene { aspect-ratio: 1 }
 }

@@ -98,7 +98,7 @@ function card(r, big) {
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
 }
-const skeletons = (n, wide) => '<div class="grid' + (wide ? ' wide' : '') + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
+const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
 
 /* ---------- the front page ---------- */
 const ROWS = [
@@ -117,7 +117,7 @@ async function drawHome() {
         + '<div class="acts"><code>await viewer.load(url)</code><a class="btn ghost" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener">' + icon('open') + 'Catalog API</a></div></div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
-            + '<div class="strip' + (r.wide ? ' wide' : '') + '" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span></div>'.repeat(8) + '</div></section>').join('')
+            + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span></div>'.repeat(8) + '</div></section>').join('')
         + '</div>'
     const featured = table('select', {where: FEATURED.map(id => { const [s, n] = id.split('/'); return '(set_name == ' + lit(s) + ' & name == ' + lit(n) + ')' }).join(' | '), select: CARD, limit: 10})
         .then(rows => FEATURED.map(id => rows.find(r => assetId(r) === id)).filter(Boolean))
@@ -135,11 +135,13 @@ let grid = {offset: 0, total: 0, loading: false, token: 0}
 async function drawResults() {
     const token = ++grid.token
     grid = {offset: 0, total: 0, loading: false, token}
-    const wide = S.kind === 'hdri' || S.kind === 'scene'
-    const what = [S.q ? '“' + S.q + '”' : '', S.tag ? '#' + S.tag : '', S.set ? SETS[S.set] || S.set : ''].filter(Boolean).join(' · ')
+    // what narrows the list, each removable on its own
+    const LICENCES = {cc0: 'CC0', commercial: 'Commercial use', known: 'Licence known'}
+    const chips = [S.q && ['q', '“' + S.q + '”'], S.tag && ['tag', '#' + S.tag], S.set && ['set', SETS[S.set] || S.set], S.license && ['license', LICENCES[S.license] || S.license]].filter(Boolean)
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
-        + (what ? '<span>' + esc(what) + '</span>' : '') + '<a class="clear" data-clear>' + (browsing() ? 'Back to the front page' : '') + '</a></div>'
-        + '<div class="grid' + (wide ? ' wide' : '') + '" id="grid"></div><div class="more" id="more">' + skeletons(phone.matches ? 4 : 8, wide) + '</div><div class="sentinel" id="sentinel"></div>'
+        + chips.map(([k, label]) => '<button type="button" class="chip" data-unset="' + k + '" title="Remove this filter">' + esc(label) + icon('x') + '</button>').join('')
+        + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
+        + '<div class="grid" id="grid"></div><div id="more"></div><div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
     await more()
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
@@ -148,18 +150,25 @@ async function more() {
     if (grid.loading || grid.offset && grid.offset >= grid.total) return
     const token = grid.token
     grid.loading = true
+    // placeholders only while a page loads
+    if (el('more')) el('more').innerHTML = skeletons(grid.offset ? (phone.matches ? 2 : 5) : (phone.matches ? 4 : 10))
     try {
         const {items, total} = await table('list', {where: where(), select: CARD, order: S.order || 'name', limit: PAGE, offset: grid.offset})
         if (token !== grid.token) return
         grid.total = total; grid.offset += items.length
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
         el('found').textContent = total.toLocaleString() + (total === 1 ? ' asset' : ' assets')
-        if (grid.offset >= total) el('more').innerHTML = total ? '' : '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
+        el('more').innerHTML = ''
+        if (grid.offset >= total && !total) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
         if (token === grid.token) el('more').innerHTML = '<div class="empty"><p class="err">Could not read the catalog (' + esc(e.message) + ').</p><button data-retry>Try again</button></div>'
     } finally { if (token === grid.token) grid.loading = false }
+    // the end marker may still be in reach after a page lands (the observer only reports changes): load the next one now
+    if (token === grid.token && grid.offset < grid.total && nearEnd()) requestAnimationFrame(() => more())
 }
-const observer = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) more() }, {root: null, rootMargin: '800px'})
+const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
+// the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
+const observer = new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
 
 function draw() {
     drawToolbar()
@@ -239,7 +248,9 @@ async function drawPanel() {
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
     // small files open in 3D at once; large ones (a world of 60 MB) on a click
     const auto = live && (main.size || 0) < (phone.matches ? 12e6 : 30e6)
-    stageFor = {r, m, url: main.url, loadAs, format}
+    // the live view of an HDRI loads its 1k file: enough for the balls and the background, a third of the 2k
+    const small = r.kind === 'hdri' ? files.find(f => /^1k$/i.test(f.resolution || '') && (f.load_as || f.format) === (main.load_as || main.format)) : null
+    stageFor = {r, m, url: (small || main).url, loadAs, format, size: (small || main).size}
     if (auto) startStage()
 }
 
@@ -280,17 +291,18 @@ async function startStage() {
         const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
         if (clips) { clips.autoplayOnLoadForce = true; clips.loopAnimations = true }
         viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
-        if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.r.size)) + '…</span>'
+        if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.size ?? a.r.size)) + '…</span>'
         const tonemap = viewer.getPlugin(T.TonemapPlugin)
         if (a.r.kind === 'hdri') {
             const env = await viewer.setEnvironmentMap(a.url, {setBackground: true, fileExtension: a.loadAs})
             if (!env) throw new Error('the HDRI did not load')
             if (tonemap) { tonemap.tonemapBackground = true; tonemap.exposure = a.m.exposure || 1 }
-            const chrome = new T.Mesh(new T.SphereGeometry(0.5, 64, 32), new T.PhysicalMaterial({color: 0xffffff, metalness: 1, roughness: 0}))
-            const matte = new T.Mesh(new T.SphereGeometry(0.5, 64, 32), new T.PhysicalMaterial({color: 0xcccccc, metalness: 0, roughness: 0.9}))
-            chrome.position.set(-0.6, 0, 0); matte.position.set(0.6, 0, 0)
+            // the same balls and camera as the still (scripts/sample-assets render page), so the view does not jump
+            const chrome = new T.Mesh(new T.SphereGeometry(0.5, 128, 64), new T.PhysicalMaterial({color: 0xffffff, metalness: 1, roughness: 0}))
+            const matte = new T.Mesh(new T.SphereGeometry(0.5, 128, 64), new T.PhysicalMaterial({color: 0xcccccc, metalness: 0, roughness: 1}))
+            chrome.position.x = -0.55; matte.position.x = 0.55
             viewer.scene.addObject(chrome); viewer.scene.addObject(matte)
-            viewer.scene.mainCamera.position.set(0, 0.3, 3.2); viewer.scene.mainCamera.target.set(0, 0, 0); viewer.scene.mainCamera.setDirty()
+            await frameLikeStill(T, 'hdri')
         } else if (a.r.kind === 'material') {
             await viewer.setEnvironmentMap(STUDIO)
             const loaded = await viewer.load(a.url, {fileExtension: a.loadAs})
@@ -314,7 +326,7 @@ async function startStage() {
                 cam.target.fromArray(view.target).applyMatrix4(root.matrixWorld)
                 if (view.yfov) cam.fov = 2 * Math.atan(Math.tan(view.yfov / 2) * (view.aspect || 1)) * 180 / Math.PI
                 cam.setDirty()
-            } else await viewer.fitToView(undefined, 1.25, 0)
+            } else await frameLikeStill(T, 'model')
         }
         if (token !== stageToken) return
         stage.querySelector(':scope > img')?.remove()
@@ -341,13 +353,17 @@ async function showShape(shape, token) {
             mat.ball = ball
             ball.removeFromParent()
         }
-        // its surface is the material named Carpaint; the colour chart and the backdrop are hidden
+        // only the sphere (the part with the Surface material) or the cloth wears the material; the stand and the pipes keep
+        // their own, so the material is seen next to them. The colour chart and the backdrop are hidden. three.js's glTF
+        // loader writes names with underscores (Shader_Ball_Cloth)
         mat.ball.traverse(o => {
             if (!o.isMesh) return
-            const surface = o.material?.name === 'Carpaint' || o.material === m
-            if (surface) o.material = m
-            // three.js's glTF loader writes the names with underscores (Shader_Ball, Shader_Ball_Cloth)
-            o.visible = /^shader[ _]ball/i.test(o.name) && (shape === 'cloth' ? /cloth/i.test(o.name) : !/cloth/i.test(o.name))
+            o.userData.originalMaterial ??= o.material
+            const cloth = /cloth/i.test(o.name), sphere = o.userData.originalMaterial?.name === 'Surface'
+            const wears = shape === 'cloth' ? cloth : sphere
+            o.material = wears ? m : o.userData.originalMaterial
+            // the cloth is its own object in the file, placed apart from the stand: it shows alone
+            o.visible = /^shader[ _]ball/i.test(o.name) && (shape === 'cloth' ? cloth : !cloth)
         })
         mat.shown = mat.ball
     } else {
@@ -374,6 +390,17 @@ function setTiling(t) {
     mat.tiling = t
     MAPS.forEach((k, i) => { const tex = mat.material[k]; if (tex && mat.repeats[i]) { tex.repeat.copy(mat.repeats[i]).multiplyScalar(t); tex.needsUpdate = true } })
     mat.material.setDirty?.()
+}
+/** The still's camera (the render page): from its direction around the middle of what is shown, at its distance */
+const STILL_DIRECTIONS = {model: [1, 0.45, 1.5], hdri: [0, 0.12, 1]}
+async function frameLikeStill(T, kind) {
+    const cam = viewer.scene.mainCamera
+    viewer.scene.updateMatrixWorld(true)
+    const center = viewer.scene.getBounds(true).getCenter(new T.Vector3())
+    cam.position.fromArray(STILL_DIRECTIONS[kind]).add(center)
+    cam.target.copy(center)
+    cam.setDirty()
+    await viewer.fitToView(undefined, 1.5, 0)
 }
 function drawStageBar(a) {
     const bar = el('stagebar'); if (!bar) return
@@ -407,13 +434,14 @@ function go(changes, push) {
     drawPanel()
 }
 document.addEventListener('click', e => {
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
         UI.login(el('login'), {title: 'Sign in to threepipe cloud', text: 'Your drive, your reports and the keys of your apps. The samples stay open to everyone.', redirect: location.pathname + location.search})
         el('login').querySelector('.card')?.insertAdjacentHTML('beforeend', '<a class="btn ghost" href="' + esc(location.pathname + location.search) + '">Back to the samples</a>')
-    } else if (t.dataset.kind !== undefined) go({kind: t.dataset.kind}, true)
+    } else if (t.dataset.kind !== undefined) go({kind: t.dataset.kind, tag: ''}, true) // a tag belongs to its kind's assets
+    else if (t.dataset.unset) go({[t.dataset.unset]: ''}, true)
     else if (t.dataset.a) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return // a new tab
         e.preventDefault(); go({a: t.dataset.a}, true)
@@ -431,10 +459,9 @@ document.addEventListener('click', e => {
         viewer.setEnvironmentMap(light[2]).then(() => stageFor && drawStageBar(stageFor))
     }
     else if (t.hasAttribute('data-reset') && viewer && stageFor) {
-        const a = stageFor, cam = viewer.scene.mainCamera
-        if (a.r.kind === 'hdri') { cam.position.set(0, 0.3, 3.2); cam.target.set(0, 0, 0); cam.setDirty() }
-        else if (mat) frameShape()
-        else viewer.fitToView(undefined, 1.25, 0.3)
+        const a = stageFor
+        if (mat) frameShape()
+        else frameLikeStill(tp, a.r.kind === 'hdri' ? 'hdri' : 'model')
     }
 })
 document.addEventListener('input', e => {
@@ -471,6 +498,29 @@ el('content').addEventListener('pointerout', e => {
     v.dataset.want = ''
     swap(v, false); v.pause(); v.currentTime = 0 // the next hover starts from the still's view
 })
+
+/* ---------- resizing the side bar and the panel (desktop): a handle on each edge, the width kept per browser ---------- */
+function resizer(cls, prop, fromLeft, min, max) {
+    const key = 'tp-samples' + prop
+    const set = w => { document.documentElement.style.setProperty(prop, Math.round(Math.max(min, Math.min(max(), w))) + 'px') }
+    try { const saved = Number(localStorage.getItem(key)); if (saved) set(saved) } catch (e) { /* no storage */ }
+    const h = document.createElement('div')
+    h.className = 'resizer ' + cls
+    h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', 'vertical'); h.title = 'Drag to resize, double-click to reset'
+    h.addEventListener('pointerdown', e => {
+        e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on')
+        const move = ev => set(fromLeft ? ev.clientX : innerWidth - ev.clientX)
+        const up = () => {
+            h.classList.remove('on'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up)
+            try { localStorage.setItem(key, parseInt(getComputedStyle(document.documentElement).getPropertyValue(prop)) || '') } catch (err) { /* no storage */ }
+        }
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up)
+    })
+    h.addEventListener('dblclick', () => { document.documentElement.style.removeProperty(prop); try { localStorage.removeItem(key) } catch (e) { /* no storage */ } })
+    el('app').appendChild(h)
+}
+resizer('side', '--side-w', true, 180, () => 420)
+resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 
 /* ---------- start ---------- */
 readUrl()
