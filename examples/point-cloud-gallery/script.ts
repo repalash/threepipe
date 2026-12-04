@@ -67,7 +67,7 @@ async function init() {
     })
     viewer.scene.setBackgroundColor('#101114')
 
-    const colorBy = createColorByExtension()
+    const colorBy = createColorByExtension(() => viewer.setDirty())
     const state = {
         sample: 0,
         points: 0,
@@ -163,7 +163,10 @@ async function init() {
         set shape(v: PointsShape) {state.shape = v; forEachMaterial(m => m.shape = v)},
         get minPixelSize() {return state.minPixelSize},
         set minPixelSize(v: number) {state.minPixelSize = v; forEachMaterial(m => m.minPixelSize = v)},
+        get autoRotate() {return !!controls?.autoRotate},
+        set autoRotate(v: boolean) {if (controls) controls.autoRotate = v},
     }
+    const controls = viewer.scene.mainCamera.controls as {autoRotate?: boolean} | undefined
 
     const about = document.createElement('p')
     about.className = 'example-card-text'
@@ -183,6 +186,7 @@ async function init() {
             {type: 'slider', label: 'Point size ×', property: [settings, 'size'], bounds: [0.25, 4], stepSize: 0.05},
             {type: 'slider', label: 'Min pixels', property: [settings, 'minPixelSize'], bounds: [0, 6], stepSize: 0.5},
             {type: 'dropdown', label: 'Shape', icon: 'shapes', property: [settings, 'shape'], children: ['circle', 'square'].map(label => ({label}))},
+            {type: 'checkbox', label: 'Auto rotate', icon: 'rotate-3d', property: [settings, 'autoRotate']},
         ],
         content: about,
     })
@@ -190,7 +194,8 @@ async function init() {
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
     ui.setupPluginUi(DropzonePlugin)
 
-    await loadSample(0)
+    // the coloured room first: the lidar terrain is the scan in lidar-scan-reveal
+    await loadSample(3)
 
 }
 
@@ -200,7 +205,7 @@ async function init() {
  * as they are. The ranges are the 2nd to 98th percentile of the geometry's heights and intensities, so a few outliers
  * don't squash the rest into one colour.
  */
-function createColorByExtension() {
+function createColorByExtension(onChange: () => void) {
     const modes: ColorBy[] = ['file', 'height', 'intensity']
     let mode: ColorBy = 'file'
     const uniforms = {
@@ -265,6 +270,7 @@ function createColorByExtension() {
             if (mode === value) return
             mode = value
             extension.setDirty?.() // recompiles the materials with the new COLOR_BY
+            onChange()
         },
         setRanges(geometry: BufferGeometry) {
             percentiles(geometry.getAttribute('position'), 1, uniforms.colorByHeight.value)

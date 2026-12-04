@@ -4,15 +4,20 @@ import {
     AdditiveBlending,
     BufferAttribute,
     BufferGeometry,
+    Box3,
     BufferGeometry2,
     Color,
     LoadingScreenPlugin,
     MaterialExtension,
     Points,
     PointsMaterial2,
+    Raycaster,
     shaderReplaceString,
     Sphere,
     ThreeViewer,
+    Matrix4,
+    Plane,
+    Vector2,
     Vector3,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
@@ -57,7 +62,10 @@ async function init() {
         const random = seededRandom(7)
         geometry.setAttribute('position', new BufferAttribute(randomUint16(count * 3, random), 3, true))
         geometry.setAttribute('galaxySeed', new BufferAttribute(randomUint16(count * 2, random), 2, true))
-        geometry.boundingSphere = new Sphere(new Vector3(), 3)
+        // where the shader puts the points: the camera's near and far planes come from the scene's bounds, and the seeds
+        // alone are in a unit cube
+        geometry.boundingBox = new Box3(new Vector3(-3.5, -1.2, -3.5), new Vector3(3.5, 1.2, 3.5))
+        geometry.boundingSphere = new Sphere(new Vector3(), 3.7)
         points.geometry.dispose()
         points.geometry = geometry
         // additive points get brighter with their density: the same look at any count
@@ -66,16 +74,39 @@ async function init() {
     }
     generate()
 
+    // the pointer pulls the stars near the point it's over (on the galaxy's plane) into a swirl; it fades in and out
+    const raycaster = new Raycaster()
+    const pointer = new Vector2()
+    const inverse = new Matrix4()
+    const plane = new Plane(new Vector3(0, 1, 0), 0)
+    const target = new Vector3()
+    let pointerTarget = 0, pointerStrength = 0
+    viewer.canvas.addEventListener('pointermove', (e) => {
+        const rect = viewer.canvas.getBoundingClientRect()
+        pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1)
+        pointerTarget = 1
+    })
+    viewer.canvas.addEventListener('pointerleave', () => pointerTarget = 0)
+
     let time = 0
     viewer.addEventListener('preFrame', (ev) => {
         const dt = Math.min(0.05, (ev.deltaTime ?? 16) / 1000)
         const bangActive = state.bang < 1
-        if (!state.speed && !bangActive) return
+        const pointerActive = Math.abs(pointerTarget - pointerStrength) > 0.001 || pointerStrength > 0.001
+        if (!state.speed && !bangActive && !pointerActive) return
         time += dt * state.speed
         if (bangActive) state.bang = Math.min(1, state.bang + dt / 3)
         galaxy.uniforms.galaxyTime.value = time
         // the radius grows fast, then slows down, as the arms wind up
         galaxy.uniforms.galaxyExpand.value = 1 - Math.pow(1 - state.bang, 3)
+        pointerStrength += (pointerTarget - pointerStrength) * Math.min(1, dt * 5)
+        // where the pointer's ray meets the galaxy's plane (y = 0 in the points' own space)
+        raycaster.setFromCamera(pointer, camera)
+        const ray = raycaster.ray.clone().applyMatrix4(inverse.copy(points.matrixWorld).invert())
+        const hit = ray.intersectPlane(plane, target)
+        if (!hit) pointerTarget = 0
+        else galaxy.uniforms.galaxyPointer.value.copy(hit)
+        galaxy.uniforms.galaxyPointerStrength.value = pointerStrength
         viewer.setDirty()
     })
 
@@ -101,17 +132,17 @@ async function init() {
         set speed(v: number) {state.speed = v},
         get size() {return material.size * 1000},
         set size(v: number) {material.size = v / 1000; material.setDirty()},
-        inside: '#' + u.galaxyInside.value.getHexString(),
-        outside: '#' + u.galaxyOutside.value.getHexString(),
-    }
-    const setColor = (key: 'inside' | 'outside') => {
-        (key === 'inside' ? u.galaxyInside : u.galaxyOutside).value.set(settings[key])
-        viewer.setDirty()
+        get gravity() {return u.galaxyPointerGravity.value},
+        set gravity(v: number) {u.galaxyPointerGravity.value = v; viewer.setDirty()},
+        get inside() {return '#' + u.galaxyInside.value.getHexString()},
+        set inside(v: string) {u.galaxyInside.value.set(v); viewer.setDirty()},
+        get outside() {return '#' + u.galaxyOutside.value.getHexString()},
+        set outside(v: string) {u.galaxyOutside.value.set(v); viewer.setDirty()},
     }
     createExampleCard(viewer, {
         description: [
             'A spiral galaxy of up to ten million points. The geometry only holds random numbers; a material extension on PointsMaterial2 turns them into arms in the vertex shader, so every slider changes all the points at once, with nothing rebuilt.',
-            'The inner arms turn faster than the outer ones. Press Big bang to start it again.',
+            'Move the pointer over it: the stars near it swirl in towards it. The inner arms turn faster than the outer ones; press Big bang to start it again.',
         ],
         actions: [
             {type: 'button', label: 'Big bang', icon: 'sparkles', value: () => {state.bang = 0}},
@@ -122,8 +153,9 @@ async function init() {
             {type: 'slider', label: 'Randomness power', property: [settings, 'randomnessPower'], bounds: [1, 8], stepSize: 0.1},
             {type: 'slider', label: 'Thickness', property: [settings, 'thickness'], bounds: [0, 1], stepSize: 0.01},
             {type: 'slider', label: 'Bright core', property: [settings, 'core'], bounds: [0.5, 4], stepSize: 0.05},
-            {type: 'color', label: 'Inside', property: [settings, 'inside'], onChange: () => setColor('inside')},
-            {type: 'color', label: 'Outside', property: [settings, 'outside'], onChange: () => setColor('outside')},
+            {type: 'slider', label: 'Pointer gravity', property: [settings, 'gravity'], bounds: [0, 1], stepSize: 0.01},
+            {type: 'color', label: 'Inside', property: [settings, 'inside']},
+            {type: 'color', label: 'Outside', property: [settings, 'outside']},
             {type: 'slider', label: 'Brightness', property: [settings, 'brightness'], bounds: [0.05, 2], stepSize: 0.01},
             {type: 'slider', label: 'Rotation speed', property: [settings, 'speed'], bounds: [0, 2], stepSize: 0.01},
             {type: 'slider', label: 'Point size', property: [settings, 'size'], bounds: [2, 40], stepSize: 0.5},
@@ -173,6 +205,9 @@ function createGalaxyExtension() {
         galaxyBrightness: {value: 0.3},
         galaxyDensity: {value: 1},
         galaxyTime: {value: 0},
+        galaxyPointer: {value: new Vector3()},
+        galaxyPointerStrength: {value: 0},
+        galaxyPointerGravity: {value: 0.7},
         galaxyInside: {value: new Color('#ff8a3d')},
         galaxyOutside: {value: new Color('#2f5bff')},
     }
@@ -190,8 +225,12 @@ function createGalaxyExtension() {
             uniform float galaxyThickness;
             uniform float galaxyConcentration;
             uniform float galaxyTime;
+            uniform vec3 galaxyPointer;
+            uniform float galaxyPointerStrength;
+            uniform float galaxyPointerGravity;
             attribute vec2 galaxySeed;
             varying float vGalaxyRadius;
+            varying float vGalaxyPull;
         `,
         parsFragmentSnippet: `
             uniform vec3 galaxyInside;
@@ -199,6 +238,7 @@ function createGalaxyExtension() {
             uniform float galaxyBrightness;
             uniform float galaxyDensity;
             varying float vGalaxyRadius;
+            varying float vGalaxyPull;
         `,
         shaderExtender: (shader) => {
             shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', `
@@ -215,13 +255,26 @@ function createGalaxyExtension() {
                     r.y *= galaxyThickness;
                     transformed = vec3( cos( angle ) * radius, 0.0, sin( angle ) * radius ) + r;
                     vGalaxyRadius = t;
+                    // the pointer: stars near the point it's over are pulled in towards it, and swirl around it
+                    vec3 toCenter = galaxyPointer - transformed;
+                    float d = length( toCenter.xz );
+                    float reach = 1.1;
+                    float pull = galaxyPointerStrength * galaxyPointerGravity * ( 1.0 - smoothstep( 0.0, reach, d ) );
+                    float swirl = pull * 3.0 * ( 1.0 - d / reach );
+                    vec2 offset = - toCenter.xz * ( 1.0 - pull * 0.7 );
+                    offset = mat2( cos( swirl ), sin( swirl ), - sin( swirl ), cos( swirl ) ) * offset;
+                    transformed.xz = galaxyPointer.xz + offset;
+                    transformed.y *= 1.0 - pull * 0.8;
+                    vGalaxyPull = pull;
                 }
             `, {prepend: true})
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'outgoingLight = diffuseColor.rgb;', `
                 {
                     float d = length( gl_PointCoord * 2.0 - 1.0 ); // soft round points
                     float falloff = pow( max( 1.0 - d, 0.0 ), 1.5 );
-                    diffuseColor.rgb = mix( galaxyInside, galaxyOutside, smoothstep( 0.0, 0.8, vGalaxyRadius ) ) * galaxyBrightness * galaxyDensity * falloff;
+                    vec3 color = mix( galaxyInside, galaxyOutside, smoothstep( 0.0, 0.8, vGalaxyRadius ) );
+                    color = mix( color, vec3( 1.0, 0.95, 0.85 ), vGalaxyPull * 0.6 ); // pulled stars glow white
+                    diffuseColor.rgb = color * galaxyBrightness * galaxyDensity * falloff;
                 }
             `, {prepend: true})
         },

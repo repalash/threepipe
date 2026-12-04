@@ -1,6 +1,7 @@
 import {
     _testFinish,
     _testStart,
+    Box3,
     BufferGeometry,
     BufferGeometry2,
     Color,
@@ -19,6 +20,7 @@ import {
     PointsMaterial2,
     Raycaster,
     shaderReplaceString,
+    Sphere,
     SRGBColorSpace,
     ThreeViewer,
     Vector2,
@@ -59,14 +61,23 @@ async function init() {
         model: 0,
         count: window.TESTING ? 0 : 2, // index in counts: a million
         sizeScale: 1,
-        explode: 1,
+        explosion: window.TESTING ? 0 : 1, // how far exploded, 0 to 1 (the slider sets it, the button animates it)
+        spread: 0.6, // how far the points fly
         wave: 0.3,
         push: 0.35, // radius of the pointer's push, in model units (the model has a radius of 1)
         animate: !window.TESTING, // still in the tests, for their screenshots
     }
     let source: Object3D | undefined
     let baseSize = 0.01
-    let assemble = 1 // the explode animation: 1 → 0 after a model is sampled
+    // the explosion animation: a queue of moves of state.explosion, each to a value over some seconds with an easing
+    let moves: {to: number, seconds: number, ease: (t: number) => number, from?: number, t?: number}[] = []
+    const animateExplosion = (...m: typeof moves) => {moves = m}
+    const explodeAndAssemble = () => animateExplosion(
+        {to: 1, seconds: 1.8, ease: easeInOutCubic},
+        {to: 1, seconds: 0.5, ease: t => t},
+        {to: 0, seconds: 2.4, ease: easeInOutCubic},
+    )
+    const assemble = () => animateExplosion({to: 0, seconds: 2.4, ease: easeInOutCubic})
 
     // turn the meshes of `root` into points: positions, normals and colours sampled on their surfaces
     function sample() {
@@ -78,8 +89,22 @@ async function init() {
         baseSize = estimatePointSize(geometry) * 1.6
         material.size = baseSize * state.sizeScale
         material.setDirty()
-        assemble = window.TESTING ? 0 : 1
+        updateBounds()
+        if (!window.TESTING) {
+            state.explosion = 1 // each model starts exploded and comes together
+            assemble()
+        }
         viewer.setDirty()
+    }
+
+    // the scene's bounds set the camera's near and far planes: they must hold the points wherever the shader moves them
+    function updateBounds() {
+        const geometry = points.geometry
+        if (!geometry.getAttribute('position')) return
+        const r = 1 + state.spread * 1.6 * 2 + state.push * 1.2
+        geometry.boundingBox = new Box3(new Vector3(-r, -r, -r), new Vector3(r, r, r))
+        geometry.boundingSphere = new Sphere(new Vector3(), r * Math.sqrt(3))
+        points.setDirty?.({refreshScene: true})
     }
 
     async function loadModel(index: number) {
@@ -122,8 +147,14 @@ async function init() {
         const dt = Math.min(0.05, (ev.deltaTime ?? 16) / 1000)
         if (performance.now() - lastMove > 1500) pointerTarget = 0 // fades when the pointer rests
         pointerStrength += (pointerTarget - pointerStrength) * Math.min(1, dt * 6)
-        assemble = Math.max(0, assemble - dt / 2.5)
-        const explode = state.explode * easeInOutCubic(assemble)
+        const move = moves[0]
+        if (move) {
+            move.from ??= state.explosion
+            move.t = Math.min(1, (move.t ?? 0) + dt / move.seconds)
+            state.explosion = move.from + (move.to - move.from) * move.ease(move.t)
+            if (move.t >= 1) moves.shift()
+        }
+        const explode = state.explosion * state.spread
         if (state.animate) time += dt
         // the uniforms are cheap to set every frame; the points are drawn again only when something moves
         const moving = state.animate || pointerStrength > 0.001 || explode !== effects.uniforms.effectsExplode.value ||
@@ -150,12 +181,14 @@ async function init() {
         set count(v: number) {state.count = v; sample()},
         get size() {return state.sizeScale},
         set size(v: number) {state.sizeScale = v; material.size = baseSize * v; material.setDirty()},
-        get explode() {return state.explode},
-        set explode(v: number) {state.explode = v; assemble = Math.max(assemble, v > 0 ? 1 : 0)},
+        get explosion() {return state.explosion},
+        set explosion(v: number) {moves = []; state.explosion = v},
+        get spread() {return state.spread},
+        set spread(v: number) {state.spread = v; updateBounds()},
         get wave() {return state.wave},
         set wave(v: number) {state.wave = v},
         get push() {return state.push},
-        set push(v: number) {state.push = v},
+        set push(v: number) {state.push = v; updateBounds()},
         get animate() {return state.animate},
         set animate(v: boolean) {state.animate = v},
         points: () => (points.geometry.getAttribute('position')?.count ?? 0).toLocaleString(),
@@ -168,9 +201,10 @@ async function init() {
         actions: [
             {type: 'dropdown', label: 'Model', icon: 'box', property: [settings, 'model'], children: models.map((m, i) => ({label: m.name, value: i}))},
             {type: 'dropdown', label: 'Points', icon: 'sparkles', property: [settings, 'count'], children: counts.map((c, i) => ({label: c.toLocaleString(), value: i}))},
-            {type: 'button', label: 'Explode and assemble', icon: 'wand-sparkles', value: () => {assemble = 1}},
+            {type: 'button', label: 'Explode and assemble', icon: 'wand-sparkles', value: explodeAndAssemble},
             {type: 'slider', label: 'Pointer push', property: [settings, 'push'], bounds: [0, 1], stepSize: 0.01},
-            {type: 'slider', label: 'Explode', property: [settings, 'explode'], bounds: [0, 3], stepSize: 0.05},
+            {type: 'slider', label: 'Explosion', property: [settings, 'explosion'], bounds: [0, 1], stepSize: 0.01},
+            {type: 'slider', label: 'Spread', property: [settings, 'spread'], bounds: [0.1, 3], stepSize: 0.05},
             {type: 'slider', label: 'Wave', property: [settings, 'wave'], bounds: [0, 2], stepSize: 0.05},
             {type: 'slider', label: 'Point size ×', property: [settings, 'size'], bounds: [0.25, 4], stepSize: 0.05},
             {type: 'checkbox', label: 'Animate', icon: 'play', property: [settings, 'animate']},
