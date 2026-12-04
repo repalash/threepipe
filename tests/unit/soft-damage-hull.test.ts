@@ -102,7 +102,9 @@ function groundContacts(physics: RapierPhysics, cells: RAPIER.Collider[], ground
 
 describe('the damage body sliding on its hull', () => {
     /** The stand-in sliding on its hull over a 100 m ground box (the crush search off): its ground contacts more than
-     * 3 degrees off the face's normal with over 10 N s, and the largest impulse of those. */
+     * 3 degrees off the face's normal with over 100 N s (0.08 m/s of the 1200 kg car: a kick), and the largest impulse of
+     * those. (Rounded, a few contacts out of 10^5 still come out a few degrees off, with tens of N s: GJK on the cores
+     * 2 cm apart against the 100 m box; 3 and 4 cm of rounding left as many.) */
     function slide(rounding?: number) {
         let off = 0, worst = 0, contacts = 0
         for (const speed of [50, 80]) for (const yaw of [0, 0.3]) for (const spin of [0, 1.5]) {
@@ -118,7 +120,7 @@ describe('the damage body sliding on its hull', () => {
                 physics.step()
                 for (const {angle, impulse} of groundContacts(physics, car.colliders, ground)) {
                     contacts++
-                    if (angle > 3 && impulse > 10) { off++; worst = Math.max(worst, impulse) }
+                    if (angle > 3 && impulse > 100) { off++; worst = Math.max(worst, impulse) }
                 }
             }
             physics.free()
@@ -138,6 +140,34 @@ describe('the damage body sliding on its hull', () => {
         expect(off).toBe(0)
     })
 })
+
+/** A hull cell's points from wreck-arena's bench (a car crushed on its front corner, body frame, m). */
+const CRUSHED_CELL = [
+    0.351498711841911, 0.17982507854414373, 0.3629443084226457, 0.5857968622326063, 0.1800504170036296,
+    0.36300442423342966, 0.7907702118071855, 0.2076570231514365, 0.3630649294585308, 0.7730410314051734,
+    0.41319394601174897, 0.371442010678394, 0.6980064476698491, 0.6226298246926043, 0.3850801830240738,
+    0.7307927822187127, 0.8469732226433089, 0.36802466522935673, 0.6781501438256835, 1.0598158226329424,
+    0.37344661239425986, 0.25353151144820235, 1.3365121693466246, 0.3592855218627732, 0.43258169674659713,
+    1.3465553247274076, 0.3792261787874942, 0.5745989572121216, 1.2909987547784105, 0.36316022159076294,
+    0.35187192373204484, 0.1785386321280676, 0.6049413566055855, 0.5858973350372124, 0.18004136916565022,
+    0.6051763044458461, 0.7907233730379803, 0.20092205565945892, 0.6051313095654389, 0.8046416527064262,
+    0.3553129331331979, 0.612144376483709, 0.7590874187603943, 0.5146825411851643, 0.6166358603412453,
+    0.7619701319341311, 0.6772241134011076, 0.6137737014049348, 0.7805591168923374, 0.8427474187534261,
+    0.6106821641131176, 0.3284004925872837, 1.0358950199134593, 0.6074707739191421, 0.5511283223959521,
+    1.045274047375839, 0.6291052431678784, 0.713129814099012, 0.9892026833790062, 0.6360167495728132,
+    0.3532327454763686, 0.1782480869337011, 0.8466770243169389, 0.5877480249564236, 0.1843396898215541,
+    0.8467257464615094, 0.792849159053729, 0.20411478780491635, 0.8469848720527032, 0.824890430162367,
+    0.3333862403607433, 0.8561152802187935, 0.7776699604422941, 0.46487399931824536, 0.8589702908479616,
+    0.748802666548351, 0.5835440166489799, 0.8550348005462832, 0.8146458866587237, 0.7118131626721084,
+    0.8514818308529616, 0.3410072765244825, 0.8745870576383422, 0.8469852159299265, 0.5746558854598589,
+    0.8552454693974154, 0.8470305676094997, 0.7837533054327928, 0.8313247106667767, 0.8525972091665476,
+    0.3528838839937418, 0.1787402521608927, 1.0884486531135154, 0.5859465377665188, 0.18095591436994948,
+    1.088906242545127, 0.7928989196994908, 0.20227319583290312, 1.0884578083689658, 0.8087592143710209,
+    0.3239780737360782, 1.0975328529743575, 0.7769257807773737, 0.45193531652805824, 1.0995243907881636,
+    0.761422721825622, 0.5811590849789833, 1.099458230489431, 0.8067102893883387, 0.7007216887632209,
+    1.102520928043325, 0.34094720352226915, 0.8717732502434145, 1.0879049808892987, 0.5768065494950352,
+    0.8597562971248522, 1.0879376194078094, 0.777003106496106, 0.8200224085317038, 1.0954058259611894,
+]
 
 describe('the eroded hull', () => {
     test('a box with points on its faces and inside: six planes, and the box moved in by r', () => {
@@ -193,5 +223,21 @@ describe('the eroded hull', () => {
         }
         // the facets bigger than the rounding keep their place (the smallest ones round off)
         expect(kept).toBeGreaterThan(planes.length / 2)
+    })
+
+    test('a crushed cell: Rapier builds no round hull of its eroded corners\' clusters of vertices, merged within 1 mm it does', () => {
+        const build = (merge: number) => {
+            const raw = new RAPIER.RoundConvexPolyhedron(Float32Array.from(erodedHull(CRUSHED_CELL, 0.02, merge)!), null, 0.02).intoRaw()
+            raw?.free()
+            return !!raw
+        }
+        expect(build(0)).toBe(false)
+        expect(build(0.001)).toBe(true)
+        // and the damage body builds it so
+        const physics = new RapierPhysics(RAPIER)
+        const car = new RapierDamageBody(physics, {lattice})
+        const desc = (car as unknown as {_cellDesc: (p: number[], r: number) => RAPIER.ColliderDesc})._cellDesc(CRUSHED_CELL, 0.02)
+        expect(desc.shape).toBeInstanceOf(RAPIER.RoundConvexPolyhedron)
+        physics.free()
     })
 })

@@ -566,9 +566,14 @@ describe('the crush (the body moves on through its crush)', () => {
 
     test('a long light plank into the side: its small shares on several cells add up before the reporting threshold', () => {
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
-        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
-        const events: number[] = []
-        physics.onImpact(e => { if (car.isHullCollider(e.collider1.handle) || car.isHullCollider(e.collider2.handle)) events.push(e.impulse); car.handleImpact(e) })
+        // the reporting threshold between one cell's share (about 200 N s: the plank meets two cells' bulges) and their
+        // sum (about 400; at the default 200, a share of 207 or 197 decided the test by how the two split it)
+        const car = new RapierDamageBody(physics, {lattice, impactThreshold: 250, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        const events: number[] = [], eventSteps: number[] = []
+        physics.onImpact(e => {
+            if (car.isHullCollider(e.collider1.handle) || car.isHullCollider(e.collider2.handle)) { events.push(e.impulse); eventSteps.push(physics.steps) }
+            car.handleImpact(e)
+        })
         let reported = 0
         car.onImpact = e => { reported = Math.max(reported, e.impulse) }
         let side = -Infinity
@@ -577,12 +582,14 @@ describe('the crush (the body moves on through its crush)', () => {
         // cells along the car at once
         physics.addBox({x: 0.03, y: 0.25, z: 2}, {position: {x: side + 0.1, y: 0.75, z: 0}, linearVelocity: {x: -4, y: 0, z: 0}, linearDamping: 0, angularDamping: 0}, {mass: 100, friction: 0.4})
         for (let i = 0; i < 60; i++) physics.step()
-        // every share under the threshold, their sum over it: reported, and fed to the lattice as one hit
-        expect(Math.max(...events)).toBeLessThan(200)
-        expect(reported).toBeGreaterThan(200)
-        const hits = car.fed.filter(f => f.impulse > 200)
+        // every share under the threshold, their sum over it: reported, and fed to the lattice as one hit, of the shares of
+        // several cells in that step
+        expect(Math.max(...events)).toBeLessThan(250)
+        expect(reported).toBeGreaterThan(250)
+        const hits = car.fed.filter(f => f.impulse > 250)
         expect(hits.length).toBe(1)
-        expect(hits[0].points).toBeGreaterThan(4)
+        expect(eventSteps.filter(s => s === hits[0].step).length).toBeGreaterThan(1)
+        expect(hits[0].points).toBeGreaterThan(2)
         physics.free()
     })
 

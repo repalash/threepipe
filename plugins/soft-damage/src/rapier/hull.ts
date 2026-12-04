@@ -157,9 +157,11 @@ function clip(faces: Pt[][], nx: number, ny: number, nz: number, d: number, eps:
 /**
  * The vertices (xyz) of the convex hull of `points` eroded by `r`: the points at least `r` inside each of its faces, whose
  * Minkowski sum with a ball of radius `r` (a rounded convex hull of radius `r`) is the hull with its edges and corners
- * rounded. Null when the points span no volume or the hull is too thin for `r` (nothing, or no volume, is left).
+ * rounded. Vertices closer than `merge` to one kept before are dropped (nearly parallel faces cut corners into clusters
+ * of vertices fractions of a millimetre apart). Null when the points span no volume or the hull is too thin for `r`
+ * (nothing, or no volume, is left).
  */
-export function erodedHull(points: ArrayLike<number>, r: number): Float64Array | null {
+export function erodedHull(points: ArrayLike<number>, r: number, merge = 0): Float64Array | null {
     const planes = hullPlanes(points)
     if (!planes) return null
     const n = Math.floor(points.length / 3)
@@ -191,10 +193,10 @@ export function erodedHull(points: ArrayLike<number>, r: number): Float64Array |
         volume += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)
     }
     if (!(Math.abs(volume) / 6 > eps * size * size)) return null
-    const out: number[] = []
+    const out: number[] = [], tol = Math.max(merge, eps)
     for (const f of faces) for (const p of f) {
         let dup = false
-        for (let i = 0; i < out.length && !dup; i += 3) dup = Math.abs(out[i] - p[0]) + Math.abs(out[i + 1] - p[1]) + Math.abs(out[i + 2] - p[2]) <= eps
+        for (let i = 0; i < out.length && !dup; i += 3) dup = Math.hypot(out[i] - p[0], out[i + 1] - p[1], out[i + 2] - p[2]) <= tol
         if (!dup) out.push(p[0], p[1], p[2])
     }
     return Float64Array.from(out)

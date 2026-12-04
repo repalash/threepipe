@@ -139,6 +139,8 @@ const PRE_IMPACT_WINDOW = 0.3
 const DETECT_SPEED = 40
 /** Slack of the contact search (m): a contact this far beyond what the step closes still starts the crush. */
 const DETECT_MARGIN = 0.005
+/** Vertices of an eroded hull cell closer than this (m) are merged (see `_cellDesc`). */
+const CORE_MERGE = 0.001
 /** Closer than this (m), a cell touches the obstacle: its closest points' normal is not reliable. */
 const DETECT_TOUCH = 0.001
 /** The share of a crush's summed reactions kept per step, for its normal: the last few steps count. */
@@ -423,12 +425,22 @@ export class RapierDamageBody {
 
     /**
      * A hull cell's collider: the convex hull of its points with its edges and corners rounded by `rounding` (see
-     * {@link HULL_ROUNDING}); the plain hull when the cell is too thin for it (nothing left of it eroded).
+     * {@link HULL_ROUNDING}); the plain hull when the cell is too thin for it (nothing left of it eroded), or when Rapier
+     * can't build the rounded one.
      */
     private _cellDesc(points: number[], rounding: number) {
         const R = this.physics.R
-        const core = rounding > 0 ? erodedHull(points, rounding) : null
-        return core ? R.ColliderDesc.roundConvexHull(Float32Array.from(core), rounding) : R.ColliderDesc.convexHull(Float32Array.from(points))
+        // the eroded corners' vertices within CORE_MERGE of each other merged: Rapier's hull of a cluster of vertices a
+        // fifth of a millimetre apart was not a closed mesh, and it gave no shape
+        const core = rounding > 0 ? erodedHull(points, rounding, CORE_MERGE) : null
+        if (core) {
+            const desc = R.ColliderDesc.roundConvexHull(Float32Array.from(core), rounding)
+            // the shape Rapier builds for the collider (ColliderDesc doesn't check its points: one it can't build throws
+            // in createCollider), built once here to see that it can
+            const raw = desc?.shape.intoRaw()
+            if (desc && raw) { raw.free(); return desc }
+        }
+        return R.ColliderDesc.convexHull(Float32Array.from(points))
     }
 
     /** Whether a collider handle is one of the hull's. */
