@@ -232,7 +232,11 @@ describe('DamageXray (three/examples fat lines)', () => {
         x.cycle()
         expect(x.mode).toBe('off')
         expect(bodyVisible).toBe(true)
+        // the points' instanced mesh is disposed too (its instance buffers are released on its own dispose event)
+        let pointsDisposed = 0
+        x.points!.addEventListener('dispose', () => pointsDisposed++)
         x.dispose()
         expect(root.children.length).toBe(0)
+        expect(pointsDisposed).toBe(1)
     })
 })
