@@ -135,16 +135,26 @@ interface Crush extends ObstacleClass {
 /**
  * Two damage bodies crushing each other: how the overlap of their hull boxes is split between them, shared by the two
  * sides' crushes. The force between them is one (equal and opposite), and each crushes by its own stiffness: each step's
- * new overlap goes to the two in inverse proportion to their resistance (each one's reaction per metre it took, the last
- * step it took some), so the softer takes more until the two reactions match. A side that has reached its rigid frame
+ * new overlap goes to the two in inverse proportion to their reactions in the last step, so the side that pushes back
+ * less takes more until the two match (a softer structure, or one the other's box has not reached yet). Pressed faster,
+ * or deeper (more of it engaged), a side pushes back more and takes less: the split settles. Split by the reaction per
+ * metre taken instead, a crumpling side (its force about the same however far it went in a step) read as softer the
+ * more it took, and took more: two identical cars drifted to 38 and 51 cm. A side that has reached its rigid frame
  * (a hardpoint or the lattice's backstop), or whose crush has ended, takes no more, and the other takes all of it: a
  * nose into a door crumples on once the door is against the cabin. Only when neither can crush do the two stop as a
  * rigid contact. The total is always the boxes' overlap, so the two lattices can't feed each other into a runaway crush
- * (each moved back by the other's measured crush, the crush went on growing after the hit).
+ * (each moved back by the other's measured crush, the crush went on growing after the hit). The two hull boxes are the
+ * ones the contact started with, for as long as it lasts: a hull rebuilt from its dented lattice when its side's crush
+ * ended is shorter by its dent, and the overlap of the new box read as the two coming apart (each other's box moved back
+ * to the middle of the smaller overlap: the lattices relaxed onto it and drifted to 38 and 51 cm).
  */
+type HullBox = Readonly<{center: V3, half: V3}>
+
 interface CrushPair {
     /** The two bodies; index 0 started it. */
     sides: [RapierDamageBody, RapierDamageBody]
+    /** Their hull boxes (body frames) when the contact started (null: take them at the next press). */
+    boxes: [HullBox, HullBox] | null
     /** The step the split was last updated (-1: not yet). */
     step: number
     /** The hull boxes' overlap along the contact's normal then (m). */
@@ -153,10 +163,8 @@ interface CrushPair {
     depth: [number, number]
     /** Each side's share of this step's new overlap, and so of the contact's reaction. */
     w: [number, number]
-    /** The new overlap each side took this step (m). */
-    taken: [number, number]
-    /** Each side's resistance: its reaction per metre taken, the last step it took some (N s/m; 0: not known yet). */
-    k: [number, number]
+    /** Each side's reaction along the contact's normal in the last step it was measured (N s; -1: not yet). */
+    reaction: [number, number]
     /** Each side has reached its rigid frame in this contact. */
     limited: [boolean, boolean]
 }
@@ -181,8 +189,6 @@ const NORMAL_PRIOR = 100
 /** A resting crush contact whose cells are all clear of its obstacle ends once the lattice sleeps or the hull is this
  * far from it (m). */
 const CLEAR_DISTANCE = 0.25
-/** A crush pair's side measures its resistance from a step in which it took at least this much new overlap (m). */
-const PAIR_MIN_TAKEN = 0.0005
 
 const add3 = (a: V3, b: V3): V3 => ({x: a.x + b.x, y: a.y + b.y, z: a.z + b.z})
 const sub3 = (a: V3, b: V3): V3 => ({x: a.x - b.x, y: a.y - b.y, z: a.z - b.z})
@@ -687,8 +693,8 @@ export class RapierDamageBody {
                 shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
                 point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2, pushed: false}
             // the other body's side of the contact holds the split already, if it has started its crush
-            if (cls.car) c.pair = cls.car._byBody.get(this.body.handle)?.pair ?? {sides: [this, cls.car], step: -1, overlap: 0,
-                depth: [0, 0], w: [0.5, 0.5], taken: [0, 0], k: [0, 0], limited: [false, false]}
+            if (cls.car) c.pair = cls.car._byBody.get(this.body.handle)?.pair ?? {sides: [this, cls.car], boxes: null, step: -1, overlap: 0,
+                depth: [0, 0], w: [0.5, 0.5], reaction: [-1, -1], limited: [false, false]}
             this._crushes.push(c)
             if (cls.car) this._byBody.set(cls.car.body.handle, c)
             else this._byCollider.set(co.handle, c)
@@ -730,7 +736,10 @@ export class RapierDamageBody {
     private _shapeNow(c: Crush): IntruderShape {
         if (c.local.kind !== 'car') return this._inBodyFrame(c.local, c.collider)
         const t = v3(this.body.translation()), qi = conj(this.body.rotation())
-        const car = c.car!, ot = v3(car.body.translation()), oq = car.body.rotation(), hb = car.hullBox, mine = this._hullBox
+        // the hull boxes the contact started with (see CrushPair)
+        const p = c.pair!, i = p.sides[0] === this ? 0 : 1
+        const boxes = p.boxes ??= [p.sides[0].hullBox, p.sides[1].hullBox]
+        const car = c.car!, ot = v3(car.body.translation()), oq = car.body.rotation(), hb = boxes[1 - i], mine = boxes[i]
         const ax = (a: V3) => rotate(qi, rotate(oq, a))
         const axes: [V3, V3, V3] = [ax({x: 1, y: 0, z: 0}), ax({x: 0, y: 1, z: 0}), ax({x: 0, y: 0, z: 1})]
         const cb = rotate(qi, sub3(add3(ot, rotate(oq, hb.center)), t))
@@ -739,9 +748,8 @@ export class RapierDamageBody {
         const ra = Math.abs(mine.half.x * d.x) + Math.abs(mine.half.y * d.y) + Math.abs(mine.half.z * d.z)
         const rb = Math.abs(hb.half.x * dot3(axes[0], d)) + Math.abs(hb.half.y * dot3(axes[1], d)) + Math.abs(hb.half.z * dot3(axes[2], d))
         const overlap = Math.max(0, ra + rb - dot3(sub3(cb, mine.center), d))
-        const p = c.pair!
         if (p.step !== this.physics.steps) this._splitPair(p, overlap)
-        const depth = Math.min(overlap, p.depth[p.sides[0] === this ? 0 : 1])
+        const depth = Math.min(overlap, p.depth[i])
         return {kind: 'box', center: add3(cb, scale3(d, overlap - depth)), axes, half: {...hb.half}}
     }
 
@@ -758,24 +766,22 @@ export class RapierDamageBody {
         p.step = this.physics.steps
         if (first) {
             // nothing measured yet: the overlap the contact starts with is split evenly
-            p.depth = [overlap / 2, overlap / 2]; p.overlap = overlap; p.taken = [0, 0]
+            p.depth = [overlap / 2, overlap / 2]; p.overlap = overlap
             return
         }
         const a0 = RapierDamageBody._pairAble(p, 0), a1 = RapierDamageBody._pairAble(p, 1)
-        const [k0, k1] = p.k
-        p.w = a0 !== a1 ? a0 ? [1, 0] : [0, 1] : k0 > 0 && k1 > 0 ? [k1 / (k0 + k1), k0 / (k0 + k1)] : [0.5, 0.5]
+        const [r0, r1] = p.reaction
+        p.w = a0 !== a1 ? a0 ? [1, 0] : [0, 1] : r0 >= 0 && r1 >= 0 && r0 + r1 > 0 ? [r1 / (r0 + r1), r0 / (r0 + r1)] : [0.5, 0.5]
         const dO = overlap - p.overlap
-        if (dO >= 0) {
-            p.taken = [p.w[0] * dO, p.w[1] * dO]
-            p.depth = [p.depth[0] + p.taken[0], p.depth[1] + p.taken[1]]
-        } else {
+        if (dO >= 0) p.depth = [p.depth[0] + p.w[0] * dO, p.depth[1] + p.w[1] * dO]
+        else {
             // coming apart: both shares shrink alike
             const f = p.overlap > 0 ? overlap / p.overlap : 0
-            p.depth = [p.depth[0] * f, p.depth[1] * f]; p.taken = [0, 0]
+            p.depth = [p.depth[0] * f, p.depth[1] * f]
         }
         p.overlap = overlap
         // apart: a later contact is a new one
-        if (!(overlap > 0)) { p.limited = [false, false]; p.k = [0, 0] }
+        if (!(overlap > 0)) { p.limited = [false, false]; p.reaction = [-1, -1]; p.boxes = null }
     }
 
     /** A shape in a collider's frame, posed with the collider, in the body's frame now. */
@@ -847,8 +853,8 @@ export class RapierDamageBody {
             if (r.pushes > 0) { c.pushed = true; closing = this._applyReaction(c, r, closing0) } else closing = c.pushed ? 0 : this._closing(c)
             const p = c.pair, i = p?.sides[0] === this ? 0 : 1
             if (p) {
-                // this side's resistance (see CrushPair)
-                if (p.taken[i] >= PAIR_MIN_TAKEN) p.k[i] = len3(r.normalImpulse) / p.taken[i]
+                // this side's reaction, for the next step's split (see CrushPair)
+                p.reaction[i] = len3(r.normalImpulse)
                 // given none of this step's crush, its pushes say nothing of the closing: the contact's
                 if (!(p.w[i] > 0)) closing = this._closing(c)
             }

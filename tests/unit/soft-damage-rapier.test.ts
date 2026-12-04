@@ -180,6 +180,29 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('two identical cars head-on at 50 + 50 km/h crush alike, each as one into a wall at 50 (the same closing energy each)', () => {
+        const wall = wallCrash(50, 3).out.readouts.frontCrush
+        const physics = world()
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: nose + 0.005}, rotation: FACING_BACK}})
+        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: -nose - 0.005}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        b.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        for (let i = 0; i < 360; i++) physics.step()
+        const ca = a.readouts().frontCrush, cb = b.readouts().frontCrush
+        // the hull of the side whose crush ends first is rebuilt shorter by its dent: read as the two coming apart, the
+        // split drifted to 38 and 51 cm (and with an even split each step, to 15.5 and 12.4 at 25 + 25)
+        expect(Math.abs(ca - cb)).toBeLessThan(0.05 * Math.max(ca, cb))
+        expect(Math.abs(ca - wall)).toBeLessThan(0.1 * wall)
+        expect(Math.abs(cb - wall)).toBeLessThan(0.1 * wall)
+        physics.free()
+    })
+
     test('a car into a parked car\'s side: the side reaches its frame and the nose crumples on (one force, each by its stiffness)', () => {
         const physics = world()
         let nose = -Infinity, side = -Infinity
