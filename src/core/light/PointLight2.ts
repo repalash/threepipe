@@ -50,7 +50,6 @@ export class PointLight2 extends PointLight implements ILight<PointLightShadow> 
     @onChange3('setDirty')
     declare decay: number
     // three.js's power accessor (computed from intensity, setting it sets intensity, whose onChange calls setDirty).
-    // An onChange decorator here would replace that accessor with a stored value.
     @uiNumber('Power')
     declare power: number
 
