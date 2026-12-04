@@ -17,6 +17,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- PCD and XYZ files load with a `PointsMaterial2` in world units (the object's scale applies, round points)
 - PCD and XYZ points are sized to the cloud (`estimatePointSize`: neighbouring points about touch), not a fixed 0.005 or 0.1 world units, which made small scans blobs and large ones nearly invisible. XYZ no longer adds normals computed as if the points were triangles
 
 - 3MF and AMF models open upright: both formats are Z-up, and the result is now turned to three.js' Y-up (-90° around X), as three.js' GCodeLoader does. They used to lie on their side

@@ -12,6 +12,7 @@ import {iMaterialCommons} from '../material/iMaterialCommons'
 import {ILight} from '../light/ILight'
 import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
+import {createPointsGBufferMaterial} from '../../utils/points-material'
 import {ThreeViewer} from '../../viewer'
 
 export const iObjectCommons = {
@@ -324,6 +325,23 @@ export const iObjectCommons = {
                 },
             })
             // todo createNormalMaterial
+        }
+        if (this.isPoints) {
+            // the depth, normal and flags of points as they are drawn (size, shape), see createPointsGBufferMaterial
+            Object.defineProperty(this, 'customGBufferMaterial', {
+                configurable: true,
+                enumerable: true,
+                get: () => {
+                    if (this._customGBufferMaterial) return this._customGBufferMaterial
+                    this._customGBufferMaterial = createPointsGBufferMaterial(this as any)
+                    return this._customGBufferMaterial
+                },
+                set: (val) => {
+                    this._customGBufferMaterial = val
+                    if (val) val.needsUpdate = true
+                    this.setDirty && this.setDirty({change: 'customGBufferMaterial'})
+                },
+            })
         }
 
 
@@ -794,7 +812,9 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
     if (this.isLineSegments2 || this.isLine2) {
         this.isMesh = true // required for shadows etc
     }
-    if ((this.isMesh || this.isLine) && !this.__meshSetup) {
+    // points too: their material and geometry are set up like those of meshes and lines (forcedOverrideMaterial, the
+    // GBuffer material of createPointsGBufferMaterial, disposal)
+    if ((this.isMesh || this.isLine || this.isPoints) && !this.__meshSetup) {
         this.__meshSetup = true
 
         // todo move this to object3dmanager and remove
@@ -805,7 +825,8 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
         iObjectCommons.initGeometry.call(this)
 
         // from GLTFObject3DExtrasExtension
-        if (!this.userData.__keepShadowDef) {
+        // not for points: three.js draws the shadow map with a depth material that doesn't size points
+        if (!this.userData.__keepShadowDef && !this.isPoints) {
             const mat = Array.isArray(this.material) ? this.material[0] : this.material
             this.castShadow = !mat || !mat.transparent && !mat.transmission
             this.receiveShadow = true

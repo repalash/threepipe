@@ -391,6 +391,7 @@ export interface IMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ext
     isGBufferMaterial?: boolean
     isLineMaterial2?: boolean
     isUnlitLineMaterial?: boolean
+    isPointsMaterial2?: boolean
 
     // [key: string]: any
 

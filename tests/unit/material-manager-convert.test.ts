@@ -18,15 +18,18 @@ describe('MaterialManager.convertToIMaterial', () => {
         expect((mat as any).color.getHex()).toBe(0xff0000)
     })
 
-    test('points and raw shader materials are upgraded in place, with no error or warning', () => {
+    test('raw shader materials are upgraded in place, points become PointsMaterial2, with no error or warning', () => {
         const manager = new MaterialManager()
         const error = vi.spyOn(console, 'error')
         const warn = vi.spyOn(console, 'warn')
-        for (const source of [new PointsMaterial({size: 3}), new RawShaderMaterial()]) {
-            const mat = manager.convertToIMaterial(source)!
-            expect(mat).toBe(source)
-            expect(mat.assetType).toBe('material')
-        }
+        const raw = new RawShaderMaterial()
+        const rawMat = manager.convertToIMaterial(raw)!
+        expect(rawMat).toBe(raw)
+        expect(rawMat.assetType).toBe('material')
+        const points = manager.convertToIMaterial(new PointsMaterial({size: 3}))! as any
+        expect(points.isPointsMaterial2).toBe(true)
+        expect(points.size).toBe(3)
+        expect(points.sizeMode).toBe('attenuated') // keeps three.js' sizeAttenuation
         expect(error).not.toHaveBeenCalled()
         expect(warn).not.toHaveBeenCalled()
     })
