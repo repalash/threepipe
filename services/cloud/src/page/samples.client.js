@@ -21,7 +21,11 @@ const FEATURED = ['webgi-worlds/tile_harbour', 'khronos/DamagedHelmet', 'webgi-w
 // what the bundle opens without another plugin (by the file's extension or load_as)
 const LIVE = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm', 'hdr', 'exr', 'phmatgltf', 'acgzip'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
-const BALL = 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-draco.glb' // CC0, Jesus Sandoval
+// the studio of the catalog's material stills (material-studio: examples/_render-model/studio.ts of the catalog scripts),
+// on Jesus Sandoval's shader ball (CC0) with its parts named: the sphere (Surface) wears the material
+const BALL = 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb'
+const STAGE_COLOR = '#8f8f8f'
+// the shapes other than the ball, in metres like the ball's file (its sphere is 44 cm across), resting on its floor
 const SHAPES = [['ball', 'Shader ball'], ['cloth', 'Cloth'], ['sphere', 'Sphere'], ['cube', 'Cube'], ['plane', 'Plane'], ['knot', 'Knot']]
 const LIGHTS = [['studio', 'Studio', STUDIO], ['outdoor', 'Outdoor', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr'],
     ['sunset', 'Sunset', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_sunset_puresky_1k.hdr']]
@@ -255,7 +259,7 @@ async function drawPanel() {
 }
 
 /* ---------- the live 3D view (threepipe by the import map, loaded when an asset opens) ---------- */
-let tp = null, extra = null, viewer = null, stageFor = null, stageToken = 0
+let tp = null, extra = null, studio = null, viewer = null, stageFor = null, stageToken = 0
 // the material on its stage: the loaded material, the shader ball (loaded once), the shape shown, its maps' first tiling
 let mat = null
 async function startStage() {
@@ -265,6 +269,8 @@ async function startStage() {
     const progress = el('progress')
     try {
         tp = tp || await import('threepipe')
+        // the effects and the material studio of the catalog's stills, so the live view looks like its still
+        studio = studio || await import('material-studio')
         if (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
         if (token !== stageToken) return
         const T = tp, canvas = document.createElement('canvas')
@@ -274,6 +280,7 @@ async function startStage() {
         viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
         viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin, T.Rhino3dmLoadPlugin])
         viewer.scene.backgroundColor = null
+        studio.setupCatalogEffects(viewer)
         // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
         if (extra) {
             const loader = a.loadAs === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
@@ -309,8 +316,9 @@ async function startStage() {
             const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
             if (!material?.isMaterial) throw new Error('the material did not load')
             if (token !== stageToken) return
+            // its real size (Poly Haven's dimensions), for the tiling on the ball and on the mat under it
             mat = {material, ball: null, shown: null, shape: '', light: 'studio', tiling: 1, displace: material.displacementScale ?? 0,
-                repeats: MAPS.map(k => material[k]?.repeat?.clone())}
+                realSize: studio.realSizeOf(a.m), tilingMesh: null}
             await showShape('ball', token)
         } else {
             await viewer.setEnvironmentMap(STUDIO)
@@ -340,56 +348,85 @@ async function startStage() {
         closeViewerOnly()
     }
 }
-/** Shows the material on a shape: the shader ball and its cloth (one file, loaded once), or a generated one */
+/** Shows the material on a shape in the studio of the stills: the shader ball, its cloth, or a generated shape on its floor */
 async function showShape(shape, token) {
     if (!viewer || !mat) return
     const T = tp, m = mat.material
-    if (mat.shown) mat.shown.removeFromParent()
-    if (shape === 'ball' || shape === 'cloth') {
-        if (!mat.ball) {
-            const ball = await viewer.load(BALL, {autoCenter: true, autoScale: true})
-            if (token !== stageToken || !viewer) return
-            if (!ball) throw new Error('the shader ball did not load')
-            mat.ball = ball
-            ball.removeFromParent()
-        }
-        // only the sphere (the part with the Surface material) or the cloth wears the material; the stand and the pipes keep
-        // their own, so the material is seen next to them. The colour chart and the backdrop are hidden. three.js's glTF
-        // loader writes names with underscores (Shader_Ball_Cloth)
-        mat.ball.traverse(o => {
-            if (!o.isMesh) return
-            o.userData.originalMaterial ??= o.material
-            const cloth = /cloth/i.test(o.name), sphere = o.userData.originalMaterial?.name === 'Surface'
-            const wears = shape === 'cloth' ? cloth : sphere
-            o.material = wears ? m : o.userData.originalMaterial
-            // the cloth is its own object in the file, placed apart from the stand: it shows alone
-            o.visible = /^shader[ _]ball/i.test(o.name) && (shape === 'cloth' ? cloth : !cloth)
-        })
-        mat.shown = mat.ball
-    } else {
-        // enough vertices for a displacement map to show its relief
-        const geometry = shape === 'cube' ? new T.BoxGeometry(0.8, 0.8, 0.8, 96, 96, 96) : shape === 'plane' ? new T.PlaneGeometry(1.4, 1.4, 256, 256).rotateX(-Math.PI / 2)
-            : shape === 'knot' ? new T.TorusKnotGeometry(0.32, 0.11, 512, 96) : new T.SphereGeometry(0.55, 256, 128)
-        mat.shown = new T.Mesh(geometry, m)
-        mat.shown.name = shape
+    if (!mat.ball) {
+        // the ball centred and scaled alone: its studio sweep is set aside meanwhile, then put back under it
+        const ball = await viewer.load(BALL)
+        if (token !== stageToken || !viewer) return
+        if (!ball) throw new Error('the shader ball did not load')
+        const sweep = studio.findSweep(ball), parent = sweep?.parent
+        sweep?.removeFromParent()
+        ball.autoCenter?.(); ball.autoScale?.(1)
+        if (sweep && parent) parent.add(sweep)
+        studio.setupMaterialStudio(viewer, ball, {stageColor: STAGE_COLOR, live: true})
+        ball.traverse(o => { if (o.isMesh) o.userData.studioMaterial = o.material })
+        mat.ball = ball
     }
-    viewer.scene.addObject(mat.shown)
+    if (mat.shown && mat.shown !== mat.ball) { mat.shown.removeFromParent(); mat.shown.geometry?.dispose() }
+    // only the sphere (Surface) or the cloth wears the material; the stand, the pipes and the chart keep the studio's, so
+    // the material is seen next to them. The cloth sits apart from the stand in the file: it shows alone. For a generated
+    // shape the ball's parts hide, and the studio (backdrop, light, mat) stays
+    const generated = shape !== 'ball' && shape !== 'cloth'
+    mat.ball.traverse(o => {
+        if (!o.isMesh || !/^shader[ _]ball/i.test(o.name)) return
+        const cloth = /cloth/i.test(o.name), sphere = o.userData.studioMaterial?.name === 'Surface'
+        o.visible = !generated && (shape === 'cloth' ? cloth : !cloth)
+        o.material = (shape === 'cloth' ? cloth : sphere) ? m : o.userData.studioMaterial
+    })
+    mat.shown = mat.ball
+    if (generated) {
+        // enough vertices for a displacement map to show its relief
+        const geometry = shape === 'cube' ? new T.BoxGeometry(0.36, 0.36, 0.36, 96, 96, 96) : shape === 'plane' ? new T.PlaneGeometry(0.7, 0.7, 256, 256).rotateX(-Math.PI / 2)
+            : shape === 'knot' ? new T.TorusKnotGeometry(0.14, 0.05, 512, 96) : new T.SphereGeometry(0.22, 256, 128)
+        geometry.computeBoundingBox()
+        const mesh = new T.Mesh(geometry, m)
+        mesh.name = shape
+        mesh.castShadow = mesh.receiveShadow = true
+        // on the floor under the ball, at the ball's scale
+        viewer.scene.updateMatrixWorld(true)
+        // the stand's place (its parts are hidden now): it stands on the floor
+        const parts = studio.boundsOf(studio.ballParts(mat.ball, false, true))
+        const k = mat.ball.getWorldScale(new T.Vector3()).x, center = parts.getCenter(new T.Vector3())
+        mesh.scale.setScalar(k)
+        // turned, so a cube shows two faces from the ball's view, not one flat square
+        if (shape === 'cube') mesh.rotation.y = Math.PI / 4
+        mesh.position.set(center.x, parts.min.y - geometry.boundingBox.min.y * k + 0.002, center.z)
+        viewer.scene.addObject(mesh)
+        mat.shown = mesh
+    }
     mat.shape = shape
-    frameShape()
+    applyTiling()
+    await frameShape()
 }
-/** Every shape from the same three-quarter front view, the plane from above at an angle */
+/** The material at its real size (times the Tiling slider) on what wears it, and on the mat under the stand */
+function applyTiling() {
+    if (!mat?.shown) return
+    const m = mat.material, t = mat.tiling
+    const wearing = []
+    mat.shown.traverse(o => { if (o.isMesh && o.material === m && o.visible) wearing.push(o) })
+    const real = mat.realSize ? [mat.realSize[0] / t, mat.realSize[1] / t] : null
+    studio.applyRealScale(m, wearing, real)
+    // no real size: the file's own tiling, times the slider
+    if (!real && t !== 1) MAPS.forEach(k => { const tex = m[k]; if (tex) { tex.repeat.multiplyScalar(t); tex.needsUpdate = true } })
+    // the mat: under the ball and the round shapes, not under the cloth (it sits apart) or the plane (flat itself)
+    const view = mat.shape === 'cloth' || mat.shape === 'plane' ? 'none' : 'mat'
+    mat.tilingMesh = studio.placeTilingView(viewer, mat.ball, m, real, view, mat.tilingMesh)
+    viewer.setDirty()
+}
+/** Every shape from the view of the ball file's own camera, as the stills */
 function frameShape() {
     if (!viewer || !mat?.shown) return
-    const cam = viewer.scene.mainCamera
-    if (mat.shape === 'plane') { cam.position.set(0, 1.3, 1.1); cam.target.set(0, 0, 0); cam.setDirty(); return }
-    cam.position.set(0.55, 0.35, 1); cam.target.set(0, 0, 0); cam.setDirty()
-    return viewer.fitToView(mat.shown, 1.3, 0)
+    if (mat.shape === 'ball' || mat.shape === 'cloth') return studio.frameBall(viewer, mat.ball, 1.2, mat.shape === 'cloth')
+    // a flat plane fills less of its bounding sphere: framed closer
+    return studio.frameBall(viewer, mat.ball, mat.shape === 'plane' ? 1.05 : 1.6, false, [mat.shown])
 }
 function setTiling(t) {
     if (!mat) return
     mat.tiling = t
-    MAPS.forEach((k, i) => { const tex = mat.material[k]; if (tex && mat.repeats[i]) { tex.repeat.copy(mat.repeats[i]).multiplyScalar(t); tex.needsUpdate = true } })
-    mat.material.setDirty?.()
+    applyTiling()
 }
 /** The still's camera (the render page): from its direction around the middle of what is shown, at its distance */
 const STILL_DIRECTIONS = {model: [1, 0.45, 1.5], hdri: [0, 0.12, 1]}
