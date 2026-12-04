@@ -51,7 +51,7 @@ async function init() {
     camera.position.set(-0.5, 1.3, 1)
     camera.target.set(0, 0, 0)
     camera.setDirty()
-    await viewer.fitToView(root, 1.1, 0)
+    await viewer.fitToView(root, 1.4, 0)
 
     // the scanner's sheet of laser light, at the front of the scan, in the cloud's own units (a child of the points)
     const length = box.max.x - box.min.x
