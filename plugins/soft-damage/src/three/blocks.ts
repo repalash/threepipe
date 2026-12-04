@@ -40,7 +40,7 @@ export function geometryPieces(g: BufferGeometry): GeometryPiece[] {
     return out
 }
 
-type Box = {lo: ArrayLike<number>, hi: ArrayLike<number>}
+interface Box {lo: ArrayLike<number>, hi: ArrayLike<number>}
 
 /** The share of box `a`'s volume inside box `b`. */
 function within(a: Box, b: Box) {
