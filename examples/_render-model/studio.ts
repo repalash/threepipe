@@ -159,10 +159,10 @@ export function studioQuality(viewer: ThreeViewer) {
  * The ball, its stand and its pipes (the meshes under the Shader Ball node; with `cloth`, the cloth instead of the ball):
  * what is framed and lit. Not the colour chart beside the stand, which would pull the frame off centre, nor the sweep.
  */
-export function ballParts(model: any, cloth = false) {
+export function ballParts(model: any, cloth = false, hidden = false) {
     const parts: any[] = []
     model.traverse((m: any) => {
-        if (!m.isMesh || !m.visible) return
+        if (!m.isMesh || !m.visible && !hidden) return
         // three.js's glTF loader writes spaces in names as underscores (Shader_Ball, Shader_Ball_Cloth)
         if (!/^shader[ _]ball/i.test(m.name) && !/^shader[ _]ball/i.test(m.parent?.name ?? '')) return
         if (/cloth/i.test(m.name) !== cloth) return
@@ -173,6 +173,7 @@ export function ballParts(model: any, cloth = false) {
 
 export function boundsOf(objects: any[]) {
     const box = new Box3()
+    // expandByObject skips nothing by visibility; a hidden part counts too (ballParts decides what is in the list)
     for (const m of objects) box.expandByObject(m, true)
     return box
 }
@@ -247,7 +248,8 @@ export function placeTilingView(viewer: ThreeViewer, model: any, material: any, 
     }
     if (view === 'none' || !material) { viewer.setDirty(); return undefined }
     viewer.scene.updateMatrixWorld(true)
-    const box = boundsOf(ballParts(model)), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3())
+    // the stand's place, also while a shape is shown instead of the ball (its parts hidden)
+    const box = boundsOf(ballParts(model, false, true)), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3())
     const width = Math.max(size.x, size.z)
     let own: any
     model.traverse((o: any) => { if (!own && o.isPerspectiveCamera) own = o })
