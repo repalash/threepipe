@@ -38,7 +38,7 @@ import {
     Vector3,
 } from 'threepipe'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
-import {findSweep, frameBall, setupMaterialStudio} from './studio.js'
+import {applyRealScale, findSweep, frameBall, placeTilingView, setupMaterialStudio, TilingView} from './studio.js'
 import {BlendLoadPlugin} from '@threepipe/plugin-blend-importer'
 import {GaussianSplattingPlugin} from '@threepipe/plugin-gaussian-splatting'
 import {B3DMLoadPlugin, CMPTLoadPlugin, I3DMLoadPlugin, PNTSLoadPlugin, TilesRendererPlugin} from '@threepipe/plugin-3d-tiles-renderer'
@@ -82,6 +82,11 @@ const ballHide = (query.get('ballHide') ?? '').split(',').filter(Boolean)
 // the studio of a material on a shader ball: the backdrop and floor colour (a mid grey that light and dark materials
 // both read against), and how close the ball is framed
 const stageColor = query.get('stageColor') ?? '#8f8f8f'
+// the material's real size in metres, `w,h` (from its catalog row), for its tiling on the ball and on the mat
+const realSize = (query.get('realSize') ?? '').split(',').map(Number)
+const materialSize: [number, number] | null = realSize.length === 2 && realSize.every(x => x > 0) ? [realSize[0], realSize[1]] : null
+// how the material also shows flat: a round mat under the stand (default), a panel behind the ball, or none
+const tilingView = (query.get('tiling') ?? 'mat') as TilingView
 const BALL_FIT = 1.2
 const ENVIRONMENT = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, Poly Haven
 const INSIDE_ARC = 8 // degrees
@@ -163,6 +168,7 @@ async function shaderBall(viewer: ThreeViewer, material: any) {
         else if (o.material.name === ballSurface) {
             o.material = material
             replaced++
+            model.userData.surfaceMeshes = [...model.userData.surfaceMeshes ?? [], o]
         }
     })
     if (!replaced) throw new Error(`no material ${ballSurface} in the shader ball`)
@@ -243,7 +249,12 @@ async function render() {
     // a zip gives what was in it, a list
     const model = Array.isArray(loaded) ? loaded.length === 1 ? loaded[0] : viewer.scene.modelRoot : loaded
     if (!model || Array.isArray(loaded) && !loaded.length) throw new Error('nothing loaded')
-    if (kind === 'material' && ball) setupMaterialStudio(viewer, model, {stageColor, stand: query.get('stand') ?? undefined})
+    if (kind === 'material' && ball) {
+        setupMaterialStudio(viewer, model, {stageColor, stand: query.get('stand') ?? undefined})
+        const surface = model.userData.surfaceMeshes ?? [], material = surface[0]?.material
+        applyRealScale(material, surface, materialSize)
+        placeTilingView(viewer, model, material, materialSize, tilingView)
+    }
     // a file that loaded nothing to draw (a parse error the loader only logged) fails, not an empty preview
     if (kind === 'model' && !model.tilesRenderer) {
         const loadedStats = measure(viewer.scene.modelRoot)

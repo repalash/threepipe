@@ -9,8 +9,10 @@
 // - the pipes keep their chrome and the colour chart its texture: fixed references next to the material;
 // - the backdrop: the file's own curved studio sweep (TenselDensity_Plane), neutral grey: seamless, no horizon line;
 // - one key light with soft shadows (contact shadows act only towards a light), on top of the studio HDRI;
+// - the material also lies flat on a round mat under the stand (a ring of it shows evenly around the stand), so its
+//   tiling and seams show; the sphere and the mat are tiled at the material's real size when known;
 // - SSR, SSAO and contact shadows. Not SSGI: here it darkens the whole studio (issues/open/ssgi-darkens-material-studio-2026-12-04.md).
-import {Box3, Color, DirectionalLight2, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, ProgressivePlugin, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
+import {Box3, CircleGeometry, Color, DirectionalLight2, Mesh, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
 import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
 
 export interface MaterialStudio {
@@ -161,6 +163,99 @@ export function findSweep(model: any) {
     let sweep: any
     model.traverse((m: any) => { if (!sweep && m.isMesh && ['TenselDensity_Plane', 'Backdrop'].includes(m.material?.name)) sweep = m })
     return sweep
+}
+
+/**
+ * A material's real size in metres, [width, height], from its catalog row's metadata: Poly Haven gives `dimensions` in
+ * mm; ambientCG's sizes are mostly 0, so it gives none. null when unknown.
+ */
+export function realSizeOf(metadata: any): [number, number] | null {
+    const d = metadata?.dimensions
+    return Array.isArray(d) && d[0] > 0 && d[1] > 0 ? [d[0] / 1000, d[1] / 1000] : null
+}
+
+const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap', 'emissiveMap', 'clearcoatNormalMap', 'sheenColorMap', 'sheenRoughnessMap']
+
+/** Metres per UV unit of meshes, from their own triangles (the ball's file is in metres: the sphere is 44 cm across) */
+export function metresPerUv(meshes: any[]) {
+    let edge = 0, uvEdge = 0
+    const a = new Vector3(), b = new Vector3()
+    for (const m of meshes) {
+        const g = m.geometry, p = g.attributes.position, uv = g.attributes.uv, index = g.index
+        if (!uv) continue
+        const count = index ? index.count : p.count
+        for (let t = 0; t + 2 < count; t += 3) for (let e = 0; e < 3; e++) {
+            const i = index ? index.getX(t + e) : t + e, j = index ? index.getX(t + (e + 1) % 3) : t + (e + 1) % 3
+            edge += a.fromBufferAttribute(p, i).distanceTo(b.fromBufferAttribute(p, j))
+            uvEdge += Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j))
+        }
+    }
+    return uvEdge ? edge / uvEdge : 1
+}
+
+/**
+ * Tiles a material's maps at its real size on the meshes wearing it (or back to the file's own tiling with no size).
+ * Returns the tiling used, or 0 when it kept the file's.
+ */
+export function applyRealScale(material: any, meshes: any[], realSize: [number, number] | null) {
+    const k = realSize ? metresPerUv(meshes) : 0
+    for (const key of MAPS) {
+        const tex = material?.[key]; if (!tex) continue
+        tex.userData.studioRepeat ??= tex.repeat.clone()
+        tex.wrapS = tex.wrapT = RepeatWrapping
+        if (k && realSize) tex.repeat.set(k / realSize[0], k / realSize[1])
+        else tex.repeat.copy(tex.userData.studioRepeat)
+        tex.needsUpdate = true
+    }
+    material?.setDirty?.()
+    return k && realSize ? k / realSize[0] : 0
+}
+
+export type TilingView = 'mat' | 'panel' | 'side' | 'none'
+
+/**
+ * The material flat, to show its tiling and seams: a round mat on the floor under the stand (the default), a square
+ * panel behind the ball facing the view, or a tile at the side. Centred on the view of the file's own camera; tiled at
+ * the material's real size (the sphere's scale) when known, else 3 x 3. Pass the previous mesh to replace it.
+ */
+export function placeTilingView(viewer: ThreeViewer, model: any, material: any, realSize: [number, number] | null, view: TilingView = 'mat', previous?: any) {
+    previous?.removeFromParent()
+    if (view === 'none' || !material) { viewer.setDirty(); return undefined }
+    viewer.scene.updateMatrixWorld(true)
+    const box = boundsOf(ballParts(model)), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3())
+    const width = Math.max(size.x, size.z)
+    let own: any
+    model.traverse((o: any) => { if (!own && o.isPerspectiveCamera) own = o })
+    const toCamera = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).setY(0).normalize() : new Vector3(0, 0, 1)
+    const mesh = new Mesh()
+    mesh.name = 'Tiling view'
+    mesh.receiveShadow = true
+    if (view === 'mat') {
+        mesh.geometry = new CircleGeometry(0.5, 128).rotateX(-Math.PI / 2)
+        mesh.scale.setScalar(width * 1.45)
+        mesh.position.set(center.x, box.min.y + 0.002, center.z)
+    } else if (view === 'panel') {
+        mesh.geometry = new PlaneGeometry(1, 1)
+        mesh.scale.setScalar(size.y * 1.5)
+        mesh.position.copy(center).addScaledVector(toCamera, -width * 1.2).setY(center.y + size.y * 0.1)
+        mesh.lookAt(mesh.position.clone().add(toCamera))
+    } else {
+        mesh.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+        mesh.scale.setScalar(width * 0.7)
+        mesh.position.set(box.max.x + width * 0.5, box.min.y + 0.002, center.z + size.z * 0.25)
+    }
+    // its size in the file's metres: the model is scaled by its world scale
+    const metres = mesh.scale.x / model.getWorldScale(new Vector3()).x
+    const reps = realSize ? [metres / realSize[0], metres / realSize[1]] : [3, 3]
+    const m = material.clone()
+    for (const key of MAPS) if (material[key]) {
+        m[key] = material[key].clone()
+        m[key].repeat.set(reps[0], reps[1]); m[key].wrapS = m[key].wrapT = RepeatWrapping; m[key].needsUpdate = true
+    }
+    mesh.material = m
+    viewer.scene.addObject(mesh)
+    viewer.setDirty()
+    return mesh
 }
 
 /** The camera on the ball: from the direction of the file's own camera (its author's view), around the ball's centre. */

@@ -40,6 +40,10 @@ const {values: args} = parseArgs({options: {
     ffmpeg: {type: 'string', default: 'ffmpeg'}, // one with libx264 and libvpx
     timeout: {type: 'string', default: '600'},
     pw: {type: 'string', default: '/tmp/pw'}, // Playwright of the server's version: npm i --prefix /tmp/pw playwright@<version>
+    // materials on the studio's shader ball (examples/_render-model/studio.ts) instead of a plain sphere: the ball's file,
+    // with its sphere as the part `Surface`; the material is tiled at its real size and also lies on a round mat
+    ball: {type: 'string'},
+    stand: {type: 'string'}, // the stand's finish, a key of STAND_FINISHES (default studio white)
 }})
 const FILES = 'https://files.threepipe.org'
 const SAMPLES = 'https://samples.threepipe.org'
@@ -294,6 +298,9 @@ for (const row of catalog.rows) {
             // the extension to load it as, when its URL's own doesn't pick the loader
             const loadAs = files?.[0]?.load_as ? `&format=${encodeURIComponent(files[0].load_as)}` : ''
             const view = views?.[0]
+            // a material on the studio's shader ball, at its real size (Poly Haven's dimensions, in mm)
+            const {dimensions} = JSON.parse(row.metadata ?? '{}')
+            const ballQuery = kind === 'material' && args.ball ? `&ball=${encodeURIComponent(args.ball)}&ballSurface=Surface&ballHide=${encodeURIComponent('Shader Ball_Cloth')}${args.stand ? `&stand=${args.stand}` : ''}${Array.isArray(dimensions) && dimensions[0] > 0 ? `&realSize=${dimensions[0] / 1000},${dimensions[1] / 1000}` : ''}` : ''
             const clips = play?.length ? `&play=${encodeURIComponent(JSON.stringify(play))}&playSeconds=${Math.max(...animations.filter(a => play.includes(a.name)).map(a => a.seconds))}` : ''
             // the render has twice the pixels of the largest video, and 2048 px for the stills
             const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
@@ -301,7 +308,7 @@ for (const row of catalog.rows) {
             fs.mkdirSync(frames, {recursive: true})
             // the uploaded file, or the one in --out (served with CORS) before an upload
             const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
-            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}`, {timeout: 120_000})
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) =>
                 setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000))])

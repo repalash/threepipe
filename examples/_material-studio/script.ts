@@ -7,11 +7,7 @@ import {
     ACESFilmicToneMapping,
     AgXToneMapping,
     LinearToneMapping,
-    Mesh,
     NeutralToneMapping,
-    CircleGeometry,
-    PlaneGeometry,
-    RepeatWrapping,
     TonemapPlugin,
     Vector3,
     getUrlQueryParam,
@@ -26,7 +22,7 @@ import {
 import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {applyStandFinish, ballParts, boundsOf, DEFAULT_STAND, findSweep, frameBall, setupMaterialStudio, STAND_FINISHES} from '../_render-model/studio.js'
+import {applyRealScale, applyStandFinish, DEFAULT_STAND, findSweep, frameBall, placeTilingView, realSizeOf, setupMaterialStudio, STAND_FINISHES, TilingView} from '../_render-model/studio.js'
 
 // Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
 const BALL = getUrlQueryParam('ball') || 'https://files.threepipe.org/s/catalog-review/shaderball-studio.glb'
@@ -56,7 +52,7 @@ async function init() {
     const studio = setupMaterialStudio(viewer, ball, {stageColor: '#8f8f8f'})
 
     const state = {material: getUrlQueryParam('material') || SAMPLES[0], shape: 'ball', stageColor: '#8f8f8f',
-        toneMapping: NeutralToneMapping as number, realScale: true, tiling: 'none', rotateLight: false, size: 'unknown', stand: getUrlQueryParam('stand') || DEFAULT_STAND}
+        toneMapping: NeutralToneMapping as number, realScale: true, tiling: 'mat', rotateLight: false, size: 'unknown', stand: getUrlQueryParam('stand') || DEFAULT_STAND}
     applyStandFinish(studio.stand, state.stand)
     let current: any
     // the material's real size in metres, [width, height]: Poly Haven's API gives it in mm (ambientCG's is mostly 0)
@@ -67,84 +63,16 @@ async function init() {
     const applyToneMapping = () => { if (tonemap) { tonemap.toneMapping = state.toneMapping as any; tonemap.setDirty() } }
     applyToneMapping()
 
-    // 2. real-world scale: the sphere's metres per UV unit, measured from its own triangles (file units are metres:
-    // the sphere is 44 cm across), against the material's real size; else tiling 1
-    const metresPerUv = (meshes: any[]) => {
-        let edge = 0, uvEdge = 0
-        const a = new Vector3(), b = new Vector3()
-        for (const m of meshes) {
-            const g = m.geometry, p = g.attributes.position, uv = g.attributes.uv, index = g.index
-            if (!uv) continue
-            const count = index ? index.count : p.count
-            for (let t = 0; t + 2 < count; t += 3) for (let e = 0; e < 3; e++) {
-                const i = index ? index.getX(t + e) : t + e, j = index ? index.getX(t + (e + 1) % 3) : t + (e + 1) % 3
-                edge += a.fromBufferAttribute(p, i).distanceTo(b.fromBufferAttribute(p, j))
-                uvEdge += Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j))
-            }
-        }
-        return uvEdge ? edge / uvEdge : 1
-    }
-    const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap']
+    // 2. real-world scale and 3. the material flat under or behind the ball (studio.ts)
+    let tilingMesh: any
     function applyTiling() {
         if (!current) return
-        const meshes = ballMeshes().filter(m => m.material === current)
-        const k = state.realScale && realSize ? metresPerUv(meshes) : 0
-        for (const key of MAPS) {
-            const tex = current[key]; if (!tex) continue
-            tex.userData.studioRepeat ??= tex.repeat.clone()
-            tex.wrapS = tex.wrapT = RepeatWrapping
-            if (k && realSize) tex.repeat.set(k / realSize[0], k / realSize[1])
-            else tex.repeat.copy(tex.userData.studioRepeat)
-            tex.needsUpdate = true
-        }
-        current.setDirty?.()
-        state.size = realSize ? realSize.map(x => x.toFixed(2)).join(' × ') + ' m' + (k ? ', tiling ' + (k / realSize[0]).toFixed(2) : '') : 'unknown'
+        const k = applyRealScale(current, ballMeshes().filter(m => m.material === current), state.realScale ? realSize : null)
+        state.size = realSize ? realSize.map(x => x.toFixed(2)).join(' × ') + ' m' + (k ? ', tiling ' + k.toFixed(2) : '') : 'unknown'
         viewer.setDirty()
     }
-
-    // 3. the material flat, repeated, to show its seams and how it tiles. Three layouts to compare: a round platter on the
-    // floor under the stand (a ring of it shows around the stand), a square panel on the backdrop behind the ball, or a
-    // tile on the floor at the side
-    const swatch = new Mesh()
-    swatch.name = 'Tiling swatch'
-    swatch.receiveShadow = true
     function placeSwatch() {
-        swatch.removeFromParent()
-        if (state.tiling === 'none' || !current) return viewer.setDirty()
-        viewer.scene.updateMatrixWorld(true)
-        const box = boundsOf(ballParts(ball)), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3())
-        const width = Math.max(size.x, size.z)
-        const repeat = 3
-        swatch.rotation.set(0, 0, 0)
-        // the view's direction on the floor: from the file's own camera, as frameBall uses, so the layout is centred in the view
-        let own: any
-        ball.traverse((o: any) => { if (!own && o.isPerspectiveCamera) own = o })
-        const toCamera = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).setY(0).normalize() : new Vector3(0, 0, 1)
-        if (state.tiling === 'platter') {
-            // a round mat of the material under the stand: a ring of it shows evenly around the stand
-            swatch.geometry = new CircleGeometry(0.5, 128).rotateX(-Math.PI / 2)
-            swatch.scale.setScalar(width * 1.45)
-            swatch.position.set(center.x, box.min.y + 0.002, center.z)
-        } else if (state.tiling === 'panel') {
-            // a square panel behind the ball, facing the camera, framing the ball
-            swatch.geometry = new PlaneGeometry(1, 1)
-            swatch.scale.setScalar(size.y * 1.5)
-            swatch.position.copy(center).addScaledVector(toCamera, -width * 1.2).setY(center.y + size.y * 0.1)
-            swatch.lookAt(swatch.position.clone().add(toCamera))
-        } else {
-            swatch.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
-            swatch.scale.setScalar(width * 0.7)
-            swatch.position.set(box.max.x + width * 0.5, box.min.y + 0.002, center.z + size.z * 0.25)
-        }
-        // at the material's real size when known (the same scale as the sphere): the ball file is in metres, scaled by the
-        // model's world scale; else 3 x 3
-        const metres = swatch.scale.x / ball.getWorldScale(new Vector3()).x
-        const reps = state.realScale && realSize ? [metres / realSize[0], metres / realSize[1]] : [repeat, repeat]
-        const m = current.clone()
-        for (const key of MAPS) if (current[key]) { m[key] = current[key].clone(); m[key].repeat.set(reps[0], reps[1]); m[key].wrapS = m[key].wrapT = RepeatWrapping; m[key].needsUpdate = true }
-        swatch.material = m
-        viewer.scene.addObject(swatch)
-        viewer.setDirty()
+        tilingMesh = placeTilingView(viewer, ball, current, state.realScale ? realSize : null, state.tiling as TilingView, tilingMesh)
     }
 
     // 4. the light turns around the ball: the HDRI and the key light together, so highlights sweep over the material
@@ -187,11 +115,8 @@ async function init() {
         if (!material?.isMaterial) { document.title = 'Could not load ' + state.material; return }
         current = material
         dress()
-        realSize = null
-        if (set === 'poly-haven') {
-            const info = await fetch('https://api.polyhaven.com/info/' + encodeURIComponent(name)).then(r => r.json()).catch(() => null)
-            if (info?.dimensions?.length === 2) realSize = [info.dimensions[0] / 1000, info.dimensions[1] / 1000]
-        }
+        // its real size from the catalog row (Poly Haven's dimensions, in mm)
+        realSize = realSizeOf(JSON.parse(row.metadata || '{}'))
         applyTiling()
         placeSwatch()
         materialUi.children = [current.uiConfig].filter(Boolean)
@@ -223,7 +148,7 @@ async function init() {
             {type: 'dropdown', label: 'Stand', property: [state, 'stand'], onChange: () => applyStandFinish(studio.stand, state.stand),
                 children: Object.entries(STAND_FINISHES).map(([value, f]) => ({label: f.label, value}))},
             {type: 'dropdown', label: 'Tiling view', property: [state, 'tiling'], onChange: placeSwatch, children: [
-                {label: 'None', value: 'none'}, {label: 'Platter under the stand', value: 'platter'},
+                {label: 'None', value: 'none'}, {label: 'Round mat under the stand', value: 'mat'},
                 {label: 'Panel behind the ball', value: 'panel'}, {label: 'Tile at the side', value: 'side'}]},
             {type: 'checkbox', label: 'Rotate the light', property: [state, 'rotateLight']},
             {type: 'button', label: 'Frame the ball', value: () => frameBall(viewer, ball, 1.2, state.shape === 'cloth')},
