@@ -39,6 +39,8 @@ const viewer = new ThreeViewer({
 
 const taa = viewer.addPluginSync(new TemporalAAPlugin())
 const velocity = viewer.addPluginSync(new VelocityBufferPlugin())
+// half and half: left, the camera motion only (as without the buffer); right, the full motion
+velocity.split = 0.5
 const animations = viewer.addPluginSync(GLTFAnimationPlugin)
 
 const state = {
@@ -253,10 +255,11 @@ async function init() {
     createExampleCard(viewer, {
         description: [
             'TAA and the floor reflections blend each frame with the ones before. The velocity buffer tells them how each pixel moved.',
-            'Turn it off: the moving things smear and their reflections drag behind. The floor and walls stay sharp, since camera motion is known without it.',
+            'Left of the split the buffer holds the camera motion only, as without it: the moving things smear there and their reflections drag behind. The floor stays sharp, since camera motion is known anyway. Drag the split, or turn the buffer off.',
             'Show motion draws the buffer: grey is still, redder moves right, greener moves up. Every cube in the ring has its own motion. Turn off the camera orbit to see only the objects move.',
         ],
         actions: [
+            {type: 'slider', label: 'Split', property: [velocity, 'split'], bounds: [0, 1], stepSize: 0.01},
             {type: 'checkbox', label: 'Velocity buffer', property: [velocity, 'enabled'], onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'TAA', property: [taa, 'enabled'], onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'Show motion', property: [state, 'showMotion'], onChange: () => viewer.setDirty()},

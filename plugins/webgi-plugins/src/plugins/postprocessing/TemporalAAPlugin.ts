@@ -14,12 +14,14 @@ import {
     matDefineBool,
     MaterialExtension,
     Matrix4,
+    onChange,
     PipelinePassPlugin,
     ProgressivePlugin,
     serialize,
     ThreeViewer,
     uiConfig,
     UiObjectConfig,
+    uiSlider,
     uiToggle,
     uiVector,
     uniform,
@@ -210,6 +212,7 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
                 inverseViewMatrix: {value: new Matrix4()},
                 jitterSample: {value: new Vector2()},
                 firstFrame: {value: true},
+                taaSplitX: {value: 0},
             },
             defines: {
                 ['QUALITY']: 1,
@@ -274,6 +277,25 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
     @uiToggle()
     @matDefineBool('DEBUG_VELOCITY', undefined, false, undefined, true)
         debugVelocity = false
+
+    /**
+     * Debug: a split of the screen at this x (0 to 1, 0 is off): left of it the current frame without TAA, right of
+     * it with TAA, like the Split of SSReflectionPlugin and SSGIPlugin. Off (0), the shader is as without it.
+     */
+    @uiSlider('Split', [0, 1], 0.01, {tags: ['debug']})
+    @onChange(TemporalAAPluginPass.prototype._splitChanged)
+    @serialize() split = 0
+
+    protected _splitChanged() {
+        const on = this.split > 0
+        this.uniforms.taaSplitX.value = this.split
+        if (!!this.material.defines.TAA_SPLIT !== on) {
+            if (on) this.material.defines.TAA_SPLIT = 1
+            else delete this.material.defines.TAA_SPLIT
+            this.material.needsUpdate = true
+        }
+        this.setDirty()
+    }
 
     uiConfig: UiObjectConfig = {
         type: 'folder',

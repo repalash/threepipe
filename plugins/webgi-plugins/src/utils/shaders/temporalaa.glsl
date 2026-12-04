@@ -14,6 +14,9 @@ uniform vec2 previousRTSize;
 uniform vec2 jitterSample;
 uniform vec2 feedBack;
 uniform bool firstFrame;
+#ifdef TAA_SPLIT
+uniform float taaSplitX;
+#endif
 
 //float getViewZ( const in float depth ) {
 //	#if PERSPECTIVE_CAMERA == 1
@@ -168,6 +171,10 @@ void main() {
     #endif
 
     bool bg = firstFrame;
+    #ifdef TAA_SPLIT
+    // left of the split: the current frame, as without TAA
+    bg = bg || vUv.x < taaSplitX;
+    #endif
 
     #if BACKGROUND_TAA // this is required for edge artifacts in msaa
 

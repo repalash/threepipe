@@ -30,3 +30,33 @@ test('removing the plugin disposes the instance-history textures and drops its l
     expect(disposed).toBe(2)
     expect(listeners()).toBe(before)
 })
+
+test('the velocity split compiles in only while it is on (camera motion left of it), and its x is the uniform', () => {
+    const plugin = new VelocityBufferPlugin()
+    const m = plugin.material as any
+    expect(m.defines.VELOCITY_SPLIT).toBeUndefined()
+    const v0 = m.version
+    plugin.split = 0.4
+    expect(m.defines.VELOCITY_SPLIT).toBe(1)
+    expect(m.uniforms.velocitySplitX.value).toBe(0.4)
+    expect(m.version).toBeGreaterThan(v0)
+    // moving it is a uniform change, no recompile
+    const v1 = m.version
+    plugin.split = 0.7
+    expect(m.uniforms.velocitySplitX.value).toBe(0.7)
+    expect(m.version).toBe(v1)
+    plugin.split = 0
+    expect(m.defines.VELOCITY_SPLIT).toBeUndefined()
+})
+
+test('the TAA split compiles in only while it is on (the current frame left of it)', async() => {
+    const {TemporalAAPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/TemporalAAPlugin')
+    const pass = new TemporalAAPluginPass('taa', undefined) as any
+    expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
+    pass.split = 0.5
+    expect(pass.material.defines.TAA_SPLIT).toBe(1)
+    expect(pass.uniforms.taaSplitX.value).toBe(0.5)
+    expect(pass.material.fragmentShader).toContain('taaSplitX')
+    pass.split = 0
+    expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
+})
