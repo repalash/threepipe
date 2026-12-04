@@ -142,6 +142,26 @@ describe('DamageDeformer', () => {
         bvh.onRemove(viewer)
     })
 
+    test('a rigid group the lattice has a block of the same name for stays put while the body around it dents', () => {
+        const block = {name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}
+        const lat = buildShellLattice({...standInBody().lattice, blocks: [block]})
+        const L = new DamageLattice(lat)
+        // a small box mesh inside the block, a rigid group named like it
+        const g = new BufferGeometry()
+        const pts: number[] = []
+        for (const x of [-0.25, 0.25]) for (const y of [0.45, 0.75]) for (const z of [1.5, 1.8]) pts.push(x, y, z)
+        g.setAttribute('position', new BufferAttribute(Float32Array.from(pts), 3))
+        const engine = new Mesh(g, new MeshBasicMaterial())
+        const d = new DamageDeformer(L)
+        d.addMesh(engine, {rigid: 'engine', sample: 1})
+        // dent the nose hard
+        for (const x of [-0.78, 0.78]) for (const y of [0.35, 0.82]) L.applyImpact({x, y, z: 2.08}, {x: 0, y: 0, z: -1200 * 20 / 4}, 0.4)
+        for (let i = 0; i < 600 && !L.asleep; i++) L.step(DT)
+        d.update(L, 1)
+        expect(engine.position.length()).toBe(0)
+        expect(engine.quaternion.w).toBe(1)
+    })
+
     test('a nested mesh (its geometry in its own frame) bends through its transform', () => {
         const D = dented()
         // the surface under a parent with a pose: its geometry in the mesh's frame
