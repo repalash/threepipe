@@ -11,7 +11,7 @@ export {
     EDGE_OUTER, EDGE_INNER, EDGE_STRUT, EDGE_DIAGONAL, EDGE_BEAM,
 } from './lattice'
 export type {
-    Vec3, XYZ, ZoneMaterial, ShellSurface, BeamSpec, KeyPointSpec, ShellLatticeOptions, ShellLattice,
+    Vec3, XYZ, ZoneMaterial, ShellSurface, BeamSpec, KeyPointSpec, ShellLatticeOptions, ShellLattice, RigidBlock,
     DamageSolverOptions, IntruderShape, ObstacleReaction,
 } from './lattice'
 export {

@@ -89,8 +89,23 @@ export interface BeamSpec {a: Vec3, b: Vec3, zone: number}
 /** A named gameplay dummy (engine, cabin corner): tracked by the weighted displacement of nodes within `radius`. */
 export interface KeyPointSpec {name: string, point: Vec3, radius: number}
 
+/**
+ * A rigid, heavy part inside the body (the engine block), as a box in the body's frame (axis-aligned there). The
+ * lattice cannot be crushed into it: its nodes are kept out of it (they fold around it), and a crush whose obstacle
+ * reaches it is at its limit, as at a hardpoint (the rigid frame). Nodes inside it at rest are left alone (the box
+ * of a model's part reaches into the coarse shell here and there). The part does not move in the body's frame.
+ */
+export interface RigidBlock {
+    /** The model part it stands for (a deformer's rigid group of this name follows it). */
+    name: string
+    center: XYZ
+    half: XYZ
+}
+
 export interface ShellLatticeOptions {
     surface: ShellSurface
+    /** Rigid parts inside the body (see {@link RigidBlock}). */
+    blocks?: RigidBlock[]
     /** Inward offset of the inner layer in m (deformation.md: 6-10 cm). */
     thickness: number
     zones: ZoneMaterial[]
@@ -138,6 +153,8 @@ export interface ShellLattice {
     tetGroup: Uint16Array
     zones: ZoneMaterial[]
     keyPoints: {name: string, nodes: Uint32Array, weights: Float32Array}[]
+    /** Rigid parts inside the body (see {@link RigidBlock}). */
+    blocks: RigidBlock[]
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -529,6 +546,7 @@ export function buildShellLattice(opts: ShellLatticeOptions): ShellLattice {
         numNodes: N, numOuter: nOuter, numEdges, numTets, restPos, normal, nodeZone, nodeGroup, hardpoint, nodeMass,
         edges: Uint32Array.from(edges), edgeKind: Uint8Array.from(edgeKind), edgeZone, edgeYieldCompression, edgeYieldTension,
         tets: Uint32Array.from(tets), tetZone, tetGroup: Uint16Array.from(tetGroup), zones, keyPoints,
+        blocks: (opts.blocks ?? []).map(b => ({name: b.name, center: {...b.center}, half: {...b.half}})),
     }
 }
 
@@ -693,9 +711,10 @@ export interface ObstacleReaction {
     maxDisplacement: number
     /** Whether it pushed a hardpoint (the rigid frame). */
     hardpoint: boolean
-    /** How far the nearest hardpoint is from it moved on by one more step of its motion in this step (m; negative
-     * inside; Infinity without hardpoints): a crush whose obstacle would reach the rigid frame in the next step is at its
-     * limit. A hardpoint beside its path (a pole between the suspension mounts) stays clear. */
+    /** How far the nearest hardpoint or rigid block is from it moved on by one more step of its motion in this step (m;
+     * negative inside; Infinity without either): a crush whose obstacle would reach the rigid frame (or the engine
+     * block) in the next step is at its limit. A hardpoint beside its path (a pole between the suspension mounts) stays
+     * clear. */
     hardpointDistance: number
 }
 
@@ -872,6 +891,9 @@ const FLOOR_GAP = 0.02
 /** An intruder's travel is sampled this often for the nodes it passes over (m: under half the shell's thickness and a
  * small obstacle's size). */
 const SWEEP_STEP = 0.02
+
+/** Points per side of the grid on each face of a rigid block for the crush limit (see DamageLattice._hardpointDistance). */
+const BLOCK_SAMPLES = 5
 
 /** Slack of a shape's bounding box (m): a point this much outside it is outside the shape whatever the rounding. */
 const BOUNDS_SLACK = 1e-6
@@ -1054,6 +1076,11 @@ export class DamageLattice {
     private readonly _yieldT: Float32Array
     private readonly _edgeCompliance: Float32Array
     private readonly _hardpointIds: Uint32Array
+    /** The rigid blocks as boxes (body frame), points on their faces (the crush limit, see _hardpointDistance), and
+     * the nodes they keep out (1: outside every block at rest). See {@link RigidBlock}. */
+    private readonly _blocks: Extract<IntruderShape, {kind: 'box'}>[]
+    private readonly _blockPoints: Float64Array
+    private readonly _blockFree: Uint8Array
     private readonly _totalMass: number
     private _pending: PendingImpact[] = []
     private _intruders: Intruder[] = []
@@ -1142,6 +1169,25 @@ export class DamageLattice {
         const hp: number[] = []
         for (let i = 0; i < N; i++) if (lattice.hardpoint[i]) hp.push(i)
         this._hardpointIds = Uint32Array.from(hp)
+        const axes: [XYZ, XYZ, XYZ] = [{x: 1, y: 0, z: 0}, {x: 0, y: 1, z: 0}, {x: 0, y: 0, z: 1}]
+        this._blocks = (lattice.blocks ?? []).map(b => ({kind: 'box' as const, center: {...b.center}, axes, half: {...b.half}}))
+        // a grid of BLOCK_SAMPLES x BLOCK_SAMPLES points on each face: an obstacle's nearest point to a box can be on a
+        // face, not at a corner (a pole at the middle of the engine's front)
+        const bp: number[] = [], g = BLOCK_SAMPLES
+        for (const b of this._blocks) {
+            const c = [b.center.x, b.center.y, b.center.z], h = [b.half.x, b.half.y, b.half.z]
+            for (let a = 0; a < 3; a++) for (const side of [-1, 1]) for (let i = 0; i < g; i++) for (let j = 0; j < g; j++) {
+                const u = (a + 1) % 3, v = (a + 2) % 3, q = [0, 0, 0]
+                q[a] = c[a] + side * h[a]
+                q[u] = c[u] + h[u] * (2 * i / (g - 1) - 1)
+                q[v] = c[v] + h[v] * (2 * j / (g - 1) - 1)
+                bp.push(q[0], q[1], q[2])
+            }
+        }
+        this._blockPoints = Float64Array.from(bp)
+        this._blockFree = new Uint8Array(N).fill(1)
+        const tmp: Vec3 = [0, 0, 0], X = lattice.restPos
+        for (const sh of this._blocks) for (let i = 0; i < N; i++) if (shapeDistance(sh, X[3 * i], X[3 * i + 1], X[3 * i + 2], tmp) < 0) this._blockFree[i] = 0
     }
 
     get asleep() { return this._asleep }
@@ -1326,12 +1372,32 @@ export class DamageLattice {
         }
     }
 
-    /** The distance from a shape to the nearest hardpoint (m, negative inside; Infinity without hardpoints). */
+    /** The distance from a shape to the nearest hardpoint or rigid block (m, negative inside; Infinity without
+     * either). A block counts by the points on its faces (see _blockPoints): it does not move in the body's frame. */
     private _hardpointDistance(shape: IntruderShape) {
-        const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        const p = this.positions, tmp: Vec3 = [0, 0, 0], bp = this._blockPoints
         let d = Infinity
         for (const i of this._hardpointIds) d = Math.min(d, shapeDistance(shape, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp))
+        for (let k = 0; k < bp.length; k += 3) d = Math.min(d, shapeDistance(shape, bp[k], bp[k + 1], bp[k + 2], tmp))
         return d
+    }
+
+    /** Rigid blocks: the nodes outside them at rest are pushed out through the nearest face (the block is rigid and
+     * part of the body: no impulse is counted, the force is internal). See {@link RigidBlock}. */
+    private _solveBlocks() {
+        if (!this._blocks.length) return
+        const p = this.positions, w = this._invMass, an = this._activeNodes, free = this._blockFree, n: Vec3 = [0, 0, 0], bb = this._bounds
+        for (const sh of this._blocks) {
+            shapeBounds(sh, bb)
+            for (const i of an) {
+                if (w[i] === 0 || !free[i]) continue
+                const x = p[3 * i], y = p[3 * i + 1], z = p[3 * i + 2]
+                if (outsideBounds(bb, x, y, z)) continue
+                const d = shapeDistance(sh, x, y, z, n)
+                if (d >= 0) continue
+                p[3 * i] = x - d * n[0]; p[3 * i + 1] = y - d * n[1]; p[3 * i + 2] = z - d * n[2]
+            }
+        }
     }
 
     /**
@@ -1606,6 +1672,7 @@ export class DamageLattice {
             this._solveVolumes(sdt)
             this._solveIntruders(sdt)
             this._solveObstacles(sdt, s / substeps, (s + 1) / substeps)
+            this._solveBlocks()
             this._solveFloor()
             this._solvePins(sdt)
             this._solveBackstop()

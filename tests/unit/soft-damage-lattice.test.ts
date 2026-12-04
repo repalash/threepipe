@@ -424,3 +424,20 @@ describe('addIntruder', () => {
     })
 })
 
+describe('rigid blocks', () => {
+    test('a block reaching into the shell at rest moves nothing while nothing hits the car (the nodes inside it at rest are left alone)', () => {
+        // a box from the middle of the nose up through its top layers: some nodes are inside it at rest
+        const block = {name: 'engine', center: {x: 0, y: 0.8, z: 1.6}, half: {x: 0.4, y: 0.25, z: 0.3}}
+        const lat = buildShellLattice({...standInBody().lattice, blocks: [block]})
+        const X = lat.restPos
+        let insideAtRest = 0
+        for (let i = 0; i < lat.numNodes; i++) if (Math.abs(X[3 * i] - block.center.x) < block.half.x && Math.abs(X[3 * i + 1] - block.center.y) < block.half.y && Math.abs(X[3 * i + 2] - block.center.z) < block.half.z) insideAtRest++
+        expect(insideAtRest).toBeGreaterThan(0)
+        const L = new DamageLattice(lat)
+        L.wake()
+        for (let i = 0; i < 60; i++) L.step(1 / 120)
+        let moved = 0
+        for (let i = 0; i < 3 * lat.numNodes; i++) moved = Math.max(moved, Math.abs(L.positions[i] - X[i]))
+        expect(moved).toBeLessThan(1e-6)
+    })
+})

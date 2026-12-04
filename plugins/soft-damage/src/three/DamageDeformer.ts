@@ -57,7 +57,8 @@ export interface DeformedPartOptions {
  *
  * - Only meshes whose bound nodes moved more than {@link RESKIN_MOVE} since their last deform are deformed again (in a
  *   front hit the doors, roof and tail stay as they were).
- * - Rigid groups (an engine block of several meshes) move as one piece, by shape matching of their bound points.
+ * - Rigid groups (an engine block of several meshes) move as one piece, by shape matching of their bound points; a
+ *   group the lattice has a rigid block of the same name for stays put (see `RigidBlock`).
  * - A loose part (on its own body) is skipped: it keeps its dented shape.
  * - A new lattice of the same build (a repair) is followed without a new bind search.
  */
@@ -169,9 +170,19 @@ export class DamageDeformer {
         }
         // the rigid groups: one fit of all their meshes' points (shape matching): the group slides and turns with the
         // crushed points around it as one piece (each mesh's own mean displacement slid an engine's meshes apart);
-        // x -> R (x - c0) + c, so each mesh's position is c - R c0
-        for (const gr of this.rigidGroups.values()) {
+        // x -> R (x - c0) + c, so each mesh's position is c - R c0. A group the lattice has a rigid block for (its name)
+        // stays where it is: the block does not move in the body's frame, and the crush folds around it (fitted to the
+        // points crushed past it, an engine stood 13 cm out of the crushed nose, in the wall)
+        const blocks = damage.lattice.blocks ?? []
+        for (const [name, gr] of this.rigidGroups) {
             if (gr.parts[0]?.loose) continue
+            if (blocks.some(b => b.name === name)) {
+                for (const p of gr.parts) {
+                    if (p.mesh.position.lengthSq() === 0 && p.mesh.quaternion.w === 1) continue
+                    p.mesh.position.set(0, 0, 0); p.mesh.quaternion.identity(); p.mesh.updateMatrix()
+                }
+                continue
+            }
             let o = 0
             for (const p of gr.parts) { p.binding.deformPoints(p.deformed); gr.points.set(p.deformed!, o); o += p.deformed!.length }
             const c0 = this._c0, c = this._c1, q = gr.q

@@ -258,6 +258,27 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('an engine block 25 cm behind the nose: in a 50 km/h wall crash the nose folds up to it and the block never enters the wall', () => {
+        // the block's front face 25 cm behind the nose (2.10 m); without it the nose crushes past there (36 cm)
+        const engine = {name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}
+        const blockFront = engine.center.z + engine.half.z
+        const withBlock = wallCrash(50, 3, {lattice: buildShellLattice({...standInBody().lattice, blocks: [engine]})})
+        const without = wallCrash(50, 3)
+        // world z of the block's front face: the car faces -z (FACING_BACK), the wall's face is at z = -5.5
+        const front = (r: typeof withBlock) => r.car.body.translation().z - blockFront
+        expect(without.out.readouts.frontCrush).toBeGreaterThan(2.1 - blockFront)
+        expect(front(withBlock)).toBeGreaterThan(-5.5 - 0.01)
+        // and no node of the shell is inside the block
+        const p = withBlock.car.damage.positions
+        let inside = 0
+        for (let i = 0; i < withBlock.car.lattice.numNodes; i++) {
+            const dx = Math.abs(p[3 * i] - engine.center.x) - engine.half.x, dy = Math.abs(p[3 * i + 1] - engine.center.y) - engine.half.y, dz = Math.abs(p[3 * i + 2] - engine.center.z) - engine.half.z
+            if (dx < -0.005 && dy < -0.005 && dz < -0.005) inside++
+        }
+        expect(inside).toBe(0)
+        withBlock.physics.free(); without.physics.free()
+    })
+
     test('reset gives an undamaged lattice and hull; dispose removes the body and the hook', () => {
         const {physics, car, out} = wallCrash(50, 2)
         expect(out.readouts.dent).toBeGreaterThan(0.05)
