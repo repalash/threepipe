@@ -4,8 +4,8 @@
  * computeVertexNormals, only when the lattice moved, a nested mesh through its transform, a rigid group as one piece);
  * the damage attributes; the x-ray writes the lattice's springs and points.
  */
-import {beforeAll, describe, expect, test} from 'vitest'
-import {BufferAttribute, BufferGeometry, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3} from 'three'
+import {beforeAll, describe, expect, test, vi} from 'vitest'
+import {BufferAttribute, BufferGeometry, EventDispatcher, Group, Intersection, Object3D, Raycaster, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3} from 'three'
 import {buildShellLattice, DamageLattice, EDGE_BEAM, EDGE_INNER, EDGE_OUTER, ShellLattice, standInBody} from '../../plugins/soft-damage/src'
 import {computeVertexNormalsFast, DamageDeformer, DamageXray, initDamageAttributes, updateDamageAttributes} from '../../plugins/soft-damage/src/three'
 
@@ -104,6 +104,42 @@ describe('DamageDeformer', () => {
         ref.computeBoundingBox(); ref.computeBoundingSphere()
         expect(g.boundingBox!.equals(ref.boundingBox!)).toBe(true)
         expect(g.boundingSphere!.equals(ref.boundingSphere!)).toBe(true)
+    })
+
+    test('a threepipe geometry tells its listeners it changed: the BVH plugin refits its tree, and picking hits the dented mesh', async() => {
+        const tp = await import('threepipe')
+        const threeMeshBVH = await import('three-mesh-bvh')
+        // a viewer with the parts the BVH plugin uses (as in bvh-plugin.test.ts)
+        const modelRoot = new Object3D(), object3dManager = new tp.Object3DManager()
+        const viewer = Object.assign(new EventDispatcher<any>(), {object3dManager, scene: Object.assign(modelRoot, {modelRoot, addObject: (o: Object3D) => o}),
+            console: {error: vi.fn(), warn: vi.fn(), log: vi.fn()}, setDirty: vi.fn()}) as any
+        const bvh = new tp.BVHPlugin(true, {lib: threeMeshBVH})
+        bvh.onAdded(viewer)
+        const m = new Mesh(surfaceGeometry(), new MeshBasicMaterial()) as any as import('threepipe').IObject3D
+        m.userData.bvh = 'on'
+        modelRoot.add(m)
+        object3dManager.registerObject(m)
+        viewer.dispatchEvent({type: 'postFrame'})
+        const g = m.geometry!, tree = g.boundsTree!
+        expect(tree).toBeDefined()
+        const refit = vi.spyOn(tree, 'refit')
+        const d = new DamageDeformer(new DamageLattice(lattice))
+        d.addMesh(m as any)
+        d.update(dented(), 1)
+        expect(refit).toHaveBeenCalledTimes(1)
+        // rays at the dented nose (+z): the same hits as three.js's raycast without the tree
+        const hitsOf = (r: Raycaster, list: Intersection[]) => list.sort((a, b) => a.distance - b.distance).map(h => +h.distance.toFixed(5))
+        let some = 0
+        for (const x of [-0.78, -0.4, 0, 0.4, 0.78]) for (const y of [0.35, 0.6, 0.82]) {
+            const r = new Raycaster(new Vector3(x, y, 4), new Vector3(0, 0, -1))
+            const plain: Intersection[] = []
+            Mesh.prototype.raycast.call(m, r, plain)
+            const expected = hitsOf(r, plain)
+            some += expected.length
+            expect(hitsOf(r, r.intersectObject(m, false))).toEqual(expected)
+        }
+        expect(some).toBeGreaterThan(0)
+        bvh.onRemove(viewer)
     })
 
     test('a nested mesh (its geometry in its own frame) bends through its transform', () => {
