@@ -60,6 +60,18 @@ describe('PLY', () => {
         const res = loaderOf(new tp.PLYLoadPlugin()).transform(grid(11, 2), {pointSize: 0.5})
         expect((res.material as PointsMaterial).size).toBe(0.5)
     })
+    it('parsed: a file with faces is a mesh, also when PLYLoader drops the index (per face texture coordinates)', () => {
+        const loader = loaderOf(new tp.PLYLoadPlugin())
+        const withFaceUvs = ['ply', 'format ascii 1.0', 'element vertex 3', 'property float x', 'property float y', 'property float z',
+            'element face 1', 'property list uchar int vertex_indices', 'property list uchar float texcoord', 'end_header',
+            '0 0 0', '1 0 0', '0 1 0', '3 0 1 2 6 0 0 1 0 0 1', ''].join('\n')
+        const geometry = loader.parse(withFaceUvs)
+        expect(geometry.index).toBeNull() // toNonIndexed
+        expect(loader.transform(geometry, {}).isMesh).toBe(true)
+        const pointsOnly = ['ply', 'format ascii 1.0', 'element vertex 3', 'property float x', 'property float y', 'property float z',
+            'end_header', '0 0 0', '1 0 0', '0 1 0', ''].join('\n')
+        expect(loader.transform(loader.parse(pointsOnly), {})).toBeInstanceOf(Points)
+    })
     it('a file with faces is still a mesh', () => {
         const geometry = grid(2, 1).setIndex([0, 1, 2, 2, 1, 3])
         const res = loaderOf(new tp.PLYLoadPlugin()).transform(geometry, {})
@@ -117,5 +129,22 @@ describe('autoScale keeps the look of a point cloud', () => {
         expect(pixels.size).toBe(3)
         root.autoScale!(1, undefined, true, true)
         expect(material.size).toBeCloseTo(0.5, 6)
+    })
+})
+
+describe('autoScale and a points material shared outside the object', () => {
+    it('copies the material for the scaled object, the other object keeps its size', () => {
+        const scene = new tp.Object3D2()
+        const material = new PointsMaterial({size: 0.5})
+        const scaled = new tp.Object3D2()
+        scaled.add(new Points(grid(21, 20), material))
+        const other = new Points(grid(21, 20), material) // as after duplicateObject
+        scene.add(scaled, other)
+        scaled.autoScale!(1)
+        const copy = (scaled.children[0] as Points).material as PointsMaterial
+        expect(copy).not.toBe(material)
+        expect(copy.size).toBeCloseTo(0.5 * scaled.scale.x, 6)
+        expect(material.size).toBe(0.5)
+        expect(other.material).toBe(material)
     })
 })

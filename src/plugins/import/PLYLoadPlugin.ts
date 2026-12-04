@@ -14,10 +14,17 @@ import {BaseImporterPlugin} from '../base/BaseImporterPlugin'
 export class PLYLoadPlugin extends BaseImporterPlugin {
     public static readonly PluginType = 'PLYLoadPlugin'
     protected _importer = new Importer(class extends PLYLoader implements ILoader {
+        parse(data: ArrayBuffer | string): BufferGeometry {
+            const geometry = super.parse(data)
+            // whether the file has faces, from its header: the geometry can't tell, PLYLoader drops the index of a mesh
+            // with per face texture coordinates or colours (toNonIndexed)
+            const faces = plyFaceCount(data)
+            if (faces === undefined ? geometry.index : faces > 0) geometriesWithFaces.add(geometry)
+            return geometry
+        }
         transform(res: BufferGeometry, options: AnyOptions & PointCloudLoadOptions): Mesh|Points|undefined {
             if (!res) return undefined
-            // PLYLoader sets an index only when the file has faces
-            if (!res.index) {
+            if (!geometriesWithFaces.has(res) && !res.index) {
                 return new Points(res, new PointsMaterial({
                     size: options.pointSize ?? estimatePointSize(res),
                     vertexColors: res.hasAttribute('color'),
@@ -31,4 +38,19 @@ export class PLYLoadPlugin extends BaseImporterPlugin {
             }))
         }
     }, ['ply'], ['text/plain+ply'], false)
+}
+
+const geometriesWithFaces = new WeakSet<BufferGeometry>()
+
+/**
+ * The number of faces a PLY file declares (`element face <n>` in its header), 0 when it declares none, `undefined`
+ * when the header can't be read. The header is ASCII in binary files too, before `end_header`.
+ */
+function plyFaceCount(data: ArrayBuffer | string): number | undefined {
+    const start = typeof data === 'string' ? data.slice(0, 65536) :
+        new TextDecoder().decode(new Uint8Array(data, 0, Math.min(data.byteLength, 65536)))
+    const end = start.indexOf('end_header')
+    if (!start.startsWith('ply') || end < 0) return undefined
+    const face = /^element\s+face\s+(\d+)/m.exec(start.slice(0, end))
+    return face ? parseInt(face[1]) : 0
 }
