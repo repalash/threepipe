@@ -33,8 +33,8 @@ export async function hmacSha256(secret: string, data: string): Promise<ArrayBuf
 export const apiOrigin = (c: Context<CloudEnv>) => new URL(c.req.url).origin
 
 /** The origin files are served from: FILES_HOST, or `<api origin>/_files` when it is not set (local dev). */
-export function filesOrigin(env: CloudflareBindings, apiOrigin: string): string {
-    return env.FILES_HOST ? `https://${env.FILES_HOST}` : `${apiOrigin}/_files`
+export function filesOrigin(env: CloudflareBindings, origin: string): string {
+    return env.FILES_HOST ? `https://${env.FILES_HOST}` : `${origin}/_files`
 }
 
 /** The bucket name of drive files in the `files` table (src/buckets.ts registers `samples` and `e2e`). */
@@ -73,5 +73,14 @@ export function prefixRange(prefix: string): [string, string] {
  * logpush bucket (wrangler.jsonc). Search for `[cloud]` to see what broke since the last look.
  */
 export function logError(what: string, data: Record<string, unknown> = {}) {
-    console.error(JSON.stringify({alert: `[cloud] ${what}`, ...data}))
+    console.error(redactLog(JSON.stringify({alert: `[cloud] ${what}`, ...data})))
 }
+
+/**
+ * Credentials in a URL, an access code (src/access.ts) and a signed drive URL's signature (src/drive.ts): logs show them as `…`.
+ * An access link is /api/v1/access/agents.md#<code> (before: /api/v1/access/<code>/…); the code after # never reaches the Worker
+ * in a request, but a link pasted into a field that is logged (logError) would. The same pattern as reports.ts redactTokens.
+ */
+export const redactLog = (line: string) => line
+    .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1…')
+    .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1…')

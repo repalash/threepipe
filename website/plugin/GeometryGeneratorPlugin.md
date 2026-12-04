@@ -25,6 +25,7 @@ Built-in geometry generators:
 * shape — flat 2D shapes (rectangle, circle, polygon)
 * tubeShape — arbitrary shape cross-section extruded along a curve
 * line — curve/path visualization; its points can be edited on the screen with [PathEditPlugin](./PathEditPlugin). With `samplePerCurve: true`, a path of curves (`CurvePath3`) gets `segments` divisions for each curve, so the joints between curves are vertices
+* archWall — a wall with a row of round-arched openings (an arcade), standing on y = 0
 
 Additional `text` geometry is available through `GeometryGeneratorExtrasPlugin` in the [`@threepipe/plugin-geometry-generator`](../package/plugin-geometry-generator) package.
 
