@@ -49,7 +49,7 @@ async function init() {
     // the screen, add PathEditPlugin (see the path-edit-plugin example); here they can be typed in the UI.
 
     // Set up UI
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
 
     ui.appendChild(lineObject.geometry?.uiConfig, {expanded: true, label: 'Line'})
 

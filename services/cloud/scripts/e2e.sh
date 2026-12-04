@@ -31,9 +31,13 @@ TOK=$(echo "$SIGN" | j "['token']" 2>/dev/null) && ok "sign-up" || { bad "sign-u
 LINK=$(curl -s -X POST $A/api/v1/access-links -H "Authorization: Bearer $TOK" -H 'content-type: application/json' -d '{"name":"laptop"}')
 URL=$(echo "$LINK" | j "['url']") && ok "access link: $URL" || bad "access link: $LINK"
 LID=$(echo "$LINK" | j "['id']")
-MD=$(curl -s "$URL"); echo "$MD" | head -1 | grep -q "threepipe cloud" && echo "$MD" | grep -q "valid for 30 days" && echo "$MD" | grep -q "(max 90 MB)" && ok "agents.md (limits from src/limits.ts)" || bad "agents.md: $MD"
-KEYURL=$(echo "$MD" | grep -o "http[^ ]*/key" | head -1)
-KEY=$(curl -s "$KEYURL"); [ ${#KEY} -gt 50 ] && ok "key (${#KEY} chars)" || bad "key: $KEY"
+CODE=${URL#*/api/v1/access/agents.md#}; [ "$CODE" != "$URL" ] && [ ${#CODE} -ge 16 ] && ok "the code is the link's fragment" || bad "link: $URL"
+MD=$(curl -s "$URL"); echo "$MD" | head -1 | grep -q "threepipe cloud" && echo "$MD" | grep -q "valid for 30 days" && echo "$MD" | grep -q "(max 90 MB)" && echo "$MD" | grep -q "$A/api/v1/access/key" && ok "agents.md (limits from src/limits.ts)" || bad "agents.md: $MD"
+KEY=$(printf %s "$CODE" | curl -s --data-binary @- "$A/api/v1/access/key"); [ ${#KEY} -gt 50 ] && ok "key (${#KEY} chars)" || bad "key: $KEY"
+[ "$(printf %s "{\"code\":\"$CODE\"}" | code --data-binary @- "$A/api/v1/access/key")" = "404" ] && curl -s -X POST "$A/api/v1/access/key" | grep -q "send only the code" && ok "wrong body -> 404 that says what to send" || bad "wrong body"
+# the old form, the code in the path: 410 with the new form; the worker's log lines (not wrangler's own, which production does not have) show the code as …
+OLDURL=$(curl -s -X POST $A/api/v1/access-links -H "Authorization: Bearer $TOK" -H 'content-type: application/json' -d '{"name":"old"}' | j "['url']"); OLDCODE=${OLDURL#*#}
+[ "$(code "$A/api/v1/access/$OLDCODE/agents.md")" = "410" ] && curl -s "$A/api/v1/access/$OLDCODE/key" | grep -q "format has changed: it is now $A/api/v1/access/agents.md#<code>" && ok "old form -> 410 with the new form" || bad "old form"
 H="Authorization: Bearer $KEY"
 echo "hello share" > $TMP/a.txt
 R=$(curl -s -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-share/a.txt"); SURL=$(echo "$R" | j "['url']") && ok "upload s/ -> $SURL" || bad "upload s/: $R"
@@ -79,7 +83,7 @@ R=$(curl -s -X POST -H "$H" -F "examples/a.txt=@$TMP/a.txt" -F "examples/sub/b.t
 [ "$(code -X POST -H "$H" -F "a.txt=@$TMP/a.txt" "$A/api/v1/uploads/a/x/")" = "400" ] && ok "POST a/ -> 400 (one PUT per file)" || bad "POST a/"
 [ "$(code -X POST -H "$H" -F "x/a.txt=@$TMP/a.txt" -F "x/a.txt=@$TMP/b.txt" "$A/api/v1/uploads/s/$U-dup/")" = "400" ] && ok "POST: a path twice -> 400" || bad "POST duplicate path"
 [ "$(code -X POST -H "$H" -F "pr-$U-1/a.txt=@$TMP/a.txt" -F "pr-$U-2/a.txt=@$TMP/a.txt" "$A/api/v1/uploads/b/demo/")" = "400" ] && ok "POST: files of two scopes -> 400" || bad "POST two scopes"
-R=$(curl -s -X POST -H "$H" -F "a.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-ttl/?ttl=2"); echo "$R" | j "['files'][0]['expires_at']" | grep -q "^$(date -u -d '+2 days' +%Y-%m-%d)" && ok "POST s/ ?ttl" || bad "POST s/ ttl: $R"
+R=$(curl -s -X POST -H "$H" -F "a.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-ttl/?ttl=2"); TTLURL=$(echo "$R" | j "['files'][0]['url']"); [ "$(echo "$R" | j "['files'][0]['expires_at']")" = "None" ] && ok "POST s/: shares never expire (an old ?ttl is ignored)" || bad "POST s/ ttl: $R"
 R=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$H" "$A/api/v1/uploads/s/$U-share/a.txt"); [ "$R" = "200" ] && ok "delete s/" || bad "delete s/: $R"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$SURL")" = "410" ] && ok "deleted -> 410" || bad "deleted status"
 # another user cannot write into the first user's scope
@@ -87,15 +91,15 @@ U2=v$RANDOM
 T2RAW=$(curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$U2\",\"email\":\"$U2@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$U2\"}"); T2=$(echo "$T2RAW" | j "['token']" 2>/dev/null) || bad "fixture: second user: ${T2RAW:0:300}"
 R=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-page/x.txt"); [ "$R" = "403" ] && ok "scope owned by first uploader" || bad "scope check: $R"
 [ "$(code -X POST -H "Authorization: Bearer $T2" -F "x.txt=@$TMP/a.txt" "$A/api/v1/uploads/b/demo/pr-$U/")" = "403" ] && ok "POST: scope owned by first uploader" || bad "POST scope check"
-# a share whose files have all expired can be claimed by another user
-[ "$(admin scopes/update "{\"where\":\"scope == 's/$U-ttl'\",\"setValues\":{\"expires_at\":\"2000-01-01T00:00:00.000Z\"}}")" = "200" ] || bad "fixture: expire a share"
-[ "$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/b.txt")" = "200" ] && [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/c.txt")" = "403" ] && ok "an expired share can be claimed by another user" || bad "expired share claim"
+# a share stays its owner's, also one with an expiry from when shares still expired, and its files are still served
+[ "$(admin scopes/update "{\"where\":\"scope == 's/$U-ttl'\",\"setValues\":{\"expires_at\":\"2000-01-01T00:00:00.000Z\"}}")" = "200" ] || bad "fixture: an old share expiry"
+[ "$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/b.txt")" = "403" ] && [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/c.txt")" = "200" ] && [ "$(curl -s "$TTLURL")" = "hello share" ] && ok "an old share stays its owner's and is still served" || bad "old share: claim or serving"
 [ "$(code -H "$H" "$A/api/v1/table/files/select")" = "403" ] && [ "$(code -X POST -H "$H" -H 'content-type: application/json' -d '{"password":"other12345","passwordConfirm":"other12345"}' "$A/api/v1/table/users/auth/change-password")" = "403" ] && [ "$(code -X POST -H "$H" -H 'content-type: application/json' -d "{\"where\":\"id == '$LID'\"}" "$A/api/v1/table/access_links/delete")" = "403" ] && ok "an access key can't use teenybase routes" || bad "key on teenybase routes"
 [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-one")" = "400" ] && ok "p/ needs a name and a file path" || bad "p/ one segment"
 # revoke the link: the key stops working
 R=$(curl -s -X POST -H "Authorization: Bearer $TOK" -H 'content-type: application/json' -d "{\"where\":\"id == '$LID'\",\"returning\":[\"id\"]}" "$A/api/v1/table/access_links/delete"); echo "$R" | grep -q "$LID" && ok "revoke link (teenybase delete)" || bad "revoke: $R"
 R=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-share2/a.txt"); [ "$R" = "401" ] && ok "revoked key -> 401" || bad "revoked key: $R"
-[ "$(curl -s -o /dev/null -w '%{http_code}' "$KEYURL")" = "404" ] && ok "revoked link -> 404" || bad "revoked link"
+[ "$(printf %s "$CODE" | code --data-binary @- "$A/api/v1/access/key")" = "404" ] && ok "revoked link -> 404" || bad "revoked link"
 
 # staff removes a permanent asset
 STAFF=st$RANDOM
@@ -320,6 +324,27 @@ curl -s -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"status":"in_
 curl -s -X DELETE -H "$H0" "$A/api/v1/projects/$P/reports/$RID2" | grep -q deleted_at && [ "$(code -H "$H0" "$A/api/v1/projects/$P/reports/$RID2/image")" = "404" ] && ok "delete a report (tombstone)" || bad "delete report"
 [ "$(code -H "$H0" "$A/api/v1/projects/p-none-$U/reports")" = "404" ] && ok "unknown project -> 404" || bad "unknown project"
 curl -sI "$A/reports" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" && [ "$(code "$A/reports/page.js")" = "200" ] && ok "reports page" || bad "reports page"
+# the catalog of sample assets: anyone reads and filters it, only the admin token writes
+AROW() { echo "{\"values\":{\"kind\":\"model\",\"set_name\":\"e2e-$U\",\"name\":\"$1\",\"label\":\"$1\",\"license\":\"CC0-1.0\",\"source_url\":\"https://example.com/$1\",\"url\":\"https://example.com/$1.glb\",\"tags\":\"[\\\"$3\\\",\\\"e2e\\\"]\",\"authors\":\"[\\\"e2e author\\\"]\",\"size\":10,\"triangles\":$2,\"poly\":\"$3\"}}"; }
+[ "$(admin threepipe_assets/insert "$(AROW small 12 low)")" = "200" ] && [ "$(admin threepipe_assets/insert "$(AROW big 900000 high)")" = "200" ] && ok "the admin token adds assets" || bad "assets: admin insert"
+[ "$(admin threepipe_assets/insert "$(AROW small 12 low)")" != "200" ] && ok "a set has one asset of a name" || bad "assets: duplicate name"
+[ "$(admin threepipe_assets/insert "{\"values\":{\"kind\":\"hdri\",\"set_name\":\"e2e-$U\",\"name\":\"external\",\"label\":\"External\",\"source_url\":\"https://example.com/x\",\"url\":\"https://example.com/x.hdr\",\"metadata\":\"{}\"}}")" = "200" ] && ok "an external asset needs only its links, and an HDRI no triangles" || bad "assets: external insert"
+[ "$(admin threepipe_assets/insert "{\"values\":{\"kind\":\"model\",\"set_name\":\"e2e-$U\",\"name\":\"badjson\",\"label\":\"Bad\",\"url\":\"https://example.com/b.glb\",\"tags\":\"not json\"}}")" != "200" ] && ok "tags, authors and metadata must be valid JSON" || bad "assets: invalid JSON in tags was stored"
+[ "$(code -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$(AROW other 1 low)" "$A/api/v1/table/threepipe_assets/insert")" != "200" ] && ok "a member cannot add an asset" || bad "assets: member insert"
+MQ=$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1],'order':'-triangles'}))" "set_name == 'e2e-$U' & triangles > 100")
+R=$(curl -s "$A/api/v1/table/threepipe_assets/select?$MQ"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);r=d if isinstance(d,list) else d.get('items',d);sys.exit(0 if len(r)==1 and r[0]['name']=='big' else 1)" && ok "anyone can filter the assets, no sign-in" || bad "assets: public select: $R"
+MQ=$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1]}))" "set_name == 'e2e-$U' & json_contains(tags, 'high')")
+R=$(curl -s "$A/api/v1/table/threepipe_assets/select?$MQ"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);r=d if isinstance(d,list) else d.get('items',d);sys.exit(0 if len(r)==1 and r[0]['name']=='big' else 1)" && ok "anyone can filter the assets by a tag" || bad "assets: filter by tag: $R"
+MQ=$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1]}))" "set_name == 'e2e-$U'")
+R=$(curl -s "$A/api/v1/table/threepipe_assets/list?$MQ"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d['total']==3 and len(d['items'])==3 else 1)" && ok "anyone can list the assets with a total" || bad "assets: public list: $R"
+LINK="{\"values\":{\"from_asset\":\"e2e-$U/big\",\"relation\":\"uses\",\"to_asset\":\"e2e-$U/external\"}}"
+[ "$(admin threepipe_asset_links/insert "$LINK")" = "200" ] && [ "$(admin threepipe_asset_links/insert "$LINK")" != "200" ] && ok "a link between assets is stored once" || bad "assets: link insert"
+[ "$(code -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$LINK" "$A/api/v1/table/threepipe_asset_links/insert")" != "200" ] && ok "a member cannot add a link" || bad "assets: member link"
+MQ=$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1]}))" "to_asset == 'e2e-$U/external'")
+R=$(curl -s "$A/api/v1/table/threepipe_asset_links/select?$MQ"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);r=d if isinstance(d,list) else d.get('items',d);sys.exit(0 if len(r)==1 and r[0]['from_asset'].endswith('/big') else 1)" && ok "anyone can read what uses an asset" || bad "assets: reverse link: $R"
+# no log line, wrangler's own request lines included, holds a code sent the new way
+! grep -qF "$CODE" "$TMP/dev.log" && ok "logs never hold the code of a new link" || bad "access code in the logs: $(grep -F "$CODE" "$TMP/dev.log" | head -2)"
+grep -q "GET /api/v1/access/…/key" "$TMP/dev.log" && ! grep -F "$OLDCODE" "$TMP/dev.log" | grep -qv '\[wrangler:' && ok "logs show a code in a path as …" || bad "access code in the logs: $(grep -F "$OLDCODE" "$TMP/dev.log" | grep -v '\[wrangler:' | head -2)"
 echo "failures: $FAILS"
 # what the worker logged, to see why a check failed
 [ $FAILS -eq 0 ] || grep -E '\[cloud\]|ERROR|Error' "$TMP/dev.log" | tail -20

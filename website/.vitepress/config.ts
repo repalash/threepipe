@@ -30,6 +30,7 @@ export default defineConfig({
           {text: 'Viewer API', link: 'guide/viewer-api'},
           {text: 'Core Plugins', link: 'guide/core-plugins'},
           {text: '@threepipe Packages', link: 'guide/threepipe-packages'},
+          {text: 'FAQ', link: 'guide/faq'},
         ]
       },
       {
@@ -37,6 +38,7 @@ export default defineConfig({
         items: [
           {text: '3D Assets', link: 'guide/3d-assets'},
           {text: 'Loading Files', link: 'guide/loading-files'},
+          {text: 'Sample Asset Catalog', link: 'guide/asset-catalog'},
           {text: 'Materials', link: 'guide/materials'},
           {text: 'Exporting Files', link: 'guide/exporting-files'},
           {text: 'Render Pipeline', link: 'guide/render-pipeline'},
@@ -61,6 +63,9 @@ export default defineConfig({
           {text: 'Dynamically Loaded Files', link: 'notes/dynamically-loaded-files'},
           {text: 'Widget Handle Picking', link: 'notes/widget-handle-picking'},
           {text: 'Widgets, Helpers & Gizmos', link: 'notes/widgets-and-helpers'},
+          {text: 'Material Previews', link: 'notes/material-previews'},
+          {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
+          {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
         ]
       },
       {

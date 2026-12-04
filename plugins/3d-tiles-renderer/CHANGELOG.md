@@ -6,9 +6,11 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+## [0.3.4] - 2026-12-01
 
-- NA
+### Fixed
+
+- `TilesRendererPlugin`: `CesiumIonAuthPlugin: true` in the import options threw (the plugin needs `{apiToken}`); only the object form adds the plugin
 
 ## [0.3.3] - 2026-10-23
 

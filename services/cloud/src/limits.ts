@@ -18,9 +18,6 @@ export const UPLOAD_BATCH_BYTES = 40 * MB
 export const UPLOAD_BATCH_FILES = 500
 /** A .md file bigger than this is served as it is, not rendered (the worker's CPU time). */
 export const MARKDOWN_RENDER_BYTES = 2 * 1024 * 1024
-/** s/ shares: days kept by default, and the most `?ttl=` may ask for. */
-export const SHARE_DEFAULT_DAYS = 7
-export const SHARE_MAX_DAYS = 30
 /** POST /api/v1/buckets/<bucket>/missing: paths per call. */
 export const MISSING_PATHS_MAX = 500
 
