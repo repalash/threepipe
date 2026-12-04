@@ -397,6 +397,19 @@ describe('SoftDamagePlugin fit', () => {
         expect(body.geometry).toBe(bodyGeometry)
     })
 
+    test('a body geometry edited in place between plays is fitted again (the fit is not the cached one of its old shape)', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        ctx.ecp.start()
+        const before = comp.bodyFit!.description.length
+        ctx.ecp.stop()
+        // the same geometry object (same uuid, same mesh transform), 20 % longer
+        body.geometry.scale(1, 1, 1.2)
+        ctx.ecp.start()
+        expect(comp.bodyFit!.description.length).toBeGreaterThan(1.1 * before)
+        ctx.ecp.stop()
+    })
+
     test('a container named like a wheel (Wheels over four wheel groups) gives four wheels, a wheel of several meshes one', () => {
         const ctx = setup()
         const {root, comp} = wheeledCar(ctx)

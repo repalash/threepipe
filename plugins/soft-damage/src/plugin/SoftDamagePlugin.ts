@@ -6,6 +6,7 @@ import {
     EntityComponentPlugin,
     Group,
     IMaterial,
+    InterleavedBufferAttribute,
     IObject3D,
     Matrix4,
     Mesh,
@@ -356,12 +357,16 @@ export class SoftDamagePlugin extends AViewerPluginSync {
 
     /**
      * The shape fit of a component's meshes (`fitBodyToMesh`, the wheels apart), and its lattice; null (with a warning)
-     * when it fails, and the bounds fit is used. One fit and build per set of geometries and their placement in the
-     * body's frame. `k`: the scale guard's factor (the fit's `unit`, the lattice's spacing and thickness scaled by it).
+     * when it fails, and the bounds fit is used. One fit and build per set of geometries (and their positions' and
+     * index's versions: a geometry edited in place keeps its uuid, and got the fit of its old shape) and their placement
+     * in the body's frame. `k`: the scale guard's factor (the fit's `unit`, the lattice's spacing and thickness scaled
+     * by it).
      */
     private _shapeFit(c: SoftDamageComponent, body: BodyMeshes, k: number) {
         const parts = body.meshes.filter(m => body.toLattice.has(m))
-        const key = 'shape ' + parts.map(m => (m.geometry as BufferGeometry).uuid + ' ' + body.toLattice.get(m)!.elements.map(v => v.toFixed(5)).join(',')).join(';') +
+        const version = (a: BufferAttribute | InterleavedBufferAttribute) => (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as InterleavedBufferAttribute).data.version : (a as BufferAttribute).version
+        const geometryKey = (g: BufferGeometry) => `${g.uuid} v${version(g.getAttribute('position'))}/${g.index?.version ?? '-'}`
+        const key = 'shape ' + parts.map(m => geometryKey(m.geometry as BufferGeometry) + ' ' + body.toLattice.get(m)!.elements.map(v => v.toFixed(5)).join(',')).join(';') +
             ' wheels ' + body.wheels.map(w => [...w.min, ...w.max].map(v => v.toFixed(4)).join(',')).join(';')
         let entry = this._fits.get(key)
         if (entry === undefined) {
