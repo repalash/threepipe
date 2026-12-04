@@ -8,34 +8,45 @@ import SAMPLES_CSS from './page/samples.css'
  * The public page of the sample asset catalog (`threepipe_assets`, teenybase.ts): /samples, for everyone, signed in or
  * not. It reads the table through teenybase's public table API, like any app, plus one summary here for its counts.
  * Its policy differs from the portal pages' (src/page.ts): the previews come from files.threepipe.org, and the live viewer
- * loads threepipe from unpkg and the assets from wherever their files are (Poly Haven, ambientCG, GitHub...).
+ * loads threepipe by an import map and the assets from wherever their files are (Poly Haven, ambientCG, GitHub...).
  */
-const HEADERS = {
+const BASE_HEADERS = {
     'cache-control': 'no-cache',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
     'x-frame-options': 'DENY',
-    // threepipe (one ES module) and the meshopt decoder from unpkg; Draco and Basis decoders are fetched (cdn.jsdelivr.net) and run
-    // in a blob worker with WebAssembly; asset files and previews come from any https host
-    'content-security-policy': [
-        'default-src \'none\'',
-        'script-src \'self\' https://unpkg.com \'wasm-unsafe-eval\'',
-        'worker-src \'self\' blob:',
-        'style-src \'self\'',
-        'img-src \'self\' https: data: blob:',
-        'media-src https:',
-        'connect-src \'self\' https: data: blob:',
-        'base-uri \'none\'', 'form-action \'none\'', 'frame-ancestors \'none\'',
-    ].join('; '),
 }
+/** The page's import map (samples.html): its exact text, allowed by hash. Computed from the page, so it cannot drift. */
+const IMPORT_MAP = /<script type="importmap">([\s\S]*?)<\/script>/.exec(SAMPLES)?.[1] ?? ''
+let importMapHash: Promise<string> | undefined
+const sha256 = async(text: string) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))))
+async function headers() {
+    importMapHash ??= sha256(IMPORT_MAP)
+    return {...BASE_HEADERS, 'content-security-policy': policy(await importMapHash)}
+}
+/**
+ * threepipe and its plugins (ES modules, from the import map: a build on files.threepipe.org) and the meshopt decoder from
+ * unpkg; Draco and Basis decoders are fetched (cdn.jsdelivr.net) and run in a blob worker with WebAssembly; asset files
+ * and previews come from any https host.
+ */
+const policy = (mapHash: string) => [
+    'default-src \'none\'',
+    `script-src 'self' https://unpkg.com https://files.threepipe.org 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
+    'worker-src \'self\' blob:',
+    'style-src \'self\'',
+    'img-src \'self\' https: data: blob:',
+    'media-src https:',
+    'connect-src \'self\' https: data: blob:',
+    'base-uri \'none\'', 'form-action \'none\'', 'frame-ancestors \'none\'',
+].join('; ')
 
 /** How long the counts are kept at the edge: the catalog changes when an admin inserts rows, a few times a month. */
 const SUMMARY_TTL = 300
 
 export function samplesRoutes(app: Hono<CloudEnv>) {
-    app.get('/samples', c => c.body(SAMPLES, 200, {'content-type': 'text/html; charset=utf-8', ...HEADERS}))
-    app.get('/samples/page.js', c => c.body(SAMPLES_SCRIPT, 200, {'content-type': 'text/javascript; charset=utf-8', ...HEADERS}))
-    app.get('/samples/page.css', c => c.body(SAMPLES_CSS, 200, {'content-type': 'text/css; charset=utf-8', ...HEADERS}))
+    app.get('/samples', async c => c.body(SAMPLES, 200, {'content-type': 'text/html; charset=utf-8', ...await headers()}))
+    app.get('/samples/page.js', async c => c.body(SAMPLES_SCRIPT, 200, {'content-type': 'text/javascript; charset=utf-8', ...await headers()}))
+    app.get('/samples/page.css', async c => c.body(SAMPLES_CSS, 200, {'content-type': 'text/css; charset=utf-8', ...await headers()}))
 
     /**
      * The number of assets of each kind and set, without the ones tagged `broken`: the page's tabs and source list. One

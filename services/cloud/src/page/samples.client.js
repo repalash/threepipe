@@ -6,7 +6,7 @@
 const {el, esc, icon, toast} = UI
 
 const TABLE = '/api/v1/table/threepipe_assets'
-const THREEPIPE = 'https://unpkg.com/threepipe@0.7.0/dist/index.mjs' // the published bundle, three.js included
+// threepipe and @threepipe/plugins-extra-importers come by the page's import map (samples.html): one version of each
 const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, the previews' light too
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
@@ -19,7 +19,13 @@ const SETS = {'khronos': 'Khronos glTF samples', 'gltf-research-scenes': 'glTF r
 // the front page's first picks (`<set>/<name>`); the rows below it come from the catalog
 const FEATURED = ['webgi-worlds/tile_harbour', 'khronos/DamagedHelmet', 'webgi-worlds/tile_volcano', 'khronos/SheenChair', 'webgi-worlds/riad']
 // what the bundle opens without another plugin (by the file's extension or load_as)
-const LIVE = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm', 'hdr', 'exr'])
+const LIVE = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm', 'hdr', 'exr', 'phmatgltf', 'acgzip'])
+// a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
+const BALL = 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-draco.glb' // CC0, Jesus Sandoval
+const SHAPES = [['ball', 'Shader ball'], ['cloth', 'Cloth'], ['sphere', 'Sphere'], ['cube', 'Cube'], ['plane', 'Plane'], ['knot', 'Knot']]
+const LIGHTS = [['studio', 'Studio', STUDIO], ['outdoor', 'Outdoor', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr'],
+    ['sunset', 'Sunset', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_sunset_puresky_1k.hdr']]
+const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap', 'emissiveMap']
 const phone = matchMedia('(max-width: 760px)')
 const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
@@ -237,15 +243,18 @@ async function drawPanel() {
     if (auto) startStage()
 }
 
-/* ---------- the live 3D view (threepipe from unpkg) ---------- */
-let tp = null, viewer = null, stageFor = null, stageToken = 0
+/* ---------- the live 3D view (threepipe by the import map, loaded when an asset opens) ---------- */
+let tp = null, extra = null, viewer = null, stageFor = null, stageToken = 0
+// the material on its stage: the loaded material, the shader ball (loaded once), the shape shown, its maps' first tiling
+let mat = null
 async function startStage() {
     const token = ++stageToken, a = stageFor
     const stage = el('stage'); if (!stage || !a) return
     const over = el('over'); if (over) over.innerHTML = '<span class="note">Loading threepipe…</span>'
     const progress = el('progress')
     try {
-        tp = tp || await import(THREEPIPE)
+        tp = tp || await import('threepipe')
+        if (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
         if (token !== stageToken) return
         const T = tp, canvas = document.createElement('canvas')
         canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
@@ -254,6 +263,12 @@ async function startStage() {
         viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
         viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin, T.Rhino3dmLoadPlugin])
         viewer.scene.backgroundColor = null
+        // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
+        if (extra) {
+            const loader = a.loadAs === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
+            if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.loadAs)
+            viewer.addPluginSync(loader)
+        }
         // threepipe 0.7.0's GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
         // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
         if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + a.r.tags)) {
@@ -276,6 +291,15 @@ async function startStage() {
             chrome.position.set(-0.6, 0, 0); matte.position.set(0.6, 0, 0)
             viewer.scene.addObject(chrome); viewer.scene.addObject(matte)
             viewer.scene.mainCamera.position.set(0, 0.3, 3.2); viewer.scene.mainCamera.target.set(0, 0, 0); viewer.scene.mainCamera.setDirty()
+        } else if (a.r.kind === 'material') {
+            await viewer.setEnvironmentMap(STUDIO)
+            const loaded = await viewer.load(a.url, {fileExtension: a.loadAs})
+            const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
+            if (!material?.isMaterial) throw new Error('the material did not load')
+            if (token !== stageToken) return
+            mat = {material, ball: null, shown: null, shape: '', light: 'studio', tiling: 1, displace: material.displacementScale ?? 0,
+                repeats: MAPS.map(k => material[k]?.repeat?.clone())}
+            await showShape('ball', token)
         } else {
             await viewer.setEnvironmentMap(STUDIO)
             const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
@@ -304,9 +328,64 @@ async function startStage() {
         closeViewerOnly()
     }
 }
+/** Shows the material on a shape: the shader ball and its cloth (one file, loaded once), or a generated one */
+async function showShape(shape, token) {
+    if (!viewer || !mat) return
+    const T = tp, m = mat.material
+    if (mat.shown) mat.shown.removeFromParent()
+    if (shape === 'ball' || shape === 'cloth') {
+        if (!mat.ball) {
+            const ball = await viewer.load(BALL, {autoCenter: true, autoScale: true})
+            if (token !== stageToken || !viewer) return
+            if (!ball) throw new Error('the shader ball did not load')
+            mat.ball = ball
+            ball.removeFromParent()
+        }
+        // its surface is the material named Carpaint; the colour chart and the backdrop are hidden
+        mat.ball.traverse(o => {
+            if (!o.isMesh) return
+            const surface = o.material?.name === 'Carpaint' || o.material === m
+            if (surface) o.material = m
+            // three.js's glTF loader writes the names with underscores (Shader_Ball, Shader_Ball_Cloth)
+            o.visible = /^shader[ _]ball/i.test(o.name) && (shape === 'cloth' ? /cloth/i.test(o.name) : !/cloth/i.test(o.name))
+        })
+        mat.shown = mat.ball
+    } else {
+        // enough vertices for a displacement map to show its relief
+        const geometry = shape === 'cube' ? new T.BoxGeometry(0.8, 0.8, 0.8, 96, 96, 96) : shape === 'plane' ? new T.PlaneGeometry(1.4, 1.4, 256, 256).rotateX(-Math.PI / 2)
+            : shape === 'knot' ? new T.TorusKnotGeometry(0.32, 0.11, 512, 96) : new T.SphereGeometry(0.55, 256, 128)
+        mat.shown = new T.Mesh(geometry, m)
+        mat.shown.name = shape
+    }
+    viewer.scene.addObject(mat.shown)
+    mat.shape = shape
+    frameShape()
+}
+/** Every shape from the same three-quarter front view, the plane from above at an angle */
+function frameShape() {
+    if (!viewer || !mat?.shown) return
+    const cam = viewer.scene.mainCamera
+    if (mat.shape === 'plane') { cam.position.set(0, 1.3, 1.1); cam.target.set(0, 0, 0); cam.setDirty(); return }
+    cam.position.set(0.55, 0.35, 1); cam.target.set(0, 0, 0); cam.setDirty()
+    return viewer.fitToView(mat.shown, 1.3, 0)
+}
+function setTiling(t) {
+    if (!mat) return
+    mat.tiling = t
+    MAPS.forEach((k, i) => { const tex = mat.material[k]; if (tex && mat.repeats[i]) { tex.repeat.copy(mat.repeats[i]).multiplyScalar(t); tex.needsUpdate = true } })
+    mat.material.setDirty?.()
+}
 function drawStageBar(a) {
     const bar = el('stagebar'); if (!bar) return
     bar.hidden = false
+    if (a.r.kind === 'material' && mat) {
+        const seg = (attr, items, on) => '<span class="seg">' + items.map(([k, label]) => '<button type="button" ' + attr + '="' + k + '" class="' + (k === on ? 'on' : '') + '">' + esc(label) + '</button>').join('') + '</span>'
+        bar.innerHTML = seg('data-shape', SHAPES, mat.shape) + seg('data-light', LIGHTS, mat.light)
+            + '<label class="muted exposure">Tiling <input type="range" min="0.25" max="4" step="0.25" value="' + mat.tiling + '" data-tiling aria-label="Tiling"></label>'
+            + (mat.material.displacementMap ? '<label class="muted exposure">Relief <input type="range" min="0" max="' + Math.max(0.2, (mat.displace || 0.05) * 4).toFixed(3) + '" step="0.001" value="' + (mat.material.displacementScale || 0) + '" data-relief aria-label="Relief (displacement)"></label>' : '')
+            + '<span class="grow"></span><button data-reset>' + icon('refresh') + 'Reset view</button>'
+        return
+    }
     bar.innerHTML = '<span class="muted">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
         + (a.r.kind === 'hdri' ? '<label class="muted exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' : '')
         + '<button data-reset>' + icon('refresh') + 'Reset view</button>'
@@ -315,7 +394,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelector('canvas')?.remove()
 }
-function closeStage() { stageToken++; stageFor = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; closeViewerOnly() }
 
 /* ---------- events ---------- */
 const filtersKey = () => FILTERS.map(k => S[k]).join('\u0001')
@@ -328,7 +407,7 @@ function go(changes, push) {
     drawPanel()
 }
 document.addEventListener('click', e => {
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -345,9 +424,16 @@ document.addEventListener('click', e => {
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', set: '', license: '', order: '', tag: ''}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()
+    else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))
+    else if (t.dataset.light && mat && viewer) {
+        const light = LIGHTS.find(([k]) => k === t.dataset.light)
+        mat.light = light[0]
+        viewer.setEnvironmentMap(light[2]).then(() => stageFor && drawStageBar(stageFor))
+    }
     else if (t.hasAttribute('data-reset') && viewer && stageFor) {
         const a = stageFor, cam = viewer.scene.mainCamera
         if (a.r.kind === 'hdri') { cam.position.set(0, 0.3, 3.2); cam.target.set(0, 0, 0); cam.setDirty() }
+        else if (mat) frameShape()
         else viewer.fitToView(undefined, 1.25, 0.3)
     }
 })
@@ -356,6 +442,8 @@ document.addEventListener('input', e => {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)
     }
+    if (e.target.matches?.('[data-tiling]')) setTiling(Number(e.target.value))
+    if (e.target.matches?.('[data-relief]') && mat) { mat.material.displacementScale = Number(e.target.value); mat.material.setDirty?.() }
 })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.a && !document.querySelector('dialog[open]')) go({a: ''}, true) })
 let typing
