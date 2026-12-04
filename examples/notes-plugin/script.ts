@@ -5,6 +5,7 @@ import {NotesPlugin, StickyNotesUiPlugin} from '@threepipe/plugin-tweakpane-edit
 async function init() {
 
     const viewer = new ThreeViewer({
+        renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         plugins: [LoadingScreenPlugin, PickingPlugin],
@@ -17,10 +18,11 @@ async function init() {
         contextProvider: () => 'Notes example', // extra text for the "+ Context" line
     }))
     // The notes as post-its over the canvas: a post-it per note (board), or one post-it with all of them (stack)
-    viewer.addPluginSync(new StickyNotesUiPlugin('threepipe-example-sticky-notes'))
+    // false: show the post-its at once (the plugin starts them minimized by default)
+    viewer.addPluginSync(new StickyNotesUiPlugin('threepipe-example-sticky-notes', false))
 
     // the settings of the notes and of the post-its
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
     ui.setupPluginUi(StickyNotesUiPlugin, {expanded: true})
     ui.setupPluginUi(NotesPlugin, {expanded: true})
     ui.setupPluginUi(PickingPlugin)
