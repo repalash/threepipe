@@ -1,12 +1,12 @@
 import {
     _testFinish, _testStart,
     BoxGeometry,
+    BufferGeometry2,
     Color,
     CylinderGeometry,
     ExtendedCopyPass,
     GBufferPlugin,
     GLTFAnimationPlugin,
-    BufferGeometry2,
     Group2,
     IObject3D,
     InstancedMesh2,
@@ -16,7 +16,7 @@ import {
     PhysicalMaterial,
     PlaneGeometry,
     Quaternion,
-    SphereGeometry,
+    RingGeometry,
     ThreeViewer,
     TorusGeometry,
     Vector3,
@@ -26,9 +26,11 @@ import {SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@three
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 // What the velocity buffer is for: temporal anti-aliasing (TAA) and the screen-space reflections blend each frame with
-// the frames before, moved by how each pixel moved. Without the buffer they only know how the camera moved, so
-// anything else that moves smears and leaves a trail (and so does its reflection on the floor). Turn the buffer off in
-// the card to see it, and "Show motion" to see the buffer itself.
+// the frames before, moved by how each pixel moved. Without the buffer they know only how the camera moved.
+// That is enough for what stands still, but not for a moving object the camera follows, like a car in a racing game:
+// it stays in place on the screen, so its pixels did not move, while the camera's motion says they did. TAA then blends
+// in the wrong pixels: the car smears and leaves a ghost. The screen is split: left of the line the buffer holds the
+// camera's motion only (as without the buffer), right of it the full motion (VelocityBufferPlugin.split).
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -43,45 +45,121 @@ const velocity = viewer.addPluginSync(new VelocityBufferPlugin())
 velocity.split = 0.5
 const animations = viewer.addPluginSync(GLTFAnimationPlugin)
 
+type SceneName = 'chase' | 'shapes'
 const state = {
-    scene: 'shapes' as 'shapes' | 'models',
+    scene: 'chase' as SceneName,
     speed: 1,
     paused: false,
     showMotion: false,
     time: 0,
 }
 
-// ---------- the floor: glossy, so the reflections of the moving things show their history too ----------
+// ---------- chase: a truck driving round a road at 65 km/h, the camera behind it; trucks coming the other way ----------
 
-function floor() {
-    const m = new Mesh(new PlaneGeometry(40, 40), new PhysicalMaterial({color: 0xd8dde3, roughness: 0.08, metalness: 0}))
-    m.rotation.x = -Math.PI / 2
-    m.name = 'floor'
-    return m
+// From threepipe's sample asset catalog (https://threepipe.org/guide/asset-catalog): Cesium Milk Truck, CC BY 4.0, by
+// Cesium (Khronos glTF Sample Assets)
+const TRUCK = 'https://samples.threepipe.org/khronos/CesiumMilkTruck.glb'
+/** The truck model's front relative to +x (measured on the page). */
+const TRUCK_YAW = Math.PI / 2
+const ROAD_RADIUS = 30
+/** m/s: 90 km/h, about 40 cm a frame at 60 fps (a few cm a frame, and TAA's colour clamp hides the error either way). */
+const TRUCK_SPEED = 25
+const POSTS = 160
+
+async function chase() {
+    const group = new Group2()
+    group.name = 'chase'
+    viewer.scene.addObject(group)
+
+    const road = new Mesh(new RingGeometry(ROAD_RADIUS - 4, ROAD_RADIUS + 4, 160, 1), new PhysicalMaterial({color: 0x5b6068, roughness: 0.55}))
+    road.rotation.x = -Math.PI / 2
+    road.position.y = 0.005
+    road.name = 'road'
+    group.add(road)
+
+    // red and white posts on both sides of the road: they stand still (the camera's motion is enough for them, on both
+    // sides of the split)
+    const post = new BufferGeometry2()
+    post.copy(new BoxGeometry(0.22, 1.1, 0.22))
+    post.translate(0, 0.55, 0)
+    const posts = new InstancedMesh2(post, new PhysicalMaterial({roughness: 0.4}), POSTS)
+    posts.name = 'posts'
+    const m = new Matrix4(), color = new Color()
+    for (let i = 0; i < POSTS; i++) {
+        const a = i / (POSTS / 2) * Math.PI * 2, r = i % 2 ? ROAD_RADIUS + 4.6 : ROAD_RADIUS - 4.6
+        posts.setMatrixAt(i, m.makeTranslation(Math.cos(a) * r, 0, Math.sin(a) * r))
+        posts.setColorAt(i, color.set(Math.floor(i / 2) % 2 ? 0xe8483b : 0xf4f4f4))
+    }
+    group.add(posts)
+
+    // one truck the camera follows (inner lane), two coming the other way (outer lane). Loaded once (loading the same
+    // file again gives the same object), the others are clones; GLTFAnimationPlugin turns each one's wheels
+    const trucks: IObject3D[] = []
+    const first = await viewer.load<IObject3D>(TRUCK, {autoCenter: false, autoScale: false})
+    if (first) {
+        first.autoScale?.(1.3)
+        group.add(first)
+        trucks.push(first)
+        for (let i = 1; i < 3; i++) {
+            const copy = first.clone()
+            group.add(copy)
+            trucks.push(copy)
+        }
+    }
+
+    const camera = viewer.scene.mainCamera
+    const p = new Vector3(), behind = new Vector3()
+    const update = (t: number) => {
+        trucks.forEach((truck, i) => {
+            // the followed truck goes one way round, the others the other way, in the outer lane
+            const dir = i === 0 ? 1 : -1, r = i === 0 ? ROAD_RADIUS - 1.8 : ROAD_RADIUS + 1.8
+            const a = dir * t * TRUCK_SPEED / r + i * 2.1
+            truck.position.set(Math.cos(a) * r, 0, Math.sin(a) * r)
+            // along the road: the motion is dir * (-sin a, 0, cos a); a model facing +x turned by -a - 90 deg (+180 the
+            // other way)
+            truck.rotation.set(0, -a - Math.PI / 2 + TRUCK_YAW + (dir < 0 ? Math.PI : 0), 0)
+            truck.setDirty?.()
+        })
+        // the camera behind the followed truck, a little above it
+        const lead = trucks[0]
+        if (lead) {
+            lead.getWorldPosition(p)
+            const a = t * TRUCK_SPEED / (ROAD_RADIUS - 1.8)
+            behind.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(4.2)
+            camera.position.copy(p).add(behind)
+            camera.position.y = 1.9
+            camera.target.copy(p)
+            camera.target.y = 1
+            camera.setDirty()
+        }
+        group.setDirty?.()
+    }
+    return {group, update}
 }
 
-// ---------- the shapes: a ring of instanced cubes (each with its own motion), a spinning wheel, a fast slider ----------
+// ---------- shapes: a ring of instanced cubes (each with its own motion), a spinning wheel; the camera orbits ----------
 
 const RING = 300
 const ringOrbits = Array.from({length: RING}, (_, i) => {
-    // deterministic: the same ring on every load (and in the example's screenshot test)
+    // deterministic: the same ring on every load
     const r = (k: number) => {
         const x = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453
         return x - Math.floor(x)
     }
     return {
         radius: 2.4 + r(1) * 2.2,
-        speed: (0.3 + r(2) * 0.9) * (r(3) < 0.3 ? -1 : 1), // some go the other way
+        speed: (1.5 + r(2) * 2.5) * (r(3) < 0.3 ? -1 : 1), // fast (rad/s); some go the other way
         phase: r(4) * Math.PI * 2,
         height: 0.25 + r(5) * 0.9,
         bob: r(6) * Math.PI * 2,
-        spin: 1 + r(7) * 3,
+        spin: 2 + r(7) * 4,
     }
 })
 
 function shapes() {
     const group = new Group2()
     group.name = 'shapes'
+    viewer.scene.addObject(group)
 
     const box = new BufferGeometry2()
     box.copy(new BoxGeometry(0.16, 0.16, 0.16))
@@ -104,94 +182,16 @@ function shapes() {
     wheel.position.set(0, 1.1, 0)
     group.add(wheel)
 
-    const slider = new Mesh(new SphereGeometry(0.28, 32, 16), new PhysicalMaterial({color: 0xe8483b, roughness: 0.25}))
-    slider.name = 'fast slider'
-    group.add(slider)
-
     const q = new Quaternion(), p = new Vector3(), s = new Vector3(1, 1, 1), m = new Matrix4(), axis = new Vector3(0.3, 1, 0.2).normalize()
     const update = (t: number) => {
         for (let i = 0; i < RING; i++) {
             const o = ringOrbits[i], a = o.phase + o.speed * t
-            p.set(Math.cos(a) * o.radius, o.height + Math.sin(t * 1.5 + o.bob) * 0.15, Math.sin(a) * o.radius)
+            p.set(Math.cos(a) * o.radius, o.height + Math.sin(t * 3 + o.bob) * 0.15, Math.sin(a) * o.radius)
             q.setFromAxisAngle(axis, t * o.spin)
             ring.setMatrixAt(i, m.compose(p, q, s))
         }
         ring.instanceMatrix.needsUpdate = true
-        wheel.rotation.z = -t * 4
-        slider.position.set(Math.sin(t * 1.3) * 5, 0.28, 2.2)
-        group.setDirty?.()
-    }
-    return {group, update}
-}
-
-// ---------- the models: milk trucks driving round (their wheels turn by their own animation), instanced avocados ----------
-
-// From threepipe's sample asset catalog (https://threepipe.org/guide/asset-catalog):
-// Cesium Milk Truck, CC BY 4.0, by Cesium; Avocado, CC0, by Microsoft (Khronos glTF Sample Assets)
-const TRUCK = 'https://samples.threepipe.org/khronos/CesiumMilkTruck.glb'
-const AVOCADO = 'https://samples.threepipe.org/khronos/Avocado.glb'
-const TRUCKS = 3, AVOCADOS = 200
-/** The truck model's front relative to +x (checked on the page). */
-const TRUCK_YAW = Math.PI / 2
-
-async function models() {
-    const group = new Group2()
-    group.name = 'models'
-    viewer.scene.addObject(group)
-    const trucks: IObject3D[] = []
-    // loaded once (loading the same file again gives the same object); the others are clones. Each one in the scene
-    // gets its own animation mixer from GLTFAnimationPlugin (its wheels turn on their own)
-    const first = await viewer.load<IObject3D>(TRUCK, {autoCenter: false, autoScale: false})
-    if (first) {
-        first.autoScale?.(1.1)
-        group.add(first)
-        trucks.push(first)
-        for (let i = 1; i < TRUCKS; i++) {
-            const copy = first.clone()
-            group.add(copy)
-            trucks.push(copy)
-        }
-    }
-
-    // only its mesh is used (instanced), so it is imported, not added to the scene
-    const avocado = await viewer.import<IObject3D>(AVOCADO)
-    let field: InstancedMesh2 | undefined
-    if (avocado) {
-        avocado.updateMatrixWorld(true)
-        let source: IObject3D | undefined
-        avocado.traverse(o => { if (!source && o.isMesh && o.geometry) source = o })
-        if (source?.geometry) {
-            // the mesh's own transform baked into the geometry, scaled to ~12 cm
-            const g = new BufferGeometry2()
-            g.copy(source.geometry)
-            g.applyMatrix4(source.matrixWorld)
-            g.computeBoundingSphere()
-            const k = 0.12 / (g.boundingSphere?.radius || 1)
-            g.scale(k, k, k)
-            field = new InstancedMesh2(g, source.material, AVOCADOS)
-            field.name = 'instanced avocados'
-            group.add(field)
-        }
-    }
-
-    const q = new Quaternion(), p = new Vector3(), s = new Vector3(1, 1, 1), m = new Matrix4(), up = new Vector3(0, 1, 0)
-    const update = (t: number) => {
-        trucks.forEach((truck, i) => {
-            const a = t * 0.45 + i * Math.PI * 2 / TRUCKS, r = 2.2
-            truck.position.set(Math.cos(a) * r, 0, Math.sin(a) * r)
-            // facing along the circle: the motion is (-sin a, 0, cos a); a model facing +x turned by -a - 90 deg
-            truck.rotation.set(0, -a - Math.PI / 2 + TRUCK_YAW, 0)
-            truck.setDirty?.()
-        })
-        if (field) {
-            for (let i = 0; i < AVOCADOS; i++) {
-                const o = ringOrbits[i], a = o.phase + o.speed * t * 0.8
-                p.set(Math.cos(a) * (o.radius + 0.6), o.height + 0.2, Math.sin(a) * (o.radius + 0.6))
-                q.setFromAxisAngle(up, t * o.spin)
-                field.setMatrixAt(i, m.compose(p, q, s))
-            }
-            field.instanceMatrix.needsUpdate = true
-        }
+        wheel.rotation.z = -t * 6
         group.setDirty?.()
     }
     return {group, update}
@@ -217,46 +217,49 @@ async function init() {
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {setBackground: false})
     viewer.scene.backgroundColor = new Color(0xeef1f4)
 
-    viewer.scene.addObject(floor())
-    const sceneShapes = shapes()
-    viewer.scene.addObject(sceneShapes.group)
-    let sceneModels: Awaited<ReturnType<typeof models>> | undefined
+    const floor = new Mesh(new PlaneGeometry(120, 120), new PhysicalMaterial({color: 0xd8dde3, roughness: 0.12, metalness: 0}))
+    floor.rotation.x = -Math.PI / 2
+    floor.name = 'floor'
+    viewer.scene.addObject(floor)
 
     const camera = viewer.scene.mainCamera
-    camera.position.set(0, 3.2, 8.5)
-    camera.target.set(0, 0.6, 0)
-    camera.setDirty()
-    const controls = camera.controls as any
-    if (controls) {
-        controls.autoRotate = true
-        controls.autoRotateSpeed = 0.6
-    }
+    const controls = camera.controls as {autoRotate?: boolean, autoRotateSpeed?: number} | undefined
+    const scenes: Partial<Record<SceneName, {group: Group2, update: (t: number) => void}>> = {}
 
-    const setScene = async(s: 'shapes' | 'models') => {
+    const setScene = async(s: SceneName) => {
         state.scene = s
-        if (s === 'models' && !sceneModels) {
-            sceneModels = await models()
+        if (!scenes[s]) scenes[s] = s === 'chase' ? await chase() : shapes()
+        if (s === 'chase') {
             animations.loopAnimations = true
             await animations.playAnimation()
         }
-        sceneShapes.group.visible = s === 'shapes'
-        if (sceneModels) sceneModels.group.visible = s === 'models'
+        for (const [name, sc] of Object.entries(scenes)) if (sc) sc.group.visible = name === s
+        // the chase camera follows the truck; in the shapes scene the camera orbits and can be dragged
+        camera.setInteractions(s !== 'chase', 'velocity-example')
+        if (controls) {
+            controls.autoRotate = s === 'shapes'
+            controls.autoRotateSpeed = 1.5
+        }
+        if (s === 'shapes') {
+            camera.position.set(0, 3.2, 8.5)
+            camera.target.set(0, 0.6, 0)
+            camera.setDirty()
+        }
         viewer.scene.setDirty({refreshScene: true})
     }
 
     viewer.addEventListener('preFrame', (e) => {
         if (!state.paused) state.time += (e.deltaTime || 0) / 1000 * state.speed
-        animations.animationSpeed = state.paused ? 0 : state.speed
-        if (state.scene === 'shapes') sceneShapes.update(state.time)
-        else sceneModels?.update(state.time)
+        animations.animationSpeed = state.paused ? 0 : state.speed * 2
+        scenes[state.scene]?.update(state.time)
         if (!state.paused) viewer.setDirty()
     })
 
     createExampleCard(viewer, {
         description: [
-            'TAA and the floor reflections blend each frame with the ones before. The velocity buffer tells them how each pixel moved.',
-            'Left of the split the buffer holds the camera motion only, as without it: the moving things smear there and their reflections drag behind. The floor stays sharp, since camera motion is known anyway. Drag the split, or turn the buffer off.',
-            'Show motion draws the buffer: grey is still, redder moves right, greener moves up. Every cube in the ring has its own motion. Turn off the camera orbit to see only the objects move.',
+            'TAA blends each frame with the ones before, moved by how each pixel moved. The velocity buffer tells it how; without it, only the camera\'s motion is known.',
+            'The screen is split. Left: camera motion only, as without the buffer. The truck the camera follows smears and ghosts there (its logo doubles), and so do the trucks coming the other way. Right: with the buffer, sharp. The road and posts look the same on both sides.',
+            'Show motion draws the buffer (grey: still, redder: moving right, greener: moving up).',
         ],
         actions: [
             {type: 'slider', label: 'Split', property: [velocity, 'split'], bounds: [0, 1], stepSize: 0.01},
@@ -265,14 +268,15 @@ async function init() {
             {type: 'checkbox', label: 'Show motion', property: [state, 'showMotion'], onChange: () => viewer.setDirty()},
             {
                 type: 'dropdown', label: 'Scene', property: [state, 'scene'],
-                children: [{label: 'Shapes', value: 'shapes'}, {label: 'Models', value: 'models'}],
+                children: [{label: 'Chase', value: 'chase'}, {label: 'Shapes', value: 'shapes'}],
                 onChange: () => setScene(state.scene),
             },
-            {type: 'slider', label: 'Speed', property: [state, 'speed'], bounds: [0, 3], stepSize: 0.1},
+            {type: 'slider', label: 'Speed', property: [state, 'speed'], bounds: [0, 2], stepSize: 0.1},
             {type: 'checkbox', label: 'Pause', property: [state, 'paused'], onChange: () => viewer.setDirty()},
-            {type: 'checkbox', label: 'Camera orbit', property: [controls, 'autoRotate'], hidden: () => !controls},
         ],
     })
+
+    await setScene('chase')
 }
 
 _testStart()
