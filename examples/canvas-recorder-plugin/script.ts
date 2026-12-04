@@ -27,7 +27,6 @@ async function init() {
     const popmotion = viewer.addPluginSync(PopmotionPlugin)
     const recorder = viewer.addPluginSync(CanvasRecorderPlugin)
 
-    // A small animated scene
     viewer.scene.addObject(new HemisphereLight2(0xffffff, 0x444466, 2))
     const light = viewer.scene.addObject(new DirectionalLight2(0xffffff, 3))
     light.position.set(3, 5, 2)

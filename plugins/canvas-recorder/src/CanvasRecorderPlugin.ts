@@ -32,9 +32,6 @@ import {isMediaRecorderSupported, MediaStreamRecorder} from './recorders/MediaSt
  */
 export type CanvasRecorderMode = 'video' | 'images' | 'realtime'
 
-/**
- * State of {@link CanvasRecorderPlugin}.
- */
 export type CanvasRecorderState = 'idle' | 'starting' | 'recording' | 'stopping'
 
 /**
@@ -374,9 +371,6 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
     private _session?: RecordingSession
     private _needsFrameCallback = false
 
-    /**
-     * Current state.
-     */
     get state(): CanvasRecorderState {
         return this._state
     }
