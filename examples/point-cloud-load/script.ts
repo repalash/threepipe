@@ -30,10 +30,10 @@ async function init() {
         plugins: [LoadingScreenPlugin, PLYLoadPlugin, PCDLoadPlugin, XYZLoadPlugin],
     })
     viewer.scene.setBackgroundColor('#17181c')
-    // the four clouds in a row, looked at from a little to their left, so they are clear of the card
+    // the four clouds in a row, far enough back that they fit between the card and the settings panel
     const camera = viewer.scene.mainCamera
-    camera.position.set(-2.4, 0.3, 13)
-    camera.target.set(-2.4, 0, 0)
+    camera.position.set(0, 0.3, 15)
+    camera.target.set(0, 0, 0)
     camera.setDirty()
 
     const clouds: Cloud[] = [

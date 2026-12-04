@@ -31,9 +31,9 @@ async function init() {
     const gbuffer = viewer.addPluginSync(GBufferPlugin)
     viewer.scene.setBackgroundColor('#17181c')
     const camera = viewer.scene.mainCamera
-    // looking a little to the left of the clouds, so they are clear of the card
-    camera.position.set(-1.6, 0.4, 9.5)
-    camera.target.set(-1.6, 0, 0)
+    // far enough back that the three clouds fit between the card and the settings panel
+    camera.position.set(0, 0.4, 11)
+    camera.target.set(0, 0, 0)
     camera.setDirty()
 
     // the same cloud three times, one for each size mode: points on the surface of a torus knot, coloured along it
