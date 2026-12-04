@@ -18,9 +18,7 @@ async function init() {
     const container = viewer.container
     const toast = (message: string, options?: IDialogToastOptions) => viewer.dialog.toast?.(message, {container, ...options})
 
-    // An app wraps toast once to change the toasts of one source or one error. Here: the error toasts of the upload
-    // actions (source: the id of the action) get a friendlier message and a Retry button that runs the same action
-    // again; an offline error (what the action threw, with its code) says so.
+    // An app wraps toast once to change the toasts of one source (the id of an action) or one error
     const base = htmlDialogWrapper
     const state = {wrap: false, top: 12}
     const setWrap = (on: boolean) => {
@@ -45,19 +43,16 @@ async function init() {
                 {type: 'button', label: 'Info', icon: 'info', value: () => toast('Link copied')},
                 {type: 'button', label: 'Warning', icon: 'triangle', value: () => toast('The file is large: the export takes a while', {kind: 'warn'})},
                 {type: 'button', label: 'Error', icon: 'x', value: () => toast('Export failed: no write access', {kind: 'error'})},
-                // an action: a button after the message; the toast stays longer (8 s)
+                // a toast with an action stays longer (8 s)
                 {type: 'button', label: 'With a button (Undo)', icon: 'undo-2', value: () => toast('Object deleted', {action: {label: 'Undo', onClick: () => toast('Restored')}})},
-                // duration 0: it stays until a click
                 {type: 'button', label: 'Stays until a click', icon: 'timer', value: () => toast('Click me to close', {duration: 0})},
                 // at most 3 in a container: a new one takes out the oldest one without a button first
                 {type: 'button', label: 'Five at once (3 stay)', icon: 'layers', value: () => {
                     for (let i = 1; i <= 5; i++) toast('Toast ' + i)
                 }},
-                // without a container: fixed at the top centre of the page
                 {type: 'button', label: 'On the page', icon: 'maximize', value: () => viewer.dialog.toast?.('A toast on the page')},
             ]},
             {type: 'folder', label: 'Actions', children: [
-                // viewer.actions shows the error of an action in a toast of the viewer (toastResults), with source and error
                 exampleAction(viewer, {
                     id: 'example.upload', label: 'Upload (fails)', icon: 'arrow-up', shortcut: 'Shift+U',
                     run: async() => ({error: 'Upload failed: no server in this example'}),
@@ -71,9 +66,8 @@ async function init() {
                 {type: 'checkbox', label: 'Wrap toast (by source and error)', icon: 'wand-sparkles', property: [state, 'wrap'], onChange: () => setWrap(state.wrap)},
             ]},
             {type: 'folder', label: 'Place and look', children: [
-                // the place and the look: CSS variables of the dialog on the container (or the page)
                 {type: 'slider', label: 'Top', bounds: [0, 200], stepSize: 1, property: [state, 'top'], onChange: () => container.style.setProperty('--dialog-toast-top', state.top + 'px')},
-                // at the bottom: a CSS rule of the page (see index.html) moves the toasts to the bottom centre
+                // the CSS rule is in index.html
                 {type: 'button', label: 'At the bottom (on or off)', icon: 'arrow-down', value: () => {
                     document.body.classList.toggle('toasts-bottom')
                     toast(document.body.classList.contains('toasts-bottom') ? 'The toasts are at the bottom' : 'The toasts are at the top')

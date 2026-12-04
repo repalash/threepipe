@@ -350,7 +350,6 @@ describe('ViewerActions', () => {
         const {viewer, actions} = setup()
         actions.register(action('upload', {run: () => ({error: 'Upload failed', warn: 'The file is large'})}))
         await actions.run('upload')
-        // source: the id of the action, so an app that wraps toast knows which action it is about
         expect(viewer.dialog.toast.mock.calls).toEqual([
             ['Upload failed', {kind: 'error', container: viewer.container, source: 'upload', error: 'Upload failed'}],
             ['The file is large', {kind: 'warn', container: viewer.container, source: 'upload'}],

@@ -1058,7 +1058,6 @@ describe('recorder failure', () => {
         const error = new Error('the encoder failed')
         rec.setState('error', {error: {error}}) // an ErrorEvent holds the error
         expect(toast.mock.calls[0][0]).toBe('Canvas Recorder: the encoder failed')
-        // the error of the toast is the one inside the event, for an app that wraps toast
         expect(toast.mock.calls[0][1].error).toBe(error)
     })
 

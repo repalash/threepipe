@@ -67,7 +67,6 @@ export interface ViewerActionsEventMap {
  * Runs an action and waits for it. The action starts at once (before the first `await`). An error that it throws is
  * logged and returned as the `error` of the result.
  */
-/** Runs an action: its result, and what it threw (its `error` is then the message of that) */
 async function runAction(action: ViewerAction): Promise<{result: ViewerActionResult, thrown?: unknown}> {
     try {
         return {result: await action.run() ?? {}}
@@ -393,7 +392,6 @@ export class ViewerActions extends EventDispatcher<ViewerActionsEventMap> {
         this.dispatchEvent({type: 'actionRun', action, result})
         const viewer = this.viewer
         if (this.toastResults && viewer) {
-            // the id of the action is the source; the error is what it threw, else the error of its result
             const options = {container: viewer.container, source: action.id}
             if (result.error) viewer.dialog.toast?.(result.error, {...options, kind: 'error', error: thrown ?? result.error})
             if (result.warn) viewer.dialog.toast?.(result.warn, {...options, kind: 'warn'})
