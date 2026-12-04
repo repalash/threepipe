@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry} from 'three'
+import {BufferAttribute, BufferGeometry, InterleavedBufferAttribute} from 'three'
 import type {RigidBlock} from '../lattice'
 
 /** A connected piece of a geometry: its triangles (indices of their first corner in the index) and its box. */
@@ -78,11 +78,15 @@ function subset(g: BufferGeometry, idx: ArrayLike<number>, triangles: number[]) 
         index.push(r)
     }
     const out = new BufferGeometry()
-    for (const [key, a] of Object.entries(g.attributes) as [string, BufferAttribute][]) {
-        // the same array type (a normalised Uint8 colour stays one)
-        const s = a.itemSize, Ctor = (a.array as Float32Array).constructor as new (n: number) => Float32Array
+    for (const [key, a] of Object.entries(g.attributes) as [string, BufferAttribute | InterleavedBufferAttribute][]) {
+        // the stored values, copied as they are into the same array type (a normalized Uint8 colour stays one: read
+        // through getComponent it is decoded to 0-1, and 255 written back as 1). An interleaved attribute's values sit
+        // in its buffer at its offset, a stride apart; the copy is a plain attribute.
+        const s = a.itemSize, inter = a instanceof InterleavedBufferAttribute
+        const src = inter ? a.data.array : a.array, stride = inter ? a.data.stride : s, offset = inter ? a.offset : 0
+        const Ctor = (src as Float32Array).constructor as new (n: number) => Float32Array
         const dst = new Ctor(order.length * s)
-        for (let i = 0; i < order.length; i++) for (let k = 0; k < s; k++) dst[i * s + k] = a.getComponent(order[i], k)
+        for (let i = 0; i < order.length; i++) for (let k = 0; k < s; k++) dst[i * s + k] = src[order[i] * stride + offset + k]
         out.setAttribute(key, new BufferAttribute(dst, s, a.normalized))
     }
     out.setIndex(index)

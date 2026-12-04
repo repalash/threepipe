@@ -94,6 +94,28 @@ describe('DamageDeformer', () => {
         expect(maxDiff(g.getAttribute('normal').array, ref.getAttribute('normal').array)).toBeLessThan(1e-6)
     })
 
+    test('a mesh with interleaved positions follows the lattice as the same mesh with plain ones, and its other interleaved data is kept', () => {
+        const plain = surfaceGeometry(), src = plain.getAttribute('position').array as Float32Array, n = src.length / 3
+        // the same positions interleaved with a uv (5 floats a vertex): vertex i's uv is (i, -i)
+        const data = new Float32Array(5 * n)
+        for (let i = 0; i < n; i++) { data.set(src.subarray(3 * i, 3 * i + 3), 5 * i); data[5 * i + 3] = i; data[5 * i + 4] = -i }
+        const ib = new InterleavedBuffer(data, 5), g = plain.clone()
+        g.setAttribute('position', new InterleavedBufferAttribute(ib, 3, 0))
+        g.setAttribute('uv', new InterleavedBufferAttribute(ib, 2, 3))
+        const a = new DamageDeformer(new DamageLattice(lattice)), b = new DamageDeformer(new DamageLattice(lattice))
+        a.addMesh(new Mesh(g, new MeshBasicMaterial()))
+        b.addMesh(new Mesh(plain, new MeshBasicMaterial()))
+        const D = dented()
+        a.update(D, 1); b.update(D, 1)
+        const pg = g.getAttribute('position'), pp = plain.getAttribute('position')
+        expect(pg.count).toBe(n)
+        let diff = 0
+        for (let i = 0; i < n; i++) diff = Math.max(diff, Math.abs(pg.getX(i) - pp.getX(i)), Math.abs(pg.getY(i) - pp.getY(i)), Math.abs(pg.getZ(i) - pp.getZ(i)))
+        expect(diff).toBeLessThan(1e-6)
+        const uv = g.getAttribute('uv')
+        for (let i = 0; i < n; i++) { expect(uv.getX(i)).toBe(i); expect(uv.getY(i)).toBe(-i) }
+    })
+
     test('the deformed geometry\'s bounds follow its points (raycasts test them first)', () => {
         const g = surfaceGeometry()
         g.computeBoundingBox(); g.computeBoundingSphere()
@@ -298,5 +320,33 @@ describe('rigid block of a model part', () => {
         block!.computeBoundingBox(); rest!.computeBoundingBox()
         expect(block!.boundingBox!.max.z).toBeCloseTo(1.4, 5)
         expect(rest!.boundingBox!.max.z).toBeCloseTo(1.715, 5)
+    })
+
+    test('the split keeps each attribute\'s stored values: normalized colours and interleaved data', () => {
+        const g = engineGroup()
+        const n = g.getAttribute('position').count
+        // a normalized Uint8 colour (a model's vertex colour): vertex i stores (i % 256, 255, 7)
+        const col = new Uint8Array(3 * n)
+        for (let i = 0; i < n; i++) { col[3 * i] = i % 256; col[3 * i + 1] = 255; col[3 * i + 2] = 7 }
+        g.setAttribute('color', new BufferAttribute(col, 3, true))
+        // an interleaved uv and a padding float, 3 floats a vertex: vertex i stores uv (i, -i)
+        const buf = new Float32Array(3 * n)
+        for (let i = 0; i < n; i++) { buf[3 * i] = i; buf[3 * i + 1] = -i; buf[3 * i + 2] = 99 }
+        g.setAttribute('uv', new InterleavedBufferAttribute(new InterleavedBuffer(buf, 3), 2, 0))
+        const b = findRigidBlock(g, 'engine')!
+        const {block, rest} = splitByBlock(g, b)
+        for (const part of [block!, rest!]) {
+            // the source vertex of each part vertex: the one at the same position with the same normal and colour red
+            const pc = part.getAttribute('color'), pu = part.getAttribute('uv')
+            expect(pc.normalized).toBe(true)
+            expect(pc.array).toBeInstanceOf(Uint8Array)
+            for (let i = 0; i < pc.count; i++) {
+                // the uv's u is the source vertex's index; its colour and v follow from it
+                const src = pu.getX(i)
+                expect(Number.isInteger(src) && src >= 0 && src < n).toBe(true)
+                expect([pc.array[3 * i], pc.array[3 * i + 1], pc.array[3 * i + 2]]).toEqual([src % 256, 255, 7])
+                expect(pu.getY(i)).toBe(-src)
+            }
+        }
     })
 })

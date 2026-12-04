@@ -835,8 +835,9 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
         return (px - sh.point.x) * n.x + (py - sh.point.y) * n.y + (pz - sh.point.z) * n.z
     }
     case 'ball': {
-        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z, l = Math.hypot(dx, dy, dz) || 1
-        out[0] = dx / l; out[1] = dy / l; out[2] = dz / l
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z, l = Math.hypot(dx, dy, dz)
+        // at the centre every way out is as short: up (any fixed one, so a node there is still pushed out)
+        if (l < CENTRE_EPS) { out[0] = 0; out[1] = 1; out[2] = 0 } else { out[0] = dx / l; out[1] = dy / l; out[2] = dz / l }
         return l - sh.radius
     }
     case 'box': {
@@ -884,6 +885,10 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
     }
     }
 }
+
+/** Closer than this (m) to a ball's centre, the way out is a fixed direction (the nearest surface point is any of
+ * them). */
+const CENTRE_EPS = 1e-9
 
 /** A downward exit must end at least this far above the floor (m): a node can't get out under an obstacle that stands
  * on the ground (the floor is closer than this to its bottom face). */

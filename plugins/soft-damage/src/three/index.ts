@@ -9,7 +9,7 @@
  */
 export {computeVertexNormalsFast} from './normals'
 export {initDamageAttributes, updateDamageAttributes} from './attributes'
-export {DamageDeformer} from './DamageDeformer'
+export {DamageDeformer, plainPositions} from './DamageDeformer'
 export type {DeformedPart, DeformedPartOptions, RigidGroup} from './DamageDeformer'
 export {DamageXrayBase, XRAY_MODES, XRAY_STYLE} from './DamageXrayBase'
 export type {XrayMode, XrayClasses} from './DamageXrayBase'
