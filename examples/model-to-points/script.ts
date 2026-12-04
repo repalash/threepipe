@@ -1,0 +1,357 @@
+import {
+    _testFinish,
+    _testStart,
+    BufferGeometry,
+    BufferGeometry2,
+    Color,
+    DropzonePlugin,
+    estimatePointSize,
+    Float32BufferAttribute,
+    IObject3D,
+    ITexture,
+    LoadingScreenPlugin,
+    MaterialExtension,
+    Matrix3,
+    Matrix4,
+    Mesh,
+    Object3D,
+    Points,
+    PointsMaterial2,
+    Raycaster,
+    shaderReplaceString,
+    SRGBColorSpace,
+    ThreeViewer,
+    Vector2,
+    Vector3,
+} from 'threepipe'
+import {MeshSurfaceSampler} from 'three/examples/jsm/math/MeshSurfaceSampler.js'
+import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
+import {createExampleCard} from '../examples-utils/example-card.js'
+
+const models = [
+    {name: 'Damaged Helmet', url: 'https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf'},
+    {name: 'Littlest Tokyo', url: 'https://threejs.org/examples/models/gltf/LittlestTokyo.glb'},
+    {name: 'Ferrari', url: 'https://threejs.org/examples/models/gltf/ferrari.glb'},
+]
+const counts = [100_000, 300_000, 1_000_000, 2_000_000, 3_000_000]
+
+async function init() {
+
+    const viewer = new ThreeViewer({
+        canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
+        renderScale: 'auto',
+        msaa: true,
+        plugins: [LoadingScreenPlugin],
+    })
+    viewer.scene.setBackgroundColor('#0b0c10')
+    const camera = viewer.scene.mainCamera
+    camera.position.set(0.5, 0.25, 2.7)
+    camera.target.set(0, 0, 0)
+    camera.setDirty()
+
+    const effects = createEffectsExtension()
+    const material = new PointsMaterial2({vertexColors: true, sizeMode: 'world', minPixelSize: 1, maxPixelSize: 12})
+    material.registerMaterialExtensions([effects.extension])
+    const points = viewer.scene.addObject(new Points(new BufferGeometry(), material))
+    points.frustumCulled = false // the effects move points outside the bounds of the geometry
+
+    const state = {
+        model: 0,
+        count: window.TESTING ? 0 : 2, // index in counts: a million
+        sizeScale: 1,
+        explode: 1,
+        wave: 0.3,
+        push: 0.35, // radius of the pointer's push, in model units (the model has a radius of 1)
+        animate: !window.TESTING, // still in the tests, for their screenshots
+    }
+    let source: Object3D | undefined
+    let baseSize = 0.01
+    let assemble = 1 // the explode animation: 1 → 0 after a model is sampled
+
+    // turn the meshes of `root` into points: positions, normals and colours sampled on their surfaces
+    function sample() {
+        if (!source) return
+        const count = counts[state.count] ?? counts[0]
+        const geometry = sampleSurfaces(source, window.TESTING ? 50_000 : count)
+        points.geometry.dispose()
+        points.geometry = geometry
+        baseSize = estimatePointSize(geometry) * 1.6
+        material.size = baseSize * state.sizeScale
+        material.setDirty()
+        assemble = window.TESTING ? 0 : 1
+        viewer.setDirty()
+    }
+
+    async function loadModel(index: number) {
+        state.model = index
+        // imported only: the model isn't added to the scene, its surfaces are sampled into the points
+        const imported = await viewer.assetManager.importer.import<IObject3D>(models[index].url)
+        setSource(imported?.find(o => (o as any)?.isObject3D) as Object3D | undefined)
+    }
+    function setSource(root?: Object3D) {
+        if (!root) return
+        source?.traverse((o: any) => {o.geometry?.dispose?.()})
+        source = root
+        sample()
+    }
+
+    // drop a model (glb, gltf, obj, fbx...) on the page to turn it into points
+    const dropzone = viewer.addPluginSync(new DropzonePlugin({autoAdd: false}))
+    dropzone.addEventListener('drop', ({imported}) => {
+        const objects = [...imported?.values() ?? []].flat(2)
+        setSource(objects.find(o => (o as any)?.isObject3D) as Object3D | undefined)
+    })
+
+    // the pointer pushes points away from its ray, with a short ease in and out
+    const raycaster = new Raycaster()
+    const inverse = new Matrix4()
+    const pointer = new Vector2()
+    let pointerTarget = 0, pointerStrength = 0
+    let lastMove = 0
+    const canvas = viewer.canvas
+    canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect()
+        pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1)
+        pointerTarget = 1
+        lastMove = performance.now()
+    })
+    canvas.addEventListener('pointerleave', () => pointerTarget = 0)
+
+    let time = 0
+    viewer.addEventListener('preFrame', (ev) => {
+        const dt = Math.min(0.05, (ev.deltaTime ?? 16) / 1000)
+        if (performance.now() - lastMove > 1500) pointerTarget = 0 // fades when the pointer rests
+        pointerStrength += (pointerTarget - pointerStrength) * Math.min(1, dt * 6)
+        assemble = Math.max(0, assemble - dt / 2.5)
+        const explode = state.explode * easeInOutCubic(assemble)
+        if (state.animate) time += dt
+        // the uniforms are cheap to set every frame; the points are drawn again only when something moves
+        const moving = state.animate || pointerStrength > 0.001 || explode !== effects.uniforms.effectsExplode.value ||
+            state.push !== effects.uniforms.effectsPushRadius.value || state.wave !== effects.uniforms.effectsWave.value
+
+        // the pointer's ray in the points' own space, as the shader moves the points there
+        raycaster.setFromCamera(pointer, camera)
+        inverse.copy(points.matrixWorld).invert()
+        const ray = raycaster.ray.clone().applyMatrix4(inverse)
+        effects.uniforms.effectsPointerOrigin.value.copy(ray.origin)
+        effects.uniforms.effectsPointerDir.value.copy(ray.direction).normalize()
+        effects.uniforms.effectsPointerStrength.value = pointerStrength
+        effects.uniforms.effectsPushRadius.value = state.push
+        effects.uniforms.effectsExplode.value = explode
+        effects.uniforms.effectsWave.value = state.wave
+        effects.uniforms.effectsTime.value = time
+        if (moving) viewer.setDirty()
+    })
+
+    const settings = {
+        get model() {return state.model},
+        set model(v: number) {loadModel(v)},
+        get count() {return state.count},
+        set count(v: number) {state.count = v; sample()},
+        get size() {return state.sizeScale},
+        set size(v: number) {state.sizeScale = v; material.size = baseSize * v; material.setDirty()},
+        get explode() {return state.explode},
+        set explode(v: number) {state.explode = v; assemble = Math.max(assemble, v > 0 ? 1 : 0)},
+        get wave() {return state.wave},
+        set wave(v: number) {state.wave = v},
+        get push() {return state.push},
+        set push(v: number) {state.push = v},
+        get animate() {return state.animate},
+        set animate(v: boolean) {state.animate = v},
+        points: () => (points.geometry.getAttribute('position')?.count ?? 0).toLocaleString(),
+    }
+    createExampleCard(viewer, {
+        description: [
+            'Any model as millions of points: they are sampled on its surfaces with the colours of its textures. Move the pointer over it to push the points away, and watch them come back together.',
+            'The push, the explosion and the wave are one material extension on PointsMaterial2, so nothing moves on the CPU. Drop your own model on the page.',
+        ],
+        actions: [
+            {type: 'dropdown', label: 'Model', icon: 'box', property: [settings, 'model'], children: models.map((m, i) => ({label: m.name, value: i}))},
+            {type: 'dropdown', label: 'Points', icon: 'sparkles', property: [settings, 'count'], children: counts.map((c, i) => ({label: c.toLocaleString(), value: i}))},
+            {type: 'button', label: 'Explode and assemble', icon: 'wand-sparkles', value: () => {assemble = 1}},
+            {type: 'slider', label: 'Pointer push', property: [settings, 'push'], bounds: [0, 1], stepSize: 0.01},
+            {type: 'slider', label: 'Explode', property: [settings, 'explode'], bounds: [0, 3], stepSize: 0.05},
+            {type: 'slider', label: 'Wave', property: [settings, 'wave'], bounds: [0, 2], stepSize: 0.05},
+            {type: 'slider', label: 'Point size ×', property: [settings, 'size'], bounds: [0.25, 4], stepSize: 0.05},
+            {type: 'checkbox', label: 'Animate', icon: 'play', property: [settings, 'animate']},
+        ],
+    })
+
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    ui.appendChild(material.uiConfig)
+
+    await loadModel(0)
+
+}
+
+const easeInOutCubic = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+
+/**
+ * Samples `count` points on the surfaces of the meshes under `root`, spread by area, with their normals and colours
+ * (the material's colour, times its base colour texture at the point, or the vertex colours). Each mesh is sampled in
+ * its own space, then moved to world space; the result is centred and scaled to a radius of 1.
+ */
+function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
+    root.updateMatrixWorld(true)
+    const meshes: {mesh: Mesh, area: number}[] = []
+    const a = new Vector3(), b = new Vector3(), c = new Vector3()
+    root.traverse((o) => {
+        const mesh = o as Mesh
+        if (!mesh.isMesh || !mesh.geometry?.getAttribute('position') || !mesh.visible) return
+        // area in world space, to spread the points over all the meshes evenly
+        const position = mesh.geometry.getAttribute('position')
+        const index = mesh.geometry.getIndex()
+        const triangles = index ? index.count / 3 : position.count / 3
+        let area = 0
+        const step = Math.max(1, Math.floor(triangles / 5000)) // a sample of the triangles is enough for the area
+        for (let t = 0; t < triangles; t += step) {
+            const i0 = index ? index.getX(t * 3) : t * 3, i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1, i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
+            a.fromBufferAttribute(position, i0).applyMatrix4(mesh.matrixWorld)
+            b.fromBufferAttribute(position, i1).applyMatrix4(mesh.matrixWorld)
+            c.fromBufferAttribute(position, i2).applyMatrix4(mesh.matrixWorld)
+            area += b.sub(a).cross(c.sub(a)).length() / 2 * step
+        }
+        if (area > 0) meshes.push({mesh, area})
+    })
+    const total = meshes.reduce((s, m) => s + m.area, 0)
+    const positions = new Float32Array(count * 3)
+    const normals = new Float32Array(count * 3)
+    const colors = new Float32Array(count * 3)
+    const random = new Float32Array(count)
+    const p = new Vector3(), n = new Vector3(), vc = new Color(), uv = new Vector2(), color = new Color(), texel = new Color()
+    const normalMatrix = new Matrix3()
+    let written = 0
+    meshes.forEach(({mesh, area}, k) => {
+        const n0 = k === meshes.length - 1 ? count - written : Math.round(count * area / total)
+        if (n0 <= 0) return
+        const sampler = new MeshSurfaceSampler(mesh).build()
+        const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as any
+        const base = material?.color as Color | undefined
+        const texture = textureReader(material?.map)
+        const hasColors = !!mesh.geometry.getAttribute('color')
+        const hasUv = !!mesh.geometry.getAttribute('uv')
+        normalMatrix.getNormalMatrix(mesh.matrixWorld)
+        for (let i = 0; i < n0 && written < count; i++, written++) {
+            sampler.sample(p, n, vc, uv)
+            p.applyMatrix4(mesh.matrixWorld)
+            n.applyMatrix3(normalMatrix).normalize()
+            color.setRGB(1, 1, 1)
+            if (base) color.copy(base)
+            if (hasColors) color.multiply(vc)
+            if (texture && hasUv && texture.read(uv, texel)) color.multiply(texel)
+            p.toArray(positions, written * 3)
+            n.toArray(normals, written * 3)
+            color.toArray(colors, written * 3)
+            random[written] = Math.random()
+        }
+    })
+    const geometry = new BufferGeometry2()
+    geometry.setAttribute('position', new Float32BufferAttribute(positions.subarray(0, written * 3), 3))
+    geometry.setAttribute('normal', new Float32BufferAttribute(normals.subarray(0, written * 3), 3))
+    geometry.setAttribute('color', new Float32BufferAttribute(colors.subarray(0, written * 3), 3))
+    geometry.setAttribute('effectsRandom', new Float32BufferAttribute(random.subarray(0, written), 1))
+    geometry.center()
+    geometry.computeBoundingSphere()
+    const scale = 1 / Math.max(geometry.boundingSphere!.radius, 1e-6)
+    geometry.scale(scale, scale, scale)
+    geometry.computeBoundingSphere()
+    return geometry
+}
+
+/** Reads a texture's pixels at a uv (with its offset, repeat and rotation, and flipY), as linear colours */
+function textureReader(texture?: ITexture | null) {
+    const image = texture?.image as CanvasImageSource & {width: number, height: number} | undefined
+    if (!texture || !image?.width) return undefined
+    const scale = Math.min(1, 1024 / Math.max(image.width, image.height))
+    const w = Math.max(1, Math.round(image.width * scale)), h = Math.max(1, Math.round(image.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d', {willReadFrequently: true})
+    if (!ctx) return undefined
+    try {
+        ctx.drawImage(image, 0, 0, w, h)
+    } catch {
+        return undefined // an image type a canvas can't draw (compressed textures)
+    }
+    const data = ctx.getImageData(0, 0, w, h).data
+    texture.updateMatrix()
+    const t = new Vector2()
+    const srgb = texture.colorSpace === SRGBColorSpace
+    return {
+        read(uv: Vector2, target: Color) {
+            t.copy(uv).applyMatrix3(texture.matrix)
+            const u = t.x - Math.floor(t.x), v = t.y - Math.floor(t.y)
+            const x = Math.min(w - 1, Math.floor(u * w)), y = Math.min(h - 1, Math.floor((texture.flipY ? 1 - v : v) * h))
+            const i = (y * w + x) * 4
+            if (srgb) target.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, SRGBColorSpace)
+            else target.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255)
+            return true
+        },
+    }
+}
+
+/**
+ * A material extension for PointsMaterial2 that moves the points in the vertex shader (they need a `normal` and an
+ * `effectsRandom` attribute): away from the pointer's ray
+ * (a tunnel through the model where the pointer is), out along their normals and a random direction (explode), and up
+ * and down in a wave. Points near the pointer glow.
+ */
+function createEffectsExtension() {
+    const uniforms = {
+        effectsPointerOrigin: {value: new Vector3()},
+        effectsPointerDir: {value: new Vector3(0, 0, -1)},
+        effectsPointerStrength: {value: 0},
+        effectsPushRadius: {value: 0.35},
+        effectsExplode: {value: 1},
+        effectsWave: {value: 0.3},
+        effectsTime: {value: 0},
+    }
+    const extension: MaterialExtension = {
+        isCompatible: (material) => !!(material as any).isPointsMaterial2,
+        extraUniforms: uniforms,
+        computeCacheKey: () => 'pointEffects',
+        parsVertexSnippet: `
+            uniform vec3 effectsPointerOrigin;
+            uniform vec3 effectsPointerDir;
+            uniform float effectsPointerStrength;
+            uniform float effectsPushRadius;
+            uniform float effectsExplode;
+            uniform float effectsWave;
+            uniform float effectsTime;
+            attribute float effectsRandom;
+            varying float vEffectsGlow;
+        `,
+        parsFragmentSnippet: `
+            varying float vEffectsGlow;
+        `,
+        shaderExtender: (shader) => {
+            shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', `
+                {
+                    float r = effectsRandom;
+                    vec3 n = normalize( normal );
+                    // explode: out along the normal and a random direction, each point at its own speed
+                    vec3 randomDir = normalize( vec3( sin( r * 91.7 ), cos( r * 47.3 ), sin( r * 13.1 + 1.7 ) ) );
+                    transformed += ( n * 0.6 + randomDir ) * effectsExplode * ( 0.4 + 1.6 * r * r );
+                    // wave: up and down along the normal, travelling across the model
+                    transformed += n * sin( effectsTime * 2.0 + transformed.y * 6.0 + r * 6.2831 ) * effectsWave * 0.015;
+                    // pointer: away from its ray (given in the object's space), with a smooth falloff
+                    vec3 toPoint = transformed - effectsPointerOrigin;
+                    vec3 away = toPoint - effectsPointerDir * dot( toPoint, effectsPointerDir );
+                    float d = length( away );
+                    float push = effectsPointerStrength * ( 1.0 - smoothstep( 0.0, effectsPushRadius, d ) );
+                    vec3 pushDir = d > 1e-5 ? away / d : n;
+                    transformed += pushDir * push * effectsPushRadius * ( 0.8 + 0.4 * r );
+                    vEffectsGlow = push;
+                }
+            `, {prepend: true})
+            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'outgoingLight = diffuseColor.rgb;', `
+                diffuseColor.rgb += vec3( 0.25, 0.6, 1.0 ) * vEffectsGlow * 0.8;
+            `, {prepend: true})
+        },
+    }
+    return {extension, uniforms}
+}
+
+_testStart()
+init().finally(_testFinish)
