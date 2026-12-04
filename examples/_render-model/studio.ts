@@ -13,7 +13,9 @@
 //   tiling and seams show; the sphere and the mat are tiled at the material's real size when known;
 // - SSR, SSAO and contact shadows. Not SSGI: here it darkens the whole studio (issues/open/ssgi-darkens-material-studio-2026-12-04.md).
 import {Box3, CircleGeometry, Color, DirectionalLight2, Mesh, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
-import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
+// The webgi effects (@threepipe/webgi-plugins) are found by their plugin type, not imported: the studio then also runs in a
+// viewer without them (the catalog page's live view, threepipe alone), with what that viewer has
+const plugin = (viewer: ThreeViewer, type: string): any => viewer.getPluginByType(type)
 
 export interface MaterialStudio {
     /** the stand's finishes: the body (graphite lacquer), the rings (brushed aluminium), the bottom plate (rubber) */
@@ -85,7 +87,7 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
         sweep.material = backdrop
         sweep.castShadow = false
     }
-    const ground = viewer.getPlugin(AdvancedGroundPlugin)
+    const ground = plugin(viewer, 'AdvancedGroundPlugin')
     if (ground) ground.visible = false
     viewer.scene.backgroundColor = new Color(stageColor)
 
@@ -108,9 +110,9 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
     viewer.renderManager.renderer.shadowMap.enabled = true
     viewer.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
 
-    const ssgi = viewer.getPlugin(SSGIPlugin); if (ssgi) ssgi.enabled = false
+    const ssgi = plugin(viewer, 'SSGIPlugin'); if (ssgi) ssgi.enabled = false
     const ssao = viewer.getPlugin(SSAOPlugin); if (ssao) ssao.enabled = true
-    const contact = viewer.getPlugin(SSContactShadowsPlugin); if (contact) contact.enabled = true
+    const contact = plugin(viewer, 'SSContactShadows'); if (contact) contact.enabled = true
     studioQuality(viewer)
     // Khronos PBR Neutral: base colours as they are (filmic curves shift hue and saturation)
     const tonemap = viewer.getPlugin(TonemapPlugin)
@@ -124,11 +126,11 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
  * steps 1-32, SSAO samples 1-11, contact shadow steps 1-8. Intensities and radii stay as they are: they are the look.
  */
 export function studioQuality(viewer: ThreeViewer) {
-    const ssr = viewer.getPlugin(SSReflectionPlugin)?.pass as any
+    const ssr = plugin(viewer, 'SSReflectionPlugin')?.pass
     if (ssr) Object.assign(ssr, {rayCount: 4, stepCount: 32})
     const ssao = viewer.getPlugin(SSAOPlugin)?.pass as any
     if (ssao) ssao.numSamples = 11
-    const contact = viewer.getPlugin(SSContactShadowsPlugin) as any
+    const contact = plugin(viewer, 'SSContactShadows')
     if (contact) contact.stepCount = 8
     const progressive = viewer.getPlugin(ProgressivePlugin)
     if (progressive && progressive.maxFrameCount < 64) progressive.maxFrameCount = 64
