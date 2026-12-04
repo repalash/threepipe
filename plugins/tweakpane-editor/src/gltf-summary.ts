@@ -80,7 +80,6 @@ function dataUriBytes(items: {uri?: string}[] | undefined) {
     return bytes
 }
 
-/** The JSON size of a value, in bytes (UTF-8) */
 function jsonSize(value: any) {
     return value === undefined ? 0 : new TextEncoder().encode(JSON.stringify(value)).length
 }

@@ -76,7 +76,6 @@ export class GLTFContentsPlugin extends AViewerPluginSync {
         }
     }
 
-    /** The summary shown in the UI */
     get shownSummary(): GLTFSummary | undefined {
         return this.shown === 'export' ? this.exportSummary : this.files[Number(this.shown)]
     }
@@ -132,7 +131,6 @@ export class GLTFContentsPlugin extends AViewerPluginSync {
             onChange: () => this.uiConfig.uiRefresh?.(true, 'postFrame'),
         }] : []
         const s = this.shownSummary
-        // the state or error of the export check, above the summary shown (a loaded file stays listed)
         const status: UiObjectConfig[] = this.status ? [{type: 'button', label: this.status, readOnly: true}] : []
         if (!s) return [...show, ...status.length ? status : [{type: 'button', label: 'Check the export, or load a glTF file', readOnly: true}]]
         const c = s.counts
@@ -167,7 +165,6 @@ export class GLTFContentsPlugin extends AViewerPluginSync {
         ], true))
         const vc = s.viewerConfig
         ui.push(vc ? folder('Viewer config (' + formatBytes(vc.bytes) + ')', [
-            // the largest first
             ...[...vc.plugins].sort((a, b) => b.bytes - a.bytes).map(p => row(p.type, formatBytes(p.bytes))),
             ...Object.entries(vc.resources).map(([k, v]) => row('Resources: ' + k, n(v))),
         ], true) : row('Viewer config', 'none'))
@@ -188,7 +185,6 @@ export class GLTFContentsPlugin extends AViewerPluginSync {
     }
 }
 
-/** A read-only row: a label and a text */
 function row(label: string, value: string): UiObjectConfig {
     return {type: 'input', label, property: [{value}, 'value'], readOnly: true}
 }
