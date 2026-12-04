@@ -54,7 +54,7 @@ const kind = query.get('kind') ?? 'model'
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
 const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], hdri: [0, 0.12, 1], material: [0, 0.35, 1]}
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
-// Parts named in ballHide (material names, comma separated) are hidden (a floor)
+// Parts named in ballHide (material or node names, comma separated) are hidden (a floor, a second variant)
 // hdri mode: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
 const exposureParam = query.get('exposure') ?? undefined
 /** The preview exposure of an HDRI from its log-average luminance (Reinhard's key, 0.18: the median of Poly Haven's HDRIs, which look right at exposure 1) */
@@ -153,7 +153,8 @@ async function shaderBall(viewer: ThreeViewer, material: any) {
     const hidden: any[] = []
     model.traverse((o: any) => {
         if (!o.material) return
-        if (ballHide.includes(o.material.name)) hidden.push(o)
+        // by its material's name or its own (three's glTF loader writes spaces in node names as underscores)
+        if (ballHide.includes(o.material.name) || ballHide.some(n => o.name === n || o.name === n.replace(/ /g, '_'))) hidden.push(o)
         else if (o.material.name === ballSurface) {
             o.material = material
             replaced++
