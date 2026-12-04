@@ -1,15 +1,21 @@
 import {
     _testFinish,
     _testStart,
+    BufferGeometry,
+    Color,
+    estimatePointSize,
+    Float32BufferAttribute,
+    GBufferPlugin,
     IObject3D,
     LoadingScreenPlugin,
+    Points,
     PointsMaterial2,
     PointsShape,
     PointsSizeMode,
-    GBufferPlugin,
     ThreeViewer,
+    TorusKnotGeometry,
+    Vector3,
 } from 'threepipe'
-import {PCDLoadPlugin, XYZLoadPlugin} from '@threepipe/plugins-extra-importers'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
@@ -19,73 +25,98 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, PCDLoadPlugin, XYZLoadPlugin],
+        plugins: [LoadingScreenPlugin],
     })
-    // the points are drawn into the GBuffer (normal, depth) at their size and shape too, for effects that read it
+    // points are drawn into the GBuffer (normal, depth) at their size and shape too
     const gbuffer = viewer.addPluginSync(GBufferPlugin)
-    viewer.scene.setBackgroundColor('#202124')
+    viewer.scene.setBackgroundColor('#17181c')
+    const camera = viewer.scene.mainCamera
+    // looking a little to the left of the clouds, so they are clear of the card
+    camera.position.set(-1.6, 0.4, 9.5)
+    camera.target.set(-1.6, 0, 0)
+    camera.setDirty()
 
-    // a head scan (PCD) and a helix of 201 points (XYZ); the loaders size the points to each cloud (estimatePointSize)
-    const options = {autoScale: true, autoCenter: true}
-    const [head, helix] = await Promise.all([
-        viewer.load<IObject3D>('https://threejs.org/examples/models/pcd/binary/Zaghetto.pcd', options),
-        viewer.load<IObject3D>('https://threejs.org/examples/models/xyz/helix_201.xyz', options),
-    ])
-    head!.position.x = -1.2
-    helix!.position.x = 1.2
-    head!.setDirty?.()
-    helix!.setDirty?.()
+    // the same cloud three times, one for each size mode: points on the surface of a torus knot, coloured along it
+    const geometry = knotCloud()
+    const worldSize = estimatePointSize(geometry) // the spacing of the points: neighbours about touch
+    const modes: {mode: PointsSizeMode, label: string, baseSize: () => number, points?: IObject3D}[] = [
+        {mode: 'world', label: 'world · world units', baseSize: () => worldSize},
+        {mode: 'pixels', label: 'pixels · 4 px', baseSize: () => 4},
+        // three.js' formula leaves out the field of view: this size looks like the world one at the starting field of view
+        {mode: 'attenuated', label: 'attenuated · three.js', baseSize: () => worldSize * startProjection},
+    ]
+    const startProjection = camera.projectionMatrix.elements[5] // 1 / tan(fov / 2)
+    modes.forEach((m, i) => {
+        m.points = viewer.scene.addObject(new Points(geometry, new PointsMaterial2({sizeMode: m.mode, size: m.baseSize(), vertexColors: true})))
+        m.points.position.x = (i - 1) * 3
+        m.points.name = m.mode
+    })
+    const materials = modes.map(m => m.points!.material as PointsMaterial2)
 
-    const materials: PointsMaterial2[] = []
-    for (const o of [head, helix]) o?.traverse((c: any) => c.material?.isPointsMaterial2 && materials.push(c.material))
-    const sizes = materials.map(m => m.size)
+    // a label above each cloud
+    const labels = modes.map(m => {
+        const el = document.createElement('div')
+        el.textContent = m.label
+        el.style.cssText = 'position:absolute;transform:translate(-50%,-100%);font:500 13px system-ui,sans-serif;color:#e8eaed;' +
+            'background:#0009;padding:3px 8px;border-radius:6px;pointer-events:none;white-space:nowrap'
+        document.getElementById('canvas-container')!.appendChild(el)
+        return el
+    })
+    const top = new Vector3()
+    viewer.addEventListener('postFrame', () => {
+        const rect = viewer.canvas.getBoundingClientRect()
+        modes.forEach((m, i) => {
+            top.set(0, 1.7, 0).applyMatrix4(m.points!.matrixWorld).project(camera)
+            labels[i].style.display = top.z < 1 ? '' : 'none'
+            labels[i].style.left = (top.x * 0.5 + 0.5) * rect.width + 'px'
+            labels[i].style.top = (-top.y * 0.5 + 0.5) * rect.height + 'px'
+        })
+    })
 
-    // the card's controls change both clouds
     const settings = {
-        get sizeMode() {return materials[0].sizeMode},
-        set sizeMode(v: PointsSizeMode) {
-            // the loaders' sizes are in world units; in pixels mode, 3 px
-            materials.forEach((m, i) => {
-                m.sizeMode = v
-                m.size = v === 'pixels' ? 3 * this.sizeScale : sizes[i] * this.sizeScale
-                m.setDirty()
-            })
-        },
-        get shape() {return materials[0].shape},
-        set shape(v: PointsShape) {materials.forEach(m => {m.shape = v; m.setDirty()})},
         sizeScale: 1,
         get size() {return this.sizeScale},
         set size(v: number) {
             this.sizeScale = v
-            materials.forEach((m, i) => {m.size = (m.sizeMode === 'pixels' ? 3 : sizes[i]) * v; m.setDirty()})
+            modes.forEach((m, i) => materials[i].size = m.baseSize() * v)
+            materials.forEach(mat => mat.setDirty())
         },
+        get shape() {return materials[0].shape},
+        set shape(v: PointsShape) {materials.forEach(m => {m.shape = v; m.setDirty()})},
         get minPixelSize() {return materials[0].minPixelSize},
         set minPixelSize(v: number) {materials.forEach(m => {m.minPixelSize = v; m.setDirty()})},
         get maxPixelSize() {return materials[0].maxPixelSize},
         set maxPixelSize(v: number) {materials.forEach(m => {m.maxPixelSize = v; m.setDirty()})},
-        // the object's scale applies to world sizes: the points stay the same size compared to the cloud
+        get fov() {return camera.fov ?? 50},
+        set fov(v: number) {camera.fov = v; camera.setDirty()},
         bigger: false,
     }
-    const setBigger = (v: boolean) => {
-        settings.bigger = v
-        for (const o of [head, helix]) {
-            o!.scale.multiplyScalar(v ? 10 : 0.1)
-            o!.position.multiplyScalar(v ? 10 : 0.1)
-            o!.setDirty?.()
-        }
-        viewer.scene.mainCamera.position.multiplyScalar(v ? 10 : 0.1)
-        viewer.scene.mainCamera.setDirty()
+    // ten times bigger clouds, seen from ten times farther: world sizes follow the objects' scale
+    const setBigger = () => {
+        const f = settings.bigger ? 10 : 0.1
+        modes.forEach(m => {
+            m.points!.scale.multiplyScalar(f)
+            m.points!.position.multiplyScalar(f)
+            m.points!.setDirty?.()
+        })
+        camera.position.multiplyScalar(f)
+        camera.setDirty()
     }
 
     createExampleCard(viewer, {
-        description: 'PointsMaterial2 draws point clouds: in world units (scaled with the object, kept between the pixel limits), in pixels, or as three.js does (attenuated); square or round. Zoom in and out, and scale the clouds ten times: world-sized points keep their size compared to the cloud.',
+        description: [
+            'PointsMaterial2 in its three size modes. World: a length in world units, so points grow as you come closer and keep their size compared to the cloud (scale it ten times); pixels: the same on screen at any distance; attenuated: three.js\' own formula, which ignores the field of view.',
+            'Zoom in and out, change the field of view, and show the GBuffer: the points are in its normal and depth at their size and shape.',
+        ],
         actions: [
-            {type: 'dropdown', label: 'Size mode', property: [settings, 'sizeMode'], children: ['world', 'pixels', 'attenuated'].map(label => ({label}))},
-            {type: 'dropdown', label: 'Shape', property: [settings, 'shape'], children: ['circle', 'square'].map(label => ({label}))},
+            {type: 'dropdown', label: 'Shape', icon: 'circle', property: [settings, 'shape'], children: ['circle', 'square'].map(label => ({label}))},
             {type: 'slider', label: 'Size ×', property: [settings, 'size'], bounds: [0.25, 4], stepSize: 0.05},
-            {type: 'slider', label: 'Min pixels', property: [settings, 'minPixelSize'], bounds: [0, 20], stepSize: 0.5},
-            {type: 'slider', label: 'Max pixels', property: [settings, 'maxPixelSize'], bounds: [1, 200], stepSize: 1},
-            {type: 'checkbox', label: 'Scale ×10', property: [settings, 'bigger'], onChange: () => setBigger(settings.bigger)},
+            {type: 'slider', label: 'Field of view', property: [settings, 'fov'], bounds: [15, 100], stepSize: 1},
+            {type: 'folder', label: 'Size on screen (world, attenuated)', children: [
+                {type: 'slider', label: 'Min pixels', property: [settings, 'minPixelSize'], bounds: [0, 20], stepSize: 0.5},
+                {type: 'slider', label: 'Max pixels', property: [settings, 'maxPixelSize'], bounds: [1, 200], stepSize: 1},
+            ]},
+            {type: 'checkbox', label: 'Scale ×10', icon: 'maximize', property: [settings, 'bigger'], onChange: setBigger},
             {type: 'button', label: 'Show the GBuffer (normal and depth)', icon: 'layers', value: () => {
                 const screenPass = viewer.renderManager.screenPass
                 const texture = gbuffer.normalDepthTexture
@@ -96,8 +127,27 @@ async function init() {
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
-    ui.appendChild(materials[0].uiConfig)
+    materials.forEach(m => ui.appendChild(m.uiConfig))
 
+}
+
+/** Points on the surface of a torus knot (its vertices), with a colour that changes along the knot */
+function knotCloud() {
+    const knot = new TorusKnotGeometry(1, 0.32, 360, 48)
+    const position = knot.getAttribute('position')
+    const colors: number[] = []
+    const color = new Color()
+    const tubular = 360, radial = 49 // segments along the knot, vertices around it
+    for (let i = 0; i < position.count; i++) {
+        const along = Math.floor(i / radial) / tubular
+        color.setHSL(along, 0.75, 0.6)
+        colors.push(color.r, color.g, color.b)
+    }
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', position)
+    geometry.setAttribute('color', new Float32BufferAttribute(colors, 3))
+    knot.dispose()
+    return geometry
 }
 
 _testStart()
