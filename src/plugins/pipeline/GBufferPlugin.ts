@@ -80,25 +80,30 @@ export class GBufferPlugin
     private _variantsBase: MaterialExtension[] = []
     /** Bumped when the variants are dropped: the cached arrays of variants made before are stale. */
     private _variantsGen = 0
-    private readonly _keys = new WeakMap<IMaterial, {version: number, exts: number, key: string}>()
-    private readonly _arrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], versions: number[], variants: GBufferMaterial[]}>()
+    private readonly _keys = new WeakMap<IMaterial, {version: number, exts: MaterialExtension[], key: string}>()
+    private readonly _arrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], keys: string[], variants: GBufferMaterial[]}>()
 
     /**
      * The key of the variant for a source material: what changes the program of a GBufferMaterial drawing it. Cached
-     * until the material's version changes (three.js needs `needsUpdate` after adding or removing a map too; set it
-     * after changing the userData flags read here).
+     * until the material's version or its extensions change (three.js needs `needsUpdate` after adding or removing a map
+     * too; set it after changing the userData flags read here). The extensions are compared one by one: registering or
+     * unregistering one does not change the version.
      */
     protected _variantKey(m: IMaterial) {
-        const exts = m.materialExtensions?.length ?? 0
+        const exts = m.materialExtensions || []
         const cached = this._keys.get(m)
-        if (cached && cached.version === m.version && cached.exts === exts) return cached.key
+        if (cached && cached.version === m.version && cached.exts.length === exts.length) {
+            let same = true
+            for (let i = 0; same && i < exts.length; i++) same = exts[i] === cached.exts[i]
+            if (same) return cached.key
+        }
         const channel = (t?: any) => t ? t.channel || 0 : -1
         const ext = (list?: MaterialExtension[]) => (list || []).map(e => e.uuid || '').join(',')
         const key = [channel(m.map), channel(m.alphaMap), m.userData.inverseAlphaMap ? 1 : 0, m.side,
             m.bumpMap ? 1 : 0, m.normalMap ? 1 : 0, (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, m.displacementMap ? 1 : 0,
             m.wireframe ? 1 : 0, (m.alphaTest ?? 0) > 0 ? 1 : 0, m.alphaHash ? 1 : 0,
             m.userData.ALPHA_I_RGBA_PACKING ? 1 : 0, m.userData.forcedLinearDepth ?? '', ext(m.materialExtensions)].join('|')
-        this._keys.set(m, {version: m.version, exts, key})
+        this._keys.set(m, {version: m.version, exts: [...exts], key})
         return key
     }
 
@@ -153,11 +158,15 @@ export class GBufferPlugin
         if (!m.length || !m.every(x => this._variantDraws(x))) return undefined
         // the same array for the same materials (no new array each frame)
         const cached = this._arrays.get(m)
-        // (an entry replaced in place, by a material that happens to have the same version, needs its own variant)
-        if (cached && cached.gen === this._variantsGen && cached.sources.length === m.length &&
-            cached.sources.every((src, i) => src === m[i] && cached.versions[i] === m[i].version)) return cached.variants
+        // while each entry is the same material with the same key (an entry replaced in place by a material that happens
+        // to have the same version, or a material whose extensions changed, needs another variant)
+        if (cached && cached.gen === this._variantsGen && cached.sources.length === m.length) {
+            let unchanged = true
+            for (let i = 0; unchanged && i < m.length; i++) unchanged = cached.sources[i] === m[i] && cached.keys[i] === this._variantKey(m[i])
+            if (unchanged) return cached.variants
+        }
         const variants = m.map(x => this._variantOf(x))
-        this._arrays.set(m, {gen: this._variantsGen, sources: [...m], versions: m.map(x => x.version), variants})
+        this._arrays.set(m, {gen: this._variantsGen, sources: [...m], keys: m.map(x => this._variantKey(x)), variants})
         return variants
     }
 

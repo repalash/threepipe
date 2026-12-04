@@ -116,9 +116,17 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         vs[1].onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, o.geometry.groups[1])
         expect(vs[1].uniforms.normalMap.value).toBe(mapped.normalMap)
         pass.postprocessObject(o)
-        // a material changed (version): a new array
+        // a material changed without changing its variant (version only): the same array
         mapped.needsUpdate = true
-        expect(pass.preprocessObject(o)).not.toBe(vs)
+        expect(pass.preprocessObject(o)).toBe(vs)
+        pass.postprocessObject(o)
+        // a change that needs another variant (a bump map): a new array
+        plain.bumpMap = new tp.Texture()
+        plain.needsUpdate = true
+        const vs3 = pass.preprocessObject(o)
+        expect(vs3).not.toBe(vs)
+        expect(vs3[0]).not.toBe(vs[0])
+        pass.postprocessObject(o)
     })
 
     test('a hidden material (visible false) keeps the shared path: three.js skips it, a forced variant would be drawn', () => {
@@ -154,6 +162,34 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         pass.postprocessObject(o)
         expect(vs2[1]).not.toBe(vs[1])
         expect(vs2[1]).toBe(pass.preprocessObject(mesh(mapped)))
+    })
+
+    test('a source material losing or swapping an extension (no version change) gets another variant, alone or in an array', () => {
+        const {pass} = plugin()
+        const extA = {uuid: 'ext-a', isCompatible: () => true}, extB = {uuid: 'ext-b', isCompatible: () => true}
+        const plain = opaque(), extended = opaque()
+        extended.registerMaterialExtensions([extA])
+        const o = mesh([plain, extended])
+        o.geometry.addGroup(0, 18, 0); o.geometry.addGroup(18, 18, 1)
+        const vs = pass.preprocessObject(o)
+        pass.postprocessObject(o)
+        const version = extended.version
+        extended.unregisterMaterialExtensions([extA])
+        expect(extended.version).toBe(version)
+        const vs2 = pass.preprocessObject(o)
+        pass.postprocessObject(o)
+        expect(vs2[1]).not.toBe(vs[1])
+        expect(vs2[1]).toBe(vs2[0])
+        // one material: an extension swapped for another (the same count)
+        const single = opaque()
+        single.registerMaterialExtensions([extA])
+        const s = mesh(single)
+        const va = pass.preprocessObject(s)
+        pass.postprocessObject(s)
+        single.unregisterMaterialExtensions([extA])
+        single.registerMaterialExtensions([extB])
+        expect(pass.preprocessObject(s)).not.toBe(va)
+        pass.postprocessObject(s)
     })
 
     test('the key of a material is cached until its version changes', () => {
