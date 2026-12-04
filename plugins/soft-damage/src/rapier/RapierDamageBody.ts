@@ -244,11 +244,10 @@ export class RapierDamageBody {
     /** The step's rigid impacts by the obstacle's collider handle (see handleImpact). */
     private readonly _impacts = new Map<number, {other: RAPIER.Collider, points: P[], n: V3}>()
     private _crushKey = 0
-    /** The hull's collider handles, and whether they have the contact filter hook on (while there are crushes). */
+    /** The hull's collider handles. */
     private _cells = new Set<number>()
     /** The centre of each hull cell's points (body frame). */
     private _cellCenters: V3[] = []
-    private _hooksOn = false
     /** The contact filter: drops the pairs of a hull cell and an obstacle it crushes (decided before the step). */
     private readonly _filter = (c1: number, c2: number, b1: number | null, b2: number | null) => {
         if (!this._crushes.length) return true
@@ -382,7 +381,14 @@ export class RapierDamageBody {
         for (const sl of cells) {
             const desc = sl.length >= 12 ? R.ColliderDesc.convexHull(Float32Array.from(sl)) : null
             if (!desc) continue
-            this.colliders.push(p.addCollider(desc, {...colliderOptions, mass: mass * sl.length / total}, this.body))
+            const cell = p.addCollider(desc, {...colliderOptions, mass: mass * sl.length / total}, this.body)
+            // the contact filter (Rapier asks it only for pairs with a hooked collider) on from the start, not turned on
+            // when a crush starts: in the step it came on, a cell sliding on the ground got a contact normal 82 degrees off
+            // the ground's and 11 kN s, which stopped the plugin test's 50 km/h box car before the wall
+            // (soft-damage-plugin.test.ts, the rebuilt body's hit); on all along, nothing over 1.5 kN s there. The filter
+            // keeps every pair while there is no crush
+            cell.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+            this.colliders.push(cell)
             let cx = 0, cy = 0, cz = 0
             for (let i = 0; i < sl.length; i += 3) { cx += sl[i]; cy += sl[i + 1]; cz += sl[i + 2] }
             cellCenters.push({x: cx * 3 / sl.length, y: cy * 3 / sl.length, z: cz * 3 / sl.length})
@@ -398,7 +404,6 @@ export class RapierDamageBody {
         // Rapier updates a body's mass properties at its next step: until then the old cells and the new counted both
         // (2400 kg for a 1200 kg body), for anything that applies an impulse or reads the mass before it
         this.body.recomputeMassPropertiesFromColliders()
-        if (this._hooksOn) this._setHooks(true, true)
         for (const c of this._crushes) this._setOff(c)
         o.onHull?.(this)
     }
@@ -617,7 +622,6 @@ export class RapierDamageBody {
         }
         c.phase = 'crush'
         this._setOff(c)
-        this._setHooks(true)
         this._lastImpactStep = this.physics.steps
         // the other damage body crushes too (it may not have found the contact itself: its search is its own)
         const other = cls.car
@@ -911,21 +915,10 @@ export class RapierDamageBody {
         this._crushes.splice(this._crushes.indexOf(c), 1)
         if (this._byCollider.get(c.collider.handle) === c) this._byCollider.delete(c.collider.handle)
         if (c.car && this._byBody.get(c.car.body.handle) === c) this._byBody.delete(c.car.body.handle)
-        if (!this._crushes.length) this._setHooks(false)
     }
 
     private _endCrushes() {
         while (this._crushes.length) this._endCrush(this._crushes[this._crushes.length - 1])
-    }
-
-    /** The contact filter hook on the hull's cells: on while there are crushes (Rapier calls the filter only for pairs
-     * with a hooked collider). */
-    private _setHooks(on: boolean, force = false) {
-        if (on === this._hooksOn && !force) return
-        this._hooksOn = on
-        const R = this.physics.R
-        // (a cell the caller removed with its body before dispose is gone: rapier.js aborts on it)
-        for (const c of this.colliders) if (c.isValid()) c.setActiveHooks(on ? R.ActiveHooks.FILTER_CONTACT_PAIRS : R.ActiveHooks.NONE)
     }
 
     // ---------- rigid impacts ----------
