@@ -3,7 +3,7 @@ import {describe, expect, test, vi} from 'vitest'
 import {BoxGeometry, Mesh, PerspectiveCamera2, RootScene} from '../../index'
 
 function makeScene() {
-    const camera = new PerspectiveCamera2('', undefined, 45)
+    const camera = new PerspectiveCamera2('', undefined, undefined, 45)
     camera.position.set(0, 0, 10)
     const scene = new RootScene(camera)
     scene.flushSceneBounds()
