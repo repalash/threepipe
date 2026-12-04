@@ -6,9 +6,9 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+### Fixed
 
-- NA
+- 3MF and AMF models open upright: both formats are Z-up, and the result is now turned to three.js' Y-up (-90° around X), as three.js' GCodeLoader does. They used to lie on their side
 
 ## [0.2.7] - 2026-10-23
 

@@ -42,11 +42,17 @@ export class TDSLoadPlugin extends BaseImporterPlugin {
 
 // 3mf
 /**
- * Adds support for loading `.3mf`, `model/3mf` files and data uris
+ * Adds support for loading `.3mf`, `model/3mf` files and data uris.
+ * 3MF is Z-up (the build plate is the XY plane), so the model is turned to three.js' Y-up, as three.js' GCodeLoader does.
  */
 export class ThreeMFLoadPlugin extends BaseImporterPlugin {
     public static readonly PluginType = 'ThreeMFLoadPlugin'
-    protected _importer = new Importer(ThreeMFLoader, ['3mf'], ['model/3mf'], false)
+    protected _importer = new Importer(class extends ThreeMFLoader implements ILoader {
+        transform(res: Group, _: AnyOptions): Group {
+            res.rotateX(-Math.PI / 2) // Z-up to Y-up
+            return res
+        }
+    }, ['3mf'], ['model/3mf'], false)
 }
 
 // collada
@@ -68,11 +74,17 @@ export class ColladaLoadPlugin extends BaseImporterPlugin {
 
 // amf
 /**
- * Adds support for loading Additive Manufacturing files `.amf`, `application/amf` files and data uris
+ * Adds support for loading Additive Manufacturing files `.amf`, `application/amf` files and data uris.
+ * AMF is Z-up (the build direction), so the model is turned to three.js' Y-up, as for 3MF.
  */
 export class AMFLoadPlugin extends BaseImporterPlugin {
     public static readonly PluginType = 'AMFLoadPlugin'
-    protected _importer = new Importer(AMFLoader, ['amf'], ['application/amf'], false)
+    protected _importer = new Importer(class extends AMFLoader implements ILoader {
+        transform(res: Group, _: AnyOptions): Group {
+            res.rotateX(-Math.PI / 2) // Z-up to Y-up
+            return res
+        }
+    }, ['amf'], ['application/amf'], false)
 }
 
 // gcode
