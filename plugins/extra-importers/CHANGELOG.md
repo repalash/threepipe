@@ -6,7 +6,18 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `PCDLoadOptions.pcdUpAxis` (`'-y'`, the default, `'z'` or `'y'`): which way is up in a PCD file, which the file doesn't say. The default is PCL's camera frame (Y down), turned upright as before; `'z'` turns Z-up scans (lidar, surveys) upright
+- The load option `pointSize` for PCD and XYZ files
+
+### Changed
+
+- Needs threepipe 0.7.1 (`estimatePointSize`)
+
 ### Fixed
+
+- PCD and XYZ points are sized to the cloud (`estimatePointSize`: neighbouring points about touch), not a fixed 0.005 or 0.1 world units, which made small scans blobs and large ones nearly invisible. XYZ no longer adds normals computed as if the points were triangles
 
 - 3MF and AMF models open upright: both formats are Z-up, and the result is now turned to three.js' Y-up (-90° around X), as three.js' GCodeLoader does. They used to lie on their side
 

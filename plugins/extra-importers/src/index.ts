@@ -14,6 +14,8 @@ import {
     Points,
     PointsMaterial,
     Scene,
+    estimatePointSize,
+    PointCloudLoadOptions,
     SkeletonHelper,
 } from 'threepipe'
 import {TDSLoader} from 'three/examples/jsm/loaders/TDSLoader.js'
@@ -159,14 +161,31 @@ export class MDDLoadPlugin extends BaseImporterPlugin {
 
 // pcd
 /**
- * Adds support for loading Point cloud data `.pcd`, `application/pcd` files and data uris
+ * Load options for `.pcd` files ({@link PCDLoadPlugin}). Pass via `viewer.load(url, options)`.
+ */
+export interface PCDLoadOptions extends PointCloudLoadOptions {
+    /**
+     * Which way is up in the file; a PCD doesn't say. The cloud is turned so that this axis points up (+Y in three.js).
+     * - `'-y'` (default): PCL's camera frame, Y down and Z forward, as clouds from depth cameras are. Turned 180° around X.
+     * - `'z'`: Z up, as lidar and survey scans usually are. Turned -90° around X.
+     * - `'y'`: already Y up, left as it is.
+     */
+    pcdUpAxis?: '-y' | 'z' | 'y'
+}
+
+/**
+ * Adds support for loading Point cloud data `.pcd`, `application/pcd` files and data uris.
+ * See {@link PCDLoadOptions} for the up axis and the point size.
  */
 export class PCDLoadPlugin extends BaseImporterPlugin {
     public static readonly PluginType = 'PCDLoadPlugin'
     protected _importer = new Importer(class extends PCDLoader implements ILoader {
-        transform(points: Points, options: ImportAddOptions): any {
+        transform(points: Points, options: ImportAddOptions & PCDLoadOptions): any {
             if (options.autoCenter) points.geometry.center()
-            points.geometry.rotateX(Math.PI)
+            const up = options.pcdUpAxis ?? '-y'
+            if (up === '-y') points.geometry.rotateX(Math.PI)
+            else if (up === 'z') points.geometry.rotateX(-Math.PI / 2)
+            ;(points.material as PointsMaterial).size = options.pointSize ?? estimatePointSize(points.geometry)
             return points
         }
     }, ['pcd'], ['application/pcd'], false)
@@ -225,18 +244,19 @@ export class VTKLoadPlugin extends BaseImporterPlugin {
 
 // xyz
 /**
- * Adds support for loading XYZ `.xyz`, `text/plain+xyz` files and data uris
+ * Adds support for loading XYZ `.xyz`, `text/plain+xyz` files and data uris.
+ * See {@link PointCloudLoadOptions} for the point size.
  */
 export class XYZLoadPlugin extends BaseImporterPlugin {
     public static readonly PluginType = 'XYZLoadPlugin'
     protected _importer = new Importer(class extends XYZLoader implements ILoader {
-        transform(res: BufferGeometry, options: ImportAddOptions): Points|undefined {
-            if (!res.attributes?.normal) res.computeVertexNormals()
+        transform(res: BufferGeometry, options: ImportAddOptions & PointCloudLoadOptions): Points|undefined {
+            if (!res) return undefined
             if (options.autoCenter) res.center()
-            return res ? new Points(res, new PointsMaterial({
-                size: 0.1,
+            return new Points(res, new PointsMaterial({
+                size: options.pointSize ?? estimatePointSize(res),
                 vertexColors: res.hasAttribute('color'),
-            })) : undefined
+            }))
         }
     }, ['xyz'], ['text/plain+xyz'], false)
 }

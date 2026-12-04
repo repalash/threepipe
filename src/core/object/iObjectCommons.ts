@@ -81,8 +81,19 @@ export const iObjectCommons = {
             this.scale.multiplyScalar(scale)
         if (isCentered || this.userData.isCentered) this.position.multiplyScalar(scale)
 
+        const scaledPointMaterials = new Set<object>()
         this.traverse((obj) => {
             const l = obj as any
+            if (l.isPoints) {
+                // Points sized in world units (sizeAttenuation) keep that size whatever the object's scale, since
+                // three.js' points shader doesn't apply the model matrix to it: scale the size with the object, so a
+                // cloud looks the same, only smaller. Each material once, as several Points can share one.
+                for (const m of Array.isArray(l.material) ? l.material : [l.material]) {
+                    if (!m?.isPointsMaterial || m.sizeAttenuation === false || scaledPointMaterials.has(m)) continue
+                    scaledPointMaterials.add(m)
+                    m.size *= scale
+                }
+            }
             if (l.isLight) {
                 // Lights that fade with distance work in world units: a point or spot light falls off with
                 // distance^decay, so after scaling the object by `scale` it would be 1/scale^decay as bright on its

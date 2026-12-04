@@ -12,9 +12,12 @@ All notable changes to this project will be documented in this file.
 - `UiTags.Inline` (`inline`): a `context-menu` button that stays in its folder in a UI that moves the menu buttons out of the settings (the inspector of the tweakpane editor).
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
+- `estimatePointSize(geometry)`: a point size in world units at which neighbouring points of a cloud about touch (the median distance from a point to its nearest other point), and the load option `pointSize` (`PointCloudLoadOptions`) to set it instead
 
 ### Fixed
 
+- A PLY file with only vertices (a scan) loads as a point cloud (`Points`, with its colours, sized with `estimatePointSize`), not as a mesh of made-up triangles
+- `autoScale` scales the size of points sized in world units (`PointsMaterial` with `sizeAttenuation`) with the object, as it does light intensities: three.js' points shader doesn't apply the object's scale to it, so a cloud scaled up got points too small to see and one scaled down overlapping blobs
 - Controls without a target (`threeFirstPerson`, `pointerLock`, `deviceOrientation`) turn the camera again: with `autoLookAtTarget` on (the viewer sets it on its camera), each update of the camera turned it back to its `target`, so looking around did nothing. While the user can use such controls, the camera no longer looks at its target; with the controls disabled or interactions off (a camera animation), it still does
 - With controls without a target, the camera's `target` follows the view (straight ahead, at the distance it had when the controls started or when it was last set from outside, also while walking), so turning interactions off (a drag of `TransformControlsPlugin`, the start of a camera animation) keeps the view instead of snapping back to the old target; `PointerLockControls2.moveForward` and `moveRight` send `change`, so the target follows a walk too; disabled `PointerLockControls2` (`enabled = false`) no longer turn the camera with the mouse moves made meanwhile
 - `FirstPersonControls2` sends `change` only when the camera moved or turned, not on every frame, so progressive rendering settles while it is in use
