@@ -701,7 +701,8 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
     /**
      * Recomputes the cached scene bounds and the main camera's near/far if {@link refreshScene} marked them stale since
      * the last call. The viewer calls it once per frame before rendering; call it to read fresh values right after
-     * changing the scene outside the render loop. Returns true if it recomputed.
+     * changing the scene outside the render loop, and while rendering is paused ({@link ThreeViewer.renderEnabled}
+     * false: no frame recomputes them then). Returns true if it recomputed.
      */
     flushSceneBounds(): boolean {
         if (!this._sceneBoundsDirty) return false
