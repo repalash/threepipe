@@ -8,8 +8,8 @@
 // - the backdrop: the file's own curved studio sweep (TenselDensity_Plane), neutral grey: seamless, no horizon line;
 // - one key light with soft shadows (contact shadows act only towards a light), on top of the studio HDRI;
 // - SSR, SSAO and contact shadows. Not SSGI: here it darkens the whole studio (issues/open/ssgi-darkens-material-studio-2026-12-04.md).
-import {Box3, Color, DirectionalLight2, PCFSoftShadowMap, PhysicalMaterial, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
-import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin} from '@threepipe/webgi-plugins'
+import {Box3, Color, DirectionalLight2, PCFSoftShadowMap, PhysicalMaterial, ProgressivePlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
+import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
 
 export interface MaterialStudio {
     stand: PhysicalMaterial
@@ -56,7 +56,7 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
     key.position.copy(center).add(new Vector3(-1.4, 2.4, 1.6).multiplyScalar(extent))
     key.target.position.copy(center)
     key.castShadow = true
-    key.shadow.mapSize.set(2048, 2048)
+    key.shadow.mapSize.set(4096, 4096) // offline stills: shadow detail is affordable
     key.shadow.radius = 6
     key.shadow.bias = -0.0002
     key.shadow.normalBias = 0.01
@@ -70,7 +70,26 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
     const ssgi = viewer.getPlugin(SSGIPlugin); if (ssgi) ssgi.enabled = false
     const ssao = viewer.getPlugin(SSAOPlugin); if (ssao) ssao.enabled = true
     const contact = viewer.getPlugin(SSContactShadowsPlugin); if (contact) contact.enabled = true
+    studioQuality(viewer)
     return {stand, backdrop, key}
+}
+
+/**
+ * The effects at the top of their quality ranges (the plugins' defaults are made for a live viewer at 60 fps; the stills
+ * accumulate frames, and the playground is for judging the look). Ranges from the plugins' own sliders: SSR rays 1-8 and
+ * steps 1-32, SSAO samples 1-11, contact shadow steps 1-8. Intensities and radii stay as they are: they are the look.
+ */
+export function studioQuality(viewer: ThreeViewer) {
+    const ssr = viewer.getPlugin(SSReflectionPlugin)?.pass as any
+    if (ssr) Object.assign(ssr, {rayCount: 4, stepCount: 32})
+    const ssao = viewer.getPlugin(SSAOPlugin)?.pass as any
+    if (ssao) ssao.numSamples = 11
+    const contact = viewer.getPlugin(SSContactShadowsPlugin) as any
+    if (contact) contact.stepCount = 8
+    const progressive = viewer.getPlugin(ProgressivePlugin)
+    if (progressive && progressive.maxFrameCount < 64) progressive.maxFrameCount = 64
+    for (const p of [ssr, ssao]) p?.setDirty?.()
+    viewer.setDirty()
 }
 
 /**
