@@ -151,6 +151,9 @@ export class VelocityBufferPlugin
 
     onRemove(viewer: ThreeViewer): void {
         this._disposeTarget()
+        // the per-mesh history (instance matrix textures, listeners on the meshes) lives in the material: released
+        // here, not only when each mesh is disposed. The material is reused if the plugin is added again.
+        this.material.dispose()
         return super.onRemove(viewer)
     }
 
@@ -239,18 +242,27 @@ export class SSVelocityMaterial extends ShaderMaterial {
      * SSGI/SSR history smeared moving instances.
      */
     private _previousInstanceMatrices: Record<string, {textures: [DataTexture, DataTexture], data: [Float32Array, Float32Array], read: 0 | 1, valid: boolean, capacity: number, frame: number, readNow: DataTexture | null}> = {}
+    /** The dispose listener added to each instanced mesh with a history (removed in {@link dispose}). */
+    private _meshListeners = new Map<string, {object: IObject3D, listener: () => void}>()
 
     private _instancePrevious(object: InstancedMesh, frame: number) {
         const capacity = object.instanceMatrix.count
         let e = this._previousInstanceMatrices[object.uuid]
         if (!e || e.capacity !== capacity) {
             if (e) e.textures.forEach(t => t.dispose())
-            else (object as any as IObject3D).addEventListener?.('dispose', () => {
-                const d = this._previousInstanceMatrices[object.uuid]
-                if (d) d.textures.forEach(t => t.dispose())
-                delete this._previousInstanceMatrices[object.uuid]
-                delete this._previousWorldMatrices[object.uuid]
-            })
+            else if ((object as any as IObject3D).addEventListener) {
+                const o = object as any as IObject3D
+                const listener = () => {
+                    const d = this._previousInstanceMatrices[object.uuid]
+                    if (d) d.textures.forEach(t => t.dispose())
+                    delete this._previousInstanceMatrices[object.uuid]
+                    delete this._previousWorldMatrices[object.uuid]
+                    this._meshListeners.delete(object.uuid)
+                    o.removeEventListener('dispose', listener)
+                }
+                o.addEventListener('dispose', listener)
+                this._meshListeners.set(object.uuid, {object: o, listener})
+            }
             // the texture's layout is the instanceMatrix array's: instance i's 16 floats at i * 16
             const width = 4 * Math.min(capacity, 1024), height = Math.ceil(capacity / 1024)
             const data = [new Float32Array(width * height * 4), new Float32Array(width * height * 4)] as const
@@ -280,6 +292,8 @@ export class SSVelocityMaterial extends ShaderMaterial {
 
     dispose() {
         for (const e of Object.values(this._previousInstanceMatrices)) e.textures.forEach(t => t.dispose())
+        for (const {object, listener} of this._meshListeners.values()) object.removeEventListener('dispose', listener)
+        this._meshListeners.clear()
         this._previousInstanceMatrices = {}
         this._previousWorldMatrices = {}
         super.dispose()
