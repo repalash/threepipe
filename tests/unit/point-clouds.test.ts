@@ -114,37 +114,3 @@ describe('PCD', () => {
         expect(transformed({pointSize: 0.3}).size).toBe(0.3)
     })
 })
-
-describe('autoScale keeps the look of a point cloud', () => {
-    it('scales points sized in world units with the object, once per material, and undo restores them', () => {
-        const root = new tp.Object3D2()
-        const material = new PointsMaterial({size: 0.5})
-        root.add(new Points(grid(21, 20), material), new Points(grid(21, 20), material)) // two clouds sharing a material
-        const pixels = new PointsMaterial({size: 3, sizeAttenuation: false}) // sized on screen: not touched
-        root.add(new Points(grid(5, 20), pixels))
-        root.autoScale!(1)
-        const s = root.scale.x
-        expect(s).toBeLessThan(0.2)
-        expect(material.size).toBeCloseTo(0.5 * s, 6)
-        expect(pixels.size).toBe(3)
-        root.autoScale!(1, undefined, true, true)
-        expect(material.size).toBeCloseTo(0.5, 6)
-    })
-})
-
-describe('autoScale and a points material shared outside the object', () => {
-    it('copies the material for the scaled object, the other object keeps its size', () => {
-        const scene = new tp.Object3D2()
-        const material = new PointsMaterial({size: 0.5})
-        const scaled = new tp.Object3D2()
-        scaled.add(new Points(grid(21, 20), material))
-        const other = new Points(grid(21, 20), material) // as after duplicateObject
-        scene.add(scaled, other)
-        scaled.autoScale!(1)
-        const copy = (scaled.children[0] as Points).material as PointsMaterial
-        expect(copy).not.toBe(material)
-        expect(copy.size).toBeCloseTo(0.5 * scaled.scale.x, 6)
-        expect(material.size).toBe(0.5)
-        expect(other.material).toBe(material)
-    })
-})

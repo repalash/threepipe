@@ -1,4 +1,4 @@
-import {Event, Matrix4, Mesh, Object3D, Vector3} from 'three'
+import {Event, Matrix4, Mesh, Vector3} from 'three'
 import {IMaterial} from '../IMaterial'
 import {IEvent, objectHasOwn} from 'ts-browser-helpers'
 import {IObject3D, IObject3DEventMap, IObjectSetDirtyOptions} from '../IObject'
@@ -81,7 +81,6 @@ export const iObjectCommons = {
             this.scale.multiplyScalar(scale)
         if (isCentered || this.userData.isCentered) this.position.multiplyScalar(scale)
 
-        scalePointSizes(this, scale)
         this.traverse((obj) => {
             const l = obj as any
             if (l.isLight) {
@@ -865,46 +864,4 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
     // this.objectProcessor?.processObject(this)
 
     return this
-}
-
-/**
- * For {@link iObjectCommons.autoScale}: points sized in world units (`PointsMaterial` with `sizeAttenuation`) keep that
- * size whatever the object's scale, since three.js' points shader doesn't apply the model matrix to it. Scale the size
- * with the object, so a cloud looks the same, only smaller. Each material once, as several Points can share one; a
- * material also used outside `root` (in the same scene, as after `duplicateObject`) is copied for the Points in `root`
- * first, so the others keep their size.
- */
-function scalePointSizes(root: Object3D, scale: number) {
-    const usersInRoot = new Map<any, Object3D[]>()
-    root.traverse((o: any) => {
-        if (!o.isPoints) return
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-            if (!m?.isPointsMaterial || m.sizeAttenuation === false) continue
-            const users = usersInRoot.get(m)
-            if (users) users.push(o)
-            else usersInRoot.set(m, [o])
-        }
-    })
-    if (!usersInRoot.size) return
-    let scene: Object3D = root
-    while (scene.parent) scene = scene.parent
-    const sharedOutside = new Set<any>()
-    if (scene !== root) {
-        const inRoot = new Set<Object3D>()
-        root.traverse(o => inRoot.add(o))
-        scene.traverse((o: any) => {
-            if (inRoot.has(o) || !o.material) return
-            for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (usersInRoot.has(m)) sharedOutside.add(m)
-        })
-    }
-    for (const [material, users] of usersInRoot) {
-        let m = material
-        if (sharedOutside.has(material)) {
-            m = material.clone()
-            for (const o of users as any[]) {
-                o.material = Array.isArray(o.material) ? o.material.map((x: any) => x === material ? m : x) : m
-            }
-        }
-        m.size *= scale
-    }
 }
