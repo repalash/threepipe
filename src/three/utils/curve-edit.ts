@@ -379,7 +379,6 @@ function split(c: any, kind: Kind, t: number): any[] {
         const Q = is3 ? QuadraticBezierCurve3 : QuadraticBezierCurve
         return [new (Q as any)(c.v0, a, m), new (Q as any)(m, b, c.v2)]
     }
-    // cubic
     const a = lerp(c.v0, c.v1, t), b = lerp(c.v1, c.v2, t), d = lerp(c.v2, c.v3, t)
     const e = lerp(a, b, t), f = lerp(b, d, t), m = lerp(e, f, t)
     const C = is3 ? CubicBezierCurve3 : CubicBezierCurve
@@ -390,12 +389,10 @@ function newPath(is3: boolean): CurvePath<any> {
     return is3 ? new CurvePath3() : new CurvePath<Vector2>()
 }
 
-/** The first anchor of a line or a Bezier */
 function startOf(part: Part): CurveVector {
     return part.kind === 'line' ? part.curve.v1 : part.curve.v0
 }
 
-/** The last anchor of a line or a Bezier */
 function endOf(part: Part): CurveVector {
     return part.kind === 'cubic' ? part.curve.v3 : part.curve.v2
 }
