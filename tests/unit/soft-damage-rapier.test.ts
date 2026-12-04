@@ -350,6 +350,28 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a car that ends a step a fraction of a millimetre short of a wall crushes into it in the next', () => {
+        // no gravity and no ground: nothing slows the car, so where it ends each step is known
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        physics.onImpact(e => car.handleImpact(e))
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        // 50 km/h; the wall's face two steps' travel and 0.5 mm ahead of the nose: the second step ends 0.5 mm short of it
+        // (as a body's CCD stops one a millimetre off), and the next step hits it
+        const v = kmh(50), step = v * physics.dt
+        physics.addFixedBox({x: 3, y: 1.5, z: 0.5}, {x: 0, y: 0.7, z: nose + 2 * step + 0.0005 + 0.5})
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: v}, true)
+        let crushed = false
+        for (let i = 0; i < 60; i++) { physics.step(); crushed ||= car.crushing }
+        // the cast to contact missed it in the second step (0.5 mm beyond the step's travel) and found it touching in the
+        // third, with no normal it trusts: a rigid stop, no dent
+        expect(crushed).toBe(true)
+        expect(car.readouts().frontCrush).toBeGreaterThan(0.1)
+        physics.free()
+    })
+
     test('landing on its floor at 4 m/s is no crush and no dent (the rigid contact takes it), landing on its roof crushes', () => {
         let top = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) top = Math.max(top, lattice.restPos[3 * i + 1])

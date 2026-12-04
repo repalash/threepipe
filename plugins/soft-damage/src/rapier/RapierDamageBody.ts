@@ -535,16 +535,20 @@ export class RapierDamageBody {
             for (let k = 0; k < this.colliders.length; k++) {
                 const cell = this.colliders[k], cc = add3(v3(t), rotate(q, this._cellCenters[k]))
                 const vc = pointVelocity(this._mCar, cc), vo = om ? pointVelocity(om, cc) : {x: 0, y: 0, z: 0}
-                // does the cell reach the obstacle within the step, moving as it does at its centre? (a shape cast: its
-                // normal at the hit is exact, where the closest points' of two shapes a millimetre apart were off by
-                // degrees against a large ground box, and a sliding car's speed along it read as closing)
-                const hit = cell.castCollider(vc, co, vo, 0, dt, false)
+                // does the cell come within DETECT_MARGIN of the obstacle in the step, moving as it does at its centre? (a
+                // shape cast: its normal at the hit is exact, where the closest points' of two shapes a millimetre apart
+                // were off by degrees against a large ground box, and a sliding car's speed along it read as closing). To
+                // the margin, not to contact: a cell that ended the step just short of the obstacle (a body's CCD stops it
+                // there, a millimetre off) was missed by the cast to contact in that step, and found touching it in the
+                // next, with no normal to trust and no contact manifold yet: the GT3 RS met a 50 km/h wall as a rigid
+                // contact (21 kN s in one step), no crush
+                const hit = cell.castCollider(vc, co, vo, DETECT_MARGIN, dt, false)
                 if (!hit) continue
                 let point: V3, n: V3 | null
-                // apart by more than a touch at the start: the normal at the hit; touching (a cast that hits at once, the
-                // two closer than DETECT_TOUCH), it is as degenerate as the closest points' (a hit 0.1 mm away gave one
-                // 50 degrees off the ground's)
-                if (len3(sub3(vc, vo)) * hit.time_of_impact > DETECT_TOUCH) {
+                // apart by more than the margin at the start: the normal at the hit; within it already (a cast that hits
+                // at once), the closest points', or touching, the contact manifold's (see _contactNormal: a hit 0.1 mm
+                // away gave one 50 degrees off the ground's)
+                if (hit.time_of_impact > 0) {
                     // the obstacle's outward normal at the hit, reversed: a hull cell's rounded edge on a flat face (the
                     // nose settling on the ground) gave its own facet's normal, tilted forward, and the car's speed along
                     // the ground read as closing
