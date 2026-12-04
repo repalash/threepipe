@@ -92,6 +92,9 @@ interface ObstacleClass {
     car: RapierDamageBody | null
     /** It moves under the reaction (a dynamic body): it takes the opposite impulse. */
     dynamic: boolean
+    /** Held by load-limited joints ({@link RapierDamageBody.heldBy}): its joints pass the load on, so it stops the body as
+     * a heavy obstacle would, not as its own mass. */
+    held?: boolean
 }
 
 /**
@@ -457,7 +460,8 @@ export class RapierDamageBody {
         if (!b.isDynamic()) return {body: b, car: null, dynamic: false}
         const car = this.carOf?.(b) ?? null
         if (car) return {body: b, car, dynamic: true}
-        if (this._tracked.some(t => t.handle === b.handle) || this.heldBy?.(co)) return {body: b, car: null, dynamic: true}
+        if (this.heldBy?.(co)) return {body: b, car: null, dynamic: true, held: true}
+        if (this._tracked.some(t => t.handle === b.handle)) return {body: b, car: null, dynamic: true}
         if (b.mass() >= this.contact.heavyShare * this.body.mass()) return {body: b, car: null, dynamic: true}
         return null
     }
@@ -792,9 +796,13 @@ export class RapierDamageBody {
             if (c.body) g -= dot3(P.J, vo) + dot3(add3(P.Lb, cross3(sub3(bc, oL!), P.J)), wo)
             return g
         }
-        // how much a part changes another's rate when applied in full: the bodies' inverse mass and inertia between them
-        const Ib = body.effectiveWorldInvInertia(), Io = moving ? moving.effectiveWorldInvInertia() : null
-        const im = body.invMass() + (moving ? moving.invMass() : 0)
+        // how much a part changes another's rate when applied in full: the bodies' inverse mass and inertia between them. A
+        // held obstacle's own mass does not count: its joints pass the load on (a 10 kg guard rail piece took the whole
+        // reaction's effect, so the car went on into it at its speed, crushing 50 cm and stopped by the rail as a wall, not
+        // turned along it); it still takes the opposite impulse, and bends or lets go by its joints' limits
+        const free = moving && !c.held ? moving : null
+        const Ib = body.effectiveWorldInvInertia(), Io = free ? free.effectiveWorldInvInertia() : null
+        const im = body.invMass() + (free ? free.invMass() : 0)
         const resp = (A: typeof N, B: typeof N) => dot3(A.J, B.J) * im + dot3(A.Lb, mulSym(Ib, B.Lb)) + (Io && A.Lo && B.Lo ? dot3(A.Lo, mulSym(Io, B.Lo)) : 0)
         const gN = rate(N), gT = rate(T), KNN = resp(N, N), KNT = resp(N, T), KTT = resp(T, T)
         // two passes of projected Gauss-Seidel: the pushes' share a in [0, 1], the friction's b in [0, a]
@@ -844,7 +852,8 @@ export class RapierDamageBody {
         const t = v3(this.body.translation()), q = this.body.rotation()
         const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
         const moving = c.dynamic && c.body ? c.body : null
-        const k = invEffectiveMass(this.body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
+        const free = moving && !c.held ? moving : null
+        const k = invEffectiveMass(this.body, pw, nw) + (free ? invEffectiveMass(free, pw, nw) : 0)
         if (!(k > 0)) return
         const jn = closing / k
         let j = scale3(nw, jn)
@@ -853,7 +862,7 @@ export class RapierDamageBody {
         const vr = sub3(vb, vo), vt = sub3(vr, scale3(nw, dot3(vr, nw))), st = len3(vt)
         if (st > 1e-9) {
             const tw = scale3(vt, 1 / st)
-            const kt = invEffectiveMass(this.body, pw, tw) + (moving ? invEffectiveMass(moving, pw, tw) : 0)
+            const kt = invEffectiveMass(this.body, pw, tw) + (free ? invEffectiveMass(free, pw, tw) : 0)
             if (kt > 0) j = sub3(j, scale3(tw, Math.min(st / kt, c.friction * jn)))
         }
         this.body.applyImpulseAtPoint(j, pw, true)

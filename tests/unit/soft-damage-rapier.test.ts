@@ -457,6 +457,37 @@ describe('the crush (the body moves on through its crush)', () => {
         }
     })
 
+    test('a light piece held by joints (heldBy) stops the car as a heavy obstacle does: it crushes about as much as into a wall', () => {
+        const crushInto = (held: boolean) => {
+            // no gravity and no ground. A 10 kg slab (a guard rail piece) 1 cm ahead of the nose, fixed to the world by a
+            // joint; or a wall there
+            const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+            let nose = -Infinity
+            for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+            const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+            const at = {x: 0, y: 0.7, z: nose + 0.01 + 0.1}
+            if (held) {
+                const {body: piece} = physics.addBox({x: 1.5, y: 0.3, z: 0.1}, {position: at, linearDamping: 0, angularDamping: 0}, {mass: 10})
+                const anchor = physics.world.createRigidBody(physics.R.RigidBodyDesc.fixed().setTranslation(at.x, at.y, at.z))
+                physics.world.createImpulseJoint(physics.R.JointData.fixed({x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0, w: 1}), piece, anchor, true)
+                car.heldBy = c => c.parent()?.handle === piece.handle
+            } else physics.addFixedBox({x: 1.5, y: 0.3, z: 0.1}, at)
+            physics.onImpact(e => car.handleImpact(e))
+            physics.step()
+            car.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
+            for (let i = 0; i < 120; i++) physics.step()
+            const out = car.readouts().frontCrush
+            physics.free()
+            return out
+        }
+        const wall = crushInto(false), piece = crushInto(true)
+        expect(wall).toBeGreaterThan(0.05)
+        // the piece's own 10 kg in the reaction's effective mass: a push that stopped it stopped nothing of the car, which
+        // went on into it at its speed, its joint holding the piece in place
+        expect(piece).toBeLessThan(1.3 * wall)
+        expect(piece).toBeGreaterThan(0.5 * wall)
+    })
+
     test('a light prop is knocked away by the hull\'s rigid contact and dents little, with no crush', () => {
         const physics = world()
         // a 20 kg crate in the path of a 30 km/h car
