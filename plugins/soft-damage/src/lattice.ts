@@ -821,24 +821,30 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
         return l - sh.radius
     }
     case 'box': {
+        // written out without temporary arrays (this runs for every node in every substep of a crush)
         const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z
-        const a = sh.axes, h = [sh.half.x, sh.half.y, sh.half.z]
-        const l = [dx * a[0].x + dy * a[0].y + dz * a[0].z, dx * a[1].x + dy * a[1].y + dz * a[1].z, dx * a[2].x + dy * a[2].y + dz * a[2].z]
-        const q = [Math.abs(l[0]) - h[0], Math.abs(l[1]) - h[1], Math.abs(l[2]) - h[2]]
-        let nl: Vec3, d: number
-        if (q[0] > 0 || q[1] > 0 || q[2] > 0) {
-            const m = [Math.max(q[0], 0), Math.max(q[1], 0), Math.max(q[2], 0)]
-            d = Math.hypot(m[0], m[1], m[2])
-            nl = [m[0] * Math.sign(l[0]) / d, m[1] * Math.sign(l[1]) / d, m[2] * Math.sign(l[2]) / d]
+        const a0 = sh.axes[0], a1 = sh.axes[1], a2 = sh.axes[2]
+        const l0 = dx * a0.x + dy * a0.y + dz * a0.z, l1 = dx * a1.x + dy * a1.y + dz * a1.z, l2 = dx * a2.x + dy * a2.y + dz * a2.z
+        const q0 = Math.abs(l0) - sh.half.x, q1 = Math.abs(l1) - sh.half.y, q2 = Math.abs(l2) - sh.half.z
+        let n0: number, n1: number, n2: number, d: number
+        if (q0 > 0 || q1 > 0 || q2 > 0) {
+            const m0 = Math.max(q0, 0), m1 = Math.max(q1, 0), m2 = Math.max(q2, 0)
+            d = Math.hypot(m0, m1, m2)
+            n0 = m0 * Math.sign(l0) / d; n1 = m1 * Math.sign(l1) / d; n2 = m2 * Math.sign(l2) / d
         } else {
             // inside: out through the nearest face
-            const k = q[0] > q[1] ? (q[0] > q[2] ? 0 : 2) : (q[1] > q[2] ? 1 : 2)
-            d = q[k]
-            nl = [0, 0, 0]; nl[k] = Math.sign(l[k]) || 1
+            n0 = n1 = n2 = 0
+            if (q0 > q1 ? q0 > q2 : false) {
+                d = q0; n0 = Math.sign(l0) || 1
+            } else if (q0 > q1 ? false : q1 > q2) {
+                d = q1; n1 = Math.sign(l1) || 1
+            } else {
+                d = q2; n2 = Math.sign(l2) || 1
+            }
         }
-        out[0] = nl[0] * a[0].x + nl[1] * a[1].x + nl[2] * a[2].x
-        out[1] = nl[0] * a[0].y + nl[1] * a[1].y + nl[2] * a[2].y
-        out[2] = nl[0] * a[0].z + nl[1] * a[1].z + nl[2] * a[2].z
+        out[0] = n0 * a0.x + n1 * a1.x + n2 * a2.x
+        out[1] = n0 * a0.y + n1 * a1.y + n2 * a2.y
+        out[2] = n0 * a0.z + n1 * a1.z + n2 * a2.z
         return d
     }
     case 'cylinder': {
@@ -866,6 +872,53 @@ const FLOOR_GAP = 0.02
 /** An intruder's travel is sampled this often for the nodes it passes over (m: under half the shell's thickness and a
  * small obstacle's size). */
 const SWEEP_STEP = 0.02
+
+/** Slack of a shape's bounding box (m): a point this much outside it is outside the shape whatever the rounding. */
+const BOUNDS_SLACK = 1e-6
+
+/**
+ * An axis-aligned box (the car's frame) around a shape, into `out` as [minX, minY, minZ, maxX, maxY, maxZ]; false for a
+ * plane (unbounded). A point outside it is outside the shape (with BOUNDS_SLACK to spare): the obstacle and wake passes
+ * skip the shape test for it.
+ */
+function shapeBounds(sh: IntruderShape, out: Float64Array): boolean {
+    let cx: number, cy: number, cz: number, ex: number, ey: number, ez: number
+    switch (sh.kind) {
+    case 'plane': return false
+    case 'ball': cx = sh.center.x; cy = sh.center.y; cz = sh.center.z; ex = ey = ez = sh.radius; break
+    case 'box': {
+        const [a, b, c] = sh.axes, h = sh.half
+        cx = sh.center.x; cy = sh.center.y; cz = sh.center.z
+        ex = Math.abs(a.x) * h.x + Math.abs(b.x) * h.y + Math.abs(c.x) * h.z
+        ey = Math.abs(a.y) * h.x + Math.abs(b.y) * h.y + Math.abs(c.y) * h.z
+        ez = Math.abs(a.z) * h.x + Math.abs(b.z) * h.y + Math.abs(c.z) * h.z
+        break
+    }
+    case 'cylinder': {
+        const ax = sh.axis, hh = sh.halfHeight, r = sh.radius
+        cx = sh.center.x; cy = sh.center.y; cz = sh.center.z
+        ex = Math.abs(ax.x) * hh + r; ey = Math.abs(ax.y) * hh + r; ez = Math.abs(ax.z) * hh + r
+        break
+    }
+    }
+    const k = 1 + 1e-9
+    out[0] = cx - ex * k - BOUNDS_SLACK; out[1] = cy - ey * k - BOUNDS_SLACK; out[2] = cz - ez * k - BOUNDS_SLACK
+    out[3] = cx + ex * k + BOUNDS_SLACK; out[4] = cy + ey * k + BOUNDS_SLACK; out[5] = cz + ez * k + BOUNDS_SLACK
+    return true
+}
+
+const outsideBounds = (b: Float64Array, x: number, y: number, z: number) => x < b[0] || y < b[1] || z < b[2] || x > b[3] || y > b[4] || z > b[5]
+
+/** False when {@link insideOnFloor} is surely false: both the points it tests (the point, and near the floor the point
+ * lifted to FLOOR_GAP) outside the shape's bounds (see shapeBounds). */
+function mayBeInsideOnFloor(b: Float64Array, px: number, py: number, pz: number, floor: {normal: XYZ, offset: number} | null) {
+    if (!outsideBounds(b, px, py, pz)) return true
+    if (!floor) return false
+    const n = floor.normal, h = px * n.x + py * n.y + pz * n.z - floor.offset
+    if (h >= FLOOR_GAP) return false
+    const up = FLOOR_GAP - h
+    return !outsideBounds(b, px + n.x * up, py + n.y * up, pz + n.z * up)
+}
 
 /**
  * Whether a point is inside a shape, where a shape standing on the floor reaches down through it: a point within
@@ -1004,6 +1057,8 @@ export class DamageLattice {
     private readonly _totalMass: number
     private _pending: PendingImpact[] = []
     private _intruders: Intruder[] = []
+    /** Scratch for a shape's bounds (see shapeBounds). */
+    private readonly _bounds = new Float64Array(6)
     /** A spread obstacle's impulses under the deadband so far, by key, and when the last came (see addIntruder). */
     private readonly _spread = new Map<number, {x: number, y: number, z: number, t: number}>()
     /** Time stepped (s), asleep or not. */
@@ -1231,11 +1286,15 @@ export class DamageLattice {
     private _solveObstacles(sdt: number, f0: number, f: number) {
         if (!this._obstacles.size) return
         const p = this.positions, q = this._prev, r = this.lattice.restPos, mass = this.lattice.nodeMass, hard = this.lattice.hardpoint
-        const w = this._invMass, an = this._activeNodes, n: Vec3 = [0, 0, 0], m: Vec3 = [0, 0, 0]
+        const w = this._invMass, an = this._activeNodes, n: Vec3 = [0, 0, 0], m: Vec3 = [0, 0, 0], bb = this._bounds
         for (const ob of this._obstacles.values()) {
             const sh0 = lerpShape(ob.from, ob.to, f0), sh = lerpShape(ob.from, ob.to, f)
+            // the nodes outside its bounds skip the shape test (most of the car, for a wall or a pole at the nose: the
+            // test was the costliest part of a crush step)
+            const bounded = shapeBounds(sh, bb)
             for (const i of an) {
                 if (w[i] === 0) continue
+                if (bounded && !mayBeInsideOnFloor(bb, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor)) continue
                 if (!insideOnFloor(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)) continue
                 const depth = shapeExit(sh, p[3 * i], p[3 * i + 1], p[3 * i + 2], this.floor, n)
                 let ux = depth * n[0], uy = depth * n[1], uz = depth * n[2]
@@ -1284,10 +1343,15 @@ export class DamageLattice {
     private _wakeByObstacles() {
         const p = this.positions, tmp: Vec3 = [0, 0, 0]
         let woke = false
+        const bb = this._bounds
         for (const ob of this._obstacles.values()) {
             const base = ob.sleepDepth
+            // pressed means inside: a node outside the shape's bounds is not (an asleep car resting against a wall ran
+            // the shape test for all its nodes every step)
+            const bounded = shapeBounds(ob.to, bb)
             let pressed = false
             for (let i = 0; i < this.numNodes && !pressed; i++) {
+                if (bounded && outsideBounds(bb, p[3 * i], p[3 * i + 1], p[3 * i + 2])) continue
                 const d = shapeDistance(ob.to, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp)
                 if (d < -OBSTACLE_WAKE_DEPTH && d < (base ? base[i] : 0) - OBSTACLE_WAKE_DEPTH) pressed = true
             }
