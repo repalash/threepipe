@@ -404,3 +404,23 @@ describe('SpatialHash', () => {
         expect(collided).toBeGreaterThan(0)
     })
 })
+
+describe('addIntruder', () => {
+    test('a small ball that crosses the shell within its reach is an intruder (its swept path, not where it ends)', () => {
+        const L = new DamageLattice(lattice)
+        const X = lattice.restPos
+        // the front-most node (the nose's outer layer)
+        let k = 0
+        for (let i = 0; i < lattice.numOuter; i++) if (X[3 * i + 2] > X[3 * k + 2]) k = i
+        // a 6 cm ball touching it, driven in along -z: its reach (maxDisplacement + 0.1) ends inside the shell's empty
+        // cavity, past both its layers
+        const r = 0.06
+        const ball = {kind: 'ball' as const, center: {x: X[3 * k], y: X[3 * k + 1], z: X[3 * k + 2] + r - 0.005}, radius: r}
+        expect(L.addIntruder(ball, {x: 0, y: 0, z: -8000}, 10)).toBe(true)
+        for (let i = 0; i < 600 && !L.asleep; i++) L.step(1 / 120)
+        let dent = 0
+        for (let i = 0; i < L.numNodes; i++) dent = Math.max(dent, L.displacement(i))
+        expect(dent).toBeGreaterThan(0.02)
+    })
+})
+

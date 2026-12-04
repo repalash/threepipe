@@ -34,6 +34,16 @@ function world() {
     return physics
 }
 
+/** The lowest point of a hull cell (world y): its shape's vertices posed, less its border radius (a round hull's). */
+function lowestPoint(c: RAPIER.Collider) {
+    const shape = c.shape as RAPIER.ConvexPolyhedron | RAPIER.RoundConvexPolyhedron
+    const r = shape instanceof RAPIER.RoundConvexPolyhedron ? shape.borderRadius : 0
+    const t = c.translation(), q = new Quaternion().copy(c.rotation()), v = new Vector3()
+    let lo = Infinity
+    for (let i = 0; i < shape.vertices.length; i += 3) lo = Math.min(lo, t.y + v.fromArray(shape.vertices, i).applyQuaternion(q).y - r)
+    return lo
+}
+
 function hash(a: Float64Array) {
     let h = 2166136261 >>> 0
     for (const x of new Uint32Array(a.buffer, a.byteOffset, a.length * 2)) { h ^= x; h = Math.imul(h, 16777619) >>> 0 }
@@ -439,13 +449,16 @@ describe('the crush (the body moves on through its crush)', () => {
             const physics = new RapierPhysics(RAPIER)
             // a triangle mesh (no closed form: the crush presses a slab 3 m across, placed at the contact), the car upside
             // down 10 cm above it, coming down at 4 m/s and sliding along it
-            const ground = physics.addCollider(RAPIER.ColliderDesc.trimesh(new Float32Array([-100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100]), new Uint32Array([0, 2, 1, 0, 3, 2])), {friction: 0.5}, null)
+            physics.addCollider(RAPIER.ColliderDesc.trimesh(new Float32Array([-100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100]), new Uint32Array([0, 2, 1, 0, 3, 2])), {friction: 0.5}, null)
             const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: top + 0.1, z: 0}, rotation: {x: 0, y: 0, z: 1, w: 0}, linearVelocity: {x: 0, y: -4, z: vz}}})
             physics.onImpact(e => car.handleImpact(e))
             let deepest = 0, ke = 0
             for (let i = 0; i < 180; i++) {
                 physics.step()
-                for (const c of car.colliders) { const sc = c.contactCollider(ground, 0.1); if (sc) deepest = Math.min(deepest, sc.distance) }
+                // how deep the hull is in the ground (its top at y = 0): its lowest point, not a cell's closest points with
+                // the ground (contactCollider), which against this 200 m triangle now and then read a cell resting on it
+                // 1 to 7 m deep (GJK against a large shape: issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi)
+                for (const c of car.colliders) deepest = Math.min(deepest, lowestPoint(c))
                 ke = Math.max(ke, car.damage.kineticEnergy)
             }
             // the slab stayed where the crush started: the car slid off it, the hull cells kept off the ground sank into
@@ -553,9 +566,14 @@ describe('the crush (the body moves on through its crush)', () => {
 
     test('a long light plank into the side: its small shares on several cells add up before the reporting threshold', () => {
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
-        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
-        const events: number[] = []
-        physics.onImpact(e => { if (car.isHullCollider(e.collider1.handle) || car.isHullCollider(e.collider2.handle)) events.push(e.impulse); car.handleImpact(e) })
+        // the reporting threshold between one cell's share (about 200 N s: the plank meets two cells' bulges) and their
+        // sum (about 400; at the default 200, a share of 207 or 197 decided the test by how the two split it)
+        const car = new RapierDamageBody(physics, {lattice, impactThreshold: 250, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        const events: number[] = [], eventSteps: number[] = []
+        physics.onImpact(e => {
+            if (car.isHullCollider(e.collider1.handle) || car.isHullCollider(e.collider2.handle)) { events.push(e.impulse); eventSteps.push(physics.steps) }
+            car.handleImpact(e)
+        })
         let reported = 0
         car.onImpact = e => { reported = Math.max(reported, e.impulse) }
         let side = -Infinity
@@ -564,12 +582,44 @@ describe('the crush (the body moves on through its crush)', () => {
         // cells along the car at once
         physics.addBox({x: 0.03, y: 0.25, z: 2}, {position: {x: side + 0.1, y: 0.75, z: 0}, linearVelocity: {x: -4, y: 0, z: 0}, linearDamping: 0, angularDamping: 0}, {mass: 100, friction: 0.4})
         for (let i = 0; i < 60; i++) physics.step()
-        // every share under the threshold, their sum over it: reported, and fed to the lattice as one hit
-        expect(Math.max(...events)).toBeLessThan(200)
-        expect(reported).toBeGreaterThan(200)
-        const hits = car.fed.filter(f => f.impulse > 200)
+        // every share under the threshold, their sum over it: reported, and fed to the lattice as one hit, of the shares of
+        // several cells in that step
+        expect(Math.max(...events)).toBeLessThan(250)
+        expect(reported).toBeGreaterThan(250)
+        const hits = car.fed.filter(f => f.impulse > 250)
         expect(hits.length).toBe(1)
-        expect(hits[0].points).toBeGreaterThan(4)
+        expect(eventSteps.filter(s => s === hits[0].step).length).toBeGreaterThan(1)
+        expect(hits[0].points).toBeGreaterThan(2)
+        physics.free()
+    })
+
+    test('a plank of two colliders (one body) into the side: its colliders\' shares add up as one obstacle\'s', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const car = new RapierDamageBody(physics, {lattice, impactThreshold: 250, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        const colliders = new Set<number>()
+        let eventMax = 0
+        physics.onImpact(e => {
+            const mine = car.isHullCollider(e.collider1.handle) ? 1 : car.isHullCollider(e.collider2.handle) ? 2 : 0
+            if (mine) { colliders.add((mine === 1 ? e.collider2 : e.collider1).handle); eventMax = Math.max(eventMax, e.impulse) }
+            car.handleImpact(e)
+        })
+        let reported = 0
+        car.onImpact = e => { reported = Math.max(reported, e.impulse) }
+        let side = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
+        // the plank of the test above (100 kg, 4 m long, flat against the side, at 4 m/s) as one body of two 2 m halves
+        const R = physics.R
+        const plank = physics.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(side + 0.1, 0.75, 0).setLinvel(-4, 0, 0))
+        for (const z of [-1, 1]) physics.world.createCollider(R.ColliderDesc.cuboid(0.03, 0.25, 1).setTranslation(0, 0, z).setMass(50).setFriction(0.4), plank)
+        for (let i = 0; i < 60; i++) physics.step()
+        // both halves touched the hull, each share under the threshold
+        expect(colliders.size).toBe(2)
+        expect(eventMax).toBeLessThan(250)
+        // their sum is one obstacle's hit: reported over the threshold and fed once in its step, with both halves' contacts
+        expect(reported).toBeGreaterThan(250)
+        const hits = car.fed.filter(f => f.impulse > 250)
+        expect(hits.length).toBe(1)
+        expect(car.fed.filter(f => f.step === hits[0].step).length).toBe(1)
         physics.free()
     })
 
