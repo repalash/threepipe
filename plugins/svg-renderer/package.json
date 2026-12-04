@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/plugin-svg-renderer",
     "description": "Plugins for SVG Rendering of 3d objects for Threepipe",
-    "version": "0.2.6",
+    "version": "0.3.0",
     "devDependencies": {
         "@svgdotjs/svg.js": "^3.2.0",
         "@svgdotjs/svg.topath.js": "^2.0.3",
@@ -9,7 +9,7 @@
         "fast-triangle-triangle-intersection": "^1.0.7",
         "flatbush": "^4.4.0",
         "isect": "^3.0.2",
-        "three-mesh-bvh": "^0.9.16",
+        "three-mesh-bvh": "^0.9.18",
         "xml-formatter": "^2.6.1"
     },
     "dependencies": {
@@ -18,7 +18,7 @@
     "peerDependencies": {
         "threepipe": ">=0.1.0",
         "@svgdotjs/svg.js": "^3.2.0",
-        "three-mesh-bvh": "^0.9.16"
+        "three-mesh-bvh": "^0.9.18"
     },
     "peerDependenciesMeta": {
         "@svgdotjs/svg.js": {

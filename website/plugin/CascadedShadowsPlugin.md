@@ -66,15 +66,15 @@ csmPlugin.setLightParams({
 These properties are serialized with the plugin configuration:
 
 - **[`enabled`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#enabled)**: Enable/disable the plugin
-- **[`maxFar`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#maxFar)**: Maximum far distance for shadow calculation (default: 100000)
+- **[`maxFar`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#maxfar)**: Maximum far distance for shadow calculation (default: 100000)
 - **[`mode`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#mode)**: Cascade splitting mode - `'uniform'`, `'logarithmic'`, `'practical'`, or `'custom'`
-- **[`attachToFirstLight`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#attachToFirstLight)**: Automatically attach to first directional light found (default: true)
+- **[`attachToFirstLight`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#attachtofirstlight)**: Automatically attach to first directional light found (default: true)
 - **[`fade`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#fade)**: Enable smooth transitions between cascades (default: false)
-- **[`customSplitsCallback`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#customSplitsCallback)**: Custom function for cascade splitting when mode is 'custom'
+- **[`customSplitsCallback`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#customsplitscallback)**: Custom function for cascade splitting when mode is 'custom'
 
 ### Light Parameters (CSMLightData)
 
-Configure individual lights using [`setLightParams()`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#setLightParams). These parameters are saved in the light's `userData` (glTF extras):
+Configure individual lights using [`setLightParams()`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#setlightparams). These parameters are saved in the light's `userData` (glTF extras):
 
 - **cascades**: Number of shadow cascades (default: 3)
 - **shadowMapSize**: Shadow map resolution for each cascade (default: 2048)

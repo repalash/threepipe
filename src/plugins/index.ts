@@ -58,7 +58,7 @@ export {GLTFMeshOptDecodePlugin} from './import/GLTFMeshOptDecodePlugin'
 export {AssetExporterPlugin, type ExportAssetOptions} from './export/AssetExporterPlugin'
 export {CanvasSnapshotPlugin, CanvasSnipperPlugin, type CanvasSnapshotPluginOptions} from './export/CanvasSnapshotPlugin'
 export {FileTransferPlugin} from './export/FileTransferPlugin'
-export {CanvasRecorderPlugin, type CanvasRecorderPluginEventMap} from './export/CanvasRecorderPlugin'
+export {CanvasRecorderPlugin, type CanvasRecorderPluginEventMap, type CanvasRecorderFactory} from './export/CanvasRecorderPlugin'
 
 // postprocessing
 export {AScreenPassExtensionPlugin} from './postprocessing/AScreenPassExtensionPlugin'
@@ -80,10 +80,13 @@ export {NoiseBumpMaterialPlugin, noiseBumpMaterialGLTFExtension} from './materia
 export {CustomBumpMapPlugin, customBumpMapGLTFExtension} from './material/CustomBumpMapPlugin'
 export {ParallaxMappingPlugin} from './material/ParallaxMappingPlugin'
 export {FragmentClippingExtensionPlugin, FragmentClippingMode, fragmentClippingGLTFExtension} from './material/FragmentClippingExtensionPlugin'
+export {MaterialPreviewPlugin, materialPreviewSettingsKey} from './material/MaterialPreviewPlugin'
+export type {MaterialChangeEvent, MaterialPreview, MaterialPreviewCallback, MaterialPreviewHandle, MaterialPreviewRequestOptions} from './material/MaterialPreviewPlugin'
 
 // rendering
 export {VirtualCamerasPlugin, type VirtualCamera, type VirtualCamerasPluginEventMap} from './rendering/VirtualCamerasPlugin'
 export {CascadedShadowsPlugin, type CSMLightData, type FrustumVertices, type FrustumParams, CSMFrustum} from './rendering/CascadedShadowsPlugin'
+export {ViewOverridesPlugin, type ViewOverrideMaterialType, type ViewOverrideMaterialItem, type ViewOverrideLightingPreset, type ViewOverridesPluginEventMap} from './rendering/ViewOverridesPlugin'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'
@@ -102,6 +105,7 @@ export {TubeGeometryGenerator, type TubeGeometryGeneratorParams} from './geometr
 export {ShapeGeometryGenerator, type ShapeGeometryGeneratorParams} from './geometry/primitives/ShapeGeometryGenerator'
 export {TubeShapeGeometryGenerator, type TubeShapeGeometryGeneratorParams} from './geometry/primitives/TubeShapeGeometryGenerator'
 export {LineGeometryGenerator, type LineGeometryGeneratorParams} from './geometry/primitives/LineGeometryGenerator'
+export {ArchWallGeometryGenerator, type ArchWallGeometryGeneratorParams} from './geometry/primitives/ArchWallGeometryGenerator'
 export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/ShapePresets'
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
@@ -117,6 +121,7 @@ export {GLTFKHRMaterialVariantsPlugin} from './extras/GLTFKHRMaterialVariantsPlu
 export {TailwindCSSCDNPlugin} from './extras/TailwindCSSCDNPlugin'
 export {DynamicImportPlugin, sampleThreepipeViteHmrPlugin} from './extras/DynamicImportPlugin'
 export {ObjectConstraintsPlugin, ObjectConstraint, type ObjectConstraintsPluginEventMap} from './extras/ObjectConstraintsPlugin'
+export {BVHPlugin, type BVHMode, type BVHPluginEventMap, type BVHPluginOptions, type IMeshBVH, type ThreeMeshBVH} from './extras/BVHPlugin'
 export {basicObjectConstraints, type ConstraintPropsTypes, type TConstraintPropsType, type ConstraintPropsType} from './extras/helpers/BasicObjectConstraints'
 
 // ecs
