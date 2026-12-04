@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
-# deletes, staff removal, revoking, the drive (items, folders, signed URLs, links, quota) and app sign-in (connect). Starts `teeny dev` (port 8787) and stops it at the end.
+# deletes, staff removal, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in (connect) and the samples page. Starts `teeny dev` (port 8787) and stops it at the end.
 # Usage: npm test
 set -u
 # the local environment of wrangler.jsonc (no custom-domain routes)
@@ -342,6 +342,10 @@ LINK="{\"values\":{\"from_asset\":\"e2e-$U/big\",\"relation\":\"uses\",\"to_asse
 [ "$(code -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$LINK" "$A/api/v1/table/threepipe_asset_links/insert")" != "200" ] && ok "a member cannot add a link" || bad "assets: member link"
 MQ=$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1]}))" "to_asset == 'e2e-$U/external'")
 R=$(curl -s "$A/api/v1/table/threepipe_asset_links/select?$MQ"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);r=d if isinstance(d,list) else d.get('items',d);sys.exit(0 if len(r)==1 and r[0]['from_asset'].endswith('/big') else 1)" && ok "anyone can read what uses an asset" || bad "assets: reverse link: $R"
+# the public page of the catalog (src/samples.ts): its counts leave out what is tagged broken; its policy allows threepipe from unpkg, no inline script
+[ "$(admin threepipe_assets/insert "$(AROW broken 1 broken)")" = "200" ] || bad "assets: broken insert"
+R=$(curl -s "$A/api/v1/samples/summary?e2e=$U"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);s=d['sets'].get('e2e-$U');sys.exit(0 if s==3 and d['kinds'].get('hdri',0)>=1 and d['total']>=3 else 1)" && ok "samples summary: counts per kind and set, without broken assets" || bad "samples summary: $R"
+HDR=$(curl -sI "$A/samples"); echo "$HDR" | grep -qi "content-security-policy: default-src 'none'; script-src 'self' https://unpkg.com 'wasm-unsafe-eval'" && ! echo "$HDR" | grep -qi "unsafe-inline" && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page (public, no inline script)" || bad "samples page: $HDR"
 # no log line, wrangler's own request lines included, holds a code sent the new way
 ! grep -qF "$CODE" "$TMP/dev.log" && ok "logs never hold the code of a new link" || bad "access code in the logs: $(grep -F "$CODE" "$TMP/dev.log" | head -2)"
 grep -q "GET /api/v1/access/…/key" "$TMP/dev.log" && ! grep -F "$OLDCODE" "$TMP/dev.log" | grep -qv '\[wrangler:' && ok "logs show a code in a path as …" || bad "access code in the logs: $(grep -F "$OLDCODE" "$TMP/dev.log" | grep -v '\[wrangler:' | head -2)"

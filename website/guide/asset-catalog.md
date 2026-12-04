@@ -16,6 +16,9 @@ threepipe cloud keeps a public catalog of sample assets: models from the
 demos, and the textures inside them. Each one comes with a rendered thumbnail and turntable videos, its licence and
 credit, and counts to filter on (size, triangles). HDRIs and materials from Poly Haven and ambientCG are next.
 
+To look through it, open [cloud.threepipe.org/samples](https://cloud.threepipe.org/samples): search, filter by kind,
+source or licence, and open any asset in a live 3D view with its licence, credit, files and the line that loads it.
+
 The catalog is two database tables you can query from any app, script or agent, with no key. They hold no files,
 only URLs: you find assets with a query, then load each file from its URL.
 

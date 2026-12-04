@@ -63,6 +63,7 @@ const UI = (() => {
         flag: '<path d="M3.5 14V2.5M3.5 3h8.5l-2 3 2 3H3.5"/>',
         grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
         settings: '<path d="M2.5 4.5h7M12.5 4.5h1M2.5 11.5h1M6.5 11.5h7"/><circle cx="11" cy="4.5" r="1.5"/><circle cx="5" cy="11.5" r="1.5"/>',
+        shapes: '<circle cx="5" cy="5" r="2.5"/><rect x="9" y="2.5" width="5" height="5" rx="1"/><path d="M8 13.5 10.8 9l2.7 4.5zM2.5 9.5h5v4h-5z"/>',
         key: '<circle cx="5.5" cy="10.5" r="3"/><path d="M7.7 8.3 13.5 2.5M11.5 4.5l1.5 1.5"/>',
         google: '<g transform="scale(.3333)" stroke="none"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></g>',
         github: '<path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>',
@@ -77,24 +78,33 @@ const UI = (() => {
         if (!r.ok) throw new Error('HTTP ' + r.status)
         return r.json()
     }
-    /* the side bar of `page` ('drive' | 'reports' | 'account'); `project` is the open project's slug. Fresh data with `reload`. */
-    async function side(pageName, project, reload) {
+    // the label is also the link's name: on a phone the bar shows the icons only
+    const a = (href, ic, label, on, cls) => '<a href="' + esc(href) + '" class="' + (on ? 'on ' : '') + (cls || '') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic) + '<span>' + esc(label) + '</span></a>'
+    const themeButton = () => '<button class="icon" data-theme-next title="Theme: ' + esc(current) + '" aria-label="Theme">' + icon('theme') + '</button>'
+    /* the side bar of `page` ('drive' | 'reports' | 'account' | 'samples'); `project` is the open project's slug. Fresh
+       data with `reload`. A page anyone can see (`open`) gets a bar without the account when nobody is signed in. */
+    async function side(pageName, project, reload, open) {
         page = pageName
         if (reload) { me = null; projects = null }
         try {
-            [me, projects] = await Promise.all([me || getJson('/api/v1/me'), projects || getJson('/api/v1/projects').then(j => j.projects || [])])
-        } catch (e) { return }
-        // the label is also the link's name: on a phone the bar shows the icons only
-        const a = (href, ic, label, on, cls) => '<a href="' + esc(href) + '" class="' + (on ? 'on ' : '') + (cls || '') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic) + '<span>' + esc(label) + '</span></a>'
+            // one request when nobody is signed in: the projects only after the account answers
+            me = me || await getJson('/api/v1/me')
+            projects = projects || await getJson('/api/v1/projects').then(j => j.projects || [])
+        } catch (e) {
+            me = null; projects = null
+            if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
+                + '<div class="side-foot"><div class="me"><a class="btn primary grow" href="/drive" data-sign-in>Sign in</a>' + themeButton() + '</div></div>'
+            return
+        }
         const d = me.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
         el('side').innerHTML = brand()
-            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project) + a('/account', 'grid', 'Apps & keys', page === 'account') + '</div>'
+            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project) + a('/account', 'grid', 'Apps & keys', page === 'account') + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
             + (projects.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projects.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
             + '<div class="side-foot">'
             + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
             + (d.quota ? '<div class="usage">' + esc(bytes(d.used)) + ' of ' + esc(bytes(d.quota)) + ' used<div class="bar' + (pct >= 95 ? ' full' : '') + '"><i data-pct="' + pct + '"></i></div></div>' : '')
             + '<div class="me"><span class="avatar">' + esc(String(me.username || '?').slice(0, 1)) + '</span><div class="who"><b>' + esc(me.name || me.username) + '</b><span>@' + esc(me.username) + (me.role && me.role !== 'member' ? ' · ' + esc(me.role) : '') + '</span></div>'
-            + '<button class="icon" data-theme-next title="Theme: ' + esc(current) + '" aria-label="Theme">' + icon('theme') + '</button>'
+            + themeButton()
             + '<button class="icon" data-signout title="Sign out" aria-label="Sign out">' + icon('signout') + '</button></div></div>'
         // the bar's width without an inline style attribute (the page's CSP has no 'unsafe-inline')
         const bar = el('side').querySelector('.bar i'); if (bar) bar.style.width = pct + '%'
