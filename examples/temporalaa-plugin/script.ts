@@ -23,7 +23,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GBufferPlugin, BloomPlugin, SSAAPlugin, SSReflectionPlugin],
+        plugins: [LoadingScreenPlugin, GBufferPlugin, BloomPlugin, SSAAPlugin, SSReflectionPlugin, PickingPlugin],
     })
 
     const ground = viewer.addPluginSync(BaseGroundPlugin)
@@ -31,7 +31,7 @@ async function init() {
     taa.stableNoise = true
     console.log(taa)
 
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {
         setBackground: true,

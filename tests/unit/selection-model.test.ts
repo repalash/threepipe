@@ -1082,8 +1082,8 @@ describe('SelectionUxPlugin', () => {
     })
 
     test('keys: Escape selects the parent, also with the PickingPlugin keys, which clear the selection on an Escape that no one used', () => {
-        // as PickingPlugin._onKeyDown (window, bubble phase; a dependency, so added before the plugin's listeners): it
-        // clears the selection on an Escape that is not defaultPrevented
+        // as the clearSelection action of the PickingPlugin in viewer.actions (window, bubble phase; a dependency, so
+        // added before the plugin's listeners): it clears the selection on an Escape that is not defaultPrevented
         let clear = () => {}
         const picking = (e: Event) => (e as KeyboardEvent).code === 'Escape' && !e.defaultPrevented && clear()
         window.addEventListener('keydown', picking)

@@ -944,8 +944,9 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
 
     // Escape goes to the page first: an open menu or popover that closes on it stops it (stopPropagation), and the
     // selection is left as it is. The selection changes in the bubble phase of the window, for an Escape that got there.
-    // It is marked as used in the capture phase already, so the PickingPlugin (window, bubble phase, a dependency, so
-    // its listener comes first) does not clear the selection before. The other keys are handled in the capture phase.
+    // It is marked as used in the capture phase already, so the Clear the selection action of the PickingPlugin (in
+    // `viewer.actions`: window, bubble phase, registered first as the PickingPlugin is a dependency) does not run before.
+    // The other keys are handled in the capture phase.
     private _onKeyDown = (e: KeyboardEvent) => {
         this._setDeepKey(e.ctrlKey || e.metaKey)
         if (e.code !== 'Escape') {
