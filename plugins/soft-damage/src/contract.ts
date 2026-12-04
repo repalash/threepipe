@@ -92,6 +92,9 @@ export interface DamageContact {
     shape?: () => IntruderShape
     /** The obstacle (one per other body); contacts with the same key within a hit add up. Default 0. */
     key?: number
+    /** The obstacle gives way and spreads its hit over many steps (a guard rail on its posts): see
+     * `DamageLattice.addIntruder`. */
+    spread?: boolean
     /** The contact points (body frame) and their impulses: the footprint when no node is near the obstacle. */
     points: XYZ[]
     weights: ArrayLike<number>
@@ -119,7 +122,7 @@ export function applyContact(damage: DamageLattice, c: DamageContact, o: typeof 
     const intruders = c.shape !== undefined
     if (intruders && c.closing <= o.minClosing) return {kind: 'push', accepted: 0}
     const shape = c.shape ? c.shape() : null
-    if (shape && c.closing > o.minClosing && damage.addIntruder(shape, c.impulse, c.closing, c.key ?? 0)) return {kind: 'intruder', accepted: 1}
+    if (shape && c.closing > o.minClosing && damage.addIntruder(shape, c.impulse, c.closing, c.key ?? 0, c.spread ?? false)) return {kind: 'intruder', accepted: 1}
     const pos = damage.positions, n = damage.lattice.numOuter, reach = o.footprintReach
     const fp: XYZ[] = [], fw: number[] = []
     if (c.distance) for (let i = 0; i < n; i++) {
