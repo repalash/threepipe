@@ -661,9 +661,13 @@ interface Obstacle {
     maxDisp: number
     hardpoint: boolean
     hardDist: number
+    /** How deep each node was inside it when the lattice fell asleep (m, negative inside, 0 outside; null: pressed since,
+     * or never asleep): a sleeping lattice wakes when the obstacle presses a node deeper than that. */
+    sleepDepth: Float32Array | null
 }
 
-/** A sleeping lattice wakes when a pressed obstacle is this far inside one of its nodes (m). */
+/** A sleeping lattice wakes when a pressed obstacle is this much deeper inside one of its nodes than when it fell asleep
+ * (m). */
 const OBSTACLE_WAKE_DEPTH = 0.002
 /** Nodes within this distance of a crushing obstacle (beyond its travel in the step) are activated before it reaches
  * them (m): a kinematic node it passes into would be thrown out with a step's worth of penetration at once. */
@@ -1042,6 +1046,13 @@ export class DamageLattice {
         this._plasticTime = 0
         this._nodeCompacted.fill(0)
         this._regionDirty = true
+        // where the pressed obstacles are now: a node held inside one (a hardpoint pinned to the rigid frame, a node at the
+        // backstop or on the floor) does not wake it again, only a press deeper does
+        const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        for (const ob of this._obstacles.values()) {
+            const d = ob.sleepDepth ??= new Float32Array(this.numNodes)
+            for (let i = 0; i < this.numNodes; i++) d[i] = Math.min(0, shapeDistance(ob.to, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp))
+        }
     }
 
     /** Marks the nodes within `radius` of `point` (all if point is null) active and wakes the lattice. */
@@ -1099,7 +1110,7 @@ export class DamageLattice {
         const from = o.from ?? shape, crushing = o.crushing ?? true, friction = o.friction ?? 0
         let ob = this._obstacles.get(key)
         if (!ob) {
-            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, nx: 0, ny: 0, nz: 0, nmx: 0, nmy: 0, nmz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity}
+            ob = {from, to: shape, crushing, friction, jx: 0, jy: 0, jz: 0, nx: 0, ny: 0, nz: 0, nmx: 0, nmy: 0, nmz: 0, mx: 0, my: 0, mz: 0, px: 0, py: 0, pz: 0, dx: 0, dy: 0, dz: 0, w: 0, pushes: 0, maxDisp: 0, hardpoint: false, hardDist: Infinity, sleepDepth: null}
             this._obstacles.set(key, ob)
         }
         ob.from = from; ob.to = shape; ob.crushing = crushing; ob.friction = friction
@@ -1202,20 +1213,29 @@ export class DamageLattice {
         return d
     }
 
-    /** Wakes the region around the deepest node a pressed obstacle is inside of (beyond the wake depth); false if none. */
+    /**
+     * Wakes the region around a pressed obstacle that is pressed into a node: deeper than the wake depth, and than the node
+     * was inside it when the lattice fell asleep (a node the lattice's own constraints hold inside it, a hardpoint pinned to
+     * the rigid frame, was pushed out and pulled back every substep: it woke the lattice each time it fell asleep, a side
+     * hit's block resting against the sill never let it sleep). False if none.
+     */
     private _wakeByObstacles() {
         const p = this.positions, tmp: Vec3 = [0, 0, 0]
+        let woke = false
         for (const ob of this._obstacles.values()) {
-            let best = -1, deepest = -OBSTACLE_WAKE_DEPTH
-            for (let i = 0; i < this.numNodes; i++) {
+            const base = ob.sleepDepth
+            let pressed = false
+            for (let i = 0; i < this.numNodes && !pressed; i++) {
                 const d = shapeDistance(ob.to, p[3 * i], p[3 * i + 1], p[3 * i + 2], tmp)
-                if (d < deepest) { deepest = d; best = i }
+                if (d < -OBSTACLE_WAKE_DEPTH && d < (base ? base[i] : 0) - OBSTACLE_WAKE_DEPTH) pressed = true
             }
-            if (best < 0) continue
+            if (!pressed) continue
             this._activateNear(ob.to, OBSTACLE_WAKE_DEPTH, 0)
-            return true
+            woke = true
         }
-        return false
+        // awake: the depths at sleep are stale
+        if (woke) for (const ob of this._obstacles.values()) ob.sleepDepth = null
+        return woke
     }
 
     /**
