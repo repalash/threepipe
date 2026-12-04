@@ -41,6 +41,7 @@
 /* ---------- cards ---------- */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 16px 12px; padding: 16px 24px }
 .grid.wide { grid-template-columns: repeat(auto-fill, minmax(264px, 1fr)) }
+.sample, .sample:hover { text-decoration: none }
 .sample { display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; border-radius: 10px; min-width: 0; cursor: pointer }
 .sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .sample .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--canvas) }
@@ -71,6 +72,9 @@
 .results-h b { color: var(--fg); font-size: 13px; font-weight: 600 }
 .results-h .clear { margin-left: auto; cursor: pointer }
 .sentinel { height: 1px }
+/* the placeholder row while the next page loads: the grid's own width, not the centred .more of ui.css */
+#more { display: block; padding: 0 }
+.about { font-size: 12px; line-height: 1.5; color: var(--fg) }
 
 /* ---------- the asset panel ---------- */
 .stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden }

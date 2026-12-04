@@ -119,7 +119,7 @@ async function drawHome() {
         .catch(() => { if (el('featured')) el('featured').remove() })
     ROWS.forEach((r, i) => table('list', {where: r.where + ' & !json_contains(tags, "broken")', select: CARD, order: r.order, limit: 16}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
-        el('row' + i).innerHTML = items.map(r => card(r)).join('')
+        el('row' + i).innerHTML = items.map(x => card(x)).join('')
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
     }).catch(() => { const x = el('row' + i); if (x) x.closest('.row').remove() }))
 }
@@ -146,7 +146,7 @@ async function more() {
         const {items, total} = await table('list', {where: where(), select: CARD, order: S.order || 'name', limit: PAGE, offset: grid.offset})
         if (token !== grid.token) return
         grid.total = total; grid.offset += items.length
-        el('grid').insertAdjacentHTML('beforeend', items.map(r => card(r)).join(''))
+        el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
         el('found').textContent = total.toLocaleString() + (total === 1 ? ' asset' : ' assets')
         if (grid.offset >= total) el('more').innerHTML = total ? '' : '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
@@ -161,6 +161,8 @@ function draw() {
 }
 
 /* ---------- the asset panel ---------- */
+/** A file's name in the list: its own label, its level of detail, or its format and resolution */
+const fileLabel = f => f.label || (f.lod != null ? 'LOD ' + f.lod + ' · ' + (f.format || ext(f.url)) : [f.format || ext(f.url), f.resolution].filter(Boolean).join(' '))
 let open = '' // the asset in the panel
 async function drawPanel() {
     if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; return }
@@ -186,15 +188,17 @@ async function drawPanel() {
     const call = r.kind === 'hdri' ? 'await viewer.setEnvironmentMap(' + lit(main.url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
         : (r.kind === 'material' ? 'const material = ' : '') + 'await viewer.load(' + lit(main.url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
     const details = [
-        r.triangles && ['Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
+        r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
         m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
         m.views && m.views.length && ['Views', m.views.map(v => v.label || v.name || 'camera').join(', ')],
         m.extensions && m.extensions.length && ['Extensions', m.extensions.join(', ')],
         m.exposure && m.exposure !== 1 && ['Preview exposure', String(m.exposure)],
-        m.recipe && ['Recipe', [m.recipe.generator, m.recipe.version].filter(Boolean).join(' ')],
+        // a procedural asset: its recipe names a generator that is not in the catalog yet, so the file is a snapshot of it
+        m.recipe && ['Made with code', 'a snapshot of its generator at default settings; the generator itself is not in the catalog yet'],
     ].filter(Boolean)
     const pageLink = location.origin + '/samples?a=' + encodeURIComponent(S.a)
+    const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
     el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(KIND_ONE[r.kind] || r.kind) + ' · ' + esc(SETS[r.set_name] || r.set_name) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
@@ -209,6 +213,7 @@ async function drawPanel() {
         + '<button data-copy="' + esc(pageLink) + '" title="A link to this page">' + icon('link') + 'Share</button>'
         + (r.source_url ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(r.source_url) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
+        + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
         + (r.license ? '<div><span class="lic">' + (spdx ? '<a href="' + esc(spdx) + '" target="_blank" rel="noopener">' + esc(r.license) + '</a>' : esc(r.license)) + '</span>'
             + (/CC0/.test(r.license) && !/AND|OR/.test(r.license) ? ' · free to use for anything, no credit needed' : /NC/.test(r.license) ? ' · <span class="warn">not for commercial use</span>' : /BY/.test(r.license) ? ' · credit the authors where you use it' : '') + '</div>'
@@ -219,8 +224,8 @@ async function drawPanel() {
         + '<button class="icon" data-copy="' + esc(call) + '" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
-        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(f.label || [f.format || ext(f.url), f.resolution].filter(Boolean).join(' ')) + (f.default ? '<small>default</small>' : '') + '</span>'
-            + '<span class="z">' + esc(size(f.size)) + '</span>'
+        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f)) + (f.default ? '<small>default</small>' : '') + '</span>'
+            + '<span class="z">' + esc([f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)].filter(Boolean).join(' · ')) + '</span>'
             + '<button class="icon ghost" data-copy="' + esc(f.url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
             + '<a class="btn icon ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more in metadata.files</div>' : '') + '</div></div>'
