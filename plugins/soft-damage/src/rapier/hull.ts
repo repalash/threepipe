@@ -27,24 +27,24 @@ export function hullPlanes(points: ArrayLike<number>): Plane[] | null {
     const eps = 1e-9 * Math.max(1, hi - lo)
 
     // the first tetrahedron: the extreme points along x, the farthest from their line, the farthest from their plane
+    // (vector arithmetic written out: temporary arrays and spread hypot calls were most of a hull's cost)
     let i0 = 0, i1 = 0
     for (let i = 1; i < n; i++) { if (P(i, 0) < P(i0, 0)) i0 = i; if (P(i, 0) > P(i1, 0)) i1 = i }
-    const sub = (i: number, j: number) => [P(i, 0) - P(j, 0), P(i, 1) - P(j, 1), P(i, 2) - P(j, 2)]
-    const cross = (u: number[], v: number[]) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-    const dot = (u: number[], v: number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
     if (i0 === i1) return null
-    const e01 = sub(i1, i0)
-    let i2 = -1, best = eps * Math.hypot(...e01)
+    const ex = P(i1, 0) - P(i0, 0), ey = P(i1, 1) - P(i0, 1), ez = P(i1, 2) - P(i0, 2)
+    let i2 = -1, best = eps * Math.hypot(ex, ey, ez)
     for (let i = 0; i < n; i++) {
-        const a = Math.hypot(...cross(e01, sub(i, i0)))
+        const sx = P(i, 0) - P(i0, 0), sy = P(i, 1) - P(i0, 1), sz = P(i, 2) - P(i0, 2)
+        const a = Math.hypot(ey * sz - ez * sy, ez * sx - ex * sz, ex * sy - ey * sx)
         if (a > best) { best = a; i2 = i }
     }
     if (i2 < 0) return null
-    const n012 = cross(e01, sub(i2, i0))
+    const fx = P(i2, 0) - P(i0, 0), fy = P(i2, 1) - P(i0, 1), fz = P(i2, 2) - P(i0, 2)
+    const mx = ey * fz - ez * fy, my = ez * fx - ex * fz, mz = ex * fy - ey * fx
     let i3 = -1
-    best = eps * Math.hypot(...n012)
+    best = eps * Math.hypot(mx, my, mz)
     for (let i = 0; i < n; i++) {
-        const v = Math.abs(dot(n012, sub(i, i0)))
+        const v = Math.abs(mx * (P(i, 0) - P(i0, 0)) + my * (P(i, 1) - P(i0, 1)) + mz * (P(i, 2) - P(i0, 2)))
         if (v > best) { best = v; i3 = i }
     }
     if (i3 < 0) return null
@@ -54,20 +54,22 @@ export function hullPlanes(points: ArrayLike<number>): Plane[] | null {
     const edges = new Map<number, number>()
     const key = (u: number, v: number) => u * n + v
     const addFace = (a: number, b: number, c: number) => {
-        const m = cross(sub(b, a), sub(c, a)), l = Math.hypot(...m) || 1
-        const f: Face = {a, b, c, nx: m[0] / l, ny: m[1] / l, nz: m[2] / l, d: 0, alive: true}
+        const ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2)
+        const vx = P(c, 0) - P(a, 0), vy = P(c, 1) - P(a, 1), vz = P(c, 2) - P(a, 2)
+        const m0 = uy * vz - uz * vy, m1 = uz * vx - ux * vz, m2 = ux * vy - uy * vx, l = Math.hypot(m0, m1, m2) || 1
+        const f: Face = {a, b, c, nx: m0 / l, ny: m1 / l, nz: m2 / l, d: 0, alive: true}
         f.d = f.nx * P(a, 0) + f.ny * P(a, 1) + f.nz * P(a, 2)
         edges.set(key(a, b), faces.length); edges.set(key(b, c), faces.length); edges.set(key(c, a), faces.length)
         faces.push(f)
     }
     // wound so the normals point away from the fourth vertex
-    if (dot(n012, sub(i3, i0)) > 0) {
+    if (mx * (P(i3, 0) - P(i0, 0)) + my * (P(i3, 1) - P(i0, 1)) + mz * (P(i3, 2) - P(i0, 2)) > 0) {
         addFace(i0, i2, i1); addFace(i0, i1, i3); addFace(i1, i2, i3); addFace(i2, i0, i3)
     } else {
         addFace(i0, i1, i2); addFace(i0, i3, i1); addFace(i1, i3, i2); addFace(i2, i3, i0)
     }
 
-    const visible: number[] = []
+    const visible: number[] = [], horizon: number[] = []
     for (let p = 0; p < n; p++) {
         if (p === i0 || p === i1 || p === i2 || p === i3) continue
         const px = P(p, 0), py = P(p, 1), pz = P(p, 2)
@@ -77,22 +79,20 @@ export function hullPlanes(points: ArrayLike<number>): Plane[] | null {
             if (F.alive && F.nx * px + F.ny * py + F.nz * pz - F.d > eps) visible.push(f)
         }
         if (!visible.length) continue
-        // the horizon: edges of the visible faces whose other face is not visible
-        const horizon: [number, number][] = []
+        // the horizon: edges of the visible faces whose other face is not visible (flat: u0 v0 u1 v1 ...)
+        horizon.length = 0
         for (const f of visible) faces[f].alive = false
-        for (const f of visible) {
-            const F = faces[f]
-            for (const [u, v] of [[F.a, F.b], [F.b, F.c], [F.c, F.a]]) {
-                const g = edges.get(key(v, u))
-                if (g !== undefined && faces[g].alive) horizon.push([u, v])
-            }
+        const side = (u: number, v: number) => {
+            const g = edges.get(key(v, u))
+            if (g !== undefined && faces[g].alive) horizon.push(u, v)
         }
+        for (const f of visible) { const F = faces[f]; side(F.a, F.b); side(F.b, F.c); side(F.c, F.a) }
         for (const f of visible) {
             const F = faces[f]
             edges.delete(key(F.a, F.b)); edges.delete(key(F.b, F.c)); edges.delete(key(F.c, F.a))
         }
         // the new faces keep the winding of the visible faces they replace
-        for (const [u, v] of horizon) addFace(u, v, p)
+        for (let h = 0; h < horizon.length; h += 2) addFace(horizon[h], horizon[h + 1], p)
     }
 
     // one plane per facet: the coplanar triangles of a facet (a flat panel's grid of points) give the same plane
@@ -196,7 +196,13 @@ export function erodedHull(points: ArrayLike<number>, r: number, merge = 0): Flo
     const out: number[] = [], tol = Math.max(merge, eps)
     for (const f of faces) for (const p of f) {
         let dup = false
-        for (let i = 0; i < out.length && !dup; i += 3) dup = Math.hypot(out[i] - p[0], out[i + 1] - p[1], out[i + 2] - p[2]) <= tol
+        for (let i = 0; i < out.length && !dup; i += 3) {
+            const dx = out[i] - p[0], dy = out[i + 1] - p[1], dz = out[i + 2] - p[2]
+            // farther than tol along an axis is farther than tol (hypot is at least each component): no hypot call, which
+            // made this merge most of a hull cell's cost
+            if (dx > tol || dx < -tol || dy > tol || dy < -tol || dz > tol || dz < -tol) continue
+            dup = Math.hypot(dx, dy, dz) <= tol
+        }
         if (!dup) out.push(p[0], p[1], p[2])
     }
     return Float64Array.from(out)

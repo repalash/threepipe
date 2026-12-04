@@ -278,6 +278,9 @@ export class RapierDamageBody {
     /** The body's motion before the current step: linear and angular velocity, centre of mass (world). */
     private _mCar: Motion = {v: {x: 0, y: 0, z: 0}, w: {x: 0, y: 0, z: 0}, com: {x: 0, y: 0, z: 0}}
     private _hullBox: {center: V3, half: V3} = {center: {x: 0, y: 0, z: 0}, half: {x: 0, y: 0, z: 0}}
+    /** Each hull cell's collider (null: too few points or no volume) and the points it was built from (see _rebuildHull). */
+    private _cellColliders: (RAPIER.Collider | null)[] = []
+    private _cellPoints: (number[] | null)[] = []
     private _lastImpactStep = -100
     private readonly _tracked: RAPIER.RigidBody[] = []
     private readonly _preImpactSteps: number
@@ -427,8 +430,6 @@ export class RapierDamageBody {
                 }
             }
         }
-        for (const c of this.colliders) p.removeCollider(c, false)
-        this.colliders = []
         const lo = {x: Infinity, y: Infinity, z: Infinity}, hi = {x: -Infinity, y: -Infinity, z: -Infinity}, cellCenters: V3[] = []
         const total = cells.reduce((m, sl) => m + sl.length, 0)
         const mass = o.mass ?? 1200, groups = o.groups ?? DEFAULT_HULL_GROUPS
@@ -437,16 +438,26 @@ export class RapierDamageBody {
             // events at any force: an obstacle's contacts with several cells are added up before the threshold (handleImpact)
             membership: groups >>> 16 & 0xffff, filter: groups & 0xffff, impactThreshold: 0,
         }
-        for (const sl of cells) {
-            const desc = sl.length >= 12 ? this._cellDesc(sl, rounding) : null
-            if (!desc) continue
-            const cell = p.addCollider(desc, {...colliderOptions, mass: mass * sl.length / total}, this.body)
-            // the contact filter (Rapier asks it only for pairs with a hooked collider) on from the start, not turned on
-            // when a crush starts: in the step it came on, a cell sliding on the ground got a contact normal 82 degrees off
-            // the ground's and 11 kN s, which stopped the plugin test's 50 km/h box car before the wall
-            // (soft-damage-plugin.test.ts, the rebuilt body's hit); on all along, nothing over 1.5 kN s there. The filter
-            // keeps every pair while there is no crush
-            cell.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+        // only the cells whose points moved are built again: a cell of the same points would get the same collider (a
+        // frontal crush moves 6-7 of the 15; building a cell's eroded, rounded hull was most of a rebuild's 20 ms)
+        this.colliders = []
+        for (let j = 0; j < cells.length; j++) {
+            const sl = cells[j], was = this._cellColliders[j] ?? null, from = this._cellPoints[j] ?? null
+            let cell = was
+            if (!(was && was.isValid() && from && from.length === sl.length && from.every((v, i) => v === sl[i]))) {
+                if (was?.isValid()) p.removeCollider(was, false)
+                const desc = sl.length >= 12 ? this._cellDesc(sl, rounding) : null
+                cell = desc ? p.addCollider(desc, {...colliderOptions, mass: mass * sl.length / total}, this.body) : null
+                // the contact filter (Rapier asks it only for pairs with a hooked collider) on from the start, not turned
+                // on when a crush starts: in the step it came on, a cell sliding on the ground got a contact normal 82
+                // degrees off the ground's and 11 kN s, which stopped the plugin test's 50 km/h box car before the wall
+                // (soft-damage-plugin.test.ts, the rebuilt body's hit); on all along, nothing over 1.5 kN s there. The
+                // filter keeps every pair while there is no crush
+                cell?.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS)
+                this._cellColliders[j] = cell
+                this._cellPoints[j] = sl
+            }
+            if (!cell) continue
             this.colliders.push(cell)
             let cx = 0, cy = 0, cz = 0
             for (let i = 0; i < sl.length; i += 3) { cx += sl[i]; cy += sl[i + 1]; cz += sl[i + 2] }
@@ -523,6 +534,8 @@ export class RapierDamageBody {
         this._tracked.length = 0
         for (let k = this.colliders.length - 1; k >= 0; k--) this.physics.removeCollider(this.colliders[k], false)
         this.colliders = []
+        this._cellColliders = []
+        this._cellPoints = []
         this._cells.clear()
         if (this._ownsBody) this.physics.removeBody(this.body)
     }
