@@ -779,9 +779,13 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
         } else {
             // inside: out through the nearest face
             n0 = n1 = n2 = 0
-            if (q0 > q1 ? q0 > q2 : false) { d = q0; n0 = Math.sign(l0) || 1 }
-            else if (q0 > q1 ? false : q1 > q2) { d = q1; n1 = Math.sign(l1) || 1 }
-            else { d = q2; n2 = Math.sign(l2) || 1 }
+            if (q0 > q1 ? q0 > q2 : false) {
+                d = q0; n0 = Math.sign(l0) || 1
+            } else if (q0 > q1 ? false : q1 > q2) {
+                d = q1; n1 = Math.sign(l1) || 1
+            } else {
+                d = q2; n2 = Math.sign(l2) || 1
+            }
         }
         out[0] = n0 * a0.x + n1 * a1.x + n2 * a2.x
         out[1] = n0 * a0.y + n1 * a1.y + n2 * a2.y
