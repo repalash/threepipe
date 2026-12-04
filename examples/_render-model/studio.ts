@@ -238,7 +238,13 @@ export type TilingView = 'mat' | 'panel' | 'side' | 'none'
  * the material's real size (the sphere's scale) when known, else 3 x 3. Pass the previous mesh to replace it.
  */
 export function placeTilingView(viewer: ThreeViewer, model: any, material: any, realSize: [number, number] | null, view: TilingView = 'mat', previous?: any) {
-    previous?.removeFromParent()
+    if (previous) {
+        // its own geometry, material and texture copies (the images are shared with the material, so they stay)
+        previous.removeFromParent()
+        previous.geometry?.dispose()
+        for (const key of MAPS) previous.material?.[key]?.dispose()
+        previous.material?.dispose()
+    }
     if (view === 'none' || !material) { viewer.setDirty(); return undefined }
     viewer.scene.updateMatrixWorld(true)
     const box = boundsOf(ballParts(model)), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3())
@@ -277,9 +283,12 @@ export function placeTilingView(viewer: ThreeViewer, model: any, material: any, 
     return mesh
 }
 
-/** The camera on the ball: from the direction of the file's own camera (its author's view), around the ball's centre. */
-export async function frameBall(viewer: ThreeViewer, model: any, fit = 1.2, cloth = false) {
-    const parts = ballParts(model, cloth)
+/**
+ * The camera on the ball: from the direction of the file's own camera (its author's view), around the ball's centre.
+ * `targets` frames other objects from the same view (a shape shown instead of the ball).
+ */
+export async function frameBall(viewer: ThreeViewer, model: any, fit = 1.2, cloth = false, targets?: any[]) {
+    const parts = targets ?? ballParts(model, cloth)
     viewer.scene.updateMatrixWorld(true)
     const center = boundsOf(parts).getCenter(new Vector3())
     let own: any
