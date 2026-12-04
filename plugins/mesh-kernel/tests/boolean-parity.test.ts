@@ -135,7 +135,6 @@ describe(`boolean parity with Blender ${fixture.blender} (Manifold solver)`, () 
             })
             expect(badFaces).toEqual([])
 
-            // attributes
             const w = m.attributes.get('w')!.data
             const badW = c.w!.flatMap((v, i) => Math.abs(w[map[i]] - v) > 1e-6 ? [`v${i}: ${w[map[i]]} vs ${v}`] : [])
             expect(badW).toEqual([])

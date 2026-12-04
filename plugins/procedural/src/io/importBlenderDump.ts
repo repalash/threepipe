@@ -316,7 +316,6 @@ function importV1(d: DumpV1): ImportedDump {
 
 // endregion
 
-/** Import a v1 or v2 dump. */
 export function importBlenderDump(dump: DumpV1 | DumpV2): ImportedDump {
     // Bundles (`bundle_dump.py`) are v2 dumps without the evaluated output.
     const format = (dump as DumpV2).format

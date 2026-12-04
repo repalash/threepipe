@@ -47,7 +47,7 @@ export function vertIsManifold(v: BMVert): boolean {
     let loopNum = 0
     let boundaryNum = 0
     // count edges while looking for non-manifold edges
-    let lFirst: BMLoop | null = v.e.l // may be null
+    let lFirst: BMLoop | null = v.e.l
     for (const eIter of diskEdges(v)) {
         // loose edge or edge shared by more than two faces, edges with 1 face user are OK
         if (eIter.l === null || eIter.l !== eIter.l.radialNext!.radialNext) return false

@@ -104,7 +104,6 @@ export function measureMesh(mesh: MeshData, options: {matrix?: Mat4Like | null} 
     const vertsNum = mesh.vertsNum
     const edgesNum = mesh.edgesNum
 
-    // bounds
     let bounds: MeshMeasure['bounds'] = null
     if (vertsNum) {
         const min = [Infinity, Infinity, Infinity]

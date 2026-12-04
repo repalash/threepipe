@@ -379,7 +379,6 @@ export function meshDecimateDissolveEx(
                     eheap.remove(enodeTop)
                     eheapTable[i] = null
 
-                    // update normal
                     faceNormalUpdate(fNew)
                     oflagOut.add(fNew)
 

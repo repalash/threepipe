@@ -487,9 +487,7 @@ export function bisectSelection(bm: BMesh, opts: BisectSelectionOptions, fill?: 
  */
 export function bisectPlaneFromScreenLine(view: KnifeView, start: [number, number], end: [number, number], coRef: Vec3, flip = false): {planeCo: Vec3, planeNo: Vec3} {
     const zfac = view.calcZfac(coRef)
-    // view vector
     const coA = view.winToVector(start)
-    // view delta
     const coB = view.winToDelta([start[0] - end[0], start[1] - end[1]], zfac)
     // cross both to get a normal
     let no: Vec3 = [

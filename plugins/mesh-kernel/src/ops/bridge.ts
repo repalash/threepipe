@@ -468,7 +468,6 @@ export interface BridgeLoopsOptions {
     useCyclic?: boolean
     /** Merge rather than creating faces. */
     useMerge?: boolean
-    /** Merge factor. */
     mergeFactor?: number
     /** Twist offset for closed loops. */
     twistOffset?: number

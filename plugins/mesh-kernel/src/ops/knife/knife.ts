@@ -1107,7 +1107,6 @@ export class KnifeTool {
             bm.totvertsel = bm.totedgesel = bm.totfacesel = 0
         }
 
-        // Do cuts for each face.
         for (const [f, list] of fhash) this._makeFaceCuts(f, list)
     }
 

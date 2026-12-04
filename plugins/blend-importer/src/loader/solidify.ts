@@ -104,7 +104,7 @@ export function solidifyGeometry(geometry: any, smd: any, ctx: Ctx): any {
             out.addGroup(idxLen + g.start, g.count, g.materialIndex)   // shell B
         }
         const rimLen = tris.length - shellLen * 2
-        if (rimLen > 0) out.addGroup(shellLen * 2, rimLen, geometry.groups[0].materialIndex) // rim
+        if (rimLen > 0) out.addGroup(shellLen * 2, rimLen, geometry.groups[0].materialIndex)
     }
     out.computeVertexNormals()
     out.name = geometry.name

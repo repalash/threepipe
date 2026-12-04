@@ -118,7 +118,6 @@ test('procedural-editor', async({page}, testInfo) => {
     const after = await state()
     expect(after.verts).toBeGreaterThan(before.verts)
 
-    // The node group as code.
     await modifier.getByTitle('Show the node group as code').click()
     await expect(modifier.locator('.me-modifier-code')).toContainText('geometryNodes("Studs"')
 

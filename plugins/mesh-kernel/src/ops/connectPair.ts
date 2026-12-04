@@ -189,7 +189,6 @@ export interface ConnectVertPairOptions {
 /** One step of a path: the vertex or edge crossed, and the edge or face it was reached through. */
 interface PathLink {
     next: PathLink | null
-    /** edge or vert */
     ele: BMVert | BMEdge
     /** edge or face we came from (not 'next->ele') */
     eleFrom: BMEdge | BMFace | null
@@ -417,7 +416,6 @@ function stateStep(pc: PathContext, state: PathLinkState): boolean {
     } else {
         const v = ele
 
-        // Vert loops.
         for (const lStart of loopsOfVert(v)) {
             if (lStart.f !== eleFrom && faceWalkTest(pc, lStart.f)) {
                 const mddir = minDistDirInit()
@@ -430,7 +428,6 @@ function stateStep(pc: PathContext, state: PathLinkState): boolean {
             }
         }
 
-        // Vert edges.
         for (const e of diskEdges(v)) {
             const vOther = e.otherVert(v)
             if (e !== eleFrom && vertWalkTest(pc, vOther)) {

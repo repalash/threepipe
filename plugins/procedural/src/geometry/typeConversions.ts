@@ -214,7 +214,6 @@ export function isConvertible(from: DataType, to: DataType): boolean {
     return from === to || !!CONVERSIONS[from]?.[to]
 }
 
-/** Convert one element. */
 export function convertElement(from: DataType, to: DataType, src: ArrayLike<number>, si: number, out: TypedArray, oi: number): void {
     const cTo = DATA_TYPES[to].components
     if (from === to) {

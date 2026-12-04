@@ -136,7 +136,6 @@ export function edgeloopFill(bm: BMesh, edges: readonly BMEdge[], options: Edgel
 export interface ContextualCreateOptions {
     /** Material to use. */
     matNr?: number
-    /** Smooth to use. */
     useSmooth?: boolean
 }
 
@@ -196,7 +195,6 @@ export function contextualCreateExec(bm: BMesh, geom: readonly (BMVert | BMEdge 
         // BMO_iter_as_array(geom, BM_VERT, verts, 2)
         const verts = geomVerts.slice(0, 2)
         if (verts.length === 2) {
-            // create edge
             const e = bm.edgeCreate(verts[0], verts[1], undefined, {noDouble: true})
             return {facesOut: [], edgesOut: [e]} // ELE_OUT, BMO_slot_buffer_from_enabled_flag
         }

@@ -191,7 +191,6 @@ export function pokeFaces(bm: BMesh, faces: readonly BMFace[], opts: PokeOptions
         const d = offset * offsetFac
         vCenter.setCo(vCenter.x + f.nx * d, vCenter.y + f.ny * d, vCenter.z + f.nz * d)
 
-        // Kill face.
         bm.faceKill(f)
     }
 

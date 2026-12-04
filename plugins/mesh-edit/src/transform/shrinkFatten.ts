@@ -101,7 +101,7 @@ function elemShrinkFatten(t: TransInfo, td: TransInfo['containers'][number]['dat
     const custom = t.customMode as ShrinkFattenCustomData
     // Get the final offset.
     let tdistance = distance * td.factor
-    if (custom.even) tdistance *= td.shellFactor ?? 1 // Shell factor.
+    if (custom.even) tdistance *= td.shellFactor ?? 1
     const n = td.axismtx[2]
     td.loc = [td.iloc[0] + n[0] * tdistance, td.iloc[1] + n[1] * tdistance, td.iloc[2] + n[2] * tdistance]
 }
