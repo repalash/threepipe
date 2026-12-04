@@ -180,7 +180,7 @@ export class DamageXrayBase {
         if (pts.instanceColor) pts.instanceColor.needsUpdate = true
     }
 
-    /** Removes the drawing (and disposes its geometries and materials). */
+    /** Removes the drawing (and disposes its geometries, materials and the points' instance buffers). */
     detach() {
         for (const o of [this._lines, this._points]) {
             if (!o) continue
@@ -188,6 +188,8 @@ export class DamageXrayBase {
             ;(o as any).geometry.dispose()
             ;((o as any).material as {dispose(): void}).dispose()
         }
+        // the instanced mesh's own dispose event releases its instanceMatrix and instanceColor buffers
+        this._points?.dispose()
         this._lines = this._points = null
         this._lattice = null
         this._parent = null
