@@ -9,6 +9,7 @@ import {
     LinearToneMapping,
     Mesh,
     NeutralToneMapping,
+    CircleGeometry,
     PlaneGeometry,
     RepeatWrapping,
     TonemapPlugin,
@@ -25,7 +26,7 @@ import {
 import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {ballParts, boundsOf, findSweep, frameBall, setupMaterialStudio} from '../_render-model/studio.js'
+import {applyStandFinish, ballParts, boundsOf, DEFAULT_STAND, findSweep, frameBall, setupMaterialStudio, STAND_FINISHES} from '../_render-model/studio.js'
 
 // Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
 const BALL = getUrlQueryParam('ball') || 'https://files.threepipe.org/s/catalog-review/shaderball-studio.glb'
@@ -55,7 +56,8 @@ async function init() {
     const studio = setupMaterialStudio(viewer, ball, {stageColor: '#8f8f8f'})
 
     const state = {material: getUrlQueryParam('material') || SAMPLES[0], shape: 'ball', stageColor: '#8f8f8f',
-        toneMapping: NeutralToneMapping as number, realScale: true, swatch: false, rotateLight: false, size: 'unknown'}
+        toneMapping: NeutralToneMapping as number, realScale: true, tiling: 'none', rotateLight: false, size: 'unknown', stand: getUrlQueryParam('stand') || DEFAULT_STAND}
+    applyStandFinish(studio.stand, state.stand)
     let current: any
     // the material's real size in metres, [width, height]: Poly Haven's API gives it in mm (ambientCG's is mostly 0)
     let realSize: [number, number] | null = null
@@ -100,19 +102,46 @@ async function init() {
         viewer.setDirty()
     }
 
-    // 3. a tiling swatch on the floor beside the stand: the material on a flat tile, repeated 3 × 3, to show its seams
-    const swatch = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+    // 3. the material flat, repeated, to show its seams and how it tiles. Three layouts to compare: a round platter on the
+    // floor under the stand (a ring of it shows around the stand), a square panel on the backdrop behind the ball, or a
+    // tile on the floor at the side
+    const swatch = new Mesh()
     swatch.name = 'Tiling swatch'
     swatch.receiveShadow = true
     function placeSwatch() {
         swatch.removeFromParent()
-        if (!state.swatch || !current) return viewer.setDirty()
+        if (state.tiling === 'none' || !current) return viewer.setDirty()
         viewer.scene.updateMatrixWorld(true)
-        const box = boundsOf(ballParts(ball)), size = box.getSize(new Vector3())
-        swatch.scale.setScalar(size.x * 0.7)
-        swatch.position.set(box.max.x + size.x * 0.5, box.min.y + 0.002, box.getCenter(new Vector3()).z + size.z * 0.25)
+        const box = boundsOf(ballParts(ball)), size = box.getSize(new Vector3()), center = box.getCenter(new Vector3())
+        const width = Math.max(size.x, size.z)
+        const repeat = 3
+        swatch.rotation.set(0, 0, 0)
+        // the view's direction on the floor: from the file's own camera, as frameBall uses, so the layout is centred in the view
+        let own: any
+        ball.traverse((o: any) => { if (!own && o.isPerspectiveCamera) own = o })
+        const toCamera = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).setY(0).normalize() : new Vector3(0, 0, 1)
+        if (state.tiling === 'platter') {
+            // a round mat of the material under the stand: a ring of it shows evenly around the stand
+            swatch.geometry = new CircleGeometry(0.5, 128).rotateX(-Math.PI / 2)
+            swatch.scale.setScalar(width * 1.45)
+            swatch.position.set(center.x, box.min.y + 0.002, center.z)
+        } else if (state.tiling === 'panel') {
+            // a square panel behind the ball, facing the camera, framing the ball
+            swatch.geometry = new PlaneGeometry(1, 1)
+            swatch.scale.setScalar(size.y * 1.5)
+            swatch.position.copy(center).addScaledVector(toCamera, -width * 1.2).setY(center.y + size.y * 0.1)
+            swatch.lookAt(swatch.position.clone().add(toCamera))
+        } else {
+            swatch.geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)
+            swatch.scale.setScalar(width * 0.7)
+            swatch.position.set(box.max.x + width * 0.5, box.min.y + 0.002, center.z + size.z * 0.25)
+        }
+        // at the material's real size when known (the same scale as the sphere): the ball file is in metres, scaled by the
+        // model's world scale; else 3 x 3
+        const metres = swatch.scale.x / ball.getWorldScale(new Vector3()).x
+        const reps = state.realScale && realSize ? [metres / realSize[0], metres / realSize[1]] : [repeat, repeat]
         const m = current.clone()
-        for (const key of MAPS) if (current[key]) { m[key] = current[key].clone(); m[key].repeat.set(3, 3); m[key].wrapS = m[key].wrapT = RepeatWrapping; m[key].needsUpdate = true }
+        for (const key of MAPS) if (current[key]) { m[key] = current[key].clone(); m[key].repeat.set(reps[0], reps[1]); m[key].wrapS = m[key].wrapT = RepeatWrapping; m[key].needsUpdate = true }
         swatch.material = m
         viewer.scene.addObject(swatch)
         viewer.setDirty()
@@ -189,9 +218,13 @@ async function init() {
             {type: 'dropdown', label: 'Tone mapping', property: [state, 'toneMapping'], onChange: applyToneMapping, children: [
                 {label: 'PBR Neutral (Khronos)', value: NeutralToneMapping}, {label: 'AgX', value: AgXToneMapping},
                 {label: 'ACES filmic', value: ACESFilmicToneMapping}, {label: 'Linear', value: LinearToneMapping}]},
-            {type: 'checkbox', label: 'Real-world scale', property: [state, 'realScale'], onChange: applyTiling},
+            {type: 'checkbox', label: 'Real-world scale', property: [state, 'realScale'], onChange: () => { applyTiling(); placeSwatch() }},
             {type: 'input', label: 'Material size', property: [state, 'size'], disabled: true},
-            {type: 'checkbox', label: 'Tiling swatch', property: [state, 'swatch'], onChange: placeSwatch},
+            {type: 'dropdown', label: 'Stand', property: [state, 'stand'], onChange: () => applyStandFinish(studio.stand, state.stand),
+                children: Object.entries(STAND_FINISHES).map(([value, f]) => ({label: f.label, value}))},
+            {type: 'dropdown', label: 'Tiling view', property: [state, 'tiling'], onChange: placeSwatch, children: [
+                {label: 'None', value: 'none'}, {label: 'Platter under the stand', value: 'platter'},
+                {label: 'Panel behind the ball', value: 'panel'}, {label: 'Tile at the side', value: 'side'}]},
             {type: 'checkbox', label: 'Rotate the light', property: [state, 'rotateLight']},
             {type: 'button', label: 'Frame the ball', value: () => frameBall(viewer, ball, 1.2, state.shape === 'cloth')},
             {type: 'button', label: 'Save a 2048 px still', value: async() => {

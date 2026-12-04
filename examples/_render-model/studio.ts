@@ -10,7 +10,7 @@
 // - the backdrop: the file's own curved studio sweep (TenselDensity_Plane), neutral grey: seamless, no horizon line;
 // - one key light with soft shadows (contact shadows act only towards a light), on top of the studio HDRI;
 // - SSR, SSAO and contact shadows. Not SSGI: here it darkens the whole studio (issues/open/ssgi-darkens-material-studio-2026-12-04.md).
-import {Box3, Color, DirectionalLight2, PCFSoftShadowMap, PhysicalMaterial, ProgressivePlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
+import {Box3, Color, DirectionalLight2, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, ProgressivePlugin, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
 import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
 
 export interface MaterialStudio {
@@ -20,7 +20,37 @@ export interface MaterialStudio {
     key: DirectionalLight2
 }
 
+/** A finish of the stand's three parts: its body, the rings around the pipes, the plate on the floor */
+export interface StandFinish {
+    label: string
+    body: {color: string, roughness: number, metalness?: number, clearcoat?: number, clearcoatRoughness?: number}
+    rings: {color: string, roughness: number, metalness?: number}
+    plate: {color: string, roughness: number}
+}
+/** The stand's finishes to choose from; all keep the pipes chrome and the floor plate a dark rubber or felt */
+export const STAND_FINISHES: Record<string, StandFinish> = {
+    'studio-white': {label: 'Studio white', body: {color: '#e6e6e4', roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06}, rings: {color: '#d2d2d2', roughness: 0.25, metalness: 1}, plate: {color: '#232323', roughness: 0.9}},
+    'warm-white-brass': {label: 'Warm white, brass', body: {color: '#e8e0d2', roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.1}, rings: {color: '#d9b36c', roughness: 0.28, metalness: 1}, plate: {color: '#2a2521', roughness: 0.9}},
+    'graphite': {label: 'Graphite lacquer', body: {color: '#4a4a4a', roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08}, rings: {color: '#d2d2d2', roughness: 0.3, metalness: 1}, plate: {color: '#1d1d1d', roughness: 0.9}},
+    'black-brass': {label: 'Black, brass', body: {color: '#151515', roughness: 0.5, clearcoat: 1, clearcoatRoughness: 0.05}, rings: {color: '#d9b36c', roughness: 0.25, metalness: 1}, plate: {color: '#101010', roughness: 0.9}},
+    'slate': {label: 'Slate blue', body: {color: '#5d6873', roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.08}, rings: {color: '#d2d2d2', roughness: 0.3, metalness: 1}, plate: {color: '#1d2024', roughness: 0.9}},
+}
+export const DEFAULT_STAND = 'studio-white'
+
+/** Puts a finish on the stand's materials (in place: anything showing them updates) */
+export function applyStandFinish(stand: MaterialStudio['stand'], name: string) {
+    const f = STAND_FINISHES[name] ?? STAND_FINISHES[DEFAULT_STAND]
+    const set = (m: PhysicalMaterial, v: any) => {
+        m.color.set(v.color); m.roughness = v.roughness; m.metalness = v.metalness ?? 0
+        m.clearcoat = v.clearcoat ?? 0; m.clearcoatRoughness = v.clearcoatRoughness ?? 0
+        m.setDirty()
+    }
+    set(stand.body, f.body); set(stand.metal, f.rings); set(stand.rubber, f.plate)
+}
+
 export interface MaterialStudioOptions {
+    /** the stand's finish, a key of STAND_FINISHES */
+    stand?: string
     /** the backdrop's colour, also the background behind it */
     stageColor?: string
     backdropRoughness?: number
@@ -32,10 +62,11 @@ export interface MaterialStudioOptions {
 export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: MaterialStudioOptions = {}): MaterialStudio {
     const stageColor = o.stageColor ?? '#8f8f8f'
     const stand = {
-        body: new PhysicalMaterial({name: 'Stand body (graphite lacquer)', color: new Color('#4a4a4a'), roughness: 0.4, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08}),
-        metal: new PhysicalMaterial({name: 'Stand rings (brushed aluminium)', color: new Color('#d2d2d2'), roughness: 0.3, metalness: 1}),
-        rubber: new PhysicalMaterial({name: 'Stand plate (rubber)', color: new Color('#1d1d1d'), roughness: 0.9, metalness: 0}),
+        body: new PhysicalMaterial({name: 'Stand body'}),
+        metal: new PhysicalMaterial({name: 'Stand rings'}),
+        rubber: new PhysicalMaterial({name: 'Stand plate'}),
     }
+    applyStandFinish(stand, o.stand ?? DEFAULT_STAND)
     const finishOf: Record<string, PhysicalMaterial> = {Stand_Body: stand.body, Carpaint: stand.body, Stand_Ring: stand.metal, Stand_Cap: stand.metal, Stand_Plate: stand.rubber}
     model.traverse((m: any) => {
         if (!m.isMesh) return
@@ -79,6 +110,9 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
     const ssao = viewer.getPlugin(SSAOPlugin); if (ssao) ssao.enabled = true
     const contact = viewer.getPlugin(SSContactShadowsPlugin); if (contact) contact.enabled = true
     studioQuality(viewer)
+    // Khronos PBR Neutral: base colours as they are (filmic curves shift hue and saturation)
+    const tonemap = viewer.getPlugin(TonemapPlugin)
+    if (tonemap) { tonemap.toneMapping = NeutralToneMapping as any; tonemap.setDirty() }
     return {stand, backdrop, key}
 }
 

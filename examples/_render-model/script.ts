@@ -243,7 +243,7 @@ async function render() {
     // a zip gives what was in it, a list
     const model = Array.isArray(loaded) ? loaded.length === 1 ? loaded[0] : viewer.scene.modelRoot : loaded
     if (!model || Array.isArray(loaded) && !loaded.length) throw new Error('nothing loaded')
-    if (kind === 'material' && ball) setupMaterialStudio(viewer, model, {stageColor})
+    if (kind === 'material' && ball) setupMaterialStudio(viewer, model, {stageColor, stand: query.get('stand') ?? undefined})
     // a file that loaded nothing to draw (a parse error the loader only logged) fails, not an empty preview
     if (kind === 'model' && !model.tilesRenderer) {
         const loadedStats = measure(viewer.scene.modelRoot)
