@@ -1,7 +1,7 @@
 ---
 prev:
-  text: 'Widgets, Helpers & Gizmos'
-  link: './widgets-and-helpers'
+  text: 'Shadows: Shadow Side and Bias'
+  link: './shadows'
 
 aside: false
 ---
