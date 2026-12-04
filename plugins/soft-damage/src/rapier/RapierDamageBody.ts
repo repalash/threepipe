@@ -80,7 +80,7 @@ interface P {p: V3, j: number}
 /** An obstacle's shape in its collider's frame (a box: a cuboid, or a slab for shapes without a closed form), or
  * another damage body's hull box ('car', posed with that body each step). */
 type ColliderShape =
-    | {kind: 'box', center: V3, axes: [V3, V3, V3], half: V3}
+    | {kind: 'box', center: V3, axes: [V3, V3, V3], half: V3, slab?: boolean}
     | {kind: 'cylinder', halfHeight: number, radius: number}
     | {kind: 'ball', radius: number}
 type LocalShape = ColliderShape | {kind: 'car'}
@@ -638,7 +638,7 @@ export class RapierDamageBody {
         // an infinite plane is right for a flat floor but cut the full width of the car at a wall's corner
         const nn = norm(normal), t1 = Math.abs(nn.y) < 0.9 ? norm(cross3(nn, {x: 0, y: 1, z: 0})) : norm(cross3(nn, {x: 1, y: 0, z: 0}))
         const t2 = cross3(nn, t1), ot = co.translation(), oqi = conj(co.rotation())
-        return {kind: 'box', center: rotate(oqi, sub3(add3(point, nn), v3(ot))), axes: [rotate(oqi, t1), rotate(oqi, t2), rotate(oqi, nn)], half: {x: 1.5, y: 1.5, z: 1}}
+        return {kind: 'box', center: rotate(oqi, sub3(add3(point, nn), v3(ot))), axes: [rotate(oqi, t1), rotate(oqi, t2), rotate(oqi, nn)], half: {x: 1.5, y: 1.5, z: 1}, slab: true}
     }
 
     /**
@@ -677,9 +677,38 @@ export class RapierDamageBody {
     private _pressCrushes() {
         for (const c of [...this._crushes]) {
             if (!c.collider.isValid() && !c.car || c.car && !c.car.body.isValid() || c.body && !c.body.isValid()) { this._endCrush(c); continue }
+            if (c.local.kind === 'box' && c.local.slab) this._followSlab(c, c.local)
             const now = this._shapeNow(c)
             this.damage.pressObstacle(c.key, now, {from: c.shape, crushing: c.phase === 'crush', friction: c.friction})
             c.shape = now
+        }
+    }
+
+    /**
+     * A slab (a collider without a closed form, a triangle mesh: see _localShape) moved along its face to where the hull
+     * touches the collider now, with its pose before the step moved alike (the collider itself has not moved: no slide).
+     * Placed once where the crush started, the car slid off it (a rollover on the page's triangle-mesh ground, 4 m along
+     * in a quarter of a second): the lattice was pressed by nothing while the hull cells it kept off the ground sank
+     * 0.5 m into it, and the next rigid contact's intruder, that deep in the nodes, threw them out at hundreds of m/s.
+     */
+    private _followSlab(c: Crush, L: Extract<ColliderShape, {kind: 'box'}>) {
+        const co = c.collider
+        let best: RAPIER.ShapeContact | null = null
+        for (const cell of this.colliders) {
+            const sc = cell.contactCollider(co, CLEAR_DISTANCE)
+            if (sc && (!best || sc.distance < best.distance)) best = sc
+        }
+        if (!best) return
+        // the contact in the collider's frame, and the slab's shift to it across its face (along its two face axes)
+        const oqi = conj(co.rotation()), ot = v3(co.translation())
+        const lp = rotate(oqi, sub3(scale3(add3(v3(best.point1), v3(best.point2)), 0.5), ot)), d = sub3(lp, L.center)
+        const shift = add3(scale3(L.axes[0], dot3(d, L.axes[0])), scale3(L.axes[1], dot3(d, L.axes[1])))
+        if (!(len3(shift) > 0)) return
+        L.center = add3(L.center, shift)
+        // the pose before the step, in the body's frame: the same shift
+        if (c.shape.kind === 'box') {
+            const sb = rotate(conj(this.body.rotation()), rotate(co.rotation(), shift))
+            c.shape = {...c.shape, center: add3(c.shape.center, sb)}
         }
     }
 

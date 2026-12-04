@@ -432,6 +432,31 @@ describe('the crush (the body moves on through its crush)', () => {
         expect(roof.dent).toBeGreaterThan(0.05)
     })
 
+    test('a car sliding on its roof over a triangle-mesh ground stays on it (the crush\'s slab follows the contact)', () => {
+        let top = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) top = Math.max(top, lattice.restPos[3 * i + 1])
+        for (const vz of [5, 10]) {
+            const physics = new RapierPhysics(RAPIER)
+            // a triangle mesh (no closed form: the crush presses a slab 3 m across, placed at the contact), the car upside
+            // down 10 cm above it, coming down at 4 m/s and sliding along it
+            const ground = physics.addCollider(RAPIER.ColliderDesc.trimesh(new Float32Array([-100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100]), new Uint32Array([0, 2, 1, 0, 3, 2])), {friction: 0.5}, null)
+            const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: top + 0.1, z: 0}, rotation: {x: 0, y: 0, z: 1, w: 0}, linearVelocity: {x: 0, y: -4, z: vz}}})
+            physics.onImpact(e => car.handleImpact(e))
+            let deepest = 0, ke = 0
+            for (let i = 0; i < 180; i++) {
+                physics.step()
+                for (const c of car.colliders) { const sc = c.contactCollider(ground, 0.1); if (sc) deepest = Math.min(deepest, sc.distance) }
+                ke = Math.max(ke, car.damage.kineticEnergy)
+            }
+            // the slab stayed where the crush started: the car slid off it, the hull cells kept off the ground sank into
+            // it with nothing pressing the lattice (2.3 m at 5 m/s), and a slab met again deep in the nodes threw them out
+            // (the lattice's kinetic energy 7.6e5 J at 10 m/s): within the crush's depth, and no blow-up
+            expect(deepest).toBeGreaterThan(-(car.damage.options.maxDisplacement + 0.1))
+            expect(ke).toBeLessThan(1e5)
+            physics.free()
+        }
+    })
+
     test('a light prop is knocked away by the hull\'s rigid contact and dents little, with no crush', () => {
         const physics = world()
         // a 20 kg crate in the path of a 30 km/h car
