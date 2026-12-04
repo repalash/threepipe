@@ -38,7 +38,7 @@ import {
     Vector3,
 } from 'threepipe'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
-import {applyRealScale, findSweep, frameBall, placeTilingView, setupMaterialStudio, TilingView} from './studio.js'
+import {applyRealScale, findSweep, frameBall, placeTilingView, setupCatalogEffects, setupMaterialStudio, TilingView} from './studio.js'
 import {BlendLoadPlugin} from '@threepipe/plugin-blend-importer'
 import {GaussianSplattingPlugin} from '@threepipe/plugin-gaussian-splatting'
 import {B3DMLoadPlugin, CMPTLoadPlugin, I3DMLoadPlugin, PNTSLoadPlugin, TilesRendererPlugin} from '@threepipe/plugin-3d-tiles-renderer'
@@ -219,10 +219,8 @@ async function render() {
     ;(window as any).__viewer = viewer // for scripts that check what loaded
     // off unless a file's settings turn them on: they change how a model looks, or need settings made for it
     for (const plugin of [SSGIPlugin, SSContactShadowsPlugin, DepthOfFieldPlugin, ChromaticAberrationPlugin, VignettePlugin, FilmicGrainPlugin]) viewer.getPlugin(plugin as any)!.enabled = false
-    const ssr = viewer.getPlugin(SSReflectionPlugin)! as any
-    if (ssr.pass) Object.assign(ssr.pass, {stepCount: 32, intensity: 1, tolerance: 1, power: 1.1})
-    const bloom = viewer.getPlugin(BloomPlugin)! as any
-    if (bloom.pass) Object.assign(bloom.pass, {intensity: 0.05, threshold: 2})
+    // SSR, bloom and the rest at the catalog's settings (shared with the catalog page's live view)
+    setupCatalogEffects(viewer)
     const animation = viewer.addPluginSync(GLTFAnimationPlugin)
     const recorder = viewer.addPluginSync(CanvasRecorderPlugin)
     const tonemap = viewer.getPlugin(TonemapPlugin)

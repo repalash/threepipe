@@ -12,8 +12,24 @@
 // - the material also lies flat on a round mat under the stand (a ring of it shows evenly around the stand), so its
 //   tiling and seams show; the sphere and the mat are tiled at the material's real size when known;
 // - SSR, SSAO and contact shadows. Not SSGI: here it darkens the whole studio (issues/open/ssgi-darkens-material-studio-2026-12-04.md).
-import {Box3, CircleGeometry, Color, DirectionalLight2, Mesh, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
-import {AdvancedGroundPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin} from '@threepipe/webgi-plugins'
+import {Box3, CircleGeometry, Color, DirectionalLight2, GBufferPlugin, Mesh, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
+import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
+
+/**
+ * The effects of the catalog's previews, with their settings: the render page (the stills and videos) and the catalog
+ * page's live view (cloud /samples) both call this, so a live view looks like its still. Adds the plugins the viewer
+ * doesn't have yet. Contact shadows are off here (the material studio turns them on: they act towards its key light).
+ */
+export function setupCatalogEffects(viewer: ThreeViewer) {
+    for (const p of [ProgressivePlugin, GBufferPlugin, SSAOPlugin, VelocityBufferPlugin, TemporalAAPlugin, SSReflectionPlugin, SSContactShadowsPlugin, BloomPlugin])
+        if (!viewer.getPlugin(p as any)) viewer.addPluginSync(p as any)
+    const contact = viewer.getPlugin(SSContactShadowsPlugin)
+    if (contact) contact.enabled = false
+    const ssr = viewer.getPlugin(SSReflectionPlugin)?.pass as any
+    if (ssr) Object.assign(ssr, {stepCount: 32, intensity: 1, tolerance: 1, power: 1.1})
+    const bloom = viewer.getPlugin(BloomPlugin)?.pass as any
+    if (bloom) Object.assign(bloom, {intensity: 0.05, threshold: 2})
+}
 
 export interface MaterialStudio {
     /** the stand's finishes: the body (graphite lacquer), the rings (brushed aluminium), the bottom plate (rubber) */
@@ -58,6 +74,8 @@ export interface MaterialStudioOptions {
     backdropRoughness?: number
     /** the key light's intensity, on top of the HDRI */
     keyIntensity?: number
+    /** a live view (the catalog page): the effects at their live settings, not the stills' top quality */
+    live?: boolean
 }
 
 /** Sets up the studio around a loaded shader ball (its sphere already wears the material). */
@@ -97,7 +115,8 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
     key.position.copy(center).add(new Vector3(-1.4, 2.4, 1.6).multiplyScalar(extent))
     key.target.position.copy(center)
     key.castShadow = true
-    key.shadow.mapSize.set(4096, 4096) // offline stills: shadow detail is affordable
+    const shadowSize = o.live ? 2048 : 4096 // offline stills: shadow detail is affordable
+    key.shadow.mapSize.set(shadowSize, shadowSize)
     key.shadow.radius = 6
     key.shadow.bias = -0.0002
     key.shadow.normalBias = 0.01
@@ -111,7 +130,7 @@ export function setupMaterialStudio(viewer: ThreeViewer, model: any, o: Material
     const ssgi = viewer.getPlugin(SSGIPlugin); if (ssgi) ssgi.enabled = false
     const ssao = viewer.getPlugin(SSAOPlugin); if (ssao) ssao.enabled = true
     const contact = viewer.getPlugin(SSContactShadowsPlugin); if (contact) contact.enabled = true
-    studioQuality(viewer)
+    if (!o.live) studioQuality(viewer)
     // Khronos PBR Neutral: base colours as they are (filmic curves shift hue and saturation)
     const tonemap = viewer.getPlugin(TonemapPlugin)
     if (tonemap) { tonemap.toneMapping = NeutralToneMapping as any; tonemap.setDirty() }
