@@ -4,6 +4,15 @@
 import {
     _testFinish,
     _testStart,
+    ACESFilmicToneMapping,
+    AgXToneMapping,
+    LinearToneMapping,
+    Mesh,
+    NeutralToneMapping,
+    PlaneGeometry,
+    RepeatWrapping,
+    TonemapPlugin,
+    Vector3,
     getUrlQueryParam,
     GBufferPlugin,
     LoadingScreenPlugin,
@@ -16,7 +25,7 @@ import {
 import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {findSweep, frameBall, setupMaterialStudio} from '../_render-model/studio.js'
+import {ballParts, boundsOf, findSweep, frameBall, setupMaterialStudio} from '../_render-model/studio.js'
 
 // Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
 const BALL = getUrlQueryParam('ball') || 'https://files.threepipe.org/s/catalog-review/shaderball-studio.glb'
@@ -45,8 +54,82 @@ async function init() {
     if (sweep && sweepParent) sweepParent.add(sweep)
     const studio = setupMaterialStudio(viewer, ball, {stageColor: '#8f8f8f'})
 
-    const state = {material: getUrlQueryParam('material') || SAMPLES[0], shape: 'ball', stageColor: '#8f8f8f'}
+    const state = {material: getUrlQueryParam('material') || SAMPLES[0], shape: 'ball', stageColor: '#8f8f8f',
+        toneMapping: NeutralToneMapping as number, realScale: true, swatch: false, rotateLight: false, size: 'unknown'}
     let current: any
+    // the material's real size in metres, [width, height]: Poly Haven's API gives it in mm (ambientCG's is mostly 0)
+    let realSize: [number, number] | null = null
+
+    // 1. tone mapping: Khronos PBR Neutral shows base colours as they are (filmic curves shift hue and saturation)
+    const tonemap = viewer.getPlugin(TonemapPlugin)
+    const applyToneMapping = () => { if (tonemap) { tonemap.toneMapping = state.toneMapping as any; tonemap.setDirty() } }
+    applyToneMapping()
+
+    // 2. real-world scale: the sphere's metres per UV unit, measured from its own triangles (file units are metres:
+    // the sphere is 44 cm across), against the material's real size; else tiling 1
+    const metresPerUv = (meshes: any[]) => {
+        let edge = 0, uvEdge = 0
+        const a = new Vector3(), b = new Vector3()
+        for (const m of meshes) {
+            const g = m.geometry, p = g.attributes.position, uv = g.attributes.uv, index = g.index
+            if (!uv) continue
+            const count = index ? index.count : p.count
+            for (let t = 0; t + 2 < count; t += 3) for (let e = 0; e < 3; e++) {
+                const i = index ? index.getX(t + e) : t + e, j = index ? index.getX(t + (e + 1) % 3) : t + (e + 1) % 3
+                edge += a.fromBufferAttribute(p, i).distanceTo(b.fromBufferAttribute(p, j))
+                uvEdge += Math.hypot(uv.getX(i) - uv.getX(j), uv.getY(i) - uv.getY(j))
+            }
+        }
+        return uvEdge ? edge / uvEdge : 1
+    }
+    const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap']
+    function applyTiling() {
+        if (!current) return
+        const meshes = ballMeshes().filter(m => m.material === current)
+        const k = state.realScale && realSize ? metresPerUv(meshes) : 0
+        for (const key of MAPS) {
+            const tex = current[key]; if (!tex) continue
+            tex.userData.studioRepeat ??= tex.repeat.clone()
+            tex.wrapS = tex.wrapT = RepeatWrapping
+            if (k && realSize) tex.repeat.set(k / realSize[0], k / realSize[1])
+            else tex.repeat.copy(tex.userData.studioRepeat)
+            tex.needsUpdate = true
+        }
+        current.setDirty?.()
+        state.size = realSize ? realSize.map(x => x.toFixed(2)).join(' × ') + ' m' + (k ? ', tiling ' + (k / realSize[0]).toFixed(2) : '') : 'unknown'
+        viewer.setDirty()
+    }
+
+    // 3. a tiling swatch on the floor beside the stand: the material on a flat tile, repeated 3 × 3, to show its seams
+    const swatch = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
+    swatch.name = 'Tiling swatch'
+    swatch.receiveShadow = true
+    function placeSwatch() {
+        swatch.removeFromParent()
+        if (!state.swatch || !current) return viewer.setDirty()
+        viewer.scene.updateMatrixWorld(true)
+        const box = boundsOf(ballParts(ball)), size = box.getSize(new Vector3())
+        swatch.scale.setScalar(size.x * 0.7)
+        swatch.position.set(box.max.x + size.x * 0.5, box.min.y + 0.002, box.getCenter(new Vector3()).z + size.z * 0.25)
+        const m = current.clone()
+        for (const key of MAPS) if (current[key]) { m[key] = current[key].clone(); m[key].repeat.set(3, 3); m[key].wrapS = m[key].wrapT = RepeatWrapping; m[key].needsUpdate = true }
+        swatch.material = m
+        viewer.scene.addObject(swatch)
+        viewer.setDirty()
+    }
+
+    // 4. the light turns around the ball: the HDRI and the key light together, so highlights sweep over the material
+    const keyOffset = studio.key.position.clone().sub(studio.key.target.position)
+    let angle = 0, last = performance.now()
+    viewer.addEventListener('preFrame', () => {
+        const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now
+        if (!state.rotateLight) return
+        angle += dt * 0.6
+        viewer.scene.environmentRotation.y = angle
+        studio.key.position.copy(keyOffset).applyAxisAngle(new Vector3(0, 1, 0), angle).add(studio.key.target.position)
+        studio.key.updateMatrixWorld()
+        viewer.setDirty()
+    })
     // the shape: the ball's sphere (part Surface) or its cloth wears the material; the cloth shows alone (it sits apart
     // from the stand in the file); everything else keeps the studio's materials
     for (const m of ballMeshes()) m.userData.studioMaterial = m.material
@@ -75,12 +158,20 @@ async function init() {
         if (!material?.isMaterial) { document.title = 'Could not load ' + state.material; return }
         current = material
         dress()
+        realSize = null
+        if (set === 'poly-haven') {
+            const info = await fetch('https://api.polyhaven.com/info/' + encodeURIComponent(name)).then(r => r.json()).catch(() => null)
+            if (info?.dimensions?.length === 2) realSize = [info.dimensions[0] / 1000, info.dimensions[1] / 1000]
+        }
+        applyTiling()
+        placeSwatch()
         materialUi.children = [current.uiConfig].filter(Boolean)
         materialUi.uiRefresh?.(true)
         document.title = state.material + ' (' + (row.license || 'licence unknown') + ') · Material studio'
     }
     function applyShape() {
         dress()
+        applyTiling()
         frameBall(viewer, ball, 1.2, state.shape === 'cloth')
     }
 
@@ -95,6 +186,13 @@ async function init() {
                 studio.backdrop?.color.set(state.stageColor); studio.backdrop?.setDirty()
                 viewer.scene.backgroundColor?.set(state.stageColor); viewer.setDirty()
             }},
+            {type: 'dropdown', label: 'Tone mapping', property: [state, 'toneMapping'], onChange: applyToneMapping, children: [
+                {label: 'PBR Neutral (Khronos)', value: NeutralToneMapping}, {label: 'AgX', value: AgXToneMapping},
+                {label: 'ACES filmic', value: ACESFilmicToneMapping}, {label: 'Linear', value: LinearToneMapping}]},
+            {type: 'checkbox', label: 'Real-world scale', property: [state, 'realScale'], onChange: applyTiling},
+            {type: 'input', label: 'Material size', property: [state, 'size'], disabled: true},
+            {type: 'checkbox', label: 'Tiling swatch', property: [state, 'swatch'], onChange: placeSwatch},
+            {type: 'checkbox', label: 'Rotate the light', property: [state, 'rotateLight']},
             {type: 'button', label: 'Frame the ball', value: () => frameBall(viewer, ball, 1.2, state.shape === 'cloth')},
             {type: 'button', label: 'Save a 2048 px still', value: async() => {
                 const blob = await viewer.getScreenshotBlob({mimeType: 'image/png'})
@@ -114,6 +212,8 @@ async function init() {
     await loadMaterial()
     await frameBall(viewer, ball, 1.2)
     ;(window as any).__viewer = viewer
+    // for scripted checks and the console: the studio's state and what applies it
+    ;(window as any).__studio = {state, applyTiling, placeSwatch, applyToneMapping, loadMaterial}
 }
 
 _testStart()
