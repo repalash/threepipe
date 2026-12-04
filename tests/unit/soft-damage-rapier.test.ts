@@ -279,6 +279,39 @@ describe('RapierDamageBody', () => {
         withBlock.physics.free(); without.physics.free()
     })
 
+    test('a crush stopped at the engine block reports the stop: the step\'s reported impulse is the car\'s momentum change', () => {
+        // the stop at the block takes most of the car's speed in one step (the block is rigid); the hit feedback reads
+        // the impulses (onImpact), so the step's report must hold the stop's impulse as well as the crush's
+        const engine = {name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}
+        const physics = world()
+        physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -6})
+        const blockLattice = buildShellLattice({...standInBody().lattice, blocks: [engine]})
+        let nose = -Infinity
+        for (let i = 0; i < blockLattice.numNodes; i++) nose = Math.max(nose, blockLattice.restPos[3 * i + 2])
+        const car = new RapierDamageBody(physics, {lattice: blockLattice, impactThreshold: 0,
+            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
+        physics.onImpact(e => car.handleImpact(e))
+        let stepReported = 0
+        car.onImpact = e => { stepReported += e.impulse }
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        // the step that took most of the speed (the stop at the block): its momentum change and what was reported in it
+        let stop = {dv: 0, reported: 0}
+        for (let i = 0; i < Math.round(0.3 / physics.dt); i++) {
+            const before = car.body.linvel().z
+            stepReported = 0
+            physics.step()
+            const dv = car.body.linvel().z - before
+            if (dv > stop.dv) stop = {dv, reported: stepReported}
+        }
+        const dp = car.body.mass() * stop.dv
+        expect(stop.dv).toBeGreaterThan(0.5 * kmh(50))
+        // the floor's friction in that step is a few % of it (1 g over 8 ms: 0.08 m/s against ~10)
+        expect(stop.reported).toBeGreaterThan(0.95 * dp)
+        car.dispose()
+        physics.free()
+    })
+
     test('reset gives an undamaged lattice and hull; dispose removes the body and the hook', () => {
         const {physics, car, out} = wallCrash(50, 2)
         expect(out.readouts.dent).toBeGreaterThan(0.05)

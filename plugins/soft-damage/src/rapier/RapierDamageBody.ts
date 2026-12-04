@@ -101,6 +101,10 @@ interface ObstacleClass {
  * An obstacle the body crushes against (see the core's contract): the lattice carries the contact, the hull's contact
  * with it is off for the cells in `off`.
  */
+/** A crush's impulse on the hull in a step (world), the impulse-weighted point of its pushes (or the stop's) and
+ * the closing speed before it. */
+interface CrushHit {impulse: V3, point: V3 | null, closing: number, pushes?: number}
+
 interface Crush extends ObstacleClass {
     /** The lattice's obstacle key. */
     key: number
@@ -868,7 +872,9 @@ export class RapierDamageBody {
             // (it is still coming), and nothing once it has (it has left the lattice: judged at the last pushes' centre
             // with the body turning away, a glancing car's crush ran on, and its pushes ended)
             let closing: number
-            if (r.pushes > 0) { c.pushed = true; closing = this._applyReaction(c, r, closing0) } else closing = c.pushed ? 0 : this._closing(c)
+            // the step's impulse on the hull from this crush, reported once (onImpact): its reaction and a stop's
+            const hit: CrushHit = {impulse: {x: 0, y: 0, z: 0}, point: null, closing: closing0}
+            if (r.pushes > 0) { c.pushed = true; closing = this._applyReaction(c, r, hit) } else closing = c.pushed ? 0 : this._closing(c)
             const p = c.pair, i = p?.sides[0] === this ? 0 : 1
             if (p) {
                 // this side's reaction, for the next step's split (see CrushPair)
@@ -884,7 +890,13 @@ export class RapierDamageBody {
                 // the other side crushes on (this one takes no more): no stop
                 if (RapierDamageBody._pairAble(p, i === 0 ? 1 : 0)) limit = false
             }
-            if (limit) { const cp = this._closing(c); if (cp > 0) this._stop(c, cp) }
+            if (limit) {
+                const cp = this._closing(c), j = cp > 0 ? this._stop(c, cp) : null
+                if (j) { hit.impulse = add3(hit.impulse, j.impulse); hit.point ??= j.point }
+            }
+            // a hit while it crushes (resting against the dented body after, it is a push): the stop that ends it is
+            // part of it (the crush reaching an engine block stops a car in a step)
+            if (c.phase === 'crush' && hit.point) this._reportCrush(c, hit)
             if (c.phase === 'crush' && (closing <= this.contact.crushEnd || limit)) { c.phase = 'rest'; ended = true }
         }
         return ended
@@ -914,7 +926,7 @@ export class RapierDamageBody {
      * it threw the stand-in back off a 50 km/h wall at 4 m/s (e = 0.3, a metre of gap; barrier tests rebound at
      * e = 0.1-0.2).
      */
-    private _applyReaction(c: Crush, r: ObstacleReaction, closing: number): number {
+    private _applyReaction(c: Crush, r: ObstacleReaction, hit: CrushHit): number {
         const body = this.body, t = v3(body.translation()), q = body.rotation()
         const J = r.impulse, jm = len3(J)
         if (!(jm > 0)) return this._closing(c)
@@ -957,14 +969,8 @@ export class RapierDamageBody {
             a = KNN > 0 ? Math.max(0, Math.min(1, -(gN + b * KNT) / KNN)) : 1
             b = KTT > 0 ? Math.max(0, Math.min(a, -(gT + a * KNT) / KTT)) : 0
         }
-        // a hit while it crushes (resting against the dented body after, it is a push)
-        if (c.phase === 'crush') {
-            this._lastImpactStep = this.physics.steps
-            this.fed.push({step: this.physics.steps, points: r.pushes, impulse: jm, accepted: 1})
-            // another damage body's colliders are replaced when its hull is rebuilt: its current one
-            if (this.onImpact && jm >= (this._o.impactThreshold ?? 200))
-                this.onImpact({other: c.car?.colliders[0] ?? c.collider, impulse: jm, closing, point: pw})
-        }
+        // the lattice's reaction (in full: what the obstacle pushed on it), for the step's report
+        hit.impulse = rotate(q, J); hit.point = pw; hit.pushes = r.pushes
         // the closing left at the pushes (m/s): their impulse-weighted mean, from the rate after the reaction
         const jn = len3(JNw), after = jn > 0 ? -(gN + a * KNN + b * KNT) / jn : 0
         if (!(a > 0)) return after
@@ -987,6 +993,16 @@ export class RapierDamageBody {
         return -dot3(sub3(vb, vo), nw)
     }
 
+    /** A crush's impulse on the hull in a step (world), for its report: the lattice's reaction and a stop's. */
+    private _reportCrush(c: Crush, hit: CrushHit) {
+        const jm = len3(hit.impulse)
+        this._lastImpactStep = this.physics.steps
+        this.fed.push({step: this.physics.steps, points: hit.pushes ?? 0, impulse: jm, accepted: 1})
+        // another damage body's colliders are replaced when its hull is rebuilt: its current one
+        if (this.onImpact && jm >= (this._o.impactThreshold ?? 200))
+            this.onImpact({other: c.car?.colliders[0] ?? c.collider, impulse: jm, closing: hit.closing, point: hit.point!})
+    }
+
     /**
      * The crush is at its limit: the closing speed at the contact is removed by one impulse along its normal, with
      * Coulomb friction against the slide at the point (at most the crush's friction times that impulse), as a rigid
@@ -994,12 +1010,12 @@ export class RapierDamageBody {
      * the motion (a pole's pushes on its two flanks are never quite equal) turned the stop into a sideways kick: the car
      * slid on across the pole, into its notch.
      */
-    private _stop(c: Crush, closing: number) {
+    private _stop(c: Crush, closing: number): {impulse: V3, point: V3} | null {
         const t = v3(this.body.translation()), q = this.body.rotation()
         const pw = add3(t, rotate(q, c.point)), nw = rotate(q, c.normal)
         const moving = c.dynamic && c.body ? c.body : null
         const k = invEffectiveMass(this.body, pw, nw) + (moving ? invEffectiveMass(moving, pw, nw) : 0)
-        if (!(k > 0)) return
+        if (!(k > 0)) return null
         const jn = closing / k
         let j = scale3(nw, jn)
         // the slide at the point (the relative velocity across the normal)
@@ -1012,6 +1028,7 @@ export class RapierDamageBody {
         }
         this.body.applyImpulseAtPoint(j, pw, true)
         moving?.applyImpulseAtPoint(scale3(j, -1), pw, true)
+        return {impulse: j, point: pw}
     }
 
     /**
