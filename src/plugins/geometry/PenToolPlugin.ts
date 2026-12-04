@@ -4,7 +4,7 @@ import {uiButton, uiColor, uiFolderContainer, UiObjectConfig, uiSlider, uiToggle
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {IObject3D} from '../../core'
 import {CurvePath3} from '../../three'
-import {isEditableTarget} from '../../utils'
+import {isTextTarget} from '../../utils/shortcuts'
 import {GeometryGeneratorPlugin} from './GeometryGeneratorPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import type {PickingPlugin} from '../interaction/PickingPlugin'
@@ -179,7 +179,7 @@ export class PenToolPlugin extends AViewerPluginSync<PenToolPluginEventMap> {
         this._layer.hint = HINT
         // the keys are the pen's now: a UI button that kept the focus (Draw Path) would take Space, Enter and Esc
         const focused = document.activeElement as HTMLElement | null | undefined
-        if (focused && focused !== document.body && !this._viewer.container.contains(focused) && !isEditableTarget(focused)) focused.blur?.()
+        if (focused && focused !== document.body && !this._viewer.container.contains(focused) && !isTextTarget(focused)) focused.blur?.()
         this._cursor()
         this._changed()
     }
