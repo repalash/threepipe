@@ -524,13 +524,13 @@ describe('PenToolPlugin', {timeout}, () => {
         const down = key(' ')
         expect(down.preventDefault).toHaveBeenCalled() // no page scroll
         expect(down.stopImmediatePropagation).toHaveBeenCalled()
-        expect(cursor(pen)).toBe('grab') // grab cursor
+        expect(cursor(pen)).toBe('grab')
         key(' ') // key repeat
         const e = ev(screen(0, 0, 0))
         win.fire('pointerdown', e)
         expect(e.stopPropagation).not.toHaveBeenCalled() // the orbit controls get it
         expect(e.preventDefault).not.toHaveBeenCalled()
-        expect(cursor(pen)).toBe('grabbing') // grabbing cursor
+        expect(cursor(pen)).toBe('grabbing')
         const up = key(' ', undefined, 'keyup') // released mid-drag: still an orbit
         expect(up.preventDefault).toHaveBeenCalled() // a focused button clicks on the keyup of Space
         const move = ev(screen(1, 0, 0))
