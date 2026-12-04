@@ -87,7 +87,12 @@ turns true after a hit, the lattice has settled, and the body's collider should 
   their velocity: does a cell reach the obstacle in this step, and how fast does it close along the obstacle's normal
   there?) and drop the pair's contact for that step. A rigid contact that has already stopped the body cannot be
   undone. The closest points of two shapes that touch have no reliable normal (one 50 degrees off a flat ground's):
-  take the contact manifold's then.
+  take the contact manifold's whenever the pair has one.
+- **Rounded hull cells.** Rapier takes a convex hull's contact normal with another convex shape from GJK, which against
+  a large shape (a 100 m ground box) finds no reliable direction while the two touch: plain hull cells sliding on the
+  ground got normals up to 90 degrees off and kicks of kN s that spun the car. Each cell is the hull of its points eroded
+  by 2 cm and rounded by 2 cm (the same faces): a round shape's contact runs GJK on its core, which stays 2 cm off what
+  the cell touches.
 - **A crush resolved finely.** The obstacle sweeps through the lattice at the real closing speed, and the stiff edges
   converge only over many substeps: the solver option `crushSubsteps` (24) applies while an obstacle crushes. At the
   lattice's 8 the stand-in's nose resisted with a quarter of its converged force and every 50 km/h hit ran to the limit.
@@ -151,10 +156,10 @@ car.damage.positions // the deformed nodes, in the body's frame
 ```
 
 - **The body**: a dynamic body with the lattice in its frame. Its collider is a compound of convex hulls of the
-  lattice's outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when a crush ends and when the
-  lattice settles. While it crushes, the hull's contact with the obstacle is off (`RapierPhysics.contactFilters`) and the
-  lattice carries it; `car.crushing` tells. Pass `body` to
-  use your own (a vehicle's chassis): the hull's colliders go on it, and it stays yours.
+  lattice's outer nodes (5 slices along, 3 across; their edges rounded by `hull.rounding`, 2 cm), rebuilt from the
+  dented nodes when a crush ends and when the lattice settles. While it crushes, the hull's contact with the obstacle is
+  off (`RapierPhysics.contactFilters`) and the lattice carries it; `car.crushing` tells. Pass `body` to use your own (a
+  vehicle's chassis): the hull's colliders go on it, and it stays yours.
 - **Options**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
   `friction`, `restitution`, `impactThreshold` (N s per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
@@ -268,5 +273,7 @@ damage.xray = 'over'
 - The prism to tet split: Dompierre, Labbé, Vallet, Camarero 1999, "How to Subdivide Pyramids, Prisms and Hexahedra
   into Tetrahedra".
 - `computeVertexNormalsFast`: three.js r168's `BufferGeometry.computeVertexNormals` (MIT).
+- The hull cells' convex hull: the incremental algorithm of de Berg, Cheong, van Kreveld, Overmars, "Computational
+  Geometry: Algorithms and Applications" (3rd ed., 2008), section 11.2.
 - The plastic parameters follow BeamNG's beam semantics (`beamDeform`, `deformLimit`, `beamStrength`).
 - Ported from the car damage of wreck-arena, a destruction driving demo built on threepipe.

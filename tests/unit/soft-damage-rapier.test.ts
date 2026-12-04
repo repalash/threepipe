@@ -34,6 +34,16 @@ function world() {
     return physics
 }
 
+/** The lowest point of a hull cell (world y): its shape's vertices posed, less its border radius (a round hull's). */
+function lowestPoint(c: RAPIER.Collider) {
+    const shape = c.shape as RAPIER.ConvexPolyhedron | RAPIER.RoundConvexPolyhedron
+    const r = shape instanceof RAPIER.RoundConvexPolyhedron ? shape.borderRadius : 0
+    const t = c.translation(), q = new Quaternion().copy(c.rotation()), v = new Vector3()
+    let lo = Infinity
+    for (let i = 0; i < shape.vertices.length; i += 3) lo = Math.min(lo, t.y + v.fromArray(shape.vertices, i).applyQuaternion(q).y - r)
+    return lo
+}
+
 function hash(a: Float64Array) {
     let h = 2166136261 >>> 0
     for (const x of new Uint32Array(a.buffer, a.byteOffset, a.length * 2)) { h ^= x; h = Math.imul(h, 16777619) >>> 0 }
@@ -439,13 +449,16 @@ describe('the crush (the body moves on through its crush)', () => {
             const physics = new RapierPhysics(RAPIER)
             // a triangle mesh (no closed form: the crush presses a slab 3 m across, placed at the contact), the car upside
             // down 10 cm above it, coming down at 4 m/s and sliding along it
-            const ground = physics.addCollider(RAPIER.ColliderDesc.trimesh(new Float32Array([-100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100]), new Uint32Array([0, 2, 1, 0, 3, 2])), {friction: 0.5}, null)
+            physics.addCollider(RAPIER.ColliderDesc.trimesh(new Float32Array([-100, 0, -100, 100, 0, -100, 100, 0, 100, -100, 0, 100]), new Uint32Array([0, 2, 1, 0, 3, 2])), {friction: 0.5}, null)
             const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: top + 0.1, z: 0}, rotation: {x: 0, y: 0, z: 1, w: 0}, linearVelocity: {x: 0, y: -4, z: vz}}})
             physics.onImpact(e => car.handleImpact(e))
             let deepest = 0, ke = 0
             for (let i = 0; i < 180; i++) {
                 physics.step()
-                for (const c of car.colliders) { const sc = c.contactCollider(ground, 0.1); if (sc) deepest = Math.min(deepest, sc.distance) }
+                // how deep the hull is in the ground (its top at y = 0): its lowest point, not a cell's closest points with
+                // the ground (contactCollider), which against this 200 m triangle now and then read a cell resting on it
+                // 1 to 7 m deep (GJK against a large shape: issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi)
+                for (const c of car.colliders) deepest = Math.min(deepest, lowestPoint(c))
                 ke = Math.max(ke, car.damage.kineticEnergy)
             }
             // the slab stayed where the crush started: the car slid off it, the hull cells kept off the ground sank into

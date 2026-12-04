@@ -4,6 +4,7 @@ import type {PartSpec} from '../body'
 import {applyContact, CONTACT, damageReadouts, END_FACE, lightObstacleCap} from '../contract'
 import {cross3, norm, Q4, qmul, rotate, V3} from './math'
 import {DEFAULT_HULL_GROUPS, RapierDamageParts} from './RapierDamageParts'
+import {erodedHull} from './hull'
 
 /** The impact {@link RapierDamageBody.handleImpact} reads: `@threepipe/rapier`'s `Impact` fits it. */
 export interface DamageImpact {
@@ -55,8 +56,10 @@ export interface RapierDamageBodyOptions {
     impactThreshold?: number
     friction?: number
     restitution?: number
-    /** The hull's grid: cells along the body (default 5) and across it (default 3), overlapping by `overlap` (m). */
-    hull?: {slices?: number, across?: number, overlap?: number}
+    /** The hull's grid: cells along the body (default 5) and across it (default 3), overlapping by `overlap` (m); the
+     * cells' edges and corners rounded by `rounding` (m, default {@link RapierDamageBody.HULL_ROUNDING}; 0: plain convex
+     * hulls). */
+    hull?: {slices?: number, across?: number, overlap?: number, rounding?: number}
     /** Keep the lattice above the ground under the body (a ray down from the centre of mass each awake step; default
      * true), and the groups the ray hits (default all but the body itself; use the static world's). */
     floor?: boolean
@@ -341,6 +344,15 @@ export class RapierDamageBody {
     static readonly SLICES = 5
     static readonly ACROSS = 3
     static readonly SLICE_OVERLAP = 0.12
+    /**
+     * The hull cells' rounding (m): each is a round convex hull, the hull of its points eroded by this and rounded by it,
+     * so its faces stay where the points' hull has them. Rapier takes a convex polyhedron's contact normal with another
+     * convex shape from GJK, and against a large one (a 100 m ground box) GJK finds no reliable direction while the two
+     * touch: a plain hull cell sliding on the ground got normals up to 90 degrees off the ground's and kicks of kN s.
+     * A round shape's contact runs GJK on its core, kept this far from what it touches (2 cm: at 1 cm a few kicks were
+     * left at 80 km/h). See issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi.
+     */
+    static readonly HULL_ROUNDING = 0.02
 
     /**
      * Replaces the body's collider with convex hulls of the outer lattice nodes at `positions`, one per cell of a grid
@@ -356,6 +368,7 @@ export class RapierDamageBody {
             xMin = Math.min(xMin, rp[3 * i]); xMax = Math.max(xMax, rp[3 * i])
         }
         const kz = o.hull?.slices ?? RapierDamageBody.SLICES, kx = o.hull?.across ?? RapierDamageBody.ACROSS
+        const rounding = o.hull?.rounding ?? RapierDamageBody.HULL_ROUNDING
         const wz = (zMax - zMin) / kz, wx = (xMax - xMin) / kx, ov = o.hull?.overlap ?? RapierDamageBody.SLICE_OVERLAP
         const cells: number[][] = Array.from({length: kz * kx}, () => [])
         for (let i = 0; i < n; i++) {
@@ -379,7 +392,7 @@ export class RapierDamageBody {
             membership: groups >>> 16 & 0xffff, filter: groups & 0xffff, impactThreshold: 0,
         }
         for (const sl of cells) {
-            const desc = sl.length >= 12 ? R.ColliderDesc.convexHull(Float32Array.from(sl)) : null
+            const desc = sl.length >= 12 ? this._cellDesc(sl, rounding) : null
             if (!desc) continue
             const cell = p.addCollider(desc, {...colliderOptions, mass: mass * sl.length / total}, this.body)
             // the contact filter (Rapier asks it only for pairs with a hooked collider) on from the start, not turned on
@@ -406,6 +419,16 @@ export class RapierDamageBody {
         this.body.recomputeMassPropertiesFromColliders()
         for (const c of this._crushes) this._setOff(c)
         o.onHull?.(this)
+    }
+
+    /**
+     * A hull cell's collider: the convex hull of its points with its edges and corners rounded by `rounding` (see
+     * {@link HULL_ROUNDING}); the plain hull when the cell is too thin for it (nothing left of it eroded).
+     */
+    private _cellDesc(points: number[], rounding: number) {
+        const R = this.physics.R
+        const core = rounding > 0 ? erodedHull(points, rounding) : null
+        return core ? R.ColliderDesc.roundConvexHull(Float32Array.from(core), rounding) : R.ColliderDesc.convexHull(Float32Array.from(points))
     }
 
     /** Whether a collider handle is one of the hull's. */
@@ -588,19 +611,21 @@ export class RapierDamageBody {
     }
 
     /**
-     * The normal of a hull cell's contact with a collider (world, out of the cell): the closest points' normal while they
-     * are apart; touching or overlapping, that normal is degenerate (a nose resting on the ground gave one 45 degrees
-     * off vertical), so the contact manifold's from the last step, if the pair has one with contacts.
+     * The normal of a hull cell's contact with a collider (world, out of the cell): the contact manifold's from the last
+     * step, if the pair has one with contacts (a round cell's comes from its core, apart from the collider: see
+     * {@link HULL_ROUNDING}); else the closest points' while they are apart. The closest points of a cell touching a large
+     * collider have no reliable normal, nor distance: a cell 0.5 mm over a 100 m ground box read 4.6 mm away along a
+     * normal 84 degrees off vertical, which started a crush into the ground in a light prop's hit.
      */
     private _contactNormal(cell: RAPIER.Collider, co: RAPIER.Collider, sc: RAPIER.ShapeContact): V3 | null {
-        if (sc.distance > DETECT_TOUCH) return v3(sc.normal1)
         let n: V3 | null = null
         this.physics.world.contactPair(cell, co, (m, flipped) => {
             if (n || !m.numContacts()) return
             const mn = m.normal(), s = flipped ? -1 : 1
             n = {x: mn.x * s, y: mn.y * s, z: mn.z * s}
         })
-        return n
+        if (n) return n
+        return sc.distance > DETECT_TOUCH ? v3(sc.normal1) : null
     }
 
     /**
