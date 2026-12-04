@@ -84,9 +84,12 @@ export class DamageDeformer {
     /** The lattice the parts are bound to. */
     get damage() { return this._boundTo }
 
-    /** Binds a mesh (its geometry at rest, in the lattice's frame) to the lattice. */
+    /** Binds a mesh (its geometry at rest, in the lattice's frame) to the lattice. A position attribute that is not a
+     * plain Float32 xyz one (interleaved, normalized, another type) is replaced by one (see {@link plainPositions}). */
     addMesh(mesh: Mesh, options: DeformedPartOptions = {}): DeformedPart {
-        const g = mesh.geometry as BufferGeometry
+        // the positions are written in place as the lattice moves: as a plain attribute of their own (an interleaved one
+        // shares its array with the other attributes)
+        const g = plainPositions(mesh.geometry as BufferGeometry)
         const rest = Float32Array.from((g.getAttribute('position') as BufferAttribute).array as ArrayLike<number>)
         const group = options.rigid ?? null, rigid = group !== null, every = options.sample ?? 16
         if (rigid && options.toLattice) throw new Error('DamageDeformer.addMesh: a rigid mesh must be in the lattice\'s frame (no toLattice)')
@@ -226,4 +229,16 @@ function partMoved(part: DeformedPart, positions: ArrayLike<number>) {
         part.skinnedAt = rec
     }
     return moved
+}
+
+/** The geometry with its positions as a plain Float32 xyz attribute (the deformer writes them in place): an interleaved,
+ * normalized or other typed one is replaced by a copy of its values. Returns the geometry. */
+export function plainPositions(g: BufferGeometry) {
+    const a = g.getAttribute('position')
+    if (!(a as BufferAttribute).isBufferAttribute || (a as BufferAttribute).normalized || !(a.array instanceof Float32Array) || a.itemSize !== 3) {
+        const out = new Float32Array(a.count * 3)
+        for (let i = 0; i < a.count; i++) { out[3 * i] = a.getX(i); out[3 * i + 1] = a.getY(i); out[3 * i + 2] = a.getZ(i) }
+        g.setAttribute('position', new BufferAttribute(out, 3))
+    }
+    return g
 }

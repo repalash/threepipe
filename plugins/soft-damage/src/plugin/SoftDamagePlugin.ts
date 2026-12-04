@@ -1,7 +1,6 @@
 import {
     AViewerPluginSync,
     Box3,
-    BufferAttribute,
     BufferGeometry,
     EntityComponentPlugin,
     Group,
@@ -28,7 +27,7 @@ import {buildShellLattice, DamageSolverOptions, ShellLattice} from '../lattice'
 import {bodyCage, BodyLattice, bodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
-import {DamageDeformer} from '../three/DamageDeformer'
+import {DamageDeformer, plainPositions} from '../three/DamageDeformer'
 import {initDamageAttributes} from '../three/attributes'
 import {XRAY_MODES, XrayMode} from '../three/DamageXrayBase'
 import {ThreepipeDamageXray} from './ThreepipeDamageXray'
@@ -460,15 +459,4 @@ export class SoftDamagePlugin extends AViewerPluginSync {
 
     /** Started components and their damage bodies. */
     get components(): ReadonlySet<SoftDamageComponent> { return this._comps }
-}
-
-/** The geometry with its positions as a plain Float32 attribute (the deformer writes them in place). */
-function plainPositions(g: BufferGeometry) {
-    const a = g.getAttribute('position')
-    if (!(a as BufferAttribute).isBufferAttribute || (a as BufferAttribute).normalized || !(a.array instanceof Float32Array) || a.itemSize !== 3) {
-        const out = new Float32Array(a.count * 3)
-        for (let i = 0; i < a.count; i++) { out[3 * i] = a.getX(i); out[3 * i + 1] = a.getY(i); out[3 * i + 2] = a.getZ(i) }
-        g.setAttribute('position', new BufferAttribute(out, 3))
-    }
-    return g
 }

@@ -424,6 +424,30 @@ describe('addIntruder', () => {
     })
 })
 
+describe('obstacle shapes', () => {
+    test('a node at a ball\'s centre or on a cylinder\'s axis is inside it and is pushed out', () => {
+        const X = lattice.restPos
+        // the front-most node (the nose's outer layer)
+        let k = 0
+        for (let i = 0; i < lattice.numOuter; i++) if (X[3 * i + 2] > X[3 * k + 2]) k = i
+        const at = {x: X[3 * k], y: X[3 * k + 1], z: X[3 * k + 2]}, r = 0.03
+        const shapes = [
+            {kind: 'ball' as const, center: at, radius: r},
+            {kind: 'cylinder' as const, center: at, axis: {x: 0, y: 1, z: 0}, halfHeight: 0.1, radius: r},
+        ]
+        for (const sh of shapes) {
+            const L = new DamageLattice(lattice)
+            L.wake()
+            L.pressObstacle(1, sh, {crushing: true})
+            L.step(1 / 120)
+            const p = L.positions
+            // its distance from the centre (the ball) or the axis (the cylinder, along y)
+            const dx = p[3 * k] - at.x, dy = sh.kind === 'ball' ? p[3 * k + 1] - at.y : 0, dz = p[3 * k + 2] - at.z
+            expect(Math.hypot(dx, dy, dz), sh.kind).toBeGreaterThan(r - 0.002)
+        }
+    })
+})
+
 describe('rigid blocks', () => {
     test('a block reaching into the shell at rest moves nothing while nothing hits the car (the nodes inside it at rest are left alone)', () => {
         // a box from the middle of the nose up through its top layers: some nodes are inside it at rest
