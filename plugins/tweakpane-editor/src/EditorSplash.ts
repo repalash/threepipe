@@ -100,7 +100,6 @@ export class EditorSplash {
     /** The drop and the file picker of the open splash, with the folder traversal of threepipe's `Dropzone` */
     private _dropzone?: Dropzone
     private _tip?: Instance
-    /** The element that had the focus before the splash opened: it gets it back after */
     private _returnFocus?: HTMLElement
     private _startup: boolean
     /** The name of the sample or files that load, also after the splash closed and opened again: one load at a time */
@@ -108,7 +107,6 @@ export class EditorSplash {
     private _recent: string[]
     private _styles?: HTMLStyleElement
 
-    /** @param options - the title, the samples and the callbacks */
     constructor(readonly options: EditorSplashOptions = {}) {
         this._styles = createStyles(styles)
         addTooltipStyles()
@@ -178,7 +176,6 @@ export class EditorSplash {
         close.addEventListener('click', () => this.close())
         this._tip = tippy(close, {...EDITOR_TOOLTIP_PROPS, content: 'Close (Esc)', placement: 'bottom', appendTo: () => document.body})
 
-        // Start
         const start = $('esp-start')
         if (o.onNew) {
             const onNew = o.onNew
@@ -208,7 +205,6 @@ export class EditorSplash {
         }
         $('esp-start-heading').hidden = !start.children.length
 
-        // Recent and Samples
         const recent = $('esp-recent')
         for (const name of this._recent) {
             const s = samples.find(x => x.title === name)
@@ -267,7 +263,6 @@ export class EditorSplash {
         this._styles = undefined
     }
 
-    /** A row of the Start or the Recent part: an icon, a label and a shortcut */
     private _row(icon: string, label: string, kbd?: string) {
         const b = document.createElement('button')
         b.className = 'esp-row'
@@ -325,7 +320,6 @@ export class EditorSplash {
         else this._setStatus(`Could not open ${name}. Pick a sample, or open a file.`, true)
     }
 
-    /** The open splash shows the load that runs (`_loading`): dimmed buttons, `aria-busy` and its name */
     private _showBusy() {
         const root = this._root
         if (!root) return
@@ -379,7 +373,6 @@ export class EditorSplash {
         if (key) writeStored(key + name, value)
     }
 
-    /** Escape closes the open splash, Ctrl+O opens its file picker, or opens the closed splash */
     private _onKeyDown = (e: KeyboardEvent) => {
         const ctrlO = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'o'
         if (this._root) {
@@ -415,7 +408,6 @@ export class EditorSplash {
     }
 }
 
-/** The recent titles kept in `localStorage`: a JSON list of strings, or none */
 function parseRecent(stored: string | null): string[] {
     try {
         const v = JSON.parse(stored || '[]')

@@ -220,7 +220,6 @@ describe('EditorSplash', () => {
         // the icon of the sample, or the default box
         expect(cards[0].querySelector('.helmet')).not.toBeNull()
         expect(cards[1].querySelector('svg')).not.toBeNull()
-        // the close button has the editor tooltip
         expect(tips.map(t => [t.reference, t.props.content])).toEqual([[one(s, 'esp-close'), 'Close (Esc)']])
         s.open() // already open: the same dialog
         expect(body().children).toEqual([r])

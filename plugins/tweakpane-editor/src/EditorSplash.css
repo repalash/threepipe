@@ -70,7 +70,6 @@ body.tpTheme-dark .esp-root, body.tpTheme-clean-dark .esp-root, body.tpTheme-bla
 .esp-row span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .esp-row kbd { font: inherit; font-size: 11px; color: var(--esp-dim); }
 .esp-none { padding: 2px 8px; font-size: 12px; color: var(--esp-dim); }
-/* the sample cards */
 .esp-samples { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .esp-card-btn {
     display: flex; flex-direction: column; align-items: stretch; padding: 0; overflow: hidden; text-align: left;
