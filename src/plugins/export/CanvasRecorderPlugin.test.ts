@@ -1040,7 +1040,8 @@ describe('recorder failure', () => {
         expect(rec.state).toBe('error')
         expect(toast).toHaveBeenCalledTimes(1)
         expect(toast.mock.calls[0][0]).toContain('can\'t save to a folder')
-        expect(toast.mock.calls[0][1]).toEqual({kind: 'error', container: plugin._viewer.container})
+        expect(toast.mock.calls[0][1]).toMatchObject({kind: 'error', container: plugin._viewer.container, source: 'CanvasRecorder'})
+        expect(toast.mock.calls[0][1].error).toBeInstanceOf(Error)
     })
 
     test('the plugin\'s error event carries the error', () => {
@@ -1054,8 +1055,11 @@ describe('recorder failure', () => {
 
     test('the error of a MediaRecorder event shows its message', () => {
         const {rec, toast} = toasting()
-        rec.setState('error', {error: {error: new Error('the encoder failed')}}) // an ErrorEvent holds the error
+        const error = new Error('the encoder failed')
+        rec.setState('error', {error: {error}}) // an ErrorEvent holds the error
         expect(toast.mock.calls[0][0]).toBe('Canvas Recorder: the encoder failed')
+        // the error of the toast is the one inside the event, for an app that wraps toast
+        expect(toast.mock.calls[0][1].error).toBe(error)
     })
 
     test('no toast: a cancelled folder picker, a recorder let go, or toastErrors off', () => {
