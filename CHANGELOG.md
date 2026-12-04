@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `PointLight2` and `RectAreaLight2` `power` works again: an `onChange` decorator on `power` replaced three.js's accessor (computed from `intensity`; setting it sets `intensity`) with a stored value, so `power` read `undefined` and the Power slider did not change the light. A unit test checks both lights
 - Controls without a target (`threeFirstPerson`, `pointerLock`, `deviceOrientation`) turn the camera again: with `autoLookAtTarget` on (the viewer sets it on its camera), each update of the camera turned it back to its `target`, so looking around did nothing. While the user can use such controls, the camera no longer looks at its target; with the controls disabled or interactions off (a camera animation), it still does
 - With controls without a target, the camera's `target` follows the view (straight ahead, at the distance it had when the controls started or when it was last set from outside, also while walking), so turning interactions off (a drag of `TransformControlsPlugin`, the start of a camera animation) keeps the view instead of snapping back to the old target; `PointerLockControls2.moveForward` and `moveRight` send `change`, so the target follows a walk too; disabled `PointerLockControls2` (`enabled = false`) no longer turn the camera with the mouse moves made meanwhile
 - `FirstPersonControls2` sends `change` only when the camera moved or turned, not on every frame, so progressive rendering settles while it is in use
