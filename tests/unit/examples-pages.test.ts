@@ -34,12 +34,13 @@ function missingFiles(name: string): string[] {
         if (!path.startsWith(root)) continue
         const rel = path.slice(root.length + 1)
         // build outputs: the package (or the core) whose dist it is must be there; a script.js is built from script.ts
+        // (script.tsx or script.jsx for the react examples)
         const dist = rel.match(/^(?:(plugins\/[^/]+)\/)?dist\//)
         if (dist) {
             if (!existsSync(join(root, dist[1] ?? 'src'))) missing.push(ref)
             continue
         }
-        if (rel.endsWith('.js') && existsSync(path.replace(/\.js$/, '.ts'))) continue
+        if (rel.endsWith('.js') && ['.ts', '.tsx', '.jsx'].some(ext => existsSync(path.replace(/\.js$/, ext)))) continue
         if (!existsSync(path)) missing.push(ref)
     }
     return missing
