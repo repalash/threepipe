@@ -195,8 +195,10 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     }
 
     private _beforeStep = () => this._guard(() => {
-        if (this.isDisabled()) return
+        // removals go even while disabled: the physics plugin steps on, and a removed car's body left in the world was an
+        // invisible obstacle until the damage was enabled again
         this._flushRemovals()
+        if (this.isDisabled()) return
         // components that started before the world existed
         if (this._comps.size > this._records.size && this._physicsNow()) for (const c of this._comps) if (!this._records.has(c)) this._create(c)
     })
