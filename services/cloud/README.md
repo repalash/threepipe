@@ -91,7 +91,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/access/key` with the code as the body | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
 | `GET /api/v1/access/<code>/agents.md`, `…/key` | anyone | the old form: 410, one line with the new form (same code) |
 | `GET /api/v1/access-links`, `DELETE /api/v1/access-links/<id>` | signed in (not with a key) | your agents' links and connected apps; revoke one (its keys stop at once). teenybase's `/api/v1/table/access_links/…` works too |
-| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, expires_at}` |
+| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, expires_at}` (`expires_at` is always null) |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
@@ -108,7 +108,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 
 | Prefix | Lifetime | Overwrite | Path |
 |---|---|---|---|
-| `s` | 7 days, `?ttl=<days>` up to 30 | owner | `s/<slug>/…` |
+| `s` | until deleted | owner | `s/<slug>/…` |
 | `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>` |
 | `b` | until cleaned up | owner | `b/<repo>/<pr or sha>/…` |
 | `p` | permanent | owner | `p/<name>/…` |
@@ -151,7 +151,7 @@ rows they can edit).
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
-| `s/` share | 7 days, `?ttl=` up to 30 (410 on time; the R2 expiry rule removes it after 30) |
+| `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
 | Drive quota | 1 GB members, 50 GB staff and admins |
 | Signed drive URL | 1 hour by default, up to 7 days |
@@ -196,7 +196,7 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 
 ## How files are stored and served
 
-- R2 key = the URL path. Owner, expiry, deletion and visibility are in the object's custom metadata, so serving is one
+- R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
   R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
   2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw.
@@ -206,10 +206,10 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   lookup); a `link` item at its URL by anyone (the id cannot be guessed). Visibility is on the objects too. Quota per role.
 - `s/ b/ p/ a/` uploads: one D1 read per request (one query: the user, its limits, the key's link, so revoking works
   at once, and who owns the scope `s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, table `scopes`), and a D1 write only to claim
-  a new scope (one upsert; of two first claims one wins) or an expired share. No row per file: the owner, expiry and
-  deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
-  `last_used` is written at most once a day. The bucket's expiry rule (`npm run init-infra`) removes `s/` after 30
-  days; `b/` stays until cleaned up.
+  a new scope (one insert; of two first claims one wins). A scope stays its first owner's. No row per file: the owner
+  and deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
+  `last_used` is written at most once a day. Nothing expires: `s/`, `b/` and `p/` stay until deleted (until
+  2026-12-04 shares expired after 7 days, and an R2 rule removed `s/` after 30; both are gone).
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.
 - Deleting writes a tombstone object at the path (410). Drive items are deleted for real.
 - Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).
