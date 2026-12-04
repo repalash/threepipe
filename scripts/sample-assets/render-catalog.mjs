@@ -261,6 +261,10 @@ async function openBrowser() {
     })
 }
 const RESTART_EVERY = 100
+/** How the page renders a row: a scene with a 3D file (a procedural world's GLB) as a model; a scene that is a web page
+ * (a gallery) has nothing to load, so no render */
+const renderKind = row => row.kind === 'scene' ? (/\.html?([?#]|$)/i.test(row.url ?? '') ? undefined : 'model') :
+    ['model', 'hdri', 'material'].includes(row.kind) ? row.kind : undefined
 const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
 // the dev server serving the page stopped: every asset after it would fail, so the run ends (rerun it, it continues)
 const serverGone = e => /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/.test(String(e?.message ?? e))
@@ -268,7 +272,8 @@ let refusedInARow = 0
 await openBrowser()
 let sinceRestart = 0
 for (const row of catalog.rows) {
-    if (!['model', 'hdri', 'material'].includes(row.kind)) continue
+    const kind = renderKind(row)
+    if (!kind) continue
     const dir = path.join(args.out, row.previews)
     const rendered = setUrls(row, dir) // for every row: a new catalog.json keeps what is rendered
     if (only && !only.includes(row.name)) continue
@@ -296,7 +301,7 @@ for (const row of catalog.rows) {
             fs.mkdirSync(frames, {recursive: true})
             // the uploaded file, or the one in --out (served with CORS) before an upload
             const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
-            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${row.kind}${row.autoExposure ? '&exposure=auto' : ''}`, {timeout: 120_000})
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) =>
                 setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000))])

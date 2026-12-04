@@ -268,10 +268,12 @@ async function render() {
         camera.fov = 2 * Math.atan(Math.tan(view.yfov / 2) * aspect) * 180 / Math.PI
         // inside a room: the automatic near plane cuts away what is close
         camera.autoNearFar = false
-        camera.minNearPlane = camera.near = radius * 0.001
-        camera.maxFarPlane = camera.far = radius * 50
         camera.position.fromArray(view.position).applyMatrix4(model.matrixWorld)
         camera.target.fromArray(view.target).applyMatrix4(model.matrixWorld)
+        // a world with a far backdrop (a 4 km sea) has a big radius, but its view can stand in a room: the near plane
+        // also follows the distance to what the camera looks at
+        camera.minNearPlane = camera.near = Math.min(radius * 0.001, camera.position.distanceTo(camera.target) * 0.005)
+        camera.maxFarPlane = camera.far = radius * 50
         camera.setDirty()
     } else if (kind === 'model' && fileCamera(model)) {
         // a camera that came with the file (a .blend's scene camera): its view, square, like a glTF camera above
@@ -287,8 +289,13 @@ async function render() {
         camera.target.copy(position).addScaledVector(direction, distance)
         camera.setDirty()
     } else {
-        camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model)
-        camera.target.set(0, 0, 0)
+        // from the preview's direction around the middle of what loaded: a file can keep its own placement (a saved
+        // threepipe scene is marked centered and scaled, and loads where it was), and fitToView keeps the direction from
+        // the camera to that middle
+        viewer.scene.updateMatrixWorld(true)
+        const center = viewer.scene.getBounds(true).getCenter(new Vector3())
+        camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
+        camera.target.copy(center)
         camera.setDirty()
         await viewer.fitToView(undefined, FIT, 0.1)
     }
