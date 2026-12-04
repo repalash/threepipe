@@ -808,6 +808,9 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
 /** A downward exit must end at least this far above the floor (m): a node can't get out under an obstacle that stands
  * on the ground (the floor is closer than this to its bottom face). */
 const FLOOR_GAP = 0.02
+/** An intruder's travel is sampled this often for the nodes it passes over (m: under half the shell's thickness and a
+ * small obstacle's size). */
+const SWEEP_STEP = 0.02
 
 /**
  * Whether a point is inside a shape, where a shape standing on the floor reaches down through it: a point within
@@ -1270,19 +1273,25 @@ export class DamageLattice {
         // activate the nodes near the shape (within the activation radius of any node it can reach); an intruder that
         // reaches no node is not added (a stale one would swallow the next real hit from the same obstacle)
         const p = this.positions, tmp: Vec3 = [0, 0, 0], reach = o.maxDisplacement + 0.1
-        let cx = 0, cy = 0, cz = 0, n = 0, ext = 0
-        for (let i = 0; i < this.numNodes; i++) {
-            if (shapeDistance(shape, p[3 * i] - dir[0] * reach, p[3 * i + 1] - dir[1] * reach, p[3 * i + 2] - dir[2] * reach, tmp) < 0) {
-                cx += p[3 * i]; cy += p[3 * i + 1]; cz += p[3 * i + 2]; n++
+        // the nodes the shape passes over on its way in: inside it at some point of its travel along dir, sampled every
+        // SWEEP_STEP (only where it ends, a small ball crossing both layers of the shell ended in its empty cavity,
+        // reached no node, and was dropped)
+        const samples = Math.ceil(reach / SWEEP_STEP)
+        const reached = (i: number) => {
+            for (let k = 0; k <= samples; k++) {
+                const t = reach * k / samples
+                if (shapeDistance(shape, p[3 * i] - dir[0] * t, p[3 * i + 1] - dir[1] * t, p[3 * i + 2] - dir[2] * t, tmp) < 0) return true
             }
+            return false
         }
+        const hit: number[] = []
+        let cx = 0, cy = 0, cz = 0, ext = 0
+        for (let i = 0; i < this.numNodes; i++) if (reached(i)) { hit.push(i); cx += p[3 * i]; cy += p[3 * i + 1]; cz += p[3 * i + 2] }
+        const n = hit.length
         if (!n) return false
         this._intruders.push({key, shape, dir, speed: v0, speed0: v0, offset: 0, remaining: J, total: J, done: false, age: 0})
         const c = {x: cx / n, y: cy / n, z: cz / n}
-        for (let i = 0; i < this.numNodes; i++) {
-            if (shapeDistance(shape, p[3 * i] - dir[0] * reach, p[3 * i + 1] - dir[1] * reach, p[3 * i + 2] - dir[2] * reach, tmp) < 0)
-                ext = Math.max(ext, Math.hypot(p[3 * i] - c.x, p[3 * i + 1] - c.y, p[3 * i + 2] - c.z))
-        }
+        for (const i of hit) ext = Math.max(ext, Math.hypot(p[3 * i] - c.x, p[3 * i + 1] - c.y, p[3 * i + 2] - c.z))
         this.activate(c, Math.max(o.activationRadius, ext + 0.75))
         this._plasticTime = o.plasticWindow
         return true
