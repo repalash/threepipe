@@ -2,12 +2,10 @@
 // loads: no ground and a transparent background, so a model that has its own ground or background keeps it.
 import {
     Box3,
-    Color,
     DataUtils,
     HalfFloatType,
     RGBAFormat,
     DirectionalLight2,
-    PCFSoftShadowMap,
     HemisphereLight2,
     Mesh,
     Object3D,
@@ -40,6 +38,7 @@ import {
     Vector3,
 } from 'threepipe'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
+import {findSweep, frameBall, setupMaterialStudio} from './studio.js'
 import {BlendLoadPlugin} from '@threepipe/plugin-blend-importer'
 import {GaussianSplattingPlugin} from '@threepipe/plugin-gaussian-splatting'
 import {B3DMLoadPlugin, CMPTLoadPlugin, I3DMLoadPlugin, PNTSLoadPlugin, TilesRendererPlugin} from '@threepipe/plugin-3d-tiles-renderer'
@@ -178,72 +177,6 @@ async function shaderBall(viewer: ThreeViewer, material: any) {
     return model
 }
 
-/**
- * The studio of a material on the shader ball: everything but the sphere stays the same from one material to the next,
- * so the material is judged against it. A mid-grey satin stand (the ball's own stand is near-black car paint, which hid
- * shadows and reflections), the chrome pipes as they are, a glossy floor with soft baked shadows and planar reflections,
- * contact shadows where the stand meets the floor, and a backdrop of the floor's colour.
- */
-function materialStage(viewer: ThreeViewer, model: any, ground: AdvancedGroundPlugin) {
-    // the stand: photographic middle grey (18% reflectance, #767676), a satin non-metal; the pipes keep their chrome and
-    // the colour chart its texture: fixed references next to the material
-    const stand = new PhysicalMaterial({name: 'Stand', color: new Color(0x767676), roughness: 0.5, metalness: 0})
-    model.traverse((o: any) => {
-        if (!o.isMesh) return
-        if (o.material?.name === 'Carpaint') o.material = stand
-        o.castShadow = true
-        o.receiveShadow = true
-    })
-    // the backdrop: the file's own curved sweep, seamless (no horizon), a neutral grey that reflects the ball softly
-    const sweep = findSweep(model)
-    if (sweep) {
-        sweep.material = new PhysicalMaterial({name: 'Backdrop', color: new Color(stageColor), roughness: 0.45, metalness: 0})
-        sweep.castShadow = false
-    }
-    ground.visible = false
-    viewer.scene.backgroundColor = new Color(stageColor)
-    // one key light from the upper left, with soft shadows on the stand and the sweep (contact shadows need a light)
-    viewer.scene.updateMatrixWorld(true)
-    const box = boundsOf(ballParts(model)), center = box.getCenter(new Vector3()), extent = box.getSize(new Vector3()).length()
-    const key = new DirectionalLight2(0xffffff, 2)
-    key.position.copy(center).add(new Vector3(-1.4, 2.4, 1.6).multiplyScalar(extent))
-    key.target.position.copy(center)
-    key.castShadow = true
-    key.shadow.mapSize.set(2048, 2048)
-    key.shadow.radius = 6
-    key.shadow.bias = -0.0002
-    key.shadow.normalBias = 0.01
-    const cam = key.shadow.camera as any
-    cam.left = cam.bottom = -extent * 2; cam.right = cam.top = extent * 2; cam.near = 0.01; cam.far = extent * 10
-    viewer.scene.addObject(key)
-    viewer.scene.add(key.target)
-    viewer.renderManager.renderer.shadowMap.enabled = true
-    viewer.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
-    // ambient occlusion and contact shadows where things touch. Not SSGI: here it darkens the whole studio (the stand
-    // turns black, measured on 2026-12-04, also at a radius made for this scale), filed in
-    // issues/open/ssgi-darkens-material-studio-2026-12-04.md; with SSGI on, SSAO turns itself off
-    viewer.getPlugin(SSGIPlugin)!.enabled = false
-    viewer.getPlugin(SSAOPlugin)!.enabled = true
-    viewer.getPlugin(SSContactShadowsPlugin)!.enabled = true
-}
-/** The parts of the shader ball without its sweep (the ball, the stand, the pipes, the chart): what is framed and lit */
-function ballParts(model: any) {
-    const sweep = findSweep(model), parts: any[] = []
-    model.traverse((o: any) => { if (o.isMesh && o !== sweep && o.visible) parts.push(o) })
-    return parts
-}
-function boundsOf(objects: any[]) {
-    const box = new Box3()
-    for (const o of objects) box.expandByObject(o, true)
-    return box
-}
-/** The studio sweep of Jesus Sandoval's ball: the mesh whose material is TenselDensity_Plane (or one that replaced it) */
-function findSweep(model: any) {
-    let sweep: any
-    model.traverse((o: any) => { if (!sweep && o.isMesh && ['TenselDensity_Plane', 'Backdrop'].includes(o.material?.name)) sweep = o })
-    return sweep
-}
-
 /** What an HDRI or a material is shown on: two balls (chrome, matte) or one sphere with the material. */
 function previewObjects(viewer: ThreeViewer, material?: any) {
     const group = new Object3D()
@@ -310,7 +243,7 @@ async function render() {
     // a zip gives what was in it, a list
     const model = Array.isArray(loaded) ? loaded.length === 1 ? loaded[0] : viewer.scene.modelRoot : loaded
     if (!model || Array.isArray(loaded) && !loaded.length) throw new Error('nothing loaded')
-    if (kind === 'material' && ball) materialStage(viewer, model, ground)
+    if (kind === 'material' && ball) setupMaterialStudio(viewer, model, {stageColor})
     // a file that loaded nothing to draw (a parse error the loader only logged) fails, not an empty preview
     if (kind === 'model' && !model.tilesRenderer) {
         const loadedStats = measure(viewer.scene.modelRoot)
@@ -371,16 +304,14 @@ async function render() {
         // threepipe scene is marked centered and scaled, and loads where it was), and fitToView keeps the direction from
         // the camera to that middle
         viewer.scene.updateMatrixWorld(true)
-        // a shader ball is framed on itself, not on its floor
-        const framed = kind === 'material' && ball ? ballParts(model) : undefined
-        const center = (framed ? boundsOf(framed) : viewer.scene.getBounds(true)).getCenter(new Vector3())
-        // a shader ball is seen from its author's camera direction (the file's camera), framed closer, on the ball alone
-        const own = framed ? fileCamera(model) : undefined
-        const direction = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).normalize() : new Vector3().fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model)
-        camera.position.copy(direction).add(center)
-        camera.target.copy(center)
-        camera.setDirty()
-        await viewer.fitToView(framed, framed ? BALL_FIT : FIT, 0.1)
+        if (kind === 'material' && ball) await frameBall(viewer, model, BALL_FIT)
+        else {
+            const center = viewer.scene.getBounds(true).getCenter(new Vector3())
+            camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
+            camera.target.copy(center)
+            camera.setDirty()
+            await viewer.fitToView(undefined, FIT, 0.1)
+        }
     }
 
     if (tiles) {
