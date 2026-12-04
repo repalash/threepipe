@@ -1,0 +1,57 @@
+{
+    "about": "Objects to preview materials on (shader balls), in the samples bucket. Same fields as viewer-samples.json; alt_files are the other files of an asset (format, url, label).",
+    "tag": "shader-ball",
+    "assets": [
+        {
+            "set": "blender",
+            "name": "shaderball-jesus-sandoval",
+            "label": "Blender ShaderBall (by Jesus Sandoval)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-blender.glb",
+            "alt_files": [
+                {
+                    "format": "draco",
+                    "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-draco.glb",
+                    "size": 1014292,
+                    "label": "Draco (lossy: positions, normals and UVs quantized), exported by Blender"
+                },
+                {
+                    "format": "glb",
+                    "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio.glb",
+                    "size": 6428704,
+                    "label": "For material studios: Blender's export with its parts named, Surface (the sphere, which wears the material) and Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate"
+                },
+                {
+                    "format": "draco",
+                    "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb",
+                    "size": 1017112,
+                    "label": "The studio version with Draco (lossy)"
+                },
+                {
+                    "format": "meshopt",
+                    "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-meshopt.glb",
+                    "size": 4070396,
+                    "label": "meshopt without quantization (lossless), from Blender's export"
+                },
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval.blend",
+                    "size": 27059054,
+                    "label": "Blender 4.0 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": "CC0-1.0",
+            "authors": [
+                "Jesus Sandoval (EntityDesigner)"
+            ],
+            "source_url": "https://drive.google.com/file/d/1pHTHSYJlBIJrqTO2wKuY8sXNO-rl4cew/view",
+            "links": [
+                {
+                    "label": "CC0, made for the Blender 4.0 release notes and manual (devtalk)",
+                    "url": "https://devtalk.blender.org/t/images-for-blender-4-0-release-notes-and-manual/31290/16"
+                }
+            ],
+            "changes": "GLB exported by Blender (Khronos glTF Blender I/O v5.1.18); the Draco version exported by Blender too; the meshopt version is that GLB with EXT_meshopt_compression and no quantization (every vertex identical, triangles the same, 6.4 to 4.1 MB). The .blend compressed with zstd (lossless, 41.0 to 27.1 MB). Not in the GLBs: the area lights (glTF has no area lights). blender/shaderball-jesus-sandoval.glb in the bucket is an earlier conversion with threepipe's blend importer, not listed (see issues/open/blend-importer-camera-shift-area-lights.md). The studio versions split the Carpaint primitive into named parts (same vertices): the sphere's pieces as Surface, the stand's four pieces by width as Stand_Body, Stand_Plate, Stand_Ring, Stand_Cap; their Draco copy keeps the empty Area Light node that glTF-Transform's weld would prune"
+        }
+    ]
+}
