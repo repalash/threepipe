@@ -1,6 +1,7 @@
 import {IPipelinePass} from './Pass'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {
+    Box2,
     Color,
     HalfFloatType,
     LinearFilter,
@@ -17,6 +18,30 @@ import {IRenderTarget} from '../rendering'
 import {ICamera, IRenderManager, IScene, IWebGLRenderer} from '../core'
 import {ViewerRenderManager} from '../viewer'
 
+/**
+ * A hook into the transmission render of {@link ExtendedRenderPass} (the objects with `transmission > 0`, drawn last),
+ * set as {@link ExtendedRenderPass.transmissionHook}. Used by plugins that replace what three's transmission samples (a
+ * filtered copy of the scene instead of its mipmaps) or draw the transmissive objects in their own order.
+ */
+export interface TransmissionRenderHook {
+    /**
+     * Called before the transmission render, every frame. `source` holds the scene drawn so far (opaque and
+     * transparent objects).
+     * Returns the target three's transmission shader samples (`transmissionSamplerMap`), or undefined to sample a copy
+     * of `source` with its mipmaps, as without the hook.
+     */
+    beforeTransmission(renderer: IWebGLRenderer, source: WebGLRenderTarget): WebGLRenderTarget | undefined
+
+    /**
+     * Optional. Called instead of `draw`, which draws the transmissive objects (three's transmission render); the hook
+     * calls it. `sceneSoFar(rect)`, called during `draw` (before a transmissive object is drawn, from a material's
+     * `onBeforeRender` or `MaterialExtension.onObjectRender`), returns a target with the scene and the transmissive
+     * objects drawn so far, up to date inside `rect` (uv, 0 to 1; empty: nothing new was drawn). It changes the
+     * renderer's render target and scissor: the caller restores them before the object is drawn.
+     */
+    renderTransmission?(renderer: IWebGLRenderer, draw: () => void, sceneSoFar: (rect: Box2) => WebGLRenderTarget): void
+}
+
 export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'render'> {
     readonly isExtendedRenderPass = true
 
@@ -27,6 +52,12 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
     readonly renderManager: ViewerRenderManager
     private _doTransmissionFix = true
     blurTransmissionTarget = true
+
+    /**
+     * A hook into the transmission render, see {@link TransmissionRenderHook}. Not serialized.
+     */
+    transmissionHook?: TransmissionRenderHook
+
     preserveTransparentTarget = false
     private _transparentTarget?: IRenderTarget
     private readonly _transparentClearColor = new Color(0, 0, 0)
@@ -181,9 +212,10 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
 
             // Transmissive
             {
+                const hookTarget = readBuffer ? this.transmissionHook?.beforeTransmission(renderer, readBuffer) : undefined
                 const source = !readBuffer ? undefined : readBuffer.texture
                 // todo: first check if any transmissive object is there to use this buffer
-                this.renderManager.blit(writeBuffer, {clear: true, source})
+                if (!hookTarget) this.renderManager.blit(writeBuffer, {clear: true, source})
                 // viewer.renderer.blit(writeBuffer.texture as any, readBuffer as any, {})
                 // super.render(renderer, undefined as any, writeBuffer, deltaTime, maskActive); // copy read to write buffer
 
@@ -194,16 +226,14 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
                 // const curClearDepth = renderer.autoClearDepth
                 // renderer.autoClearDepth = false
 
-                ud.transmissionRenderTarget = writeBuffer
-                ud.blurTransmissionTarget = this.blurTransmissionTarget && ud.transmissionRenderTarget.samples === 0 // todo: not working with msaa target. its fine now because writeBuffer is never multi sampled
+                ud.transmissionRenderTarget = hookTarget ?? writeBuffer
+                ud.blurTransmissionTarget = !hookTarget && this.blurTransmissionTarget && ud.transmissionRenderTarget.samples === 0 // todo: not working with msaa target. its fine now because writeBuffer is never multi sampled
 
-                renderer.renderWithModes({
-                    shadowMapRender: false,
-                    backgroundRender: false,
-                    opaqueRender: false,
-                    transparentRender: false,
-                    transmissionRender: true,
-                }, renderFn)
+                // the transmissive objects are drawn into readBuffer: resolve the changed rectangle when multisampled
+                this._renderTransmission(renderer, renderFn, readBuffer ? rect => {
+                    resolveMultisampleRect(renderer, readBuffer!, rect)
+                    return readBuffer!
+                } : undefined)
 
                 ud.blurTransmissionTarget = undefined
                 ud.transmissionRenderTarget = undefined
@@ -304,16 +334,31 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
                 // renderer.autoClearDepth = false
 
                 // if needsSwap, writeBuffer has current data, else readBuffer
-                ud.transmissionRenderTarget = needsSwap ? writeBuffer : readBuffer
-                ud.blurTransmissionTarget = this.blurTransmissionTarget && ud.transmissionRenderTarget.samples === 0 // todo: not working with msaa
+                const source = needsSwap ? writeBuffer : readBuffer
+                const hookTarget = source ? this.transmissionHook?.beforeTransmission(renderer, source) : undefined
+                ud.transmissionRenderTarget = hookTarget ?? source
+                ud.blurTransmissionTarget = !hookTarget && this.blurTransmissionTarget && ud.transmissionRenderTarget.samples === 0 // todo: not working with msaa
 
-                renderer.renderWithModes({
-                    shadowMapRender: false,
-                    backgroundRender: false,
-                    opaqueRender: false,
-                    transparentRender: false,
-                    transmissionRender: true,
-                }, renderFn) // render to transparentTarget
+                // the transmissive objects are drawn into transparentTarget: the scene so far is the opaque scene
+                // (readBuffer) blended with it into writeBuffer, as after this render below (writeBuffer already has
+                // the whole blended scene when it is the source, or after the first call)
+                let blended = source === writeBuffer
+                this._renderTransmission(renderer, renderFn, writeBuffer && readBuffer ? rect => {
+                    if (!blended || !rect.isEmpty()) {
+                        if (blended) setScissorUv(writeBuffer, rect)
+                        this._blendPass.uniforms.tDiffuse2.value = this.transparentTarget.texture
+                        // a full screen quad is an opaque object: drawn with every mode, not only transmission
+                        renderer.renderWithModes({
+                            sceneRender: true,
+                            opaqueRender: true,
+                            transparentRender: true,
+                            transmissionRender: false,
+                        }, () => this._blendPass.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive))
+                        writeBuffer.scissorTest = false
+                        blended = true
+                    }
+                    return writeBuffer
+                } : undefined) // render to transparentTarget
 
                 ud.blurTransmissionTarget = undefined
                 ud.transmissionRenderTarget = undefined
@@ -370,6 +415,21 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
     }
 
 
+    // Draws the transmissive objects (`renderFn` with only the transmission render), through
+    // transmissionHook.renderTransmission when there is one (TransmissionRenderHook).
+    private _renderTransmission(renderer: IWebGLRenderer, renderFn: () => void, sceneSoFar: ((rect: Box2) => WebGLRenderTarget) | undefined) {
+        const draw = () => renderer.renderWithModes({
+            shadowMapRender: false,
+            backgroundRender: false,
+            opaqueRender: false,
+            transparentRender: false,
+            transmissionRender: true,
+        }, renderFn)
+        const hook = this.transmissionHook
+        if (hook?.renderTransmission && sceneSoFar) hook.renderTransmission(renderer, draw, sceneSoFar)
+        else draw()
+    }
+
     public onDirty: (()=>void)[] = []
     dispose() {
         this._releaseTransparentTarget()
@@ -417,3 +477,28 @@ export class RenderPass2 extends ExtendedRenderPass {
     }
 }
 
+// Copies `rect` (uv, rounded out to pixels) of the multisampled renderbuffer of `target` to its texture, in the middle
+// of a render into it. three's resolve (WebGLTextures.updateMultisampleRenderTarget, at the end of a render) also
+// invalidates the renderbuffer after the copy, which would lose what was drawn so far; this one keeps it. Nothing to do
+// without MSAA, or with WEBGL_multisampled_render_to_texture (three then has no separate renderbuffer).
+function resolveMultisampleRect(renderer: IWebGLRenderer, target: WebGLRenderTarget, rect: Box2) {
+    if (!target.samples || rect.isEmpty()) return
+    const props = renderer.properties.get(target) as {__webglMultisampledFramebuffer?: WebGLFramebuffer, __webglFramebuffer?: WebGLFramebuffer}
+    if (!props.__webglMultisampledFramebuffer || !props.__webglFramebuffer) return
+    const gl = renderer.getContext() as WebGL2RenderingContext
+    const x0 = Math.max(0, Math.floor(rect.min.x * target.width)), y0 = Math.max(0, Math.floor(rect.min.y * target.height))
+    const x1 = Math.min(target.width, Math.ceil(rect.max.x * target.width)), y1 = Math.min(target.height, Math.ceil(rect.max.y * target.height))
+    if (x1 <= x0 || y1 <= y0) return
+    renderer.state.setScissorTest(false) // the blit is clipped by the scissor; the next setRenderTarget sets it again
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, props.__webglMultisampledFramebuffer)
+    renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, props.__webglFramebuffer)
+    gl.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+}
+
+// The scissor of `target` to `rect` (uv, rounded out to pixels).
+function setScissorUv(target: WebGLRenderTarget, rect: Box2) {
+    const x0 = Math.max(0, Math.floor(rect.min.x * target.width)), y0 = Math.max(0, Math.floor(rect.min.y * target.height))
+    const x1 = Math.min(target.width, Math.ceil(rect.max.x * target.width)), y1 = Math.min(target.height, Math.ceil(rect.max.y * target.height))
+    target.scissor.set(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0))
+    target.scissorTest = true
+}

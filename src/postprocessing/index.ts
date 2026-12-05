@@ -1,4 +1,5 @@
 export {ExtendedRenderPass} from './ExtendedRenderPass'
+export type {TransmissionRenderHook} from './ExtendedRenderPass'
 export {ExtendedShaderPass} from './ExtendedShaderPass'
 export {ExtendedCopyPass} from './ExtendedCopyPass'
 export {GenericBlendTexturePass} from './GenericBlendTexturePass'
