@@ -67,12 +67,12 @@ export interface ViewerActionsEventMap {
  * Runs an action and waits for it. The action starts at once (before the first `await`). An error that it throws is
  * logged and returned as the `error` of the result.
  */
-async function runAction(action: ViewerAction): Promise<ViewerActionResult> {
+async function runAction(action: ViewerAction): Promise<{result: ViewerActionResult, thrown?: unknown}> {
     try {
-        return await action.run() ?? {}
+        return {result: await action.run() ?? {}}
     } catch (e: any) {
         console.error(e)
-        return {error: e?.message ?? String(e)}
+        return {result: {error: e?.message ?? String(e)}, thrown: e}
     }
 }
 
@@ -226,7 +226,11 @@ export class ViewerActions extends EventDispatcher<ViewerActionsEventMap> {
     /** The keys run the actions. Off: no key runs an action ({@link run} still does). */
     enabled = true
 
-    /** Show the `error` and the `warn` of each run of an action in a toast (`viewer.dialog.toast`) */
+    /**
+     * Show the `error` and the `warn` of each run of an action in a toast (`viewer.dialog.toast`). The toast options have
+     * `source`, the id of the action, and for an error `error`, what the action threw, else the `error` of its result: an
+     * app that wraps `toast` (`ThreeViewer.Dialog`) changes the message of one action, adds a button or shows nothing.
+     */
     toastResults = true
 
     /** The viewer, or `undefined` for actions that are not part of one (they take every key) */
@@ -384,12 +388,13 @@ export class ViewerActions extends EventDispatcher<ViewerActionsEventMap> {
     }
 
     private async _run(action: ViewerAction) {
-        const result = await runAction(action)
+        const {result, thrown} = await runAction(action)
         this.dispatchEvent({type: 'actionRun', action, result})
         const viewer = this.viewer
         if (this.toastResults && viewer) {
-            if (result.error) viewer.dialog.toast?.(result.error, {kind: 'error', container: viewer.container})
-            if (result.warn) viewer.dialog.toast?.(result.warn, {kind: 'warn', container: viewer.container})
+            const options = {container: viewer.container, source: action.id}
+            if (result.error) viewer.dialog.toast?.(result.error, {...options, kind: 'error', error: thrown ?? result.error})
+            if (result.warn) viewer.dialog.toast?.(result.warn, {...options, kind: 'warn'})
         }
         return result
     }
