@@ -162,6 +162,9 @@ test('three-gpu-pathtracer', async({page}) => expect(page).toHaveTitle('Three GP
 test('three-svg-renderer-plugin', async({page}) => expect(page).toHaveTitle('Three SVG Renderer'))
 test('timeline-ui-plugin', async({page}) => expect(page).toHaveTitle('Timeline UI Plugin'))
 test('transform-animation-plugin', async({page}) => expect(page).toHaveTitle('Transform Animation Plugin'))
+test('transmission-models-test', async({page}) => expect(page).toHaveTitle('Transmission Models Test'))
+// transmission-plugin — covered by interactive test
+test('transmission-test', async({page}) => expect(page).toHaveTitle('Transmission Test'))
 test('troika-text-plane', async({page}) => expect(page).toHaveTitle('Troika Three Text Plane'))
 test('troika-text-plugin', async({page}) => expect(page).toHaveTitle('Troika Text Plugin'))
 test('troika-text-shadow', async({page}) => expect(page).toHaveTitle('Troika Three Text With Shadow'))
