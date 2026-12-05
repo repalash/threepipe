@@ -7,12 +7,71 @@ import {arrayGeometry} from './array'
 import {solidifyGeometry} from './solidify'
 import {Ctx} from './ctx'
 import {MESH_DATA_KEY, MESH_TOPOLOGY_USERDATA} from './meshData'
+import type {Material, Object3D, Texture} from 'threepipe'
 
+// A Blender material as a three.js material, with Blender's name (as the glTF exporter keeps it). Remembered in
+// `ctx.materialSources` for rebuildExternalMaterials.
+function blendMaterial(m: any, ctx: Ctx): Material {
+    const created = createMaterial(m, ctx)
+    if (typeof m.aname === 'string' && m.aname) created.name = m.aname
+    if (!ctx.materialSources) ctx.materialSources = new WeakMap()
+    ctx.materialSources.set(created, m)
+    return created
+}
+
+/**
+ * Replace the materials that use external images with ones built from the loaded images.
+ *
+ * An external image loads asynchronously, but what a material is depends on whether it has it: a base colour map
+ * makes the colour factor white, a metallic map the metalness 1, and so on. The loader builds the materials with
+ * a stand-in Texture from `loadExternalTexture` (in `placeholders`), waits for the images, then calls this:
+ * each material holding a stand-in is built again from its Blender material, `resolve` giving the loaded texture
+ * of an image (a clone per use, keeping its class: a DataTexture of an EXR, a CompressedTexture of a KTX2...) or
+ * `null` for one that failed, which builds it as Blender's material without that image. The old materials are
+ * disposed; meshes sharing one share its replacement.
+ */
+export function rebuildExternalMaterials(roots: Object3D[], ctx: Ctx, placeholders: Set<Texture>, resolve: (blenderPath: string, srgb: boolean) => Texture | null): void {
+    if (!placeholders.size) return
+    const replaced = new Map<Material, Material>()
+    const load = ctx.loadExternalTexture
+    const swap = (material: Material) => {
+        if (!material) return material
+        let out = replaced.get(material)
+        if (out) return out
+        const source = ctx.materialSources?.get(material)
+        const usesPlaceholder = Object.values(material).some(v => placeholders.has(v as Texture))
+        out = material
+        if (source && usesPlaceholder) {
+            ctx.loadExternalTexture = (p, srgb) => {
+                const t = resolve(p, srgb)
+                return t ? t.clone() : null
+            }
+            try {
+                out = blendMaterial(source, ctx)
+            } finally {
+                ctx.loadExternalTexture = load
+            }
+            material.dispose()
+        }
+        replaced.set(material, out)
+        return out
+    }
+    for (const root of roots) {
+        root.traverse((o: any) => {
+            if (!o.material) return
+            o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material)
+        })
+    }
+}
+
+// The modifiers of an object, in stack order. Each is a struct (SubsurfModifierData...) whose first member is the
+// ModifierData header, which holds the list's `next`: the parser keeps that header as `m.modifier`, so `m.next` is
+// missing on most types and a walk by it stopped after the first modifier (Mr Elephant: 110 of 126 reached).
 function listToArray(lb: any): any[] {
     const out: any[] = []
     if (!lb) return out
     let n = lb.first, g = 0
-    while (n && g++ < 4096) { out.push(n); n = n.next }
+    while (n && g++ < 4096) { out.push(n); n = n.modifier?.next ?? n.next }
     return out
 }
 // DNA_modifier_types.h — ModifierType / eModifierMode.
@@ -196,9 +255,7 @@ export function createMesh(object: any, loaded: WeakMap<any, any>, ctx: Ctx) {
         if (!m) { const d = new ctx.MeshPhysicalMaterial(); d.side = ctx.DoubleSide; return d } // empty slot -> Blender default
         const cached = loaded.get(m)
         if (cached) return cached
-        const created = createMaterial(m, ctx)
-        // Blender's material name, as the glTF exporter keeps it
-        if (typeof m.aname === 'string' && m.aname) created.name = m.aname
+        const created = blendMaterial(m, ctx)
         loaded.set(m, created)
         return created
     }

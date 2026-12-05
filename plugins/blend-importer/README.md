@@ -126,6 +126,8 @@ const exr = new EXRLoader()
 loader.setTextureLoader((url, {path}) => path.endsWith('.exr') ? exr.load(url) : new THREE.TextureLoader().load(url))
 ```
 
+The function can also return a promise of a texture (`exr.loadAsync(url)`), of any class. It is then called once per file, and the materials are built with what it resolves. If it resolves `null` or rejects, the material is built without that image, using its own colour and factors.
+
 Without a bundler, the UMD build works with three's UMD build (three r159 and older): load `three.min.js`, then `@threepipe/plugin-blend-importer/dist/threejs.js`, and use `new BlendLoader.BlendLoader()`.
 
 [Github](https://github.com/repalash/threepipe/tree/dev/plugins/blend-importer) &mdash;
