@@ -63,6 +63,9 @@ const state = {
     // 'environment': an HDR environment, the file's lights off. 'blender': the file's lights, with its exposure and
     // tone mapping, as Blender's renders show it (no environment, no bounced light).
     lighting: (new URLSearchParams(location.search).get('lighting') === 'blender' ? 'blender' : 'environment') as Lighting,
+    // the Blender scene picked for the sample (BlendLoadPlugin.scene, set only while it loads, so a dropped or opened
+    // file gets the scene it was saved with); '' for that one
+    scene: '',
 }
 let view: CameraView | undefined // the Blender camera's view of the current scene
 
@@ -73,7 +76,7 @@ function applyLighting() {
     })
     viewer.scene.environmentIntensity = blender ? 0 : 1
     const tonemap = viewer.getPlugin(TonemapPlugin)
-    const settings = blender && parsed ? blendViewSettings(parsed, blendLoader.scene || undefined) : undefined
+    const settings = blender && parsed ? blendViewSettings(parsed, state.file && state.scene || undefined) : undefined
     if (tonemap) {
         tonemap.toneMapping = settings ? (THREE as any)[settings.toneMapping] ?? THREE.LinearToneMapping : THREE.ACESFilmicToneMapping
         tonemap.exposure = settings ? settings.toneMappingExposure : 1
@@ -116,15 +119,19 @@ function onLoaded(root: IObject3D | undefined, start: number) {
 async function loadDemo(file: BlenderDemoFile) {
     if (state.loading) return
     state.loading = true
-    if (state.file !== file) blendLoader.scene = ''
+    if (state.file !== file) state.scene = ''
     state.file = file
     notes.length = 0
     parsed = undefined
     const start = performance.now()
+    blendLoader.scene = state.scene
     try {
-        const root = await viewer.load<IObject3D>(file.url, {disposeSceneObjects: true, autoCenter: false, autoScale: false, onBlendLoad} as any)
+        // forceImport: a reload of the same file (another scene, the other modifier mode) is imported again, not taken
+        // from the importer's cache, which holds the objects disposeSceneObjects is about to dispose
+        const root = await viewer.load<IObject3D>(file.url, {disposeSceneObjects: true, autoCenter: false, autoScale: false, forceImport: true, onBlendLoad} as any)
         onLoaded(root, start)
     } finally {
+        blendLoader.scene = ''
         state.loading = false
     }
 }
@@ -134,7 +141,7 @@ dropzone.addEventListener('drop', (e: any) => {
     const root = (e.assets as any[] | undefined)?.find(a => a?.isObject3D)
     if (!root) return
     state.file = undefined
-    blendLoader.scene = ''
+    state.scene = ''
     onLoaded(root, dropStart || performance.now())
     notes.length = 0
 })
@@ -156,7 +163,7 @@ function showScenes() {
     scenesEl.hidden = scenes.length < 2 || !state.file
     if (scenesEl.hidden) return
     const select = document.createElement('select')
-    const current = blendLoader.scene || scenes.find(s => s.active)?.name
+    const current = state.scene || scenes.find(s => s.active)?.name
     for (const s of scenes) {
         const option = document.createElement('option')
         option.value = s.name
@@ -166,7 +173,7 @@ function showScenes() {
     }
     select.onchange = () => {
         if (!state.file || state.loading) return
-        blendLoader.scene = select.value
+        state.scene = select.value
         loadDemo(state.file)
     }
     scenesEl.replaceChildren('Blender scene ', select)

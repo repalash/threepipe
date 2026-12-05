@@ -513,7 +513,7 @@ async function loadDemo(file: BlenderDemoFile) {
     notes.length = 0
     parsed = undefined
     try {
-        onLoaded(await viewer.load<IObject3D>(file.url, {disposeSceneObjects: true, autoCenter: false, autoScale: false, onBlendLoad} as any))
+        onLoaded(await viewer.load<IObject3D>(file.url, {disposeSceneObjects: true, autoCenter: false, autoScale: false, forceImport: true, onBlendLoad} as any))
     } finally {
         state.loading = false
     }

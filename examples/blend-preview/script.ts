@@ -163,7 +163,8 @@ async function load(source: BlenderDemoFile | File) {
 
     loadingPath = isFile ? source.name : source.url
     const model = viewer.load<IObject3D>(isFile ? source : source.url, {
-        disposeSceneObjects: true, autoCenter: false, autoScale: false, onBlendLoad,
+        // forceImport: Load again and the Textures setting import the file again, not the importer's cached (disposed) objects
+        disposeSceneObjects: true, autoCenter: false, autoScale: false, forceImport: true, onBlendLoad,
     } as any)
     const preview = (isFile ? previewFromFile(source) : previewFromUrl(source.url)).then(({thumbnail, bytes}) => {
         state.previewMs = Math.round(performance.now() - start)
