@@ -376,6 +376,8 @@ async function showShape(shape, token) {
         o.visible = !generated && (shape === 'cloth' ? cloth : !cloth)
         o.material = (shape === 'cloth' ? cloth : sphere) ? m : o.userData.studioMaterial
     })
+    // the colour chart stands by the stand: not with the cloth, which sits apart from it (it would show cut at the edge)
+    mat.ball.traverse(o => { if (o.isMesh && /colou?r[ _]?chart/i.test(o.name)) o.visible = shape !== 'cloth' })
     mat.shown = mat.ball
     if (generated) {
         // enough vertices for a displacement map to show its relief
@@ -420,7 +422,8 @@ function applyTiling() {
 function frameShape() {
     if (!viewer || !mat?.shown) return
     if (mat.shape === 'ball' || mat.shape === 'cloth') return studio.frameBall(viewer, mat.ball, 0.9, mat.shape === 'cloth')
-    return studio.frameBall(viewer, mat.ball, 0.8, false, [mat.shown])
+    // a flat plane fills the frame only from above: the ball's view, raised to 55 degrees
+    return studio.frameBall(viewer, mat.ball, 0.8, false, [mat.shown], mat.shape === 'plane' ? 55 : undefined)
 }
 function setTiling(t) {
     if (!mat) return
