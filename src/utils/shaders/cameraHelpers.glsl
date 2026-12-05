@@ -32,9 +32,6 @@ vec4 viewToScreen3(const in vec3 pos) {
     return projected;
 }
 
-// The view position at uv with the view z viewZ, for perspective and orthographic projections (three's getViewPosition
-// in SAOShader and GTAOShader does the same with the inverse projection): clip w = P[2][3] * viewZ + P[3][3] (-viewZ in
-// perspective, 1 in orthographic), then x and y from the first two rows of the projection.
 vec3 screenToView3(const in vec2 uv, const in float viewZ) {
     vec2 ndc = 2. * uv - 1.;
     float clipW = projection[2][3] * viewZ + projection[3][3];

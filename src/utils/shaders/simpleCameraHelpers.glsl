@@ -8,7 +8,6 @@ vec3 viewToScreen(const in vec3 pos) {
     return vec3(0.5 + 0.5 * projected.xy / projected.w, projected.w);
 }
 vec3 screenToView(const in vec2 uv, const in float viewZ) {
-    // perspective and orthographic, as screenToView3 in cameraHelpers.glsl
     vec2 ndc = 2. * uv - 1.;
     float clipW = projectionMatrix[2][3] * viewZ + projectionMatrix[3][3];
     float xe = (ndc.x * clipW - projectionMatrix[2][0] * viewZ - projectionMatrix[3][0]) / projectionMatrix[0][0];
