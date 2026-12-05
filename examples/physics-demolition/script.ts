@@ -59,31 +59,41 @@ async function init() {
     ecp.addComponent(ground, {type: PhysicsColliderComponent.ComponentType, state: {friction: 0.8}})
 
     // ---------- the tower: 24 rings of 15 blocks, every other ring turned half a block (a brick bond) ----------
-    const rings = 24, perRing = 15, radius = 3.2, blockH = 0.5
-    const blockGeometry = new BoxGeometry(2 * Math.PI * radius / perRing * 0.97, blockH, 0.7)
-    const stone = [mat('#d8cfc0'), mat('#c7b9a3'), mat('#b49c80'), mat('#e9e3d8')]
+    // Each block fits in its wedge of the ring: its inner corners stay inside the wedge when its length is at most
+    // 2 (r - depth / 2) tan(pi / n). Longer blocks (the ring's mean circumference / n) overlap their neighbours at the inner
+    // face, and the engines push them apart as soon as they wake: cannon-es blew the top rings out, and Rapier's
+    // overlapping pile (pushed apart in its first step, then put back to sleep) absorbed a cannonball without moving.
+    const rings = 24, perRing = 15, radius = 3.2, blockH = 0.5, depth = 0.7
+    const blockGeometry = new BoxGeometry(2 * (radius - depth / 2) * Math.tan(Math.PI / perRing) * 0.98, blockH, depth)
+    const stone = [mat('#d8cfc0'), mat('#c7b9a3'), mat('#b49c80'), mat('#e9e3d8'), mat('#a8553f'), mat('#cdbb98'), mat('#8f8a80')]
+    const blocks: {object: Mesh, y: number}[] = []
+    let seed = 11
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
     for (let ring = 0; ring < rings; ring++) {
         for (let i = 0; i < perRing; i++) {
             const a = (i + (ring % 2) * 0.5) / perRing * Math.PI * 2
-            const m = new Mesh(blockGeometry, stone[(ring * 7 + i * 3) % stone.length])
+            const m = new Mesh(blockGeometry, stone[Math.floor(random() * stone.length)])
             m.position.set(Math.cos(a) * radius, blockH / 2 + ring * blockH, Math.sin(a) * radius)
             m.rotation.y = -a + Math.PI / 2
             m.castShadow = m.receiveShadow = true
             m.name = `Block ${ring}.${i}`
             // placed asleep: the tower stands still until something hits it
             ecp.addComponent(viewer.scene.addObject(m), {type: PhysicsBodyComponent.ComponentType, state: {mass: 40, startAsleep: true}})
+            blocks.push({object: m, y: m.position.y})
         }
     }
 
     // ---------- the crane and its wrecking ball on a rope ----------
+    // the mast stands behind the ball's swing (its jib reaches over to the anchor along z): a mast in the plane of the
+    // swing stood in the ball's arc, and the ball, pulled back through it, came to rest against it
     const steel = mat('#3b4250', 0.4, 0.7), yellow = mat('#f2b322', 0.5)
-    const anchor = new Vector3(9.5, 15, 0)
+    const anchor = new Vector3(8, 15, 0)
     const mast = viewer.scene.addObject(new Mesh(new BoxGeometry(0.8, 16, 0.8), yellow))
-    mast.position.set(14, 8, 0)
+    mast.position.set(8, 8, -5)
     mast.castShadow = true
     ecp.addComponent(mast, PhysicsColliderComponent)
-    const jib = viewer.scene.addObject(new Mesh(new BoxGeometry(6, 0.6, 0.6), yellow))
-    jib.position.set(11.6, 15.3, 0)
+    const jib = viewer.scene.addObject(new Mesh(new BoxGeometry(0.6, 0.6, 6), yellow))
+    jib.position.set(8, 15.3, -2.4)
     jib.castShadow = true
     const ropeLength = 9
     const ball = viewer.scene.addObject(new Mesh(new SphereGeometry(1.1, 32, 24), steel))
@@ -114,8 +124,9 @@ async function init() {
         viewer.setDirty()
     })
     const swing = () => {
-        // pulled back on its rope, away from the tower, and let go
-        const a = 1.1
+        // pulled back on its rope, away from the tower (+x, nothing in the way), and let go: it swings through the bottom
+        // into the tower (about 11 m/s at the tower)
+        const a = 1.25
         const p = new Vector3(Math.sin(a) * (ropeLength + 1.1), -Math.cos(a) * (ropeLength + 1.1), 0).add(anchor)
         const look = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), a)
         engines.plugin.setPose(ball, p, look)
@@ -147,6 +158,7 @@ async function init() {
         ecp.addComponent(m, {type: PhysicsColliderComponent.ComponentType, state: {hitEvents: true, hitThreshold: 3, restitution: 0.1}})
         ecp.addComponent(m, {type: PhysicsBodyComponent.ComponentType, state: {mass: 80, ccd: true, angularDamping: 1, linearVelocity: dir.multiplyScalar(38).toArray()}})
         shots.push(m)
+        score.shots++
         if (shots.length > 24) {
             const old = shots.shift()!
             for (const c of EntityComponentPlugin.GetComponents(old)) ecp.removeComponent(old, c.uuid)
@@ -157,6 +169,18 @@ async function init() {
         hits.count++
         hits.fastest = Math.max(+hits.fastest, e.speed).toFixed(1)
     }
+    // the score: blocks knocked off their ring (half a block lower or out of place), counted a few times a second
+    const score = {down: 0, shots: 0}
+    let counted = 0
+    viewer.addEventListener('postFrame', () => {
+        if (++counted % 15) return
+        let down = 0
+        for (const b of blocks) {
+            const r = Math.hypot(b.object.position.x, b.object.position.z)
+            if (b.object.position.y < b.y - blockH / 2 || Math.abs(r - radius) > depth) down++
+        }
+        score.down = down
+    })
     engines.onChange.push(p => p.addEventListener('hit', onHit))
     engines.plugin.addEventListener('hit', onHit)
 
@@ -183,12 +207,13 @@ async function init() {
         shots.length = 0
         hits.count = 0
         hits.fastest = '0'
+        score.shots = 0
         engines.plugin.reset()
     }
 
     createExampleCard(viewer, {
         description: [
-            'A tower of 360 blocks waits asleep. Swing the wrecking ball (a rope joint to the crane) or fire the cannon; click on the tower to aim. The cannonballs report hits with their speed.',
+            'Bring the tower down: 360 blocks wait asleep. Swing the wrecking ball (a rope joint to the crane) or fire the cannon; click on the tower to aim. Score: the blocks knocked off their rings, with as few shots as you can.',
             'Everything is a core physics component: the Engine dropdown runs the same scene on Rapier or cannon-es, from its start. Compare the frame time when the tower comes down.',
         ],
         actions: [
@@ -196,6 +221,8 @@ async function init() {
             {type: 'button', label: 'Swing the wrecking ball', icon: 'move-horizontal', value: swing},
             {type: 'button', label: 'Fire the cannon', icon: 'circle-dot', value: () => fire()},
             {type: 'button', label: 'Reset', icon: 'rotate-ccw', value: reset},
+            {type: 'monitor', label: 'Blocks down', property: [score, 'down']},
+            {type: 'monitor', label: 'Shots', property: [score, 'shots']},
             {type: 'monitor', label: 'Hits', property: [hits, 'count']},
             {type: 'monitor', label: 'Fastest hit (m/s)', property: [hits, 'fastest']},
             {type: 'monitor', label: 'Awake bodies', property: [engines.stats, 'awake']},
