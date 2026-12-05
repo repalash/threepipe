@@ -14,6 +14,8 @@ export {SelectionOutlinePlugin, SelectionMaskPass} from './SelectionOutlinePlugi
 export {UiConfigForm, isIntegerName, lucideIcons, lucideIcon} from 'threepipe'
 export type {UiConfigFormOptions, UiConfigFormLayout} from 'threepipe'
 export {editorTooltip} from './tooltips'
+export {SelectionUxPlugin} from './selection/SelectionUxPlugin'
+export type {SelectionUxPluginEventMap} from './selection/SelectionUxPlugin'
 export {EditorFrame, EDITOR_FRAME_LAYOUTS, EDITOR_PAGE_LAYOUTS} from './frame/EditorFrame'
 export type {EditorFrameArea, EditorFrameAreaOptions, EditorFrameAreaSpan, EditorFrameLayout, EditorFrameOptions, EditorFramePanelOptions, EditorFrameSizedArea, EditorPageLayout} from './frame/EditorFrame'
 export {EditorModeBar} from './frame/EditorModeBar'

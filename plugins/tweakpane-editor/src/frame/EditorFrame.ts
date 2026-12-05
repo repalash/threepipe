@@ -1644,6 +1644,7 @@ export class EditorFrame {
     private _onMenuKeyDown = (e: KeyboardEvent) => {
         if (e.key !== 'Escape' || !this._menu) return
         e.preventDefault()
+        e.stopPropagation()
         this._closeMenu()
     }
 }
