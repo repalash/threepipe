@@ -15,8 +15,15 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Changed
+
+- The ranges of `ts-browser-helpers` (`^0.24.0`), `uiconfig.js` (`^0.5.2`) and the optional peer `three-mesh-bvh` (`^0.9.5`) are `^` (were `>=`, which allowed any later, breaking, 0.x version)
+- `GBufferPlugin` draws each kind of opaque material with its own `GBufferMaterial` variant (`materialVariants`, default `true`): the shared G-buffer material reconfigured itself and set `needsUpdate` on every draw, so three.js rebuilt every draw's program parameters and cache key (the top source of garbage in a scene with ~400 G-buffer draws a frame). A variant (`GBufferMaterial.stableSource`) is forced on its objects for the pass, draws the object's own material and keeps its program. Transparent, transmissive, hidden (`visible: false`), `pluginsDisabled` and `renderToGBuffer: false` materials, `customGBufferMaterial` and `forcedOverrideMaterial` objects keep the shared material. `updateMaterialDefines` no longer makes an array per call
+
 ### Fixed
 
+- `CascadedShadowsPlugin` marks the materials dirty only when its defines change (the cascade count, on/off, `fade`), not on every camera move: three.js rebuilt every draw's program parameters and cache key each frame (about 2.6 MB of garbage a frame with ~1200 draws). The new cascade breaks reach the shaders as uniforms, as before
+- The npm package no longer has the unit tests (`*.test.ts` in `src` and their `.d.ts` in `dist`)
 - sRGB video textures in `ExtendedShaderMaterial` (shader passes, `ExtendedCopyPass`) are decoded in the shader, as three.js does for a `map` (`DECODE_VIDEO_TEXTURE`): three.js uploads videos linear, so they looked too light
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
 - `maxShadowMaps` counts only the lights the render camera sees, as three.js renders them: a light outside the camera's layers took a shadow slot, so `AdvancedGroundPlugin`'s baked-shadow light (layer 5, casting only into its bake) could take the shadow of a real light at the texture limit, and the warning could name it. Each layers mask of a render camera gets its own budget, kept until the scene changes, so a camera switch, a change of its layers or cameras rendered in turn (`VirtualCamerasPlugin`) use the right one. After changing the layers of a light, call `renderManager.shadowBudgetNeedsUpdate()`
@@ -96,7 +103,6 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- `GBufferPlugin` draws each kind of opaque material with its own `GBufferMaterial` variant (`materialVariants`, default `true`): the shared G-buffer material reconfigured itself and set `needsUpdate` on every draw, so three.js rebuilt every draw's program parameters and cache key (the top source of garbage in a scene with ~400 G-buffer draws a frame). A variant (`GBufferMaterial.stableSource`) is forced on its objects for the pass, draws the object's own material and keeps its program. Transparent, transmissive, hidden (`visible: false`), `pluginsDisabled` and `renderToGBuffer: false` materials, `customGBufferMaterial` and `forcedOverrideMaterial` objects keep the shared material. `updateMaterialDefines` no longer makes an array per call
 - `TransformControls2` and `PivotControls` do not listen to keys themselves now: their plugins register the keys (`actions`) in `viewer.actions`. An app that makes a gizmo without its plugin registers them: `viewer.actions.register(controls.actions)`
 - Uses ts-browser-helpers 0.23.0 (was 0.20.0). The dialogs of `viewer.dialog` with a UI plugin (`htmlDialogWrapper`: alert, confirm, prompt, choose) are modal `<dialog>` elements: the page behind an open dialog takes no click and no focus, and a close by the browser (Escape, the Android back gesture) resolves the dialog as its Escape does. They have the look of a Figma-like UI, a dark mode and CSS variables (`--dialog-*`) for an app's theme.
 - `ObjectPicker.setSelected` of a list switches the selection mode as its first item does (a list of objects after a material: object mode again), as a single item does
