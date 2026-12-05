@@ -2,11 +2,13 @@
  * @threepipe/soft-damage/plugin: SoftDamagePlugin with SoftDamageComponent on @threepipe/rapier's RapierPhysicsPlugin,
  * through threepipe's EntityComponentPlugin. A box car driven into a wall dents, and its mesh bends with the lattice;
  * the component is data (its body and mesh changes come at start and go at stop, which restores the object); a fresh
- * viewer replays the same. No WebGL: a small viewer with the parts the plugins use (as rapier-physics-plugin.test.ts).
+ * viewer replays the same. The fit: a car's shape (the wheels found, left out, and used for the axles), its bounds, or
+ * the stand-in, and bodyFor over all three. No WebGL: a small viewer with the parts the plugins use (as
+ * rapier-physics-plugin.test.ts).
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {BoxGeometry, EventDispatcher, Mesh, Object3D, Scene} from 'three'
+import {BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, EventDispatcher, Group, Mesh, Object3D, Scene} from 'three'
 
 let tp: typeof import('threepipe')
 let rp: typeof import('../../plugins/rapier/src/plugin')
@@ -332,5 +334,165 @@ describe('SoftDamagePlugin with components', () => {
         expect(car.geometry).toBe(original)
         expect(ctx.listeners.preFrame.length).toBe(listeners - 2)
         expect(ctx.physics.physics!.dynamicCount()).toBe(0)
+    })
+})
+
+/**
+ * The stand-in's surface as a car model with wheels: a body mesh, a steering wheel inside (a body part), and four wheel
+ * groups of a tyre each (`wheel_FL`, `WheelFrontR`, `RearLeftTyre`, and `Hub` marked with userData.softDamageWheel).
+ */
+function wheeledCar(ctx: ReturnType<typeof setup>) {
+    const surface = sd.standInBody().surface.tessellate(0.04)
+    const q = surface.quads as ArrayLike<number>, index: number[] = []
+    for (let i = 0; i < q.length; i += 4) index.push(q[i], q[i + 1], q[i + 2], q[i], q[i + 2], q[i + 3])
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(Float32Array.from(surface.positions as ArrayLike<number>), 3))
+    geometry.setIndex(index)
+    const material = new tp.PhysicalMaterial()
+    const root = new Object3D()
+    root.name = 'Car'
+    const body = new Mesh(geometry, material)
+    body.name = 'Body'
+    const steering = new Mesh(new CylinderGeometry(0.18, 0.18, 0.03), material)
+    steering.name = 'SteeringWheel'
+    steering.position.set(0.35, 0.95, 0.3)
+    root.add(body, steering)
+    const wheels: Mesh[] = []
+    for (const [name, x, z] of [['wheel_FL', 0.72, 1.3], ['WheelFrontR', -0.72, 1.3], ['RearLeftTyre', 0.72, -1.3], ['Hub', -0.72, -1.3]] as const) {
+        const g = new Group()
+        g.name = name
+        if (name === 'Hub') g.userData.softDamageWheel = true
+        g.position.set(x, 0.33, z)
+        const tyre = new Mesh(new CylinderGeometry(0.33, 0.33, 0.2).rotateZ(Math.PI / 2), material)
+        tyre.name = 'tyre'
+        g.add(tyre)
+        root.add(g)
+        wheels.push(tyre)
+    }
+    // the wheels hold it up visually; it rests on its floor (no wheel physics)
+    root.position.y = -0.29
+    ctx.add(root)
+    const comp = ctx.ecp.addComponent(root as any, sd.SoftDamageComponent).component
+    return {root, body, steering, wheels, comp}
+}
+
+describe('SoftDamagePlugin fit', () => {
+    test('shape (the default): the wheels are found by name or flag, left out of the bending, and give the axles', () => {
+        const ctx = setup()
+        const {body, steering, wheels, comp} = wheeledCar(ctx)
+        expect(comp.fit).toBe('shape')
+        const wheelGeometries = wheels.map(w => w.geometry), bodyGeometry = body.geometry, steeringGeometry = steering.geometry
+        ctx.ecp.start()
+        const fit = comp.bodyFit!
+        expect(fit).toBeTruthy()
+        expect(fit.axlesFrom).toBe('wheels')
+        expect(fit.wheels.length).toBe(4)
+        expect(fit.description.axles[0]).toBeCloseTo(1.3, 2)
+        expect(fit.description.axles[1]).toBeCloseTo(-1.3, 2)
+        // the body (not the tyres, which reach the ground): its floor
+        expect(fit.description.floorY).toBeCloseTo(0.3, 2)
+        // the body and the steering wheel bend with the lattice; the wheels keep their geometry and layers
+        expect(body.geometry).not.toBe(bodyGeometry)
+        expect(steering.geometry).not.toBe(steeringGeometry)
+        expect(wheels.map(w => w.geometry)).toEqual(wheelGeometries)
+        const masks = wheels.map(w => w.layers.mask)
+        ctx.damage.xray = 'xray'
+        ctx.frame()
+        expect(body.layers.mask).toBe(0)
+        expect(wheels.map(w => w.layers.mask)).toEqual(masks)
+        // it drives into a wall and dents
+        const wall = ctx.add(new Mesh(new BoxGeometry(6, 2, 1)))
+        wall.position.set(0, 1, 6.5)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+        for (let i = 0; i < 180; i++) ctx.frame()
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        ctx.ecp.stop()
+        expect(body.geometry).toBe(bodyGeometry)
+    })
+
+    test('a body geometry edited in place between plays is fitted again (the fit is not the cached one of its old shape)', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        ctx.ecp.start()
+        const before = comp.bodyFit!.description.length
+        ctx.ecp.stop()
+        // the same geometry object (same uuid, same mesh transform), 20 % longer
+        body.geometry.scale(1, 1, 1.2)
+        ctx.ecp.start()
+        expect(comp.bodyFit!.description.length).toBeGreaterThan(1.1 * before)
+        ctx.ecp.stop()
+    })
+
+    test('a container named like a wheel (Wheels over four wheel groups) gives four wheels, a wheel of several meshes one', () => {
+        const ctx = setup()
+        const {root, comp} = wheeledCar(ctx)
+        // regroup: one 'Wheels' container over the four wheel groups, each wheel with a tyre and a rim
+        const container = new Group()
+        container.name = 'Wheels'
+        for (const g of root.children.filter(c => c.type === 'Group')) {
+            const rim = new Mesh(new CylinderGeometry(0.2, 0.2, 0.22).rotateZ(Math.PI / 2), new tp.PhysicalMaterial())
+            rim.name = 'rim'
+            g.add(rim)
+            container.add(g)
+        }
+        root.add(container)
+        root.updateMatrixWorld(true)
+        ctx.ecp.start()
+        const fit = comp.bodyFit!
+        expect(fit.wheels.length).toBe(4)
+        expect(fit.axlesFrom).toBe('wheels')
+        expect(fit.description.axles[0]).toBeCloseTo(1.3, 2)
+        expect(fit.description.axles[1]).toBeCloseTo(-1.3, 2)
+        expect(fit.description.mountHalfWidth).toBeGreaterThan(0.5)
+    })
+
+    test('a wheel can be unmarked: userData.softDamageWheel false makes a wheel-named object a body part', () => {
+        const ctx = setup()
+        const {root, wheels, comp} = wheeledCar(ctx)
+        root.getObjectByName('wheel_FL')!.userData.softDamageWheel = false
+        const g = wheels[0].geometry
+        ctx.ecp.start()
+        expect(comp.bodyFit!.wheels.length).toBe(3)
+        expect(wheels[0].geometry).not.toBe(g)
+    })
+
+    test('bounds: the stand-in fitted to the body\'s bounds (the wheels left out), as before the shape fit', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        comp.fit = 'bounds'
+        ctx.ecp.start()
+        expect(comp.bodyFit).toBe(null)
+        body.geometry.computeBoundingBox()
+        const b = body.geometry.boundingBox!
+        const size = {length: b.max.z - b.min.z, width: b.max.x - b.min.x, height: b.max.y}
+        const d = sd.fitBody(sd.STAND_IN_BODY, size), cage = sd.bodyCage(d)
+        const expected = sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice)
+        expect(comp.damage!.lattice.restPos).toEqual(expected.restPos)
+    })
+
+    test('none: the stand-in at its own size; bodyFor overrides every fit', () => {
+        const ctx = setup()
+        const {comp} = wheeledCar(ctx)
+        const standIn = sd.buildShellLattice(sd.standInBody().lattice)
+        comp.fit = 'none'
+        ctx.ecp.start()
+        expect(comp.damage!.lattice.restPos).toEqual(standIn.restPos)
+        ctx.ecp.stop()
+        comp.fit = 'shape'
+        const d = {...sd.STAND_IN_BODY, length: 4.0}, cage = sd.bodyCage(d)
+        ctx.damage.bodyFor = () => sd.bodyLattice(d, cage.beams, cage.keyPoints)
+        ctx.ecp.start()
+        expect(comp.bodyFit).toBe(null)
+        expect(comp.damage!.lattice.restPos).toEqual(sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice).restPos)
+    })
+
+    test('isWheel: names and flags', () => {
+        const p = new sd.SoftDamagePlugin()
+        const o = (name: string, flag?: boolean) => { const x = new Object3D(); x.name = name; if (flag !== undefined) x.userData.softDamageWheel = flag; return x }
+        for (const n of ['wheel_FL', 'WheelFrontL', 'RearRightWheel', 'Tyre.001', 'tire_rr']) expect(p.isWheel(o(n))).toBe(true)
+        for (const n of ['Body', 'InteriorSteeringWheel01', 'WheelArchLiner', 'wheel_well', 'Wheelhouse']) expect(p.isWheel(o(n))).toBe(false)
+        expect(p.isWheel(o('Hub', true))).toBe(true)
+        expect(p.isWheel(o('wheel_FL', false))).toBe(false)
     })
 })

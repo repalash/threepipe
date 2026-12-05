@@ -1,7 +1,16 @@
-import {ComponentDefn, Object3DComponent} from 'threepipe'
+import {ComponentDefn, literalStrings, Object3DComponent} from 'threepipe'
 import type {RapierDamageBody} from '../rapier/RapierDamageBody'
 import type {DamageDeformer} from '../three/DamageDeformer'
+import type {BodyFit} from '../fit'
 import type {SoftDamagePlugin} from './SoftDamagePlugin'
+
+/**
+ * How a {@link SoftDamageComponent}'s lattice follows its object: 'shape' fits a body description to the object's
+ * meshes (`fitBodyToMesh`, the wheels left out and used for the axles), 'bounds' scales the stand-in body to the
+ * meshes' bounds (`fitBody`), 'none' uses the stand-in at its own size (4.2 x 1.7 x 1.3 m).
+ */
+export const softDamageFits = ['shape', 'bounds', 'none'] as const
+export type SoftDamageFit = typeof softDamageFits[number]
 
 /**
  * Soft damage for its object (a car model: +z forward, +y up, the origin on the ground under the middle), as data:
@@ -13,19 +22,27 @@ import type {SoftDamagePlugin} from './SoftDamagePlugin'
  * of convex hulls of the lattice, rebuilt from the dents): the object must not have a `PhysicsBodyComponent`, which would
  * make a second body with its own colliders.
  *
- * The lattice: the stand-in body (an 80s three-box car), fitted to the object's bounds ({@link fit}) or at its own
- * size (4.2 x 1.7 x 1.3 m). For another shape, give the plugin a body ({@link SoftDamagePlugin.bodyFor}).
+ * The lattice ({@link fit}): by default a body description fitted to the object's meshes; or the stand-in body (an 80s
+ * three-box car) scaled to their bounds, or at its own size. The wheels (meshes under an object named like a wheel, or
+ * marked with `userData.softDamageWheel`, see {@link SoftDamagePlugin.isWheel}) are left out of the fit and of the
+ * deformation, and give the fit its axles. For a hand-written body, give the plugin a body
+ * ({@link SoftDamagePlugin.bodyFor}): it overrides the fit.
  */
 export class SoftDamageComponent extends Object3DComponent {
     static ComponentType = 'SoftDamageComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
-        'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping',
+        'mass', {key: 'fit', type: literalStrings(softDamageFits)}, 'paint', 'intruders', 'friction', 'restitution',
+        'impactThreshold', 'ccd', 'angularDamping',
     ]
 
     /** The hull's mass (kg). */
     mass = 1200
-    /** Fit the stand-in lattice to the object's bounds (else its own size). */
-    fit = true
+    /**
+     * How the lattice follows the object: 'shape' (default: a body description fitted to its meshes' shape, the wheels
+     * left out), 'bounds' (the stand-in body scaled to the meshes' bounds) or 'none' (the stand-in at its own size). The
+     * plugin's `bodyFor` overrides it.
+     */
+    fit: SoftDamageFit = 'shape'
     /** The damage paint on the meshes' physical materials (crease normals, scratches, primer, bare metal). */
     paint = true
     /** The obstacle's shape intrudes into the lattice (else only the footprint splat). */
@@ -42,6 +59,9 @@ export class SoftDamageComponent extends Object3DComponent {
     damage: RapierDamageBody | null = null
     /** The meshes that follow the lattice while the component plays. */
     deformer: DamageDeformer | null = null
+    /** The shape fit of the latest damage body (`fit` 'shape'; null otherwise, or with `bodyFor`): the fitted
+     * description, the profile, and notes on what it assumed. Set by the plugin. */
+    bodyFit: BodyFit | null = null
 
     constructor() {
         super()
