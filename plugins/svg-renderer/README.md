@@ -7,6 +7,6 @@ Integration and plugin for [threepipe](https://threepipe.org/) to render 3D scen
 [API Reference](https://threepipe.org/docs/)
 
 [![NPM Package](https://img.shields.io/npm/v/@threepipe/plugin-svg-renderer.svg)](https://www.npmjs.com/package/@threepipe/plugin-svg-renderer)
-[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-green.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
+[![License: GPL-3.0-only](https://img.shields.io/badge/License-GPL--3.0--only-green.svg)](https://www.gnu.org/licenses/gpl-3.0.en.html)
 
 **Documentation and Guides**: [threepipe.org/package/plugin-svg-renderer](https://threepipe.org/package/plugin-svg-renderer.html)

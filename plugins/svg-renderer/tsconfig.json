@@ -42,6 +42,8 @@
         "node_modules",
         "**/*.spec.ts",
         "**/*.test.ts",
+        "**/setuptests.ts",
+        "**/utils/testutils.ts",
         "dist"
     ]
 }

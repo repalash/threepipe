@@ -14,11 +14,11 @@ Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `thr
 
 ### Changed
 
-- `license` in `package.json` is the SPDX id `GPL-3.0-or-later` (was `GPLV3`, not an SPDX id), as `dist/dependencies.txt` says for the build; the same in the README and the docs
+- `license` in `package.json` is the SPDX id `GPL-3.0-only` (was `GPLV3`, not an SPDX id), as the bundled `three-svg-renderer` is GPLv3 with no "or any later version" notice (the bundled CGAL build is GPL-3.0-or-later, which allows it); the same in the README and the docs
 
 ### Fixed
 
-- The npm package no longer has the unit tests of the bundled `three-mesh-halfedge` and `three-svg-renderer` (`*.test.ts` in `src` and their `.d.ts` in `dist`)
+- The npm package no longer has the unit tests of the bundled `three-mesh-halfedge` and `three-svg-renderer` (`*.test.ts`, `setuptests.ts` and `utils/testutils.ts` in `src`, and their `.d.ts` in `dist`)
 - `assignPolygons` skips a hit whose `faceIndex` is `null` (allowed by the three.js r172 types), as it skipped `undefined`
 
 ## [0.3.0] - 2026-12-01
