@@ -36,8 +36,8 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-4 * Math.max(Math.a
  * Whether a three.js primitive's vertices are still as its constructor made them, up to a translation (a shape is
  * placed at the bounding box's centre). `geometry.rotateX/Y/Z`, `scale` and `applyMatrix4` move the vertices but keep
  * the type and `parameters`, so a shape read from those would be wrong (a cylinder rotated onto x read as one along y).
- * Boxes: the bounding box is the parameters' size. Cylinders and capsules: the height along y, a round cross-section,
- * and the first vertex where the constructor puts it (a top-rim vertex, the bottom pole), which also catches a rotation
+ * Boxes: the bounding box is the parameters' size. Cylinders and capsules: the height along y, a round cross-section
+ * (a capsule's of its radius), and the first vertex where the constructor puts it (a top-rim vertex, the bottom pole), which also catches a rotation
  * that keeps the bounding box (a cylinder as tall as it is wide, turned onto z).
  */
 function primitiveIntact(geometry: BufferGeometry): boolean {
@@ -49,8 +49,9 @@ function primitiveIntact(geometry: BufferGeometry): boolean {
     switch (geometry.type) {
     case 'BoxGeometry': return near(size.x, p.width!) && near(size.y, p.height!) && near(size.z, p.depth!)
     case 'CylinderGeometry': return near(size.y, p.height!) && near(size.x, size.z) && near(y0, size.y / 2)
+    // the radius too: scaled evenly across (scale(2, 1, 2)) its height and its pole stay, its ends turn into ellipsoids
     case 'CapsuleGeometry':
-        return near(size.y, p.length! + 2 * p.radius!) && near(size.x, size.z) && near(y0, -size.y / 2) &&
+        return near(size.y, p.length! + 2 * p.radius!) && near(size.x, 2 * p.radius!) && near(size.z, 2 * p.radius!) && near(y0, -size.y / 2) &&
             Math.abs(pos.getX(0) - c.x) <= 1e-4 * size.y && Math.abs(pos.getZ(0) - c.z) <= 1e-4 * size.y
     default: return false
     }
