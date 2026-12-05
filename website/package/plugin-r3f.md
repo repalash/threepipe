@@ -80,6 +80,7 @@ To use the extra features provided by threepipe and plugins, it is preferable to
 - `rectAreaLight2` - `RectAreaLight2`, extends `RectAreaLight`
 - `physicalMaterial` - `PhysicalMaterial`, extends `MeshPhysicalMaterial`
 - `unlitMaterial` - `UnlitMaterial`, extends `MeshBasicMaterial`
+- `pointsMaterial2` - `PointsMaterial2`, extends `PointsMaterial` (point sizes in world units or pixels, round points)
 - `meshLine` - `MeshLine`, extends `Line2`
 - `meshLineMaterial` - `MeshLineMaterial`, extends `LineMaterial`
 

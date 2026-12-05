@@ -95,6 +95,15 @@ export class GLTFMaterialExtrasExtension {
                     if (ext.resolution !== undefined && o.resolution && o.resolution.fromArray) {
                         o.resolution.fromArray(ext.resolution)
                     }
+
+                    // PointsMaterial2 (GLTFLoader makes the material of points with sizeAttenuation false, 'pixels', size 1)
+                    if (o.isPointsMaterial2) {
+                        if (ext.pointsSizeMode !== undefined) o.sizeMode = ext.pointsSizeMode
+                        if (ext.pointsSize !== undefined) o.size = ext.pointsSize
+                        if (ext.pointsShape !== undefined) o.shape = ext.pointsShape
+                        if (ext.pointsMinPixelSize !== undefined) o.minPixelSize = ext.pointsMinPixelSize
+                        if (ext.pointsMaxPixelSize !== undefined) o.maxPixelSize = ext.pointsMaxPixelSize
+                    }
                     // if (ext.scale !== undefined) o.scale = ext.scale
 
                     if (ext.polygonOffset !== undefined) o.polygonOffset = ext.polygonOffset
@@ -263,6 +272,15 @@ export class GLTFMaterialExtrasExtension {
             if (material.dashOffset !== undefined && material.dashOffset !== LineMaterial2.MaterialProperties.dashOffset) dat.dashOffset = material.dashOffset
             if (material.gapSize !== undefined && material.gapSize !== LineMaterial2.MaterialProperties.gapSize) dat.gapSize = material.gapSize
             // if (material.resolution !== undefined && material.resolution.isVector2 && (material.resolution.x !== LineMaterial2.MaterialProperties.resolution.x || material.resolution.y !== LineMaterial2.MaterialProperties.resolution.y)) dat.resolution = material.resolution.toArray()
+
+            // PointsMaterial2: all of them, defaults too, as the loader's default for points is 'pixels' and size 1
+            if (material.isPointsMaterial2) {
+                dat.pointsSizeMode = material.sizeMode
+                dat.pointsSize = material.size
+                dat.pointsShape = material.shape
+                dat.pointsMinPixelSize = material.minPixelSize
+                dat.pointsMaxPixelSize = material.maxPixelSize
+            }
             // if (material.scale !== undefined) dat.scale = material.scale
 
             if (material.polygonOffset !== undefined && material.polygonOffset !== threeMaterialPropList.polygonOffset) dat.polygonOffset = material.polygonOffset

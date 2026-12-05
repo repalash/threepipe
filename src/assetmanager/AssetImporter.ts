@@ -23,7 +23,7 @@ import {Importer} from './Importer'
 import {escapeRegExp, getOrCall, parseFileExtension} from 'ts-browser-helpers'
 import {AssetManagerOptions, ImportAddOptions} from './AssetManager'
 import {overrideThreeCache} from '../three'
-import {IGeometry, LineMaterial2, UnlitLineMaterial, UnlitMaterial} from '../core'
+import {IGeometry, LineMaterial2, PointsMaterial2, UnlitLineMaterial, UnlitMaterial} from '../core'
 
 // export type IAssetImporterEvent = Event&{
 //     type: IAssetImporterEventTypes,
@@ -96,6 +96,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
     static DummyMaterial = /* @__PURE__ */ new UnlitMaterial({color: '#ff00ff', name: 'NoneMaterial', userData: {isPlaceholder: true, runtimeMaterial: true}})
     static DummyLineBasicMaterial = /* @__PURE__ */ new UnlitLineMaterial({color: '#ff00ff', name: 'NoneMaterial', userData: {isPlaceholder: true, runtimeMaterial: true}})
     static DummyLineMaterial = /* @__PURE__ */ new LineMaterial2({color: '#ff00ff', name: 'NoneMaterial', userData: {isPlaceholder: true, runtimeMaterial: true}})
+    static DummyPointsMaterial = /* @__PURE__ */ new PointsMaterial2({color: '#ff00ff', name: 'NoneMaterial', sizeMode: 'pixels', size: 2, userData: {isPlaceholder: true, runtimeMaterial: true}})
     static DummyGeometry: IGeometry = /* @__PURE__ */ new BufferGeometry() as IGeometry
 
     static {

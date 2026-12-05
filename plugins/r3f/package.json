@@ -10,7 +10,7 @@
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "threepipe": ">=0.1.0",
+        "threepipe": ">=0.7.1-0",
         "@react-three/fiber": "^9.3.0",
         "react": "^19.1.1"
     },

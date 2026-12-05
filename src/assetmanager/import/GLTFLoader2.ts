@@ -31,6 +31,7 @@ import {
     PerspectiveCamera0,
     PhysicalMaterial,
     PointLight2,
+    PointsMaterial2,
     SpotLight2,
     UnlitLineMaterial,
     UnlitMaterial,
@@ -56,7 +57,7 @@ export class GLTFLoader2 extends GLTFLoader implements ILoader<GLTF, Object3D|un
         GLTFLoader.ObjectConstructors.MeshBasicMaterial = UnlitMaterial as any
         GLTFLoader.ObjectConstructors.MeshPhysicalMaterial = PhysicalMaterial as any
         GLTFLoader.ObjectConstructors.LineBasicMaterial = UnlitLineMaterial as any
-        // GLTFLoader.ObjectConstructors.PointsMaterial = PointsMaterial2
+        GLTFLoader.ObjectConstructors.PointsMaterial = PointsMaterial2 as any
         GLTFLoader.ObjectConstructors.PerspectiveCamera = PerspectiveCamera0 // todo set domElement in the AssetManager during process
         GLTFLoader.ObjectConstructors.OrthographicCamera = OrthographicCamera0 // todo
     }
