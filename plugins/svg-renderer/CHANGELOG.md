@@ -12,6 +12,10 @@ Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `thr
 
 ## [Unreleased]
 
+### Changed
+
+- `license` in `package.json` is the SPDX id `GPL-3.0-or-later` (was `GPLV3`, not an SPDX id), as `dist/dependencies.txt` says for the build; the same in the README and the docs
+
 ### Fixed
 
 - The npm package no longer has the unit tests of the bundled `three-mesh-halfedge` and `three-svg-renderer` (`*.test.ts` in `src` and their `.d.ts` in `dist`)

@@ -17,7 +17,7 @@ import {FillPass, HiddenChainPass, SVGMesh, SVGRenderer, VisibleChainPass} from 
 import {Vertex} from './three-mesh-halfedge'
 
 /**
-* SVG Rendering from 3d scenes helper plugin using [three-svg-renderer](https://www.npmjs.com/package/three-svg-renderer) (GPLV3 Licenced)
+* SVG Rendering from 3d scenes helper plugin using [three-svg-renderer](https://www.npmjs.com/package/three-svg-renderer) (GPL-3.0-or-later)
 */
 @uiFolderContainer('SVG Renderer')
 export class ThreeSVGRendererPlugin extends AViewerPluginSync {

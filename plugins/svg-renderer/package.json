@@ -68,7 +68,7 @@
         "docs": "rimraf docs && npx typedoc --skipErrorChecking"
     },
     "author": "repalash <palash@shaders.app>",
-    "license": "GPLV3",
+    "license": "GPL-3.0-or-later",
     "keywords": [
         "three",
         "three.js",
