@@ -164,7 +164,7 @@
   },
   "dependencies": {
     "@repalash/popmotion": "^11.0.5002",
-    "@types/three": "npm:three-types-modded@0.187.10001-rc.2",
+    "@types/three": "npm:three-types-modded@0.187.10001-rc.1",
     "@types/webxr": "^0.5.1",
     "@types/wicg-file-system-access": "^2020.9.5",
     "stats.js": "^0.17.0",

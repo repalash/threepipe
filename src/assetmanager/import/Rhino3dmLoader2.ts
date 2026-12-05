@@ -47,7 +47,7 @@ export class Rhino3dmLoader2 extends Rhino3dmLoader {
             side: DoubleSide,
         })
         // three.js r186 passes the render environment of the file, which sets the envMap.
-        // @ts-expect-error three-types-modded 0.187.10001-rc.2 declares _createMaterial(material) without it
+        // @ts-expect-error three-types-modded 0.187.10001-rc.1 declares _createMaterial(material) without it
         return super._createMaterial(material, renderEnvironment)
     }
     private declare _compareMaterials: (material: Material) => Material

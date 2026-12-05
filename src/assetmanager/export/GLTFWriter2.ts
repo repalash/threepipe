@@ -153,7 +153,7 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         }
         let baked: Texture
         try {
-            // @ts-expect-error three-types-modded 0.187.10001-rc.2 does not declare buildNormalMapTextureAsync
+            // @ts-expect-error three-types-modded 0.187.10001-rc.1 does not declare buildNormalMapTextureAsync
             baked = await super.buildNormalMapTextureAsync(normalMap, flipX, flipY)
         } catch (e) { // e.g. a cross-origin image taints the canvas
             console.warn('GLTFWriter2: bakeNormalScale failed for this normal map, it is written as it is', normalMap, e)
@@ -183,7 +183,7 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         // set default material when material is null. shader material is processed further below for custom extensions like diamonds.
         if (!mat || mat.isShaderMaterial) mat = this._defaultMaterial
 
-        // @ts-expect-error three-types-modded 0.187.10001-rc.2 declares processMaterialAsync(material) without the geometry
+        // @ts-expect-error three-types-modded 0.187.10001-rc.1 declares processMaterialAsync(material) without the geometry
         const defIndex = await super.processMaterialAsync(mat, geometry)
 
         if (defIndex === null) {

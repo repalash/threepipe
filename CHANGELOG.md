@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 Was 0.7.0-r187.1 (not published), which sorts below the released 0.7.0.
 
-Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, with `three-modded` 0.187.10001-rc.1 and `three-types-modded` 0.187.10001-rc.2: the changes listed under [Unreleased] below, the r172, r177, r180, r181 and r182 upgrades among them.
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, with `three-modded` 0.187.10001-rc.1 and `three-types-modded` 0.187.10001-rc.1: the changes listed under [Unreleased] below, the r172, r177, r180, r181 and r182 upgrades among them.
 
 An app that installs the release candidate pins `three` and `@types/three` to the same versions with `overrides`, since other packages' ranges (such as `uiconfig-tweakpane`'s peer `@types/three`) do not match prerelease versions:
 
@@ -16,7 +16,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 "dependencies": {
     "threepipe": "0.8.0-r187.1",
     "three": "npm:three-modded@0.187.10001-rc.1",
-    "@types/three": "npm:three-types-modded@0.187.10001-rc.2"
+    "@types/three": "npm:three-types-modded@0.187.10001-rc.1"
 },
 "overrides": {
     "three": "$three",
@@ -92,7 +92,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
   - `LineMaterial2.MaterialProperties.resolution` is (0, 0), as the resolution of three.js r185's `LineMaterial` (#33872), whose `LineSegments2` does not raycast a screen-space line before it is rendered
   - `ImageBitmap` textures ignore `flipY`, `premultiplyAlpha` and the color space conversion at upload (three.js r184, #33073): set them with `ImageBitmapLoader.setOptions()`. `GLTFExporter` writes WebP textures as WebP with the required `EXT_texture_webp` extension (r184, #33117; it wrote PNG), and `BufferGeometryUtils.mergeVertices(geometry, 0)` merges identical vertices (r186; a negative tolerance, as `toIndexedGeometry()` uses, merges none)
   - `require('three')` loads three.js r186's CommonJS stub (`build/three.cjs`), which warns and loads the ES module with `require(esm)` (Node.js 20.19, 22.12 and later); there are no `build/*.min.js` files (#33891, #33893). threepipe's `lib` imports three as an ES module and `dist` bundles it; the unit tests alias `three` to `build/three.module.js`
-  - The types (three-types-modded 0.187.10001-rc.2) declare `WebGLRenderer.resetCurrentMaterial()` and `InstancedMesh.sourceTrs`, so threepipe has four `@ts-expect-error` fewer. They still declare the fork's `Rhino3dmLoader._createMaterial(material)` with one parameter, so `Rhino3dmLoader2` has one `@ts-expect-error` for r186's second
+  - The types (three-types-modded 0.187.10001-rc.1) declare `WebGLRenderer.resetCurrentMaterial()` and `InstancedMesh.sourceTrs`, so threepipe has four `@ts-expect-error` fewer. They still declare the fork's `Rhino3dmLoader._createMaterial(material)` with one parameter, so `Rhino3dmLoader2` has one `@ts-expect-error` for r186's second
 
 ### Fixed
 
