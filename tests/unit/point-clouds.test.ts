@@ -29,6 +29,12 @@ function line(n: number, step: number) {
 }
 
 describe('estimatePointSize', () => {
+    it('decodes normalized positions (quantized: getX, not the raw integers)', () => {
+        const g = new tp.BufferGeometry()
+        g.setAttribute('position', new tp.Int16BufferAttribute([0, 0, 0, 32767, 0, 0], 3, true))
+        expect(tp.estimatePointSize(g)).toBeCloseTo(1)
+    })
+
     it('is the spacing of the points', () => {
         expect(tp.estimatePointSize(grid(101, 1))).toBeCloseTo(0.01, 5)
         // the same cloud 1000 times bigger gets 1000 times bigger points

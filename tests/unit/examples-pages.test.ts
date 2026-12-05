@@ -33,8 +33,8 @@ function missingFiles(name: string): string[] {
         const path = resolve(dir, ref.split(/[?#]/)[0])
         if (!path.startsWith(root)) continue
         const rel = path.slice(root.length + 1)
-        // build outputs: the package (or the core) whose dist it is must be there; a script.js is built from script.ts
-        // (script.tsx or script.jsx for the react examples)
+        // build outputs: the package (or the core) whose dist it is must be there; a script.js is built from its
+        // script.ts, .tsx or .jsx (examples/tsconfig.json compiles all three)
         const dist = rel.match(/^(?:(plugins\/[^/]+)\/)?dist\//)
         if (dist) {
             if (!existsSync(join(root, dist[1] ?? 'src'))) missing.push(ref)

@@ -21,8 +21,8 @@
     display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--isp-action-size); height: var(--isp-action-size);
     padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--tp-label-foreground-color, #8a8f98); cursor: pointer;
 }
-.isp-action:hover:not(:disabled) { color: var(--tp-container-foreground-color, #1e1e1e); background: var(--tp-button-background-color-hover, rgba(0, 0, 0, .05)); }
-.isp-action:disabled { opacity: .35; cursor: default; }
+.isp-action:hover:not([aria-disabled="true"]) { color: var(--tp-container-foreground-color, #1e1e1e); background: var(--tp-button-background-color-hover, rgba(0, 0, 0, .05)); }
+.isp-action[aria-disabled="true"] { opacity: .35; cursor: default; }
 .isp-action:focus-visible { outline: 2px solid var(--tp-label-foreground-color, #0d99ff); outline-offset: -2px; }
 /* the icon buttons of the open tab (Duplicate, Delete; uiconfig-tweakpane mountFolderActions) look like the icons of the bar */
 .isp-tab-actions .tpfm-action.tpfm-icon-only {
