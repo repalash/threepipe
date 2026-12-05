@@ -569,3 +569,30 @@ viewer.addEventListener('postFrame', () => bar.refresh())
 A monitor is a read-only row with its value (a live readout). In a stack, a button shows its key (`shortcutOf`) at the end of its row; in a bar the key is in the tooltip.
 
 The examples use the stack in their card (`createExampleCard` in `examples/examples-utils/example-card.ts`): a card at the top left of the canvas with the title of the example, what it shows, its controls, its own elements (`content`: a list of results, a table of stats) and a link to its source, collapsible, at the bottom on a phone (collapsed at first). `exampleAction` makes a button that is also an action in `viewer.actions`, with its key.
+
+## GLTFContentsPlugin
+
+[Source Code](https://github.com/repalash/threepipe/blob/master/plugins/tweakpane-editor/src/GLTFContentsPlugin.ts) &mdash;
+[API Reference](https://threepipe.org/plugins/tweakpane-editor/docs/classes/GLTFContentsPlugin.html)
+
+`GLTFContentsPlugin` shows what a glTF file holds, in its UI folder (`glTF Contents`, in the Debug mode of the [Tweakpane Editor](https://threepipe.org/examples/#tweakpane-editor/) example).
+
+- **Check the export** makes the file that `AssetExporterPlugin` would download, with its export options, and lists what is in it, without a download: the models of the scene, and the viewer config with the settings of each plugin (the notes of `NotesPlugin`, the camera views, ...), so you see what all the dropped files and settings add to the file.
+- **Loaded files**: each glTF or GLB file that is loaded (dropped, picked or from a URL) is read again from its file and listed. `Show` picks the export or a file.
+
+For each file: the size of the file, its JSON and binary parts and the part in images; the generator; the counts of nodes, meshes and primitives, triangles, vertices, materials, textures, animations, cameras and lights; the viewer config (`WEBGI_viewer`), each plugin with the size of its settings (the largest first) and the resources by kind; and lists of the meshes (triangles, vertices), materials (their extensions), images (type, size), animations (channels, duration) and the extensions used.
+
+```typescript
+import {AssetExporterPlugin, ThreeViewer} from 'threepipe'
+import {GLTFContentsPlugin} from '@threepipe/plugin-tweakpane-editor'
+
+const viewer = new ThreeViewer({...plugins: [AssetExporterPlugin]})
+const contents = viewer.addPluginSync(GLTFContentsPlugin)
+
+const summary = await contents.checkExport()
+console.log(summary?.counts.triangles, summary?.viewerConfig?.plugins)
+```
+
+An encrypted file (the exporter's Encrypt option) shows as encrypted, without counts: its JSON holds only the encryption metadata. A model loaded from a URL is fetched again with the same `queryString` as the importer.
+
+The summary is `summarizeGLTF(name, parseGLTFBuffer(buffer), fileBytes)`, which an app can call for any glTF or GLB buffer. The plugin is not saved with the viewer config.

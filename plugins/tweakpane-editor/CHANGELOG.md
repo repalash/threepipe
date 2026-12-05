@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `GLTFContentsPlugin`: what a glTF file holds, in its UI folder (`glTF Contents`). "Check the export" makes the file of `AssetExporterPlugin` (no download) and lists it: sizes (file, JSON, binary, images), counts (nodes, meshes, triangles, vertices, materials, textures, animations, cameras, lights), the viewer config with the size of each plugin's settings, and the meshes, materials, images, animations and extensions. Each loaded glTF or GLB file is listed too. `summarizeGLTF` and `parseGLTFBuffer` give the same summary for any buffer. In the Debug mode of the tweakpane-editor example.
+
 ### Changed
 
 - `InspectorPlugin`: the head shows the actions of the selected object as icons (`InspectorPlugin.BarActions`: Focus, Hide or show, Select the parent; the label and the key in the tooltip, drawn with the tooltip hook of the renderer, so the editor's tippy.js `editorTooltip` while the `TweakpaneEditorPlugin` is added; an action that cannot run is dimmed with `aria-disabled` and keeps its tooltip; the icon and the label follow the state of the action, so Hide or show shows the crossed eye while the object is hidden), then the `context-menu` buttons of the open tab as in a folder header: buttons while they fit, the rest in a ⋮ menu (uiconfig-tweakpane `mountFolderActions`). A button with the `inline` tag stays in the settings. No "Configuration" header. The actions run through `viewer.actions`. Focus and Select Parent are no longer buttons in the settings.
