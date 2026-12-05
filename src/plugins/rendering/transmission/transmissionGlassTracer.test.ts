@@ -180,3 +180,35 @@ test('an indexed mesh without normals gets them from its own triangles (the inde
         expect(n.dot(p)).toBeCloseTo(0.5)
     }
 })
+
+test('only the triangles of the draw range are traced, and a change of the range rebuilds the BVH', () => {
+    const {scene, traced, a} = makeScene()
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = m => m === traced
+    a.geometry.setDrawRange(6, 12) // 2 faces of the box, 4 triangles
+    tracer.update(scene)
+    expect(tracer.triangleCount).toBe(4)
+    a.geometry.setDrawRange(0, Infinity)
+    tracer.update(scene)
+    expect(record.builds).toBe(2)
+    expect(tracer.triangleCount).toBe(12)
+})
+
+test('a new or edited index rebuilds the BVH', () => {
+    const {scene, traced, a} = makeScene()
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = m => m === traced
+    tracer.update(scene)
+    a.geometry.setIndex(Array.from(a.geometry.index!.array).slice(0, 18)) // a new index of 6 triangles
+    tracer.update(scene)
+    expect(record.builds).toBe(2)
+    expect(tracer.triangleCount).toBe(6)
+    a.geometry.index!.setX(0, 1) // edited in place
+    a.geometry.index!.needsUpdate = true
+    tracer.update(scene)
+    expect(record.builds).toBe(3)
+    tracer.update(scene)
+    expect(record.builds).toBe(3) // unchanged: no rebuild
+})
