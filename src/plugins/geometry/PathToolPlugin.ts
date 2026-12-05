@@ -71,6 +71,11 @@ const CLOSE_DISTANCE = 12
 const CORNER_DRAG = 4
 /** Points for each segment, to find where on the line the pointer is */
 const SEGMENT_SAMPLES = 24
+/**
+ * A pen point on a plane (the ground, the level plane) is at most this far from the camera, in times the distance from
+ * the camera to its target; a click near the horizon is farther, and goes on the plane facing the camera instead
+ */
+const MAX_PLANE_DEPTH = 3
 const UP = new Vector3(0, 1, 0)
 
 /** The generator parameters of the geometry of an object (GeometryGeneratorPlugin) */
@@ -131,8 +136,9 @@ function isVisible(o: Object3D | null): boolean {
  *
  * Pen (the pen on):
  * - click to add a point at the active end of the path, drag to pull out smooth Bezier handles. A point goes on the
- *   surface under the pointer, else on the ground (y = 0); with <kbd>Shift</kbd> (or above the horizon) on the level
- *   plane of the active end; when the camera looks level at the height of that plane, on a plane facing the camera,
+ *   surface under the pointer (also the visible ground of a ground plugin), else on the ground plane (at the height of
+ *   the visible ground, else y = 0); with <kbd>Shift</kbd> (or above the horizon) on the level plane of the active end;
+ *   near the horizon (too far), or when the camera looks level at the height of that plane, on a plane facing the camera,
  * - click the other end to close the path; click an end point to continue the path from it; click the line to add a
  *   point there; drag a point or a handle to move it,
  * - with no active end (a closed path), a click on the empty canvas starts a new path,
@@ -585,24 +591,31 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     // region pen
 
     /**
-     * The surface under the pointer, else the ground (y = 0). With `keepHeight` (Shift), or when the pointer misses
-     * the ground (above the horizon), the level plane through the active end. When that misses too (the camera looks
-     * level, at the height of the plane), a plane facing the camera through the active end, else the camera target.
+     * The surface under the pointer (a model, or the visible ground of a ground plugin), else the ground plane: at the
+     * height of the visible ground, else y = 0. With `keepHeight` (Shift), or when the pointer misses the ground (above
+     * the horizon), the level plane through the active end. A plane hit farther than {@link MAX_PLANE_DEPTH} (near the
+     * horizon), or none (the camera looks level, at the height of the plane), goes on a plane facing the camera through
+     * the active end, else the camera target.
      */
     private _place(s: Vector2, keepHeight = false): Vector3 | null {
         const viewer = this._viewer!
+        const camera = viewer.scene.mainCamera
         const ray = this._layer.raycasterAt(s)
         const end = this._endPoint()
+        const maxDistance = MAX_PLANE_DEPTH * camera.position.distanceTo(camera.target)
+        const near = (p: Vector3 | null) => p && p.distanceTo(ray.ray.origin) <= maxDistance ? p : null
+        // the ground mesh of a ground plugin (BaseGroundPlugin) is in the scene, outside the model root
+        const ground = viewer.scene.children.find(o => o.userData.isGroundMesh && (o as any).isMesh && isVisible(o))
+        const groundY = ground ? new Vector3().setFromMatrixPosition(ground.matrixWorld).y : 0
         if (!(keepHeight && end)) {
-            const hit = ray.intersectObject(viewer.scene.modelRoot, true)
+            const hit = ray.intersectObjects(ground ? [viewer.scene.modelRoot, ground] : [viewer.scene.modelRoot], true)
                 .find(h => (h.object as any).isMesh && !(h.object as any).isLine2 && isVisible(h.object))
             if (hit) return hit.point.clone()
-            const ground = onPlane(ray.ray, new Plane(UP, 0))
-            if (ground) return ground
+            const onGround = near(onPlane(ray.ray, new Plane(UP, -groundY)))
+            if (onGround) return onGround
         }
-        const level = onPlane(ray.ray, new Plane(UP, -(end?.y ?? 0)))
+        const level = near(onPlane(ray.ray, new Plane(UP, -(end?.y ?? groundY))))
         if (level) return level
-        const camera = viewer.scene.mainCamera
         return onPlane(ray.ray, new Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new Vector3()), end ?? camera.target))
     }
 

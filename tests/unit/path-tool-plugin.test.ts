@@ -140,7 +140,7 @@ function setup({top = false, withUndo = true} = {}) {
     const viewer = new EventDispatcher() as any
     Object.assign(viewer, {
         container, canvas,
-        scene: {mainCamera: camera, modelRoot, setDirty: vi.fn()},
+        scene: {mainCamera: camera, modelRoot, children: scene.children, setDirty: vi.fn()},
         getPlugin: (p: any) => p === tp.GeometryGeneratorPlugin ? gen : p === 'UndoManagerPlugin' && withUndo ? {undoManager} : p === 'PickingPlugin' ? picking : undefined,
     })
     viewer.actions = new tp.ViewerActions(viewer)
@@ -197,7 +197,7 @@ function setup({top = false, withUndo = true} = {}) {
     }
     const svg = () => container.children.find(c => c.attributes.class?.includes('sh-overlay'))!
     const hint = () => container.children.find(c => c.className.includes('sh-hint'))!
-    return {plugin, viewer, gen, container, canvas, camera, modelRoot, undoManager, picking, line, screen, ev, frame, press, click, drag, key, svg, hint}
+    return {plugin, viewer, gen, container, canvas, camera, scene, modelRoot, undoManager, picking, line, screen, ev, frame, press, click, drag, key, svg, hint}
 }
 
 const arr = (p: {x: number, y: number, z?: number}) => [p.x, p.y, p.z ?? 0].map(v => +v.toFixed(4) || 0)
@@ -792,6 +792,32 @@ describe('PathToolPlugin', {timeout}, () => {
             click([2, -1, 0])
             click([0, 1, 0])
             expect(anchors(modelRoot.children[0])).toEqual([[-2, -1, 0], [2, -1, 0], [0, 1, 0]])
+        })
+
+        test('the visible ground of a ground plugin (outside the model root) takes the points, and sets the ground height', () => {
+            const {plugin, scene, modelRoot, click} = setup({top: true})
+            // like BaseGroundPlugin: a plane at the root of the scene, marked as the ground, here 4 x 4 at y = -1
+            const ground = new Mesh(new PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new MeshBasicMaterial())
+            ground.userData.isGroundMesh = true
+            ground.position.y = -1
+            scene.add(ground)
+            scene.updateMatrixWorld(true)
+            plugin.draw()
+            click([0, -1, 1]) // on the ground mesh
+            click([3, -1, 0]) // off its edge: the ground plane at its height
+            expect(anchors(modelRoot.children[0])).toEqual([[0, -1, 1], [3, -1, 0]])
+        })
+
+        test('a click near the horizon goes on the plane facing the camera, not far away on the ground', () => {
+            const {plugin, camera, modelRoot, click} = setup({top: true})
+            plugin.draw()
+            click([0, 0, 0])
+            click([0, 0, -200]) // on the ground, 15 times the distance to the target: too far
+            const p = new Vector3(...anchors(modelRoot.children[0])[1])
+            const dir = camera.getWorldDirection(new Vector3())
+            // through the active end (the first point, at the target), facing the camera
+            expect(p.dot(dir)).toBeCloseTo(0, 3)
+            expect(p.distanceTo(camera.position)).toBeLessThan(3 * camera.position.length())
         })
 
         test('surfaces under a hidden parent take no points', () => {

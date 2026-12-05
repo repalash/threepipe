@@ -3,13 +3,17 @@ import {
     Class,
     createDiv,
     downloadBlob,
+    formatShortcut,
     FullScreenPlugin,
     IViewerPlugin,
     PickingPlugin,
     PivotControlsPlugin,
     PivotEditPlugin,
+    shortcutsOf,
     ThreeViewer,
 } from 'threepipe'
+// a type only: with a threepipe that has no PathToolPlugin the editor still loads, with no Pen button
+import type {PathToolPlugin} from 'threepipe'
 import {
     autoRotateCC,
     collapse,
@@ -17,6 +21,7 @@ import {
     expand,
     focus,
     loopCamViews,
+    penTool,
     pivotEdit,
     playIcon,
     resetSettings,
@@ -25,7 +30,27 @@ import {
 } from './icons'
 import tippy, {createSingleton} from 'tippy.js'
 
-export function createUtilButtons(viewer: ThreeViewer, allPlugins: Class<IViewerPlugin>[]) {
+interface UtilButton {
+    id: string
+    icon: string
+    tooltip: string
+    /** A click flips the selected look of the button */
+    toggle?: boolean
+    /** The button shows only when this is true (at the setup) */
+    available?: () => boolean
+    /** The selected look follows a state, not the clicks: `active` is read when `listen` calls back */
+    state?: {active: () => boolean, listen: (refresh: () => void) => void}
+    onclick: () => Promise<void>
+}
+
+/** The key of an action now, like ` (Shift+P)`, or empty */
+function keyOf(viewer: ThreeViewer, id: string) {
+    const key = shortcutsOf(viewer.actions.shortcutOf(id))[0]
+    return key ? ` (${formatShortcut(key)})` : ''
+}
+
+export function createUtilButtons(viewer: ThreeViewer, allPlugins: Class<IViewerPlugin>[]): UtilButton[] {
+    const paths = viewer.getPlugin<PathToolPlugin>('PathToolPlugin')
     return [
         {
             id: 'reset-settings',
@@ -107,6 +132,21 @@ export function createUtilButtons(viewer: ThreeViewer, allPlugins: Class<IViewer
             },
         },
         {
+            // the pen of the path tool: draw a new path; while the pen is on, done; while a path is edited, the pen on
+            id: 'path-pen',
+            icon: penTool,
+            tooltip: 'Pen: draw a path' + keyOf(viewer, 'pathTool.draw'),
+            available: () => !!paths,
+            state: {
+                active: () => !!paths?.pen,
+                listen: refresh => paths?.addEventListener('stateChange', refresh),
+            },
+            onclick: async() => {
+                if (!paths) return
+                await viewer.actions.run(!paths.active ? 'pathTool.draw' : paths.pen ? 'pathTool.done' : 'pathTool.pen')
+            },
+        },
+        {
             id: 'snapshot',
             icon: snapshot,
             tooltip: 'Capture Snapshot',
@@ -177,6 +217,7 @@ export function setupUtilButtonsBar(viewer: ThreeViewer, allPlugins: Class<IView
     const utilButtons = createUtilButtons(viewer, allPlugins)
 
     for (const utilButton of utilButtons) {
+        if (utilButton.available && !utilButton.available()) continue
         const button = createDiv({
             innerHTML: utilButton.icon,
             id: utilButton.id,
@@ -190,6 +231,8 @@ export function setupUtilButtonsBar(viewer: ThreeViewer, allPlugins: Class<IView
             }
             utilButton.onclick()
         }
+        const state = utilButton.state
+        if (state) state.listen(() => button.classList.toggle('button-bar-selected-box', state.active()))
         utilButtonsContainer.appendChild(button)
     }
     createSingleton(tippy('.util-button'), {

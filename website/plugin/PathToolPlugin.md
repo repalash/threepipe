@@ -72,7 +72,7 @@ paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pe
 | <kbd>P</kbd>, <kbd>Esc</kbd> or double-click | Turn the pen off (a new path with one point ends) |
 | <kbd>Enter</kbd> | Done |
 
-A point goes on the visible surface of a model under the pointer, else on the ground (y = 0), else (above the horizon) on the level plane through the active end. When the camera looks level at the height of that plane (it has no hit in front of the camera), the point goes on a plane facing the camera, through the active end, else through the camera target. A drag pulls the handles on a level plane through the point, or on a plane facing the camera when the camera looks along the ground. The path object is made at the second point, so the line shows while drawing; it is in the model root, at the centre of its first two points.
+A point goes on the visible surface of a model under the pointer, or on the visible ground of a ground plugin (`ContactShadowGroundPlugin` and the others of `BaseGroundPlugin`), else on the ground plane (at the height of the visible ground, else y = 0), else (above the horizon) on the level plane through the active end. A plane hit farther than 3 times the distance from the camera to its target (a click near the horizon), or no hit (the camera looks level at the height of the plane), goes on a plane facing the camera, through the active end, else through the camera target; so a point is never far away. A drag pulls the handles on a level plane through the point, or on a plane facing the camera when the camera looks along the ground. The path object is made at the second point, so the line shows while drawing; it is in the model root, at the centre of its first two points.
 
 The pen turns on at the selected end point of an open path (click it first), else at its last point. While the pen is on, it takes the left button on the canvas: no selection and no orbit. To rotate the camera, hold <kbd>Space</kbd> (like the hand tool of Figma) or <kbd>Alt</kbd> and drag. A drag that starts as a rotation stays one until the button is released. The right button still pans, the middle button and the wheel still zoom. Some Linux desktops use <kbd>Alt</kbd> + drag to move windows; use <kbd>Space</kbd> there.
 
@@ -134,6 +134,8 @@ paths.addEventListener('pointChange', ({object}) => {
     if (object === line) generator.updateGeometry(tube.geometry, {path: curveOf(line)})
 })
 ```
+
+The tweakpane editor has a Pen button in its tool bar (a new path; while the pen is on, done) when the plugin is added.
 
 A [follow path constraint](../notes/follow-path-constraint) reads the line each frame, so its object follows an edit with no code. The examples: [path-tool-plugin](https://threepipe.org/examples/#path-tool-plugin/) (a toolbar, a list of the paths, a tube on a line), [follow-path-constraint](https://threepipe.org/examples/#follow-path-constraint/) (double-click the path) and [tweakpane-editor](https://threepipe.org/examples/#tweakpane-editor/) (the Interaction mode).
 
