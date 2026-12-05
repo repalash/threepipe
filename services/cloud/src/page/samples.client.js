@@ -14,10 +14,10 @@ const CARD = 'id,kind,set_name,name,label,license,size,triangles,thumb_url,video
 const KINDS = [['', 'All'], ['model', 'Models'], ['scene', 'Worlds'], ['hdri', 'HDRIs'], ['material', 'Materials'], ['texture', 'Textures']]
 const KIND_ONE = {model: 'Model', scene: 'World', hdri: 'HDRI', material: 'Material', texture: 'Texture'}
 const SETS = {'khronos': 'Khronos glTF samples', 'gltf-research-scenes': 'glTF research scenes', 'poly-haven': 'Poly Haven',
-    'ambientcg': 'ambientCG', 'webgi-props': 'threepipe props', 'webgi-worlds': 'threepipe worlds', 'demos': 'threepipe demos',
+    'ambientcg': 'ambientCG', 'props': 'threepipe props', 'worlds': 'threepipe worlds', 'demos': 'threepipe demos',
     'minimal': 'threepipe minimal', 'tests': 'threepipe tests', 'blender': 'Blender', 'threejs': 'three.js examples'}
 // the front page's first picks (`<set>/<name>`); the rows below it come from the catalog
-const FEATURED = ['webgi-worlds/tile_harbour', 'khronos/DamagedHelmet', 'webgi-worlds/tile_volcano', 'khronos/SheenChair', 'webgi-worlds/riad']
+const FEATURED = ['worlds/tile_harbour', 'khronos/DamagedHelmet', 'worlds/tile_volcano', 'khronos/SheenChair', 'worlds/riad']
 // what the bundle opens without another plugin (by the file's extension or load_as)
 const LIVE = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm', 'hdr', 'exr', 'phmatgltf', 'acgzip'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
@@ -110,7 +110,7 @@ const ROWS = [
     {title: 'Models', text: 'glTF showcase models, with turntables', kind: 'model', where: 'kind == "model" & json_contains(tags, "showcase")', order: 'name'},
     {title: 'HDRIs', text: 'Environment maps from Poly Haven and ambientCG', kind: 'hdri', where: 'kind == "hdri"', order: '-created', wide: true},
     {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', kind: 'material', where: 'kind == "material"', order: '-created'},
-    {title: 'Procedural props', text: 'Trees, houses, bridges and more from the threepipe prop library', set: 'webgi-props', where: 'set_name == "webgi-props"', order: 'name'},
+    {title: 'Procedural props', text: 'Trees, houses, bridges and more from the threepipe prop library', set: 'props', where: 'set_name == "props"', order: 'name'},
 ]
 let homeToken = 0
 async function drawHome() {
