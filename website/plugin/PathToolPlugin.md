@@ -1,0 +1,100 @@
+---
+prev:
+    text: 'ShapeTubeExtrudePlugin'
+    link: './ShapeTubeExtrudePlugin'
+
+next:
+    text: 'GLTFKHRMaterialVariantsPlugin'
+    link: './GLTFKHRMaterialVariantsPlugin'
+
+---
+
+# PathToolPlugin
+
+[Example](https://threepipe.org/examples/#path-tool-plugin/) &mdash;
+[Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/geometry/PathToolPlugin.ts) &mdash;
+[API Reference](https://threepipe.org/docs/classes/PathToolPlugin.html)
+
+PathToolPlugin draws and edits 3D paths on the screen, like the vector edit of Figma: one tool with two states, **edit** (move, add and remove points) and **pen** (draw). It works on any object whose geometry has a curve in `geometry.userData.generationParams.curve`: a `line` of [GeometryGeneratorPlugin](./GeometryGeneratorPlugin), a path that the pen drew, a camera path. A new path is a `line` object with a `CurvePath3` of cubic Bezier curves, so it stays editable as a generated geometry and is saved in a glb.
+
+```typescript
+import {ThreeViewer, GeometryGeneratorPlugin, PathToolPlugin, UndoManagerPlugin, PickingPlugin} from 'threepipe'
+
+const viewer = new ThreeViewer({...})
+viewer.addPluginSync(GeometryGeneratorPlugin) // required (added as a dependency when missing)
+viewer.addPluginSync(UndoManagerPlugin) // optional: each change is one undo step
+viewer.addPluginSync(PickingPlugin) // optional: Enter edits the selected line, and a new path is selected
+
+const paths = viewer.addPluginSync(new PathToolPlugin({
+    color: '#ff6b3d', // of new paths, default
+    linewidth: 3, // px, default
+}))
+
+paths.draw() // a new path, with the pen on (or press Shift+P)
+paths.edit(lineObject) // edit the points of an object (or double-click it, or select it and press Enter)
+paths.setPen(true) // the pen on, at the selected end of the path
+paths.stop() // done
+
+paths.active // the tool is on
+paths.pen // the pen is on
+paths.editing // the object, or null (also while a new path has one point)
+
+paths.addEventListener('created', ({object}) => console.log('new path', object.name)) // not on undo or redo
+paths.addEventListener('pointChange', ({object, change}) => {}) // 'move' | 'add' | 'remove' | 'close' | 'restore'
+paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pen))
+```
+
+## Edit (the pen off)
+
+| Input | Action |
+|---|---|
+| Drag a point | Move it, on a plane facing the camera through the point. An anchor moves its Bezier handles, a joint moves both curves, a handle of a smooth point keeps it smooth |
+| <kbd>Shift</kbd> (also pressed during the drag) | Keep the height of the point (a level plane) |
+| Click a `+` between two points | Add a point there (a Bezier is split, the shape stays); drag it in the same gesture |
+| <kbd>Alt</kbd> + click a point | Remove it (a Bezier handle goes back to its anchor) |
+| Click a point, then <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Remove it |
+| <kbd>P</kbd> | Turn the pen on |
+| <kbd>Enter</kbd>, <kbd>Esc</kbd>, or a click away from the line | Done |
+
+## Pen (the pen on)
+
+| Input | Action |
+|---|---|
+| Click | Add a corner point at the active end of the path |
+| Click and drag | Add a smooth point and pull out its Bezier handles (symmetric) |
+| Click the other end | Close the path |
+| Click the line | Add a point there |
+| Drag a point or a handle | Move it |
+| Click (a closed path, no active end) | Start a new path |
+| <kbd>Shift</kbd> while clicking | Keep the height of the active end (draw in the air) |
+| <kbd>Space</kbd> or <kbd>Alt</kbd> + drag | Rotate the camera (the pen adds no point) |
+| <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Remove the selected point, else the last drawn one |
+| <kbd>P</kbd>, <kbd>Esc</kbd> or double-click | Turn the pen off (a new path with one point ends) |
+| <kbd>Enter</kbd> | Done |
+
+A point goes on the visible surface of a model under the pointer, else on the ground (y = 0), else (above the horizon) on the level plane through the active end. A drag pulls the handles on a level plane through the point, or on a plane facing the camera when the camera looks along the ground. The path object is made at the second point, so the line shows while drawing; it is in the model root, at the centre of its first two points.
+
+The pen turns on at the selected end point of an open path (click it first), else at its last point. While the pen is on, it takes the left button on the canvas: no selection and no orbit. To rotate the camera, hold <kbd>Space</kbd> (like the hand tool of Figma) or <kbd>Alt</kbd> and drag. A drag that starts as a rotation stays one until the button is released. The right button still pans, the middle button and the wheel still zoom. Some Linux desktops use <kbd>Alt</kbd> + drag to move windows; use <kbd>Space</kbd> there.
+
+## Keys
+
+The keys are actions in `viewer.actions` (group `Path`), so a UI lists them and an app changes them with `viewer.actions.setShortcut`:
+
+| Action | Key | When |
+|---|---|---|
+| `pathTool.draw` | <kbd>Shift</kbd>+<kbd>P</kbd> | The tool is off |
+| `pathTool.editSelected` | <kbd>Enter</kbd> | The tool is off and a line is selected |
+| `pathTool.pen` | <kbd>P</kbd> | The tool is on |
+| `pathTool.done` | <kbd>Enter</kbd> | The tool is on |
+| `pathTool.back` | <kbd>Esc</kbd> | The tool is on: cancel a drag, else turn the pen off, else done |
+| `pathTool.removePoint` | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | The tool is on |
+
+While the tool is on, its keys are above the keys of the selection and of the pivot edit (`priority: 2`). <kbd>Space</kbd> and <kbd>Alt</kbd> are held keys, not actions. A key typed in a text field does nothing.
+
+## Overlay, undo and touch
+
+The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen). Each drag, add, remove and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
+
+The dots of `LineHelper` ([Object3DWidgetsPlugin](./Object3DWidgetsPlugin): the points of a line in the scene) are pickable: a click on one picks the line, so it can be selected and edited.
+
+The curve helpers are exported from `three/utils` for other tools: `getCurveEditPoints`, `setCurveEditPoint`, `addCurvePoint`, `removeCurvePoint`, `getCurveEnds`, `extendCurve`, `closeCurve`, `snapshotCurve`, `restoreCurve`.
