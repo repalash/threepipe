@@ -1,7 +1,6 @@
 // PROTOTYPE (2026-12-05): catalog generators. issues/open/catalog-generators-plan-2026-12-05.md
-import {_testFinish, _testStart, IObject3D, LoadingScreenPlugin, PickingPlugin, ThreeViewer} from 'threepipe'
+import {_testFinish, _testStart, GeneratorPlugin, IObject3D, LoadingScreenPlugin, PickingPlugin, ThreeViewer} from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {GeneratorPlugin} from '../../plugins/generators/src'
 
 async function init() {
     const viewer = new ThreeViewer({

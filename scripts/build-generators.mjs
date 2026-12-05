@@ -18,12 +18,12 @@ if (!dir || !out) throw new Error('usage: build-generators.mjs <generators dir> 
 const entries = Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith('.ts') && !/Generator\.ts$|\.d\.ts$/.test(f))
     .map(f => [f.replace(/\.ts$/, ''), path.resolve(dir, f)]))
 
-const PROVIDED = {threepipe: 'threepipe', '@threepipe/webgi-plugins': 'webgiPlugins'}
+const PROVIDED = {threepipe: 'threepipe', '@threepipe/webgi-plugins': '@threepipe/webgi-plugins'}
 // the export names of each provided package, read from its ES build (the version the generators are built against;
 // prototype: THREEPIPE_DIST / WEBGI_DIST, final: the packages in node_modules)
 await init
 const exportsOf = file => file && fs.existsSync(file) ? parse(fs.readFileSync(file, 'utf8'))[1].map(e => e.n).filter(n => n && n !== 'default') : []
-const NAMES = {threepipe: exportsOf(process.env.THREEPIPE_DIST), webgiPlugins: exportsOf(process.env.WEBGI_DIST)}
+const NAMES = {threepipe: exportsOf(process.env.THREEPIPE_DIST), '@threepipe/webgi-plugins': exportsOf(process.env.WEBGI_DIST)}
 if (!NAMES.threepipe.length) throw new Error('set THREEPIPE_DIST to threepipe\'s dist/index.mjs')
 const provided = {
     name: 'threepipe-generators-provided',
@@ -34,7 +34,8 @@ const provided = {
         const pkg = id.slice('\0provided:'.length), key = PROVIDED[pkg]
         // every export of the package, read from the app's copy when the module is imported (unused ones are dropped)
         const names = NAMES[key]
-        return `const p = globalThis.__threepipeGenerators?.${key}
+        if (!names.length) throw new Error(`no export names for ${pkg}: set ${pkg === 'threepipe' ? 'THREEPIPE_DIST' : 'WEBGI_DIST'}`)
+        return `const p = globalThis.__threepipeGenerators?.[${JSON.stringify(key)}]
 if (!p) throw new Error('This generator needs threepipe GeneratorPlugin (it provides ${pkg})')
 export const {${names.join(', ')}} = p
 export default p`

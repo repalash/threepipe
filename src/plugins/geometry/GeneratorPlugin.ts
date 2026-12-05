@@ -1,20 +1,15 @@
-import * as threepipe from 'threepipe'
-import {
-    AViewerPluginSync,
-    FrameFadePlugin,
-    ILoader,
-    ImportAddOptions,
-    Importer,
-    IObject3D,
-    IObjectExtension,
-    Loader,
-    Object3D,
-    Object3DGeneratorPlugin,
-    ProgressivePlugin,
-    ThreeViewer,
-    UiObjectConfig,
-    UndoManagerPlugin,
-} from 'threepipe'
+import {Loader, Object3D} from 'three'
+import {UiObjectConfig} from 'uiconfig.js'
+import {AViewerPluginSync, ThreeViewer} from '../../viewer'
+import {ILoader, ImportAddOptions, Importer} from '../../assetmanager'
+import {IObject3D, IObjectExtension} from '../../core/IObject'
+import type {Object3DGeneratorPlugin} from '../extras/Object3DGeneratorPlugin'
+import {FrameFadePlugin} from '../pipeline/FrameFadePlugin'
+import {ProgressivePlugin} from '../pipeline/ProgressivePlugin'
+import {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
+// the app's threepipe, which generator modules read instead of bundling their own (a namespace import: read only when
+// a module is imported, so the cycle with the index is fine)
+import * as threepipe from '../../index'
 
 /**
  * PROTOTYPE (2026-12-05). Plan: issues/open/catalog-generators-plan-2026-12-05.md.
@@ -106,6 +101,13 @@ export class GeneratorPlugin extends AViewerPluginSync {
     /** Speed of that animation */
     animationSpeed = 1
 
+    /**
+     * The packages a generator module reads from the app instead of bundling them (its build lists them): threepipe,
+     * and what the app adds, like `'@threepipe/webgi-plugins'` for worlds that use its effects
+     * (`plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')`).
+     */
+    provided: Record<string, any> = {threepipe}
+
     /** Origins whose generator modules may run. The page's own origin is added when the plugin is added. */
     trustedOrigins: string[] = ['https://files.threepipe.org']
 
@@ -180,8 +182,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
         if (!m) {
             // the module reads threepipe (and the webgi plugins) from here, the app's own copies (a build step of the generators)
             const g = globalThis as any
-            g.__threepipeGenerators = g.__threepipeGenerators || {}
-            g.__threepipeGenerators.threepipe = threepipe
+            g.__threepipeGenerators = Object.assign(g.__threepipeGenerators || {}, this.provided)
             m = import(/* @vite-ignore */ url).then((mod: any) => {
                 if (!mod?.generator?.params || typeof mod.generate !== 'function') throw new Error(`GeneratorPlugin: ${url} is not a generator (no generator or generate export)`)
                 return mod as GeneratorModule
@@ -303,7 +304,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
     private _postFrame = () => {
         const viewer = this._viewer
         const moving = viewer && this.animate && !this.isDisabled() ? [...this._live.values()].filter(l => l.result?.update) : []
-        if (!moving.length) {
+        if (!viewer || !moving.length) {
             this._lastFrame = 0
             this._animating(false)
             return
