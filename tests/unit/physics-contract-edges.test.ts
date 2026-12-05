@@ -433,6 +433,43 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 20}, down, 20)?.distance).toBeCloseTo(5 - 0.5, 2)
     })
 
+    test('a negative scale mirrors a turned collider: a down ray at -x into it meets what one at +x meets unmirrored', () => {
+        const ctx = setup(engine)
+        const make = (z: number, scale: number[], state: Record<string, any>) => {
+            const m = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+            m.position.set(0, 5, z)
+            m.scale.fromArray(scale)
+            m.updateMatrixWorld(true)
+            ctx.ecp.addComponent(m as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {fit: false, ...state}})
+            return m
+        }
+        const eighth = [0, 0, Math.sin(Math.PI / 8), Math.cos(Math.PI / 8)]
+        const bar = {shape: 'box', halfExtents: [2, 0.2, 0.5], offsetRotation: eighth}
+        const pairs = [
+            // a bar turned 45 degrees (a box, mirrored: a left-handed basis)
+            [make(0, [1, 1, 1], bar), make(10, [-1, 1, 1], bar)],
+            // stretched too: skewed, a hull
+            [make(20, [2, 1, 1], bar), make(30, [-2, 1, 1], bar)],
+        ]
+        ctx.frame()
+        const down = {x: 0, y: -1, z: 0}
+        for (const [plain, mirrored] of pairs) {
+            const z0 = plain.position.z, z1 = mirrored.position.z
+            const want = ctx.plugin.raycast({x: 1.2, y: 10, z: z0}, down, 20)
+            const got = ctx.plugin.raycast({x: -1.2, y: 10, z: z1}, down, 20)
+            expect(got?.object).toBe(mirrored)
+            expect(got?.distance).toBeCloseTo(want!.distance, 3)
+            // not the same at +x: the bar leans the other way
+            expect(Math.abs((ctx.plugin.raycast({x: 1.2, y: 10, z: z1}, down, 20)?.distance ?? 20) - want!.distance)).toBeGreaterThan(0.5)
+        }
+        // a cone mirrored in y: its tip down, its base on top (a ray off its axis meets the flat base at 6, not the side)
+        const cone = make(40, [1, -1, 1], {shape: 'cone', radius: 0.5, halfHeight: 1})
+        ctx.frame()
+        const h = ctx.plugin.raycast({x: 0.3, y: 10, z: 40}, down, 20)
+        expect(h?.object).toBe(cone)
+        expect(h?.distance).toBeCloseTo(4, 2)
+    })
+
     test('a thin disc or card swept along its thin axis finds a thin board across its path', () => {
         const ctx = setup(engine)
         const board = ctx.add(new Mesh(new BoxGeometry(4, 0.02, 4)))

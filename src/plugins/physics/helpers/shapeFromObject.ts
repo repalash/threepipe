@@ -459,17 +459,20 @@ export function shapeFromCollider(params: ColliderShapeParams, object: Object3D,
     // scaled. While they stay at right angles (quarter turns, a uniform scale; for a round shape its axis and its
     // section, a turn about its axis changes nothing) it is a primitive with each axis's scale and their directions as
     // its rotation; else it is skewed, and the hull of the primitive's points
-    const s = new Vector3(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z))
+    // signed: a negative scale mirrors the turned shape (a box turned +45 degrees on an object mirrored in x lies at -45)
+    const s = scale
     const col = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(rot).multiply(s)
     const cx = col(1, 0, 0), cy = col(0, 1, 0), cz = col(0, 0, 1)
     const right = (u: Vector3, v: Vector3) => Math.abs(u.dot(v)) <= 1e-6 * u.length() * v.length()
     if (type === 'sphere') {
         // an ellipsoid once scaled unevenly: its bounding sphere
-        desc.shape = primitiveShape(params, type, [s.x, s.y, s.z])
+        desc.shape = primitiveShape(params, type, [Math.abs(s.x), Math.abs(s.y), Math.abs(s.z)])
         desc.quaternion.identity()
     } else if (type === 'box' && right(cx, cy) && right(cy, cz) && right(cx, cz)) {
         const k = [cx.length(), cy.length(), cz.length()]
         desc.shape = primitiveShape(params, type, k)
+        // mirrored (a left-handed basis): the box is the same with its z axis the other way
+        if (_v.crossVectors(cx, cy).dot(cz) < 0) cz.negate()
         desc.quaternion.setFromRotationMatrix(_m.makeBasis(cx.divideScalar(k[0]), cy.divideScalar(k[1]), cz.divideScalar(k[2])))
     } else if (type !== 'box' && right(cy, cx) && right(cy, cz)) {
         // the section an ellipse: its bounding circle, the largest stretch of the section's plane (its largest singular value)
@@ -477,6 +480,7 @@ export function shapeFromCollider(params: ColliderShapeParams, object: Object3D,
         const radial = Math.sqrt((g11 + g22 + Math.sqrt((g11 - g22) ** 2 + 4 * g12 * g12)) / 2)
         const ky = cy.length()
         desc.shape = primitiveShape(params, type, [radial, ky, radial])
+        // z from x and y: right-handed even when mirrored (the section is round), the axis keeps its direction (a cone's tip)
         const y = cy.divideScalar(ky), x = cx.normalize()
         desc.quaternion.setFromRotationMatrix(_m.makeBasis(x, y, new Vector3().crossVectors(x, y)))
     } else {
