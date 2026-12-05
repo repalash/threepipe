@@ -21,12 +21,17 @@ import {
     UnlitLineMaterial,
     Vector3,
 } from 'threepipe'
-import type {RAPIER, RapierModule, BodyType, ColliderOptions} from '../types'
+import type {RAPIER, RapierModule, BodyType, ColliderOptions, V3, Q4} from '../types'
 import {Bindable, RapierPhysics, RapierPhysicsOptions} from '../RapierPhysics'
 import {RapierDebugView} from '../RapierDebugView'
 import {boundsColliderDesc, Frame, objectColliderDesc, placeColliderDesc, worldPose} from '../colliders'
 import {RapierBodyComponent} from './RapierBodyComponent'
 import {RapierColliderComponent} from './RapierColliderComponent'
+
+/** A playing body's state, carried over when it is rebuilt (see RapierPhysicsPlugin._createBody). */
+interface LiveState {position: V3, quaternion: Q4, linvel: V3, angvel: V3, sleeping: boolean}
+const v3of = (v: V3): V3 => ({x: v.x, y: v.y, z: v.z})
+const q4of = (q: Q4): Q4 => ({x: q.x, y: q.y, z: q.z, w: q.w})
 
 interface BodyRecord {
     comp: RapierBodyComponent
@@ -322,9 +327,20 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         return EntityComponentPlugin.GetComponentInParent(c.object, RapierBodyComponent) as RapierBodyComponent | null
     }
 
+    /**
+     * The first component of a play (none playing before): the fixed-step clock starts over. Carried over from the last
+     * play, and grown by the frames while stopped, the time left over made a play after a stop step on other frames than
+     * the first, and not replay its poses for the same frame times (5 ms frames at 1/120 s steps). Bodies made through
+     * the code API go on as they were; only when their next step lands moves.
+     */
+    private _playStarts() {
+        if (!this._bodyComps.size && !this._colliderComps.size) this.physics?.resetStepClock()
+    }
+
     /** Called by {@link RapierBodyComponent.start}. */
     addBodyComponent(c: RapierBodyComponent) {
         if (this._bodyComps.has(c)) return
+        this._playStarts()
         this._bodyComps.add(c)
         const o = c.object
         if (!this._saved.has(o)) this._saved.set(o, {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()})
@@ -360,14 +376,17 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         if (key === 'linearDamping') b.setLinearDamping(c.linearDamping)
         else if (key === 'angularDamping') b.setAngularDamping(c.angularDamping)
         else if (key === 'ccd') b.enableCcd(c.ccd)
-        else if (key === 'canSleep') {
-            if (!c.canSleep) b.wakeUp()
-            // Rapier has no setter for canSleep on a live body: rebuild
-            this._removeBody(c)
-            this._createBody(c)
+        else if (key === 'mass' && this._bodyType(c) === r.type) {
+            // on the same body: its colliders' masses to the new total (or their density's), its motion as it was
+            r.mass = this._bodyMass(c)
+            this._buildColliders(r)
         } else {
+            // rebuilt (Rapier has no setter for canSleep or the type on a live body), moving on as it was: rebuilt as at the
+            // start, a moving body stopped and one placed asleep (startAsleep) slept again in mid-flight
+            if (key === 'canSleep' && !c.canSleep) b.wakeUp()
+            const live: LiveState = {position: v3of(b.translation()), quaternion: q4of(b.rotation()), linvel: v3of(b.linvel()), angvel: v3of(b.angvel()), sleeping: b.isSleeping()}
             this._removeBody(c)
-            this._createBody(c)
+            this._createBody(c, live)
         }
         this._needsRedraw = true
     }
@@ -375,6 +394,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
     /** Called by {@link RapierColliderComponent.start}. */
     addColliderComponent(c: RapierColliderComponent) {
         if (this._colliderComps.has(c)) return
+        this._playStarts()
         this._colliderComps.add(c)
         if (!this.physics) return
         const body = this._bodyOf(c)
@@ -483,26 +503,44 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         pending.length = 0
     }
 
-    private _createBody(c: RapierBodyComponent) {
+    /** A body component's body type: threepipe's convention (the ground plane) makes physicsMass 0 a static object. */
+    private _bodyType(c: RapierBodyComponent): BodyType {
+        return c.type === 'dynamic' && c.object.userData?.physicsMass === 0 && c.mass <= 0 ? 'fixed' : c.type
+    }
+
+    /** A body component's total mass (0: from the colliders' density and volume). */
+    private _bodyMass(c: RapierBodyComponent) {
+        const userMass = c.object.userData?.physicsMass
+        return c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
+    }
+
+    /**
+     * Creates the body of a component: as at the start of a play (from its object's pose, at rest, asleep with
+     * `startAsleep`), or rebuilt mid-play from the body it replaces (`live`: its pose, velocities and sleep).
+     */
+    private _createBody(c: RapierBodyComponent, live?: LiveState) {
         const p = this.physics
         if (!p || this._records.has(c)) return
         const o = c.object
-        const userMass = o.userData?.physicsMass
-        // threepipe's convention (the ground plane): physicsMass 0 is a static object
-        const type: BodyType = c.type === 'dynamic' && userMass === 0 && c.mass <= 0 ? 'fixed' : c.type
-        const {position, quaternion} = worldPose(o)
+        const type = this._bodyType(c)
+        const pose = live ?? worldPose(o)
+        const placedAsleep = !live && c.startAsleep && type === 'dynamic' && c.canSleep
         this._flushRemovals()
         const body = p.createBody({
-            type, position, rotation: quaternion, ccd: c.ccd, linearDamping: c.linearDamping,
-            angularDamping: c.angularDamping, canSleep: c.canSleep, sleeping: c.startAsleep && type === 'dynamic' && c.canSleep,
+            type, position: pose.position, rotation: pose.quaternion, ccd: c.ccd, linearDamping: c.linearDamping,
+            angularDamping: c.angularDamping, canSleep: c.canSleep, sleeping: placedAsleep,
         })
-        const mass = c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
-        const r: BodyRecord = {comp: c, body, type, mass, colliders: [], seq: ++this._seq, fallback: false}
+        const r: BodyRecord = {comp: c, body, type, mass: this._bodyMass(c), colliders: [], seq: ++this._seq, fallback: false}
         this._records.set(c, r)
         c.body = body
         this._buildColliders(r)
         // after the colliders (adding one wakes the body), and again after the next step (new contacts wake it)
-        if (c.startAsleep && type === 'dynamic' && c.canSleep) p.placeAsleep(body)
+        if (placedAsleep) p.placeAsleep(body)
+        if (live && type === 'dynamic') {
+            body.setLinvel(live.linvel, true)
+            body.setAngvel(live.angvel, true)
+            if (live.sleeping && c.canSleep) body.sleep()
+        }
         // a kinematic body follows its object (moved by code, an animation or a gizmo); the others move their object
         if (type === 'kinematic') p.drive(o, body)
         else p.bind(o, body)
