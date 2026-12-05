@@ -46,8 +46,19 @@ export class PhysicsJointComponent extends APhysicsComponent {
      * the world.
      */
     target = ''
-    /** Body B's object from code (not saved), e.g. for joints made at runtime (a ragdoll). */
-    targetObject: Object3D | null = null
+    private _targetObject: Object3D | null = null
+    /**
+     * Body B's object from code (not saved), e.g. for joints made at runtime (a ragdoll). Set while the scene plays, the
+     * joint is made again to the new target (null: back to {@link target}), its automatic frame B from where the bodies
+     * are then.
+     */
+    get targetObject(): Object3D | null { return this._targetObject }
+    set targetObject(object: Object3D | null) {
+        if (object === this._targetObject) return
+        this._targetObject = object
+        // not a state property (an object is not saved), so it tells the plugin itself, as the state changes do
+        if (this.started) this._plugin()?.physicsComponentChanged(this, 'targetObject')
+    }
 
     frameAPosition: number[] = [0, 0, 0]
     frameARotation: number[] = [0, 0, 0, 1]
@@ -84,7 +95,7 @@ export class PhysicsJointComponent extends APhysicsComponent {
      * The state keys that change where the joint's frames are: after a change of one of these a plugin computes an
      * automatic frame B again ({@link autoFrameB}); a change of any other (a motor, a limit) keeps the frames it has.
      */
-    static readonly FrameKeys: readonly string[] = ['type', 'target', 'frameAPosition', 'frameARotation', 'frameBPosition', 'frameBRotation', 'autoFrameB']
+    static readonly FrameKeys: readonly string[] = ['type', 'target', 'targetObject', 'frameAPosition', 'frameARotation', 'frameBPosition', 'frameBRotation', 'autoFrameB']
 
     /** Set by the plugin when the joint broke; cleared when a play starts and by the plugin's `reset()`. */
     broken = false

@@ -64,7 +64,7 @@ were. The EntityComponentPlugin knows them from the start, so a scene saved with
   `friction`, `restitution`, `materialId`; `sensor`; `filterLayer` and `filterMask` (16 bits); `contactEvents`,
   `hitEvents` and `hitThreshold`. It goes on the nearest body on its object or a parent; with none, it is fixed.
 - `PhysicsJointComponent`: `type` (fixed, revolute, prismatic, spherical, distance) between its object's body and
-  `target`'s (a uuid or name; none: the world; a target that is not in the scene, removed or misspelled, makes no joint
+  `target`'s (a uuid or name, or `targetObject` from code, which a running joint follows when it changes; none: the world; a target that is not in the scene, removed or misspelled, makes no joint
   until it is there, never a joint to the world, and a name that never matched is warned about once); `frameA`/`frameB` from each body's origin, the frames' x axis the joint's
   axis (`autoFrameB`: where frame A is at the start); `collideConnected`; limits (spherical: a swing cone and a twist);
   a velocity or position motor; a spring in hertz and damping ratio; `breakForce`.

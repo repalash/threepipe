@@ -332,6 +332,23 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 100)?.distance).toBeCloseTo(6, 4)
     })
 
+    test('a joint whose targetObject changes while it plays is made again to the new target', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(0.2, 0, 5, 0, {type: 'static'})
+        const c = ctx.box(0.2, 6, 5, 0, {type: 'static'})
+        const bob = ctx.ball(0.2, 2, 5)
+        const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
+        j.autoFrameB = false
+        j.frameAPosition = [-2, 0, 0] // the pivot 2 to the left of the bob, at the target's origin
+        j.targetObject = b
+        ctx.frames(240)
+        expect(bob.position.distanceTo(b.position)).toBeCloseTo(2, 1)
+        j.targetObject = c
+        ctx.frames(360)
+        expect(bob.position.distanceTo(c.position)).toBeCloseTo(2, 1)
+        expect(bob.position.distanceTo(b.position)).toBeGreaterThan(3)
+    })
+
     test('a ray from inside that ends inside still hits at distance 0; one from inside the bounds but outside the shape does not', () => {
         const ctx = setup(engine)
         const s = ctx.add(new Mesh(new SphereGeometry(1, 32, 16)))
