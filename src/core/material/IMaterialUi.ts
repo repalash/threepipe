@@ -168,6 +168,13 @@ export const iMaterialUI = {
                     })),
                 },
                 {
+                    // Multiply and Subtractive need it (three.js r178): it is on with them, and as set with the others
+                    type: 'checkbox',
+                    label: 'Premultiplied Alpha',
+                    property: [material, 'premultipliedAlpha'],
+                    disabled: ()=>material.blending === MultiplyBlending || material.blending === SubtractiveBlending,
+                },
+                {
                     type: 'dropdown',
                     hidden: ()=>material.blending !== CustomBlending,
                     property: [material, 'blendingEquation'],

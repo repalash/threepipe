@@ -1,8 +1,8 @@
 import {HiddenPageClock} from './HiddenPageClock'
 import {
     AddEquation,
+    BasicShadowMap,
     Color,
-    ColorSpace,
     ConstantAlphaFactor,
     CustomBlending,
     FloatType,
@@ -15,12 +15,14 @@ import {
     NoToneMapping,
     OneMinusConstantAlphaFactor,
     PCFShadowMap,
+    PCFSoftShadowMap,
     RenderTargetOptions,
     ShaderChunk,
     ShaderLib,
     ShadowMapType,
     Vector2,
     Vector4,
+    VSMShadowMap,
     WebGLRenderer,
     WebGLRenderTarget,
     WebGLShadowMap,
@@ -63,6 +65,9 @@ import {bindToValue, generateUUID, textureDataToImageData} from '../three'
 import {BlobExt, EXRExporter2} from '../assetmanager'
 import {IRenderManagerEventMap, RendererBlitOptions} from '../core/IRenderer'
 
+/** three.js r182 deprecates PCFSoftShadowMap: PCFShadowMap is soft */
+const pcfSoftToPcf = (type: ShadowMapType) => type === PCFSoftShadowMap ? PCFShadowMap : type
+
 @serializable('RenderManager')
 @uiFolderContainer('Render Manager')
 export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEventMap> extends RenderTargetManager<IRenderManagerEventMap&TE> implements IShaderPropertiesUpdater, IRenderManager<IRenderManagerEventMap&TE> {
@@ -85,8 +90,10 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     }
 
     @serialize()
-    @uiDropdown('Shadow Map Type', ['BasicShadowMap', 'PCFShadowMap', 'PCFSoftShadowMap', 'VSMShadowMap'].map((v, i) => ({label: v, value: i})), {tags: [UiTags.Advanced]})
-    @bindToValue({obj: 'shadowMap', key: 'type', onChange: RenderManager.prototype._shadowMapTypeChanged})
+    // PCFSoftShadowMap is deprecated in three.js r182 (PCFShadowMap is soft): three.js warns and uses PCFShadowMap. A
+    // saved or set PCFSoftShadowMap is PCFShadowMap here, and the renderer's PCFSoftShadowMap shows as PCFShadowMap
+    @uiDropdown('Shadow Map Type', ([['BasicShadowMap', BasicShadowMap], ['PCFShadowMap', PCFShadowMap], ['VSMShadowMap', VSMShadowMap]] as const).map(([label, value]) => ({label, value})), {tags: [UiTags.Advanced]})
+    @bindToValue({obj: 'shadowMap', key: 'type', onChange: RenderManager.prototype._shadowMapTypeChanged, processVal: pcfSoftToPcf, invProcessVal: pcfSoftToPcf})
         shadowMapType: ShadowMapType
 
     @bindToValue({obj: 'renderer', key: 'shadowMap'})
@@ -788,6 +795,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         const tempTarget = this.getTempTarget(w && h ? {size: {width: w, height: h}, type: tex.type} : {sizeMultiplier: 1, type: tex.type})
         this.blit(tempTarget, {source: tex, clear: true})
         const result = fn(tempTarget as WebGLRenderTarget)
+        if (result instanceof Promise) return result.finally(() => this.releaseTempTarget(tempTarget)) as T
         this.releaseTempTarget(tempTarget)
         return result
     }
@@ -861,13 +869,14 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     /**
      * Exports a render target to a blob. The type is automatically picked from exr to png based on the render target.
      * Also supports `{texture}` or `{textures}` wrappers — these are blitted to a temporary color render target for export.
+     * Async since three.js r169 made `EXRExporter.parse()` async.
      * @param target - render target to export, or a `{texture}` / `{textures}` wrapper
      * @param mimeType - mime type to use.
      * If auto (default), then it will be picked based on the render target type.
      * @param textureIndex - index of the texture to use in the render target (only in case of multiple render target)
      */
-    exportRenderTarget(target: WebGLRenderTarget | IRenderTarget | {texture?: ITexture, textures?: ITexture[]}, mimeType = 'auto', textureIndex = 0): BlobExt {
-        const resolved = this._withResolvedTarget(target, textureIndex, (rt) => this.exportRenderTarget(rt, mimeType, 0))
+    async exportRenderTarget(target: WebGLRenderTarget | IRenderTarget | {texture?: ITexture, textures?: ITexture[]}, mimeType = 'auto', textureIndex = 0): Promise<BlobExt> {
+        const resolved = this._withResolvedTarget(target, textureIndex, async(rt) => this.exportRenderTarget(rt, mimeType, 0))
         if (resolved) return resolved
         const rt = target as WebGLRenderTarget
         const hdrFormats = ['image/x-exr']
@@ -888,7 +897,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
                 mimeType = 'image/x-exr'
             }
             const exporter = new EXRExporter2()
-            buffer = exporter.parse(this._renderer, rt, {textureIndex}).buffer as ArrayBuffer
+            buffer = (await exporter.parse(this._renderer, rt, {textureIndex})).buffer as ArrayBuffer
         }
         const b = new Blob([buffer], {type: mimeType}) as BlobExt
         b.ext = mimeType === 'image/x-exr' ? 'exr' : mimeType.split('/')[1]
@@ -934,7 +943,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
                 this._initTexture(colorSpace)
             }
 
-            private _initTexture(colorSpace?: ColorSpace) {
+            private _initTexture(colorSpace?: string) {
                 const init = (t: ITexture)=>{
                     if (colorSpace !== undefined) t.colorSpace = colorSpace
                     if (!t.userData) t.userData = {}

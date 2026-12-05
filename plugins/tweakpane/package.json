@@ -1,7 +1,10 @@
 {
     "name": "@threepipe/plugin-tweakpane",
     "description": "Tweakpane UI Plugin for ThreePipe",
-    "version": "0.11.0",
+    "version": "0.12.0-r182.1",
+    "publishConfig": {
+        "tag": "three-r182"
+    },
     "devDependencies": {
         "@threepipe/tweakpane-image-plugin": "^1.1.406",
         "uiconfig-tweakpane": "2.3.1",
@@ -13,7 +16,7 @@
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "threepipe": ">=0.4.0",
+        "threepipe": ">=0.4.0 || >=0.8.0-r182.1",
         "uiconfig-tweakpane": "^2.3.1"
     },
     "exports": {

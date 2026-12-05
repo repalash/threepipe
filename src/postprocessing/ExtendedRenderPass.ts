@@ -17,6 +17,7 @@ import {GenericBlendTexturePass} from './GenericBlendTexturePass'
 import {IRenderTarget} from '../rendering'
 import {ICamera, IRenderManager, IScene, IWebGLRenderer} from '../core'
 import {ViewerRenderManager} from '../viewer'
+import {isPixelFormat} from '../three'
 
 /**
  * A hook into the transmission render of {@link ExtendedRenderPass} (the objects with `transmission > 0`, drawn last),
@@ -116,7 +117,7 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
                 stencilBuffer: this.renderManager.composerTarget.stencilBuffer,
                 colorSpace: composerTarget.texture.colorSpace,
                 type: this.renderManager.rgbm ? UnsignedByteType : HalfFloatType,
-                format: composerTarget.texture.format,
+                format: isPixelFormat(composerTarget.texture.format) ? composerTarget.texture.format : RGBAFormat,
                 minFilter: composerTarget.texture.minFilter,
                 magFilter: composerTarget.texture.magFilter,
                 depthBuffer: composerTarget.depthBuffer,

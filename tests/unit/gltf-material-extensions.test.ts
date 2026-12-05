@@ -125,19 +125,19 @@ describe('legacy bump scale detection on import', () => {
 })
 
 describe('legacy bump scale flag on export', () => {
-    function writeExtras(props: Partial<MeshStandardMaterial>, legacy?: boolean) {
+    async function writeExtras(props: Partial<MeshStandardMaterial>, legacy?: boolean) {
         const writer = {extensionsUsed: {} as Record<string, boolean>, options: {}}
         const material = Object.assign(new MeshStandardMaterial(), props)
         if (legacy) material.userData.legacyBumpScale = true
         const materialDef: any = {}
-        tp.GLTFMaterialExtrasExtension.Export(writer as any).writeMaterial!(material, materialDef)
+        await tp.GLTFMaterialExtrasExtension.Export(writer as any).writeMaterialAsync!(material, materialDef)
         return materialDef.extensions?.[tp.GLTFMaterialExtrasExtension.WebGiMaterialExtrasExtension]?.legacyBumpScale
     }
 
-    it('writes legacyBumpScale in WEBGI_material_extras for every bump mapped material', () => {
-        expect(writeExtras({bumpMap: new Texture()})).toBe(false)
-        expect(writeExtras({bumpMap: new Texture()}, true)).toBe(true)
-        expect(writeExtras({})).toBe(undefined)
+    it('writes legacyBumpScale in WEBGI_material_extras for every bump mapped material', async() => {
+        expect(await writeExtras({bumpMap: new Texture()})).toBe(false)
+        expect(await writeExtras({bumpMap: new Texture()}, true)).toBe(true)
+        expect(await writeExtras({})).toBe(undefined)
     })
 })
 
@@ -174,46 +174,46 @@ describe('PhysicalMaterial.legacyBumpScale (setValues)', () => {
 })
 
 describe('map extension exporters', () => {
-    function write(extension: {Export: (writer: any) => any}, props: Partial<MeshStandardMaterial>, validMap = true) {
+    async function write(extension: {Export: (writer: any) => any}, props: Partial<MeshStandardMaterial>, validMap = true) {
         const writer = {
             extensionsUsed: {} as Record<string, boolean>,
             checkEmptyMap: () => validMap,
-            processTexture: () => 0,
+            processTextureAsync: async() => 0,
             applyTextureTransform: () => {},
         }
         const material = Object.assign(new MeshStandardMaterial(), props)
         const materialDef: any = {}
-        extension.Export(writer).writeMaterial(material, materialDef)
+        await extension.Export(writer).writeMaterialAsync(material, materialDef)
         return {extensions: materialDef.extensions, used: Object.keys(writer.extensionsUsed)}
     }
 
-    it('does not write empty extensions', () => {
-        expect(write(tp.GLTFMaterialsLightMapExtension, {})).toEqual({extensions: undefined, used: []})
-        expect(write(tp.GLTFMaterialsDisplacementMapExtension, {})).toEqual({extensions: undefined, used: []})
-        expect(write(tp.GLTFMaterialsAlphaMapExtension, {})).toEqual({extensions: undefined, used: []})
+    it('does not write empty extensions', async() => {
+        expect(await write(tp.GLTFMaterialsLightMapExtension, {})).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsDisplacementMapExtension, {})).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsAlphaMapExtension, {})).toEqual({extensions: undefined, used: []})
         // map without an image, with ignoreEmptyTextures
-        expect(write(tp.GLTFMaterialsAlphaMapExtension, {alphaMap: new Texture()}, false)).toEqual({extensions: undefined, used: []})
-        expect(write(tp.GLTFMaterialsLightMapExtension, {lightMap: new Texture()}, false)).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsAlphaMapExtension, {alphaMap: new Texture()}, false)).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsLightMapExtension, {lightMap: new Texture()}, false)).toEqual({extensions: undefined, used: []})
     })
 
-    it('keeps the map when the scale is 0', () => {
-        expect(write(tp.GLTFMaterialsLightMapExtension, {lightMap: new Texture(), lightMapIntensity: 0}).extensions).toEqual({
+    it('keeps the map when the scale is 0', async() => {
+        expect((await write(tp.GLTFMaterialsLightMapExtension, {lightMap: new Texture(), lightMapIntensity: 0})).extensions).toEqual({
             ['WEBGI_materials_lightmap']: {lightMapIntensity: 0, lightMapTexture: {index: 0}},
         })
-        expect(write(tp.GLTFMaterialsDisplacementMapExtension, {displacementMap: new Texture(), displacementScale: 0}).extensions).toEqual({
+        expect((await write(tp.GLTFMaterialsDisplacementMapExtension, {displacementMap: new Texture(), displacementScale: 0})).extensions).toEqual({
             ['WEBGI_materials_displacementmap']: {displacementScale: 0, displacementTexture: {index: 0}},
         })
-        expect(write(tp.GLTFMaterialsLightMapExtension, {lightMapIntensity: 0})).toEqual({extensions: undefined, used: []})
-        expect(write(tp.GLTFMaterialsDisplacementMapExtension, {displacementScale: 0})).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsLightMapExtension, {lightMapIntensity: 0})).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsDisplacementMapExtension, {displacementScale: 0})).toEqual({extensions: undefined, used: []})
     })
 
-    it('writes normalizedScale in the bump map extension', () => {
-        expect(write(tp.GLTFMaterialsBumpMapExtension, {bumpMap: new Texture(), bumpScale: 0}).extensions).toEqual({
+    it('writes normalizedScale in the bump map extension', async() => {
+        expect((await write(tp.GLTFMaterialsBumpMapExtension, {bumpMap: new Texture(), bumpScale: 0})).extensions).toEqual({
             ['WEBGI_materials_bumpmap']: {bumpScale: 0, normalizedScale: true, bumpTexture: {index: 0}},
         })
-        expect(write(tp.GLTFMaterialsBumpMapExtension, {bumpMap: new Texture(), bumpScale: 2, userData: {legacyBumpScale: true}}).extensions).toEqual({
+        expect((await write(tp.GLTFMaterialsBumpMapExtension, {bumpMap: new Texture(), bumpScale: 2, userData: {legacyBumpScale: true}})).extensions).toEqual({
             ['WEBGI_materials_bumpmap']: {bumpScale: 2, normalizedScale: false, bumpTexture: {index: 0}},
         })
-        expect(write(tp.GLTFMaterialsBumpMapExtension, {bumpScale: 0})).toEqual({extensions: undefined, used: []})
+        expect(await write(tp.GLTFMaterialsBumpMapExtension, {bumpScale: 0})).toEqual({extensions: undefined, used: []})
     })
 })
