@@ -1,6 +1,7 @@
 import * as threepipe from 'threepipe'
 import {
     AViewerPluginSync,
+    FrameFadePlugin,
     ILoader,
     ImportAddOptions,
     Importer,
@@ -9,8 +10,10 @@ import {
     Loader,
     Object3D,
     Object3DGeneratorPlugin,
+    ProgressivePlugin,
     ThreeViewer,
     UiObjectConfig,
+    UndoManagerPlugin,
 } from 'threepipe'
 
 /**
@@ -56,6 +59,11 @@ export interface GenerateContext {
 export interface GenerateResult {
     object: Object3D
     dispose(): void
+    /**
+     * Advances what moves (wind, turning parts), seconds. While a result has it, GeneratorPlugin calls it every frame and
+     * keeps the viewer rendering (threepipe renders only when something is dirty), like GLTFAnimationPlugin.
+     */
+    update?(delta: number, time: number): void
 }
 
 export interface GeneratorModule {
@@ -92,6 +100,11 @@ export class GeneratorPlugin extends AViewerPluginSync {
     public static readonly PluginType = 'GeneratorPlugin'
     enabled = true
     toJSON: any = null
+
+    /** Generated objects that move (their result has `update`) animate */
+    animate = true
+    /** Speed of that animation */
+    animationSpeed = 1
 
     /** Origins whose generator modules may run. The page's own origin is added when the plugin is added. */
     trustedOrigins: string[] = ['https://files.threepipe.org']
@@ -133,6 +146,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
         viewer.object3dManager.getObjects().forEach(object => this._objectAdd({object}))
         viewer.object3dManager.addEventListener('objectAdd', this._objectAdd)
         viewer.forPlugin<Object3DGeneratorPlugin>('Object3DGeneratorPlugin', p => this.refreshAddMenu(p), p => p.removeObject3DGenerators('generator-'), this)
+        viewer.addEventListener('postFrame', this._postFrame)
     }
 
     /** Lists {@link known} in the editor's Add menu */
@@ -141,6 +155,8 @@ export class GeneratorPlugin extends AViewerPluginSync {
     }
 
     onRemove(viewer: ThreeViewer) {
+        viewer.removeEventListener('postFrame', this._postFrame)
+        this._animating(false)
         viewer.object3dManager.removeEventListener('objectAdd', this._objectAdd)
         viewer.object3dManager.unregisterObjectExtension(this._extension)
         viewer.assetManager.importer.removeImporter(this._importer)
@@ -279,6 +295,42 @@ export class GeneratorPlugin extends AViewerPluginSync {
         this._folders.get(root)?.uiRefresh?.(true, 'postFrame')
     }
 
+    private _time = 0
+    private _lastFrame = 0
+    private _fadeDisabled = false
+
+    /** Moves the generated objects that move, as GLTFAnimationPlugin does its clips: on postFrame, then setDirty for the next frame */
+    private _postFrame = () => {
+        const viewer = this._viewer
+        const moving = viewer && this.animate && !this.isDisabled() ? [...this._live.values()].filter(l => l.result?.update) : []
+        if (!moving.length) {
+            this._lastFrame = 0
+            this._animating(false)
+            return
+        }
+        const now = performance.now() / 1000
+        let delta = this._lastFrame ? now - this._lastFrame : 1 / 60
+        this._lastFrame = now
+        // a converge-mode video recording steps by its frame time, and waits while a frame converges
+        const d = viewer.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
+        if (d && d > 0) delta = d
+        if (d === 0) delta = 0
+        delta = Math.min(delta, 0.1) * this.animationSpeed
+        this._time += delta
+        for (const l of moving) l.result!.update!(delta, this._time)
+        this._animating(true)
+        viewer.setDirty()
+    }
+
+    /** No frame fade while something moves (it would blur the motion), as GLTFAnimationPlugin */
+    private _animating(on: boolean) {
+        if (on === this._fadeDisabled) return
+        const fade = this._viewer?.getPlugin(FrameFadePlugin)
+        if (on) fade?.disable(this)
+        else fade?.enable(this)
+        this._fadeDisabled = on
+    }
+
     private _release(o: IObject3D) {
         const live = this._live.get(o)
         if (!live) return
@@ -303,6 +355,15 @@ export class GeneratorPlugin extends AViewerPluginSync {
         const change = (params?: Record<string, any>, seed?: number) => {
             this.regenerate(o, {params, seed}).then(() => refresh?.(true, 'postFrame')).catch(err => console.error(err))
         }
+        // the buttons change several values at once: one undo step each (UndoManagerPlugin; the controls are recorded by the UI)
+        const changeUndoable = (next: {params?: Record<string, any>, seed?: number}) => {
+            const before = {params: {...recipe.params}, seed: recipe.seed}
+            const apply = (st: {params?: Record<string, any>, seed?: number}) => this.regenerate(o, st).then(() => refresh?.(true, 'postFrame'))
+            const undo = this._viewer?.getPlugin(UndoManagerPlugin)
+            if (!undo?.undoManager) return void apply(next).catch(err => console.error(err))
+            undo.performAction(undefined, () => ({action: () => apply(next), undo: () => apply(before), redo: () => apply(next)}), [], 'generator-' + o.uuid)
+                .catch(err => console.error(err))
+        }
         const params: UiObjectConfig[] = Object.keys(recipe.params).map(key => {
             const s = () => info()?.params[key]
             const spec = s()
@@ -320,10 +381,10 @@ export class GeneratorPlugin extends AViewerPluginSync {
                 {type: 'input', label: 'Generator', property: [recipe, 'name'], readOnly: true},
                 ...params,
                 {type: 'number', label: 'Seed', property: [recipe, 'seed'], stepSize: 1, onChange: (ev: any) => { if (ev?.last !== false) change(undefined, recipe.seed) }},
-                {type: 'button', label: 'New seed', value: () => change(undefined, Math.floor(Math.random() * 1e6))},
+                {type: 'button', label: 'New seed', value: () => changeUndoable({seed: Math.floor(Math.random() * 1e6)})},
                 {type: 'button', label: 'Reset parameters', value: () => {
                     const i = info()
-                    if (i) change(this.resolveParams(i, {}), i.seed)
+                    if (i) changeUndoable({params: this.resolveParams(i, {}), seed: i.seed})
                 }},
             ],
         }
