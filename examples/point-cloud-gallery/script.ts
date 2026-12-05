@@ -114,15 +114,25 @@ async function init() {
         }
     }
 
+    // the latest scan asked for: one picked while another downloads replaces it, and the one that finishes last doesn't win
+    let request = 0
     async function loadSample(index: number) {
         const sample = samples[index]
+        const token = ++request
         state.sample = index
         colorBy.set(sample.colorBy)
         const start = performance.now()
-        const root = await viewer.load<IObject3D>(sample.url, {
+        const options = {
             autoCenter: true, autoScale: true, disposeSceneObjects: true,
             pcdUpAxis: sample.pcdUpAxis, fileExtension: sample.url.split('.').pop(),
-        } as any)
+        } as any
+        // imported first, added to the scene (in place of the shown scan) only if no other scan was picked meanwhile
+        const imported = await viewer.assetManager.importer.import<IObject3D>(sample.url, options)
+        if (token !== request) {
+            imported?.forEach(o => (o as any)?.dispose?.())
+            return
+        }
+        const [root] = (await viewer.assetManager.loadImported(imported ?? [], options)) as (IObject3D | undefined)[]
         state.loadTime = performance.now() - start
         if (root && sample.rotateX) {
             // turn the clouds themselves and centre them again (the root was moved to centre them as they were)

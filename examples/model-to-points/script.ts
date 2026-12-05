@@ -10,6 +10,7 @@ import {
     DropzonePlugin,
     estimatePointSize,
     Float32BufferAttribute,
+    InterleavedBufferAttribute,
     IObject3D,
     ITexture,
     LoadingScreenPlugin,
@@ -270,11 +271,16 @@ function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
     meshes.forEach(({mesh, material, area}, k) => {
         const n0 = k === meshes.length - 1 ? count - written : Math.round(count * area / total)
         if (n0 <= 0) return
-        const sampler = new MeshSurfaceSampler(mesh).build()
+        // uvAttribute is in three.js' MeshSurfaceSampler (it samples the 'uv' attribute by default), not in its types
+        const sampler = new MeshSurfaceSampler(mesh) as MeshSurfaceSampler & {uvAttribute?: BufferAttribute | InterleavedBufferAttribute}
+        // the UV set of the base colour texture (texture.channel: uv, uv1, uv2, uv3)
+        const channel = material?.map?.channel || 0
+        sampler.uvAttribute = mesh.geometry.getAttribute(channel ? 'uv' + channel : 'uv')
+        sampler.build()
         const base = material?.color as Color | undefined
         const texture = textureReader(material?.map)
         const hasColors = !!mesh.geometry.getAttribute('color')
-        const hasUv = !!mesh.geometry.getAttribute('uv')
+        const hasUv = !!sampler.uvAttribute
         normalMatrix.getNormalMatrix(mesh.matrixWorld)
         for (let i = 0; i < n0 && written < count; i++, written++) {
             sampler.sample(p, n, vc, uv)
