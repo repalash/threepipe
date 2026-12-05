@@ -1,8 +1,10 @@
 # @threepipe/plugin-cloud Changelog
 
-## [0.1.0-r187.1] - 2026-11-27
+## [0.2.0-r187.1] - 2026-12-05
 
-Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.7.0-r187.1: the changes listed under [Unreleased] below.
+Was 0.1.0-r187.1 (not published), which sorts below the released 0.1.0.
+
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.8.0-r187.1: the changes listed under [Unreleased] below.
 
 ## [Unreleased]
 
