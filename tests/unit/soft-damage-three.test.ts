@@ -234,6 +234,24 @@ describe('DamageDeformer', () => {
         expect(e1.position.length()).toBeGreaterThan(0.005)
     })
 
+    test('damage attributes: the rest positions are the decoded xyz of interleaved and normalized positions', () => {
+        // xyz and uv interleaved in one buffer
+        const data = new Float32Array([0, 1, 2, 0.1, 0.2, 3, 4, 5, 0.3, 0.4, 6, 7, 8, 0.5, 0.6])
+        const g = new BufferGeometry()
+        g.setAttribute('position', new InterleavedBufferAttribute(new InterleavedBuffer(data, 5), 3, 0))
+        initDamageAttributes(g)
+        expect(Array.from(g.getAttribute('restPosition').array)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+        // normalized Int16: 16384 / 32767 per unit
+        const q = new BufferGeometry()
+        q.setAttribute('position', new BufferAttribute(new Int16Array([32767, 0, -32767, 16384, 16384, 0]), 3, true))
+        initDamageAttributes(q)
+        expect(Array.from(g.getAttribute('damage').array)).toEqual(new Array(6).fill(0))
+        const r = q.getAttribute('restPosition').array
+        for (let i = 0; i < 6; i++) expect(r[i]).toBeCloseTo(q.getAttribute('position').getComponent(Math.floor(i / 3), i % 3), 6)
+        expect(r[0]).toBeCloseTo(1, 6)
+        expect(r[2]).toBeCloseTo(-1, 6)
+    })
+
     test('damage attributes: zero at rest, crush and distortion after a hit', () => {
         const L = dented()
         const g = surfaceGeometry(0.1)
