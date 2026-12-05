@@ -12,6 +12,12 @@ Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `thr
 
 ## [Unreleased]
 
+### Added
+
+- `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
+- `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
+- `VelocityBufferPlugin`: a debug `split` (0 to 1): left of it the buffer holds the camera's motion only, as without the plugin, so TAA and the screen-space reflections and GI smear moving objects there and the difference shows in one image. Off (0) it is not compiled in
+
 ### Changed
 
 - `AnisotropyPlugin` glTF export uses the async `writeMaterialAsync` hook and `processTextureAsync` (three.js r170 made `GLTFExporter` async and no longer calls `writeMaterial`; without this, exported files silently lost the anisotropy extension)

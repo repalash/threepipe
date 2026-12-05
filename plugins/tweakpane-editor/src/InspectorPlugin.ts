@@ -592,9 +592,7 @@ export class InspectorPlugin extends AViewerPluginSync<InspectorPluginEventMap> 
 
     /**
      * The tooltip of a button of the bar: the label and the key of its action now. For an action of `viewer.actions`, the
-     * key there (the one that the app set, none after `setShortcut(id, null)`), else its own. It is drawn with the
-     * tooltip hook of the renderer of the inspector (`UiConfigRendererBase.Tooltip`: the tippy.js tooltip of the editor
-     * while the TweakpaneEditorPlugin is added, else the native `title`), and set again only when the text changed.
+     * key there (the one that the app set, none after `setShortcut(id, null)`), else its own.
      */
     private _setBarTip(b: HTMLButtonElement, a: ViewerAction) {
         const actions = this._viewer?.actions
@@ -603,7 +601,6 @@ export class InspectorPlugin extends AViewerPluginSync<InspectorPluginEventMap> 
         this._tooltip(b, shortcut ? `${a.label} (${shortcut})` : a.label, {label: a.label, shortcut})
     }
 
-    /** Sets or removes (no text) a tooltip with the hook of the renderer of the inspector (none: the default hook) */
     private _tooltip(element: HTMLElement, text?: string, info?: Partial<UiTooltipInfo>) {
         setElementTooltip(this._ui ? this._ui.tooltipHook : UiConfigRendererBase.Tooltip, element, text, info)
     }
