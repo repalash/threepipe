@@ -71,6 +71,7 @@ export class RagdollComponent extends Object3DComponent {
     /** The parts while it is a ragdoll. */
     readonly parts: RagdollPart[] = []
     private _savedBones: {bone: Bone, position: Vector3, quaternion: Quaternion}[] = []
+    private _culled: [SkinnedMesh, boolean][] = []
     private _started = false
     private _lastPoses: number[] = []
 
@@ -105,6 +106,10 @@ export class RagdollComponent extends Object3DComponent {
             return
         }
         this.object.updateWorldMatrix(true, true)
+        // the meshes are drawn wherever the bodies take the bones: three culls a SkinnedMesh by the bounding sphere of
+        // its pose where it was made, so once the ragdoll fell away from there it vanished (its shadow still drawn)
+        this._culled = meshes.map(mesh => [mesh, mesh.frustumCulled] as [SkinnedMesh, boolean])
+        for (const mesh of meshes) mesh.frustumCulled = false
         const skeleton = meshes[0].skeleton
         const bones = skeleton.bones
         this._savedBones = bones.map(bone => ({bone, position: bone.position.clone(), quaternion: bone.quaternion.clone()}))
@@ -283,6 +288,8 @@ export class RagdollComponent extends Object3DComponent {
             s.bone.quaternion.copy(s.quaternion)
         }
         this._savedBones = []
+        for (const [mesh, culled] of this._culled) mesh.frustumCulled = culled
+        this._culled = []
         this._objectDirty()
     }
 

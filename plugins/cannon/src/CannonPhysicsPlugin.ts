@@ -157,8 +157,8 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  *   cylinder, cones and hulls as convex polyhedra, a dynamic triangle mesh as its hull and a static one as thin prisms
  *   (cannon-es's Trimesh collides only with spheres and planes), gravity scale as a force, shape casts and overlaps
  *   through cannon-es's own narrowphase (casts by stepping and bisection), prismatic and rope joints from cannon-es
- *   equations, a revolute position motor as a velocity motor. Not at all: CCD, revolute limits, prismatic and spherical
- *   motors.
+ *   equations, a revolute position motor as a velocity motor, CCD as a swept bounding sphere (see `_sweep`). Not at all:
+ *   revolute limits, prismatic and spherical motors.
  * - Mass from density: cannon-es takes a body's mass; the plugin sums its colliders' volumes x densities. cannon-es puts
  *   a body's centre of mass at its origin and its inertia from its bounding box.
  *
@@ -234,7 +234,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     readonly capabilities: PhysicsCapabilities = {
         engine: 'cannon-es',
-        ccd: false,
+        // the plugin sweeps fast CCD bodies before each step, see _sweep
+        ccd: 'emulated',
         shapeCast: 'emulated',
         overlap: 'emulated',
         dynamicTrimesh: 'emulated',
@@ -434,6 +435,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             }
         }
         if (index === count - 1) this._storePoses()
+        if (this._ccd.size) for (const r of this._ccd) this._sweep(r, dt)
         w.step(dt)
         // a kinematic target is for one step
         if (this._targeted.size) {
@@ -759,7 +761,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (!c.canSleep) b.wakeUp()
         } else if (key === 'gravityScale') this._setGravityScale(r, c.gravityScale)
         else if (key === 'lockRotation') b.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
-        else if (key === 'ccd') this._warnCcd(c)
+        else if (key === 'ccd') this._setCcd(r, c.ccd)
         else if (key === 'mass' && this._bodyType(c) === r.type) {
             r.mass = this._bodyMass(c)
             this._applyMass(r)
@@ -773,8 +775,42 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._needsRedraw = true
     }
 
-    private _warnCcd(c: PhysicsBodyComponent) {
-        if (c.ccd) this._warnOnce('ccd', 'CannonPhysicsPlugin: cannon-es has no continuous collision detection; ccd is ignored')
+    private _setCcd(r: BodyRecord, on: boolean) {
+        if (on && r.type === 'dynamic') this._ccd.add(r)
+        else this._ccd.delete(r)
+    }
+
+    /** CCD bodies (swept before each step). */
+    private readonly _ccd = new Set<BodyRecord>()
+    private readonly _sweepShape: PhysicsShape = {type: 'sphere', radius: 1}
+    private readonly _sweepOptions: PhysicsQueryOptions = {exclude: []}
+
+    /**
+     * Continuous collision for a fast body (cannon-es has none): its bounding sphere is swept along its motion of the
+     * coming step, and when it would hit something on the way it is moved to the hit (a little into the collider), so the
+     * step's narrowphase finds a shallow contact there and the solver stops it, instead of finding it deep inside (a cannonball
+     * at 38 m/s moves 0.3 m in a 120 Hz step: it ended embedded in a block, which did not move) or past a thin collider.
+     * Motion clamping as in Bullet's CCD; only for a body that moves more than half its radius in the step.
+     */
+    private _sweep(r: BodyRecord, dt: number) {
+        const b = r.body
+        if (b.sleepState === this.C!.Body.SLEEPING) return
+        const radius = b.boundingRadius
+        const dx = b.velocity.x * dt, dy = b.velocity.y * dt, dz = b.velocity.z * dt
+        const len = Math.hypot(dx, dy, dz)
+        if (!(radius > 0) || len < radius * 0.5) return
+        const shape = this._sweepShape as {type: 'sphere', radius: number}
+        shape.radius = radius
+        ;(this._sweepOptions.exclude as Object3D[])[0] = r.object
+        const hit = this.shapeCast(shape, b.position, _q1.identity(), {x: dx, y: dy, z: dz}, this._sweepOptions)
+        if (!hit || hit.startedInside || hit.fraction >= 1) return
+        // a little into it: cannon-es makes contacts only for overlapping shapes, and one just short of the collider would
+        // get none and integrate through it
+        const k = Math.min(1, (hit.fraction * len + 0.02 * radius) / len)
+        b.position.x += dx * k
+        b.position.y += dy * k
+        b.position.z += dz * k
+        b.aabbNeedsUpdate = true
     }
 
     private _setGravityScale(r: BodyRecord, scale: number) {
@@ -821,7 +857,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         body.angularDamping = cannonDamping(c.angularDamping)
         body.allowSleep = c.canSleep && type === 'dynamic'
         if (c.lockRotation.some(Boolean)) body.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
-        this._warnCcd(c)
         const r: BodyRecord = {
             owner: c, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0,
@@ -829,6 +864,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._records.set(c, r)
         this._byObject.set(o, r)
         this._setGravityScale(r, c.gravityScale)
+        this._setCcd(r, c.ccd)
         this._buildColliders(r)
         w.addBody(body)
         if (type === 'dynamic') {
@@ -886,6 +922,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (di >= 0) this._driven.splice(di, 1)
         this._targeted.delete(r)
         this._scaled.delete(r)
+        this._ccd.delete(r)
         r.binding = null
         // its joints go with it (rebuilt when it comes back)
         for (const [jc, jr] of this._joints) if (jr.bodyA === r.body || jr.bodyB === r.body) this._removeJoint(jc, true)

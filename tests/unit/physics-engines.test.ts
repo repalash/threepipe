@@ -426,6 +426,42 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         }
     })
 
+    test('a fast ball wakes a wall placed asleep and knocks its blocks over', () => {
+        const ctx = setup(engine)
+        const blocks: Object3D[] = []
+        for (let row = 0; row < 6; row++) for (let i = 0; i < 4; i++) blocks.push(ctx.box(0.5, (i - 1.5) * 0.5, 0.25 + row * 0.5, 0, {mass: 40, startAsleep: true}))
+        ctx.frames(10)
+        expect(blocks.every(b => ctx.plugin.isSleeping(b))).toBe(true)
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.35, 16, 12)))
+        ball.position.set(0, 0.6, 6)
+        ball.updateMatrixWorld(true)
+        ctx.ecp.addComponent(ball as any, {type: 'PhysicsBodyComponent', state: {mass: 80, ccd: true, linearVelocity: [0, 0, -30]}})
+        ctx.frames(60)
+        const moved = blocks.filter((b, k) => b.position.z < -0.3 || Math.abs(b.position.y - (0.25 + Math.floor(k / 4) * 0.5)) > 0.2)
+        expect(moved.length).toBeGreaterThan(3)
+    })
+
+    test('CCD: a fast small ball stops at a thin wall instead of passing through it', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.1)))
+        wall.position.set(0, 2, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        const shot = (ccd: boolean) => {
+            const b = ctx.add(new Mesh(new SphereGeometry(0.08, 12, 8)))
+            b.position.set(ccd ? 1 : -1, 2, 3)
+            b.updateMatrixWorld(true)
+            ctx.ecp.addComponent(b as any, {type: 'PhysicsBodyComponent', state: {ccd, linearVelocity: [0, 0, -80], gravityScale: 0}})
+            return b
+        }
+        const plain = shot(false), swept = shot(true)
+        ctx.frames(30)
+        // 80 m/s moves 0.67 m a 120 Hz step: past the 0.1 m wall without CCD
+        expect(swept.position.z).toBeGreaterThan(0)
+        if (engine.name === 'cannon') expect(plain.position.z).toBeLessThan(0)
+        expect(ctx.plugin.capabilities.ccd).toBeTruthy()
+    })
+
     test('reset restores the poses and replays the same steps', () => {
         const ctx = setup(engine)
         const bodies = [ctx.box(1, 0, 3), ctx.ball(0.4, 0.3, 5), ctx.box(0.6, -0.2, 7)]
@@ -472,6 +508,87 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(c.grounded).toBe(true)
     })
 
+    test('a kinematic character lands on a turning kinematic platform and rides it', () => {
+        const ctx = setup(engine)
+        const table = ctx.add(new Mesh(new BoxGeometry(5, 0.3, 5)))
+        table.position.y = 0.25
+        table.updateMatrixWorld(true)
+        ctx.ecp.addComponent(table as any, {type: 'PhysicsBodyComponent', state: {type: 'kinematic'}})
+        const hero = ctx.add(new Group())
+        hero.position.set(1.5, 1.5, 0)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        ctx.frames(60)
+        expect(c.grounded).toBe(true)
+        // standing on its top (0.4), not sunk into it
+        expect(hero.position.y).toBeGreaterThan(0.35)
+        expect(c.groundObject).toBe(table)
+        // the table turns half a radian a second: carried round about its centre
+        for (let i = 0; i < 120; i++) {
+            table.rotation.y += 0.5 / 60
+            table.updateMatrixWorld(true)
+            ctx.frame()
+        }
+        const angle = Math.atan2(-hero.position.z, hero.position.x)
+        expect(angle).toBeGreaterThan(0.6)
+        expect(Math.hypot(hero.position.x, hero.position.z)).toBeCloseTo(1.5, 0)
+    })
+
+    test('a kinematic character is pushed out of a kinematic box that sweeps into it, and never ends inside it', () => {
+        const ctx = setup(engine)
+        // a long arm turning about y at the origin, low enough to stand on (0.45 high)
+        const arm = ctx.add(new Mesh(new BoxGeometry(6, 0.45, 0.6)))
+        arm.position.y = 0.225
+        arm.updateMatrixWorld(true)
+        ctx.ecp.addComponent(arm as any, {type: 'PhysicsBodyComponent', state: {type: 'kinematic'}})
+        const hero = ctx.add(new Group())
+        hero.position.set(0.3, 0.05, 1.6)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        ctx.frames(30)
+        let inside = 0
+        for (let i = 0; i < 240; i++) {
+            arm.rotation.y -= 1 / 60 // the arm's +x end swings towards +z, into the hero
+            arm.updateMatrixWorld(true)
+            ctx.frame()
+            // the hero's feet inside the arm's box (below its top, within its footprint)
+            // (the capsule floats stepHeight over the feet on the core mover: its legs may pass through a low box)
+            const local = arm.worldToLocal(hero.position.clone())
+            if (Math.abs(local.x) < 3 && Math.abs(local.z) < 0.3 && hero.position.y + c.stepHeight < 0.43) inside++
+        }
+        expect(inside).toBe(0)
+        expect(c.grounded).toBe(true)
+    })
+
+    test('a kinematic character jumps onto a turning platform from the side and stays on top of it', () => {
+        const ctx = setup(engine)
+        const table = ctx.add(new Mesh(new BoxGeometry(5, 0.3, 5)))
+        table.position.set(0, 0.25, 6)
+        table.updateMatrixWorld(true)
+        ctx.ecp.addComponent(table as any, {type: 'PhysicsBodyComponent', state: {type: 'kinematic'}})
+        const hero = ctx.add(new Group())
+        hero.position.set(-1.6, 0.05, -3)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        c.jumpSpeed = 6
+        const turn = () => {
+            table.rotation.y += 0.5 / 60
+            table.updateMatrixWorld(true)
+            ctx.frame()
+        }
+        for (let i = 0; i < 30; i++) turn()
+        c.move.set(0, 0, 1)
+        // walk, jump 3.5 m before the table (a 5 m/s jump flies about 6 m): it lands on the table's middle
+        for (let i = 0; i < 200 && hero.position.z < 0; i++) turn()
+        c.jump = true
+        c.move.set(0, 0, 0)
+        for (let i = 0; i < 120; i++) turn()
+        expect(c.grounded).toBe(true)
+        expect(c.groundObject).toBe(table)
+        // on the table's top (0.4), not sunk into it
+        expect(hero.position.y).toBeGreaterThan(0.35)
+    })
+
     test('a dynamic character floats on its spring and walks', () => {
         const ctx = setup(engine)
         const hero = ctx.add(new Group())
@@ -500,6 +617,8 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         ctx.add(root)
         const saved = bones.map(b => b.quaternion.clone())
         const ragdoll = ctx.ecp.addComponent(root as any, tp.RagdollComponent).component
+        // drawn wherever the bones go (not culled by the bounding sphere of where it stood)
+        expect(root.children.find((c: any) => c.isSkinnedMesh)!.frustumCulled).toBe(false)
         // hips, spine, chest, head, 2 x (up leg, leg, arm, fore arm): the feet, hands and the head's end are leaves
         expect(ragdoll.parts.length).toBe(12)
         expect(ragdoll.parts.filter(p => !p.parent).length).toBe(1)
@@ -524,6 +643,7 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         }
         ctx.ecp.stop()
         expect(ragdoll.parts.length).toBe(0)
+        expect(root.children.find((c: any) => c.isSkinnedMesh)!.frustumCulled).toBe(true)
         bones.forEach((b, i) => expect(b.quaternion.angleTo(saved[i])).toBeLessThan(1e-6))
         expect(ctx.plugin.bodyCount).toBeLessThanOrEqual(2)
     })

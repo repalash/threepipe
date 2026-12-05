@@ -118,7 +118,7 @@ A plugin uses them or not:
 |---|---|---|
 | Capsule, cone, hull | native | a capsule from spheres and a cylinder; cone and hull as convex polyhedra |
 | Triangle mesh | native (static and dynamic) | static: thin prisms (cannon-es's Trimesh collides with spheres and planes only); dynamic: its hull |
-| CCD | yes | no |
+| CCD | yes | emulated: a fast body's bounding sphere swept along its step, moved to the hit |
 | Shape cast, overlap | native | through cannon-es's narrowphase (a cast steps and bisects) |
 | Joint limits | revolute, prismatic, spherical (square swing cone), rope | spherical (symmetric twist), prismatic, rope; no revolute limits |
 | Motors | revolute, prismatic | revolute (a position motor as a velocity motor) |

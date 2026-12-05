@@ -81,7 +81,8 @@ See `physics.capabilities` ('native', 'emulated' or false):
 | Distance joint | a rope (a one-sided contact equation between the anchors), or a `Spring` |
 | Spherical limits | ConeTwistConstraint (the twist limit is symmetric) |
 | Revolute position motor | a velocity motor towards the angle |
-| CCD, revolute limits, prismatic and spherical motors | not supported (warned once) |
+| CCD | a fast CCD body's bounding sphere swept along its step's motion; on a hit it is moved to the hit, so the step finds a shallow contact there (motion clamping, as in Bullet) |
+| Revolute limits, prismatic and spherical motors | not supported (warned once) |
 
 cannon-es puts a body's centre of mass at its origin and takes its inertia from its bounding box; its friction is
 approximated from gravity, not the normal force. Contacts are soft (cannon-es's defaults): tall stacks sway more than on
