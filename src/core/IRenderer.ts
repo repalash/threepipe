@@ -1,5 +1,5 @@
 import {PartialRecord} from 'ts-browser-helpers'
-import {Blending, Clock, ShaderMaterial, Texture, Vector2, Vector4, WebGLRenderer, WebGLRenderTarget} from 'three'
+import {Blending, ShaderMaterial, Texture, Timer, Vector2, Vector4, WebGLRenderer, WebGLRenderTarget} from 'three'
 import {CreateRenderTargetOptions, IRenderTarget, RenderTargetManager} from '../rendering'
 import {IShaderPropertiesUpdater} from '../materials'
 import {EffectComposer2, IPassID, IPipelinePass} from '../postprocessing'
@@ -87,7 +87,14 @@ export interface IRenderManager<TE extends IRenderManagerEventMap = IRenderManag
     renderScale: number
     readonly context: WebGLRenderingContext
     webglRenderer: WebGLRenderer
-    clock: Clock
+    /**
+     * The timer of the effect composer (three.js r183).
+     */
+    readonly timer: Timer
+    /**
+     * @deprecated use {@link timer}. It is the effect composer's Timer since three.js r183 (Clock is deprecated).
+     */
+    readonly clock: Timer
 
     blit(destination: IRenderTarget|undefined|null, options?: RendererBlitOptions): void
     clearColor({r, g, b, a, target, depth, stencil, viewport}:
@@ -97,7 +104,7 @@ export interface IRenderManager<TE extends IRenderManagerEventMap = IRenderManag
 
     renderTargetToBuffer(target: WebGLRenderTarget): Uint8Array|Uint16Array|Float32Array
 
-    exportRenderTarget(target: WebGLRenderTarget, mimeType?: 'auto'|string, textureIndex?: number): BlobExt
+    exportRenderTarget(target: WebGLRenderTarget, mimeType?: 'auto'|string, textureIndex?: number): Promise<BlobExt>
 }
 
 export interface IRenderManagerOptions {

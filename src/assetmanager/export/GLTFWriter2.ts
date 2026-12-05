@@ -1,9 +1,10 @@
 import {GLTFExporter, GLTFExporterOptions} from 'three/examples/jsm/exporters/GLTFExporter.js'
-import {AnimationClip, BufferGeometry, Material, MeshStandardMaterial, Object3D, PixelFormat, Texture} from 'three'
+import {AnimationClip, BufferGeometry, CompressedTexture, Material, MeshStandardMaterial, Object3D, PixelFormat, Texture} from 'three'
 import {blobToDataURL} from 'ts-browser-helpers'
 import type {GLTFExporter2Options} from './GLTFExporter2'
 import {getEmptyMeta, isNonRelativeUrl, ThreeSerialization} from '../../utils'
 import {IMaterial} from '../../core'
+import {GLTFMaterialExtrasExtension} from '../gltf/GLTFMaterialExtrasExtension'
 
 export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
@@ -43,10 +44,10 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         return Promise.resolve(placeholder)
     }
 
-    processInput(input: Object3D | Object3D[]) {
+    async processInputAsync(input: Object3D | Object3D[]) {
         // @ts-expect-error not in the three.js types
-        super.processInput(input)
-        // write() waits for everything in pending before it merges the buffers, so the bufferViews are written before that
+        await super.processInputAsync(input)
+        // writeAsync() waits for everything in pending before it merges the buffers, so the bufferViews are written before that
         this.pending.push(this._writeAfterPending(this.pending.length))
     }
 
@@ -121,22 +122,60 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         object.userData = userData
     }
 
-    processObjects(objects: Object3D[]) {
+    async processObjectsAsync(objects: Object3D[]) {
         if (objects.length === 1 && objects[0]?.userData.rootSceneModelRoot) {
             // objects[0].isScene = true
-            this.processScene(objects[0])
+            await this.processSceneAsync(objects[0])
             // delete objects[0].isScene
         } else
-            super.processObjects(objects)
+            await super.processObjectsAsync(objects)
     }
 
     protected _defaultMaterial = new MeshStandardMaterial()
 
     /**
+     * Bakes the sign of `normalScale` into a copy of the normal map (three.js r185) only with the `bakeNormalScale`
+     * option; {@link processMaterialAsync} writes the matching `normalScale` in the material extras.
+     * @param normalMap - the material's normal map
+     * @param flipX - whether to invert the red channel
+     * @param flipY - whether to invert the green channel
+     */
+    async buildNormalMapTextureAsync(normalMap: Texture, flipX: boolean, flipY: boolean): Promise<Texture> {
+        if (!this.options.exporterOptions?.bakeNormalScale) return normalMap
+        // three.js draws the image into a 2D canvas (a compressed map is decompressed first, see setTextureUtils)
+        const image = normalMap.image as {width?: number, data?: unknown} | undefined
+        const drawable = (normalMap as CompressedTexture).isCompressedTexture ||
+            !normalMap.isRenderTargetTexture && !!image?.width && image.data === undefined
+        const canvas = typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined'
+        if (!drawable || !canvas) {
+            console.warn('GLTFWriter2: bakeNormalScale cannot read this normal map, it is written as it is', normalMap)
+            return normalMap
+        }
+        let baked: Texture
+        try {
+            // @ts-expect-error three-types-modded 0.187.10001-rc.1 does not declare buildNormalMapTextureAsync
+            baked = await super.buildNormalMapTextureAsync(normalMap, flipX, flipY)
+        } catch (e) { // e.g. a cross-origin image taints the canvas
+            console.warn('GLTFWriter2: bakeNormalScale failed for this normal map, it is written as it is', normalMap, e)
+            return normalMap
+        }
+        delete baked.userData.rootPath // embedded, the image is no longer the file at that url
+        this._bakedNormalMaps.add(normalMap)
+        return baked
+    }
+
+    /**
+     * Normal maps that {@link buildNormalMapTextureAsync} baked, so that only their materials get the flipped `normalScale` in the extras.
+     */
+    private _bakedNormalMaps = new WeakSet<Texture>()
+
+    /**
      * Checks for shader material and does the same thing...
      * @param material
+     * @param geometry - the geometry the material is used with. three.js r185 bakes the sign of `normalScale` into the
+     * exported normal map, inverting the green channel when the geometry has no tangents (#33837).
      */
-    processMaterial(material: Material): number|null {
+    async processMaterialAsync(material: Material, geometry?: BufferGeometry): Promise<number|null> {
         if (this.cache.materials.has(material)) return this.cache.materials.get(material)!
 
         let mat = material as any
@@ -144,11 +183,21 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         // set default material when material is null. shader material is processed further below for custom extensions like diamonds.
         if (!mat || mat.isShaderMaterial) mat = this._defaultMaterial
 
-        const defIndex = super.processMaterial(mat)
+        // @ts-expect-error three-types-modded 0.187.10001-rc.1 declares processMaterialAsync(material) without the geometry
+        const defIndex = await super.processMaterialAsync(mat, geometry)
 
         if (defIndex === null) {
             console.error('GLTFWriter2: Unexpected error: Failed to process material', material)
             return null
+        }
+
+        // bakeNormalScale: the extras get the normalScale of the baked map
+        const extras = this.json.materials[defIndex].extensions?.[GLTFMaterialExtrasExtension.WebGiMaterialExtrasExtension]
+        if (this.options.exporterOptions?.bakeNormalScale && mat.normalMap && mat.normalScale && extras?.normalScale && this._bakedNormalMaps.has(mat.normalMap)) {
+            const hasTangent = geometry !== undefined && geometry.hasAttribute('tangent')
+            const {x, y} = mat.normalScale
+            const flipY = hasTangent ? y < 0 : y > 0 // as GLTFExporter.processMaterialAsync
+            extras.normalScale = [x < 0 ? -x : x, flipY ? -y : y]
         }
 
         // when not a shader material
@@ -166,8 +215,8 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
         this.serializeUserData(material, materialDef)
 
-        this._invokeAll((ext)=>{
-            ext.writeMaterial && ext.writeMaterial(material, materialDef)
+        await this._invokeAllAsync(async(ext)=>{
+            ext.writeMaterialAsync && await ext.writeMaterialAsync(material, materialDef)
         })
 
         // todo: test remove this
@@ -248,7 +297,13 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         return samplerIndex
 
     }
-    processTexture(map: Texture) {
+    /**
+     * Images of textures that are referenced by url (`userData.rootPath`) and not embedded: the value says whether a 32px preview is embedded instead.
+     * Set for the duration of `super.processTextureAsync`, read in {@link processImage}. (Kept on the writer, not on the texture, because the super call awaits and the texture may be rendered meanwhile.)
+     */
+    private _externalImages = new Map<any, boolean>()
+
+    async processTextureAsync(map: Texture) {
         const cache = this.cache
         const json = this.json
 
@@ -260,15 +315,24 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         const hasRootPath = !map.isRenderTargetTexture && map.userData.rootPath && typeof map.userData.rootPath === 'string' &&
             isNonRelativeUrl(map.userData.rootPath)
 
-        if (hasRootPath && !this.options.exporterOptions.embedUrlImages) {
-            if (map.source.data) { // handled below in GLTFWriter2.processImage
-                if (!this.options.exporterOptions.embedUrlImagePreviews || (map as any).isDataTexture) map.source.data = null // todo make sure its only Texture, check for svg etc
-                else map.source.data._savePreview = true
+        const externalImage = hasRootPath && !this.options.exporterOptions.embedUrlImages
+        if (externalImage) {
+            if (srcData) { // handled below in GLTFWriter2.processImage
+                // todo make sure its only Texture, check for svg etc
+                this._externalImages.set(srcData, !!this.options.exporterOptions.embedUrlImagePreviews && !(map as any).isDataTexture)
             }
             delete map.userData.mimeType // for extensions like ktx2
         }
 
-        const processed = super.processTexture(map)
+        let processed: number
+        try {
+            processed = await super.processTextureAsync(map)
+        } finally {
+            if (externalImage) {
+                if (srcData) this._externalImages.delete(srcData)
+                map.userData.mimeType = mimeType
+            }
+        }
 
         const textureDef = json.textures[processed]
         if (!textureDef) {
@@ -278,11 +342,7 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
         // if (!textureDef.extras) textureDef.extras = {}
 
-        if (hasRootPath && !this.options.exporterOptions.embedUrlImages) {
-            if (map.source.data) delete map.source.data._savePreview
-            else map.source.data = srcData
-
-            map.userData.mimeType = mimeType
+        if (externalImage) {
             if (!textureDef) {
                 console.error('textureDef is null', processed, map)
                 return processed
@@ -326,14 +386,17 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         return processed
     }
 
-    // Add extra check for null images. This is set in processTexture when we have a rootPath
+    // Images of url-referenced textures are not embedded (or only as a 32px preview), see processTextureAsync
     processImage(image: any, format: PixelFormat, flipY: boolean, mimeType = 'image/png') {
         if (!image) return -1
-        return super.processImage(image, format, flipY, mimeType, image._savePreview ? 32 : undefined, image._savePreview ? 32 : undefined)
+        const external = this._externalImages.get(image)
+        if (external === false) return -1
+        const preview = external === true
+        return super.processImage(image, format, flipY, mimeType, preview ? 32 : undefined, preview ? 32 : undefined)
     }
 
     /**
-     * Used in GLTFWriter2.processTexture for rootPath. Note that this does not check for options.exporterOptions.embedUrlImages, it must be done separately.
+     * Used in GLTFWriter2.processTextureAsync for rootPath. Note that this does not check for options.exporterOptions.embedUrlImages, it must be done separately.
      * @param image
      * @param uri
      * @param flipY

@@ -168,6 +168,13 @@ export const iMaterialUI = {
                     })),
                 },
                 {
+                    // Multiply and Subtractive need it (three.js r178): it is on with them, and as set with the others
+                    type: 'checkbox',
+                    label: 'Premultiplied Alpha',
+                    property: [material, 'premultipliedAlpha'],
+                    disabled: ()=>material.blending === MultiplyBlending || material.blending === SubtractiveBlending,
+                },
+                {
                     type: 'dropdown',
                     hidden: ()=>material.blending !== CustomBlending,
                     property: [material, 'blendingEquation'],
@@ -706,16 +713,14 @@ export const iMaterialUI = {
                 {
                     type: 'slider',
                     bounds: [0, 500],
-                    label: 'Thickness0',
-                    property: [material.iridescenceThicknessRange, '0'],
-                    onChange: (ev)=>material.setDirty({uiChangeEvent: ev, change: 'iridescenceThicknessRange', key: '0'}),
+                    label: 'Thickness Min',
+                    property: [material, 'iridescenceThicknessMinimum'],
                 },
                 {
                     type: 'slider',
                     bounds: [0, 500],
-                    label: 'Thickness1',
-                    property: [material.iridescenceThicknessRange, '1'],
-                    onChange: (ev)=>material.setDirty({uiChangeEvent: ev, change: 'iridescenceThicknessRange', key: '1'}),
+                    label: 'Thickness Max',
+                    property: [material, 'iridescenceThicknessMaximum'],
                 },
                 {
                     type: 'image',

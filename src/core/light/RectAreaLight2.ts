@@ -17,6 +17,8 @@ import {UiTags} from '../../ui/uiconfig'
  */
 export class RectAreaLight2 extends RectAreaLight implements ILight<undefined> {
     assetType = 'light' as const
+    declare readonly isLight: true // the three.js r183 types declare it as boolean
+    declare shadow: undefined // no shadows, see ILight.shadow
     setDirty = iLightCommons.setDirty
     refreshUi = iLightCommons.refreshUi
     uiConfig: UiObjectConfig = {
@@ -48,9 +50,17 @@ export class RectAreaLight2 extends RectAreaLight implements ILight<undefined> {
     @uiNumber('Height', {tags: [UiTags.Basic]})
     @onChange3('setDirty')
     declare height: number
-    // three.js's power accessor (computed from intensity, setting it sets intensity, whose onChange calls setDirty).
+    /**
+     * The luminous power of the light in lumens, computed from and setting {@link intensity} (an accessor of three.js
+     * RectAreaLight, so setting it sets intensity, which calls setDirty).
+     */
     @uiNumber('Power')
-    declare power: number
+    get power(): number {
+        return super.power
+    }
+    set power(value: number) {
+        super.power = value
+    }
 
 
     constructor(color?: ColorRepresentation, intensity?: number, width?: number, height?: number) {

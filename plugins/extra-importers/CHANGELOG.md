@@ -4,11 +4,23 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.3.0-r187.1] - 2026-11-27
+
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.8.0-r187.1: the changes listed under [Unreleased] below. Its peer range is `threepipe >=0.8.0-r187.1`: `VOXLoadPlugin` needs the `VOXLoader` of three.js r182 or later, which threepipe 0.8.0-r187.1 brings.
+
 ## [Unreleased]
 
-### Added
+### Changed
 
-- NA
+- `VOXLoadPlugin` uses the `VOXLoader` result of three.js r182 (#32488): it adds the scene of the file, with the scale of the meshes (0.0015) on the root of the model, so the models keep the positions and rotations the file gives them; a file without a scene graph gets a mesh of each chunk from `buildMesh()`, as before. `VOXMesh` and the result as an array of chunks are deprecated in r182
+
+### Removed
+
+- `TiltLoadPlugin` — three.js r169 removed `TiltLoader` (Tilt Brush `.tilt` files)
+
+### Fixed
+
+- `LDrawLoadPlugin` sets `LDrawConditionalLineMaterial` on the loader: since three.js r171 `LDrawLoader` throws on files with conditional lines unless the material type is set with `setConditionalLineMaterial()`
 
 ## [0.2.7] - 2026-10-23
 

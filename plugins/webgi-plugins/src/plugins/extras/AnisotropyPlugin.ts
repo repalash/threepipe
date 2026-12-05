@@ -128,9 +128,13 @@ export class AnisotropyPlugin extends AViewerPluginSync {
             lights_physical_pars_fragment = shaderReplaceString(lights_physical_pars_fragment,
                 'vec3 BRDF_GGX( const in vec3 lightDir, const in vec3 viewDir, const in vec3 normal, const in PhysicalMaterial material ) {',
                 anisotropyBsdf + '\n', {prepend: true})
+            // three.js r186 (#34046): RE_Direct_Physical calls BRDF_GGX and scales it by material.multiScatteringCompensation
+            // (computed once in lights_fragment_begin) in place of BRDF_GGX_Multiscatter (r181, #32072). The anisotropic lobe
+            // takes the place of that BRDF_GGX call, with the F0 that BRDF_GGX uses, specularColorBlended (r182, #32190).
+            // The retroreflection lobe (r186, USE_RETROREFLECTION) stays isotropic.
             lights_physical_pars_fragment = shaderReplaceString(lights_physical_pars_fragment,
-                'BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material )',
-                'BRDF_GGX_Anisotropy( directLight.direction, geometryViewDir, geometryNormal, material.specularColor, material.specularF90, material.roughness, anisotropicT, anisotropicB )')
+                'vec3 specularBRDF = BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, material );',
+                'vec3 specularBRDF = BRDF_GGX_Anisotropy( directLight.direction, geometryViewDir, geometryNormal, material.specularColorBlended, material.specularF90, material.roughness, anisotropicT, anisotropicB );')
 
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <lights_physical_pars_fragment>', lights_physical_pars_fragment)
 
@@ -478,7 +482,7 @@ class GLTFMaterialsAnisotropyExtensionImport implements GLTFLoaderPlugin {
 
 
 const glTFMaterialsAnisotropyExtensionExport = (w: GLTFWriter2)=> ({
-    writeMaterial: (material: any, materialDef: any) => {
+    writeMaterialAsync: async(material: any, materialDef: any) => {
         if (!material.isMeshStandardMaterial || !material.userData._isAnisotropic) return
 
         if ((material.userData._anisotropyFactor || 0) < 0.001) return // todo: is this correct?
@@ -493,7 +497,7 @@ const glTFMaterialsAnisotropyExtensionExport = (w: GLTFWriter2)=> ({
 
         if (w.checkEmptyMap(material.userData._anisotropyDirectionMap) && extensionDef.anisotropyDirectionMode !== 'CONSTANT') {
 
-            const anisotropyDirectionMapDef = {index: w.processTexture(material.userData._anisotropyDirectionMap)}
+            const anisotropyDirectionMapDef = {index: await w.processTextureAsync(material.userData._anisotropyDirectionMap)}
             w.applyTextureTransform(anisotropyDirectionMapDef, material.userData._anisotropyDirectionMap)
             extensionDef.anisotropyDirection = anisotropyDirectionMapDef
 
