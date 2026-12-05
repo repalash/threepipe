@@ -25,7 +25,8 @@ import * as threepipe from '../../index'
  */
 
 export interface GeneratorParam {
-    type: 'number' | 'boolean' | 'string'
+    /** 'color': a '#rrggbb' string */
+    type: 'number' | 'boolean' | 'string' | 'color'
     default: number | boolean | string
     min?: number
     max?: number
@@ -33,6 +34,8 @@ export interface GeneratorParam {
     /** the allowed values of a string parameter */
     options?: string[]
     doc: string
+    /** the section of the panel: 'shape' (default), 'look' (colours, materials), 'detail' (level of detail) */
+    group?: string
 }
 
 export interface GeneratorInfo {
@@ -44,6 +47,8 @@ export interface GeneratorInfo {
     doc?: string
     params: Record<string, GeneratorParam>
     seed: number
+    /** named style presets of the same family: parameter values a preset sets (very different things are separate generators) */
+    presets?: Record<string, Record<string, any>>
 }
 
 export interface GenerateContext {
@@ -230,6 +235,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
                 if (s.min !== undefined) v = Math.max(s.min, v)
                 if (s.max !== undefined) v = Math.min(s.max, v)
             } else if (s.type === 'boolean') v = !!v
+            else if (s.type === 'color') v = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : s.default
             else if (s.options && !s.options.includes(v)) v = s.default
             out[k] = v
         }
@@ -424,17 +430,37 @@ export class GeneratorPlugin extends AViewerPluginSync {
             const spec = s()
             const base = {label: key, tooltip: spec?.doc, property: [recipe.params, key] as [any, string], onChange: () => change({[key]: recipe.params[key]})}
             if (spec?.type === 'boolean') return {...base, type: 'checkbox'}
+            if (spec?.type === 'color') return {...base, type: 'color'}
             if (spec?.options) return {...base, type: 'dropdown', children: spec.options.map(v => ({label: v, value: v}))}
             if (spec?.type === 'number' && spec.min !== undefined && spec.max !== undefined) return {...base, type: 'slider', bounds: [spec.min, spec.max], stepSize: spec.step}
             return {...base, type: spec?.type === 'number' ? 'number' : 'input'}
         })
+        // the parameters in their sections (shape first, then look and detail), and the style presets
+        const groupOf = (key: string) => info()?.params[key]?.group || 'shape'
+        const keys = Object.keys(recipe.params)
+        const groups = [...new Set(['shape', ...keys.map(groupOf)])].filter(g => keys.some(k => groupOf(k) === g))
+        const sections: UiObjectConfig[] = groups.map(g => {
+            const rows = params.filter((_, i) => groupOf(keys[i]) === g)
+            return g === 'shape' ? rows : [{type: 'folder', label: g[0].toUpperCase() + g.slice(1), expanded: g !== 'detail', children: rows}]
+        }).flat()
+        const presets = info()?.presets
+        const presetState = {preset: ''}
+        const presetUi: UiObjectConfig[] = presets && Object.keys(presets).length ? [{
+            type: 'dropdown', label: 'Preset', property: [presetState, 'preset'],
+            children: [{label: '(custom)', value: ''}, ...Object.keys(presets).map(n => ({label: n, value: n}))],
+            onChange: () => {
+                const p = presets[presetState.preset]
+                if (p) changeUndoable({params: {...recipe.params, ...p}})
+            },
+        }] : []
         const folder: UiObjectConfig = {
             type: 'folder',
             label: 'Generator',
             expanded: true,
             children: [
                 {type: 'input', label: 'Generator', property: [recipe, 'name'], readOnly: true},
-                ...params,
+                ...presetUi,
+                ...sections,
                 {type: 'number', label: 'Seed', property: [recipe, 'seed'], stepSize: 1, onChange: (ev: any) => { if (ev?.last !== false) change(undefined, recipe.seed) }},
                 {type: 'button', label: 'New seed', value: () => changeUndoable({seed: Math.floor(Math.random() * 1e6)})},
                 {type: 'button', label: 'Reset parameters', value: () => {
