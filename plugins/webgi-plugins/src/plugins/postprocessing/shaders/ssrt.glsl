@@ -59,7 +59,10 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 
     ray_dir = ray_dir - ray_origin;
 
-    ray_dir.xyw *= correction.x;
+    // all four: uv, z = viewZ / clipW and w = 1 / clipW are linear on the screen, so the shortened ray keeps its depth.
+    // z was left unscaled: no difference with a perspective camera (clipW = -viewZ, so z is the constant -1), but with
+    // an orthographic camera (clipW = 1, z = viewZ) the depth along a clipped ray was wrong.
+    ray_dir *= correction.x;
 //    tolerance /= correction.x;
 
 //    if(len(ray_dir.xyw) < 0.1){

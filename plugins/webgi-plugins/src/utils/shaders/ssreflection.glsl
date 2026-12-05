@@ -80,7 +80,7 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     vec3 viewPos = screenToView3(screenPos.xy, screenPos.z);
     normal = normalize(normal);
     vec2 E = GetRandomE(seed);
-    vec3 L = ComputeReflectionL(normal, E, -normalize(viewPos), roughness * ssrRoughnessFactor);
+    vec3 L = ComputeReflectionL(normal, E, viewDirectionToCamera(viewPos), roughness * ssrRoughnessFactor);
 
     L = normalize(L);
 //    L *= sign(dot(L, normal));

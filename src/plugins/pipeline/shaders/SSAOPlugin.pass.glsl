@@ -104,7 +104,8 @@ void main() {
     vec3 centerPosition = screenToView3(vUv, centerViewZ);
 
     // .09 is a number to match the previous AO results.
-    float occlusionSphereScreenRadius = saoData.z * saoBiasEpsilon.w / (-centerPosition.z);
+    // divided by clip w: -viewZ in perspective, 1 in orthographic (no shrinking with distance)
+    float occlusionSphereScreenRadius = saoData.z * saoBiasEpsilon.w / (projection[2][3] * centerPosition.z + projection[3][3]);
 
     //    if (occlusionSphereScreenRadius < 1.) {
     //        discard;

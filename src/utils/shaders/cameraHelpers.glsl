@@ -32,11 +32,21 @@ vec4 viewToScreen3(const in vec3 pos) {
     return projected;
 }
 
+// The view position at uv with the view z viewZ, for perspective and orthographic projections (three's getViewPosition
+// in SAOShader and GTAOShader does the same with the inverse projection): clip w = P[2][3] * viewZ + P[3][3] (-viewZ in
+// perspective, 1 in orthographic), then x and y from the first two rows of the projection.
 vec3 screenToView3(const in vec2 uv, const in float viewZ) {
-    vec2 uv_ = 2. * uv - 1.;
-    float xe = -(uv_.x + projection[2][0]) * viewZ / projection[0][0];
-    float ye = -(uv_.y + projection[2][1]) * viewZ / projection[1][1];
+    vec2 ndc = 2. * uv - 1.;
+    float clipW = projection[2][3] * viewZ + projection[3][3];
+    float xe = (ndc.x * clipW - projection[2][0] * viewZ - projection[3][0]) / projection[0][0];
+    float ye = (ndc.y * clipW - projection[2][1] * viewZ - projection[3][1]) / projection[1][1];
     return vec3(xe, ye, viewZ);
+}
+
+// The direction from a view position towards the camera: the camera's axis (view +z) in orthographic projections
+// (P[2][3] is 0 there, -1 in perspective, as three's isOrthographic check).
+vec3 viewDirectionToCamera(const in vec3 viewPos) {
+    return projection[2][3] == 0. ? vec3(0., 0., 1.) : -normalize(viewPos);
 }
 
 float viewZFromNDCZ(const in float depth) {
