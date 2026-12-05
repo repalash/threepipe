@@ -1,6 +1,6 @@
 {
   "name": "threepipe",
-  "version": "0.7.0-r172.1",
+  "version": "0.8.0-r172.1",
   "publishConfig": {
     "tag": "three-r172"
   },
