@@ -459,7 +459,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const material = (object as any).material as Material | Material[] | undefined
         const materials = (Array.isArray(material) ? material : material ? [material] : []).filter(m => m.visible && (m as any).transmission > 0)
         if (!materials.length) return undefined
-        if (this.tracer.traces(object) && materials.every(m => this.tracer.isTracedMaterial(m))) return 'traced'
+        if (this.tracer.traces(object) && materials.every(m => this.tracer.tracesMaterial(m))) return 'traced'
         const peelPass = this._peelPass
         if (peelPass?.peels(object) && materials.every(m => peelPass.drawsMaterial(m))) return 'peeled'
         return undefined

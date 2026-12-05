@@ -101,6 +101,14 @@ export class TransmissionGlassTracer {
     }
 
     /**
+     * Whether the BVH has the surfaces of `material`: visible (as the passes draw only visible materials) and
+     * {@link isTracedMaterial}.
+     */
+    tracesMaterial(material: Material | undefined): boolean {
+        return !!material && material.visible && this.isTracedMaterial(material)
+    }
+
+    /**
      * Whether `object` is in the BVH the shader reads (the meshes of the last {@link update}, when {@link ready}).
      */
     traces(object: Object3D): boolean {
@@ -120,7 +128,7 @@ export class TransmissionGlassTracer {
             // glass at the first surface, as 'thin' after one refraction)
             if ((m as any).isInstancedMesh || (m as any).isSkinnedMesh || m.geometry.morphAttributes.position) return
             const mats = Array.isArray(m.material) ? m.material : [m.material]
-            if (mats.some(mat => mat && this.isTracedMaterial(mat))) this._meshes.push(m)
+            if (mats.some(mat => this.tracesMaterial(mat))) this._meshes.push(m)
         })
         this._meshSet.clear()
         for (const m of this._meshes) this._meshSet.add(m)
@@ -131,7 +139,7 @@ export class TransmissionGlassTracer {
             // which materials are traced too: on a mesh with several, another one can start or stop being traced
             return m.uuid + ':' + m.geometry.uuid + ':' + (m.geometry.attributes.position as BufferAttribute).version + ':' +
                 m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' +
-                mats.map(mat => mat ? (this.isTracedMaterial(mat) ? 't' : '-') + transmissionMediumKey(mat) : '').join('/')
+                mats.map(mat => mat ? (this.tracesMaterial(mat) ? 't' : '-') + transmissionMediumKey(mat) : '').join('/')
         }).join('|')
         this.needsLib = !this.lib && this._meshes.length > 0
         if (!this.lib) return false
@@ -150,7 +158,7 @@ export class TransmissionGlassTracer {
         const traced: Material[] = []
         for (const mesh of this._meshes) {
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-            for (const mat of mats) if (mat && this.isTracedMaterial(mat)) traced.push(mat)
+            for (const mat of mats) if (this.tracesMaterial(mat)) traced.push(mat)
         }
         this.media.update(traced)
         const parts: BufferGeometry[] = []
@@ -163,13 +171,21 @@ export class TransmissionGlassTracer {
             // a mirrored transform (negative determinant) turns the triangles inside out in world space: their winding
             // is reversed again, as the shader tells entering from leaving by the side of the hit face
             const mirrored = mesh.matrixWorld.determinant() < 0
+            // without normals: the vertex normals of the source triangles (its index), before the groups take their part
+            let normal = src.attributes.normal
+            if (!normal) {
+                const withNormals = new BufferGeometry()
+                withNormals.setAttribute('position', src.attributes.position)
+                if (src.index) withNormals.setIndex(src.index)
+                withNormals.computeVertexNormals()
+                normal = withNormals.attributes.normal
+            }
             for (const group of groups) {
                 const mat = mats[group.materialIndex ?? 0]
-                if (!mat || !this.isTracedMaterial(mat)) continue
+                if (!this.tracesMaterial(mat)) continue
                 const g = new BufferGeometry()
                 g.setAttribute('position', src.attributes.position.clone())
-                if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone())
-                else g.computeVertexNormals()
+                g.setAttribute('normal', normal.clone())
                 const indices = src.index ? Array.from(src.index.array.slice(group.start, group.start + group.count)) :
                     Array.from({length: group.count}, (_, i) => group.start + i)
                 if (mirrored) for (let i = 0; i + 2 < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]]
