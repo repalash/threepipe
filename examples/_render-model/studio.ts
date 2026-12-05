@@ -250,6 +250,8 @@ export function applyRealScale(material: any, meshes: any[], size: [number, numb
 }
 
 export type TilingView = 'mat' | 'panel' | 'side' | 'none'
+/** The name of the tiling view's mesh in the scene (frameBall frames it with the ball, so it is never cut) */
+export const TILING_VIEW_NAME = 'Tiling view'
 
 /**
  * The material flat, to show its tiling and seams: a round mat on the floor under the stand (the default), a square
@@ -275,7 +277,7 @@ export function placeTilingView(viewer: ThreeViewer, model: any, material: any, 
     model.traverse((o: any) => { if (!own && o.isPerspectiveCamera) own = o })
     const toCamera = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).setY(0).normalize() : new Vector3(0, 0, 1)
     const mesh = new Mesh()
-    mesh.name = 'Tiling view'
+    mesh.name = TILING_VIEW_NAME
     mesh.receiveShadow = true
     if (view === 'mat') {
         mesh.geometry = new CircleGeometry(0.5, 128).rotateX(-Math.PI / 2)
@@ -306,19 +308,60 @@ export function placeTilingView(viewer: ThreeViewer, model: any, material: any, 
 }
 
 /**
- * The camera on the ball: from the direction of the file's own camera (its author's view), around the ball's centre.
- * `targets` frames other objects from the same view (a shape shown instead of the ball).
+ * The camera on the ball: from the direction of the file's own camera (its author's view), around the middle of what is
+ * framed. `targets` frames other objects from the same view (a shape shown instead of the ball). The tiling view in the
+ * scene (the round mat) is framed too. The distance is found by projection: the nearest at which every part's corners
+ * and the mat's rim are inside `margin` of the frame (a bounding sphere would leave a flat mat seen from low far too
+ * small, and the old `fit` cut it).
  */
-export async function frameBall(viewer: ThreeViewer, model: any, fit = 1.2, cloth = false, targets?: any[]) {
-    const parts = targets ?? ballParts(model, cloth)
+export async function frameBall(viewer: ThreeViewer, model: any, margin = 0.9, cloth = false, targets?: any[]) {
+    const parts = [...targets ?? ballParts(model, cloth)]
+    const tiling = viewer.scene.getObjectByName(TILING_VIEW_NAME)
+    if (tiling?.visible && tiling.parent) parts.push(tiling)
     viewer.scene.updateMatrixWorld(true)
+    const points = framePoints(parts)
     const center = boundsOf(parts).getCenter(new Vector3())
     let own: any
     model.traverse((m: any) => { if (!own && m.isPerspectiveCamera) own = m })
     const direction = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).normalize() : new Vector3(0, 0.35, 1).normalize()
-    const camera = viewer.scene.mainCamera
-    camera.position.copy(direction).add(center)
+    const camera = viewer.scene.mainCamera as any
+    camera.updateProjectionMatrix?.()
+    // the nearest distance with every point inside the margin (bisection: the largest NDC coordinate falls with distance)
+    const size = boundsOf(parts).getSize(new Vector3()).length() || 1
+    // in front of the camera in its own space, and inside the margin on screen; not the NDC depth: the camera sets its near
+    // and far planes from the last view (autoNearFar), so the depth says nothing during the search
+    const p = new Vector3()
+    const fits = (d: number) => {
+        camera.position.copy(center).addScaledVector(direction, d)
+        camera.lookAt(center)
+        camera.updateMatrixWorld(true)
+        return points.every(q => {
+            if (p.copy(q).applyMatrix4(camera.matrixWorldInverse).z >= 0) return false
+            p.applyMatrix4(camera.projectionMatrix)
+            return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin
+        })
+    }
+    let near = size * 0.05, far = size * 50
+    for (let i = 0; i < 40; i++) { const d = (near + far) / 2; if (fits(d)) far = d; else near = d }
+    camera.position.copy(center).addScaledVector(direction, far)
     camera.target.copy(center)
     camera.setDirty()
-    await viewer.fitToView(parts, fit, 0)
+}
+
+/** Points that outline what is framed: the corners of each mesh's own bounds, and the rim of a round tiling mat */
+function framePoints(parts: any[]) {
+    const points: Vector3[] = []
+    for (const part of parts) part.traverse((m: any) => {
+        if (!m.isMesh || !m.geometry) return
+        if (m.name === TILING_VIEW_NAME && m.geometry.type === 'CircleGeometry') {
+            const r = m.geometry.parameters?.radius ?? 0.5
+            for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; points.push(new Vector3(Math.cos(a) * r, 0, Math.sin(a) * r).applyMatrix4(m.matrixWorld)) }
+            return
+        }
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+        const b = m.geometry.boundingBox
+        for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z])
+            points.push(new Vector3(x, y, z).applyMatrix4(m.matrixWorld))
+    })
+    return points
 }

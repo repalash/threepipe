@@ -128,7 +128,7 @@ async function init() {
     function applyShape() {
         dress()
         applyTiling()
-        frameBall(viewer, ball, 1.2, state.shape === 'cloth')
+        frameBall(viewer, ball, 0.9, state.shape === 'cloth')
     }
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
@@ -153,7 +153,7 @@ async function init() {
                 {label: 'None', value: 'none'}, {label: 'Round mat under the stand', value: 'mat'},
                 {label: 'Panel behind the ball', value: 'panel'}, {label: 'Tile at the side', value: 'side'}]},
             {type: 'checkbox', label: 'Rotate the light', property: [state, 'rotateLight']},
-            {type: 'button', label: 'Frame the ball', value: () => frameBall(viewer, ball, 1.2, state.shape === 'cloth')},
+            {type: 'button', label: 'Frame the ball', value: () => frameBall(viewer, ball, 0.9, state.shape === 'cloth')},
             {type: 'button', label: 'Save a 2048 px still', value: async() => {
                 const blob = await viewer.getScreenshotBlob({mimeType: 'image/png'})
                 if (!blob) return
@@ -170,7 +170,7 @@ async function init() {
     ui.setupPlugins(SSReflectionPlugin, SSAOPlugin, SSContactShadowsPlugin, SSGIPlugin, BloomPlugin, TemporalAAPlugin, ProgressivePlugin)
 
     await loadMaterial()
-    await frameBall(viewer, ball, 1.2)
+    await frameBall(viewer, ball, 0.9)
     ;(window as any).__viewer = viewer
     // for scripted checks and the console: the studio's state and what applies it
     ;(window as any).__studio = {state, applyTiling, placeSwatch, applyToneMapping, loadMaterial}

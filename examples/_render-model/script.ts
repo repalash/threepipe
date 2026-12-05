@@ -87,7 +87,8 @@ const realSize = (query.get('realSize') ?? '').split(',').map(Number)
 const materialSize: [number, number] | null = realSize.length === 2 && realSize.every(x => x > 0) ? [realSize[0], realSize[1]] : null
 // how the material also shows flat: a round mat under the stand (default), a panel behind the ball, or none
 const tilingView = (query.get('tiling') ?? 'mat') as TilingView
-const BALL_FIT = 1.2
+// how much of the frame the ball, its stand and its mat fill (studio.ts frameBall, by projection)
+const BALL_MARGIN = 0.9
 const ENVIRONMENT = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, Poly Haven
 const INSIDE_ARC = 8 // degrees
 const FIT = 1.5 // distance to the model, as in render3d-cli
@@ -313,7 +314,7 @@ async function render() {
         // threepipe scene is marked centered and scaled, and loads where it was), and fitToView keeps the direction from
         // the camera to that middle
         viewer.scene.updateMatrixWorld(true)
-        if (kind === 'material' && ball) await frameBall(viewer, model, BALL_FIT)
+        if (kind === 'material' && ball) await frameBall(viewer, model, BALL_MARGIN)
         else {
             const center = viewer.scene.getBounds(true).getCenter(new Vector3())
             camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
