@@ -14,9 +14,11 @@ All notable changes to this project will be documented in this file.
 - `UiTags.Inline` (`inline`): a `context-menu` button that stays in its folder in a UI that moves the menu buttons out of the settings (the inspector of the tweakpane editor).
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
+- `estimatePointSize(geometry)`: a point size in world units at which neighbouring points of a cloud about touch (the median distance from a point to its nearest other point), and the load option `pointSize` (`PointCloudLoadOptions`) to set it instead
 
 ### Fixed
 
+- A PLY file with only vertices (a scan) loads as a point cloud (`Points`, with its colours, sized with `estimatePointSize`), not as a mesh of made-up triangles
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
 - `maxShadowMaps` counts only the lights the render camera sees, as three.js renders them: a light outside the camera's layers took a shadow slot, so `AdvancedGroundPlugin`'s baked-shadow light (layer 5, casting only into its bake) could take the shadow of a real light at the texture limit, and the warning could name it. Each layers mask of a render camera gets its own budget, kept until the scene changes, so a camera switch, a change of its layers or cameras rendered in turn (`VirtualCamerasPlugin`) use the right one. After changing the layers of a light, call `renderManager.shadowBudgetNeedsUpdate()`
 - `Box3B.expandByObject` measures every instance of an `InstancedMesh` also when precise (`autoCenter`, `autoScale`): the precise path read the vertices of one instance, as three.js avoids, so a model of instances (a 3D Tiles `.i3dm` or `.cmpt` of trees) was scaled to the size of one and the camera then fitted to all of them, far away
