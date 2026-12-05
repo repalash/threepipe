@@ -78,6 +78,7 @@ export class TransmissionGlassTracer {
 
     private _key = ''
     private _meshes: Mesh[] = []
+    private readonly _meshSet = new Set<Object3D>()
 
     constructor(lib?: TransmissionTracerBVHLib) {
         if (lib) this.setLib(lib)
@@ -100,6 +101,13 @@ export class TransmissionGlassTracer {
     }
 
     /**
+     * Whether `object` is in the BVH the shader reads (the meshes of the last {@link update}, when {@link ready}).
+     */
+    traces(object: Object3D): boolean {
+        return this.ready && this._meshSet.has(object)
+    }
+
+    /**
      * Rebuilds the BVH when the traced meshes of `scene` (visible, with a traced material), their geometry, their world
      * transforms or their materials changed. Returns whether there is any traced glass.
      */
@@ -114,6 +122,8 @@ export class TransmissionGlassTracer {
             const mats = Array.isArray(m.material) ? m.material : [m.material]
             if (mats.some(mat => mat && this.isTracedMaterial(mat))) this._meshes.push(m)
         })
+        this._meshSet.clear()
+        for (const m of this._meshes) this._meshSet.add(m)
         // this runs before the render updates the world matrices (an animation moved the mesh since the last frame)
         for (const m of this._meshes) m.updateWorldMatrix(true, false)
         const key = this._meshes.map(m => {

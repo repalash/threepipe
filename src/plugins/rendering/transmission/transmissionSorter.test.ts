@@ -123,6 +123,39 @@ test('refreshRect: no refresh before an object that overlaps nothing drawn since
     expect(sorter.refreshedObjects.map(o => o.name)).toEqual(['ball', 'liquid'])
 })
 
+test('groups: glass of a group is not layered or refreshed over its own group, glass of another one between still is', () => {
+    const {scene, camera, outer, liquid, ball} = makeScene()
+    const sorter = new TransmissionSorter()
+    // the glass and the liquid follow the ray through each other (e.g. both traced)
+    const traced = (o: any) => o === outer || o === liquid ? 'traced' : undefined
+    sorter.begin(camera, scene, isVolume, traced)
+    expect(sorter.groupOf(outer)).toBe('traced')
+    expect(sorter.groupOf(ball)).toBeUndefined()
+    expect(sorter.layerOf(liquid)).toBe(0)
+    expect(sorter.layerOf(outer)).toBe(0)
+    expect(sorter.layerCount).toBe(1)
+    expect(sorter.refreshRect(ball)).toBeUndefined()
+    expect(sorter.refreshRect(liquid)).toBeUndefined()
+    expect(sorter.refreshRect(outer)).toBeUndefined() // the liquid is met by the glass's own ray
+    // a glass of no group behind them, drawn between the two: it is refreshed (with the liquid) before the glass
+    const back = new Mesh(new BoxGeometry(1.2, 1.2, 0.1), glass(1.5))
+    back.name = 'back'
+    back.position.set(0, 0, -2)
+    scene.add(back)
+    scene.updateMatrixWorld()
+    const tracedOuter = (o: any) => o === outer || o === back ? 'traced' : undefined
+    sorter.begin(camera, scene, isVolume, tracedOuter)
+    expect(sorter.layerOf(liquid)).toBeGreaterThan(sorter.layerOf(back))
+    expect(sorter.layerOf(outer)).toBeGreaterThan(sorter.layerOf(liquid))
+    expect(sorter.refreshRect(back)).toBeUndefined()
+    expect(sorter.refreshRect(liquid)).toBeDefined() // the liquid (no group) over the back glass
+    expect(sorter.refreshRect(outer)).toBeDefined() // the glass over the liquid (another group)
+    expect(sorter.refreshedObjects.map(o => o.name)).toEqual(['liquid'])
+    // without groups, as before
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.groupOf(outer)).toBeUndefined()
+})
+
 test('an object behind the camera plane covers the whole screen', () => {
     const {scene, camera, outer} = makeScene()
     camera.position.set(0, 0, 0.2) // inside the glass

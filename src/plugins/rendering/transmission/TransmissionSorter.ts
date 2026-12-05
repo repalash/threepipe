@@ -31,10 +31,12 @@ export class TransmissionSorter {
      * Starts a frame: clears the caches and the rectangles drawn, and finds the objects of `scene` that contain
      * another one ({@link outerIorOf}) when the transmissive objects or their transforms changed.
      * `isVolume`: whether a material is a transmissive volume that can contain another object (thickness > 0).
+     * `groupOf`: the objects whose rays pass through each other share a group ({@link groupOf}); undefined for none.
      */
-    begin(camera: Camera, scene: Object3D, isVolume: (material: Material) => boolean): void {
+    begin(camera: Camera, scene: Object3D, isVolume: (material: Material) => boolean, groupOf?: (object: Object3D) => string | undefined): void {
         this._near.clear()
         this._rects.clear()
+        this._groups.clear()
         this._drawn.length = 0
         this._drawnObjects.length = 0
         this.refreshedObjects.length = 0
@@ -43,6 +45,10 @@ export class TransmissionSorter {
         this._cameraPosition.setFromMatrixPosition(camera.matrixWorld)
         const objects: Object3D[] = []
         collectTransmissive(scene, camera, objects)
+        if (groupOf) for (const o of objects) {
+            const group = groupOf(o)
+            if (group !== undefined) this._groups.set(o, group)
+        }
         // an instanced mesh is drawn where its instances are: the bounds of all of them (in the mesh's space), once a frame
         for (const o of objects) {
             const mesh = o as any
@@ -87,6 +93,24 @@ export class TransmissionSorter {
         return this._layerCount
     }
 
+    /**
+     * The group of `object` in this frame: the objects of a group follow the ray through each other in their shader (the
+     * 'traced' glass of the BVH, the 'peeled' glass of the layers), so one is not refreshed into the scene another one
+     * samples, which would count it twice: two of a group overlapping on the screen are in the same layer
+     * ({@link layerOf}), and one drawn after another does not refresh ({@link refreshRect}). Glass of another group, or
+     * of none, between them still refreshes (and the refresh has all the glass drawn so far).
+     */
+    groupOf(object: Object3D): string | undefined {
+        return this._groups.get(object)
+    }
+
+    // whether the rays of `a` pass through `b` (the same group)
+    private _sameGroup(a: Object3D, b: Object3D): boolean {
+        const group = this._groups.get(a)
+        return group !== undefined && group === this._groups.get(b)
+    }
+
+    private readonly _groups = new Map<Object3D, string>()
     private readonly _frustum = new Frustum()
     private readonly _layers = new Map<Object3D, number>()
     private _layerCount = 0
@@ -100,7 +124,7 @@ export class TransmissionSorter {
             let layer = 0
             for (let j = 0; j < i; j++) {
                 const l = this._layers.get(sorted[j])!
-                if (l >= layer && this.rectOf(sorted[j]).intersectsBox(rect)) layer = l + 1
+                if (l >= layer && !this._sameGroup(sorted[i], sorted[j]) && this.rectOf(sorted[j]).intersectsBox(rect)) layer = l + 1
             }
             this._layers.set(sorted[i], layer)
             this._layerCount = Math.max(this._layerCount, layer + 1)
@@ -170,13 +194,14 @@ export class TransmissionSorter {
 
     /**
      * The part of the screen to refresh before `object` is drawn, in uv (0 to 1), or undefined: when its rectangle
-     * overlaps one of the objects drawn since the last refresh, the union of those (the only pixels that changed).
-     * Then records `object` as drawn (after the refresh, when there is one).
+     * overlaps one of the objects drawn since the last refresh (but those of its group, {@link groupOf}), the union of
+     * those (the only pixels that changed). Then records `object` as drawn (after the refresh, when there is one).
      */
     refreshRect(object: Object3D): Box2 | undefined {
         const rect = this.rectOf(object)
         let dirty: Box2 | undefined
-        if (this._drawn.some(r => r.intersectsBox(rect))) {
+        // glass of the same group is met by the ray of `object` itself ({@link groupOf})
+        if (this._drawn.some((r, i) => !this._sameGroup(object, this._drawnObjects[i]) && r.intersectsBox(rect))) {
             dirty = this._dirty.makeEmpty()
             for (const r of this._drawn) dirty.union(r)
             // NDC to uv

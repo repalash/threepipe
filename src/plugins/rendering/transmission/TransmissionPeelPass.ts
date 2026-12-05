@@ -98,6 +98,13 @@ export class TransmissionPeelPass {
         return this._objects.length
     }
 
+    /**
+     * Whether `object` was drawn in the last {@link render}: its surfaces are in the layers.
+     */
+    peels(object: Object3D): boolean {
+        return this._objects.includes(object)
+    }
+
     private _atlas?: WebGLRenderTarget
     private _layerTarget?: WebGLRenderTarget
     private readonly _objects: Object3D[] = []
