@@ -108,7 +108,7 @@ const _camera = new Vector3()
  * The picking radius of a Points object with a {@link PointsMaterial2}, in world units, for
  * `raycaster.params.Points.threshold`: half the size of its points as they are drawn. In the `'world'` mode it's half
  * the size (with the object's scale); in the `'pixels'` and `'attenuated'` modes the size on screen is turned into world
- * units at the distance of the cloud (its bounding sphere's centre); all modes keep the material's pixel limits. Needs
+ * units at the depth of the cloud in front of the camera (its bounding sphere's centre); all modes keep the material's pixel limits. Needs
  * the raycaster's camera (`setFromCamera`) and a render of the material (its `lastViewHeight`) for the pixel sizes;
  * returns `undefined` for other materials (three.js' threshold stays).
  */
@@ -124,7 +124,9 @@ export function pointsRaycastThreshold(points: Points, raycaster: Raycaster): nu
     if (!geometry.boundingSphere) geometry.computeBoundingSphere()
     _center.copy(geometry.boundingSphere!.center).applyMatrix4(points.matrixWorld)
     const perspective = camera.projectionMatrix.elements[11] === -1
-    const distance = Math.max(1e-6, _center.distanceTo(camera.getWorldPosition(_camera)))
+    // the depth in front of the camera, as the shader divides by (-mvPosition.z), not the distance: off the axis of the
+    // view the distance is longer
+    const distance = Math.max(1e-6, -_camera.copy(_center).applyMatrix4(camera.matrixWorldInverse).z)
     const projection = camera.projectionMatrix.elements[5] // as in pointsSizeVertexGLSL
     // world units per CSS pixel at that distance
     const worldPerPixel = perspective ? 2 * distance / (projection * height) : 2 / (projection * height)

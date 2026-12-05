@@ -70,9 +70,9 @@ describe('pointsRaycastThreshold', () => {
     it('pixel sizes become world units at the distance of the cloud, within the pixel limits', () => {
         const camera = new tp.PerspectiveCamera(90, 1, 0.1, 100) // projection[1][1] = 1
         camera.updateMatrixWorld(true)
-        const height = 1000 // about 2 * 10 / (1 * 1000) = 0.02 world units a pixel at that distance
-        const centre = Math.hypot(0.5, 10) // the distance to the bounding sphere's centre, (0.5, 0, -10)
-        const perPixel = 2 * centre / height
+        const height = 1000 // 2 * 10 / (1 * 1000) = 0.02 world units a pixel at that depth
+        const depth = 10 // the depth of the bounding sphere's centre (0.5, 0, -10) in front of the camera
+        const perPixel = 2 * depth / height
         const pixels = cloud(new tp.PointsMaterial2({sizeMode: 'pixels', size: 10}))
         pixels.material.lastViewHeight = height
         expect(pointsRaycastThreshold(pixels, raycaster(camera))).toBeCloseTo(5 * perPixel, 6)
@@ -107,5 +107,68 @@ describe('PickingPlugin and points', () => {
         const buttons = plugin.objectMaterialManageUiConfig(points)
         const shown = buttons.filter((b: any) => !(typeof b.hidden === 'function' ? b.hidden() : b.hidden)).map((b: any) => b.label)
         expect(shown).toEqual(['New Points Material'])
+    })
+})
+
+describe('Codex review fixes', () => {
+    it('a converted three.js PointsMaterial has no pixel limits (three.js has none)', () => {
+        const m = new tp.PointsMaterial2().setValues(new tp.PointsMaterial({size: 0.01}))
+        expect([m.minPixelSize, m.maxPixelSize]).toEqual([0, tp.PointsMaterial2.NoMaxPixelSize])
+        expect(new tp.PointsMaterial2({size: 0.01}).minPixelSize).toBe(2) // its own default stays
+    })
+
+    it('picking uses the depth in front of the camera, not the distance (a cloud off the axis of the view)', () => {
+        const camera = new tp.PerspectiveCamera(90, 1, 0.1, 100)
+        camera.updateMatrixWorld(true)
+        const g = new tp.BufferGeometry()
+        g.setAttribute('position', new tp.Float32BufferAttribute([0, 0, 0], 3))
+        const points = new tp.Points(g, new tp.PointsMaterial2({sizeMode: 'pixels', size: 10}))
+        points.position.set(10, 0, -10) // 10 deep, 14.1 away
+        points.updateMatrixWorld(true)
+        points.material.lastViewHeight = 1000
+        const r = Object.assign(new tp.Raycaster(), {camera})
+        expect(pointsRaycastThreshold(points, r)).toBeCloseTo(5 * 2 * 10 / 1000, 6)
+    })
+
+    it('a customGBufferMaterial set before the upgrade is kept', () => {
+        const points = new tp.Points(new tp.BufferGeometry(), new tp.PointsMaterial2())
+        const mine = new tp.MeshBasicMaterial()
+        ;(points as any).customGBufferMaterial = mine
+        tp.iObjectCommons.upgradeObject3D.call(points)
+        expect((points as any).customGBufferMaterial).toBe(mine)
+    })
+
+    it('a custom GBuffer material is in the GBuffer as its object\'s own material would be (transparency)', () => {
+        const pass = new tp.GBufferRenderPass('gbuffer', () => undefined, new tp.MeshBasicMaterial(), new tp.Color(), 1)
+        const custom = new tp.MeshBasicMaterial()
+        const half = new tp.PointsMaterial2({transparent: true, opacity: 0.5})
+        pass.setMaterialSource(custom, half)
+        pass.preprocessMaterial(custom)
+        expect(custom.transparent).toBe(true) // left out, as a half transparent mesh is
+        const full = new tp.PointsMaterial2({transparent: true, opacity: 1})
+        const custom2 = new tp.MeshBasicMaterial()
+        pass.setMaterialSource(custom2, full)
+        pass.preprocessMaterial(custom2)
+        expect(custom2.transparent).toBe(false) // drawn as opaque, as a fully opaque transparent mesh is
+    })
+
+    it('the GBuffer material a Points object made is disposed with it; one set from outside is not', () => {
+        const points = new tp.Points(new tp.BufferGeometry(), new tp.PointsMaterial2())
+        tp.iObjectCommons.upgradeObject3D.call(points)
+        const made = (points as any).customGBufferMaterial
+        let disposed = 0
+        made.addEventListener('dispose', () => disposed++)
+        points.dispose()
+        expect(disposed).toBe(1)
+        expect((points as any).customGBufferMaterial).not.toBe(made) // made again if it's used after
+
+        const other = new tp.Points(new tp.BufferGeometry(), new tp.PointsMaterial2())
+        tp.iObjectCommons.upgradeObject3D.call(other)
+        const mine = new tp.MeshBasicMaterial()
+        let mineDisposed = 0
+        mine.addEventListener('dispose', () => mineDisposed++)
+        ;(other as any).customGBufferMaterial = mine
+        other.dispose()
+        expect(mineDisposed).toBe(0)
     })
 })
