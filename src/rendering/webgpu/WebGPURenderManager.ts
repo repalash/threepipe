@@ -2,29 +2,23 @@ import {
     ACESFilmicToneMapping,
     AgXToneMapping,
     CineonToneMapping,
-    Color,
-    CubeUVReflectionMapping,
-    EquirectangularReflectionMapping,
-    EquirectangularRefractionMapping,
     Light,
+    LightShadow,
     LinearToneMapping,
     NeutralToneMapping,
     NoToneMapping,
     PCFShadowMap,
     ReinhardToneMapping,
     SRGBColorSpace,
-    Texture,
     ToneMapping,
-    Vector2,
 } from 'three'
-import type {Node, WebGPURenderer} from 'three/webgpu'
+import type {WebGPURenderer} from 'three/webgpu'
 import {serializable, serialize} from 'ts-browser-helpers'
-import {uiDropdown, uiFolderContainer, uiMonitor, UiObjectConfig, uiSlider} from 'uiconfig.js'
-import {RenderTargetManager} from '../RenderTargetManager'
-import type {IRenderManagerEventMap, IRenderManagerOptions, IRenderManagerUpdateEvent} from '../../core/IRenderer'
+import {uiDropdown, uiFolderContainer, uiMonitor, uiSlider} from 'uiconfig.js'
+import {BaseRenderManager} from '../BaseRenderManager'
+import type {IRenderManagerOptions} from '../../core/IRenderer'
 import {AmbientLight2, DirectionalLight2, HemisphereLight2, PointLight2, RectAreaLight2, SpotLight2} from '../../core'
 import type {IScene, ITexture} from '../../core'
-import type {IPassID, IPipelinePass} from '../../postprocessing'
 
 type ThreeWebGPUModule = typeof import('three/webgpu')
 type WebGPURendererParameters = NonNullable<ConstructorParameters<ThreeWebGPUModule['WebGPURenderer']>[0]>
@@ -47,14 +41,14 @@ export interface WebGPURenderManagerOptions extends IRenderManagerOptions {
  * load the WebGPU renderer. The renderer initialises asynchronously, the viewer starts rendering once {@link ready}
  * resolves.
  *
- * Not supported yet: pipeline passes (EffectComposer / GLSL passes and the plugins that register them), material
+ * Not supported yet: pipeline passes (the effect composer and GLSL passes, and the plugins that register them), material
  * extensions (`onBeforeCompile`), `blit`, `clearColor` and render target readback.
  *
- * Use with `new ThreeViewer({..., rmClass: WebGPURenderManager, tonemap: false})`.
+ * Use with `new ThreeViewer({..., renderer: 'webgpu'})`.
  */
 @serializable('WebGPURenderManager')
 @uiFolderContainer('Render Manager (WebGPU)')
-export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEventMap> {
+export class WebGPURenderManager extends BaseRenderManager {
     readonly isWebGPURenderManager = true
     get isWebGL2() {
         return false
@@ -68,20 +62,6 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
     @uiMonitor('Backend')
     protected _backendName = 'initialising'
 
-    @uiMonitor('Render Size')
-    private readonly _renderSize: Vector2
-    private _renderScale: number
-    @uiSlider('Render Scale', [0.1, 8], 0.05)
-    get renderScale(): number {
-        return this._renderScale
-    }
-    set renderScale(value: number) {
-        if (value !== this._renderScale) {
-            this._renderScale = value
-            this.setSize(undefined, undefined, true)
-        }
-    }
-
     @serialize()
     @uiDropdown('Tone Mapping', [
         ['None', NoToneMapping], ['Linear', LinearToneMapping], ['Reinhard', ReinhardToneMapping], ['Cineon', CineonToneMapping],
@@ -93,27 +73,13 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
     @uiSlider('Exposure', [0, 4], 0.01)
         toneMappingExposure = 1
 
-    /**
-     * Default value for renderToScreen in {@link render}
-     */
-    defaultRenderToScreen = true
-    public frameWaitTime = 0
-
     protected _renderer: WebGPURenderer | undefined
-    protected _three: ThreeWebGPUModule | undefined
-    protected _dirty = true
-    private _frameCount = 0
-    private _totalFrameCount = 0
-    private _lastTime = 0
     private _shadowsNeedUpdate = true
-    private _passes: IPipelinePass[] = []
     private _warnedPasses = new Set<string>()
 
-    constructor({canvas, alpha = true, renderScale = 1, powerPreference, forceWebGL = false, antialias = false}: WebGPURenderManagerOptions) {
-        super()
-        this.animationLoop = this.animationLoop.bind(this)
-        this._renderSize = new Vector2(canvas.clientWidth, canvas.clientHeight)
-        this._renderScale = renderScale
+    constructor(options: WebGPURenderManagerOptions) {
+        super(options)
+        const {canvas, alpha = true, powerPreference, forceWebGL = false, antialias = false} = options
         this.ready = this._initRenderer({
             canvas, alpha, forceWebGL, antialias,
             powerPreference: powerPreference === 'default' ? undefined : powerPreference, // WebGL 'default' has no GPUPowerPreference equivalent
@@ -124,12 +90,10 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
         const three = await import('three/webgpu')
         const renderer = new three.WebGPURenderer(parameters)
         await renderer.init()
-        this._three = three
         this._renderer = renderer
         this._backendName = (renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2 (fallback)'
 
-        renderer.setSize(this._renderSize.width, this._renderSize.height, false)
-        renderer.setPixelRatio(this._renderScale)
+        this._setRendererSize(this._renderSize.width, this._renderSize.height, this._renderScale)
         renderer.outputColorSpace = SRGBColorSpace
         renderer.setClearColor(0x000000, 0)
         renderer.shadowMap.enabled = true
@@ -150,7 +114,7 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
      * threepipe light classes are registered with the light node of their three.js base class.
      */
     protected _registerLightClasses(renderer: WebGPURenderer) {
-        const library = renderer.library as any // @types/three r177 types getLightNodeClass/addLight with a light instance, three.js passes the class
+        const library = renderer.library as any // the types take a light instance, three.js passes the class
         for (const light of [AmbientLight2, DirectionalLight2, HemisphereLight2, PointLight2, RectAreaLight2, SpotLight2]) {
             const base = Object.getPrototypeOf(light)
             const node = library.getLightNodeClass(base)
@@ -169,93 +133,45 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
         return undefined
     }
 
-    animationLoop(time: number, frame?: XRFrame) {
-        const deltaTime = time - this._lastTime
-        this._lastTime = time
-        this.frameWaitTime -= deltaTime
-        if (this.frameWaitTime > 0) return
-        this.frameWaitTime = 0
-        this.dispatchEvent({type: 'animationLoop', deltaTime, time, renderer: this._renderer as any, xrFrame: frame})
+    protected _setRendererSize(width: number, height: number, pixelRatio: number) {
+        if (!this._renderer) return // set in _initRenderer
+        this._renderer.setSize(width, height, false)
+        this._renderer.setPixelRatio(pixelRatio)
     }
 
-    setSize(width?: number, height?: number, force = false) {
-        if (!force &&
-            (width ? Math.abs(width - this._renderSize.width) : 0) +
-            (height ? Math.abs(height - this._renderSize.height) : 0) < 0.1
-        ) return
-        if (width) this._renderSize.width = width
-        if (height) this._renderSize.height = height
-        if (this._renderer) {
-            this._renderer.setSize(this._renderSize.width, this._renderSize.height, false)
-            this._renderer.setPixelRatio(this._renderScale)
-        }
-        this.resizeTrackedTargets()
-        this.dispatchEvent({type: 'resize'})
-        this._updated({change: 'size', data: this._renderSize.toArray()})
-        this.reset()
+    protected _isPresentingXR(): boolean {
+        return this._renderer?.xr.isPresenting ?? false
+    }
+
+    get needsRender(): boolean {
+        return !!this._renderer && super.needsRender
     }
 
     render(scene: IScene, renderToScreen?: boolean): void {
         const renderer = this._renderer
         if (!renderer) return
+        if (this._passesNeedsUpdate) {
+            this._refreshPipeline()
+            this.refreshPasses()
+        }
         renderToScreen = renderToScreen ?? this.defaultRenderToScreen
-        for (const pass of this._passes) this._warnPass(pass)
 
         this.dispatchEvent({type: 'preRender', scene, renderToScreen})
 
         renderer.toneMapping = this.toneMapping
         renderer.toneMappingExposure = this.toneMappingExposure
         if (this._shadowsNeedUpdate) this._updateShadows(scene)
-        const lastBackgroundNode = this._setBackground(scene, renderer)
 
         renderer.setRenderTarget(null)
         renderer.render(scene, scene.renderCamera)
-
-        ;(scene as any).backgroundNode = lastBackgroundNode
 
         this.dispatchEvent({type: 'postRender', scene, renderToScreen})
         if (renderToScreen) this.incRenderToScreen()
         this._dirty = false
     }
 
-    incRenderToScreen() {
-        this._frameCount += 1
-        this._totalFrameCount += 1
-    }
-
-    onPostFrame = () => {
-        for (const pass of this._passes) {
-            if (pass.enabled && pass.onPostFrame) pass.onPostFrame?.(this as any)
-        }
-    }
-
-    get needsRender(): boolean {
-        if (!this._renderer) return false
-        if (this.renderSize.x < 1 || this.renderSize.y < 1) return false
-        return this._dirty
-    }
-
-    setDirty(reset = false): void {
-        this._dirty = true
-        if (reset) this.reset()
-    }
-
-    reset(): void {
-        this._frameCount = 0
-        this._dirty = true
-    }
-
     resetShadows(): void {
         this._shadowsNeedUpdate = true
-    }
-
-    /**
-     * Called by the viewer when lights or the scene change. `RenderManager` then recounts the shadow maps it keeps under
-     * `maxShadowMaps` (the textures a WebGL shader can sample). There is no shadow map budget on WebGPU yet: every light
-     * that casts shadows keeps them, so this does nothing.
-     */
-    shadowBudgetNeedsUpdate(): void {
-        return
     }
 
     /**
@@ -264,7 +180,7 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
      */
     protected _updateShadows(scene: IScene) {
         scene.traverse((o) => {
-            const light = o as Light
+            const light = o as Light & {shadow?: LightShadow}
             if (!light.isLight || !light.castShadow || !light.shadow) return
             light.shadow.autoUpdate = false
             light.shadow.needsUpdate = true
@@ -272,109 +188,16 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
         this._shadowsNeedUpdate = false
     }
 
-    private _backgroundNodes = new WeakMap<Texture, Node>()
-    private _backgroundTint: any // UniformNode<Color>
-
     /**
-     * Maps the scene background options of threepipe (which WebGLRenderer supports through the three.js fork) to
-     * WebGPURenderer: `background = 'environment'`, `backgroundColor` as clear color when there is no background, and
-     * `backgroundColor` as a tint of a background texture.
-     * Returns the previous `scene.backgroundNode` to restore after rendering.
+     * Pipeline passes are not rendered yet: each enabled pass is named once in a warning.
      */
-    protected _setBackground(scene: IScene, renderer: WebGPURenderer): Node | null {
-        const s = scene as IScene & {backgroundNode?: any, backgroundColor?: Color | null}
-        const last = s.backgroundNode ?? null
-        const tsl = this._three!.TSL
-        const background = s.background as any
-        const color = s.backgroundColor
-        if (!background && color) renderer.setClearColor(color, 1)
-        else renderer.setClearColor(0x000000, 0)
-        if (last) return last
-        const tex: Texture | null | undefined = background === 'environment' ? s.environment : background?.isTexture ? background : null
-        if (!tex) return last
-        const tinted = color && !(color.r === 1 && color.g === 1 && color.b === 1)
-        if (background !== 'environment' && !tinted) return last // supported by WebGPURenderer directly
-        let node = this._backgroundNodes.get(tex)
-        if (!node) {
-            node = this._textureBackgroundNode(tex)
-            this._backgroundNodes.set(tex, node)
+    refreshPasses(): void {
+        this._passesNeedsUpdate = false
+        for (const pass of this._passes) {
+            if (!pass.enabled || this._warnedPasses.has(pass.passId)) continue
+            this._warnedPasses.add(pass.passId)
+            console.warn(`WebGPURenderManager: pipeline passes are not supported yet, pass "${pass.passId}" is not rendered.`)
         }
-        if (tinted) {
-            if (!this._backgroundTint) this._backgroundTint = tsl.uniform(new Color())
-            this._backgroundTint.value.copy(color)
-            node = tsl.mul(node, this._backgroundTint)
-        }
-        s.backgroundNode = node
-        return last
-    }
-
-    /**
-     * Background node for a texture, like `NodeManager.updateBackground` in three.js. Equirectangular maps are sampled
-     * directly with the background direction (`cubeMapNode` used by three.js is not part of the public TSL API).
-     */
-    protected _textureBackgroundNode(tex: Texture): Node {
-        const tsl = this._three!.TSL
-        if (tex.mapping === CubeUVReflectionMapping) return tsl.pmremTexture(tex)
-        const direction = tsl.backgroundRotation.mul(tsl.normalWorld)
-        if ((tex as any).isCubeTexture) return tsl.cubeTexture(tex as any, direction)
-        if (tex.mapping === EquirectangularReflectionMapping || tex.mapping === EquirectangularRefractionMapping)
-            return tsl.texture(tex, tsl.equirectUV(direction))
-        const node = tsl.texture(tex, tsl.screenUV.flipY());
-        (node as any).setUpdateMatrix(true) // missing in @types/three r177
-        return node
-    }
-
-    // region Passes (not supported yet)
-
-    registerPass(pass: IPipelinePass, replaceId = true): void {
-        if (replaceId) {
-            for (const pass1 of [...this._passes]) {
-                if (pass.passId === pass1.passId) this.unregisterPass(pass1)
-            }
-        }
-        this._passes.push(pass)
-        this._updated({change: 'registerPass', pass})
-    }
-
-    unregisterPass(pass: IPipelinePass): void {
-        const i = this._passes.indexOf(pass)
-        if (i < 0) return
-        this._passes.splice(i, 1)
-        this._updated({change: 'unregisterPass', pass})
-    }
-
-    get passes(): IPipelinePass[] {
-        return this._passes
-    }
-
-    get pipeline(): IPassID[] {
-        return []
-    }
-
-    private _warnPass(pass: IPipelinePass) {
-        if (!pass.enabled || this._warnedPasses.has(pass.passId)) return
-        this._warnedPasses.add(pass.passId)
-        console.warn(`WebGPURenderManager: pipeline passes are not supported yet, pass "${pass.passId}" is not rendered.`)
-    }
-
-    // endregion
-
-    get frameCount(): number {
-        return this._frameCount
-    }
-    get totalFrameCount(): number {
-        return this._totalFrameCount
-    }
-    resetTotalFrameCount(): void {
-        this._totalFrameCount = 0
-    }
-
-    /**
-     * The size set in the three.js renderer.
-     * Final size is renderSize * renderScale
-     */
-    get renderSize(): Vector2 {
-        return this._renderSize
     }
 
     updateShaderProperties(_material: any): this {
@@ -396,10 +219,5 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
     dispose(clear = true): void {
         super.dispose(clear)
         this._renderer?.dispose()
-    }
-
-    uiConfig?: UiObjectConfig
-    private _updated(data?: IRenderManagerUpdateEvent) {
-        this.dispatchEvent({...data, type: 'update'})
     }
 }

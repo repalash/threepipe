@@ -1,6 +1,7 @@
 export {RenderManager} from './RenderManager'
 export {HiddenPageClock} from './HiddenPageClock'
 export {RenderTargetManager} from './RenderTargetManager'
+export {BaseRenderManager} from './BaseRenderManager'
 export {createRenderTargetKey} from './RenderTarget'
 export type {IRenderTarget, CreateRenderTargetOptions} from './RenderTarget'
 export {WebGPURenderManager} from './webgpu/WebGPURenderManager'
