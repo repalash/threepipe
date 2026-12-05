@@ -1,0 +1,192 @@
+import {BufferAttribute, BufferGeometry, DataTexture, Material, Matrix3, Mesh, Object3D} from 'three'
+import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {TransmissionMediaTable, transmissionMediumKey} from './TransmissionMediaTable'
+
+/**
+ * The parts of three-mesh-bvh (0.9.5 or newer) that {@link TransmissionGlassTracer} uses. The module itself
+ * (`import * as bvh from 'three-mesh-bvh'`, or `await import('three-mesh-bvh')`) fits this type.
+ */
+export interface TransmissionTracerBVHLib {
+    MeshBVH: new (geometry: BufferGeometry, options?: {strategy?: number, targetLeafSize?: number}) => object
+    MeshBVHUniformStruct: new () => {updateFrom(bvh: any): void, dispose(): void}
+    FloatVertexAttributeTexture: new () => DataTexture & {updateFrom(attribute: BufferAttribute): void}
+    SAH: number
+    /** GLSL: the structs of the shader BVH */
+    shaderStructs: string
+    /** GLSL: the triangle test and bvhIntersectFirstHit of the shader BVH */
+    shaderIntersectFunction: string
+}
+
+/**
+ * Glass-only ray tracing for the 'traced' refraction model (TransmissionPlugin): one BVH of every glass
+ * mesh with that model, in world space, read by the transmission shader (three-mesh-bvh's shader BVH,
+ * transmissionRefraction.glsl `transmissionExitTraced`). A pixel of glass refracts at its surface and the shader
+ * follows the ray through every glass surface it meets (the inner walls of a vase, a thick bottom, the liquid in a
+ * glass, the glass behind), with the index and the absorption of each material, until it leaves all glass; the screen
+ * trace of the other models takes it from there.
+ *
+ * Per vertex, a texture holds the world normal and the material index ({@link normals}); per material, two texels hold
+ * the index of refraction and the absorption ({@link media}). Rebuilt only when the glass set, a geometry, a transform
+ * or a material changes ({@link update}); a static scene builds once.
+ *
+ * Needs three-mesh-bvh ({@link lib}): given to the constructor or to {@link setLib}. Without it, {@link update} only
+ * finds the traced meshes ({@link needsLib}), and the shader cannot trace ({@link ready}).
+ */
+export class TransmissionGlassTracer {
+    /**
+     * three-mesh-bvh, see {@link TransmissionTracerBVHLib}.
+     */
+    lib?: TransmissionTracerBVHLib
+    /**
+     * The shader BVH (MeshBVHUniformStruct), after the first build.
+     */
+    bvh?: InstanceType<TransmissionTracerBVHLib['MeshBVHUniformStruct']>
+    /**
+     * Per vertex of the merged geometry: world normal (xyz) and the material index (w). After the first build.
+     */
+    normals?: InstanceType<TransmissionTracerBVHLib['FloatVertexAttributeTexture']>
+    /**
+     * The traced materials: their index (the w of {@link normals}) and their ior and absorption.
+     */
+    readonly media = new TransmissionMediaTable()
+    /**
+     * The texture of {@link media}.
+     */
+    get materials(): DataTexture {
+        return this.media.texture
+    }
+    /**
+     * The index of each traced material in {@link materials}.
+     */
+    get materialIndex(): Map<Material, number> {
+        return this.media.index
+    }
+    /**
+     * The glass meshes of the current BVH and their triangle count.
+     */
+    meshCount = 0
+    triangleCount = 0
+    /**
+     * Whether a material is traced: set by TransmissionPlugin (transmissive, 'traced' model).
+     */
+    isTracedMaterial: (material: Material) => boolean = () => false
+
+    /**
+     * True when the last {@link update} found traced glass but there is no {@link lib} to build its BVH.
+     */
+    needsLib = false
+
+    private _key = ''
+    private _meshes: Mesh[] = []
+
+    constructor(lib?: TransmissionTracerBVHLib) {
+        if (lib) this.setLib(lib)
+    }
+
+    /**
+     * Sets three-mesh-bvh; the BVH is built on the next {@link update}.
+     */
+    setLib(lib: TransmissionTracerBVHLib): void {
+        if (this.lib === lib) return
+        this.lib = lib
+        this._key = ''
+    }
+
+    /**
+     * True when the shader can read the BVH: it was built ({@link bvh}, {@link normals}).
+     */
+    get ready(): boolean {
+        return !!this.bvh && !!this.normals
+    }
+
+    /**
+     * Rebuilds the BVH when the traced meshes of `scene` (visible, with a traced material), their geometry, their world
+     * transforms or their materials changed. Returns whether there is any traced glass.
+     */
+    update(scene: Object3D): boolean {
+        this._meshes.length = 0
+        scene.traverseVisible(o => {
+            const m = o as Mesh
+            if (!m.isMesh || !m.geometry?.attributes.position) return
+            // the BVH is of the static geometry: instances, skinning and morphs are not traced (their rays leave the
+            // glass at the first surface, as 'thin' after one refraction)
+            if ((m as any).isInstancedMesh || (m as any).isSkinnedMesh || m.geometry.morphAttributes.position) return
+            const mats = Array.isArray(m.material) ? m.material : [m.material]
+            if (mats.some(mat => mat && this.isTracedMaterial(mat))) this._meshes.push(m)
+        })
+        const key = this._meshes.map(m => {
+            const mats = Array.isArray(m.material) ? m.material : [m.material]
+            return m.uuid + ':' + m.geometry.uuid + ':' + (m.geometry.attributes.position as BufferAttribute).version + ':' +
+                m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' + mats.map(transmissionMediumKey).join('/')
+        }).join('|')
+        this.needsLib = !this.lib && this._meshes.length > 0
+        if (!this.lib) return false
+        if (key === this._key) return this._meshes.length > 0
+        this._key = key
+        this._build()
+        return this._meshes.length > 0
+    }
+
+    private _build() {
+        const lib = this.lib
+        if (!lib) return
+        this.bvh ??= new lib.MeshBVHUniformStruct()
+        this.normals ??= new lib.FloatVertexAttributeTexture()
+        // the traced materials in the order they are met (the indices in the geometry)
+        const traced: Material[] = []
+        for (const mesh of this._meshes) {
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+            for (const mat of mats) if (mat && this.isTracedMaterial(mat)) traced.push(mat)
+        }
+        this.media.update(traced)
+        const parts: BufferGeometry[] = []
+        const normalMatrix = new Matrix3()
+        for (const mesh of this._meshes) {
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+            const src = mesh.geometry
+            const groups = src.groups.length && Array.isArray(mesh.material) ? src.groups : [{start: 0, count: src.index ? src.index.count : src.attributes.position.count, materialIndex: 0}]
+            normalMatrix.getNormalMatrix(mesh.matrixWorld)
+            for (const group of groups) {
+                const mat = mats[group.materialIndex ?? 0]
+                if (!mat || !this.isTracedMaterial(mat)) continue
+                const g = new BufferGeometry()
+                g.setAttribute('position', src.attributes.position.clone())
+                if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone())
+                else g.computeVertexNormals()
+                if (src.index) g.setIndex(Array.from(src.index.array.slice(group.start, group.start + group.count)))
+                else g.setIndex(Array.from({length: group.count}, (_, i) => group.start + i))
+                g.applyMatrix4(mesh.matrixWorld) // positions and normals to world space
+                const n = g.attributes.normal, count = n.count
+                const data = new Float32Array(count * 4), index = this.materialIndex.get(mat)!
+                for (let i = 0; i < count; i++) {
+                    data[i * 4] = n.getX(i); data[i * 4 + 1] = n.getY(i); data[i * 4 + 2] = n.getZ(i); data[i * 4 + 3] = index
+                }
+                g.setAttribute('traceData', new BufferAttribute(data, 4))
+                g.deleteAttribute('normal')
+                parts.push(g)
+            }
+        }
+        this.meshCount = this._meshes.length
+        if (!parts.length) { this.triangleCount = 0; return }
+        const merged = mergeGeometries(parts)
+        parts.forEach(p => p.dispose())
+        if (!merged) { this.triangleCount = 0; return }
+        this.triangleCount = merged.index!.count / 3
+        // SAH: the glass meshes are few and detailed; the tracer walks the tree up to TRANSMISSION_TRACE_BOUNCES times a pixel.
+        // targetLeafSize is the name from 0.9.11 (maxLeafTris before, deprecated); older versions use their default
+        const bvh = new lib.MeshBVH(merged, {strategy: lib.SAH, targetLeafSize: 4})
+        this.bvh.updateFrom(bvh)
+        this.normals.updateFrom(merged.attributes.traceData as BufferAttribute)
+        merged.dispose()
+    }
+
+    dispose(): void {
+        this.bvh?.dispose()
+        this.normals?.dispose()
+        // made again by the next build
+        this.bvh = undefined
+        this.normals = undefined
+        this.media.dispose()
+        this._key = ''
+    }
+}

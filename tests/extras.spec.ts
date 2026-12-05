@@ -90,6 +90,7 @@ test('filmic-grain-plugin', async({page}) => expect(page).toHaveTitle('Filmic Gr
 test('follow-path-constraint', async({page}) => expect(page).toHaveTitle('Follow Path Constraint'))
 test('fragment-clipping-extension-plugin', async({page}) => expect(page).toHaveTitle('Fragment Clipping Extension Plugin'))
 test('geometry-generator-plugin', async({page}) => expect(page).toHaveTitle('Geometry Generator Plugin'))
+test('glass-cornell-box', async({page}) => expect(page).toHaveTitle('Glass Cornell Box'))
 test('gltf-export', async({page}) => expect(page).toHaveTitle('GLTF Export'))
 test('gltf-export-base-path', async({page}) => expect(page).toHaveTitle('GLTF Export (Base Path)'))
 test('gltf-khr-material-variants-plugin', async({page}) => expect(page).toHaveTitle('glTF KHR Material Variants Plugin'))

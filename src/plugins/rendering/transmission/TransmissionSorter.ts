@@ -1,0 +1,304 @@
+import {Box2, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
+
+/**
+ * The order and the screen rectangles of the transmissive objects for the sorted transmission render of ExtendedRenderPass
+ * (TransmissionPlugin.sortedTransmission): the objects are drawn one after the other, farthest first, and each one
+ * samples the scene with the glass drawn before it (a refreshed copy), so a liquid in a glass and a glass behind
+ * another are seen through the glass in front.
+ *
+ * The distance of an object is the distance from the camera to the nearest point of its bounding sphere: a liquid
+ * inside a glass is nearer to its centre than the glass but its sphere is smaller, so it is drawn first (three's
+ * order, the distance of the object's origin, has no order for the two).
+ * Valid between {@link begin} and the end of the render; the caches are per frame.
+ *
+ * Each object is drawn over the scene as if it were in air, so an object inside another one (ice in water) gets the
+ * medium around it from {@link outerIorOf}: the refraction at its surfaces is by the ratio of the two indices (ice in
+ * water bends light by 1.31 / 1.333, almost not at all), and the outer object refracts it again when it is drawn.
+ */
+export class TransmissionSorter {
+    private readonly _near = new Map<Object3D, number>()
+    private readonly _rects = new Map<Object3D, Box2>()
+    private readonly _drawn: Box2[] = []
+    private readonly _drawnObjects: Object3D[] = []
+    private _objects: Object3D[] = []
+    private readonly _projScreen = new Matrix4()
+    private readonly _cameraPosition = new Vector3()
+
+    private _containers = new Map<Object3D, Object3D | undefined>()
+    private _containersKey = ''
+
+    /**
+     * Starts a frame: clears the caches and the rectangles drawn, and finds the objects of `scene` that contain
+     * another one ({@link outerIorOf}) when the transmissive objects or their transforms changed.
+     * `isVolume`: whether a material is a transmissive volume that can contain another object (thickness > 0).
+     */
+    begin(camera: Camera, scene: Object3D, isVolume: (material: Material) => boolean): void {
+        this._near.clear()
+        this._rects.clear()
+        this._drawn.length = 0
+        this._drawnObjects.length = 0
+        this.refreshedObjects.length = 0
+        camera.updateMatrixWorld()
+        this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        this._cameraPosition.setFromMatrixPosition(camera.matrixWorld)
+        const objects: Object3D[] = []
+        collectTransmissive(scene, camera, objects)
+        this._updateContainers(objects, isVolume)
+        // the layers of the objects three draws (frustum culled as three)
+        this._frustum.setFromProjectionMatrix(this._projScreen)
+        this._objects = objects.filter(o => !o.frustumCulled || this._frustum.intersectsObject(o))
+        this._updateLayers(this._objects)
+    }
+
+    /**
+     * The transmissive objects three draws in this frame (visible, in the camera's layers, frustum culled as three).
+     */
+    get objects(): readonly Object3D[] {
+        return this._objects
+    }
+
+    /**
+     * The objects drawn since the refresh before the last one {@link refreshRect} returned: the glass the last refresh
+     * added to the scene.
+     */
+    readonly refreshedObjects: Object3D[] = []
+
+    /**
+     * The layer of `object` in this frame: 0 for an object with no farther object overlapping it on the screen, else
+     * one more than the highest layer of those. The objects of a layer do not overlap, so they are drawn without a
+     * refresh between them and their back faces fit in one target; the layers are drawn in order (glass behind glass,
+     * a liquid in a glass, ice in the liquid: 0, 1, 2), so the chain is made again only between layers.
+     */
+    layerOf(object: Object3D): number {
+        return this._layers.get(object) ?? 0
+    }
+
+    /**
+     * The number of layers in this frame ({@link layerOf}).
+     */
+    get layerCount(): number {
+        return this._layerCount
+    }
+
+    private readonly _frustum = new Frustum()
+    private readonly _layers = new Map<Object3D, number>()
+    private _layerCount = 0
+
+    private _updateLayers(objects: Object3D[]) {
+        this._layers.clear()
+        this._layerCount = 0
+        const sorted = objects.slice().sort((a, b) => this.nearDistanceOf(b) - this.nearDistanceOf(a))
+        for (let i = 0; i < sorted.length; i++) {
+            const rect = this.rectOf(sorted[i])
+            let layer = 0
+            for (let j = 0; j < i; j++) {
+                const l = this._layers.get(sorted[j])!
+                if (l >= layer && this.rectOf(sorted[j]).intersectsBox(rect)) layer = l + 1
+            }
+            this._layers.set(sorted[i], layer)
+            this._layerCount = Math.max(this._layerCount, layer + 1)
+        }
+    }
+
+    /**
+     * The index of refraction of the medium around `object`: the ior of the smallest transmissive volume that contains
+     * the centre of its bounding sphere and is larger than it (a liquid in a glass is in the hollow of the glass, not
+     * in its walls, so it is in air), 1 when there is none.
+     */
+    outerIorOf(object: Object3D): number {
+        const container = this._containers.get(object)
+        const material = container ? volumeMaterialOf(container, this._isVolume) : undefined
+        return (material as any)?.ior ?? 1
+    }
+
+    private _isVolume: (material: Material) => boolean = () => false
+
+    // The containment only changes with the objects, their geometry and their transforms (not the camera): it is found
+    // again only then. A centre is inside a closed mesh when the rays from it cross the mesh an odd number of times.
+    private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean) {
+        this._isVolume = isVolume
+        const key = objects.map(o => o.uuid + (o as any).geometry.uuid + o.matrixWorld.elements.join(',')).join(';')
+        if (key === this._containersKey) return
+        this._containersKey = key
+        this._containers.clear()
+        const volumes = objects.filter(o => volumeMaterialOf(o, isVolume))
+        for (const object of objects) {
+            const sphere = this._worldSphere(object)
+            if (!sphere) continue
+            const center = sphere.center.clone()
+            const radius = sphere.radius
+            let best: Object3D | undefined
+            let bestRadius = Infinity
+            for (const volume of volumes) {
+                if (volume === object) continue
+                const s = this._worldSphere(volume)
+                if (!s || s.radius <= radius || s.radius >= bestRadius || !s.containsPoint(center)) continue
+                const r = s.radius
+                if (isInsideMesh(volume, center)) {
+                    best = volume
+                    bestRadius = r
+                }
+            }
+            this._containers.set(object, best)
+        }
+    }
+
+    /**
+     * The sort of three's transmissive list (WebGLRenderer.setTransparentSort): groupOrder, then renderOrder as three,
+     * then the layer ({@link layerOf}), then the farthest object first ({@link nearDistanceOf}), then the id.
+     */
+    readonly sort = (a: RenderItem, b: RenderItem): number => {
+        if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder
+        if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder
+        const layer = this.layerOf(a.object) - this.layerOf(b.object)
+        if (layer !== 0) return layer
+        const d = this.nearDistanceOf(b.object) - this.nearDistanceOf(a.object)
+        return d !== 0 ? d : a.id - b.id
+    }
+
+    /**
+     * The part of the screen to refresh before `object` is drawn, in uv (0 to 1), or undefined: when its rectangle
+     * overlaps one of the objects drawn since the last refresh, the union of those (the only pixels that changed).
+     * Then records `object` as drawn (after the refresh, when there is one).
+     */
+    refreshRect(object: Object3D): Box2 | undefined {
+        const rect = this.rectOf(object)
+        let dirty: Box2 | undefined
+        if (this._drawn.some(r => r.intersectsBox(rect))) {
+            dirty = this._dirty.makeEmpty()
+            for (const r of this._drawn) dirty.union(r)
+            // NDC to uv
+            dirty.min.addScalar(1).multiplyScalar(0.5)
+            dirty.max.addScalar(1).multiplyScalar(0.5)
+            this._drawn.length = 0
+            this.refreshedObjects.length = 0
+            this.refreshedObjects.push(...this._drawnObjects)
+            this._drawnObjects.length = 0
+        }
+        this._drawn.push(rect)
+        this._drawnObjects.push(object)
+        return dirty
+    }
+
+    private readonly _dirty = new Box2()
+
+    /**
+     * The distance from the camera to the nearest point of the bounding sphere of `object` (0 inside it).
+     */
+    nearDistanceOf(object: Object3D): number {
+        let d = this._near.get(object)
+        if (d === undefined) {
+            const sphere = this._worldSphere(object)
+            d = sphere ? Math.max(0, sphere.center.distanceTo(this._cameraPosition) - sphere.radius) : 0
+            this._near.set(object, d)
+        }
+        return d
+    }
+
+    /**
+     * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the bounding box of its geometry,
+     * the whole screen when the box crosses the camera plane, or with skinning or morph targets.
+     */
+    rectOf(object: Object3D): Box2 {
+        let rect = this._rects.get(object)
+        if (!rect) {
+            rect = new Box2()
+            const geometry = (object as any).geometry as BufferGeometry | undefined
+            if (geometry && !geometry.boundingBox) geometry.computeBoundingBox()
+            const o = object as any
+            // skinning and morph targets move the vertices out of the box of the geometry: the whole screen
+            if (!geometry?.boundingBox || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
+            else {
+                const box = geometry.boundingBox
+                tempMatrix.multiplyMatrices(this._projScreen, object.matrixWorld)
+                for (let i = 0; i < 8; i++) {
+                    tempVec4.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1)
+                        .applyMatrix4(tempMatrix)
+                    if (tempVec4.w <= 0) {
+                        rect.set(fullMin, fullMax)
+                        break
+                    }
+                    rect.expandByPoint(tempVec2.set(tempVec4.x / tempVec4.w, tempVec4.y / tempVec4.w))
+                }
+            }
+            this._rects.set(object, rect)
+        }
+        return rect
+    }
+
+    private _worldSphere(object: Object3D): Sphere | undefined {
+        const geometry = (object as any).geometry
+        if (!geometry) return undefined
+        if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+        if (!geometry.boundingSphere) return undefined
+        return tempSphere.copy(geometry.boundingSphere).applyMatrix4(object.matrixWorld)
+    }
+}
+
+// The visible transmissive meshes (visibility and layers as three, not the frustum: a container can be out of view).
+function collectTransmissive(object: Object3D, camera: Camera, out: Object3D[]) {
+    if (!object.visible) return
+    const o = object as any
+    if (o.isMesh && o.geometry && object.layers.test(camera.layers)) {
+        const material = o.material as Material | Material[] | undefined
+        if (material && (Array.isArray(material) ? material : [material]).some(m => m.visible && (m as any).transmission > 0)) out.push(object)
+    }
+    for (const child of object.children) collectTransmissive(child, camera, out)
+}
+
+function volumeMaterialOf(object: Object3D, isVolume: (material: Material) => boolean): Material | undefined {
+    const material = (object as any).material as Material | Material[] | undefined
+    return (Array.isArray(material) ? material : material ? [material] : []).find(m => m.visible && isVolume(m))
+}
+
+// Directions of the parity rays, not along the axes nor the diagonals (the edges and the vertices of modelled meshes).
+const insideRays = [new Vector3(0.48, 0.71, 0.52), new Vector3(-0.63, 0.29, -0.72), new Vector3(0.21, -0.86, 0.47)].map(v => v.normalize())
+
+// Whether `point` (world space) is inside the closed mesh `object`: at least two of the three rays from it cross its
+// triangles an odd number of times (the base geometry: morph targets and skinning are not applied).
+function isInsideMesh(object: Object3D, point: Vector3): boolean {
+    const geometry = (object as any).geometry as BufferGeometry
+    const position = geometry.getAttribute('position')
+    if (!position) return false
+    const index = geometry.getIndex()
+    const count = index ? index.count : position.count
+    tempInverse.copy(object.matrixWorld).invert()
+    const origin = tempOrigin.copy(point).applyMatrix4(tempInverse)
+    // one pass over the triangles for the three rays
+    const crossings = [0, 0, 0]
+    for (let i = 0; i + 2 < count; i += 3) {
+        tempA.fromBufferAttribute(position, index ? index.getX(i) : i)
+        tempB.fromBufferAttribute(position, index ? index.getX(i + 1) : i + 1)
+        tempC.fromBufferAttribute(position, index ? index.getX(i + 2) : i + 2)
+        for (let r = 0; r < 3; r++) {
+            tempRay.set(origin, insideRays[r])
+            if (tempRay.intersectTriangle(tempA, tempB, tempC, false, tempHit)) crossings[r]++
+        }
+    }
+    const votes = crossings.filter(c => c % 2 === 1).length
+    return votes >= 2
+}
+const tempInverse = new Matrix4()
+const tempOrigin = new Vector3()
+const tempRay = new Ray()
+const tempA = new Vector3()
+const tempB = new Vector3()
+const tempC = new Vector3()
+const tempHit = new Vector3()
+
+/**
+ * The fields of three's render items (WebGLRenderLists) used by {@link TransmissionSorter.sort}.
+ */
+interface RenderItem {
+    id: number
+    object: Object3D
+    groupOrder: number
+    renderOrder: number
+}
+
+const tempSphere = new Sphere()
+const tempMatrix = new Matrix4()
+const tempVec4 = new Vector4()
+const tempVec2 = new Vector2()
+const fullMin = new Vector2(-1, -1)
+const fullMax = new Vector2(1, 1)
