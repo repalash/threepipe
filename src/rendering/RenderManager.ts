@@ -150,9 +150,12 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             Math.max(0, this._renderer.capabilities.maxTextures - RenderManager.SHADOW_TEXTURE_RESERVE) :
             this.maxShadowMaps
         const casting: Light[] = []
-        // visible lights only: three.js skips invisible ones (and their shadows)
+        // lights the render camera sees only: three.js skips invisible lights and lights outside the camera's layers (and
+        // their shadows), like the baked-shadow light of AdvancedGroundPlugin, which casts shadows only into its own bake
+        const camera = (scene as Partial<IScene>).renderCamera
         scene.traverseVisible((o: any) => {
-            if (o.isLight && o.castShadow && o.shadow && (o.isDirectionalLight || o.isPointLight || o.isSpotLight)) casting.push(o)
+            if (o.isLight && o.castShadow && o.shadow && (o.isDirectionalLight || o.isPointLight || o.isSpotLight) &&
+                (!camera || o.layers.test(camera.layers))) casting.push(o)
         })
         // a light, or the lights of one shadowGroup (in scene order), taken or left as a whole
         const units: Light[][] = []

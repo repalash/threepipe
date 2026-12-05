@@ -61,6 +61,15 @@ describe('RenderManager.maxShadowMaps', () => {
         expect(rm._shadowBudgetOff).toHaveLength(0)
     })
 
+    it('counts only lights in the layers of the render camera', () => {
+        const {scene, points} = sceneWithLights(16)
+        points.slice(0, 12).forEach(p => p.layers.set(5)) // like the baked-shadow light of AdvancedGroundPlugin
+        ;(scene as any).renderCamera = new tp.PerspectiveCamera2()
+        const rm = standIn(16)
+        refresh(rm, scene) // sun + 4 points in layer 0 = 5, within 6
+        expect(rm._shadowBudgetOff).toHaveLength(0)
+    })
+
     it('changing maxShadowMaps recomputes the budget before the next render', () => {
         const rm = standIn(16)
         rm._shadowBudgetDirty = false
