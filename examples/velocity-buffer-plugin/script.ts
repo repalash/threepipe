@@ -45,9 +45,9 @@ const velocity = viewer.addPluginSync(new VelocityBufferPlugin())
 velocity.split = 0.5
 const animations = viewer.addPluginSync(GLTFAnimationPlugin)
 
-type SceneName = 'chase' | 'shapes'
+type SceneName = 'roadside' | 'chase' | 'shapes'
 const state = {
-    scene: 'chase' as SceneName,
+    scene: 'roadside' as SceneName,
     speed: 1,
     paused: false,
     showMotion: false,
@@ -56,7 +56,8 @@ const state = {
     time: 0,
 }
 
-// ---------- chase: a truck driving round a road at 90 km/h, the camera behind it; trucks coming the other way ----------
+// ---------- trucks: driving round a road at 90 km/h; seen from the roadside (the camera still, the trucks crossing the
+// screen: where the camera's motion says nothing of theirs) or chased (the camera behind one of them) ----------
 
 // From threepipe's sample asset catalog (https://threepipe.org/guide/asset-catalog): Cesium Milk Truck, CC BY 4.0, by
 // Cesium (Khronos glTF Sample Assets)
@@ -94,15 +95,16 @@ async function chase() {
     }
     group.add(posts)
 
-    // one truck the camera follows (inner lane), two coming the other way (outer lane). Loaded once (loading the same
-    // file again gives the same object), the others are clones; GLTFAnimationPlugin turns each one's wheels
+    // three trucks one way round (inner lane; the chase follows the first) and three the other way (outer lane), evenly
+    // spaced: one crosses the roadside view about every second. Loaded once (loading the same file again gives the same
+    // object), the others are clones; GLTFAnimationPlugin turns each one's wheels
     const trucks: IObject3D[] = []
     const first = await viewer.load<IObject3D>(TRUCK, {autoCenter: false, autoScale: false})
     if (first) {
         first.autoScale?.(1.3)
         group.add(first)
         trucks.push(first)
-        for (let i = 1; i < 3; i++) {
+        for (let i = 1; i < 6; i++) {
             const copy = first.clone()
             group.add(copy)
             trucks.push(copy)
@@ -111,20 +113,29 @@ async function chase() {
 
     const camera = viewer.scene.mainCamera
     const p = new Vector3(), behind = new Vector3()
+    // follow: the camera behind the first truck. It stays near the middle of the screen, where the camera's forward motion
+    // moves nothing on screen either, so the camera's motion is almost its own there: little to see. Roadside: the camera
+    // still beside the road, 7.5 m out, the trucks crossing the screen at 90 km/h
+    const view = {follow: false}
     const update = (t: number) => {
         trucks.forEach((truck, i) => {
-            // the followed truck goes one way round, the others the other way, in the outer lane
-            const dir = i === 0 ? 1 : -1, r = i === 0 ? ROAD_RADIUS - 1.8 : ROAD_RADIUS + 1.8
-            const a = dir * t * TRUCK_SPEED / r + i * 2.1
+            // even: one way round in the inner lane; odd: the other way in the outer lane; a third of a lap apart
+            const dir = i % 2 ? -1 : 1, r = i % 2 ? ROAD_RADIUS + 1.8 : ROAD_RADIUS - 1.8
+            const a = dir * t * TRUCK_SPEED / r + Math.floor(i / 2) * Math.PI * 2 / 3 + (i % 2) * Math.PI / 3
             truck.position.set(Math.cos(a) * r, 0, Math.sin(a) * r)
             // along the road: the motion is dir * (-sin a, 0, cos a); a model facing +x turned by -a - 90 deg (+180 the
             // other way)
             truck.rotation.set(0, -a - Math.PI / 2 + TRUCK_YAW + (dir < 0 ? Math.PI : 0), 0)
             truck.setDirty?.()
         })
+        if (!view.follow) {
+            camera.position.set(ROAD_RADIUS + 7.5, 1.7, 0)
+            camera.target.set(ROAD_RADIUS - 1, 1, 0)
+            camera.setDirty()
+        }
         // the camera behind the followed truck, a little above it
         const lead = trucks[0]
-        if (lead) {
+        if (lead && view.follow) {
             lead.getWorldPosition(p)
             const a = t * TRUCK_SPEED / (ROAD_RADIUS - 1.8)
             behind.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(4.2)
@@ -136,7 +147,7 @@ async function chase() {
         }
         group.setDirty?.()
     }
-    return {group, update}
+    return {group, update, view}
 }
 
 // ---------- shapes: a ring of instanced cubes (each with its own motion), a spinning wheel; the camera orbits ----------
@@ -233,18 +244,22 @@ async function init() {
 
     const camera = viewer.scene.mainCamera
     const controls = camera.controls as {autoRotate?: boolean, autoRotateSpeed?: number} | undefined
-    const scenes: Partial<Record<SceneName, {group: Group2, update: (t: number) => void}>> = {}
+    const scenes: {trucks?: Awaited<ReturnType<typeof chase>>, shapes?: ReturnType<typeof shapes>} = {}
 
     const setScene = async(s: SceneName) => {
         state.scene = s
-        if (!scenes[s]) scenes[s] = s === 'chase' ? await chase() : shapes()
-        if (s === 'chase') {
-            animations.loopAnimations = true
-            await animations.playAnimation()
-        }
-        for (const [name, sc] of Object.entries(scenes)) if (sc) sc.group.visible = name === s
-        // the chase camera follows the truck; in the shapes scene the camera orbits and can be dragged
-        camera.setInteractions(s !== 'chase', 'velocity-example')
+        const key = s === 'shapes' ? 'shapes' : 'trucks'
+        if (key === 'trucks') {
+            if (!scenes.trucks) {
+                scenes.trucks = await chase()
+                animations.loopAnimations = true
+                await animations.playAnimation()
+            }
+            scenes.trucks.view.follow = s === 'chase'
+        } else scenes.shapes ??= shapes()
+        for (const [name, sc] of Object.entries(scenes)) if (sc) sc.group.visible = name === key
+        // the trucks' views place the camera; in the shapes scene the camera orbits and can be dragged
+        camera.setInteractions(s === 'shapes', 'velocity-example')
         if (controls) {
             controls.autoRotate = s === 'shapes'
             controls.autoRotateSpeed = 1.5
@@ -260,14 +275,14 @@ async function init() {
     viewer.addEventListener('preFrame', (e) => {
         if (!state.paused) state.time += (e.deltaTime || 0) / 1000 * state.speed
         animations.animationSpeed = state.paused ? 0 : state.speed * 2
-        scenes[state.scene]?.update(state.time)
+        scenes[state.scene === 'shapes' ? 'shapes' : 'trucks']?.update(state.time)
         if (!state.paused) viewer.setDirty()
     })
 
     createExampleCard(viewer, {
         description: [
             'TAA blends each frame with the ones before, moved by how each pixel moved. The velocity buffer tells it how; without it, only the camera\'s motion is known.',
-            'The screen is split. Left: camera motion only, as without the buffer. The truck the camera follows smears and ghosts there (its logo doubles), and so do the trucks coming the other way. Right: with the buffer, sharp. The road and posts look the same on both sides.',
+            'The screen is split. Left: camera motion only, as without the buffer. Right: with it. Roadside: the camera is still and the trucks cross the screen at 90 km/h, where the camera\'s motion says nothing of theirs. Chase follows a truck, which stays where the camera\'s own motion is nearly right for it: little to see. The road and posts look the same on both sides.',
             'TAA clamps each pixel\'s history to the colours around it, which hides most of the error: turn TAA clamp off to see it whole (the left side ghosts, the right stays sharp). Mirror floor shows it in the screen-space reflections, which reuse the buffer too.',
             'Show motion draws the buffer (grey: still, redder: moving right, greener: moving up). Render scale sets the pixels per screen pixel.',
         ],
@@ -285,7 +300,7 @@ async function init() {
             {type: 'checkbox', label: 'Mirror floor', property: [state, 'mirror'], onChange: setMirror},
             {
                 type: 'dropdown', label: 'Scene', property: [state, 'scene'],
-                children: [{label: 'Chase', value: 'chase'}, {label: 'Shapes', value: 'shapes'}],
+                children: [{label: 'Roadside', value: 'roadside'}, {label: 'Chase', value: 'chase'}, {label: 'Shapes', value: 'shapes'}],
                 onChange: () => setScene(state.scene),
             },
             {type: 'slider', label: 'Speed', property: [state, 'speed'], bounds: [0, 2], stepSize: 0.1},
@@ -293,7 +308,7 @@ async function init() {
         ],
     })
 
-    await setScene('chase')
+    await setScene('roadside')
 }
 
 _testStart()
