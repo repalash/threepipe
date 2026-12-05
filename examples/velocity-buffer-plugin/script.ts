@@ -51,7 +51,8 @@ const state = {
     speed: 1,
     paused: false,
     showMotion: false,
-    // a mirror floor: the screen-space reflections reuse the velocity buffer too (their history), and show the trucks
+    // a mirror road and floor: the screen-space reflections reuse the velocity buffer too (their history); the trucks'
+    // reflections break up on the camera-only side, even with TAA's clamp on
     mirror: false,
     time: 0,
 }
@@ -74,7 +75,8 @@ async function chase() {
     group.name = 'chase'
     viewer.scene.addObject(group)
 
-    const road = new Mesh(new RingGeometry(ROAD_RADIUS - 4, ROAD_RADIUS + 4, 160, 1), new PhysicalMaterial({color: 0x5b6068, roughness: 0.55}))
+    const roadMaterial = new PhysicalMaterial({color: 0x5b6068, roughness: 0.55})
+    const road = new Mesh(new RingGeometry(ROAD_RADIUS - 4, ROAD_RADIUS + 4, 160, 1), roadMaterial)
     road.rotation.x = -Math.PI / 2
     road.position.y = 0.005
     road.name = 'road'
@@ -147,7 +149,7 @@ async function chase() {
         }
         group.setDirty?.()
     }
-    return {group, update, view}
+    return {group, update, view, roadMaterial}
 }
 
 // ---------- shapes: a ring of instanced cubes (each with its own motion), a spinning wheel; the camera orbits ----------
@@ -234,9 +236,13 @@ async function init() {
     const floorMaterial = new PhysicalMaterial({color: 0xd8dde3, roughness: 0.12, metalness: 0})
     const floor = new Mesh(new PlaneGeometry(120, 120), floorMaterial)
     const setMirror = () => {
-        floorMaterial.roughness = state.mirror ? 0 : 0.12
-        floorMaterial.metalness = state.mirror ? 1 : 0
-        floorMaterial.setDirty()
+        const road = scenes.trucks?.roadMaterial
+        for (const [mat, rough] of [[floorMaterial, 0.12], [road, 0.55]] as const) {
+            if (!mat) continue
+            mat.roughness = state.mirror ? 0 : rough
+            mat.metalness = state.mirror ? 1 : 0
+            mat.setDirty()
+        }
     }
     floor.rotation.x = -Math.PI / 2
     floor.name = 'floor'
@@ -252,6 +258,7 @@ async function init() {
         if (key === 'trucks') {
             if (!scenes.trucks) {
                 scenes.trucks = await chase()
+                setMirror()
                 animations.loopAnimations = true
                 await animations.playAnimation()
             }
@@ -283,7 +290,7 @@ async function init() {
         description: [
             'TAA blends each frame with the ones before, moved by how each pixel moved. The velocity buffer tells it how; without it, only the camera\'s motion is known.',
             'The screen is split. Left: camera motion only, as without the buffer. Right: with it. Roadside: the camera is still and the trucks cross the screen at 90 km/h, where the camera\'s motion says nothing of theirs. Chase follows a truck, which stays where the camera\'s own motion is nearly right for it: little to see. The road and posts look the same on both sides.',
-            'TAA clamps each pixel\'s history to the colours around it, which hides most of the error: turn TAA clamp off to see it whole (the left side ghosts, the right stays sharp). Mirror floor shows it in the screen-space reflections, which reuse the buffer too.',
+            'TAA clamps each pixel\'s history to the colours around it, which hides most of the error: turn TAA clamp off to see it whole (the left side ghosts, the right stays sharp). Mirror road shows it in the screen-space reflections, which reuse the buffer too: the trucks\' reflections break up on the left, even with the clamp on.',
             'Show motion draws the buffer (grey: still, redder: moving right, greener: moving up). Render scale sets the pixels per screen pixel.',
         ],
         actions: [
@@ -297,7 +304,7 @@ async function init() {
             // off: TAA keeps the history it reprojected whatever it is, so the camera-only side ghosts and smears; on (as
             // normally), it clamps the history to the colours around each pixel, which hides most of it
             {type: 'checkbox', label: 'TAA clamp', property: [taa.pass!, 'clamp'], onChange: () => viewer.setDirty()},
-            {type: 'checkbox', label: 'Mirror floor', property: [state, 'mirror'], onChange: setMirror},
+            {type: 'checkbox', label: 'Mirror road', property: [state, 'mirror'], onChange: setMirror},
             {
                 type: 'dropdown', label: 'Scene', property: [state, 'scene'],
                 children: [{label: 'Roadside', value: 'roadside'}, {label: 'Chase', value: 'chase'}, {label: 'Shapes', value: 'shapes'}],
