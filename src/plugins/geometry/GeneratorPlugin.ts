@@ -7,6 +7,7 @@ import type {Object3DGeneratorPlugin} from '../extras/Object3DGeneratorPlugin'
 import {FrameFadePlugin} from '../pipeline/FrameFadePlugin'
 import {ProgressivePlugin} from '../pipeline/ProgressivePlugin'
 import {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
+import {PickingPlugin} from '../interaction/PickingPlugin'
 // the app's threepipe, which generator modules read instead of bundling their own (a namespace import: read only when
 // a module is imported, so the cycle with the index is fine)
 import * as threepipe from '../../index'
@@ -163,6 +164,16 @@ export class GeneratorPlugin extends AViewerPluginSync {
         viewer.object3dManager.addEventListener('objectRemove', this._objectRemove)
         viewer.forPlugin<Object3DGeneratorPlugin>('Object3DGeneratorPlugin', p => this.refreshAddMenu(p), p => p.removeObject3DGenerators('generator-'), this)
         viewer.addEventListener('postFrame', this._postFrame)
+        // a click on any part of a generated object selects the object (its panel has the parameters), not the mesh
+        viewer.forPlugin(PickingPlugin, p => p.addEventListener('hitObject', this._hitObject), p => p.removeEventListener('hitObject', this._hitObject), this)
+    }
+
+    private _hitObject = (e: any) => {
+        const hit = e.intersects?.selectedObject as IObject3D | null | undefined
+        if (!hit || e.intersects.selectedWidget) return
+        let o: IObject3D | null = hit
+        while (o && !o.userData?.generator) o = o.parent as IObject3D | null
+        if (o && o !== hit) e.intersects.selectedObject = o
     }
 
     /** Lists {@link known} in the editor's Add menu */
