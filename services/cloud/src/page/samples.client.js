@@ -84,7 +84,8 @@ function where(extra) {
     if (s.tag) w.push('json_contains(tags, ' + lit(s.tag) + ')')
     if (s.q) w.push('(label ~ ' + lit('%' + s.q + '%') + ' | name ~ ' + lit('%' + s.q + '%') + ')')
     if (s.license === 'cc0') w.push('license == "CC0-1.0"')
-    if (s.license === 'commercial') w.push('license != null & !(license ~ "%NC%") & !(license ~ "LicenseRef%")')
+    // LicenseRef-CC-*: a Creative Commons licence its source gives without a version (commercial use unless NC)
+    if (s.license === 'commercial') w.push('license != null & !(license ~ "%NC%") & (!(license ~ "LicenseRef%") | license ~ "LicenseRef-CC-%")')
     if (s.license === 'known') w.push('license != null')
     return w.join(' & ')
 }
@@ -221,7 +222,9 @@ async function drawPanel() {
     // an embedded texture's url is its model's file (the guide's Textures): it keeps its image, not the whole model in 3D
     const live = LIVE.has(format) && r.kind !== 'texture' && !(r.kind === 'scene' && /\.html?$/.test(ext(r.url)))
     const editable = (r.kind === 'model' || r.kind === 'scene') && ['glb', 'gltf'].includes(format)
-    const spdx = r.license && !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : ''
+    // a CC licence without a version (LicenseRef-CC-BY...) links Creative Commons' page of the licences
+    const spdx = !r.license ? '' : /^LicenseRef-CC-/.test(r.license) ? 'https://creativecommons.org/share-your-work/cclicenses/'
+        : !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : ''
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[loadAs]
     const call = r.kind === 'hdri' ? 'await viewer.setEnvironmentMap(' + lit(main.url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
         : (r.kind === 'material' ? 'const material = ' : '') + 'await viewer.load(' + lit(main.url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
@@ -254,7 +257,11 @@ async function drawPanel() {
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
         + (r.license ? '<div><span class="lic">' + (spdx ? '<a href="' + esc(spdx) + '" target="_blank" rel="noopener">' + esc(r.license) + '</a>' : esc(r.license)) + '</span>'
-            + (/CC0/.test(r.license) && !/AND|OR/.test(r.license) ? ' · free to use for anything, no credit needed' : /NC/.test(r.license) ? ' · <span class="warn">not for commercial use</span>' : /BY/.test(r.license) ? ' · credit the authors where you use it' : '') + '</div>'
+            + (/CC0/.test(r.license) && !/AND|OR/.test(r.license) ? ' · free to use for anything, no credit needed' : /NC/.test(r.license) ? ' · <span class="warn">not for commercial use</span>'
+                : /BY-ND/.test(r.license) ? ' · credit the authors; share it only unchanged (converting the format is fine)'
+                : /BY-SA/.test(r.license) ? ' · credit the authors; what you make from it is shared under the same licence'
+                : /BY/.test(r.license) ? ' · credit the authors where you use it' : '')
+            + (/^LicenseRef-CC-/.test(r.license) ? '<div class="muted">The source gives no licence version (its words are below).</div>' : '') + '</div>'
             : '<div class="warn">Licence not known yet: do not use it in public work.</div>')
         + (authors.length ? '<div>By ' + authorsHtml(authors) + '</div>' : '')
         + (m.license_note ? '<div class="muted">' + esc(m.license_note) + '</div>' : '') + '</div></div>'
