@@ -1,5 +1,5 @@
 import {GLTFExporter, GLTFExporterOptions} from 'three/examples/jsm/exporters/GLTFExporter.js'
-import {AnimationClip, BufferGeometry, Material, MeshStandardMaterial, Object3D, PixelFormat, Texture} from 'three'
+import {AnimationClip, BufferGeometry, CompressedTexture, Material, MeshStandardMaterial, Object3D, PixelFormat, Texture} from 'three'
 import {blobToDataURL} from 'ts-browser-helpers'
 import type {GLTFExporter2Options} from './GLTFExporter2'
 import {getEmptyMeta, isNonRelativeUrl, ThreeSerialization} from '../../utils'
@@ -141,11 +141,32 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
      */
     async buildNormalMapTextureAsync(normalMap: Texture, flipX: boolean, flipY: boolean): Promise<Texture> {
         if (!this.options.exporterOptions?.bakeNormalScale) return normalMap
-        // @ts-expect-error three-types-modded 0.187.10001-rc.2 does not declare buildNormalMapTextureAsync
-        const baked: Texture = await super.buildNormalMapTextureAsync(normalMap, flipX, flipY)
+        // three.js draws the image into a 2D canvas (a compressed map is decompressed first, see setTextureUtils)
+        const image = normalMap.image as {width?: number, data?: unknown} | undefined
+        const drawable = (normalMap as CompressedTexture).isCompressedTexture ||
+            !normalMap.isRenderTargetTexture && !!image?.width && image.data === undefined
+        const canvas = typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined'
+        if (!drawable || !canvas) {
+            console.warn('GLTFWriter2: bakeNormalScale cannot read this normal map, it is written as it is', normalMap)
+            return normalMap
+        }
+        let baked: Texture
+        try {
+            // @ts-expect-error three-types-modded 0.187.10001-rc.2 does not declare buildNormalMapTextureAsync
+            baked = await super.buildNormalMapTextureAsync(normalMap, flipX, flipY)
+        } catch (e) { // e.g. a cross-origin image taints the canvas
+            console.warn('GLTFWriter2: bakeNormalScale failed for this normal map, it is written as it is', normalMap, e)
+            return normalMap
+        }
         delete baked.userData.rootPath // embedded, the image is no longer the file at that url
+        this._bakedNormalMaps.add(normalMap)
         return baked
     }
+
+    /**
+     * Normal maps that {@link buildNormalMapTextureAsync} baked, so that only their materials get the flipped `normalScale` in the extras.
+     */
+    private _bakedNormalMaps = new WeakSet<Texture>()
 
     /**
      * Checks for shader material and does the same thing...
@@ -171,7 +192,7 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
         // bakeNormalScale: the extras get the normalScale of the baked map
         const extras = this.json.materials[defIndex].extensions?.[GLTFMaterialExtrasExtension.WebGiMaterialExtrasExtension]
-        if (this.options.exporterOptions?.bakeNormalScale && mat.normalMap && mat.normalScale && extras?.normalScale) {
+        if (this.options.exporterOptions?.bakeNormalScale && mat.normalMap && mat.normalScale && extras?.normalScale && this._bakedNormalMaps.has(mat.normalMap)) {
             const hasTangent = geometry !== undefined && geometry.hasAttribute('tangent')
             const {x, y} = mat.normalScale
             const flipY = hasTangent ? y < 0 : y > 0 // as GLTFExporter.processMaterialAsync
