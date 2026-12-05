@@ -822,7 +822,9 @@ export class RapierPhysics {
         if (o.frictionMin) desc.setFrictionCombineRule(R.CoefficientCombineRule.Min)
         if (o.mass !== undefined) desc.setMass(o.mass)
         else if (o.density !== undefined) desc.setDensity(o.density)
-        if (o.sensor) desc.setSensor(true)
+        // a sensor sees every body type: Rapier skips pairs of non-dynamic bodies unless one collider asks for them, so a
+        // kinematic character (or a sensor on a kinematic platform) would never enter a fixed or kinematic sensor
+        if (o.sensor) desc.setSensor(true).setActiveCollisionTypes(R.ActiveCollisionTypes.ALL)
         desc.setCollisionGroups(collisionGroups(o.membership ?? ALL_GROUPS, o.filter ?? ALL_GROUPS))
         let events = 0
         if (o.impactThreshold !== undefined && o.impactThreshold >= 0) {

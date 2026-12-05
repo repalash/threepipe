@@ -590,6 +590,42 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 20)?.object).toBe(ctx.ground)
     })
 
+    test('a kinematic character walking through sensors (a fixed one, one on a kinematic platform) enters them; the sensors\' bodies hear it too', () => {
+        const ctx = setup(engine)
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.2, 0)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        // a fixed sensor on the path, and a kinematic platform (on its object, still) with a sensor child further on
+        const fixed = ctx.add(new Object3D())
+        fixed.position.set(2, 0.9, 0)
+        fixed.updateMatrixWorld(true)
+        ctx.ecp.addComponent(fixed as any, {type: 'PhysicsColliderComponent', state: {shape: 'sphere', fit: false, radius: 0.4, sensor: true}})
+        const platform = ctx.add(new Object3D())
+        platform.position.set(4, 0, 0)
+        platform.updateMatrixWorld(true)
+        ctx.ecp.addComponent(platform as any, {type: 'PhysicsBodyComponent', state: {type: 'kinematic'}})
+        const coin = new Object3D()
+        coin.position.set(0, 0.9, 0)
+        ctx.add(coin, platform)
+        coin.updateMatrixWorld(true)
+        ctx.ecp.addComponent(coin as any, {type: 'PhysicsColliderComponent', state: {shape: 'sphere', fit: false, radius: 0.4, sensor: true}})
+        const entered: Object3D[] = []
+        ctx.plugin.addEventListener('sensorEnter', (e: any) => { if (e.otherBody === hero) entered.push(e.sensor) })
+        // the sensor's body's object gets the callback too (the platform, not only the coin)
+        const heard: string[] = []
+        ctx.ecp.addComponent(platform as any, {type: 'Object3DComponent'})
+        for (const comp of tp.EntityComponentPlugin.GetComponents(platform as any)) (comp as any).onSensorEnter = () => heard.push('platform')
+        ctx.plugin.reset()
+        ctx.frames(30)
+        c.move.set(1, 0, 0)
+        ctx.frames(90)
+        expect(hero.position.x).toBeGreaterThan(4.5)
+        expect(entered).toContain(fixed)
+        expect(entered).toContain(coin)
+        expect(heard).toContain('platform')
+    })
+
     test('setPose teleports a character: it carries on from there, not from where it was', () => {
         const ctx = setup(engine)
         const hero = ctx.add(new Group())
@@ -604,6 +640,28 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(hero.position.x).toBeCloseTo(8, 1)
         expect(hero.position.z).toBeCloseTo(-3, 1)
         expect(c.grounded).toBe(true)
+    })
+
+    test('collision filters: a fast CCD ball whose mask leaves out a wall flies through it at its own speed; a query layer the collider\'s mask leaves out misses it', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.1)))
+        wall.position.set(0, 2, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, {type: 'PhysicsColliderComponent', state: {filterLayer: 2, filterMask: 0xffff & ~4}})
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.08, 12, 8)))
+        ball.position.set(0, 2, 3)
+        ball.updateMatrixWorld(true)
+        ctx.ecp.addComponent(ball as any, {type: 'PhysicsColliderComponent', state: {filterLayer: 1, filterMask: 1}})
+        ctx.ecp.addComponent(ball as any, {type: 'PhysicsBodyComponent', state: {ccd: true, linearVelocity: [0, 0, -80], gravityScale: 0, linearDamping: 0}})
+        ctx.frames(2)
+        const z0 = ball.position.z
+        ctx.frames(30)
+        // 30 frames at 60 Hz: 0.5 s at 80 m/s, through the wall (it doesn't collide with it) and no further than that
+        expect(z0 - ball.position.z).toBeCloseTo(40, 1)
+        // queries: the wall is on layer 2; a ray with mask 2 hits it, unless its layer (4) is left out of the wall's mask
+        expect(ctx.plugin.raycast({x: 0, y: 2, z: 5}, {x: 0, y: 0, z: -1}, 20, {mask: 2})?.object).toBe(wall)
+        expect(ctx.plugin.raycast({x: 0, y: 2, z: 5}, {x: 0, y: 0, z: -1}, 20, {mask: 2, layer: 4})).toBeNull()
+        expect(ctx.plugin.raycast({x: 0, y: 2, z: 5}, {x: 0, y: 0, z: -1}, 20, {mask: 2, layer: 1})?.object).toBe(wall)
     })
 
     test('reset restores the poses and replays the same steps', () => {

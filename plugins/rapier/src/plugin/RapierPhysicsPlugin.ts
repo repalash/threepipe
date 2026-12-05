@@ -1224,7 +1224,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, other: o.object, otherBody: o.bodyObject, pairId}
+        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.object, otherBody: o.bodyObject, pairId}
     }
 
     private _mp = new Vector3()
@@ -1404,7 +1404,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _groups(options?: PhysicsQueryOptions) {
-        return collisionGroups(ALL_GROUPS, options?.mask ?? ALL_GROUPS)
+        // the query's layers (its membership: all unless given) against the colliders' masks, and its mask against their layers
+        return collisionGroups(options?.layer ?? ALL_GROUPS, options?.mask ?? ALL_GROUPS)
     }
 
     private _hitOf(collider: RAPIER.Collider, point: V3Like, normal: V3Like, distance: number): PhysicsRayHit | null {
@@ -1494,6 +1495,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             // the collider's filter has to accept the query's mask (its memberships: all) and its layer the mask
             const groups = collider.collisionGroups()
             if (!((groups >>> 16) & mask)) return true
+            if (options?.layer !== undefined && !((groups & 0xffff) & options.layer)) return true
             if (!this._queryPredicate(collider)) return true
             const ct = collider.contactShape(s, position, quaternion, margin)
             if (!ct || ct.distance > margin) return true

@@ -47,6 +47,11 @@ export interface PhysicsShapeDesc {
 export interface PhysicsQueryOptions {
     /** Collision layers to hit (16 bits): a collider is hit when its `filterLayer` shares a bit with this. Default all. */
     mask?: number
+    /**
+     * The querying shape's own layers (16 bits), for a two-way filter like the simulation's: a collider is hit only when
+     * its `filterMask` also shares a bit with this. Default: not checked (every collider's mask accepts the query).
+     */
+    layer?: number
     /** Objects to skip: a body's object (all its colliders) or a collider's object. */
     exclude?: readonly Object3D[]
     /** Hit sensors too (default false). */
@@ -131,6 +136,8 @@ export interface PhysicsSensorEvent {
     type: 'sensorEnter' | 'sensorExit'
     /** The sensor's object. */
     sensor: IObject3D
+    /** The sensor's body's object (the sensor's own when it is a collider of its own). */
+    sensorBody: IObject3D
     /** The other collider's object. */
     other: IObject3D
     /** The other collider's body's object. */
@@ -304,6 +311,7 @@ export function dispatchPhysicsEvent(e: PhysicsEvent) {
     if (e.type === 'sensorEnter' || e.type === 'sensorExit') {
         const fn = e.type === 'sensorEnter' ? 'onSensorEnter' : 'onSensorExit'
         call(e.sensor, fn, e.other)
+        if (e.sensorBody !== e.sensor) call(e.sensorBody, fn, e.other)
         call(e.other, fn, e.sensor)
         if (e.otherBody !== e.other) call(e.otherBody, fn, e.sensor)
         return

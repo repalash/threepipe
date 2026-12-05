@@ -89,8 +89,9 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
 - Bodies by object: `setVelocity`, `getVelocity`, `applyImpulse(impulse, atPoint?)`, `applyForce` (for the next step),
   `setKinematicTarget`, `setPose`, `wake`, `sleep`, `isSleeping`, `getMass`.
 - Queries: `raycast`, `raycastAll`, `shapeCast` (the fraction of the translation, the normal, whether it started
-  inside), `overlap` (contact planes: normal, depth, point; with a margin), with `{mask, exclude, includeSensors,
-  predicate}`. A hit has the object, the collider, point, normal, distance, materialId and the hit body's velocity at
+  inside), `overlap` (contact planes: normal, depth, point; with a margin), with `{mask, layer, exclude,
+  includeSensors, predicate}` (`mask`: the layers to hit; `layer`: the query's own layers, which the colliders' masks
+  must accept too, as in the simulation). A hit has the object, the collider, point, normal, distance, materialId and the hit body's velocity at
   the point (a moving platform).
 - Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components:
   `touchBegin`/`touchEnd` (a pair id), `hit` (point, normal, the approach speed), `sensorEnter`/`sensorExit`. A

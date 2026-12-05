@@ -117,6 +117,7 @@ interface ColliderInfo {
     sensor: boolean
     materialId: number
     layer: number
+    mask: number
     id: number
 }
 
@@ -872,6 +873,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const shape = this._sweepShape as {type: 'sphere', radius: number}
         shape.radius = radius
         ;(this._sweepOptions.exclude as Object3D[])[0] = r.object
+        // only what the body collides with: its shapes' layers and masks against the other colliders', both ways (the
+        // solver ignores the others, and a sweep stopped at one would move the body for nothing)
+        let layer = 0, mask = 0
+        for (const s of b.shapes) { layer |= s.collisionFilterGroup; mask |= s.collisionFilterMask }
+        this._sweepOptions.layer = layer & 0xffff
+        this._sweepOptions.mask = mask & 0xffff
         const hit = this.shapeCast(shape, b.position, _q1.identity(), {x: dx, y: dy, z: dz}, this._sweepOptions)
         if (!hit || hit.startedInside || hit.fraction >= 1) return
         // a little into it: cannon-es makes contacts only for overlapping shapes, and one just short of the collider would
@@ -1088,7 +1095,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const info: ColliderInfo = {
             object, bodyObject: r.owner instanceof PhysicsColliderComponent ? object : r.object, record: r.owner instanceof PhysicsColliderComponent ? null : r, comp: c,
             contactEvents: !!c?.contactEvents, hitEvents: !!c?.hitEvents, hitThreshold: c?.hitThreshold ?? 0, sensor: !!c?.sensor,
-            materialId: c?.materialId ?? 0, layer: c?.filterLayer ?? 1, id: ++this._infoId,
+            materialId: c?.materialId ?? 0, layer: c?.filterLayer ?? 1, mask: c?.filterMask ?? 0xffff, id: ++this._infoId,
         }
         if (info.hitEvents) this._hitColliders++
         const material = this._material(c?.friction ?? 0.5, c?.restitution ?? 0)
@@ -1415,7 +1422,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, other: o.object, otherBody: o.bodyObject, pairId}
+        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.object, otherBody: o.bodyObject, pairId}
     }
 
     /** A hit: the mean point and normal of the pair's contacts in this step, the speed from before the step. */
@@ -1566,6 +1573,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!options) return !info.sensor
         if (info.sensor && !options.includeSensors) return false
         if (!(info.layer & (options.mask ?? 0xffff))) return false
+        if (options.layer !== undefined && !(info.mask & options.layer)) return false
         if (options.exclude?.length && (options.exclude.includes(info.object) || options.exclude.includes(info.bodyObject))) return false
         if (options.predicate && !options.predicate(info.object)) return false
         return true
