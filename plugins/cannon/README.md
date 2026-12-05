@@ -61,7 +61,7 @@ See `physics.capabilities` ('native', 'emulated' or false):
 |---|---|
 | Capsule | two spheres and a cylinder (one body, three shapes) |
 | Cone, hull | convex polyhedra from three.js's quickhull, centred on their centroid |
-| Static triangle mesh | thin prisms, one per triangle: cannon-es's Trimesh collides with spheres and planes only |
+| Static triangle mesh | thin prisms, one per triangle: cannon-es's Trimesh collides with spheres and planes only; on static bodies of at most 64 near each other (the broad phase keeps the ones under a body). For terrain prefer a heightfield (5x cheaper per step) |
 | Dynamic triangle mesh | its convex hull (warned once) |
 | Heightfield | native for square cells, prisms otherwise |
 | Gravity scale | the difference as a force each step |
@@ -88,4 +88,4 @@ Rapier, and benefit from more `solverIterations`.
 - Tested with cannon-es 0.20.
 - The plugin uses the sweep-and-prune broadphase (cannon-es's default is the naive O(n²) one).
 - A body that falls asleep keeps its touches (cannon-es drops the contacts of sleeping bodies; the plugin does not
-  report them as ended).
+  report them as ended). Once it wakes, the next step makes the contact again or the touch ends then.

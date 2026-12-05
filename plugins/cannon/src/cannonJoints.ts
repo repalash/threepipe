@@ -143,7 +143,21 @@ export function createConstraintClasses(C: CannonModule) {
         }
     }
 
-    return {PrismaticConstraint, RopeConstraint}
+    /**
+     * A constraint with no equations, for its `collideConnected` alone: cannon-es skips the contacts of the bodies of a
+     * constraint that doesn't collide them (World.internalStep), and a spring (CANNON.Spring, a force) is no constraint.
+     */
+    class NoCollisionConstraint extends C.Constraint {
+        constructor(bodyA: CANNON.Body, bodyB: CANNON.Body) {
+            super(bodyA, bodyB, {collideConnected: false, wakeUpBodies: false})
+        }
+
+        update() {
+            return
+        }
+    }
+
+    return {PrismaticConstraint, RopeConstraint, NoCollisionConstraint}
 }
 
 export type CannonConstraintClasses = ReturnType<typeof createConstraintClasses>
@@ -241,6 +255,8 @@ export function createCannonJoint(C: CannonModule, classes: CannonConstraintClas
             const spring = new C.Spring(bodyA, bodyB, {localAnchorA: pa, localAnchorB: pb, restLength: length, stiffness: k.stiffness, damping: k.damping})
             joint.spring = spring
             joint.update = () => spring.applyForce()
+            // the spring's bodies don't collide unless asked (as every other joint): an empty constraint says so
+            if (!collideConnected) joint.constraint = new classes.NoCollisionConstraint(bodyA, bodyB)
         } else joint.constraint = new classes.RopeConstraint(bodyA, pa, bodyB, pb, length, maxForce)
         break
     }

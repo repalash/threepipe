@@ -147,15 +147,53 @@ function heightfieldTriangles(s: Extract<PhysicsShape, {type: 'heightfield'}>): 
     return {type: 'trimesh', vertices, indices: new Uint32Array(indices)}
 }
 
-/** Grows a query shape by `margin` (a sphere's radius, a box's half extents...), for overlaps within a distance. */
-export function inflateShape(shape: PhysicsShape, margin: number): PhysicsShape {
-    if (margin <= 0) return shape
+/**
+ * Grows a query shape by `margin`, for overlaps within a distance: a sphere's radius, a box's half extents...; a hull
+ * (and a triangle mesh, a hull as a query shape on cannon-es) by moving its faces out by the margin (its edges and
+ * corners bevelled, not rounded: a little more than the margin there). A heightfield can't grow: `margin` is 0 then,
+ * the margin applied.
+ */
+export function inflateShape(shape: PhysicsShape, margin: number): {shape: PhysicsShape, margin: number} {
+    if (margin <= 0) return {shape, margin: 0}
     switch (shape.type) {
-    case 'box': return {type: 'box', halfExtents: {x: shape.halfExtents.x + margin, y: shape.halfExtents.y + margin, z: shape.halfExtents.z + margin}}
-    case 'sphere': return {type: 'sphere', radius: shape.radius + margin}
-    case 'capsule': return {type: 'capsule', radius: shape.radius + margin, halfHeight: shape.halfHeight}
+    case 'box': return {shape: {type: 'box', halfExtents: {x: shape.halfExtents.x + margin, y: shape.halfExtents.y + margin, z: shape.halfExtents.z + margin}}, margin}
+    case 'sphere': return {shape: {type: 'sphere', radius: shape.radius + margin}, margin}
+    case 'capsule': return {shape: {type: 'capsule', radius: shape.radius + margin, halfHeight: shape.halfHeight}, margin}
     case 'cylinder':
-    case 'cone': return {type: shape.type, radius: shape.radius + margin, halfHeight: shape.halfHeight + margin}
-    default: return shape
+    case 'cone': return {shape: {type: shape.type, radius: shape.radius + margin, halfHeight: shape.halfHeight + margin}, margin}
+    case 'hull':
+    case 'trimesh': {
+        const grown = grownHull(shape.type === 'hull' ? shape.points : shape.vertices, margin)
+        return grown ? {shape: grown, margin} : {shape, margin: 0}
     }
+    default: return {shape, margin: 0}
+    }
+}
+
+/** The hull of the points with each face moved out by `margin`: every face's corners pushed along its normal. */
+function grownHull(points: ArrayLike<number>, margin: number): PhysicsShape | null {
+    const hull = convexHull(points)
+    if (!hull) return null
+    const v = hull.vertices
+    const out: number[] = []
+    const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3()
+    for (const face of hull.faces) {
+        if (face.length < 3) continue
+        // Newell's normal of the loop (counter-clockwise seen from outside: outward)
+        n.set(0, 0, 0)
+        for (let i = 0; i < face.length; i++) {
+            a.fromArray(v, face[i] * 3)
+            b.fromArray(v, face[(i + 1) % face.length] * 3)
+            n.x += (a.y - b.y) * (a.z + b.z)
+            n.y += (a.z - b.z) * (a.x + b.x)
+            n.z += (a.x - b.x) * (a.y + b.y)
+        }
+        if (n.lengthSq() < 1e-24) continue
+        n.normalize().multiplyScalar(margin)
+        for (const i of face) {
+            c.fromArray(v, i * 3).add(n)
+            out.push(c.x, c.y, c.z)
+        }
+    }
+    return out.length >= 12 ? {type: 'hull', points: new Float32Array(out)} : null
 }

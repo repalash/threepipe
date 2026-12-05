@@ -64,7 +64,8 @@ were. The EntityComponentPlugin knows them from the start, so a scene saved with
   `friction`, `restitution`, `materialId`; `sensor`; `filterLayer` and `filterMask` (16 bits); `contactEvents`,
   `hitEvents` and `hitThreshold`. It goes on the nearest body on its object or a parent; with none, it is fixed.
 - `PhysicsJointComponent`: `type` (fixed, revolute, prismatic, spherical, distance) between its object's body and
-  `target`'s (a uuid or name; none: the world); `frameA`/`frameB` from each body's origin, the frames' x axis the joint's
+  `target`'s (a uuid or name; none: the world; a target that is not in the scene, removed or misspelled, makes no joint
+  until it is there, never a joint to the world, and a name that never matched is warned about once); `frameA`/`frameB` from each body's origin, the frames' x axis the joint's
   axis (`autoFrameB`: where frame A is at the start); `collideConnected`; limits (spherical: a swing cone and a twist);
   a velocity or position motor; a spring in hertz and damping ratio; `breakForce`.
 - `CharacterControllerComponent`: a capsule or box character whose origin is at its feet; `mode` kinematic (collide
@@ -78,7 +79,11 @@ were. The EntityComponentPlugin knows them from the start, so a scene saved with
   components above, so it runs on any engine.
 
 Changing a property while the scene plays updates the body (some, like `startAsleep` and the initial velocities, take
-effect at the next play or `reset()`).
+effect at the next play or `reset()`). A collider's material, filter and event settings (`friction`, `restitution`,
+`density`, `materialId`, `filterLayer`, `filterMask`, `contactEvents`, `hitEvents`, `hitThreshold`) go on the live
+collider; a shape change rebuilds it, and the touches it still has carry on (no `touchEnd` and new `touchBegin`; the
+ones it lost end after the next step). A character's speeds, friction, jump, slopes and mass change in place; its shape
+or mode (`CharacterControllerComponent.BodyKeys`) makes its body again where the old one was, at its velocity.
 
 ## The contract: IPhysicsPlugin
 
@@ -86,17 +91,25 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
 
 - `running`, `gravity`, `lengthUnitsPerMeter`, `reset()` (the poses from the start of the play, the world rebuilt in
   the order the components started; no engine state is restored, there is no rollback), `bodyCount`, `frameTimeMs`.
-- Bodies by object: `setVelocity`, `getVelocity`, `applyImpulse(impulse, atPoint?)`, `applyForce` (for the next step),
-  `setKinematicTarget`, `setPose`, `wake`, `sleep`, `isSleeping`, `getMass`.
+- Bodies by object: `setVelocity`, `getVelocity`, `getPose` (the body's pose in the simulation: its object is drawn
+  between the last two steps, so code that runs per step reads this), `applyImpulse(impulse, atPoint?)`, `applyForce`
+  (for the next step), `setKinematicTarget`, `setPose`, `wake`, `sleep`, `isSleeping`, `getMass`. Setting `gravity`
+  wakes the sleeping bodies.
 - Queries: `raycast`, `raycastAll`, `shapeCast` (the fraction of the translation, the normal, whether it started
   inside), `overlap` (contact planes: normal, depth, point; with a margin), with `{mask, layer, exclude,
   includeSensors, predicate}` (`mask`: the layers to hit; `layer`: the query's own layers, which the colliders' masks
-  must accept too, as in the simulation). A hit has the object, the collider, point, normal, distance, materialId and the hit body's velocity at
-  the point (a moving platform).
+  must accept too, as in the simulation; without it the masks are not checked). A hit has the object, the collider,
+  point, normal, distance, materialId and the hit body's velocity at the point (a moving platform). Rays are solid: one
+  that starts inside a collider hits it at distance 0, at its origin, the normal against the ray. Queries see what
+  changed since the last step (a `setPose`, a new collider) at once. A query shape is a plain description: the plugins
+  cache their engine shapes by its sizes, so changing a description between calls is fine (point, vertex and height
+  arrays are compared by identity: pass a new array to change them).
 - Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components:
   `touchBegin`/`touchEnd` (a pair id), `hit` (point, normal, the approach speed), `sensorEnter`/`sensorExit`. A
   component gets them as `onTouchBegin(event, other)`, `onHit`, `onSensorEnter`... A removed collider ends its
-  touches at once.
+  touches at once; removed by a listener while a step's events are dispatched, the events of its pairs still queued
+  are dropped (no begin is seen without its end). A kinematic body touching a fixed or kinematic collider with contact
+  events reports it too.
 - `capabilities`: what the plugin does natively, emulated or not at all (shapes, CCD, queries, joints, limits, motors,
   springs, breakable joints, determinism, the character controller).
 - `createCharacter?(component)`: an engine's own character controller (Rapier's); otherwise the core one runs.
@@ -118,7 +131,7 @@ A plugin uses them or not:
 | | Rapier | cannon-es |
 |---|---|---|
 | Capsule, cone, hull | native | a capsule from spheres and a cylinder; cone and hull as convex polyhedra |
-| Triangle mesh | native (static and dynamic) | static: thin prisms (cannon-es's Trimesh collides with spheres and planes only); dynamic: its hull |
+| Triangle mesh | native (static and dynamic) | static: thin prisms (cannon-es's Trimesh collides with spheres and planes only), on bodies of 64 near each other; dynamic: its hull. 30 balls on 9,800 triangles: 17 ms a frame (Rapier 0.5 ms); as a heightfield 3.3 ms |
 | CCD | yes | emulated: a fast body's bounding sphere swept along its step, moved to the hit |
 | Shape cast, overlap | native | through cannon-es's narrowphase (a cast steps and bisects) |
 | Joint limits | revolute, prismatic, spherical (square swing cone), rope | spherical (symmetric twist), prismatic, rope; no revolute limits |

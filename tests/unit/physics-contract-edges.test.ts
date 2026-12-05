@@ -1,0 +1,497 @@
+/**
+ * Edge cases of the IPhysicsPlugin contract on every engine plugin (found in review): live changes that must not end
+ * touches or stop characters, events around removals and sleep, joints whose target is gone, queries between steps and
+ * with changed shapes, rays from inside, filters, heightfields from mirrored meshes, the build cost of big scenes.
+ */
+import {beforeAll, describe, expect, test, vi} from 'vitest'
+import RAPIER from '@dimforge/rapier3d-compat'
+import * as CANNON from 'cannon-es'
+import {BoxGeometry, Group, Mesh, PlaneGeometry, Vector3} from 'three'
+import {PhysicsTestEngine, setupPhysicsViewer} from './physics-test-viewer'
+
+let tp: typeof import('threepipe')
+let rp: typeof import('../../plugins/rapier/src/plugin')
+let cp: typeof import('../../plugins/cannon/src')
+beforeAll(async() => {
+    tp = await import('threepipe')
+    rp = await import('../../plugins/rapier/src/plugin')
+    cp = await import('../../plugins/cannon/src')
+    await RAPIER.init()
+}, 60_000)
+
+const engines: PhysicsTestEngine[] = [
+    {name: 'rapier', create: () => new rp.RapierPhysicsPlugin(RAPIER), tolerance: 0.02},
+    {name: 'cannon', create: () => new cp.CannonPhysicsPlugin(CANNON), tolerance: 0.04},
+]
+
+const setup = (engine: PhysicsTestEngine, options?: {running?: boolean}) => setupPhysicsViewer(tp, engine, options)
+
+/** Records the plugin's touch and sensor events as `type:pairId` (or `type:<other's name>` with `named`). */
+function record(plugin: any, named = false) {
+    const events: string[] = []
+    for (const t of ['touchBegin', 'touchEnd', 'sensorEnter', 'sensorExit']) {
+        plugin.addEventListener(t, (e: any) => events.push(t + ':' + (named ? e.other?.name ?? e.objectB?.name : e.pairId)))
+    }
+    return events
+}
+
+/** A box resting on the ground with contact events, inside a fixed sensor, after it fell asleep. */
+function restingBoxInSensor(engine: PhysicsTestEngine) {
+    const ctx = setup(engine)
+    const b = ctx.box(1, 0, 0.5)
+    b.name = 'box'
+    const c = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+    c.contactEvents = true
+    const sensor = ctx.add(new Mesh(new BoxGeometry(4, 4, 4)))
+    sensor.name = 'sensor'
+    sensor.position.set(0, 0.5, 0)
+    sensor.updateMatrixWorld(true)
+    const sc = ctx.ecp.addComponent(sensor as any, tp.PhysicsColliderComponent).component
+    sc.sensor = true
+    sc.fit = false
+    sc.shape = 'box'
+    sc.halfExtents = [2, 2, 2]
+    ctx.frames(240)
+    return {ctx, b, c, sensor, sc}
+}
+
+describe.each(engines)('contract edges on $name', engine => {
+    test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
+        const {ctx, b, c} = restingBoxInSensor(engine)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        const events = record(ctx.plugin)
+        c.friction = 0.9
+        c.restitution = 0.2
+        c.materialId = 7
+        c.hitThreshold = 3
+        c.filterMask = 0xfffe | 1
+        expect(events).toEqual([])
+        ctx.frames(30)
+        expect(events).toEqual([])
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        // queries see the new material id
+        expect(ctx.plugin.raycast({x: 0, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10)?.materialId).toBe(7)
+        // a new mass wakes it (its contacts are solved again), and the touches go on
+        const mass = ctx.plugin.getMass(b)
+        c.density = 2
+        expect(ctx.plugin.getMass(b)).toBeCloseTo(mass * 2, 4)
+        ;(tp.EntityComponentPlugin.GetComponent(b as any, tp.PhysicsBodyComponent) as any).mass = 5
+        expect(ctx.plugin.getMass(b)).toBeCloseTo(5, 4)
+        ctx.frames(240)
+        expect(events).toEqual([])
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+    })
+
+    test('a collider rebuilt (its shape changed) still touching: its touches carry on; once it no longer touches, they end', () => {
+        const {ctx, sc} = restingBoxInSensor(engine)
+        const events = record(ctx.plugin, true)
+        // the sensor grows: the box is still inside
+        sc.halfExtents = [2.5, 2.5, 2.5]
+        ctx.frames(30)
+        expect(events).toEqual([])
+        // the sensor moves off (its offset): the box left it
+        sc.offsetPosition = [10, 0, 0]
+        ctx.frames(5)
+        expect(events).toEqual(['sensorExit:box'])
+    })
+
+    test('a body nested under a resting body is added (its collider from its meshes is rebuilt): its touches carry on', () => {
+        const ctx = setup(engine)
+        const sensor = ctx.add(new Mesh(new BoxGeometry(4, 4, 4)))
+        sensor.position.set(0, 0.5, 0)
+        sensor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(sensor as any, tp.PhysicsColliderComponent).component.sensor = true
+        // a body with no collider component: its collider is a box around its meshes
+        const g = ctx.add(new Group())
+        g.name = 'group'
+        g.position.set(0, 0.5, 0)
+        ctx.add(new Mesh(new BoxGeometry(1, 1, 1)), g)
+        g.updateMatrixWorld(true)
+        ctx.ecp.addComponent(g as any, tp.PhysicsBodyComponent)
+        ctx.frames(240)
+        const events = record(ctx.plugin, true)
+        const child = ctx.add(new Mesh(new BoxGeometry(0.2, 0.2, 0.2)), g)
+        child.name = 'child'
+        child.position.set(0, 1, 0)
+        child.updateMatrixWorld(true)
+        ctx.ecp.addComponent(child as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {gravityScale: 0}})
+        ctx.frames(10)
+        // the child enters the sensor; the group never left it
+        expect(events).toEqual(['sensorEnter:child'])
+    })
+
+    test('a character setting changed while it runs: maxSpeed goes on from its speed; a new radius carries its velocity and ground over', () => {
+        for (const mode of ['kinematic', 'dynamic'] as const) {
+            const ctx = setup(engine)
+            const hero = ctx.add(new Group())
+            hero.position.set(0, 0.2, 0)
+            hero.updateMatrixWorld(true)
+            const c = ctx.ecp.addComponent(hero as any, {type: tp.CharacterControllerComponent.ComponentType, state: {mode}}).component
+            ctx.frames(60)
+            c.move.set(1, 0, 0)
+            ctx.frames(60)
+            expect(c.velocity.x).toBeCloseTo(5, 1)
+            c.maxSpeed = 8 // sprint
+            ctx.frame()
+            expect(c.velocity.x, mode + ' sprint').toBeGreaterThan(5.2)
+            ctx.frames(30)
+            expect(c.velocity.x, mode + ' sprint').toBeCloseTo(8, 0)
+            const x0 = hero.position.x
+            c.radius = 0.35
+            ctx.frame()
+            expect(c.velocity.x, mode + ' radius').toBeGreaterThan(7)
+            expect(c.grounded, mode + ' radius').toBe(true)
+            ctx.frames(10)
+            expect(hero.position.x - x0, mode + ' moves on').toBeGreaterThan(1)
+            expect(c.grounded).toBe(true)
+        }
+    })
+
+    test('a sensor removed in its own sensorEnter handler: every enter seen has its exit, none comes after', () => {
+        const ctx = setup(engine)
+        const s = ctx.add(new Mesh(new BoxGeometry(4, 1, 4)))
+        s.position.set(0, 3, 0)
+        s.updateMatrixWorld(true)
+        const sc = ctx.ecp.addComponent(s as any, tp.PhysicsColliderComponent).component
+        sc.sensor = true
+        const b1 = ctx.box(0.5, -1, 4)
+        const b2 = ctx.box(0.5, 1, 4)
+        b1.name = 'b1'
+        b2.name = 'b2'
+        const seq: string[] = []
+        let removed = false
+        ctx.plugin.addEventListener('sensorExit', (e: any) => seq.push('exit:' + e.other.name))
+        ctx.plugin.addEventListener('sensorEnter', (e: any) => {
+            seq.push('enter:' + e.other.name)
+            if (!removed) { removed = true; ctx.ecp.removeComponent(s as any, sc.uuid) }
+        })
+        ctx.frames(90)
+        // the two enter in the same step; the first one's handler removes the sensor
+        expect(seq.length).toBe(2)
+        expect(seq[0].startsWith('enter:')).toBe(true)
+        expect(seq[1]).toBe('exit:' + seq[0].slice(6))
+    })
+
+    test('a joint whose target is removed, or named wrong, is no joint (not one to the world from the old frame)', () => {
+        const ctx = setup(engine)
+        const a = ctx.box(0.5, 10, 3, 0, {gravityScale: 0})
+        const anchor = ctx.box(0.5, 11, 3, 0, {type: 'static'})
+        anchor.name = 'anchor'
+        const j = ctx.ecp.addComponent(a as any, tp.PhysicsJointComponent).component
+        j.type = 'fixed'
+        j.target = 'anchor'
+        ctx.frames(10)
+        expect(ctx.plugin.jointOf?.(j) ?? ctx.plugin.constraintOf?.(j)).toBeTruthy()
+        ctx.scene.remove(anchor)
+        ctx.viewer.object3dManager.dispatchEvent({type: 'objectRemove', object: anchor})
+        ctx.frames(60)
+        expect(a.position.distanceTo(new Vector3(10, 3, 0))).toBeLessThan(0.05)
+        expect(ctx.plugin.jointOf?.(j) ?? ctx.plugin.constraintOf?.(j) ?? null).toBeNull()
+
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const b = ctx.box(0.5, -10, 3, 0, {gravityScale: 0})
+        const k = ctx.ecp.addComponent(b as any, tp.PhysicsJointComponent).component
+        k.type = 'spherical'
+        k.target = 'ancor' // misspelled
+        ctx.frames(60)
+        expect(b.position.distanceTo(new Vector3(-10, 3, 0))).toBeLessThan(0.05)
+        expect(warn.mock.calls.filter(c => String(c[0]).includes('ancor')).length).toBe(1)
+        warn.mockRestore()
+    })
+
+    test('setPose of a box asleep on the ground: touchEnd at once, touchBegin when it lands; waking it sends nothing', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 0.5)
+        ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component.contactEvents = true
+        const events: string[] = []
+        for (const t of ['touchBegin', 'touchEnd']) ctx.plugin.addEventListener(t, () => events.push(t))
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        expect(events).toEqual(['touchBegin'])
+        events.length = 0
+        ctx.plugin.wake(b)
+        ctx.frames(30)
+        expect(events).toEqual([])
+        ctx.frames(60 * 5)
+        events.length = 0
+        ctx.plugin.setPose(b, {x: 0, y: 5, z: 0})
+        ctx.frames(3)
+        expect(events).toEqual(['touchEnd'])
+        ctx.frames(120)
+        // landed (it may bounce: each begin has its end, the last is a begin)
+        expect(events[1]).toBe('touchBegin')
+        expect(events[events.length - 1]).toBe('touchBegin')
+        expect(events.filter(e => e === 'touchBegin').length).toBe(events.filter(e => e === 'touchEnd').length)
+    })
+
+    test('queries right after setPose or a new collider, before the next step, see them where they are', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 3, 0, {type: 'static'})
+        const w = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        w.position.set(-6, 3, 0)
+        w.updateMatrixWorld(true)
+        ctx.frame()
+        ctx.plugin.setPose(b, {x: 6, y: 3, z: 0})
+        ctx.ecp.addComponent(w as any, tp.PhysicsColliderComponent)
+        const down = {x: 0, y: -1, z: 0}
+        expect(ctx.plugin.raycast({x: 6, y: 10, z: 0}, down, 100)?.object).toBe(b)
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, down, 100)?.object).toBe(ctx.ground)
+        expect(ctx.plugin.raycast({x: -6, y: 10, z: 0}, down, 100)?.object).toBe(w)
+        expect(ctx.plugin.raycastAll({x: 6, y: 10, z: 0}, down, 100).map((h: any) => h.object)).toEqual([b, ctx.ground])
+        const box = {type: 'box' as const, halfExtents: {x: 0.2, y: 0.2, z: 0.2}}
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        expect(ctx.plugin.shapeCast(box, {x: 6, y: 10, z: 0}, q, {x: 0, y: -10, z: 0})?.object).toBe(b)
+        expect(ctx.plugin.overlap(box, {x: -6, y: 3, z: 0}, q).map((p: any) => p.object)).toEqual([w])
+    })
+
+    test('a kinematic body moving into a static collider with contact events: touchBegin, then touchEnd', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(1, 2, 4)))
+        wall.position.set(3, 1.5, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent).component.contactEvents = true
+        const k = ctx.box(1, 0, 1.5, 0, {type: 'kinematic'})
+        const events: string[] = []
+        for (const t of ['touchBegin', 'touchEnd']) ctx.plugin.addEventListener(t, () => events.push(t))
+        for (let i = 0; i < 120; i++) { k.position.x += 3 / 60; k.updateMatrixWorld(true); ctx.frame() }
+        expect(events).toEqual(['touchBegin', 'touchEnd'])
+    })
+
+    test('setting the gravity wakes sleeping bodies', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 0.5, 0, {startAsleep: true})
+        ctx.frames(5)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        ctx.plugin.gravity = new Vector3(0, 9.81, 0)
+        ctx.frames(60)
+        expect(ctx.plugin.isSleeping(b)).toBe(false)
+        expect(b.position.y).toBeGreaterThan(2)
+    })
+
+    test('a spring distance joint with collideConnected off: its bodies don\'t push each other apart', () => {
+        const ctx = setup(engine)
+        const a = ctx.box(1, 0, 3, 0, {gravityScale: 0})
+        const b = ctx.box(1, 0.5, 3, 0, {gravityScale: 0})
+        b.name = 'B'
+        const j = ctx.ecp.addComponent(a as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.target = 'B'
+        j.springHertz = 2
+        ctx.frames(60)
+        expect(a.position.distanceTo(b.position)).toBeCloseTo(0.5, 1)
+    })
+
+    test('overlap within a margin: a hull query reports the gap and the depth as a box does', () => {
+        const ctx = setup(engine)
+        ctx.frame()
+        const pts = new Float32Array([-0.5, -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+        const hull = {type: 'hull' as const, points: pts}
+        const box = {type: 'box' as const, halfExtents: {x: 0.5, y: 0.5, z: 0.5}}
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        const depths = (s: any, y: number) => ctx.plugin.overlap(s, {x: 5, y, z: 0}, q, {margin: 0.1}).map((p: any) => p.depth)
+        // 0.05 above the ground: within the margin, 0.05 apart
+        expect(depths(box, 0.55)[0]).toBeCloseTo(-0.05, 2)
+        expect(depths(hull, 0.55).length).toBe(1)
+        expect(depths(hull, 0.55)[0]).toBeCloseTo(-0.05, 2)
+        // sunk 0.05: 0.05 deep
+        expect(depths(hull, 0.45)[0]).toBeCloseTo(0.05, 2)
+        expect(depths(hull, 0.75)).toEqual([])
+    })
+
+    test('a query shape changed between calls: the new size is used', () => {
+        const ctx = setup(engine)
+        ctx.frame()
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        const cast = (s: any) => ctx.plugin.shapeCast(s, {x: 5, y: 10, z: 0}, q, {x: 0, y: -10, z: 0})?.fraction
+        const s = {type: 'box' as const, halfExtents: {x: 0.5, y: 0.5, z: 0.5}}
+        expect(cast(s)).toBeCloseTo(0.95, 2)
+        s.halfExtents.y = 2
+        expect(cast(s)).toBeCloseTo(0.8, 2)
+        const sp = {type: 'sphere' as const, radius: 0.5}
+        expect(cast(sp)).toBeCloseTo(0.95, 2)
+        sp.radius = 2
+        expect(cast(sp)).toBeCloseTo(0.8, 2)
+        const cap = {type: 'capsule' as const, radius: 0.5, halfHeight: 0.5}
+        expect(cast(cap)).toBeCloseTo(0.9, 2)
+        cap.halfHeight = 1
+        expect(cast(cap)).toBeCloseTo(0.85, 2)
+    })
+
+    test('a ray from inside a collider hits it at distance 0, its normal against the ray', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(2, 0, 3, 0, {type: 'static'})
+        ctx.frame()
+        const hit = ctx.plugin.raycast({x: 0, y: 3, z: 0}, {x: 0, y: -1, z: 0}, 100)
+        expect(hit?.object).toBe(b)
+        expect(hit?.distance).toBe(0)
+        expect(hit?.point.toArray()).toEqual([0, 3, 0])
+        expect(hit?.normal.toArray()).toEqual([-0, 1, -0])
+        const all = ctx.plugin.raycastAll({x: 0, y: 3, z: 0}, {x: 0, y: -1, z: 0}, 100)
+        expect(all.map((h: any) => [h.object, h.distance])).toEqual([[b, 0], [ctx.ground, 3]])
+        // from outside, the face it enters
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 100)?.distance).toBeCloseTo(6, 4)
+    })
+
+    test('a collider whose mask leaves out every layer is still hit by queries without a layer (its mask unchecked), missed with one', () => {
+        const ctx = setup(engine)
+        const w = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        w.position.set(4, 3, 0)
+        w.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(w as any, tp.PhysicsColliderComponent).component
+        c.filterMask = 0
+        ctx.frames(2)
+        const down = {x: 0, y: -1, z: 0}
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        const box = {type: 'box' as const, halfExtents: {x: 0.2, y: 0.2, z: 0.2}}
+        expect(ctx.plugin.raycast({x: 4, y: 10, z: 0}, down, 100)?.object).toBe(w)
+        expect(ctx.plugin.raycastAll({x: 4, y: 10, z: 0}, down, 100)[0]?.object).toBe(w)
+        expect(ctx.plugin.shapeCast(box, {x: 4, y: 10, z: 0}, q, {x: 0, y: -10, z: 0})?.object).toBe(w)
+        expect(ctx.plugin.overlap(box, {x: 4, y: 3, z: 0}, q).map((p: any) => p.object)).toEqual([w])
+        // the mask against its layer still filters
+        expect(ctx.plugin.raycast({x: 4, y: 10, z: 0}, down, 100, {mask: 2})?.object).not.toBe(w)
+        // with a layer, its mask is checked: none accepts it
+        expect(ctx.plugin.raycast({x: 4, y: 10, z: 0}, down, 100, {layer: 1})?.object).toBe(ctx.ground)
+        expect(ctx.plugin.shapeCast(box, {x: 4, y: 10, z: 0}, q, {x: 0, y: -10, z: 0}, {layer: 1})?.object).toBe(ctx.ground)
+    })
+
+    test('a heightfield from a plane mirrored along x or y: the raised corner is where the mirrored mesh has it', () => {
+        for (const mirror of ['x', 'y'] as const) {
+            const ctx = setup(engine)
+            ctx.ecp.removeComponent(ctx.ground as any, ctx.groundCollider.uuid)
+            const g = new PlaneGeometry(4, 4, 2, 2)
+            // raise the corner at plane (+2, +2): vertex 2 (row 0, column 2)
+            g.getAttribute('position').setZ(2, 1)
+            const m = ctx.add(new Mesh(g))
+            m.rotation.x = -Math.PI / 2
+            m.scale[mirror] = -1
+            m.updateMatrixWorld(true)
+            ctx.ecp.addComponent(m as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'heightfield'}})
+            ctx.frame()
+            // where the mirrored mesh's raised vertex is, in the world
+            const corner = new Vector3(2, 2, 1).applyMatrix4(m.matrixWorld)
+            const opposite = new Vector3(-corner.x, 0, -corner.z)
+            const at = (p: Vector3) => ctx.plugin.raycast({x: p.x * 0.9, y: 5, z: p.z * 0.9}, {x: 0, y: -1, z: 0}, 20)?.point.y ?? -Infinity
+            expect(at(corner), mirror).toBeGreaterThan(0.5)
+            expect(Math.abs(at(opposite)), mirror).toBeLessThan(0.1)
+        }
+    })
+
+    test('a dynamic character probes the ground from its body, not its drawn object: it leaves a ledge at the edge at any frame rate', () => {
+        for (const fps of [60, 15]) {
+            const ctx = setup(engine)
+            ctx.ecp.removeComponent(ctx.ground as any, ctx.groundCollider.uuid)
+            const ledge = ctx.add(new Mesh(new BoxGeometry(10, 1, 4)))
+            ledge.position.set(-5, -0.5, 0) // top at y 0, its edge at x 0
+            ledge.updateMatrixWorld(true)
+            ctx.ecp.addComponent(ledge as any, tp.PhysicsColliderComponent)
+            const hero = ctx.add(new Group())
+            hero.position.set(-3, 0.3, 0)
+            hero.updateMatrixWorld(true)
+            const c = ctx.ecp.addComponent(hero as any, {type: tp.CharacterControllerComponent.ComponentType, state: {mode: 'dynamic'}}).component
+            ctx.frames(fps)
+            let lastGrounded = -Infinity
+            // the body's x after each step (the engine's own body: the object is drawn between steps)
+            const body = ctx.plugin.bodyOf(hero)
+            const bodyX = () => engine.name === 'rapier' ? body.translation().x : body.position.x
+            ctx.plugin.addEventListener('step', () => {
+                if (c.grounded) lastGrounded = Math.max(lastGrounded, bodyX())
+            })
+            c.move.set(1, 0, 0)
+            for (let i = 0; i < fps * 2; i++) ctx.frame(1000 / fps)
+            // the probe is a ray at the feet: off the ledge once the feet pass its edge (a step's travel later at most)
+            expect(lastGrounded, fps + ' fps').toBeLessThan(0.1)
+            expect(lastGrounded, fps + ' fps').toBeGreaterThan(-0.2)
+        }
+    })
+
+    test('getPose reads the body\'s pose in the simulation (its object is drawn between the steps)', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 5)
+        ctx.frames(10, 1000 / 50) // frames that end between steps: the object is drawn behind the body
+        const p = new Vector3()
+        expect(ctx.plugin.getPose(b, p)).toBe(true)
+        const body = ctx.plugin.bodyOf(b)
+        const y = engine.name === 'rapier' ? body.translation().y : body.position.y
+        expect(p.y).toBe(y)
+        expect(p.y).toBeLessThan(b.position.y)
+        expect(ctx.plugin.getPose(ctx.ground, p)).toBe(false)
+    })
+
+    test('the build cost is linear in the bodies: a play of 1000 bodies starts and resets in about 4x the time of 250', () => {
+        const time = (n: number) => {
+            let best = Infinity
+            for (let k = 0; k < 3; k++) {
+                const ctx = setup(engine)
+                for (let i = 0; i < n; i++) {
+                    const m = ctx.add(new Mesh(new BoxGeometry(0.5, 0.5, 0.5)))
+                    m.position.set((i % 20) - 10, 1 + Math.floor(i / 400) * 0.6, Math.floor(i / 20) % 20 - 10)
+                    m.updateMatrixWorld(true)
+                    ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent)
+                    ctx.ecp.addComponent(m as any, tp.PhysicsBodyComponent)
+                }
+                const t0 = performance.now()
+                ctx.plugin.reset()
+                best = Math.min(best, performance.now() - t0)
+            }
+            return best
+        }
+        time(100) // warm up
+        const t250 = time(250), t1000 = time(1000)
+        // quadratic: 16x (measured 15x, 850 ms for 1000 before)
+        expect(t1000 / Math.max(t250, 1)).toBeLessThan(8)
+        expect(t1000).toBeLessThan(1500)
+    }, 120_000)
+
+    test('a static triangle mesh of 9,800 triangles builds and goes in well under a second', () => {
+        const ctx = setup(engine)
+        const t = ctx.add(new Mesh(new PlaneGeometry(50, 50, 70, 70)))
+        t.rotation.x = -Math.PI / 2
+        t.position.y = 0.01
+        t.updateMatrixWorld(true)
+        const t0 = performance.now()
+        const c = ctx.ecp.addComponent(t as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'trimesh'}}).component
+        const t1 = performance.now()
+        ctx.frame()
+        ctx.ecp.removeComponent(t as any, c.uuid)
+        const t2 = performance.now()
+        // (13.5 s to build on cannon-es before)
+        expect(t1 - t0).toBeLessThan(1000)
+        expect(t2 - t1).toBeLessThan(1000)
+    }, 60_000)
+})
+
+describe('contract edges on cannon', () => {
+    test('a static triangle mesh is on bodies of at most 64 prisms near each other: balls rest on it, rays hit it, it goes whole', () => {
+        const ctx = setup(engines[1])
+        ctx.ecp.removeComponent(ctx.ground as any, ctx.groundCollider.uuid)
+        const count0 = ctx.plugin.bodyCount
+        const t = ctx.add(new Mesh(new PlaneGeometry(50, 50, 70, 70)))
+        t.rotation.x = -Math.PI / 2
+        t.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(t as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'trimesh'}}).component
+        const shapes = ctx.plugin.shapesOf(c)
+        expect(shapes.length).toBe(9800)
+        const bodies = new Set(shapes.map((sh: any) => sh.body))
+        expect(bodies.size).toBeGreaterThanOrEqual(9800 / 64)
+        for (const b of bodies as Set<any>) expect(b.shapes.length).toBeLessThanOrEqual(64)
+        const balls = [ctx.ball(0.3, -12, 2, 7), ctx.ball(0.3, 3, 2, -9), ctx.ball(0.3, 20, 2, 20)]
+        ctx.frames(180)
+        for (const b of balls) expect(b.position.y).toBeCloseTo(0.3, 1)
+        expect(ctx.plugin.raycast({x: 7, y: 5, z: 7}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(t)
+        ctx.ecp.removeComponent(t as any, c.uuid)
+        expect(ctx.plugin.bodyCount).toBe(count0 + balls.length)
+    })
+
+
+    test('overlap with a margin reuses its cannon shapes (grown once, not every call)', () => {
+        const ctx = setup(engines[1])
+        const cap = {type: 'capsule' as const, radius: 0.3, halfHeight: 0.6}
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        ctx.plugin.overlap(cap, {x: 0, y: 0.95, z: 0}, q, {margin: 0.04})
+        const s1 = ctx.plugin._query.shapes[0]
+        // a cast with no margin between: its own entry
+        ctx.plugin.shapeCast(cap, {x: 0, y: 3, z: 0}, q, {x: 0, y: -1, z: 0})
+        ctx.plugin.overlap(cap, {x: 0, y: 0.95, z: 0}, q, {margin: 0.04})
+        expect(ctx.plugin._query.shapes[0]).toBe(s1)
+    })
+})

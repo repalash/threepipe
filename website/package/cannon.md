@@ -71,12 +71,12 @@ See `physics.capabilities` ('native', 'emulated' or false):
 |---|---|
 | Capsule | two spheres and a cylinder (one body, three shapes) |
 | Cone, hull | convex polyhedra from three.js's quickhull, centred on their centroid |
-| Static triangle mesh | thin prisms, one per triangle: cannon-es's Trimesh collides with spheres and planes only |
+| Static triangle mesh | thin prisms, one per triangle: cannon-es's Trimesh collides with spheres and planes only. The prisms go on static bodies of at most 64 near each other (`CannonPhysicsPlugin.CHUNK_SHAPES`), so the broad phase keeps only those under a body: cannon-es tests every shape pair of two bodies whose bounds meet |
 | Dynamic triangle mesh | its convex hull (warned once) |
 | Heightfield | native for square cells, prisms otherwise |
 | Gravity scale | the difference as a force each step |
 | Kinematic bodies | a velocity to the target pose each step (cannon-es integrates kinematic bodies by velocity) |
-| Shape cast, overlap | cannon-es's own narrowphase against a query body; a cast steps along the sweep and bisects to the contact; a query capsule is a chain of spheres (cannon-es's cylinder-box contact normals are not reliable) |
+| Shape cast, overlap | cannon-es's own narrowphase against a query body; a cast steps along the sweep and bisects to the contact; a query capsule is a chain of spheres (cannon-es's cylinder-box contact normals are not reliable); an overlap's margin grows the query shape (a hull's faces move out by it, its edges bevelled; a heightfield query gets no margin) |
 | Prismatic joint | cannon-es's equations: LockConstraint's rotations, PointToPoint's linear equations across the axis, one-sided contact equations at the limits |
 | Distance joint | a rope (a one-sided contact equation between the anchors), or a `Spring` |
 | Spherical limits | ConeTwistConstraint (the twist limit is symmetric) |
@@ -98,4 +98,8 @@ Rapier, and benefit from more `solverIterations`.
 - Tested with cannon-es 0.20.
 - The plugin uses the sweep-and-prune broadphase (cannon-es's default is the naive O(n²) one).
 - A body that falls asleep keeps its touches (cannon-es drops the contacts of sleeping bodies; the plugin does not
-  report them as ended).
+  report them as ended). Once it wakes, the next step makes the contact again or the touch ends then (a sleeping box
+  teleported into the air ends its touch at once).
+- **Terrain.** A static triangle mesh costs each body near it a sphere-convex test per prism around it: 30 balls on a
+  9,800-triangle mesh take 17 ms a frame in Node (28 ms with the prisms on one body). The same surface as a heightfield
+  (`shape: 'heightfield'` on a PlaneGeometry, square cells) uses cannon-es's Heightfield: 3.3 ms.
