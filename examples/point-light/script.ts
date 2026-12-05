@@ -5,11 +5,10 @@ import {
     LoadingScreenPlugin,
     Mesh,
     Object3DWidgetsPlugin,
-    PCFSoftShadowMap,
+    PCFShadowMap,
     PhysicalMaterial,
     PlaneGeometry,
     PointLight2,
-    RenderTargetPreviewPlugin,
     ThreeViewer,
     Vector3,
 } from 'threepipe'
@@ -59,10 +58,7 @@ async function init() {
     light.shadowNear = 0.1
     light.shadowFar = 10
 
-    viewer.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
-
-    const rt = viewer.addPluginSync(RenderTargetPreviewPlugin)
-    rt.addTarget(()=>light.shadow.map || undefined, 'shadow', true, true, true)
+    viewer.renderManager.renderer.shadowMap.type = PCFShadowMap
 
     const ui = viewer.addPluginSync(TweakpaneUiPlugin)
     ui.appendChild(light.uiConfig, {expanded: true})

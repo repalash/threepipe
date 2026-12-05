@@ -2,7 +2,7 @@ import {defineConfig} from 'vite'
 import packageJson from './package.json' with {type: 'json'};
 import license from 'rollup-plugin-license';
 import path from 'node:path';
-import {declarations, globalsReplacePlugin, glsl} from './scripts/vite-utils.mjs';
+import {declarations, globalsReplacePlugin, glsl, threeUrlsToCdn} from './scripts/vite-utils.mjs';
 
 const isProd = process.env.NODE_ENV === 'production'
 const { name, version, author } = packageJson
@@ -48,6 +48,7 @@ export default defineConfig({
         glsl({ // todo: minify glsl.
             include: 'src/**/*.glsl',
         }),
+        threeUrlsToCdn(),
         // postcss({
         //     modules: false,
         //     autoModules: true,  // todo; issues with typescript import css, because inject is false

@@ -1,9 +1,10 @@
 import {GLTFExporter, GLTFExporterOptions} from 'three/examples/jsm/exporters/GLTFExporter.js'
-import {AnimationClip, BufferGeometry, Material, MeshStandardMaterial, Object3D, PixelFormat, Texture} from 'three'
+import {AnimationClip, BufferGeometry, CompressedTexture, Material, MeshStandardMaterial, Object3D, PixelFormat, Texture} from 'three'
 import {blobToDataURL} from 'ts-browser-helpers'
 import type {GLTFExporter2Options} from './GLTFExporter2'
 import {getEmptyMeta, isNonRelativeUrl, ThreeSerialization} from '../../utils'
 import {IMaterial} from '../../core'
+import {GLTFMaterialExtrasExtension} from '../gltf/GLTFMaterialExtrasExtension'
 
 export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
@@ -133,10 +134,48 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
     protected _defaultMaterial = new MeshStandardMaterial()
 
     /**
+     * Bakes the sign of `normalScale` into a copy of the normal map (three.js r185) only with the `bakeNormalScale`
+     * option; {@link processMaterialAsync} writes the matching `normalScale` in the material extras.
+     * @param normalMap - the material's normal map
+     * @param flipX - whether to invert the red channel
+     * @param flipY - whether to invert the green channel
+     */
+    async buildNormalMapTextureAsync(normalMap: Texture, flipX: boolean, flipY: boolean): Promise<Texture> {
+        if (!this.options.exporterOptions?.bakeNormalScale) return normalMap
+        // three.js draws the image into a 2D canvas (a compressed map is decompressed first, see setTextureUtils)
+        const image = normalMap.image as {width?: number, data?: unknown} | undefined
+        const drawable = (normalMap as CompressedTexture).isCompressedTexture ||
+            !normalMap.isRenderTargetTexture && !!image?.width && image.data === undefined
+        const canvas = typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined'
+        if (!drawable || !canvas) {
+            console.warn('GLTFWriter2: bakeNormalScale cannot read this normal map, it is written as it is', normalMap)
+            return normalMap
+        }
+        let baked: Texture
+        try {
+            // @ts-expect-error three-types-modded 0.187.10001-rc.1 does not declare buildNormalMapTextureAsync
+            baked = await super.buildNormalMapTextureAsync(normalMap, flipX, flipY)
+        } catch (e) { // e.g. a cross-origin image taints the canvas
+            console.warn('GLTFWriter2: bakeNormalScale failed for this normal map, it is written as it is', normalMap, e)
+            return normalMap
+        }
+        delete baked.userData.rootPath // embedded, the image is no longer the file at that url
+        this._bakedNormalMaps.add(normalMap)
+        return baked
+    }
+
+    /**
+     * Normal maps that {@link buildNormalMapTextureAsync} baked, so that only their materials get the flipped `normalScale` in the extras.
+     */
+    private _bakedNormalMaps = new WeakSet<Texture>()
+
+    /**
      * Checks for shader material and does the same thing...
      * @param material
+     * @param geometry - the geometry the material is used with. three.js r185 bakes the sign of `normalScale` into the
+     * exported normal map, inverting the green channel when the geometry has no tangents (#33837).
      */
-    async processMaterialAsync(material: Material): Promise<number|null> {
+    async processMaterialAsync(material: Material, geometry?: BufferGeometry): Promise<number|null> {
         if (this.cache.materials.has(material)) return this.cache.materials.get(material)!
 
         let mat = material as any
@@ -144,11 +183,21 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         // set default material when material is null. shader material is processed further below for custom extensions like diamonds.
         if (!mat || mat.isShaderMaterial) mat = this._defaultMaterial
 
-        const defIndex = await super.processMaterialAsync(mat)
+        // @ts-expect-error three-types-modded 0.187.10001-rc.1 declares processMaterialAsync(material) without the geometry
+        const defIndex = await super.processMaterialAsync(mat, geometry)
 
         if (defIndex === null) {
             console.error('GLTFWriter2: Unexpected error: Failed to process material', material)
             return null
+        }
+
+        // bakeNormalScale: the extras get the normalScale of the baked map
+        const extras = this.json.materials[defIndex].extensions?.[GLTFMaterialExtrasExtension.WebGiMaterialExtrasExtension]
+        if (this.options.exporterOptions?.bakeNormalScale && mat.normalMap && mat.normalScale && extras?.normalScale && this._bakedNormalMaps.has(mat.normalMap)) {
+            const hasTangent = geometry !== undefined && geometry.hasAttribute('tangent')
+            const {x, y} = mat.normalScale
+            const flipY = hasTangent ? y < 0 : y > 0 // as GLTFExporter.processMaterialAsync
+            extras.normalScale = [x < 0 ? -x : x, flipY ? -y : y]
         }
 
         // when not a shader material

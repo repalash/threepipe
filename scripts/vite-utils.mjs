@@ -31,6 +31,40 @@ export function globalsReplacePlugin (globals, isProd) {
 }
 
 /**
+ * Since three.js r185, the addons (DRACOLoader, KTX2Loader) set their default decoder urls with
+ * `new URL('../libs/…', import.meta.url)`. In a library build Vite inlines those files (2.5 MB, unused by threepipe,
+ * which sets its own paths), and in the UMD build `import.meta.url` is undefined, so the bundle throws when it loads.
+ * This points those urls to the same files of the installed `three` package on jsDelivr.
+ */
+export function threeUrlsToCdn (cdn = 'https://cdn.jsdelivr.net/npm/') {
+    const urlRE = /\bnew\s+URL\s*\(\s*('[^']+'|"[^"]+")\s*,\s*import\.meta\.url\s*\)/g
+    const packageRE = /^(.*[\\/]node_modules[\\/]three)[\\/](.*)$/
+    const packages = new Map()
+    return {
+        name: 'three-urls-to-cdn',
+        enforce: 'pre',
+        async transform (code, id) {
+            const match = id.split('?')[0].match(packageRE)
+            if (!match || !code.includes('import.meta.url')) return null
+            const [, root, file] = match
+            if (!packages.has(root)) packages.set(root, JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')))
+            const {name, version} = packages.get(root)
+            const dir = path.posix.dirname(file.split(path.sep).join('/'))
+            let changed = false
+            const result = code.replace(urlRE, (expr, quoted) => {
+                const url = quoted.slice(1, -1)
+                if (!url.startsWith('.')) return expr
+                const target = path.posix.join(dir, url)
+                if (target.startsWith('..')) this.error(`${expr} in ${id} points outside the ${name} package`)
+                changed = true
+                return `new URL(${JSON.stringify(`${cdn}${name}@${version}/${target}`)})`
+            })
+            return changed ? {code: result, map: null} : null // same lines, only the url expressions change
+        },
+    }
+}
+
+/**
  * rollup-plugin-glsl (`.glsl` files as compressed string modules), marked as JavaScript for Rolldown:
  * Vite 8 needs `moduleType: 'js'` when a transform turns a non-JS file into JS.
  */

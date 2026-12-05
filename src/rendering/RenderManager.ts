@@ -1,6 +1,7 @@
 import {HiddenPageClock} from './HiddenPageClock'
 import {
     AddEquation,
+    BasicShadowMap,
     Color,
     ConstantAlphaFactor,
     CustomBlending,
@@ -14,11 +15,15 @@ import {
     NoToneMapping,
     OneMinusConstantAlphaFactor,
     PCFShadowMap,
+    PCFSoftShadowMap,
+    RenderTargetOptions,
     ShaderChunk,
     ShaderLib,
     ShadowMapType,
+    Timer,
     Vector2,
     Vector4,
+    VSMShadowMap,
     WebGLRenderer,
     WebGLRenderTarget,
     WebGLShadowMap,
@@ -60,6 +65,9 @@ import {bindToValue, textureDataToImageData} from '../three'
 import {BlobExt, EXRExporter2} from '../assetmanager'
 import {IRenderManagerEventMap, RendererBlitOptions} from '../core/IRenderer'
 
+/** three.js r182 deprecates PCFSoftShadowMap: PCFShadowMap is soft */
+const pcfSoftToPcf = (type: ShadowMapType) => type === PCFSoftShadowMap ? PCFShadowMap : type
+
 @serializable('RenderManager')
 @uiFolderContainer('Render Manager')
 export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEventMap> extends RenderTargetManager<IRenderManagerEventMap&TE> implements IShaderPropertiesUpdater, IRenderManager<IRenderManagerEventMap&TE> {
@@ -82,8 +90,10 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     }
 
     @serialize()
-    @uiDropdown('Shadow Map Type', ['BasicShadowMap', 'PCFShadowMap', 'PCFSoftShadowMap', 'VSMShadowMap'].map((v, i) => ({label: v, value: i})), {tags: [UiTags.Advanced]})
-    @bindToValue({obj: 'shadowMap', key: 'type', onChange: RenderManager.prototype._shadowMapTypeChanged})
+    // PCFSoftShadowMap is deprecated in three.js r182 (PCFShadowMap is soft): three.js warns and uses PCFShadowMap. A
+    // saved or set PCFSoftShadowMap is PCFShadowMap here, and the renderer's PCFSoftShadowMap shows as PCFShadowMap
+    @uiDropdown('Shadow Map Type', ([['BasicShadowMap', BasicShadowMap], ['PCFShadowMap', PCFShadowMap], ['VSMShadowMap', VSMShadowMap]] as const).map(([label, value]) => ({label, value})), {tags: [UiTags.Advanced]})
+    @bindToValue({obj: 'shadowMap', key: 'type', onChange: RenderManager.prototype._shadowMapTypeChanged, processVal: pcfSoftToPcf, invProcessVal: pcfSoftToPcf})
         shadowMapType: ShadowMapType
 
     @bindToValue({obj: 'renderer', key: 'shadowMap'})
@@ -611,8 +621,19 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         return this._renderer
     }
 
-    get clock() {
-        return this._composer.clock
+    /**
+     * The timer of the effect composer (three.js r183 replaced its Clock with a Timer, which `render()` updates).
+     */
+    get timer(): Timer {
+        return this._composer.timer
+    }
+
+    /**
+     * @deprecated use {@link timer}. Since three.js r183 the effect composer has a Timer, not a Clock: this returns the
+     * timer, which has `getDelta()` and `getElapsed()` (not `getElapsedTime()`).
+     */
+    get clock(): Timer {
+        return this._composer.timer
     }
 
     // endregion

@@ -18,6 +18,7 @@ import {UiTags} from '../../ui/uiconfig'
  */
 export class PointLight2 extends PointLight implements ILight<PointLightShadow> {
     assetType = 'light' as const
+    declare readonly isLight: true // the three.js r183 types declare it as boolean
     setDirty = iLightCommons.setDirty
     refreshUi = iLightCommons.refreshUi
     uiConfig: UiObjectConfig = {
@@ -49,9 +50,17 @@ export class PointLight2 extends PointLight implements ILight<PointLightShadow> 
     @uiNumber('Decay')
     @onChange3('setDirty')
     declare decay: number
-    // three.js's power accessor (computed from intensity, setting it sets intensity, whose onChange calls setDirty).
+    /**
+     * The luminous power of the light in lumens, computed from and setting {@link intensity} (an accessor of three.js
+     * PointLight, so setting it sets intensity, which calls setDirty).
+     */
     @uiNumber('Power')
-    declare power: number
+    get power(): number {
+        return super.power
+    }
+    set power(value: number) {
+        super.power = value
+    }
 
     @uiVector('Position', undefined, undefined, (that: PointLight2)=>({onChange: ()=>that.setDirty()}))
     declare readonly position: Vector3
