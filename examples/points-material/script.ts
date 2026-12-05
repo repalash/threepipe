@@ -109,7 +109,7 @@ async function init() {
             'Zoom in and out, change the field of view, and show the GBuffer: the points are in its normal and depth at their size and shape.',
         ],
         actions: [
-            {type: 'dropdown', label: 'Shape', icon: 'circle', property: [settings, 'shape'], children: ['circle', 'square'].map(label => ({label}))},
+            {type: 'dropdown', label: 'Shape', icon: 'shapes', property: [settings, 'shape'], children: ['circle', 'square'].map(label => ({label}))},
             {type: 'slider', label: 'Size ×', property: [settings, 'size'], bounds: [0.25, 4], stepSize: 0.05},
             {type: 'slider', label: 'Field of view', property: [settings, 'fov'], bounds: [15, 100], stepSize: 1},
             {type: 'folder', label: 'Size on screen (world, attenuated)', children: [
