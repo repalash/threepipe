@@ -11,15 +11,42 @@ All notable changes to this plugin will be documented in this file.
 - `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
 - `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
 - `VelocityBufferPlugin`: a debug `split` (0 to 1): left of it the buffer holds the camera's motion only, as without the plugin, so TAA and the screen-space reflections and GI smear moving objects there and the difference shows in one image. Off (0) it is not compiled in
+- `SSGIPlugin`: spatiotemporal denoiser (`SSGIPluginPass.denoiser`). The GI history is reprojected with the velocity buffer (or the camera matrices without one) and kept only on the same surface, then a variance-guided a-trous filter cleans what is left (every iteration compares against the temporal variance; SVGF also filters the variance per iteration, which doubled the AO flicker in motion here). The anti-lag test takes the noise of the new samples at least from the history's own variance, so areas where few rays hit do not lose their history whenever a 3x3 window has no hit. GI is now stable while the camera and objects move; before, it reset on every moving frame. New settings: history length in motion and when still, anti-lag, spatial iterations and filter tolerances, and a debug view (raw, temporal, history length, variance)
+- `SpatioTemporalDenoiser` is exported (the type of `SSGIPluginPass.denoiser`). A change of its settings renders a new frame
+- `SSGIPlugin`: `rawTarget` (the trace and its temporal gradient, before the denoiser); on the pass `rawTarget`, `normalDepthTexture`, `warmupPending` and `renderedFrame`
+- `SSGIPlugin`: `radianceClamp` setting, a luminance cap on the light read at ray hits (fewer fireflies)
+- `SSGIPlugin`: `maxScreenRadius` setting (default 1), an upper bound of the ray length in screen heights at each pixel's depth. A small model in front of a large backdrop (a car in a mountain scene) keeps its contact occlusion without tuning the ray length
+- `SSGIPlugin`: temporal gradient, after A-SVGF. Each ray also reads the frame before the last one at its hit point, so the denoiser knows how much the light over the same rays changed. The denoiser moves its history by that change and shortens it in proportion to a change above `gradientThreshold` (10%). After a light moves or changes color, the bounce light now follows in a few frames (Cornell box, light moved from the red to the green wall: 90% settled after 7 frames, was 43; the same change on a still scene: 13 frames, was 27). New denoiser settings `gradientAntiLag` (0 turns it off and skips its reads and the copy of the last frame) and `gradientThreshold`. Costs one more texture read per ray, 9 gradient reads per pixel in the denoiser and one full-screen copy per changing frame (still frames skip it); memory: a copy of the last frame, a second texture on the raw GI target and a scratch target for the spatial filter (the filter used the raw target before). The raw GI target is now always half float (the gradient is signed)
+- `SSGIPlugin`: warm-up after a history reset (`warmupFrames`, default 16). After the first frame, a resize, a camera switch or skipped frames, the GI renders that many frames without its temporal history and as changing frames, so the bounce light builds up (one bounce per frame) before a still image starts to accumulate. Before, a still image started to average under-bounced frames and stayed too dark: GI 11.8% too dark in a closed Cornell box and 17.7% in a sunlit room after 64 still frames; with the warm-up 2.1% in both. `SSGIPluginPass.resetHistory()` starts it by hand, for example after a large lighting change in a still scene
 
 ### Changed
 
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
+- `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
+- `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)
+- `SSGIPlugin`: `autoRadius` ray length is `2 * objectRadius * scene bounding radius`, so `objectRadius = 1` crosses the scene. With `autoRadius` off, `objectRadius` is the ray length in world units (it was multiplied by the scene bounding radius)
+- `SSGIPlugin`: the pass runs after the velocity buffer pass, so it reprojects with this frame's velocities
+- `SSGIPlugin`: the GI history is always half float, also when the GI buffer is 8-bit
+- `SSGIPlugin`: UI ranges `Ray Count` up to 8 (was 5) and `Step count` up to 32 (was 16)
+- `SSGIPlugin`: the GI buffer defaults to half float (`HalfFloatType`), so bounce light above 1 is kept. The half-float targets fall back to 8 bits on a device that cannot render half float (`EXT_color_buffer_half_float`, or `EXT_color_buffer_float` in WebGL2); the temporal gradient is then not used
+- `SSGIPlugin`: `smoothEnabled` now turns the denoiser's spatial filter on or off; the bilateral filter pass is removed
+- `SSGIPlugin`: the material's own occlusion map (`aoMap`) is kept: the darker of the baked and the screen-space occlusion applies. Before, SSGI removed the baked map, so models with baked occlusion lost their contact shadows
+- `SSGIPlugin`: the occlusion also applies to the clearcoat and sheen environment reflections, as three.js does for `aoMap`
+- `SSGIPlugin`: SSGI applies only to materials that write the G-buffer. Glass (transmission) and alpha-blended materials no longer get the occlusion of the surface behind them, which darkened their reflections in the shape of that surface
+- `SSGIPlugin`: the `Object Radius` slider is labeled `Ray length` and goes down to 0.001 (was 0.01)
 
 ### Fixed
 
 - `OutlinePlugin`: its pass still rendered the selection into the outline buffer every frame while the plugin was disabled (only the screen shader was off); the pass now follows the plugin's `enabled`
 - `OutlinePlugin`: listeners stayed after the plugin was removed. The PickingPlugin `selectedObjectChanged` listener is managed with `viewer.forPlugin`, and the `document` `mousemove` listener is a named handler removed in `onRemove`
+- `SSGIPlugin`: the GI was always added to the specular reflection, also with SSR on: the patch tested `SSR_ENABLED`, which nothing defines since the port (SSR sets `SSREFL_ENABLED`). With SSR on, the reflections now come from SSR where it traces (roughness below 0.9); rougher surfaces keep the GI
+- `SSGIPlugin`: removing and adding the plugin again left the new pass without the G-buffer unpack extension
+- `SSGIPlugin`: orthographic cameras: the trace placed its ray origins and hit points with the perspective formula
+
+### Removed
+
+- `SSGIPlugin`: the bilateral filter pass (`SSGIPluginPass.bilateralPass`) and `BilateralFilterPass`; the denoiser's spatial filter replaces it
+- `shadersUtils2.calculateGI` (`ssrtao.glsl`), the old GI shader; the trace is in the SSGI pass now
 
 ## [0.8.0] - 2026-12-01
 
