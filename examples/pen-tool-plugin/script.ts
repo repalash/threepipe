@@ -3,7 +3,7 @@ import {
     _testStart,
     GeometryGeneratorPlugin,
     IObject3D,
-    isEditableTarget,
+    isTextTarget,
     LoadingScreenPlugin,
     PathEditPlugin,
     PenToolPlugin,
@@ -38,7 +38,7 @@ async function init() {
     viewer.scene.mainCamera.setDirty()
 
     window.addEventListener('keydown', (e) => {
-        if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !isEditableTarget(e.target)) pen.toggle()
+        if (e.key.toLowerCase() === 'p' && !e.ctrlKey && !e.metaKey && !isTextTarget(e.target)) pen.toggle()
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
