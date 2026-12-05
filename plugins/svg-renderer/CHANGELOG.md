@@ -4,19 +4,23 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
-## [0.3.0-r182.1] - 2026-11-27
+## [0.4.0-r182.1] - 2026-12-05
 
-Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `three-r182`, for threepipe 0.7.0-r182.1: the changes listed under [Unreleased] below.
+Was 0.3.0-r182.1 (not published), which sorts below the released 0.3.0.
+
+Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `three-r182`, for threepipe 0.8.0-r182.1: the changes listed under [Unreleased] below.
 
 ## [Unreleased]
 
-### Added
-
-- NA
+## [0.3.0] - 2026-12-01
 
 ### Changed
 
 - Update `three-mesh-bvh` (bundled, optional `peerDependency`) from `^0.7.4` to `^0.9.18`. `SVGMesh` builds its BVH with `targetLeafSize: 1` (was the deprecated `maxLeafTris`), and `SVGMeshOptions.bvhOptions` is a `BVHOptions` (was the deprecated `MeshBVHOptions`, the same fields)
+
+### Fixed
+
+- Remove a `BufferGeometry.boundsTree` declaration that conflicted with three-mesh-bvh's
 
 ## [0.2.6] - 2026-10-23
 

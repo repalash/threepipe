@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/plugin-path-tracing",
     "description": "Path tracing plugin interfaces for Threepipe",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "devDependencies": {
         "three-gpu-pathtracer": "^0.0.23",
         "three-mesh-bvh": "^0.9.18"

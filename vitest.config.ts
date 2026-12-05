@@ -4,8 +4,8 @@ import {glsl} from './scripts/vite-utils.mjs'
 
 export default defineConfig({
     plugins: [
-        // the shaders of the plugins that unit tests import (tests/unit/shadow-map-baker.test.ts)
-        glsl({include: ['src/**/*.glsl', 'plugins/webgi-plugins/src/**/*.glsl']}),
+        // the core's shaders and the plugins' (their sources are tested from tests/unit too)
+        glsl({include: ['src/**/*.glsl', 'plugins/*/src/**/*.glsl']}),
     ],
     resolve: {
         alias: {

@@ -168,10 +168,11 @@ export const iMaterialUI = {
                     })),
                 },
                 {
-                    // Multiply and Subtractive need it (three.js r178): it stays on with them
+                    // Multiply and Subtractive need it (three.js r178): it is on with them, and as set with the others
                     type: 'checkbox',
                     label: 'Premultiplied Alpha',
                     property: [material, 'premultipliedAlpha'],
+                    disabled: ()=>material.blending === MultiplyBlending || material.blending === SubtractiveBlending,
                 },
                 {
                     type: 'dropdown',
@@ -433,6 +434,26 @@ export const iMaterialUI = {
                 label: value[0],
                 value: value[1],
             })),
+        },
+        {
+            // the faces drawn into the shadow maps. Auto (null) is the three.js default: the side opposite to Side,
+            // so a front-sided material casts from its back faces. See the Shadows note on the website.
+            type: 'dropdown',
+            label: 'Shadow Side',
+            children: ([
+                ['Auto', -1],
+                ['Front', FrontSide],
+                ['Back', BackSide],
+                ['Double', DoubleSide],
+            ] as [string, number][]).map(value => ({
+                label: value[0],
+                value: value[1],
+            })),
+            getValue: ()=>material.shadowSide ?? -1,
+            setValue: (v: number)=>{
+                material.shadowSide = v < 0 ? null : v as Side
+            },
+            onChange: (ev)=>material.setDirty({uiChangeEvent: ev, change: 'shadowSide', needsUpdate: false}),
         },
         {
             type: 'input',
