@@ -8,6 +8,7 @@ import {
     Group,
     HalfFloatType,
     Material,
+    Matrix3,
     Matrix4,
     NearestFilter,
     NoBlending,
@@ -16,6 +17,7 @@ import {
     RGBAFormat,
     Scene,
     ShaderMaterial,
+    Texture,
     WebGLRenderer,
     WebGLRenderTarget,
 } from 'three'
@@ -154,6 +156,7 @@ export class TransmissionBackfacePass {
         this._frustum.setFromProjectionMatrix(this._projScreen)
         this._collect(scene, camera)
         if (!this._ids.size) return false
+        this.material.updateDisplacement(this._ids.keys())
         renderTransmissiveObjects(renderer, scene, camera, [...this._ids.keys()], this._getTarget(renderer, width, height), this.material, 0)
         return true
     }
@@ -216,8 +219,9 @@ export class TransmissionBackfacePass {
 
 /**
  * The override material of {@link TransmissionBackfacePass}: back faces only, the outward view normal (octahedral),
- * the view z and the object's id. Skinning, morph targets, batching and clipping planes as three's MeshNormalMaterial
- * (meshnormal.glsl.js); a group of a multi-material mesh whose material is not drawn in the pass is collapsed.
+ * the view z and the object's id. Skinning, morph targets, batching, clipping planes and the displacement map of the
+ * object's material as three's MeshNormalMaterial (meshnormal.glsl.js); a group of a multi-material mesh whose material
+ * is not drawn in the pass is collapsed.
  */
 export class TransmissionBackfaceMaterial extends ShaderMaterial {
     constructor(private readonly _pass: TransmissionBackfacePass) {
@@ -225,10 +229,16 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
             uniforms: {
                 backfaceId: {value: 0},
                 backfaceEnabled: {value: 1},
+                displacementMap: {value: null},
+                displacementScale: {value: 1},
+                displacementBias: {value: 0},
+                displacementMapTransform: {value: new Matrix3()},
             },
             vertexShader: glsl`
                 #include <common>
                 #include <batching_pars_vertex>
+                #include <uv_pars_vertex>
+                #include <displacementmap_pars_vertex>
                 #include <morphtarget_pars_vertex>
                 #include <skinning_pars_vertex>
                 #include <logdepthbuf_pars_vertex>
@@ -237,6 +247,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                 varying vec3 vBackfaceNormal;
                 varying float vBackfaceViewZ;
                 void main() {
+                    #include <uv_vertex>
                     #include <batching_vertex>
                     #include <beginnormal_vertex>
                     #include <morphinstance_vertex>
@@ -247,6 +258,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                     #include <begin_vertex>
                     #include <morphtarget_vertex>
                     #include <skinning_vertex>
+                    #include <displacementmap_vertex>
                     #include <project_vertex>
                     #include <logdepthbuf_vertex>
                     #include <clipping_planes_vertex>
@@ -286,6 +298,32 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         })
     }
 
+    /**
+     * @internal for the pass, before a render: compiles the displacement in when a material drawn in the render of
+     * `objects` has a displacement map (the objects without one are drawn with a scale of 0), so the shared program is
+     * not switched per object. Its uv is `uv` (texture channel 0), as in GBufferMaterial.
+     */
+    updateDisplacement(objects: Iterable<Object3D>) {
+        let displaced = false
+        for (const object of objects) {
+            const material = (object as any).material as Material | Material[] | undefined
+            const materials = Array.isArray(material) ? material : [material]
+            if (materials.some(m => this._pass.drawsMaterial(m) && (m as any).displacementMap)) {
+                displaced = true
+                break
+            }
+        }
+        if (displaced === (this.defines.USE_DISPLACEMENTMAP !== undefined)) return
+        if (displaced) {
+            this.defines.USE_DISPLACEMENTMAP = ''
+            this.defines.DISPLACEMENTMAP_UV = 'uv'
+        } else {
+            delete this.defines.USE_DISPLACEMENTMAP
+            delete this.defines.DISPLACEMENTMAP_UV
+        }
+        this.needsUpdate = true
+    }
+
     // Called by three for each object (and group) drawn with this override material.
     onBeforeRender(_renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
@@ -295,6 +333,15 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers
         // exclude, is drawn too, and would hide their back faces
         this.uniforms.backfaceEnabled.value = id > 0 && this._pass.drawsMaterial(groupMaterial) ? 1 : 0
+        const map = (groupMaterial as any)?.displacementMap as Texture | null | undefined
+        this.uniforms.displacementMap.value = map ?? null
+        this.uniforms.displacementScale.value = map ? (groupMaterial as any).displacementScale : 0
+        this.uniforms.displacementBias.value = map ? (groupMaterial as any).displacementBias : 0
+        if (map) {
+            // as three's refreshTransformUniform (WebGLMaterials)
+            if (map.matrixAutoUpdate) map.updateMatrix()
+            this.uniforms.displacementMapTransform.value.copy(map.matrix)
+        }
         this.uniformsNeedUpdate = true
     }
 }

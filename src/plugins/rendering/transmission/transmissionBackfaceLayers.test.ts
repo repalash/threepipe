@@ -1,7 +1,7 @@
 /**
  * renderTransmissiveObjects (TransmissionBackfacePass): the objects are drawn on TRANSMISSION_BACKFACE_LAYER for the
  * render only, and their own layers and the camera's are restored after it, also for an object that was on that layer
- * already; and the back-face material draws only the objects the pass collected. No WebGL: a renderer with the parts
+ * already; the back-face material draws only the objects the pass collected, and displaces as their materials. No WebGL: a renderer with the parts
  * these use.
  */
 import {beforeAll, expect, test} from 'vitest'
@@ -82,4 +82,44 @@ test('the back-face material draws only the objects the pass collected, not anot
     expect(pass.idOf(hidden)).toBe(0)
     expect(enabled.get(seen)).toBe(1)
     expect(enabled.get(hidden)).toBe(0)
+})
+
+test('the back-face material displaces as the material of each object, and compiles it in only while one has a map', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const map = new tp.Texture()
+    map.repeat.set(2, 3)
+    const displaced = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, displacementMap: map, displacementScale: 0.5, displacementBias: 0.1}))
+    const plain = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1}))
+    scene.add(displaced, plain)
+    const pass = new tp.TransmissionBackfacePass({createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}})})
+    pass.isBackfaceMaterial = () => true
+    const drawn = new Map<any, any>()
+    const renderer: any = fakeRenderer(() => {
+        for (const object of scene.children.filter((o: any) => o.visible)) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            const u = pass.material.uniforms
+            drawn.set(object, {map: u.displacementMap.value, scale: u.displacementScale.value, bias: u.displacementBias.value, transform: u.displacementMapTransform.value.clone()})
+        }
+    })
+    renderer.extensions = {has: () => true}
+
+    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
+    expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeDefined()
+    expect(drawn.get(displaced)).toMatchObject({map, scale: 0.5, bias: 0.1})
+    expect(drawn.get(displaced).transform.elements).toEqual(map.matrix.elements)
+    expect(map.matrix.elements[0]).toBe(2) // updated from the repeat
+    expect(drawn.get(plain)).toMatchObject({map: null, scale: 0, bias: 0})
+
+    // the same objects again: no recompile
+    const version = pass.material.version
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.version).toBe(version)
+
+    // no displaced object in the view: compiled out
+    displaced.visible = false
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeUndefined()
+    expect(pass.material.version).toBeGreaterThan(version)
 })
