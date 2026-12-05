@@ -525,11 +525,18 @@ function drawGenParams() {
     const row = (k, spec) => {
         const v = recipe.params[k], tip = esc(spec.doc || '')
         if (spec.type === 'boolean') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="checkbox" data-gp="' + esc(k) + '"' + (v ? ' checked' : '') + '></label>'
+        if (spec.type === 'color') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="color" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
         if (spec.options) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><select data-gp="' + esc(k) + '">' + spec.options.map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>'
         if (spec.type === 'number' && spec.min !== undefined && spec.max !== undefined) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="range" min="' + spec.min + '" max="' + spec.max + '" step="' + (spec.step || 'any') + '" value="' + v + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
         return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="' + (spec.type === 'number' ? 'number' : 'text') + '" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"></label>'
     }
-    box.innerHTML = Object.entries(info.params).map(([k, spec]) => row(k, spec)).join('')
+    // style presets, then the parameters in their sections (shape, look, detail)
+    const presets = info.presets && Object.keys(info.presets).length ? '<label class="gp"><span>preset</span><select data-gpreset><option value="">(custom)</option>'
+        + Object.keys(info.presets).map(n => '<option>' + esc(n) + '</option>').join('') + '</select></label>' : ''
+    const groups = {}
+    for (const [k, spec] of Object.entries(info.params)) (groups[spec.group || 'shape'] = groups[spec.group || 'shape'] || []).push(row(k, spec))
+    box.innerHTML = presets + Object.entries(groups).sort(([a], [b]) => (a === 'shape' ? -1 : b === 'shape' ? 1 : 0))
+        .map(([g, rows]) => (g === 'shape' ? '' : '<div class="gp-group">' + esc(g[0].toUpperCase() + g.slice(1)) + '</div>') + rows.join('')).join('')
         + '<label class="gp"><span>seed</span><input type="number" step="1" value="' + recipe.seed + '" data-gseed><button type="button" data-gnewseed>New seed</button></label>'
         + '<div class="gp-acts"><button type="button" data-greset>' + icon('refresh') + 'Reset</button><button type="button" data-gglb>' + icon('download') + 'Download GLB</button></div>'
     sec.hidden = false
@@ -615,6 +622,11 @@ document.addEventListener('input', e => {
         return
     }
     if (e.target.matches?.('[data-gseed]') && genState && e.target.value !== '') { genChange({seed: Math.round(Number(e.target.value))}); return }
+    if (e.target.matches?.('[data-gpreset]') && genState) {
+        const p = genState.info.presets?.[e.target.value]
+        if (p) { const s = genState; s.plugin.regenerate(s.root, {params: p}).then(() => genState === s && drawGenParams()) }
+        return
+    }
     if (e.target.matches?.('[data-exposure]') && viewer && tp) {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)
