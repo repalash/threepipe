@@ -12,6 +12,10 @@ Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `thr
 
 ## [Unreleased]
 
+### Fixed
+
+- `assignPolygons` skips a hit whose `faceIndex` is `null` (allowed by the three.js r172 types), as it skipped `undefined`
+
 ## [0.3.0] - 2026-12-01
 
 ### Changed

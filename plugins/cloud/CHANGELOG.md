@@ -8,6 +8,8 @@ Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `thr
 
 ## [Unreleased]
 
+No changes to the plugin: only the version and the `threepipe` peer range, which allows the r177 lane builds.
+
 ## [0.1.0] - 2026-12-01
 
 The first version.
