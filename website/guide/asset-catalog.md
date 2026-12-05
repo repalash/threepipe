@@ -216,6 +216,9 @@ Check `license` before you use an asset in something public:
 - `CC0-1.0`: no conditions.
 - `CC-BY-*`: give visible credit, from `authors` and `source_url`.
 - Some are non-commercial (`*-NC-*`) or limited to testing (`LicenseRef-…`, like the CRYENGINE and 3DRT models).
+- `LicenseRef-CC-BY`, `LicenseRef-CC-BY-SA`, `LicenseRef-CC-BY-ND`: a Creative Commons licence that its source gives
+  without a version (several of Blender's demo files); `metadata.license_note` has the source's words. Use them as
+  that licence: credit; share alike (SA); share only unchanged, a format conversion is fine (ND).
 - An expression with `AND` has parts under each licence; all of them apply.
 - An empty `license` is not known yet: don't use those in public work.
 
