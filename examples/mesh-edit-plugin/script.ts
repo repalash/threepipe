@@ -61,7 +61,7 @@ async function init() {
     const load = {
         cube: () => setObject(new Mesh2(upgraded(new BoxGeometry(1, 1, 1, 2, 2, 2)), material)),
         sphere: () => setObject(new Mesh2(upgraded(new SphereGeometry(0.7, 16, 12)), material)),
-        suzanne: async () => {
+        suzanne: async() => {
             const obj = await viewer.load<IObject3D>(
                 'https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf', {autoCenter: true, autoScale: true})
             if (!obj) return
@@ -102,7 +102,7 @@ async function init() {
     picking.addEventListener('selectedObjectChanged', refreshStats)
 
     for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('#panel button'))) {
-        button.addEventListener('click', async () => {
+        button.addEventListener('click', async() => {
             const op = button.dataset.op as keyof typeof load
             await load[op]()
             refreshStats()

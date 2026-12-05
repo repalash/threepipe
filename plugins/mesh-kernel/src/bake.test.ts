@@ -7,8 +7,8 @@ import {AttrDomain, AttrName} from './constants'
 function cube(): MeshData {
     const s = 0.5
     return MeshData.fromFaces({
-        positions: [-s,-s,-s, -s,-s,s, -s,s,-s, -s,s,s, s,-s,-s, s,-s,s, s,s,-s, s,s,s],
-        faces: [[0,1,3,2],[2,3,7,6],[6,7,5,4],[4,5,1,0],[2,6,4,0],[7,3,1,5]],
+        positions: [-s, -s, -s, -s, -s, s, -s, s, -s, -s, s, s, s, -s, -s, s, -s, s, s, s, -s, s, s, s],
+        faces: [[0, 1, 3, 2], [2, 3, 7, 6], [6, 7, 5, 4], [4, 5, 1, 0], [2, 6, 4, 0], [7, 3, 1, 5]],
     })
 }
 
@@ -35,8 +35,8 @@ describe('bakeGeometry', () => {
     it('tessellates a concave n-gon without spilling outside it', () => {
         // An L-shape: a fan from vertex 0 would cross the notch, ear clipping must not.
         const mesh = MeshData.fromFaces({
-            positions: [0,0,0, 2,0,0, 2,1,0, 1,1,0, 1,2,0, 0,2,0],
-            faces: [[0,1,2,3,4,5]],
+            positions: [0, 0, 0, 2, 0, 0, 2, 1, 0, 1, 1, 0, 1, 2, 0, 0, 2, 0],
+            faces: [[0, 1, 2, 3, 4, 5]],
         })
         const {data, triangleToFace} = bakeGeometry(mesh)
         expect(triangleToFace.length).toBe(4) // n - 2
@@ -55,7 +55,7 @@ describe('bakeGeometry', () => {
     it('carries per-corner UVs straight through', () => {
         const mesh = cube()
         const uv = mesh.attributes.add({name: 'uv', domain: AttrDomain.Corner, type: 'float2'})
-        for (let c = 0; c < mesh.cornersNum; c++) { uv.data[c*2] = c/100; uv.data[c*2+1] = 1-c/100 }
+        for (let c = 0; c < mesh.cornersNum; c++) { uv.data[c * 2] = c / 100; uv.data[c * 2 + 1] = 1 - c / 100 }
         const {data} = bakeGeometry(mesh)
         expect(data.uv!.length / 2).toBe(24)
         expect(data.uv![3 * 2]).toBeCloseTo(0.03, 5)
@@ -89,7 +89,7 @@ describe('bakeGeometry', () => {
         expect(() => bakeGeometry(mesh)).toThrow(/cannot bake an invalid MeshData/)
     })
 
-    it('imports and runs with no renderer dependency', async () => {
+    it('imports and runs with no renderer dependency', async() => {
         // The kernel must not pull in three: its module scope builds a Texture, which needs ImageData
         // and fails to load under Node. This test is the guard on that.
         expect(typeof globalThis.ImageData).toBe('undefined')

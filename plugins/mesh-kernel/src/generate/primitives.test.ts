@@ -82,9 +82,9 @@ function expectValid(bm: BMesh): void {
 
 /** Face length histogram as sorted `[sides, count]` pairs. */
 function faceLengths(faces: BMFace[]): [number, number][] {
-    const counts = new Map<number, number>()
-    for (const f of faces) counts.set(f.len, (counts.get(f.len) ?? 0) + 1)
-    return [...counts.entries()].sort((a, b) => a[0] - b[0])
+    const sizes = new Map<number, number>()
+    for (const f of faces) sizes.set(f.len, (sizes.get(f.len) ?? 0) + 1)
+    return [...sizes.entries()].sort((a, b) => a[0] - b[0])
 }
 
 function counts(bm: BMesh) {

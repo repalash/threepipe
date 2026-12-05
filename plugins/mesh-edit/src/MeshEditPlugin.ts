@@ -27,6 +27,7 @@ import {
     PointsMaterial,
     ThreeViewer,
     Vector3,
+    Matrix4,
 } from 'threepipe'
 import {
     BMEdge,
@@ -54,7 +55,6 @@ import {
     mergeSelectedVerts,
     DeleteContext,
 } from '@threepipe/mesh-kernel'
-import {Matrix4} from 'threepipe'
 import {EditMeshState} from './EditMeshState'
 import {ModalTransform, TransformMode} from './transform'
 import {buildEdgeOverlay, buildFaceOverlay, buildVertexOverlay} from './overlays'

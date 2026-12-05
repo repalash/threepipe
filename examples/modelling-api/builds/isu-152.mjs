@@ -33,7 +33,7 @@ const GREEN = '#54604a'
 const DARK = '#3a4034'
 const STEEL = '#6f7680'
 
-export default async ({run, runAll, capture, inspect, log}) => {
+export default async ({run, capture, inspect, log}) => {
     await run({op: 'delete', object: '*'})
     await run({op: 'lighting', environmentIntensity: 1.0, background: '#20242a'})
     await run({op: 'light', name: 'key', type: 'directional', position: [4, 6, 5], intensity: 2.2,

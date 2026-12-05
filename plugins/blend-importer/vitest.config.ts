@@ -1,5 +1,5 @@
 import {defineConfig} from 'vitest/config'
-import glsl from 'rollup-plugin-glsl'
+import {glsl} from '../../scripts/vite-utils.mjs'
 import path from 'node:path'
 
 /**
@@ -15,18 +15,18 @@ import path from 'node:path'
 export default defineConfig({
     // `decompress.ts` imports `gunzipSync` from threepipe, which drags in the shader imports.
     plugins: [
-        glsl({include: path.resolve(__dirname, '../../src') + '/**/*.glsl'}),
+        glsl({include: path.resolve(import.meta.dirname, '../../src') + '/**/*.glsl'}),
     ],
     resolve: {
         alias: {
-            '@threepipe/mesh-kernel': path.resolve(__dirname, '../mesh-kernel/src/index.ts'),
-            'threepipe': path.resolve(__dirname, '../../src/index.ts'),
-            'three': path.resolve(__dirname, '../../node_modules/three/'),
+            '@threepipe/mesh-kernel': path.resolve(import.meta.dirname, '../mesh-kernel/src/index.ts'),
+            'threepipe': path.resolve(import.meta.dirname, '../../src/index.ts'),
+            'three': path.resolve(import.meta.dirname, '../../node_modules/three/'),
         },
     },
     test: {
         environment: 'node',
-        setupFiles: [path.resolve(__dirname, '../../tests/setup.ts')],
+        setupFiles: [path.resolve(import.meta.dirname, '../../tests/setup.ts')],
         include: ['tests/**/*.test.ts', 'src/**/*.test.ts'],
         testTimeout: 30000,
     },

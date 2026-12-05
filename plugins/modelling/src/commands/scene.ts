@@ -16,8 +16,7 @@ import {
     SpotLight2,
 } from 'threepipe'
 import {CommandDefinition, S, schema} from './types'
-import {readTarget, readTargets, readVec3} from './params'
-import {setShading} from './params'
+import {readTarget, readTargets, readVec3, setShading} from './params'
 
 export const renameCommand: CommandDefinition = {
     op: 'rename',

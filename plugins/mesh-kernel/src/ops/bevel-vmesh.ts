@@ -39,21 +39,20 @@ import {
     BEVEL_EPSILON_D, BEVEL_EPSILON_SQ, BEVEL_PROFILE, BEVEL_SMALL_ANG, BevVert, BevelParams,
     BoundVert, EdgeHalf, FKind, MeshKind, NewVert, PRO_SQUARE_IN_R, PRO_SQUARE_R, VMesh,
     addNewBoundVert, copyMeshVert, meshVert, newVMesh, newVert, recordFaceKind,
+    PRO_LINE_R,
 } from './bevel-types'
 import {co, edgeCalcFaceAngleSignedEx, edgeOtherVert, vertFaceCheck} from './bevel-bmquery'
 import {edgesAngleKind} from './bevel-offset'
 import {
     calculateProfile, getProfilePoint, makeUnitCubeMap, makeUnitSquareMap, setProfileParams,
     snapToSuperellipsoid,
+    moveWeldProfilePlanes,
 } from './bevel-profile'
-import {calculateVmProfiles} from './bevel-boundary'
+import {calculateVmProfiles, chooseRepFace} from './bevel-boundary'
 import {
     bevCreateNgon, boundvertRepFace, buildCenterNgon, createMeshBmvert, edgeCreateFrom,
     findCloserEdge, flagOutEdge, frepForCenterPoly, getIncidentEdges, findFaceInternalBoundverts,
 } from './bevel-create'
-import {chooseRepFace} from './bevel-boundary'
-import {moveWeldProfilePlanes} from './bevel-profile'
-import {PRO_LINE_R} from './bevel-types'
 
 /**
  * `pipe_test` (`:4347`) - is this corner a "pipe"?

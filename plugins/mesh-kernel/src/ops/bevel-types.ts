@@ -94,7 +94,7 @@ export enum MeshKind {
     /** A simple polygon, fan filled. */
     TRI_FAN,
     /** A triangulated face at the end of each profile. */
-    CUTOFF,
+    CUTOFF
 }
 
 /**
@@ -111,14 +111,14 @@ export enum FKind {
     /** Face for a beveled edge. */
     EDGE,
     /** Reconstructed original face with some new verts. */
-    RECON,
+    RECON
 }
 
 /** `AngleKind` (`:323`). */
 export enum AngleKind {
     SMALLER = -1,
     STRAIGHT = 0,
-    LARGER = 1,
+    LARGER = 1
 }
 
 // endregion

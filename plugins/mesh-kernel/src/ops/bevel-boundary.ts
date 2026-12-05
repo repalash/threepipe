@@ -13,12 +13,12 @@
 
 import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
-import {BMLayerDef} from '../bmesh/customdata'
-import {getValue} from '../bmesh/customdata'
+import {BMLayerDef, getValue} from '../bmesh/customdata'
 import {ElemFlag} from '../constants'
 import {
     V4, copyV3V3, distSquaredToPlaneV3, dotV3V3, maddV3V3V3Fl, normalizeV3, nv3,
     planeFromPointNormalV3, subV3V3V3,
+    isectLinePlaneV3,
 } from './bevel-math'
 import {
     AngleKind, BEVEL_AFFECT, BEVEL_AMT, BEVEL_EPSILON_BIG, BEVEL_MITER, BEVEL_PROFILE, BEVEL_VMESH,
@@ -28,7 +28,6 @@ import {
 import {co, edgeLoopPair, edgeOtherVert, faceCalcCenterBounds, fno, loopsOfVert} from './bevel-bmquery'
 import {edgesAngleKind, goodOffsetOnEdgeBetween, offsetInPlane, offsetMeet, offsetOnEdgeBetween, slideDist} from './bevel-offset'
 import {calculateProfile, moveProfilePlane, setProfileParams} from './bevel-profile'
-import {isectLinePlaneV3} from './bevel-math'
 
 // region math layers (`:1309-1570`)
 

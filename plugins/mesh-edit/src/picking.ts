@@ -125,7 +125,7 @@ export function pickElement(
         return p
     }
 
-    type Candidate = {elem: BMVert | BMEdge | BMFace, dist: number, depth: number}
+    interface Candidate {elem: BMVert | BMEdge | BMFace, dist: number, depth: number}
     const verts: Candidate[] = []
     const edges: Candidate[] = []
     const faces: Candidate[] = []

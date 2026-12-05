@@ -1,6 +1,7 @@
 import {Quaternion, Spherical, Vector3} from 'three'
 import {worldToLocalQuaternion} from '../three/utils'
 import {CameraView, ICamera, ICameraView} from '../core'
+import {cameraLooksAtTargetOnDirty} from '../core/camera/cameraLooksAtTarget'
 import {AnimationOptions} from '@repalash/popmotion'
 import {lerp, lerpAngle} from './animation'
 
@@ -39,7 +40,10 @@ export function animateCameraToViewSpherical(camera: ICamera, view: ICameraView)
         camera.position.copy(parent ? parent.worldToLocal(current.position) : current.position)
         camera.target.copy(current.target) // always in world space
         camera.zoom = current.zoom
-        // lookAt in setDirty updates the quaternion
+        // face the target in every frame. setDirty does it with autoLookAtTarget; else (no autoLookAtTarget, or controls that
+        // take the target or turn the camera themselves while the user can use them) it is done here, or the camera turned
+        // only at the end (a snap) or not at all
+        if (!cameraLooksAtTargetOnDirty(camera)) camera.lookAt(current.target)
         camera.setDirty() // because it has min change distance in setter
     }
 

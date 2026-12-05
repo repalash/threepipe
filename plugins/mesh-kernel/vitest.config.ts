@@ -6,7 +6,7 @@ import path from 'node:path'
 export default defineConfig({
     resolve: {
         alias: {
-            'three': path.resolve(__dirname, '../../node_modules/three/'),
+            'three': path.resolve(import.meta.dirname, '../../node_modules/three/'),
         },
     },
     test: {

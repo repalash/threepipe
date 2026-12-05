@@ -8,12 +8,12 @@ import {AttrDomain} from './constants'
 function cubeTriangleSoup() {
     const s = 0.5
     const quads: [number[], number[], number[], number[]][] = [
-        [[-s,-s,-s],[-s,-s,s],[-s,s,s],[-s,s,-s]],
-        [[s,-s,-s],[s,s,-s],[s,s,s],[s,-s,s]],
-        [[-s,-s,-s],[s,-s,-s],[s,-s,s],[-s,-s,s]],
-        [[-s,s,-s],[-s,s,s],[s,s,s],[s,s,-s]],
-        [[-s,-s,-s],[-s,s,-s],[s,s,-s],[s,-s,-s]],
-        [[-s,-s,s],[s,-s,s],[s,s,s],[-s,s,s]],
+        [[-s, -s, -s], [-s, -s, s], [-s, s, s], [-s, s, -s]],
+        [[s, -s, -s], [s, s, -s], [s, s, s], [s, -s, s]],
+        [[-s, -s, -s], [s, -s, -s], [s, -s, s], [-s, -s, s]],
+        [[-s, s, -s], [-s, s, s], [s, s, s], [s, s, -s]],
+        [[-s, -s, -s], [-s, s, -s], [s, s, -s], [s, -s, -s]],
+        [[-s, -s, s], [s, -s, s], [s, s, s], [-s, s, s]],
     ]
     const position: number[] = []
     const index: number[] = []
@@ -42,7 +42,7 @@ describe('meshDataFromTriangles', () => {
     it('handles a non-indexed triangle list', () => {
         const {position, index} = cubeTriangleSoup()
         const flat: number[] = []
-        for (const i of index) flat.push(position[i*3], position[i*3+1], position[i*3+2])
+        for (const i of index) flat.push(position[i * 3], position[i * 3 + 1], position[i * 3 + 2])
         const {mesh} = meshDataFromTriangles({position: flat})
         expect(mesh.vertsNum).toBe(8)
         expect(mesh.facesNum).toBe(12)
@@ -51,8 +51,8 @@ describe('meshDataFromTriangles', () => {
 
     it('drops triangles that collapse when welded, rather than emitting an invalid mesh', () => {
         // Two of these three corners are within tolerance of each other.
-        const position = [0,0,0, 1e-9,0,0, 1,0,0, 0,1,0]
-        const index = [0,1,2, 0,2,3]
+        const position = [0, 0, 0, 1e-9, 0, 0, 1, 0, 0, 0, 1, 0]
+        const index = [0, 1, 2, 0, 2, 3]
         const {mesh} = meshDataFromTriangles({position, index})
         expect(mesh.facesNum).toBe(1) // the degenerate one is gone
         expect(mesh.validate()).toEqual([])
@@ -67,14 +67,14 @@ describe('meshDataFromTriangles', () => {
         expect(layer.data.length / 2).toBe(mesh.cornersNum)
         // Corners that welded to one vertex keep their own UVs, which is the point of the corner domain.
         const distinct = new Set<string>()
-        for (let c = 0; c < mesh.cornersNum; c++) distinct.add(`${layer.data[c*2]},${layer.data[c*2+1]}`)
+        for (let c = 0; c < mesh.cornersNum; c++) distinct.add(`${layer.data[c * 2]},${layer.data[c * 2 + 1]}`)
         expect(distinct.size).toBeGreaterThan(8)
         expect(mesh.validate()).toEqual([])
     })
 
     it('respects a larger tolerance by welding more aggressively', () => {
-        const position = [0,0,0, 0.01,0,0, 1,0,0, 0,1,0]
-        const index = [0,1,2, 0,2,3]
+        const position = [0, 0, 0, 0.01, 0, 0, 1, 0, 0, 0, 1, 0]
+        const index = [0, 1, 2, 0, 2, 3]
         const tight = meshDataFromTriangles({position, index}, {tolerance: 1e-4})
         const loose = meshDataFromTriangles({position, index}, {tolerance: 0.1})
         expect(tight.mesh.vertsNum).toBe(4)
@@ -96,8 +96,8 @@ describe('bake and unbake round trip', () => {
     it('recovers the same topology a bake produced', () => {
         const s = 0.5
         const original = MeshData.fromFaces({
-            positions: [-s,-s,-s, -s,-s,s, -s,s,-s, -s,s,s, s,-s,-s, s,-s,s, s,s,-s, s,s,s],
-            faces: [[0,1,3,2],[2,3,7,6],[6,7,5,4],[4,5,1,0],[2,6,4,0],[7,3,1,5]],
+            positions: [-s, -s, -s, -s, -s, s, -s, s, -s, -s, s, s, s, -s, -s, s, -s, s, s, s, -s, s, s, s],
+            faces: [[0, 1, 3, 2], [2, 3, 7, 6], [6, 7, 5, 4], [4, 5, 1, 0], [2, 6, 4, 0], [7, 3, 1, 5]],
         })
         const {data} = bakeGeometry(original)
         const {mesh} = meshDataFromTriangles({position: data.position, index: data.index})
@@ -111,8 +111,8 @@ describe('bake and unbake round trip', () => {
 describe('mergeCoplanarFaces', () => {
     it('merges a triangulated flat quad back into one face', () => {
         const mesh = MeshData.fromFaces({
-            positions: [0,0,0, 1,0,0, 1,1,0, 0,1,0],
-            faces: [[0,1,2],[0,2,3]],
+            positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+            faces: [[0, 1, 2], [0, 2, 3]],
         })
         const merged = mergeCoplanarFaces(mesh)
         expect(merged).toBe(1)
@@ -123,8 +123,8 @@ describe('mergeCoplanarFaces', () => {
 
     it('leaves a folded pair alone', () => {
         const mesh = MeshData.fromFaces({
-            positions: [0,0,0, 1,0,0, 1,1,0, 0,1,1],
-            faces: [[0,1,2],[0,2,3]],
+            positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1],
+            faces: [[0, 1, 2], [0, 2, 3]],
         })
         expect(mergeCoplanarFaces(mesh)).toBe(0)
         expect(mesh.facesNum).toBe(2)

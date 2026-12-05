@@ -177,7 +177,7 @@ for (const op of ops) {
     check(typesSrc.includes(`export interface ${pascal(op.tsName)}Result {`), `bmo-ops.types.ts: missing ${pascal(op.tsName)}Result`)
     check(typesSrc.includes(`    ${JSON.stringify(op.name)}: {params: `), `bmo-ops.types.ts: BMOOperatorMap is missing ${op.name}`)
 }
-const schemaOpCount = (schemaSrc.match(/^    "[a-z0-9_]+": \{$/gm) || []).length
+const schemaOpCount = (schemaSrc.match(/^ {4}"[a-z0-9_]+": \{$/gm) || []).length
 check(schemaOpCount === ops.length, `bmo-ops.schema.ts BMO_OPS has ${schemaOpCount} entries, expected ${ops.length}`)
 for (const f of ['BMO_ENUMS', 'BMO_OPS', 'BMO_OP_NAME_BY_TS', 'BMO_SLOT_NAME_BY_TS', 'BMOSlotType', 'BMOOpDef', 'BMOSlotDef']) {
     check(schemaSrc.includes(f), `bmo-ops.schema.ts does not export ${f}`)

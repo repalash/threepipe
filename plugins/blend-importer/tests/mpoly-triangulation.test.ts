@@ -203,7 +203,7 @@ describe.skipIf(!CUBE)('MPoly files get the Catmull-Clark cage', () => {
         const extent = (g: any) => {
             const p = g.getAttribute('position').array as Float32Array
             let m = 0
-            for (let i = 0; i < p.length; i++) m = Math.max(m, Math.abs(p[i]))
+            for (const x of p) m = Math.max(m, Math.abs(x))
             return m
         }
         expect(extent(geometry)).toBeCloseTo(1, 5)

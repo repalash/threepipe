@@ -129,7 +129,7 @@ describe('splitEdgeMakeVert - corner interpolation (BM_data_interp_face_vert_edg
     }
 
     it('leaves the untouched corners of both faces exactly as they were', () => {
-        const {bm, b, c, f1, f2, shared, uv, uvs1, uvs2} = twoQuadsWithUvs()
+        const {bm, b, f1, f2, shared, uv, uvs1, uvs2} = twoQuadsWithUvs()
         splitEdgeMakeVert(bm, shared, b, 0.25)
 
         for (const [f, table] of [[f1, uvs1], [f2, uvs2]] as const) {

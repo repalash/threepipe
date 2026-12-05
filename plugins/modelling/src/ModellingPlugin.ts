@@ -227,7 +227,7 @@ export class ModellingPlugin extends AViewerPluginSync<ModellingPluginEventMap> 
         if (!def) {
             const near = this.commands.suggest(op)
             return fail(`unknown op "${op}"`
-                + (near ? ` - did you mean "${near}"?` : `. Run {op: "help"} for the list.`))
+                + (near ? ` - did you mean "${near}"?` : '. Run {op: "help"} for the list.'))
         }
 
         const params = {...command} as Record<string, unknown>

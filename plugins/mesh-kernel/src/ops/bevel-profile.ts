@@ -21,16 +21,15 @@ import {
     M4, V3, addV3V3, addV3V3V3, angleV3V3, copyV3V3, crossV3V3V3, interpV3V3V3, isZeroV3,
     isectLinePlaneV3, lenV3V3, maxFf, maxIi, minFf, mulV3Fl, mulV3M4V3, normalizeV3, nv3, subV3V3,
     subV3V3V3, unitM4,
+    isectLineLineV3, dotV3V3, midV3V3V3, negateV3,
 } from './bevel-math'
 import {
     BEVEL_AFFECT, BEVEL_EPSILON, BEVEL_EPSILON_ANG, BEVEL_EPSILON_BIG, BEVEL_PROFILE, BevVert,
     BevelParams, BoundVert, PRO_CIRCLE_R, PRO_LINE_R, PRO_SQUARE_IN_R, PRO_SQUARE_R, Profile,
     ProfileSpacing,
 } from './bevel-types'
-import {co} from './bevel-bmquery'
+import {co, faceEdgeShareLoopQ} from './bevel-bmquery'
 import {BMEdge, BMFace, BMVert} from '../bmesh/types'
-import {faceEdgeShareLoopQ} from './bevel-bmquery'
-import {isectLineLineV3, dotV3V3, midV3V3V3, negateV3} from './bevel-math'
 import {nearlyParallel, projectToEdge} from './bevel-offset'
 
 /** `power_of_2_max_i` (`BLI_math_base.h`) - the smallest power of two at or above `n`. */

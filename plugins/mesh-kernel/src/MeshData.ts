@@ -195,6 +195,7 @@ export class MeshData {
         const mesh = new MeshData()
         const vertsNum = Math.floor(input.positions.length / 3)
         let cornersNum = 0
+        // oxlint-disable-next-line typescript/prefer-for-of -- ArrayLike has no iterator
         for (let i = 0; i < input.faces.length; i++) cornersNum += input.faces[i].length
 
         mesh.resize({verts: vertsNum, faces: input.faces.length, corners: cornersNum})
@@ -209,6 +210,7 @@ export class MeshData {
             offsets[f] = corner
             const face = input.faces[f]
             if (face.length < 3) throw new Error(`mesh-kernel: face ${f} has ${face.length} vertices, need at least 3`)
+            // oxlint-disable-next-line typescript/prefer-for-of -- ArrayLike has no iterator
             for (let k = 0; k < face.length; k++) {
                 const v = face[k]
                 if (!Number.isInteger(v) || v < 0 || v >= vertsNum) {

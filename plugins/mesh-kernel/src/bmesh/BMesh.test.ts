@@ -5,7 +5,6 @@ import {BMVert} from './types'
 import {
     diskCount,
     diskEdgeExists,
-    diskEdges,
     edgeFaceCount,
     edgeIsBoundary,
     edgeIsManifold,
@@ -371,7 +370,7 @@ describe('creating from an example, against BM_elem_attrs_copy', () => {
     // The destination keeps its own selection and takes everything else, including BM_ELEM_TAG.
     // Both halves are easy to get backwards, and the kernel had them backwards both ways.
 
-    const triangle = (bm: BMesh, z = 0) => [
+    const triangleAt = (bm: BMesh, z = 0) => [
         bm.vertCreate(0, 0, z), bm.vertCreate(1, 0, z), bm.vertCreate(1, 1, z),
     ]
 
@@ -387,9 +386,9 @@ describe('creating from an example, against BM_elem_attrs_copy', () => {
         const c = bm.vertCreate(3, 0, 0)
         expect(bm.edgeCreate(b, c, edge).hflag & ElemFlag.Tag).toBe(ElemFlag.Tag)
 
-        const face = bm.faceCreate(triangle(bm))
+        const face = bm.faceCreate(triangleAt(bm))
         face.hflag |= ElemFlag.Tag
-        expect(bm.faceCreate(triangle(bm, 1), face).hflag & ElemFlag.Tag).toBe(ElemFlag.Tag)
+        expect(bm.faceCreate(triangleAt(bm, 1), face).hflag & ElemFlag.Tag).toBe(ElemFlag.Tag)
     })
 
     it('does not carry selection from the example', () => {
@@ -400,19 +399,19 @@ describe('creating from an example, against BM_elem_attrs_copy', () => {
         a.hflag |= ElemFlag.Select
         expect(bm.vertCreate(1, 0, 0, a).hflag & ElemFlag.Select).toBe(0)
 
-        const face = bm.faceCreate(triangle(bm))
+        const face = bm.faceCreate(triangleAt(bm))
         face.hflag |= ElemFlag.Select | ElemFlag.SelectUV
-        const copy = bm.faceCreate(triangle(bm, 1), face)
+        const copy = bm.faceCreate(triangleAt(bm, 1), face)
         expect(copy.hflag & (ElemFlag.Select | ElemFlag.SelectUV)).toBe(0)
     })
 
     it('carries the other flags, and the material slot', () => {
         const bm = new BMesh()
-        const face = bm.faceCreate(triangle(bm))
+        const face = bm.faceCreate(triangleAt(bm))
         face.hflag |= ElemFlag.Smooth | ElemFlag.Seam | ElemFlag.Hidden
         face.matNr = 3
 
-        const copy = bm.faceCreate(triangle(bm, 1), face)
+        const copy = bm.faceCreate(triangleAt(bm, 1), face)
         expect(copy.hflag & ElemFlag.Smooth).toBe(ElemFlag.Smooth)
         expect(copy.hflag & ElemFlag.Seam).toBe(ElemFlag.Seam)
         expect(copy.hflag & ElemFlag.Hidden).toBe(ElemFlag.Hidden)

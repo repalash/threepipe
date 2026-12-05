@@ -20,9 +20,9 @@ import {AttrDomain, AttrName, MeshData} from '@threepipe/mesh-kernel'
 
 type V3 = number[]
 
-interface PointObj { point: V3; faces: FaceObj[]; edges: Set<EdgeObj>; newPoint?: V3; _i?: number }
-interface FaceObj { points: PointObj[]; edges: EdgeObj[]; facePoint: V3 }
-interface EdgeObj { points: [PointObj, PointObj]; faces: FaceObj[]; edgePoint?: V3; midPoint?: V3; boundary?: boolean; _i?: number }
+interface PointObj {point: V3; faces: FaceObj[]; edges: Set<EdgeObj>; newPoint?: V3; _i?: number}
+interface FaceObj {points: PointObj[]; edges: EdgeObj[]; facePoint: V3}
+interface EdgeObj {points: [PointObj, PointObj]; faces: FaceObj[]; edgePoint?: V3; midPoint?: V3; boundary?: boolean; _i?: number}
 
 function catmullClarkOnce(positions: V3[], cells: number[][]): {positions: V3[]; cells: number[][]} {
     const originalPoints: PointObj[] = []
@@ -36,8 +36,7 @@ function catmullClarkOnce(positions: V3[], cells: number[][]): {positions: V3[];
         const face: FaceObj = {points: [], edges: [], facePoint: [0, 0, 0]}
         faces[ci] = face
         const fp: V3 = [0, 0, 0]
-        for (let j = 0; j < cp.length; j++) {
-            const pi = cp[j]
+        for (const pi of cp) {
             let po = originalPoints[pi]
             if (!po) { po = originalPoints[pi] = {point: positions[pi], faces: [], edges: new Set()} }
             po.faces.push(face)
@@ -129,7 +128,7 @@ export function catmullClark(positions: V3[], cells: number[][], levels: number)
 }
 
 /** A polygon cage: the n-gon faces the subdivider runs on, with per-corner UVs and per-face slots. */
-export interface Cage { positions: V3[]; faces: number[][]; uvs: number[][][] | null; materialIndices?: number[] | null }
+export interface Cage {positions: V3[]; faces: number[][]; uvs: number[][][] | null; materialIndices?: number[] | null}
 
 /**
  * The cage view of an imported {@link MeshData}.
@@ -207,7 +206,7 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
     let cellMat: number[] | null = null
     if (cage.materialIndices) {
         cellMat = []
-        for (let fi = 0; fi < cage.faces.length; fi++) { const m = cage.materialIndices[fi] || 0; for (let j = 0; j < cage.faces[fi].length; j++) cellMat.push(m) }
+        for (let fi = 0; fi < cage.faces.length; fi++) { const m = cage.materialIndices[fi] || 0; for (let j = cage.faces[fi].length; j > 0; j--) cellMat.push(m) }
         for (let l = 1; l < levels; l++) { const nm: number[] = []; for (const m of cellMat) { nm.push(m, m, m, m) } cellMat = nm }
     }
 

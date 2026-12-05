@@ -1,6 +1,5 @@
 import {describe, expect, it} from 'vitest'
 import {BMesh} from '../bmesh/BMesh'
-import {BMVert} from '../bmesh/types'
 import {edgeIsManifold} from '../bmesh/structure'
 import {faceSelectSet, selectAll, selectNone, vertSelectSet} from '../bmesh/marking'
 import {SelectMode} from '../constants'
@@ -10,16 +9,16 @@ import {translateVerts} from './extrude'
 function cube() {
     const bm = new BMesh()
     const s = 0.5
-    const co: [number,number,number][] = [
-        [-s,-s,-s],[-s,-s,s],[-s,s,-s],[-s,s,s],[s,-s,-s],[s,-s,s],[s,s,-s],[s,s,s]]
+    const co: [number, number, number][] = [
+        [-s, -s, -s], [-s, -s, s], [-s, s, -s], [-s, s, s], [s, -s, -s], [s, -s, s], [s, s, -s], [s, s, s]]
     const verts = co.map(c => bm.vertCreate(...c))
-    for (const f of [[0,1,3,2],[2,3,7,6],[6,7,5,4],[4,5,1,0],[2,6,4,0],[7,3,1,5]]) bm.faceCreate(f.map(i=>verts[i]))
+    for (const f of [[0, 1, 3, 2], [2, 3, 7, 6], [6, 7, 5, 4], [4, 5, 1, 0], [2, 6, 4, 0], [7, 3, 1, 5]]) bm.faceCreate(f.map(i=>verts[i]))
     return {bm, verts}
 }
 
 function quad() {
     const bm = new BMesh()
-    const v = [bm.vertCreate(0,0,0), bm.vertCreate(1,0,0), bm.vertCreate(1,1,0), bm.vertCreate(0,1,0)]
+    const v = [bm.vertCreate(0, 0, 0), bm.vertCreate(1, 0, 0), bm.vertCreate(1, 1, 0), bm.vertCreate(0, 1, 0)]
     const f = bm.faceCreate(v)
     return {bm, v, f}
 }
@@ -65,7 +64,7 @@ describe('duplicateGeometry', () => {
 
     it('duplicates loose vertices with no faces', () => {
         const bm = new BMesh()
-        const a = bm.vertCreate(0,0,0)
+        const a = bm.vertCreate(0, 0, 0)
         const res = duplicateGeometry(bm, {verts: [a]})
         expect(bm.totvert).toBe(2)
         expect(res.verts.length).toBe(1)

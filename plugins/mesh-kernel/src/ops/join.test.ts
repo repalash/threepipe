@@ -1,7 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {extractSubset, joinMeshes, separateFaces, separateLooseParts} from './join'
-import {primitiveCube} from '../generate/primitives'
-import {primitiveGrid} from '../generate/primitives'
+import {primitiveCube, primitiveGrid} from '../generate/primitives'
 import {MeshData} from '../MeshData'
 import {AttrDomain, AttrName} from '../constants'
 import {mat4Translation} from '../math'

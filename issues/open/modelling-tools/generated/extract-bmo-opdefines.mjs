@@ -106,7 +106,7 @@ function tokenize(src, file) {
     let i = 0
     let line = 1
     const nl = (s) => {
-        for (let k = 0; k < s.length; k++) if (s[k] === '\n') line++
+        for (const ch of s) if (ch === '\n') line++
     }
     while (i < src.length) {
         const c = src[i]
@@ -237,7 +237,7 @@ function matchBracket(toks, i, file) {
  * Returns items with their leading own-line comments and a trailing same-line comment, following
  * Blender's rst_from_bmesh_opdefines.py doc-attachment convention.
  */
-function splitTopLevel(toks, start, end, file) {
+function splitTopLevel(toks, start, end, _file) {
     const items = []
     let pending = [] // comments seen after an item's tokens but before its terminating comma
     let cur = {toks: [], leading: [], trailing: null}

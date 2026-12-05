@@ -141,6 +141,14 @@ interface BuildState {
     templates: Map<any, Object3D | null> // instanced collection -> its objects, built once
     depth: number
     render: boolean // evaluationMode 'render': renders' visibility instead of the viewport's
+    engine?: string // the first scene's render engine, for lights saved before 2.80 (versioning_280.cc)
+}
+
+// Blender converts the lights of a file older than 2.80 by the render engine of the file's first scene
+// (bmain->scenes.first, not the open one): `r.engine`, e.g. "CYCLES" or "BLENDER_RENDER".
+function renderEngine(file: any): string | undefined {
+    const e = file.objects.Scene?.[0]?.r?.engine
+    return typeof e === 'string' ? e : undefined
 }
 
 export async function createObjects(file: any, ctx: Ctx) {
@@ -149,7 +157,7 @@ export async function createObjects(file: any, ctx: Ctx) {
     const render = ctx.evaluationMode === 'render'
     const blendScene = chosenScene(file, ctx.scene, true)
     const scene = ctx.allObjects ? undefined : sceneObjects(file, blendScene, render)
-    const state: BuildState = {ctx, loaded: new WeakMap(), renderAspect: sceneRenderAspect(blendScene), unsupported: new Map(), templates: new Map(), depth: 0, render}
+    const state: BuildState = {ctx, loaded: new WeakMap(), renderAspect: sceneRenderAspect(blendScene), unsupported: new Map(), templates: new Map(), depth: 0, render, engine: renderEngine(file)}
     let objects: Object3D[]
     if (scene) {
         const shown = scene.shown
@@ -193,7 +201,7 @@ function buildObjects(blendObjects: any[], parentsOnly: Set<any>, state: BuildSt
             obj = createMesh(object, state.loaded, ctx)
             break
         case blenderObjectTypes.lamp:
-            obj = createLight(object, ctx, blenderWorldScale(ctx, object))
+            obj = createLight(object, ctx, blenderWorldScale(ctx, object), state.engine)
             break
         case blenderObjectTypes.camera:
             obj = createCamera(object, ctx, state.renderAspect)
@@ -263,7 +271,25 @@ function addInstancedCollection(object: any, obj: Object3D, state: BuildState) {
         state.templates.set(collection, template)
     }
     // each empty gets its own copy; meshes share their geometry and materials
-    if (template) obj.add(template.clone())
+    if (template) obj.add(cloneWithTargets(template))
+}
+
+// Object3D.clone, with the copied sun and spot lights aiming at their copied targets. three's SpotLight and
+// DirectionalLight copy() give the copy a detached clone of the target (aiming at the world origin), while the
+// target child, cloned with the rest, aims nowhere.
+export function cloneWithTargets(source: Object3D): Object3D {
+    const copy = source.clone()
+    const copies = new Map<Object3D, Object3D>()
+    const pair = (a: Object3D, b: Object3D) => {
+        copies.set(a, b)
+        a.children.forEach((c, i) => b.children[i] && pair(c, b.children[i]))
+    }
+    pair(source, copy)
+    for (const [a, b] of copies) {
+        const target = (a as any).target
+        if (target?.isObject3D && copies.has(target)) (b as any).target = copies.get(target)
+    }
+    return copy
 }
 
 

@@ -134,7 +134,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             if (gt.uv) expect(gt.uv.length).toBe(gt.cornersNum * 2)
         })
 
-        it("Blender's own .corner_edge agrees with its .edge_verts", () => {
+        it('Blender\'s own .corner_edge agrees with its .edge_verts', () => {
             // Not a kernel assertion - it proves the extractor read the right blocks, and it is the
             // ground truth every `calculateEdges()` assertion below is measured against.
             const keys = edgeKeys(gt.edgeVerts, gt.edgesNum)
@@ -167,14 +167,14 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             expect(blenderEdgeFaceCounts(gt).filter(c => c === 0)).toEqual([])
         })
 
-        it("derives exactly Blender's edge count", () => {
+        it('derives exactly Blender\'s edge count', () => {
             // The headline parity result. `calculateEdges()` sees only positions and face-vertex
             // lists; the count it arrives at must be the one already in the file.
             const mesh = meshFromBlenderFaces(gt)
             expect(mesh.edgesNum).toBe(gt.edgesNum)
         })
 
-        it("derives exactly Blender's edges, compared as an unordered set of vertex pairs", () => {
+        it('derives exactly Blender\'s edges, compared as an unordered set of vertex pairs', () => {
             // Ordering is deliberately not compared - see the file header.
             const mesh = meshFromBlenderFaces(gt)
             const derived = edgeKeys(mesh.edgeVerts, mesh.edgesNum)
@@ -182,7 +182,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             expect(derived.length).toBe(new Set(derived).size)
         })
 
-        it("derives a .corner_edge mapping equivalent to Blender's under that correspondence", () => {
+        it('derives a .corner_edge mapping equivalent to Blender\'s under that correspondence', () => {
             // Remap each derived edge index to the Blender edge index carrying the same vertex pair,
             // then require the whole `.corner_edge` array to match element for element. This is the
             // strongest statement that survives a legitimate difference in edge ordering.
@@ -198,7 +198,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             expect(remapped).toEqual(gt.cornerEdges)
         })
 
-        it("numbers the same edges differently from Blender - a relabelling, not a disagreement", () => {
+        it('numbers the same edges differently from Blender - a relabelling, not a disagreement', () => {
             // This documents the known, legitimate difference rather than leaving it implicit.
             // Blender's stored order comes from its primitive builders or from the threaded
             // `mesh_calc_edges` hash maps; the kernel numbers edges in first-encounter order while
@@ -238,7 +238,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             expect(mesh.edgesNum).toBe(gt.edgesNum)
         })
 
-        it("re-deriving .corner_edge from Blender's edges reproduces Blender's array exactly", () => {
+        it('re-deriving .corner_edge from Blender\'s edges reproduces Blender\'s array exactly', () => {
             // `calculateCornerEdges()` keeps the authored edge domain, so here the indices themselves
             // must match, not just the correspondence.
             const mesh = meshFromBlenderArrays(gt)
@@ -249,7 +249,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
     })
 
     describe('bmToMesh(bmFromMesh(m)) against Blender', () => {
-        it("reproduces Blender's positions, face offsets and corner verts exactly", () => {
+        it('reproduces Blender\'s positions, face offsets and corner verts exactly', () => {
             const after = bmToMesh(bmFromMesh(meshFromBlenderArrays(gt)))
             expect(after.validate()).toEqual([])
             expect(after.vertsNum).toBe(gt.vertsNum)
@@ -261,7 +261,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             expect([...after.cornerVerts]).toEqual(gt.cornerVerts)
         })
 
-        it("reproduces Blender's .edge_verts and .corner_edge exactly, orientation included", () => {
+        it('reproduces Blender\'s .edge_verts and .corner_edge exactly, orientation included', () => {
             // Nothing in the round trip renumbers or reorients edges, so unlike `calculateEdges()`
             // these must come back byte-identical - including Blender's `(2, 0)` rather than `(0, 2)`.
             const after = bmToMesh(bmFromMesh(meshFromBlenderArrays(gt)))
@@ -293,7 +293,7 @@ describe.each(FIXTURES)('Blender parity: %s', name => {
             expect(bm.totloop).toBe(gt.cornersNum)
         })
 
-        it("gives every edge the face count Blender's .corner_edge implies", () => {
+        it('gives every edge the face count Blender\'s .corner_edge implies', () => {
             const expected = blenderEdgeFaceCounts(gt)
             const bm = bmFromMesh(meshFromBlenderArrays(gt))
             // `bmFromMesh` creates edges in `.edge_verts` order and `bm.edges` is insertion-ordered,

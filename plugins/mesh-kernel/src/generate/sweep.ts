@@ -653,18 +653,18 @@ function calculateResultOffsets(
     let edgeOffset = 0
     let loopOffset = 0
     let faceOffset = 0
-    for (let iMain = 0; iMain < main.length; iMain++) {
-        const mainCyclic = !!main[iMain].cyclic
-        const mainPointNum = main[iMain].positions.length
+    for (const mainCurve of main) {
+        const mainCyclic = !!mainCurve.cyclic
+        const mainPointNum = mainCurve.positions.length
         const mainSegmentNum = segmentsNumNoDuplicateEdge(mainPointNum, mainCyclic)
-        for (let iProfile = 0; iProfile < profile.length; iProfile++) {
+        for (const profileCurve of profile) {
             result.vert[meshIndex] = vertOffset
             result.edge[meshIndex] = edgeOffset
             result.loop[meshIndex] = loopOffset
             result.face[meshIndex] = faceOffset
 
-            const profileCyclic = !!profile[iProfile].cyclic
-            const profilePointNum = profile[iProfile].positions.length
+            const profileCyclic = !!profileCurve.cyclic
+            const profilePointNum = profileCurve.positions.length
             // Blender does not advance `meshIndex` here, so the next combination reuses the slot.
             // The entry points reject empty curves, which is the only way this can be reached.
             if (profilePointNum === 0) continue

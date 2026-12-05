@@ -1,9 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import {BMesh} from './BMesh'
-import {BMFace, BMVert} from './types'
+import {BMVert} from './types'
 import {joinEdgeKillVert, joinFaceKillEdge, splitEdgeMakeVert, splitFaceMakeEdge} from './euler'
 import {diskCount, diskEdgeExists, edgeIsManifold, radialLength} from './structure'
-import {AttrDomain} from '../constants'
 import {getComponent, setValue} from './customdata'
 
 function quad() {
@@ -254,7 +253,7 @@ describe('joinFaceKillEdge', () => {
     })
 
     it('leaves the mesh untouched when it refuses', () => {
-        const {bm, f1, f2, shared} = twoQuads()
+        const {bm, f1, shared} = twoQuads()
         const before = bm.describe()
         // Same winding on both sides makes the join illegal.
         expect(joinFaceKillEdge(bm, f1, f1, shared)).toBeNull()

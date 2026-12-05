@@ -37,6 +37,18 @@ export interface IRenderManagerEventMap {
         scene: IScene
         renderToScreen: boolean
     }
+    /**
+     * A shader failed to compile or link, so the objects using it aren't drawn. three.js logs the details to the console;
+     * this lets an app tell the user. `tooManyTextures`: the GPU's textures-per-shader limit was exceeded (see
+     * `RenderManager.maxShadowMaps`).
+     */
+    shaderError: {
+        materialName: string
+        programLog: string
+        fragmentLog: string
+        vertexLog: string
+        tooManyTextures: boolean
+    }
 }
 
 export interface RendererBlitOptions {
@@ -150,16 +162,19 @@ function renderWithModes(this: IWebGLRenderer, ud: TThreeRendererModeUserData, r
     if (ud.transmissionRender !== undefined) rud.transmissionRender = ud.transmissionRender
     if (ud.screenSpaceRendering !== undefined) rud.screenSpaceRendering = ud.screenSpaceRendering
 
-    render()
-
-    rud.backgroundRender = backgroundRender
-    rud.transparentRender = transparentRender
-    rud.shadowMapRender = shadowMapRender
-    rud.mainRenderPass = mainRenderPass
-    rud.opaqueRender = opaqueRender
-    rud.sceneRender = sceneRender
-    rud.transmissionRender = transmissionRender
-    rud.screenSpaceRendering = screenSpaceRendering
+    try {
+        render()
+    } finally {
+        // also when the render throws, so that the next renders get the flags of the caller
+        rud.backgroundRender = backgroundRender
+        rud.transparentRender = transparentRender
+        rud.shadowMapRender = shadowMapRender
+        rud.mainRenderPass = mainRenderPass
+        rud.opaqueRender = opaqueRender
+        rud.sceneRender = sceneRender
+        rud.transmissionRender = transmissionRender
+        rud.screenSpaceRendering = screenSpaceRendering
+    }
 
 }
 

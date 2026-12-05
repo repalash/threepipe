@@ -20,7 +20,7 @@ export enum AttrDomain {
     Point = 0,
     Edge = 1,
     Face = 2,
-    Corner = 3,
+    Corner = 3
 }
 
 export const ATTR_DOMAINS = [AttrDomain.Point, AttrDomain.Edge, AttrDomain.Face, AttrDomain.Corner] as const
@@ -64,7 +64,7 @@ export interface AttrTypeInfo {
 export type TypedArray2 =
     Int8Array | Uint8Array | Int16Array | Uint16Array | Int32Array | Uint32Array | Float32Array
 
-export type ArrayConstructor2 = {
+export interface ArrayConstructor2 {
     new(length: number): TypedArray2
     new(buffer: ArrayBufferLike, byteOffset?: number, length?: number): TypedArray2
     readonly BYTES_PER_ELEMENT: number

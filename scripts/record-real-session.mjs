@@ -295,7 +295,7 @@ await key('Tab', 800)
 await say('Add a cylinder for a mooring post', 1200)
 await addButton('cylinder')
 await sleep(500)
-let sel = await selectionScreen()
+const sel = await selectionScreen()
 if (sel) await dragFromTo(sel.x, sel.y, sel.x + 150, sel.y + 40)
 
 await say('Orbit around the hull', 1100)

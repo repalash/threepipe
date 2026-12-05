@@ -11,10 +11,10 @@ function cube() {
     const bm = new BMesh()
     const s = 0.5
     const co: [number, number, number][] = [
-        [-s,-s,-s],[-s,-s,s],[-s,s,-s],[-s,s,s],[s,-s,-s],[s,-s,s],[s,s,-s],[s,s,s],
+        [-s, -s, -s], [-s, -s, s], [-s, s, -s], [-s, s, s], [s, -s, -s], [s, -s, s], [s, s, -s], [s, s, s],
     ]
     const verts = co.map(c => bm.vertCreate(...c))
-    for (const f of [[0,1,3,2],[2,3,7,6],[6,7,5,4],[4,5,1,0],[2,6,4,0],[7,3,1,5]]) {
+    for (const f of [[0, 1, 3, 2], [2, 3, 7, 6], [6, 7, 5, 4], [4, 5, 1, 0], [2, 6, 4, 0], [7, 3, 1, 5]]) {
         bm.faceCreate(f.map(i => verts[i]))
     }
     return {bm, verts}
@@ -27,7 +27,7 @@ function grid(n = 2) {
     const at = (x: number, z: number) => v[z * (n + 1) + x]
     const faces = []
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-        faces.push(bm.faceCreate([at(x,z), at(x+1,z), at(x+1,z+1), at(x,z+1)]))
+        faces.push(bm.faceCreate([at(x, z), at(x + 1, z), at(x + 1, z + 1), at(x, z + 1)]))
     }
     return {bm, v, faces, at}
 }
