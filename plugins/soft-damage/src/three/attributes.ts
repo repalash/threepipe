@@ -10,10 +10,19 @@ import type {LatticeBinding} from '../lattice'
  *   its node spacing, and this says where the metal between its nodes would have creased.
  */
 
-/** Adds the attributes the damage paint reads (rest position, zero damage). */
+/**
+ * Adds the attributes the damage paint reads (rest position, zero damage). The rest positions are each vertex's decoded
+ * xyz (an interleaved position attribute's array holds the other attributes too, a normalized one encoded values).
+ */
 export function initDamageAttributes(geometry: BufferGeometry) {
-    const p = geometry.getAttribute('position') as BufferAttribute
-    geometry.setAttribute('restPosition', new BufferAttribute(Float32Array.from(p.array as ArrayLike<number>), 3))
+    const p = geometry.getAttribute('position')
+    const rest = new Float32Array(p.count * 3)
+    for (let i = 0; i < p.count; i++) {
+        rest[3 * i] = p.getX(i)
+        rest[3 * i + 1] = p.getY(i)
+        rest[3 * i + 2] = p.getZ(i)
+    }
+    geometry.setAttribute('restPosition', new BufferAttribute(rest, 3))
     geometry.setAttribute('damage', new BufferAttribute(new Float32Array(p.count * 2), 2))
 }
 
