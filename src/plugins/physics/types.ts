@@ -2,6 +2,7 @@ import type {Object3D, Quaternion, Vector3} from 'three'
 import type {IObject3D} from '../../core'
 import type {ThreeViewer} from '../../viewer'
 import type {AViewerPluginEventMap} from '../../viewer/AViewerPlugin'
+import {EntityComponentPlugin} from '../extras/EntityComponentPlugin'
 import type {APhysicsComponent} from './components/APhysicsComponent'
 import type {CharacterControllerComponent} from './components/CharacterControllerComponent'
 
@@ -287,4 +288,28 @@ export function getPhysicsPlugin(viewer: ThreeViewer | undefined | null): IPhysi
         if (p?.isPhysicsPlugin) return p
     }
     return undefined
+}
+
+/**
+ * Dispatches a physics event to the components of the objects it names (EntityComponentPlugin.ObjectDispatch):
+ * `onTouchBegin`, `onTouchEnd`, `onHit` with the other body's object, `onSensorEnter` and `onSensorExit` with the other
+ * collider's object. Both colliders' objects get it, and their bodies' objects when they differ. For physics plugins,
+ * after they dispatched it on themselves.
+ */
+export function dispatchPhysicsEvent(e: PhysicsEvent) {
+    const call = (o: IObject3D, fn: string, other: IObject3D) =>
+        (EntityComponentPlugin.ObjectDispatch as (o: IObject3D, t: string, ...a: unknown[]) => unknown)(o, fn, e, other)
+    if (e.type === 'sensorEnter' || e.type === 'sensorExit') {
+        const fn = e.type === 'sensorEnter' ? 'onSensorEnter' : 'onSensorExit'
+        call(e.sensor, fn, e.other)
+        call(e.other, fn, e.sensor)
+        if (e.otherBody !== e.other) call(e.otherBody, fn, e.sensor)
+        return
+    }
+    const t = e as PhysicsTouchEvent | PhysicsHitEvent
+    const fn = t.type === 'hit' ? 'onHit' : t.type === 'touchBegin' ? 'onTouchBegin' : 'onTouchEnd'
+    call(t.colliderA, fn, t.objectB)
+    if (t.objectA !== t.colliderA) call(t.objectA, fn, t.objectB)
+    call(t.colliderB, fn, t.objectA)
+    if (t.objectB !== t.colliderB) call(t.objectB, fn, t.objectA)
 }

@@ -9,14 +9,15 @@ import {
     Mesh,
     Object3D,
     PhysicalMaterial,
+    PhysicsBodyComponent,
+    PhysicsColliderComponent,
     Raycaster,
     SphereGeometry,
     ThreeViewer,
     Vector2,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import type {RapierBodyComponent as BodyComponent} from '@threepipe/rapier/plugin'
-import {createFixedColliders, RapierBodyComponent, RapierColliderComponent, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {createFixedColliders, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 // your own Rapier module: the standard build or the deterministic one (@dimforge/rapier3d-deterministic-compat)
 import RAPIER from '@dimforge/rapier3d-compat'
 import {createExampleCard} from '../examples-utils/example-card.js'
@@ -68,10 +69,10 @@ async function init() {
     const steel = mat('#5d6570', 0.35, 0.6)
 
     /** A mesh with a body component (an 'auto' collider from its geometry). */
-    const body = (mesh: Mesh, name: string, setup: Partial<Pick<BodyComponent, 'mass' | 'startAsleep' | 'angularDamping' | 'type' | 'ccd'>> = {}) => {
+    const body = (mesh: Mesh, name: string, setup: Partial<Pick<PhysicsBodyComponent, 'mass' | 'startAsleep' | 'angularDamping' | 'type' | 'ccd'>> = {}) => {
         mesh.castShadow = mesh.receiveShadow = true
         mesh.name = name
-        const c = ecp.addComponent(viewer.scene.addObject(mesh), RapierBodyComponent).component
+        const c = ecp.addComponent(viewer.scene.addObject(mesh), PhysicsBodyComponent).component
         Object.assign(c, setup)
         return c
     }
@@ -93,7 +94,7 @@ async function init() {
     // a run of dominoes along a curve, each 8 % taller than the one before (the domino effect: a 0.5 m one topples a
     // 2.5 m one in the end), the last one falling into a pyramid of crates
     const curve = (t: number) => ({x: -8.5 + 14 * t, z: 7.5 - 5 * t * t})
-    const dominoes: BodyComponent[] = []
+    const dominoes: PhysicsBodyComponent[] = []
     let last = curve(0), run = 0, height = 0.5, end = {x: 0, z: 0, dx: 1, dz: 0}
     for (let t = 0; t <= 1; t += 0.001) {
         const p = curve(t)
@@ -111,7 +112,7 @@ async function init() {
         height *= 1.08
     }
     const pushDominoes = () => {
-        const first = dominoes[0].body
+        const first = rapier.bodyOf(dominoes[0].object)
         if (!first) return
         const q = first.rotation()
         // along the domino's local +x (the curve's direction), near its top
@@ -179,9 +180,9 @@ async function init() {
         for (const part of [bar, ...weights]) {
             part.castShadow = part.receiveShadow = true
             dumbbell.add(part)
-            ecp.addComponent(part, RapierColliderComponent) // a cylinder and two spheres ('auto')
+            ecp.addComponent(part, PhysicsColliderComponent) // a cylinder and two spheres ('auto')
         }
-        const c = ecp.addComponent(dumbbell, RapierBodyComponent).component
+        const c = ecp.addComponent(dumbbell, PhysicsBodyComponent).component
         c.mass = 30
         c.angularDamping = 1.5
     }
@@ -197,9 +198,9 @@ async function init() {
     for (const part of [arm, hub]) {
         part.castShadow = part.receiveShadow = true
         sweeper.add(part)
-        ecp.addComponent(part, RapierColliderComponent)
+        ecp.addComponent(part, PhysicsColliderComponent)
     }
-    ecp.addComponent(sweeper, RapierBodyComponent).component.type = 'kinematic'
+    ecp.addComponent(sweeper, PhysicsBodyComponent).component.type = 'kinematic'
     const spin = {on: false, speed: 1.6}
     viewer.addEventListener('preFrame', e => {
         if (!spin.on || !ecp.running) return

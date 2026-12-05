@@ -314,7 +314,8 @@ export class KinematicCharacter extends ACharacterMover {
             // keep the skin between the shape and the surface
             p.offset = ct.depth + c.skin
             p.pushLimit = Infinity
-            p.clipVelocity = true
+            // a dynamic body it pushes does not stop it (Box3D's clipVelocity false: the velocity along it is kept)
+            p.clipVelocity = !(c.pushBodies && this.plugin.getMass(ct.object) > 0)
             this._planeContacts[n] = ct
             n++
         }

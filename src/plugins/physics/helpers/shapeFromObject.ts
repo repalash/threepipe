@@ -371,3 +371,50 @@ export function convexHull(points: ArrayLike<number>): {vertices: Float32Array, 
     }
     return {vertices: new Float32Array(vertices), indices: new Uint32Array(indices), faces}
 }
+
+/** The shape parameters of a collider component (see `PhysicsColliderComponent`). */
+export interface ColliderShapeParams {
+    shape: 'auto' | PhysicsShapeType
+    fit: boolean
+    halfExtents: number[]
+    radius: number
+    halfHeight: number
+    axis: 'x' | 'y' | 'z'
+    offsetPosition: number[]
+    offsetRotation: number[]
+}
+
+const AXIS_INDEX = {x: 0, y: 1, z: 2} as const
+
+/**
+ * The shape of a collider component on `object`, placed in `frame` (its body's pose; world space without one): fitted
+ * to the object's geometry ({@link shapeFromObject}) with `fit` or for the shapes that need vertices (hull, trimesh,
+ * heightfield), else from the component's parameters, in the object's frame with its world scale baked in. What every
+ * physics plugin builds its collider from.
+ */
+export function shapeFromCollider(params: ColliderShapeParams, object: Object3D, frame: PhysicsFrame | null | undefined, dynamic: boolean, skip?: (object: Object3D) => boolean): PhysicsShapeDesc | null {
+    const type = params.shape
+    if (params.fit || type === 'auto' || type === 'hull' || type === 'trimesh' || type === 'heightfield') {
+        return shapeFromObject(object, {shape: type, frame, dynamic, skip})
+    }
+    const {position, quaternion, scale} = worldPose(object, new Vector3(), new Quaternion(), new Vector3())
+    const s = [Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z)]
+    const he = params.halfExtents, op = params.offsetPosition, or = params.offsetRotation
+    const desc: PhysicsShapeDesc = {
+        shape: {type: 'sphere', radius: 0.5},
+        position: new Vector3((op[0] ?? 0) * scale.x, (op[1] ?? 0) * scale.y, (op[2] ?? 0) * scale.z),
+        quaternion: new Quaternion(or[0] ?? 0, or[1] ?? 0, or[2] ?? 0, or[3] ?? 1).normalize(),
+    }
+    if (type === 'box') {
+        desc.shape = {type: 'box', halfExtents: {x: Math.max((he[0] ?? 0.5) * s[0], 1e-4), y: Math.max((he[1] ?? 0.5) * s[1], 1e-4), z: Math.max((he[2] ?? 0.5) * s[2], 1e-4)}}
+    } else if (type === 'sphere') {
+        desc.shape = {type: 'sphere', radius: Math.max(params.radius * Math.max(s[0], s[1], s[2]), 1e-4)}
+    } else {
+        const a = AXIS_INDEX[params.axis] ?? 1
+        const radius = Math.max(params.radius * Math.max(s[(a + 1) % 3], s[(a + 2) % 3]), 1e-4)
+        const halfHeight = Math.max(params.halfHeight * s[a], type === 'capsule' ? 0 : 1e-4)
+        desc.shape = {type, radius, halfHeight}
+        desc.quaternion.multiply(axisRotation(a, _q))
+    }
+    return placeShape(desc, position, quaternion, frame)
+}

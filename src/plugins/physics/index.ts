@@ -9,7 +9,8 @@ export {FixedStepClock, type FixedStepClockOptions} from './helpers/FixedStepClo
 export {PoseSnapshot} from './helpers/PoseSnapshot'
 export {
     shapeFromObject, shapeFromGeometry, boundsShape, placeShape, worldPose, autoShapeType, primitiveIntact, axisRotation,
-    scaledPositions, triangleIndex, flipWinding, signedVolume, shapeVolume, hullVolume, convexHull,
+    scaledPositions, triangleIndex, flipWinding, signedVolume, shapeVolume, hullVolume, convexHull, shapeFromCollider,
+    type ColliderShapeParams,
     type PhysicsFrame, type ShapeFromObjectOptions,
 } from './helpers/shapeFromObject'
 export {solvePlanes, clipVector, springDamper, springCoefficients, effectiveMass, LINEAR_SLOP, type MoverPlane, type PlaneSolverResult} from './helpers/mover'
