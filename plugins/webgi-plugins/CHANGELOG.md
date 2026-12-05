@@ -28,7 +28,7 @@ All notable changes to this plugin will be documented in this file.
 - `SSGIPlugin`: the pass runs after the velocity buffer pass, so it reprojects with this frame's velocities
 - `SSGIPlugin`: the GI history is always half float, also when the GI buffer is 8-bit
 - `SSGIPlugin`: UI ranges `Ray Count` up to 8 (was 5) and `Step count` up to 32 (was 16)
-- `SSGIPlugin`: the GI buffer defaults to half float (`HalfFloatType`), so bounce light above 1 is kept. The half-float targets fall back to float, or 8 bits, on a device that cannot render half float (without the temporal gradient then)
+- `SSGIPlugin`: the GI buffer defaults to half float (`HalfFloatType`), so bounce light above 1 is kept. The half-float targets fall back to 8 bits on a device that cannot render half float (`EXT_color_buffer_half_float`, or `EXT_color_buffer_float` in WebGL2); the temporal gradient is then not used
 - `SSGIPlugin`: `smoothEnabled` now turns the denoiser's spatial filter on or off; the bilateral filter pass is removed
 - `SSGIPlugin`: the material's own occlusion map (`aoMap`) is kept: the darker of the baked and the screen-space occlusion applies. Before, SSGI removed the baked map, so models with baked occlusion lost their contact shadows
 - `SSGIPlugin`: the occlusion also applies to the clearcoat and sheen environment reflections, as three.js does for `aoMap`

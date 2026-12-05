@@ -1,7 +1,6 @@
 import {
     ExtendedShaderPass,
     FloatType,
-    getTextureDataType,
     GLSL3,
     HalfFloatType,
     ICamera,
@@ -27,6 +26,7 @@ import {
 } from 'threepipe'
 import temporalAccumulate from './shaders/temporalAccumulate.glsl'
 import atrousFilter from './shaders/atrousFilter.glsl'
+import {renderableHdrType} from '../utils/renderableHdrType'
 
 const commonPars = `
 #include <packing>
@@ -267,9 +267,9 @@ void main() {
         if (extension) this.temporalPass.material.registerMaterialExtensions([extension])
     }
 
-    // The type of the history and scratch targets: bufferType, or for half float the renderable HDR type of the device.
+    // The type of the history and scratch targets: bufferType, or for half float 8 bits on a device that cannot render it.
     private _type(renderManager: IRenderManager): TextureDataType {
-        return this.bufferType === HalfFloatType ? getTextureDataType(renderManager.renderer) : this.bufferType
+        return this.bufferType === HalfFloatType ? renderableHdrType(renderManager.renderer) : this.bufferType
     }
 
     private _createTargets(renderManager: IRenderManager) {

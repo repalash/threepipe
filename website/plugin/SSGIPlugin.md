@@ -424,7 +424,7 @@ The SSGI algorithm works in several stages:
 
 - Requires `GBufferPlugin` for depth and normal data
 - Render targets: the GI buffer that the materials read (`HalfFloatType` by default, or `UnsignedByteType`), the raw trace with its temporal gradient, two history targets, a scratch target for the spatial filter, a copy of the last frame's G-buffer and, with the gradient on, a copy of the last frame
-- The raw, history and scratch targets use half float, or float or 8 bits on a device that cannot render half float (the gradient is then not used)
+- The raw, history and scratch targets use half float, or 8 bits on a device that cannot render half float (the gradient is then not used)
 - Optional velocity buffer for the reprojection of the history
 
 ### Shader Integration

@@ -2,7 +2,6 @@ import {
     ExtendedShaderPass,
     GBufferPlugin,
     getOrCall,
-    getTextureDataType,
     getTexelDecoding,
     glsl,
     GLSL3,
@@ -49,6 +48,7 @@ import ssgiTrace from './shaders/ssgiTrace.glsl'
 import ssgiPatch from './shaders/giPatch.glsl'
 import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
 import {VelocityBufferPlugin} from '../buffer/VelocityBufferPlugin'
+import {renderableHdrType} from '../../utils/renderableHdrType'
 
 export type SSGIPluginTarget = WebGLRenderTarget
 
@@ -111,19 +111,19 @@ export class SSGIPlugin
         if (recreate) this._disposeTarget()
         const options = {
             depthBuffer: false,
-            // half float: the renderable HDR type of the device (half float, float, or 8 bits)
-            type: this.bufferType === HalfFloatType ? getTextureDataType(this._viewer.renderManager.renderer) : this.bufferType,
+            // half float when the device can render to it, else 8 bits
+            type: this.bufferType === HalfFloatType ? renderableHdrType(this._viewer.renderManager.renderer) : this.bufferType,
             sizeMultiplier: this.sizeMultiplier,
             colorSpace: LinearSRGBColorSpace,
             generateMipmaps: false,
         }
         if (!this.target)
             this.target = this._viewer.renderManager.createTarget<SSGIPluginTarget>(options)
-        // 2 textures: the traced signal and its temporal gradient (see ssgiTrace.glsl). Half float (or float) whatever the
-        // GI buffer type: the gradient is signed, and an 8-bit target would drop every decrease of the light. A device
-        // that renders neither gets 8 bits, and the gradient is not used.
+        // 2 textures: the traced signal and its temporal gradient (see ssgiTrace.glsl). Half float whatever the GI buffer
+        // type: the gradient is signed, and an 8-bit target would drop every decrease of the light. A device that cannot
+        // render half float gets 8 bits, and the gradient is not used.
         if (!this.rawTarget)
-            this.rawTarget = this._viewer.renderManager.createTarget<SSGIPluginTarget>({...options, type: getTextureDataType(this._viewer.renderManager.renderer), textureCount: 2})
+            this.rawTarget = this._viewer.renderManager.createTarget<SSGIPluginTarget>({...options, type: renderableHdrType(this._viewer.renderManager.renderer), textureCount: 2})
         this.texture = this.target.texture
         this.texture.name = 'ssgiBuffer'
         this.rawTarget.textures[0].name = 'ssgiRawBuffer'
@@ -496,8 +496,8 @@ ${ssgiTrace}
         this.clear = false
 
         this.giEnabled = giEnabled
-        // The history stores the frame count and squared luminance, so it is always half float (or float on a device
-        // that cannot render half float), whatever the GI buffer type.
+        // The history stores the frame count and squared luminance, so it is half float (8 bits on a device that cannot
+        // render half float), whatever the GI buffer type.
         this.denoiser = new SpatioTemporalDenoiser(HalfFloatType, sizeMultiplier)
         this.denoiser.onChange = () => this._settingChanged()
     }
