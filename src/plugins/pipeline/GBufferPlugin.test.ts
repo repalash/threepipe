@@ -19,7 +19,7 @@ beforeAll(async() => {
 /** The plugin with the parts of a viewer that `_createPass` and `createMaterial` use. */
 function plugin() {
     const p = new tp.GBufferPlugin()
-    const viewer = {dirty: 0, setDirty() { this.dirty++ }, console, addEventListener: () => undefined, removeEventListener: () => undefined, getPlugin: () => undefined, renderManager: {isWebGL2: true, createTarget: () => new tp.WebGLRenderTarget(1, 1), disposeTarget: () => undefined, screenPass: {material: {registerMaterialExtensions: () => undefined, unregisterMaterialExtensions: () => undefined}}}}
+    const viewer = {dirty: 0, setDirty() { this.dirty++ }, console, addEventListener: () => undefined, removeEventListener: () => undefined, getPlugin: () => undefined, renderManager: {isWebGL2: true, createTarget: () => new tp.WebGLRenderTarget(1, 1), disposeTarget: () => undefined, screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, material: {registerMaterialExtensions: () => undefined, unregisterMaterialExtensions: () => undefined}}}}
     p._viewer = viewer
     return {p, pass: p._createPass()}
 }

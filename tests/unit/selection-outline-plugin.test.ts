@@ -22,7 +22,7 @@ function watch() {
 function setup(picking?: any) {
     const plugin = new SelectionOutlinePlugin()
     const viewer = {
-        renderManager: {setDirty: vi.fn(), screenPass: {setDirty: vi.fn()}},
+        renderManager: {setDirty: vi.fn(), screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, setDirty: vi.fn()}},
         getPlugin: (p: any) => p === 'PickingPlugin' ? picking : undefined,
     }
     ;(plugin as any)._viewer = viewer
@@ -131,7 +131,7 @@ describe('SelectionOutlinePlugin', () => {
         let picking: any
         const plugin = new SelectionOutlinePlugin()
         const viewer = Object.assign(new EventDispatcher<any>(), {
-            renderManager: {setDirty: vi.fn(), screenPass: {setDirty: vi.fn()}},
+            renderManager: {setDirty: vi.fn(), screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, setDirty: vi.fn()}},
             getPlugin: (p: any) => p === 'PickingPlugin' ? picking : undefined,
             addPluginListener: (t: string, l: () => void) => listeners[t].push(l),
             removePluginListener: vi.fn(),
@@ -290,7 +290,7 @@ describe('SelectionOutlinePlugin', () => {
     test('the plugin asks the mask pass for a new mask after a change, and when the pass turns on again', () => {
         const {plugin, viewer} = setup() as any
         Object.assign(viewer, {scene: {mainCamera: {near: 0.1, far: 100}}})
-        Object.assign(viewer.renderManager, {renderScale: 1, screenPass: {material: {}}})
+        Object.assign(viewer.renderManager, {renderScale: 1, screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, material: {}}})
         const pass = {enabled: false, needsUpdate: false}
         plugin._pass = pass
         plugin._target = {texture: new Texture(), width: 4, height: 4}
@@ -312,7 +312,7 @@ describe('SelectionOutlinePlugin', () => {
         const {plugin, viewer} = setup() as any
         const target = {texture: new Texture(), width: 4, height: 4}
         Object.assign(viewer, {scene: {mainCamera: {near: 0.1, far: 100}}})
-        Object.assign(viewer.renderManager, {renderScale: 1, screenPass: {material: {}}, createTarget: vi.fn(() => target)})
+        Object.assign(viewer.renderManager, {renderScale: 1, screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, material: {}}, createTarget: vi.fn(() => target)})
         const pass = {enabled: true, needsUpdate: false}
         plugin._pass = pass
         plugin._preRender() // nothing selected
@@ -330,7 +330,7 @@ describe('SelectionOutlinePlugin', () => {
         const plugin = new SelectionOutlinePlugin()
         const material = {registerMaterialExtensions: vi.fn(), unregisterMaterialExtensions: vi.fn(), uniformsNeedUpdate: false}
         const renderManager = Object.assign(new EventDispatcher<any>(), {
-            setDirty: vi.fn(), registerPass: vi.fn(), unregisterPass: vi.fn(), disposeTarget: vi.fn(), screenPass: {material},
+            setDirty: vi.fn(), registerPass: vi.fn(), unregisterPass: vi.fn(), disposeTarget: vi.fn(), screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, material},
         })
         const viewer = Object.assign(new EventDispatcher<any>(), {
             renderManager, scene: {mainCamera: {near: 0.1, far: 2000}},
@@ -560,7 +560,7 @@ describe('SelectionOutlinePlugin', () => {
 
     test('the x-ray test gets the near and far of the camera, for a tolerance in view space', () => {
         const {plugin, viewer} = setup() as any
-        Object.assign(viewer.renderManager, {screenPass: {material: {}}})
+        Object.assign(viewer.renderManager, {screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, material: {}}})
         ;(plugin as any)._onRender({scene: {renderCamera: {near: 0.1, far: 2000}}})
         expect(plugin.extraUniforms.selNearFar.value.toArray()).toEqual([0.1, 2000])
         // not a fixed bias on the depth normalized by far - near: 0.002 of 0.1..2000 is 4 world units
