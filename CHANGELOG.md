@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `MaterialManager`: a material that comes back into the scene loses the extensions the manager gave it that were unregistered meanwhile (a plugin removed while the material was out of the scene, where `unregisterMaterialExtension` does not reach it). Before, it kept the old extension next to the new instance's, and its shader failed to compile (`'ssgiIntensity' : redefinition`), for example when a world that adds SSGI was loaded a second time.
 - sRGB video textures in `ExtendedShaderMaterial` (shader passes, `ExtendedCopyPass`) are decoded in the shader, as three.js does for a `map` (`DECODE_VIDEO_TEXTURE`): three.js uploads videos linear, so they looked too light
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
 - `maxShadowMaps` counts only the lights the render camera sees, as three.js renders them: a light outside the camera's layers took a shadow slot, so `AdvancedGroundPlugin`'s baked-shadow light (layer 5, casting only into its bake) could take the shadow of a real light at the texture limit, and the warning could name it. Each layers mask of a render camera gets its own budget, kept until the scene changes, so a camera switch, a change of its layers or cameras rendered in turn (`VirtualCamerasPlugin`) use the right one. After changing the layers of a light, call `renderManager.shadowBudgetNeedsUpdate()`
