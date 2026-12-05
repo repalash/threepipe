@@ -27,6 +27,13 @@ Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `thr
 
 - `OutlinePlugin`: its pass still rendered the selection into the outline buffer every frame while the plugin was disabled (only the screen shader was off); the pass now follows the plugin's `enabled`
 - `OutlinePlugin`: listeners stayed after the plugin was removed. The PickingPlugin `selectedObjectChanged` listener is managed with `viewer.forPlugin`, and the `document` `mousemove` listener is a named handler removed in `onRemove`
+- `VelocityBufferPlugin`: instanced meshes get per-instance motion. The previous model matrix was kept per object, so
+  every instance moved with the mesh only (the camera's motion for a static mesh) and TAA and the SSGI/SSR history
+  smeared moving instances. The previous instance matrices are kept in a float texture per instanced mesh and read
+  in the vertex shader with `texelFetch(gl_InstanceID)`. Removing the plugin releases them (and its listeners on the
+  meshes), not only disposing each mesh.
+- `VelocityBufferPlugin`: an object with several material groups had no motion in every group after the first (the
+  previous matrix was copied at each group's draw); previous matrices now advance once per velocity render.
 
 ## [0.8.0] - 2026-12-01
 
@@ -37,16 +44,6 @@ Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `thr
 ### Fixed
 
 - `BloomPlugin` and `DepthOfFieldPlugin`: setting a setting of their pass in code renders again: the bloom Threshold, Soft Threshold, Intensity, Background Bloom and Debug, and the depth of field Depth Range, Near and Far Blur Scale. They changed only the shader values, so a viewer at rest showed the change only at its next render; the Tweakpane panel hid it because its own change marks the viewer dirty. They now call `setDirty` like the settings of `SSAOPluginPass`
-
-### Fixed
-
-- `VelocityBufferPlugin`: instanced meshes get per-instance motion. The previous model matrix was kept per object, so
-  every instance moved with the mesh only (the camera's motion for a static mesh) and TAA and the SSGI/SSR history
-  smeared moving instances. The previous instance matrices are kept in a float texture per instanced mesh and read
-  in the vertex shader with `texelFetch(gl_InstanceID)`. Removing the plugin releases them (and its listeners on the
-  meshes), not only disposing each mesh.
-- `VelocityBufferPlugin`: an object with several material groups had no motion in every group after the first (the
-  previous matrix was copied at each group's draw); previous matrices now advance once per velocity render.
 
 ## [0.7.0] - 2026-10-24
 
