@@ -22,7 +22,7 @@ import {
 import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
 import {extraImportPlugins} from '@threepipe/plugins-extra-importers'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {applyRealScale, applyStandFinish, DEFAULT_STAND, findSweep, frameBall, placeTilingView, realSizeOf, setupMaterialStudio, STAND_FINISHES, TilingView} from '../_render-model/studio.js'
+import {applyRealScale, applyStandFinish, DEFAULT_STAND, findSweep, frameBall, placeTilingView, previewTileSize, realSizeOf, setupMaterialStudio, STAND_FINISHES, TilingView} from '../_render-model/studio.js'
 
 // Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
 const BALL = getUrlQueryParam('ball') || 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb'
@@ -68,7 +68,9 @@ async function init() {
     function applyTiling() {
         if (!current) return
         const k = applyRealScale(current, ballMeshes().filter(m => m.material === current), state.realScale ? realSize : null)
-        state.size = realSize ? realSize.map(x => x.toFixed(2)).join(' × ') + ' m' + (k ? ', tiling ' + k.toFixed(2) : '') : 'unknown'
+        const shown = previewTileSize(realSize)
+        const capped = realSize && shown && shown[0] < realSize[0] ? ', shown at ' + shown.map(x => x.toFixed(2)).join(' × ') + ' m' : ''
+        state.size = realSize ? realSize.map(x => x.toFixed(2)).join(' × ') + ' m' + capped + (k ? ', tiling ' + k.toFixed(2) : '') : 'unknown'
         viewer.setDirty()
     }
     function placeSwatch() {

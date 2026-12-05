@@ -196,6 +196,20 @@ export function realSizeOf(metadata: any): [number, number] | null {
     return Array.isArray(d) && d[0] > 0 && d[1] > 0 ? [d[0] / 1000, d[1] / 1000] : null
 }
 
+/**
+ * The largest tile a preview shows at real size, in metres: a terrain or aerial scan covers 15 to 30 m, so on the 44 cm
+ * ball its true scale is a blur of 1.5% of the texture. Larger materials show at this size (aspect kept); ordinary ones
+ * (fabric, bricks, metal sheets) at their own.
+ */
+export const MAX_PREVIEW_TILE = 2.5
+
+/** The tile size a preview uses for a material's real size: its own, at most {@link MAX_PREVIEW_TILE} on the longer side */
+export function previewTileSize(realSize: [number, number] | null): [number, number] | null {
+    if (!realSize) return null
+    const k = Math.min(1, MAX_PREVIEW_TILE / Math.max(realSize[0], realSize[1]))
+    return [realSize[0] * k, realSize[1] * k]
+}
+
 const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap', 'emissiveMap', 'clearcoatNormalMap', 'sheenColorMap', 'sheenRoughnessMap']
 
 /** Metres per UV unit of meshes, from their own triangles (the ball's file is in metres: the sphere is 44 cm across) */
@@ -216,10 +230,12 @@ export function metresPerUv(meshes: any[]) {
 }
 
 /**
- * Tiles a material's maps at its real size on the meshes wearing it (or back to the file's own tiling with no size).
+ * Tiles a material's maps at its real size (at most {@link MAX_PREVIEW_TILE}) on the meshes wearing it (or back to the
+ * file's own tiling with no size).
  * Returns the tiling used, or 0 when it kept the file's.
  */
-export function applyRealScale(material: any, meshes: any[], realSize: [number, number] | null) {
+export function applyRealScale(material: any, meshes: any[], size: [number, number] | null) {
+    const realSize = previewTileSize(size)
     const k = realSize ? metresPerUv(meshes) : 0
     for (const key of MAPS) {
         const tex = material?.[key]; if (!tex) continue
@@ -238,9 +254,11 @@ export type TilingView = 'mat' | 'panel' | 'side' | 'none'
 /**
  * The material flat, to show its tiling and seams: a round mat on the floor under the stand (the default), a square
  * panel behind the ball facing the view, or a tile at the side. Centred on the view of the file's own camera; tiled at
- * the material's real size (the sphere's scale) when known, else 3 x 3. Pass the previous mesh to replace it.
+ * the material's real size (the sphere's scale, at most {@link MAX_PREVIEW_TILE}) when known, else 3 x 3. Pass the
+ * previous mesh to replace it.
  */
-export function placeTilingView(viewer: ThreeViewer, model: any, material: any, realSize: [number, number] | null, view: TilingView = 'mat', previous?: any) {
+export function placeTilingView(viewer: ThreeViewer, model: any, material: any, materialSize: [number, number] | null, view: TilingView = 'mat', previous?: any) {
+    const realSize = previewTileSize(materialSize)
     if (previous) {
         // its own geometry, material and texture copies (the images are shared with the material, so they stay)
         previous.removeFromParent()
