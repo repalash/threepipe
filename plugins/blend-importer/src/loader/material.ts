@@ -284,21 +284,69 @@ function applyWrap(tex: Texture | null, imageNode: any, ctx: Ctx): Texture | nul
     // and flagging one without image data makes three warn on every frame.
     return tex
 }
-// Apply a Mapping node feeding the Image Texture's "Vector" input to the texture's UV transform. Blender's
-// Mapping (Point) composes scale → rotate → translate(location) around the origin, which is exactly three.js's
-// UV matrix (repeat → rotation → offset, center 0): repeat = Scale.xy, offset = Location.xy, rotation =
-// Rotation.z. Previously the Mapping node was ignored, so tiled/offset/rotated materials rendered at 1:1.
+// Mapping node types (bNode.custom1) - DNA_node_types.h NODE_MAPPING_TYPE_*.
+const NODE_MAPPING_TYPE_POINT = 0, NODE_MAPPING_TYPE_TEXTURE = 1, NODE_MAPPING_TYPE_VECTOR = 2
+
+/**
+ * The UV transform of a Mapping node, as Blender computes it (node_shader_mapping.cc), on a UV (u, v, 0):
+ * Point `R(S v) + L`, Texture `R⁻¹(v - L) / S`, Vector `R(S v)`, with R the XYZ Euler rotation (Rz Ry Rx).
+ * Returns the 2D affine map `[a, b, tx, c, d, ty]`: u' = a u + b v + tx, v' = c u + d v + ty. Null for a Normal
+ * mapping, which isn't a UV transform.
+ */
+export function mappingUvTransform(type: number, loc: number[], rot: number[], scl: number[]): number[] | null {
+    const [cx, cy, cz] = rot.map(Math.cos), [sx, sy, sz] = rot.map(Math.sin)
+    // eul_to_mat3 (Rz * Ry * Rx), row-major
+    const R = [
+        [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz],
+        [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz],
+        [-sy, sx * cy, cx * cy],
+    ]
+    if (type === NODE_MAPPING_TYPE_POINT || type === NODE_MAPPING_TYPE_VECTOR) {
+        const t = type === NODE_MAPPING_TYPE_POINT ? loc : [0, 0, 0]
+        return [R[0][0] * scl[0], R[0][1] * scl[1], t[0], R[1][0] * scl[0], R[1][1] * scl[1], t[1]]
+    }
+    if (type === NODE_MAPPING_TYPE_TEXTURE) {
+        // Rᵀ (v - L) / S (Blender's safe divide: 0 for a zero scale)
+        const inv = (x: number) => x === 0 ? 0 : 1 / x
+        const row = (i: number) => {
+            const k = inv(scl[i])
+            return [R[0][i] * k, R[1][i] * k, -(R[0][i] * loc[0] + R[1][i] * loc[1] + R[2][i] * loc[2]) * k]
+        }
+        return [...row(0), ...row(1)]
+    }
+    return null
+}
+
+// Apply a Mapping node feeding the Image Texture's "Vector" input to the texture's UV transform. three's
+// repeat/rotation/offset is `S R(-θ) uv + offset`: Blender's map goes there when its rows are orthogonal (no
+// rotation, a uniform scale, or a quarter turn), else it is set as the texture's matrix (matrixAutoUpdate off).
 function applyMapping(tex: Texture | null, imageNode: any, links: any[]): Texture | null {
     if (!tex || !links) return tex
     const src = nodeFeeding(links, socketByName(inputsOf(imageNode), 'Vector'))
     if (!src || !idnameOf(src).includes('Mapping')) return tex
     const inp = inputsOf(src)
-    const scl = socketConst(socketByName(inp, 'Scale')), loc = socketConst(socketByName(inp, 'Location')), rot = socketConst(socketByName(inp, 'Rotation'))
-    if (scl && scl.length >= 2) tex.repeat.set(num(scl[0]) ?? 1, num(scl[1]) ?? 1)
-    if (loc && loc.length >= 2) tex.offset.set(num(loc[0]) ?? 0, num(loc[1]) ?? 0)
-    if (rot && rot.length >= 3) tex.rotation = num(rot[2]) ?? 0
-    // The UV transform is a uniform; no re-upload needed.
+    const vec = (name: string, d: number) => {
+        const v = socketConst(socketByName(inp, name))
+        return [0, 1, 2].map(i => num(v?.[i]) ?? d)
+    }
+    const m = mappingUvTransform(src.custom1 ?? NODE_MAPPING_TYPE_POINT, vec('Location', 0), vec('Rotation', 0), vec('Scale', 1))
+    if (m) setUvTransform(tex, m)
     return tex
+}
+
+// Give a texture the UV transform `[a, b, tx, c, d, ty]` (see mappingUvTransform). No re-upload needed: a uniform.
+export function setUvTransform(tex: Texture, [a, b, tx, c, d, ty]: number[]): void {
+    if (Math.abs(a * c + b * d) < 1e-9) {
+        const sx = Math.hypot(a, b)
+        const angle = sx > 0 ? Math.atan2(b, a) : 0
+        tex.repeat.set(sx, d * Math.cos(angle) - c * Math.sin(angle))
+        tex.rotation = angle
+        tex.offset.set(tx, ty)
+        tex.center.set(0, 0)
+    } else {
+        tex.matrixAutoUpdate = false
+        tex.matrix.set(a, b, tx, c, d, ty, 0, 0, 1)
+    }
 }
 function imageNodeTexture(imageNode: any, srgb: boolean, ctx: Ctx, links: any[] = []): Texture | null {
     const packed = packedTexture(imageNode, srgb, ctx)

@@ -237,7 +237,7 @@ function sourceFromMFace(meshData: any): MeshSource {
 
 // ── CustomData layers (4.0 - 4.5) ───────────────────────────────────
 // CustomDataLayer.type values (DNA_customdata_types.h)
-const CD_PROP_INT32 = 11, CD_PROP_FLOAT3 = 48, CD_PROP_FLOAT2 = 49, CD_PROP_BOOL = 50, CD_PROP_INT32_2D = 52
+const CD_PROP_INT32 = 11, CD_PROP_FLOAT3 = 48, CD_PROP_FLOAT2 = 49, CD_PROP_BOOL = 50, CD_PROP_INT32_2D = 46 // DNA_customdata_types.h (52 is CD_PROP_QUATERNION)
 
 function layersOf(cd: any): any[] {
     if (!cd || !cd.layers || !cd.totlayer) return []

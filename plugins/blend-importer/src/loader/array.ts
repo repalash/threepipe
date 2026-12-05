@@ -29,6 +29,9 @@ export function arrayGeometry(geometry: any, amd: any, ctx: Ctx): any {
     if (!geometry.index || !geometry.attributes.position) return geometry
     const pos = geometry.attributes.position.array as Float32Array
     const uv = geometry.attributes.uv ? geometry.attributes.uv.array as Float32Array : null
+    // the copies are translated: they keep the input's normals (split, smooth-by-angle or custom), which
+    // computeVertexNormals on the seam-split vertices would crease
+    const nor = geometry.attributes.normal ? geometry.attributes.normal.array as Float32Array : null
     const index = geometry.index.array as Uint32Array | Uint16Array
 
     const offType = (amd.offset_type ?? MOD_ARR_OFF_RELATIVE) | 0
@@ -56,8 +59,10 @@ export function arrayGeometry(geometry: any, amd: any, ctx: Ctx): any {
     const uOff = amd.uv_offset?.[0] || 0, vOff = amd.uv_offset?.[1] || 0
     const outPos = new Float32Array(n * 3 * count)
     const outUv = uv ? new Float32Array(n * 2 * count) : null
+    const outNor = nor ? new Float32Array(n * 3 * count) : null
     for (let c = 0; c < count; c++) {
         const vb = c * n
+        if (outNor && nor) outNor.set(nor, vb * 3)
         for (let v = 0; v < n; v++) {
             outPos[(vb + v) * 3] = pos[v * 3] + c * off[0]
             outPos[(vb + v) * 3 + 1] = pos[v * 3 + 1] + c * off[1]
@@ -74,13 +79,14 @@ export function arrayGeometry(geometry: any, amd: any, ctx: Ctx): any {
 
     const out = new ctx.BufferGeometry()
     out.setAttribute('position', new ctx.BufferAttribute(outPos, 3))
+    if (outNor) out.setAttribute('normal', new ctx.BufferAttribute(outNor, 3))
     if (outUv) out.setAttribute('uv', new ctx.BufferAttribute(outUv, 2))
     out.setIndex(new ctx.BufferAttribute(outIdx, 1))
     if (geometry.groups && geometry.groups.length) {
         for (let c = 0; c < count; c++)
             for (const g of geometry.groups) out.addGroup(g.start + c * index.length, g.count, g.materialIndex)
     }
-    out.computeVertexNormals()
+    if (!outNor) out.computeVertexNormals()
     out.name = geometry.name
     return out
 }

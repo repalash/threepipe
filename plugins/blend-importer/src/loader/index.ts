@@ -68,21 +68,17 @@ function sceneObjects(file: any, scene: any, render: boolean): {shown: Set<any>,
 function addSceneObjects(file: any, scene: any, render: boolean, shown: Set<any>, all: Set<any>) {
     if (scene.master_collection) {
         const viewLayer = activeViewLayer(file, scene)
-        const layerFlags = new Map<any, number>()
-        const walkLayers = (lc: any) => {
-            if (lc.collection) layerFlags.set(lc.collection, lc.flag ?? 0)
-            for (const child of listOf(lc.layer_collections)) walkLayers(child)
-        }
-        for (const lc of listOf(viewLayer?.layer_collections)) walkLayers(lc)
         const baseHidden = new Set<any>()
         if (!render) for (const base of listOf(viewLayer?.object_bases)) if (base.object && (base.flag ?? 0) & BASE_HIDDEN) baseHidden.add(base.object)
-        const seen = new Set<any>()
-        const walk = (collection: any, hiddenAbove: boolean) => {
-            if (!collection || seen.has(collection)) return
-            seen.add(collection)
+        // The view layer has a LayerCollection for each place a collection is linked (its exclude and eye flags),
+        // a tree like the scene's collections: walked together, every place of a collection linked in more than
+        // one is seen, and an object shows when one place shows it. `path` guards against a cycle.
+        const path = new Set<any>()
+        const walk = (collection: any, lc: any, hiddenAbove: boolean) => {
+            if (!collection || path.has(collection)) return
             const objects = listOf(collection.gobject).map(co => co.ob).filter(Boolean)
             for (const ob of objects) all.add(ob)
-            const layer = layerFlags.get(collection) ?? 0
+            const layer = lc?.flag ?? 0
             if (layer & LAYER_COLLECTION_EXCLUDE) { // excluded with everything in it
                 for (const c of listOf(collection.children)) for (const ob of collectionObjects(c.collection)) all.add(ob)
                 return
@@ -90,9 +86,13 @@ function addSceneObjects(file: any, scene: any, render: boolean, shown: Set<any>
             const flag = collection.flag ?? 0
             const hidden = hiddenAbove || !!(render ? flag & COLLECTION_HIDE_RENDER : flag & COLLECTION_HIDE_VIEWPORT || layer & LAYER_COLLECTION_HIDE)
             for (const ob of objects) if (!hidden && !objectHidden(ob, render) && !baseHidden.has(ob)) shown.add(ob)
-            for (const child of listOf(collection.children)) walk(child.collection, hidden)
+            const childLayers = listOf(lc?.layer_collections)
+            path.add(collection)
+            for (const child of listOf(collection.children)) walk(child.collection, childLayers.find(l => l.collection === child.collection), hidden)
+            path.delete(collection)
         }
-        walk(scene.master_collection, false)
+        const layers = listOf(viewLayer?.layer_collections)
+        walk(scene.master_collection, layers.find(l => l.collection === scene.master_collection) ?? layers[0], false)
     }
     if (!scene.master_collection) {
         // before 2.80: an object shows when its base is on one of the scene's visible layers
@@ -271,7 +271,14 @@ function addInstancedCollection(object: any, obj: Object3D, state: BuildState) {
         state.templates.set(collection, template)
     }
     // each empty gets its own copy; meshes share their geometry and materials
-    if (template) obj.add(cloneWithTargets(template))
+    if (template) {
+        const copy = cloneWithTargets(template)
+        if (forwardsDown(object)) {
+            undoForwardFix(copy, state.ctx)
+            copy.updateMatrix()
+        }
+        obj.add(copy)
+    }
 }
 
 // Object3D.clone, with the copied sun and spot lights aiming at their copied targets. three's SpotLight and
@@ -311,6 +318,19 @@ const yupToZup = (ctx: Ctx) => new ctx.Matrix4().makeRotationX(Math.PI / 2)
 // Blender cameras/lamps point down local -Z; three cameras render along -Z and our Sun/Spot lights aim via
 // a target child at local -Z, so both need this extra -90° X (matches the glTF exporter's node correction).
 const forwardFix = (ctx: Ctx) => new ctx.Quaternion().setFromAxisAngle(new ctx.Vector3(1, 0, 0), -Math.PI / 2)
+
+// A camera or light: turned by forwardFix in three, with or without its payload (made as an empty: outsideParents).
+function forwardsDown(object: any): boolean {
+    return !!object && (object.type === blenderObjectTypes.camera || object.type === blenderObjectTypes.lamp)
+}
+
+// For a child of a camera or light, whose frame forwardFix turned: the inverse turn first, so the child stays where
+// Blender has it (local F⁻¹ · L: position and rotation turned back, scale in its own frame unchanged).
+function undoForwardFix(obj: Object3D, ctx: Ctx) {
+    const inv = forwardFix(ctx).invert()
+    obj.position.applyQuaternion(inv)
+    obj.quaternion.premultiply(inv)
+}
 
 // A Blender rotation (basis or delta) → Quaternion in Blender space, per rotmode. (BKE_object_rot_to_mat3:
 // euler 1..6 / axis-angle -1 / quat 0; Blender quat is [w,x,y,z].)
@@ -376,8 +396,8 @@ function setTransform(object: any, obj: IObject3D, ctx: Ctx) {
     }
     m.premultiply(zupToYup(ctx)).multiply(yupToZup(ctx)) // C · m · C⁻¹
     m.decompose(obj.position, obj.quaternion, obj.scale)
-    if (object.type === blenderObjectTypes.camera || object.type === blenderObjectTypes.lamp)
-        obj.quaternion.multiply(forwardFix(ctx))
+    if (forwardsDown(object.parent)) undoForwardFix(obj, ctx)
+    if (forwardsDown(object)) obj.quaternion.multiply(forwardFix(ctx))
 
     obj.updateMatrix()
     if (obj.setDirty) obj.setDirty()

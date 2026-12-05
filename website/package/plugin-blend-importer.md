@@ -19,7 +19,7 @@ It uses [`js.blend`](https://github.com/acweathersby/js.blend) for parsing blend
 This is still a WIP.
 :::
 
-Currently working: meshes (Blender's triangulation, flat/smooth shading, Auto Smooth, sharp edges, UVs, material slots), Principled BSDF materials mapped like Blender's glTF exporter (with packed and external textures), Emission as unlit, basic lights and cameras. Modifiers other than Smooth by Angle are not evaluated yet.
+Currently working: meshes (Blender's triangulation, flat/smooth shading, Auto Smooth, sharp edges, UVs, material slots), Principled BSDF materials mapped like Blender's glTF exporter (with packed and external textures), Emission as unlit, lights and cameras, the modifiers Subdivision Surface, Mirror, Array, Solidify and Smooth by Angle. Other modifiers are reported and skipped.
 
 [Example](https://threepipe.org/examples/#blend-load/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/plugins/blend-importer/src/index.ts) &mdash;

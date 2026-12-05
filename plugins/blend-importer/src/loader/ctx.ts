@@ -68,9 +68,10 @@ export interface Ctx {
     setSRGB: (texture: Texture) => void
     /**
      * Load an external (file-path) image referenced by a Blender Image datablock, resolving it
-     * relative to the `.blend`'s directory. Returns a Texture whose image fills in asynchronously (the
-     * load is awaited by the loader before the scene is returned). Returns `null` when unavailable (e.g.
-     * Node without a DOM). Absent when the loader is driven without a texture loader.
+     * relative to the `.blend`'s directory. Returns the texture, or a stand-in while it loads asynchronously:
+     * the loader waits for the images and replaces the materials holding stand-ins with `rebuildExternalMaterials`
+     * (`mesh.ts`) before it returns the scene. Returns `null` when unavailable (e.g. Node without a DOM). Absent
+     * when the loader is driven without a texture loader.
      */
     loadExternalTexture?: (blenderPath: string, srgb: boolean) => Texture | null
     /**
@@ -115,6 +116,8 @@ export interface Ctx {
     decodeQueue?: Promise<void>
     /** Set by the loader: each base geometry's mesh source, for the Subsurf cage (`geometry.ts` `cageOf`). Lives as long as this import. */
     cageSources?: WeakMap<object, any>
+    /** Set by the loader: the Blender material of each material it built, for `rebuildExternalMaterials` (`mesh.ts`). */
+    materialSources?: WeakMap<object, any>
 }
 
 /**
