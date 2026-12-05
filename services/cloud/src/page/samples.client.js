@@ -167,6 +167,7 @@ async function drawResults() {
 async function more() {
     if (grid.loading || grid.offset && grid.offset >= grid.total) return
     const token = grid.token
+    let landed = false
     grid.loading = true
     // placeholders only while a page loads
     if (el('more')) el('more').innerHTML = skeletons(grid.offset ? (phone.matches ? 2 : 5) : (phone.matches ? 4 : 10))
@@ -177,12 +178,14 @@ async function more() {
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
         el('found').textContent = total.toLocaleString() + (total === 1 ? ' asset' : ' assets')
         el('more').innerHTML = ''
+        landed = true
         if (grid.offset >= total && !total) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
         if (token === grid.token) el('more').innerHTML = '<div class="empty"><p class="err">Could not read the catalog (' + esc(e.message) + ').</p><button data-retry>Try again</button></div>'
     } finally { if (token === grid.token) grid.loading = false }
-    // the end marker may still be in reach after a page lands (the observer only reports changes): load the next one now
-    if (token === grid.token && grid.offset < grid.total && nearEnd()) requestAnimationFrame(() => more())
+    // the end marker may still be in reach after a page lands (the observer only reports changes): load the next one now.
+    // Not after a failure: that waits for Try again
+    if (landed && token === grid.token && grid.offset < grid.total && nearEnd()) requestAnimationFrame(() => more())
 }
 const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
 // the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
@@ -204,17 +207,19 @@ async function drawPanel() {
     document.querySelectorAll('.sample.on').forEach(c => c.classList.toggle('on', c.dataset.a === S.a))
     document.querySelectorAll('.sample[data-a="' + CSS.escape(S.a) + '"]').forEach(c => c.classList.add('on'))
     closeStage()
-    const [set, name] = S.a.split('/')
+    // the asset this call shows: a later call (another asset, or the panel closed) changes `open`, and this one stops
+    const id = S.a, [set, name] = id.split('/')
     el('panel').innerHTML = '<div class="ph"><h2>…</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="stage"></div>'
     let r
     try { [r] = await table('select', {where: 'set_name == ' + lit(set) + ' & name == ' + lit(name), limit: 1}) } catch (e) { r = null }
-    if (open !== S.a) return
+    if (open !== id) return
     if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
     const m = parse(r.metadata) || {}, tags = parse(r.tags) || [], authors = parse(r.authors) || []
     const files = m.files && m.files.length ? m.files : [{url: r.url, size: r.size, format: ext(r.url), default: true}]
     const main = files[0], loadAs = main.load_as
     const format = (loadAs || ext(main.url))
-    const live = LIVE.has(format) && !(r.kind === 'scene' && /\.html?$/.test(ext(r.url)))
+    // an embedded texture's url is its model's file (the guide's Textures): it keeps its image, not the whole model in 3D
+    const live = LIVE.has(format) && r.kind !== 'texture' && !(r.kind === 'scene' && /\.html?$/.test(ext(r.url)))
     const editable = (r.kind === 'model' || r.kind === 'scene') && ['glb', 'gltf'].includes(format)
     const spdx = r.license && !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : ''
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[loadAs]
@@ -306,6 +311,8 @@ async function startStage() {
         if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + a.r.tags)) {
             window.MeshoptDecoder = window.MeshoptDecoder || (await import(T.GLTFMeshOptDecodePlugin.DECODER_URL)).MeshoptDecoder
             await window.MeshoptDecoder.ready
+            // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
+            if (token !== stageToken) return
         }
         viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
         // a model's clips play and loop, like its turntable
@@ -316,6 +323,7 @@ async function startStage() {
         const tonemap = viewer.getPlugin(T.TonemapPlugin)
         if (a.r.kind === 'hdri') {
             const env = await viewer.setEnvironmentMap(a.url, {setBackground: true, fileExtension: a.loadAs})
+            if (token !== stageToken) return
             if (!env) throw new Error('the HDRI did not load')
             if (tonemap) { tonemap.tonemapBackground = true; tonemap.exposure = a.m.exposure || 1 }
             // the same balls and camera as the still (scripts/sample-assets render page), so the view does not jump
@@ -326,6 +334,7 @@ async function startStage() {
             await frameLikeStill(T, 'hdri')
         } else if (a.r.kind === 'material') {
             await viewer.setEnvironmentMap(STUDIO)
+            if (token !== stageToken) return
             const loaded = await viewer.load(a.url, {fileExtension: a.loadAs})
             const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
             if (!material?.isMaterial) throw new Error('the material did not load')
@@ -336,6 +345,7 @@ async function startStage() {
             await showShape('ball', token)
         } else {
             await viewer.setEnvironmentMap(STUDIO)
+            if (token !== stageToken) return
             const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
             const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
             if (!model) throw new Error('the file did not load')
