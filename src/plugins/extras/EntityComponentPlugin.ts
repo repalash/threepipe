@@ -15,6 +15,7 @@ import {PhysicsBodyComponent} from '../physics/components/PhysicsBodyComponent'
 import {PhysicsColliderComponent} from '../physics/components/PhysicsColliderComponent'
 import {PhysicsJointComponent} from '../physics/components/PhysicsJointComponent'
 import {CharacterControllerComponent} from '../physics/components/CharacterControllerComponent'
+import {RagdollComponent} from '../physics/components/RagdollComponent'
 
 export type FunctionPropertyNames<T> = {
     [K in keyof T]: T[K] extends (((...args: any[]) => any)|undefined) ? K : never;
@@ -121,7 +122,7 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
      * any physics plugin reads), so a scene saved with them loads as them whichever physics plugin (or none) is added.
      */
     static DefaultComponentTypes: TObject3DComponent[] = [
-        PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent,
+        PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, RagdollComponent,
     ]
 
     constructor(running = true) {

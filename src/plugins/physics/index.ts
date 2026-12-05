@@ -4,6 +4,7 @@ export {PhysicsBodyComponent, physicsBodyTypes, type PhysicsBodyType} from './co
 export {PhysicsColliderComponent, physicsColliderShapes, physicsAxes, type PhysicsColliderShape, type PhysicsAxis} from './components/PhysicsColliderComponent'
 export {PhysicsJointComponent, physicsMotorModes, type PhysicsMotorMode} from './components/PhysicsJointComponent'
 export {CharacterControllerComponent, characterShapes, characterModes, type CharacterShape, type CharacterMode} from './components/CharacterControllerComponent'
+export {RagdollComponent, type RagdollPart} from './components/RagdollComponent'
 export {numberArray, booleanArray} from './components/stateTypes'
 export {FixedStepClock, type FixedStepClockOptions} from './helpers/FixedStepClock'
 export {PoseSnapshot} from './helpers/PoseSnapshot'

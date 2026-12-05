@@ -5,6 +5,7 @@ import {
     PhysicsBodyComponent,
     PhysicsColliderComponent,
     PhysicsColliderShape,
+    RagdollComponent,
     TObject3DComponent,
 } from 'threepipe'
 
@@ -78,5 +79,25 @@ export class LegacyCannon3DShapeComponent extends PhysicsColliderComponent {
     }
 }
 
+/**
+ * `CannonRagdollComponent` {scale, angle, angleShoulders, twistAngle, mass, autoCreateOnInit, hideRagdollMeshes}: the
+ * core RagdollComponent (made from the character's own skeleton, not the old fixed set of 11 boxes). `angle` is the swing
+ * limit, `twistAngle` the twist, `mass` the old mass of each of its 11 parts (so 11 x mass in all), `autoCreateOnInit`
+ * becomes `active`. `scale`, `angleShoulders` and `hideRagdollMeshes` have no counterpart (the bodies follow the bones).
+ */
+export class LegacyCannonRagdollComponent extends RagdollComponent {
+    static ComponentType = 'CannonRagdollComponent'
+
+    init(object: IObject3D, state: ComponentJSON['state']) {
+        const s: Record<string, unknown> = {}
+        if (typeof state.angle === 'number') s.swingLimit = state.angle
+        if (typeof state.twistAngle === 'number') s.twistLimit = state.twistAngle
+        s.mass = 11 * (typeof state.mass === 'number' ? state.mass : 1)
+        if (typeof state.autoCreateOnInit === 'boolean') s.active = state.autoCreateOnInit
+        super.init(object, s)
+        migrate(object, this.uuid, RagdollComponent.ComponentType)
+    }
+}
+
 /** The old cannon components, for EntityComponentPlugin.addComponentType. */
-export const legacyCannonComponents: TObject3DComponent[] = [LegacyCannon3DBodyComponent, LegacyCannon3DShapeComponent]
+export const legacyCannonComponents: TObject3DComponent[] = [LegacyCannon3DBodyComponent, LegacyCannon3DShapeComponent, LegacyCannonRagdollComponent]

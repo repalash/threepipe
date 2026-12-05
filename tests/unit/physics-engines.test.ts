@@ -6,7 +6,7 @@
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as CANNON from 'cannon-es'
-import {BoxGeometry, EventDispatcher, Group, Mesh, Object3D, PlaneGeometry, Scene, SphereGeometry, Vector3} from 'three'
+import {Bone, BoxGeometry, BufferGeometry, EventDispatcher, Float32BufferAttribute, Group, Mesh, Object3D, PlaneGeometry, Scene, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector3} from 'three'
 
 let tp: typeof import('threepipe')
 let rp: typeof import('../../plugins/rapier/src/plugin')
@@ -96,6 +96,68 @@ function setup(engine: Engine, options: {running?: boolean} = {}) {
         return m
     }
     return {viewer, scene, ecp, plugin: plugin as import('threepipe').IPhysicsPlugin & any, frame, frames, add, box, ball, ground, groundCollider, addPlugin, removePlugin}
+}
+
+/**
+ * A skinned humanoid of points: a skeleton (hips, spine, chest, head, legs, arms) and vertices around each bone's
+ * segment, each skinned to its bone (radius 0.07).
+ */
+function humanoid() {
+    const root = new Group()
+    root.name = 'character'
+    const bones: Bone[] = []
+    const bone = (name: string, parent: Bone | null, x: number, y: number, z = 0) => {
+        const b = new Bone()
+        b.name = name
+        // world positions given: local to the parent
+        const world = new Vector3(x, y, z)
+        if (parent) { parent.updateMatrixWorld(true); parent.worldToLocal(world) }
+        b.position.copy(world)
+        if (parent) parent.add(b); else root.add(b)
+        bones.push(b)
+        b.updateMatrixWorld(true)
+        return b
+    }
+    const hips = bone('Hips', null, 0, 1)
+    const spine = bone('Spine', hips, 0, 1.25)
+    const chest = bone('Chest', spine, 0, 1.45)
+    const head = bone('Head', chest, 0, 1.65)
+    bone('HeadTop_End', head, 0, 1.9)
+    for (const s of [-1, 1]) {
+        const up = bone(s < 0 ? 'LeftUpLeg' : 'RightUpLeg', hips, 0.12 * s, 0.95)
+        const leg = bone(s < 0 ? 'LeftLeg' : 'RightLeg', up, 0.12 * s, 0.5)
+        bone(s < 0 ? 'LeftFoot' : 'RightFoot', leg, 0.12 * s, 0.08)
+        const arm = bone(s < 0 ? 'LeftArm' : 'RightArm', chest, 0.22 * s, 1.45)
+        const fore = bone(s < 0 ? 'LeftForeArm' : 'RightForeArm', arm, 0.5 * s, 1.45)
+        bone(s < 0 ? 'LeftHand' : 'RightHand', fore, 0.75 * s, 1.45)
+    }
+    const pos: number[] = [], idx: number[] = [], wts: number[] = []
+    const tmp = new Vector3(), tmp2 = new Vector3()
+    bones.forEach((b, i) => {
+        const child = b.children.find(c => (c as Bone).isBone)
+        if (!child) return
+        b.getWorldPosition(tmp)
+        child.getWorldPosition(tmp2)
+        for (let k = 0; k < 24; k++) {
+            const t = (k % 6) / 5, a = Math.floor(k / 6) * Math.PI / 2
+            const p = tmp.clone().lerp(tmp2, t)
+            const dir = tmp2.clone().sub(tmp).normalize()
+            const side = Math.abs(dir.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)
+            const n = side.clone().applyAxisAngle(dir, a).multiplyScalar(0.07)
+            pos.push(p.x + n.x, p.y + n.y, p.z + n.z)
+            idx.push(i, 0, 0, 0)
+            wts.push(1, 0, 0, 0)
+        }
+    })
+    const g = new BufferGeometry()
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3))
+    g.setAttribute('skinIndex', new Uint16BufferAttribute(idx, 4))
+    g.setAttribute('skinWeight', new Float32BufferAttribute(wts, 4))
+    const mesh = new SkinnedMesh(g)
+    root.add(mesh)
+    root.updateMatrixWorld(true)
+    mesh.bind(new Skeleton(bones))
+    return {root, mesh, bones, hips, head}
 }
 
 describe.each(engines)('IPhysicsPlugin on $name', engine => {
@@ -427,6 +489,43 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(hero.position.z).toBeGreaterThan(2)
         // upright (the rotation is locked)
         expect(Math.abs(hero.quaternion.w)).toBeCloseTo(1, 3)
+    })
+
+    test('a ragdoll from a skeleton: a body per segment, joints to the parents; it falls and the bones follow; stop puts it back', () => {
+        const ctx = setup(engine)
+        const {root, bones, hips, head} = humanoid()
+        root.position.set(0, 0.5, 0)
+        root.rotation.x = 0.3 // tipping forward
+        root.updateMatrixWorld(true)
+        ctx.add(root)
+        const saved = bones.map(b => b.quaternion.clone())
+        const ragdoll = ctx.ecp.addComponent(root as any, tp.RagdollComponent).component
+        // hips, spine, chest, head, 2 x (up leg, leg, arm, fore arm): the feet, hands and the head's end are leaves
+        expect(ragdoll.parts.length).toBe(12)
+        expect(ragdoll.parts.filter(p => !p.parent).length).toBe(1)
+        // radii from the skinned vertices (0.07 around each segment)
+        const thigh = ragdoll.parts.find(p => p.bone.name === 'LeftUpLeg')!
+        expect(thigh.radius).toBeCloseTo(0.07, 2)
+        expect(ragdoll.parts.reduce((m, p) => m + p.mass, 0)).toBeCloseTo(70, 3)
+        const y0 = hips.getWorldPosition(new Vector3()).y
+        ctx.frames(60 * 3)
+        const hipsY = hips.getWorldPosition(new Vector3()).y
+        expect(hipsY).toBeLessThan(y0 - 0.5)
+        expect(hipsY).toBeGreaterThan(0)
+        // lying down: the head about as low as the hips
+        expect(head.getWorldPosition(new Vector3()).y).toBeLessThan(0.6)
+        // every part above the ground, and each joint holding its child's head at its parent's end
+        for (const p of ragdoll.parts) {
+            expect(p.proxy.position.y).toBeGreaterThan(-0.02)
+            if (!p.parent) continue
+            const childHead = p.headInProxy.clone().applyQuaternion(p.proxy.quaternion).add(p.proxy.position)
+            const boneHead = p.bone.getWorldPosition(new Vector3())
+            expect(childHead.distanceTo(boneHead)).toBeLessThan(0.12)
+        }
+        ctx.ecp.stop()
+        expect(ragdoll.parts.length).toBe(0)
+        bones.forEach((b, i) => expect(b.quaternion.angleTo(saved[i])).toBeLessThan(1e-6))
+        expect(ctx.plugin.bodyCount).toBeLessThanOrEqual(2)
     })
 
     test('removing the plugin restores the poses and keeps the components; adding one again rebuilds them', () => {

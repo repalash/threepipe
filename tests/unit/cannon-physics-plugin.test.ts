@@ -135,6 +135,16 @@ describe('CannonPhysicsPlugin', () => {
         expect(box.userData.EntityComponentPlugin.s1.type).toBe('PhysicsColliderComponent')
         ctx.frames(120)
         expect(box.position.y).toBeCloseTo(0.5, 1)
+        // the old ragdoll: the core RagdollComponent (from the character's skeleton)
+        const character = new Object3D()
+        character.userData.EntityComponentPlugin = {r1: {type: 'CannonRagdollComponent', state: {angle: 0.5, twistAngle: 0.2, mass: 2, autoCreateOnInit: false}}}
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        ctx.add(character)
+        warn.mockRestore()
+        const rag = tp.EntityComponentPlugin.GetComponent(character as any, tp.RagdollComponent)!
+        expect(rag).toBeInstanceOf(tp.RagdollComponent)
+        expect([rag.swingLimit, rag.twistLimit, rag.mass, rag.active]).toEqual([0.5, 0.2, 22, false])
+        expect(character.userData.EntityComponentPlugin.r1.type).toBe('RagdollComponent')
     })
 
     test('switching engines live: remove Rapier, add cannon; the same components, the poses from the start', () => {

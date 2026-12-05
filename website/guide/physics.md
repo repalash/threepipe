@@ -61,6 +61,12 @@ were. The EntityComponentPlugin knows them from the start, so a scene saved with
   and slide) or dynamic (a floating rigid body); `stepHeight`, `maxSlope`, `snapDistance`, speeds, `pushBodies`, `mass`.
   The game sets `move` and `jump`; it reads `grounded`, `groundNormal`, `groundObject` and `velocity`.
 
+- `RagdollComponent`: any skinned character as a ragdoll from its own skeleton: a capsule body per bone segment (radii
+  from the vertices skinned to each bone, masses by volume), spherical joints to the parent parts with a swing cone and a
+  twist limit, the bones turned to the bodies every frame. `active` (at play, else `activate()`), `mass`,
+  `swingLimit`, `twistLimit`, `minBoneLength`, `excludeBones`; `applyImpulse`, `setVelocity`. It only uses the
+  components above, so it runs on any engine.
+
 Changing a property while the scene plays updates the body (some, like `startAsleep` and the initial velocities, take
 effect at the next play or `reset()`).
 
