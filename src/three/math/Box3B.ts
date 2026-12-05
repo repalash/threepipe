@@ -21,7 +21,11 @@ export class Box3B extends Box3 {
         // they are zeros, and its vertices (getVertexPosition, computeBoundingBox) all fall on one point. So a model
         // centered or scaled right after loading (autoCenter, autoScale) was measured as a point.
         if ((object as SkinnedMesh).isSkinnedMesh && (precise || (object as SkinnedMesh).boundingBox === null)) {
-            const skeleton = (object as SkinnedMesh).skeleton
+            const skinned = object as SkinnedMesh, skeleton = skinned.skeleton
+            // updateWorldMatrix above skips SkinnedMesh.updateMatrixWorld, which keeps the bind inverse in step with the
+            // mesh (attached bind mode): without it, a mesh moved since its last update counts the move twice
+            if (skinned.bindMode === 'attached') skinned.bindMatrixInverse.copy(skinned.matrixWorld).invert()
+            else if (skinned.bindMode === 'detached') skinned.bindMatrixInverse.copy(skinned.bindMatrix).invert()
             if (skeleton) {
                 for (const bone of skeleton.bones) bone.updateWorldMatrix(true, false)
                 skeleton.update()
