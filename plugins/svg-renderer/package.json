@@ -59,7 +59,7 @@
     "types": "dist/index.d.ts",
     "files": [
         "dist",
-        "src", "README.md", "CHANGELOG.md", "docs", "tsconfig.json"
+        "src", "!src/**/*.test.ts", "README.md", "CHANGELOG.md", "docs", "tsconfig.json"
     ],
     "scripts": {
         "new:pack": "npm run build 1>&2 && npm run docs 1>&2 && clean-package && npm pack --silent && clean-package restore",

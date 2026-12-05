@@ -14,6 +14,7 @@ Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `thr
 
 ### Fixed
 
+- The npm package no longer has the unit tests of the bundled `three-mesh-halfedge` and `three-svg-renderer` (`*.test.ts` in `src` and their `.d.ts` in `dist`)
 - `assignPolygons` skips a hit whose `faceIndex` is `null` (allowed by the three.js r172 types), as it skipped `undefined`
 
 ## [0.3.0] - 2026-12-01
