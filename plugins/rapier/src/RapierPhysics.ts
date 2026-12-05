@@ -321,6 +321,15 @@ export class RapierPhysics {
     private readonly _advance: AdvanceResult = {steps: 0, alpha: 0}
 
     /**
+     * Starts the fixed-step clock over: the time carried over to the next {@link advance} (less than a step) is dropped,
+     * so a scene played again from the same state steps on the same frames for the same frame times. The bodies keep
+     * their state; only when the next step lands moves (by less than a step).
+     */
+    resetStepClock() {
+        this._accumulator = 0
+    }
+
+    /**
      * Advances the world by `dt` (s) in fixed steps. Returns the steps done and the fraction of a step left over, for
      * interpolating the drawn poses between the last two steps (the same object every call). `maxSteps` caps this call's
      * steps (at most {@link maxStepsPerFrame}). Does not move the bound objects: {@link update} does.

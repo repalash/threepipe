@@ -149,6 +149,26 @@ describe('RapierPhysicsPlugin with components', () => {
         bodies.forEach((b, i) => expect(b.position.equals(midway[i])).toBe(true))
     })
 
+    test('a play after a stop replays the same poses for the same frame times, whatever the frames while stopped (5 ms frames)', () => {
+        // the fixed step is 1/120 s: a 5 ms frame steps only on some frames, by the time carried over. Carried over from
+        // the last play and grown by the frames while stopped, the second play stepped on other frames than the first
+        const ctx = setup()
+        const {ecp, frame} = ctx
+        const {bodies} = pile(ctx, 4)
+        const play = () => {
+            ecp.start()
+            const poses: string[] = []
+            for (let i = 0; i < 61; i++) { frame(5); poses.push(bodies.map(b => b.position.toArray().join(',')).join(';')) }
+            ecp.stop()
+            return poses
+        }
+        const first = play()
+        // stopped for a few frames of another length (7 ms: not a whole number of steps)
+        for (let i = 0; i < 3; i++) frame(7)
+        const second = play()
+        expect(second).toEqual(first)
+    })
+
     test('userData.physicsMass is the mass default; physicsMass 0 makes a body fixed', () => {
         const ctx = setup({running: true})
         const {ecp, add, plugin} = ctx
@@ -164,6 +184,42 @@ describe('RapierPhysicsPlugin with components', () => {
         ca.mass = 12
         expect(ca.body!.mass()).toBeCloseTo(12, 4)
         expect(plugin.physics!.bindingCount).toBe(2)
+    })
+
+    test('changing a playing body\'s mass or canSleep keeps it moving as it was (no stop, not put back to sleep)', () => {
+        // the change rebuilt the body as at the start: its velocity gone, and a body placed asleep (startAsleep) asleep
+        // again in mid-flight
+        const ctx = setup()
+        const {ecp, add, frame} = ctx
+        const m = add(new Mesh(new BoxGeometry(1, 1, 1)))
+        m.position.set(0, 20, 0)
+        m.updateMatrix()
+        const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+        c.startAsleep = true
+        ecp.start()
+        frame()
+        expect(c.body!.isSleeping()).toBe(true)
+        // hit: moving sideways, awake
+        c.body!.setLinvel({x: 5, y: 0, z: 0}, true)
+        c.body!.setAngvel({x: 0, y: 2, z: 0}, true)
+        frame()
+        const v0 = c.body!.linvel(), w0 = c.body!.angvel(), x0 = c.body!.translation().x
+        c.mass = 12
+        expect(c.body!.mass()).toBeCloseTo(12, 4)
+        expect(c.body!.isSleeping()).toBe(false)
+        expect(c.body!.linvel().x).toBeCloseTo(v0.x, 4)
+        expect(c.body!.linvel().y).toBeCloseTo(v0.y, 4)
+        expect(c.body!.angvel().y).toBeCloseTo(w0.y, 4)
+        expect(c.body!.translation().x).toBeCloseTo(x0, 4)
+        // a change that rebuilds the body (Rapier has no setter for canSleep) keeps it moving too
+        c.canSleep = false
+        expect(c.body!.isSleeping()).toBe(false)
+        expect(c.body!.linvel().x).toBeCloseTo(v0.x, 4)
+        expect(c.body!.angvel().y).toBeCloseTo(w0.y, 4)
+        expect(c.body!.translation().x).toBeCloseTo(x0, 4)
+        expect(c.body!.mass()).toBeCloseTo(12, 4)
+        frame()
+        expect(c.body!.translation().x).toBeGreaterThan(x0)
     })
 
     test('collider components below a body go on it, placed where their objects are', () => {

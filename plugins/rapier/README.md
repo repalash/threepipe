@@ -73,7 +73,7 @@ renderer.setAnimationLoop(() => {
 
 Bodies live in world space. A bound object can be nested: its local pose is made through its parent's world matrix, taken when it is bound (`refreshParent(object)` after the parent moves).
 
-Drive the steps yourself with `advance(dt)` (returns the steps and the interpolation `alpha`) or `step()`, and read the poses from the bodies.
+Drive the steps yourself with `advance(dt)` (returns the steps and the interpolation `alpha`) or `step()`, and read the poses from the bodies. `resetStepClock()` drops the time carried over to the next `advance` (a scene played again from the same state then steps on the same frames).
 
 Hooks run around every fixed step: `beforeStep` (game logic, inputs) and `afterStep`. Each binding's `prevPos`/`prevRot` is the start of the interpolation, stored before a frame's last step only; with `storePosesEveryStep` it is stored before every step, so a `beforeStep` hook reads the pose the last step left from it without a call into Rapier (a replay recorder). `lastSteps`, `lastCap` and `lastBudgetMs` describe the last frame's stepping, for a frame-time graph.
 
@@ -124,7 +124,7 @@ ecp.stop()  // removes the bodies and puts the objects back where they were befo
 ecp.start() // plays again from the same state
 ```
 
-A play after a stop replays the first one exactly for bodies with one collider each. A body with several colliders (a compound) can differ slightly: Rapier's broad phase and contact order keep state that removing and re-creating bodies does not reset. Each fresh viewer gives the same result every time.
+A play after a stop replays the first one exactly for bodies with one collider each, for the same frame times (the first component of a play starts the step clock over). A body with several colliders (a compound) can differ slightly: Rapier's broad phase and contact order keep state that removing and re-creating bodies does not reset. Each fresh viewer gives the same result every time.
 
 - **Components are data**, saved with their objects (in the scene file), with a generated UI in the object's Components folder. When the EntityComponentPlugin starts, each registers its body or collider with the plugin; when it stops, it unregisters and the objects get their poses from before the start back. They never run per frame.
   - `RapierBodyComponent`: `type` (dynamic, fixed, or kinematic: the object drives the body), `mass` (0: the object's `userData.physicsMass` if set, else from the colliders' density; a `physicsMass` of 0 makes a dynamic body fixed, as threepipe's ground plane is marked), `ccd`, `linearDamping`, `angularDamping`, `canSleep`, `startAsleep` (a body placed at rest, like a stacked wall: asleep until something hits it). `component.body` is the Rapier body while it plays.
