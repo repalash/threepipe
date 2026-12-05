@@ -1,0 +1,125 @@
+/**
+ * renderTransmissiveObjects (TransmissionBackfacePass): the objects are drawn on TRANSMISSION_BACKFACE_LAYER for the
+ * render only, and their own layers and the camera's are restored after it, also for an object that was on that layer
+ * already; the back-face material draws only the objects the pass collected, and displaces as their materials. No WebGL: a renderer with the parts
+ * these use.
+ */
+import {beforeAll, expect, test} from 'vitest'
+
+let tp: any
+beforeAll(async() => {
+    // through the package entry: importing the pass module alone runs into an import cycle
+    tp = await import('../../../index')
+}, 60_000)
+
+function fakeRenderer(onRender: () => void) {
+    return {
+        userData: {},
+        autoClear: true,
+        getRenderTarget: () => null,
+        getActiveCubeFace: () => 0,
+        getActiveMipmapLevel: () => 0,
+        getClearColor: (c: any) => c,
+        getClearAlpha: () => 1,
+        setRenderTarget: () => undefined,
+        setClearColor: () => undefined,
+        clear: () => undefined,
+        renderWithModes: (_modes: any, fn: () => void) => fn(),
+        render: onRender,
+    }
+}
+
+test('the objects\' and the camera\'s layers are restored, also for an object on the layer already', () => {
+    const layer = tp.TRANSMISSION_BACKFACE_LAYER
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.layers.set(2)
+    const onDefault = new tp.Mesh()
+    const onLayer = new tp.Mesh()
+    onLayer.layers.set(layer) // only on the layer of the pass
+    const both = new tp.Mesh()
+    both.layers.enable(layer)
+    const objects = [onDefault, onLayer, both]
+    const before = objects.map(o => o.layers.mask)
+    let during: number[] = []
+    let cameraDuring = 0
+    const renderer = fakeRenderer(() => {
+        during = objects.map(o => o.layers.mask)
+        cameraDuring = camera.layers.mask
+    })
+    tp.renderTransmissiveObjects(renderer, scene, camera, objects, {}, null, 0)
+    // during the render: every object on the layer, the camera on it only
+    for (const mask of during) expect(mask & 1 << layer).toBe(1 << layer)
+    expect(cameraDuring).toBe(1 << layer)
+    // after it: as before
+    expect(objects.map(o => o.layers.mask)).toEqual(before)
+    expect(camera.layers.mask).toBe(1 << 2)
+})
+
+test('the back-face material draws only the objects the pass collected, not another object on its layer', () => {
+    const layer = tp.TRANSMISSION_BACKFACE_LAYER
+    const glass = () => new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1})
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const seen = new tp.Mesh(new tp.SphereGeometry(), glass())
+    // on the layer of the pass only: the camera's layers exclude it, three draws it while the camera is on that layer
+    const hidden = new tp.Mesh(new tp.SphereGeometry(), glass())
+    hidden.layers.set(layer)
+    scene.add(seen, hidden)
+    const pass = new tp.TransmissionBackfacePass({createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}})})
+    pass.isBackfaceMaterial = () => true
+    const enabled = new Map<any, number>()
+    const renderer: any = fakeRenderer(() => {
+        for (const object of [seen, hidden]) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            enabled.set(object, pass.material.uniforms.backfaceEnabled.value)
+        }
+    })
+    renderer.extensions = {has: () => true}
+    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
+    expect(pass.idOf(seen)).toBe(1)
+    expect(pass.idOf(hidden)).toBe(0)
+    expect(enabled.get(seen)).toBe(1)
+    expect(enabled.get(hidden)).toBe(0)
+})
+
+test('the back-face material displaces as the material of each object, and compiles it in only while one has a map', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const map = new tp.Texture()
+    map.repeat.set(2, 3)
+    const displaced = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, displacementMap: map, displacementScale: 0.5, displacementBias: 0.1}))
+    const plain = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1}))
+    scene.add(displaced, plain)
+    const pass = new tp.TransmissionBackfacePass({createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}})})
+    pass.isBackfaceMaterial = () => true
+    const drawn = new Map<any, any>()
+    const renderer: any = fakeRenderer(() => {
+        for (const object of scene.children.filter((o: any) => o.visible)) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            const u = pass.material.uniforms
+            drawn.set(object, {map: u.displacementMap.value, scale: u.displacementScale.value, bias: u.displacementBias.value, transform: u.displacementMapTransform.value.clone()})
+        }
+    })
+    renderer.extensions = {has: () => true}
+
+    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
+    expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeDefined()
+    expect(drawn.get(displaced)).toMatchObject({map, scale: 0.5, bias: 0.1})
+    expect(drawn.get(displaced).transform.elements).toEqual(map.matrix.elements)
+    expect(map.matrix.elements[0]).toBe(2) // updated from the repeat
+    expect(drawn.get(plain)).toMatchObject({map: null, scale: 0, bias: 0})
+
+    // the same objects again: no recompile
+    const version = pass.material.version
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.version).toBe(version)
+
+    // no displaced object in the view: compiled out
+    displaced.visible = false
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeUndefined()
+    expect(pass.material.version).toBeGreaterThan(version)
+})
