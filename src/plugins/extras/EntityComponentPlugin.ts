@@ -11,6 +11,10 @@ import {
 } from './components'
 import {ViewerEventMap} from '../../viewer/ThreeViewer'
 import {teardownComponent} from './components/setupComponent'
+import {PhysicsBodyComponent} from '../physics/components/PhysicsBodyComponent'
+import {PhysicsColliderComponent} from '../physics/components/PhysicsColliderComponent'
+import {PhysicsJointComponent} from '../physics/components/PhysicsJointComponent'
+import {CharacterControllerComponent} from '../physics/components/CharacterControllerComponent'
 
 export type FunctionPropertyNames<T> = {
     [K in keyof T]: T[K] extends (((...args: any[]) => any)|undefined) ? K : never;
@@ -112,9 +116,18 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
 
     static UserDataKey = EntityComponentPlugin.PluginType
 
+    /**
+     * Component types every EntityComponentPlugin knows from the start: the core physics components (plain data that
+     * any physics plugin reads), so a scene saved with them loads as them whichever physics plugin (or none) is added.
+     */
+    static DefaultComponentTypes: TObject3DComponent[] = [
+        PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent,
+    ]
+
     constructor(running = true) {
         super()
         this.componentTypes.set(Object3DComponent.ComponentType, Object3DComponent)
+        for (const t of EntityComponentPlugin.DefaultComponentTypes) this.componentTypes.set(t.ComponentType, t)
         this._running = running
     }
 
