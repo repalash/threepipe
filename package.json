@@ -75,6 +75,7 @@
     "assets:insert": "node scripts/sample-assets/insert-catalog.mjs",
     "assets:rename-set": "node scripts/sample-assets/rename-set.mjs",
     "assets:patch-ambientcg": "node scripts/sample-assets/patch-ambientcg-files.mjs",
+    "assets:migrate-authors": "node scripts/sample-assets/migrate-authors.mjs",
     "cloud:upload-preview": "node scripts/cloud-upload.mjs --preview",
     "test": "npm run test:unit && npm run test:e2e",
     "docs": "npx typedoc --skipErrorChecking --hostedBaseUrl https://threepipe.org/docs/ && npm run website:build",

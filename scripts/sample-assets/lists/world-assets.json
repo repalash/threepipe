@@ -10,8 +10,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_cliff_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Jenelle van Heerden",
-    "Rico Cilliers"
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/namaqualand_cliff_01",
    "tags": [
@@ -30,8 +42,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_cliff_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Dario Barresi",
-    "Rico Cilliers"
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/namaqualand_cliff_02",
    "tags": [
@@ -50,7 +74,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Dario Barresi"
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/rock_face_01",
    "tags": [
@@ -69,8 +99,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Dario Barresi",
-    "Rico Cilliers"
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "All"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "processing"
+    }
    ],
    "source_url": "https://polyhaven.com/a/rock_face_02",
    "tags": [
@@ -89,8 +131,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulder_03.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Jenelle van Heerden",
-    "Dario Barresi"
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "modeling"
+    },
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    }
    ],
    "source_url": "https://polyhaven.com/a/namaqualand_boulder_03",
    "tags": [
@@ -109,7 +163,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulder_04.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Jenelle van Heerden"
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/namaqualand_boulder_04",
    "tags": [
@@ -128,8 +188,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_stones_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Greg Zaal",
-    "Jenelle van Heerden"
+    {
+     "name": "Greg Zaal",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Greg%20Zaal",
+     "credit": "Photography"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/namaqualand_stones_01",
    "tags": [
@@ -148,8 +220,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/quiver_tree_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Dario Barresi",
-    "Rico Cilliers"
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/quiver_tree_02",
    "tags": [
@@ -169,9 +253,27 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dead_quiver_trunk.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock",
-    "Dario Barresi",
-    "Rico Cilliers"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "Photography"
+    },
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/dead_quiver_trunk",
    "tags": [
@@ -190,8 +292,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wild_rooibos_bush.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock",
-    "Jenelle van Heerden"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "modeling"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "photography"
+    }
    ],
    "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
    "tags": [
@@ -210,7 +324,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_moss_set_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Kless Gyzen"
+    {
+     "name": "Kless Gyzen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kless%20Gyzen",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/rock_moss_set_01",
    "tags": [
@@ -229,7 +349,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_moss_set_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Kless Gyzen"
+    {
+     "name": "Kless Gyzen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kless%20Gyzen",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/rock_moss_set_02",
    "tags": [
@@ -248,7 +374,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/tree_stump_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rob Tuytel"
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/tree_stump_01",
    "tags": [
@@ -268,8 +400,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dead_tree_trunk_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Jenelle van Heerden",
-    "Rico Cilliers"
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "processing"
+    }
    ],
    "source_url": "https://polyhaven.com/a/dead_tree_trunk_02",
    "tags": [
@@ -289,8 +433,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/fern_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rob Tuytel",
-    "Rico Cilliers"
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "scanning"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/fern_02",
    "tags": [
@@ -309,7 +465,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/shrub_03.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/shrub_03",
    "tags": [
@@ -328,7 +490,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/grass_medium_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/grass_medium_02",
    "tags": [
@@ -347,7 +515,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/moss_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rob Tuytel"
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/moss_01",
    "tags": [
@@ -366,7 +540,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/stone_fire_pit.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Sebastian Platen"
+    {
+     "name": "Sebastian Platen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Sebastian%20Platen",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/stone_fire_pit",
    "tags": [
@@ -383,7 +563,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/boulder_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/boulder_01",
    "tags": [
@@ -402,8 +588,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/mountainside.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Dario Barresi",
-    "Rico Cilliers"
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "processing"
+    }
    ],
    "source_url": "https://polyhaven.com/a/mountainside",
    "tags": [
@@ -422,8 +620,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/coastal_cliff_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rob Tuytel",
-    "Rico Cilliers"
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "Photography, processing"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "cleanup"
+    }
    ],
    "source_url": "https://polyhaven.com/a/coastal_cliff_01",
    "tags": [
@@ -441,8 +651,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/coast_rocks_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rob Tuytel",
-    "Rico Cilliers"
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "Photography, processing"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "cleanup"
+    }
    ],
    "source_url": "https://polyhaven.com/a/coast_rocks_01",
    "tags": [
@@ -461,7 +683,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_wooden_pier.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/modular_wooden_pier",
    "tags": [
@@ -478,7 +706,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_fort_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/modular_fort_01",
    "tags": [
@@ -495,7 +729,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wooden_barrels_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/wooden_barrels_01",
    "tags": [
@@ -513,7 +753,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wooden_crate_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/wooden_crate_01",
    "tags": [
@@ -530,7 +776,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wooden_lantern_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/wooden_lantern_01",
    "tags": [
@@ -548,7 +800,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/lambis_shell.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Kuutti Siitonen"
+    {
+     "name": "Kuutti Siitonen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kuutti%20Siitonen",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/lambis_shell",
    "tags": [
@@ -566,8 +824,20 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/pachira_aquatica_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rob Tuytel",
-    "Rico Cilliers"
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "scanning"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
    ],
    "source_url": "https://polyhaven.com/a/pachira_aquatica_01",
    "tags": [
@@ -586,7 +856,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/grass_bermuda_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/grass_bermuda_01",
    "tags": [
@@ -604,9 +880,27 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dutch_ship_medium.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock",
-    "Rico Cilliers",
-    "Nicolò Zubbini"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "model, textures, cleanup"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "sails model, textures"
+    },
+    {
+     "name": "Nicolò Zubbini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Nicol%C3%B2%20Zubbini",
+     "credit": "original model"
+    }
    ],
    "source_url": "https://polyhaven.com/a/dutch_ship_medium",
    "tags": [
@@ -623,7 +917,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_urban_apartments_facade.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/modular_urban_apartments_facade",
    "tags": [
@@ -640,7 +940,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_factory_facade.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/modular_factory_facade",
    "tags": [
@@ -657,7 +963,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_fire_escape.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Juniix"
+    {
+     "name": "Juniix",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Juniix",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/modular_fire_escape",
    "tags": [
@@ -675,7 +987,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rollershutter_door.glb",
    "license": "CC0-1.0",
    "authors": [
-    "MP"
+    {
+     "name": "MP",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/rollershutter_door",
    "tags": [
@@ -693,7 +1011,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rollershutter_window_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "MP"
+    {
+     "name": "MP",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/rollershutter_window_01",
    "tags": [
@@ -711,7 +1035,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/street_lamp_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Josh Dean"
+    {
+     "name": "Josh Dean",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Josh%20Dean",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/street_lamp_01",
    "tags": [
@@ -729,7 +1059,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/security_light.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Maximilian Schuster"
+    {
+     "name": "Maximilian Schuster",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Maximilian%20Schuster",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/security_light",
    "tags": [
@@ -747,7 +1083,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/metal_trash_can.glb",
    "license": "CC0-1.0",
    "authors": [
-    "GurJas Studios"
+    {
+     "name": "GurJas Studios",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=GurJas%20Studios",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/metal_trash_can",
    "tags": [
@@ -765,7 +1107,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/utility_box_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "James Ray Cock"
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/utility_box_02",
    "tags": [
@@ -783,7 +1131,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/exterior_aircon_unit.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Monsta3D"
+    {
+     "name": "Monsta3D",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Monsta3D",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/exterior_aircon_unit",
    "tags": [
@@ -801,7 +1155,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/concrete_road_barrier_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Amal Kumar"
+    {
+     "name": "Amal Kumar",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Amal%20Kumar",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/concrete_road_barrier_02",
    "tags": [
@@ -819,7 +1179,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/water_manhole_cover.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Raunox"
+    {
+     "name": "Raunox",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Raunox",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/water_manhole_cover",
    "tags": [
@@ -837,7 +1203,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/covered_car.glb",
    "license": "CC0-1.0",
    "authors": [
-    "MP"
+    {
+     "name": "MP",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/covered_car",
    "tags": [
@@ -856,7 +1228,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_metal_gutter.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Maxim Domnin"
+    {
+     "name": "Maxim Domnin",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Maxim%20Domnin",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/modular_metal_gutter",
    "tags": [
@@ -874,7 +1252,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/fire_hydrant.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Gonçalo Felício"
+    {
+     "name": "Gonçalo Felício",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Gon%C3%A7alo%20Fel%C3%ADcio",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/fire_hydrant",
    "tags": [
@@ -892,7 +1276,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/large_castle_door.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Tina"
+    {
+     "name": "Tina",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Tina",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/large_castle_door",
    "tags": [
@@ -909,7 +1299,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/potted_plant_02.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Rico Cilliers"
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/potted_plant_02",
    "tags": [
@@ -928,7 +1324,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/brass_diya_lantern.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Bhargav Kubal"
+    {
+     "name": "Bhargav Kubal",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Bhargav%20Kubal",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/brass_diya_lantern",
    "tags": [
@@ -945,7 +1347,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/lantern_chandelier_01.glb",
    "license": "CC0-1.0",
    "authors": [
-    "Kirill Sannikov"
+    {
+     "name": "Kirill Sannikov",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kirill%20Sannikov",
+     "credit": "All"
+    }
    ],
    "source_url": "https://polyhaven.com/a/lantern_chandelier_01",
    "tags": [
@@ -962,7 +1370,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_pine_a.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [
@@ -980,7 +1394,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_pine_b.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [
@@ -998,7 +1418,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_pine_c.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [
@@ -1016,7 +1442,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_oak_a.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [
@@ -1034,7 +1466,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_oak_b.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [
@@ -1052,7 +1490,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_aspen_a.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [
@@ -1070,7 +1514,13 @@
    "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_bush_a.glb",
    "license": "MIT AND CC0-1.0",
    "authors": [
-    "Daniel Greenheck (EZ-Tree)"
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
    ],
    "source_url": "https://github.com/dgreenheck/ez-tree",
    "tags": [

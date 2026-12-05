@@ -51,6 +51,12 @@ for (const row of catalog.rows) {
         let value
         try { value = JSON.parse(row[column]) } catch { problems.push(`${asset}: ${column} is not JSON`); continue }
         if (shape === 'array' ? !Array.isArray(value) : typeof value !== 'object' || Array.isArray(value) || !value) problems.push(`${asset}: ${column} is not a JSON ${shape}`)
+        // authors: {name, role, kind} objects (authors.mjs); plain names from catalogs built before 2026-12-05 pass too
+        else if (column === 'authors') for (const a of value) {
+            if (typeof a === 'string') continue
+            if (!a?.name) problems.push(`${asset}: an author without a name`)
+            else if (!['author', 'co-author', 'original', 'tool'].includes(a.role) || !['person', 'organisation', 'ai'].includes(a.kind)) problems.push(`${asset}: author ${a.name}: role ${a.role}, kind ${a.kind}`)
+        }
     }
     // a model already in the bucket is not in --out, nor is the model a texture of it points to
     const inBucket = row.linked || (row.kind === 'texture' && !catalog.rows.some(r => r.kind === 'model' && !r.linked && r.url === row.url))

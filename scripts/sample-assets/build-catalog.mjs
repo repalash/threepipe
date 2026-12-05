@@ -35,6 +35,7 @@ import draco3d from 'draco3dgltf'
 import {MeshoptDecoder, MeshoptEncoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import {ambientcgPreviewFiles} from './ambientcg.mjs'
+import {aiTags, toAuthors} from './authors.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
@@ -382,8 +383,8 @@ function* polyHaven() {
         yield {
             set_name: 'poly-haven', name: id, label: info.name ?? id, tags: (info.categories ?? []).filter(c => !c.startsWith('collection:')),
             license: 'CC0-1.0',
-            // {name: role}: "Rico Cilliers (All)"
-            authors: Object.entries(info.authors ?? {}).map(([name, role]) => `${name} (${role})`),
+            // {name: role}: All is the author, other roles (Photography, Texturing) co-authors, their words kept as credit
+            authors: polyHavenAuthors(info),
             source_url: `https://polyhaven.com/a/${id}`, links: [], file, pack: true,
             changes: `packed to one GLB from the ${POLY_HAVEN_RES} glTF, textures to WebP (quality 85)`,
             images: fs.existsSync(thumb) && fs.statSync(thumb).size > 1024 ? [{file: thumb, label: 'thumbnail'}] : [],
@@ -550,8 +551,8 @@ async function* manifestRows(a, list) {
         const files = (p.files ?? []).map(f => ({format: 'glb', lod: f.lod, url: f.url, size: f.bytes, triangles: f.triangles}))
         if (files[0]) files[0] = {default: true, ...files[0]}
         const {recipe, ...metadata} = p.metadata ?? {}
-        // a port of someone else's work keeps their credit (amiens: a port of mrdoob's Codevember 2026 / 18)
-        const authors = [...common.authors ?? [], ...metadata.port_of ? [metadata.port_of] : []]
+        // a port of someone else's work keeps their credit, as the original (amiens: a port of mrdoob's Codevember 2026 / 18)
+        const authors = toAuthors(common.authors, {original: metadata.port_of})
         yield {
             ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: setOf(p.set_name), name: p.name, label: p.label ?? p.name,
             tags: [...new Set([...p.tags ?? [], ...files.length > 1 ? ['lods'] : [], ...tag])], url: p.url,
@@ -711,10 +712,14 @@ async function polyHavenAssets(type) {
     return pool(ids, 8, async id => ({id, info: assets[id], files: await getJson(`https://api.polyhaven.com/files/${id}`)}))
 }
 
+/** Poly Haven's {name: role} as authors: All is the author, other roles co-authors; its words kept as credit */
+const polyHavenAuthors = info => Object.entries(info.authors ?? {}).map(([name, role]) => ({name, role: /^all$/i.test(role) ? 'author' : 'co-author', kind: 'person',
+    url: `https://polyhaven.com/all?a=${encodeURIComponent(name)}`, credit: role}))
+
 const polyHavenRow = (id, info) => ({
     set_name: 'poly-haven', name: id, label: info.name ?? id, license: 'CC0-1.0',
     tags: [...new Set([...info.categories ?? [], ...info.tags ?? []])].filter(c => !c.startsWith('collection:')),
-    authors: Object.entries(info.authors ?? {}).map(([name, role]) => `${name} (${role})`),
+    authors: polyHavenAuthors(info),
     source_url: `https://polyhaven.com/a/${id}`, links: [], changes: null, linked: true,
     images: [], remoteImages: [{label: 'thumbnail', url: `https://cdn.polyhaven.com/asset_img/thumbs/${id}.png?width=1024&height=1024`}],
 })
@@ -1000,8 +1005,11 @@ const written = rows.map(({animations: _count, ...row}) => {
         delete row[key]
         if (value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length)) metadata[key] = value
     }
+    // authors as {name, role, kind, url?, credit?} (authors.mjs); an ai author tags the row ai-generated or ai-assisted
+    const authors = toAuthors(row.authors)
+    const tags = authors.length ? JSON.stringify([...new Set([...JSON.parse(row.tags), ...aiTags(authors)])].sort()) : row.tags
     // json columns take JSON text (teenybase 0.1.1 refuses arrays and objects as values)
-    return {...row, authors: row.authors?.length ? JSON.stringify(row.authors) : null, metadata: JSON.stringify(metadata)}
+    return {...row, tags, authors: authors.length ? JSON.stringify(authors) : null, metadata: JSON.stringify(metadata)}
 })
 fs.writeFileSync(path.join(args.out, 'catalog.json'), JSON.stringify({rows: written, links: linkRows, failed}, null, 2))
 
