@@ -68,3 +68,46 @@ describe.skipIf(!HIDDEN)('what Blender hides', () => {
         expect(await names('render')).toEqual(['InCollEye', 'InCollHideViewport', 'ObjEye', 'ObjHideViewport', 'Shown'])
     })
 })
+
+// `shared-collections-5.3.blend` (Blender 5.3, `bpy`): collections linked in two places. "Shared" (SharedCube)
+// is in HiddenParent (disabled in viewports) and in VisibleParent; "PerPath" (PerPathCube) is in A, excluded
+// there in the view layer, and in B; "OnlyExcluded" (ExcludedCube) is only in A, excluded. Blender's view layer
+// has flags per place a collection is linked: `visible_get()` is True for SharedCube and PerPathCube.
+const SHARED = fixturePath('shared-collections-5.3.blend')
+
+describe.skipIf(!SHARED)('collections linked in two places', () => {
+    it('show their objects when one place shows them', async() => {
+        const roots = await createObjects(await loadBlend(SHARED!), createCtx(THREE))
+        const out: string[] = []
+        for (const r of roots) r.traverse((o: any) => o.isMesh && out.push(o.name))
+        expect(out.sort()).toEqual(['PerPathCube', 'SharedCube'])
+    })
+})
+
+// `light-children-5.3.blend` (Blender 5.3, `bpy`): a point light, a spot light and a camera, moved and turned, each
+// with a child triangle at local (0.2, 1, -0.5) turned (0.1, 0.4, 0). The world transforms are Blender's
+// `matrix_world` of the children. Lights and cameras get a quarter turn (Blender's -Z forward); their children don't.
+const CHILDREN = fixturePath('light-children-5.3.blend')
+
+describe.skipIf(!CHILDREN)('children of lights and cameras', () => {
+    const blender: Record<string, {loc: number[], quat: number[]}> = {
+        CamChild: {loc: [-0.138373, -4.15913, 1.75086], quat: [0.744033, 0.547651, 0.28383, 0.256777]},
+        PointChild: {loc: [1.048902, 3.113542, 2.781749], quat: [0.934813, 0.180849, 0.301998, 0.047076]},
+        SpotChild: {loc: [-1.662157, 0.921898, 2.040634], quat: [0.847013, 0.190943, 0.292126, 0.400964]},
+    }
+    it('stay where Blender puts them', async() => {
+        const roots = await createObjects(await loadBlend(CHILDREN!), createCtx(THREE))
+        const scene = new THREE.Object3D()
+        scene.add(...roots)
+        scene.updateMatrixWorld(true)
+        const C = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2) // Z-up -> Y-up
+        for (const [name, {loc, quat}] of Object.entries(blender)) {
+            const o = scene.getObjectByName(name)!
+            const p = o.getWorldPosition(new THREE.Vector3())
+            expect([p.x, p.y, p.z].map(x => +x.toFixed(4))).toEqual([loc[0], loc[2], -loc[1]].map(x => +x.toFixed(4)))
+            const q = o.getWorldQuaternion(new THREE.Quaternion())
+            const want = C.clone().multiply(new THREE.Quaternion(quat[1], quat[2], quat[3], quat[0])).multiply(C.clone().invert())
+            expect(Math.abs(q.dot(want))).toBeCloseTo(1, 5)
+        }
+    })
+})

@@ -19,6 +19,7 @@ import type {Group, LoadingManager, Texture} from 'three'
 import {gunzipSync} from 'fflate'
 import {parseBlend} from './js-blend/main.js'
 import {createObjects} from './loader'
+import {rebuildExternalMaterials} from './loader/mesh'
 import {BlendEvaluationMode, createCtx, srgbSetter} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
 import {decompressBlend} from './decompress'
@@ -40,8 +41,11 @@ export interface BlendLoaderResult {
  * Loads an external (file-path) image a Blender material references.
  *
  * Return the texture three.js-style, synchronously, filling in when its loader finishes (e.g.
- * `(url) => new EXRLoader().load(url)`): it is used as-is, of whatever class. Or return a promise of
- * an image `Texture`, which the loader waits for before resolving. Return or resolve null to skip.
+ * `(url) => new EXRLoader().load(url)`): it is used as-is, of whatever class, and the function is called for
+ * each use of the image. Or return a promise of a texture of any class (e.g. `new EXRLoader().loadAsync(url)`):
+ * called once per file, the loader waits for it and gives each use a clone, with that use's wrap mode and UV
+ * transform and, for colour maps, the sRGB colour space. Return or resolve null to skip the image: the material is
+ * then built without it (its factors instead of the map).
  *
  * @param url - the image's URL, already resolved against the `.blend`'s location.
  * @param info - `path`: the path as written in the `.blend` (after `//` and `\` are normalised);
@@ -167,6 +171,7 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         const blend = await parseBlend(decompressBlend(data, gunzipSync)) as BlendFile
         const pending: Promise<void>[] = []
         const issues: TextureIssues = {missing: [], unsupported: [], packedUnsupported: []}
+        const ext: ExternalLoads = {loads: new Map(), results: new Map(), variants: new Map(), placeholders: new Set()}
         const ctx = createCtx(three, {
             evaluationMode: this.evaluationMode,
             maxTextureSize: this.maxTextureSize,
@@ -174,12 +179,13 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
             allObjects: this.allObjects,
             scene: this.scene || undefined,
             lightUnits: this.lightUnits,
-            loadExternalTexture: (p: string, srgb: boolean) => this._loadExternal(p, srgb, resourcePath, pending, issues),
+            loadExternalTexture: (p: string, srgb: boolean) => this._loadExternal(p, srgb, resourcePath, ext, pending, issues),
             onTextureIssue: (_issue, name) => issues.packedUnsupported.push(name),
             onPending: (done) => pending.push(done),
         })
         const objects = await createObjects(blend, ctx)
         if (pending.length) await Promise.all(pending)
+        rebuildExternalMaterials(objects as any[], ctx, ext.placeholders, (p, srgb) => this._resolveExternal(p, srgb, ext))
         reportTextureIssues(issues)
         const scene: Group = new three.Group()
         scene.name = 'Blend'
@@ -188,10 +194,11 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         return {scene, blend}
     }
 
-    // A placeholder texture now, filled when the image arrives; `pending` holds the load so parseAsync
-    // can wait for it. Images that can't be loaded are collected in `issues`, reported once per file.
-    private _loadExternal(blenderPath: string, srgb: boolean, resourcePath: string, pending: Promise<void>[], issues: TextureIssues): Texture | null {
-        const path = blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
+    // The texture of an external image, or a stand-in while it loads: `ext.loads` holds one load per file,
+    // which parseAsync waits for before it rebuilds the materials holding stand-ins (rebuildExternalMaterials).
+    // Images that can't be loaded are collected in `issues`, reported once per file.
+    private _loadExternal(blenderPath: string, srgb: boolean, resourcePath: string, ext: ExternalLoads, pending: Promise<void>[], issues: TextureIssues): Texture | null {
+        const path = blenderImagePath(blenderPath)
         if (!path) return null
         const custom = this._textureLoader
         const isTga = /\.tga$/i.test(path.split(/[?#]/)[0])
@@ -204,77 +211,83 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         // and a URL modifier must see each URL once.
         const url = /^([a-z][a-z0-9+.-]*:|\/)/i.test(path) ? path : resourcePath + path
 
-        let load: Promise<Texture | null>
-        if (custom) {
-            const res = custom(url, {path, srgb})
-            if (!res || typeof (res as any).then !== 'function') {
-                const tex = res as Texture | null
-                if (tex && srgb) setSRGB(tex)
-                return tex
+        if (!ext.loads.has(path)) {
+            let load: Promise<Texture | null>
+            if (custom) {
+                const res = custom(url, {path, srgb})
+                if (!res || typeof (res as any).then !== 'function') {
+                    // a texture now: used as it is, the custom loader's call for each use
+                    const tex = res as Texture | null
+                    if (tex && srgb) setSRGB(tex)
+                    return tex
+                }
+                load = res as Promise<Texture | null>
+            } else if (isTga) {
+                // TGA: browsers can't decode it, so fetch the bytes and decode them here.
+                load = new Promise((resolve) => {
+                    const fl = new three.FileLoader(manager)
+                    fl.setResponseType('arraybuffer')
+                    if (fl.setRequestHeader) fl.setRequestHeader(requestHeader)
+                    if (fl.setWithCredentials) fl.setWithCredentials(withCredentials)
+                    fl.load(url, (buffer: ArrayBuffer) => {
+                        try {
+                            resolve(tgaTexture(buffer))
+                        } catch (e) {
+                            resolve(null)
+                        }
+                    }, undefined, () => resolve(null))
+                })
+            } else {
+                load = new Promise((resolve) => {
+                    const tl = new three.TextureLoader(manager)
+                    if (tl.setCrossOrigin) tl.setCrossOrigin(crossOrigin)
+                    if (tl.setRequestHeader) tl.setRequestHeader(requestHeader)
+                    tl.load(url, resolve, undefined, () => resolve(null))
+                })
             }
-            load = res as Promise<Texture | null>
-        } else if (isTga) {
-            // TGA: browsers can't decode it, so fetch the bytes and decode them here.
-            load = new Promise((resolve) => {
-                const fl = new three.FileLoader(manager)
-                fl.setResponseType('arraybuffer')
-                if (fl.setRequestHeader) fl.setRequestHeader(requestHeader)
-                if (fl.setWithCredentials) fl.setWithCredentials(withCredentials)
-                fl.load(url, (buffer: ArrayBuffer) => {
-                    try {
-                        resolve(tgaTexture(buffer))
-                    } catch (e) {
-                        resolve(null)
-                    }
-                }, undefined, () => resolve(null))
-            })
-        } else {
-            load = new Promise((resolve) => {
-                const tl = new three.TextureLoader(manager)
-                if (tl.setCrossOrigin) tl.setCrossOrigin(crossOrigin)
-                if (tl.setRequestHeader) tl.setRequestHeader(requestHeader)
-                tl.load(url, resolve, undefined, () => resolve(null))
-            })
-        }
-        // Same class as what arrives, so copy() carries a valid upload path (a DataTexture's data can't
-        // go through a plain Texture).
-        // It starts as 1x1 white, so a material whose image never arrives renders untextured, not broken.
-        const placeholder: Texture = isTga && !custom ? new three.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) : new three.Texture(whitePixel())
-        pending.push(load.then((tex) => {
-            if (!tex) {
+            ext.loads.set(path, load)
+            pending.push(load.then((tex) => {
+                ext.results.set(path, tex && tex.isTexture ? tex : null)
+                if (!tex) issues.missing.push(path)
+            }, () => {
+                ext.results.set(path, null)
                 issues.missing.push(path)
-                return
-            }
-            // Keep what the material set from the node tree: the wrap mode (Image Texture's Extension)
-            // and the UV transform (a Mapping node); copy() would reset them to the loader's defaults.
-            const {wrapS, wrapT, rotation} = placeholder
-            const repeat = placeholder.repeat.clone(), offset = placeholder.offset.clone(), center = placeholder.center.clone()
-            placeholder.copy(tex)
-            placeholder.wrapS = wrapS
-            placeholder.wrapT = wrapT
-            placeholder.rotation = rotation
-            placeholder.repeat.copy(repeat)
-            placeholder.offset.copy(offset)
-            placeholder.center.copy(center)
-            if (srgb) setSRGB(placeholder)
-            placeholder.needsUpdate = true
-        }, () => {
-            issues.missing.push(path)
-        }))
+            }))
+        }
+        // A stand-in, never rendered: no image, so no DOM needed.
+        const placeholder: Texture = new three.Texture()
+        ext.placeholders.add(placeholder)
         return placeholder
+    }
+
+    // The loaded texture of an external image for rebuildExternalMaterials, in the colour space asked for; null if
+    // it failed.
+    private _resolveExternal(blenderPath: string, srgb: boolean, ext: ExternalLoads): Texture | null {
+        const path = blenderImagePath(blenderPath)
+        const tex = ext.results.get(path)
+        if (!tex || !srgb) return tex ?? null
+        const key = 'srgb|' + path
+        let s = ext.variants.get(key)
+        if (!s) {
+            s = tex.clone()
+            setSRGB(s)
+            ext.variants.set(key, s)
+        }
+        return s
     }
 }
 
-// A 1x1 white canvas (external textures only load where there is a DOM).
-function whitePixel(): HTMLCanvasElement {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 1
-    const c2d = canvas.getContext('2d')
-    if (c2d) {
-        c2d.fillStyle = '#ffffff'
-        c2d.fillRect(0, 0, 1, 1)
-    }
-    return canvas
+// Blender's path of an external image as a URL path: `//` (the .blend's folder) and `./` dropped, `\` as `/`.
+function blenderImagePath(blenderPath: string): string {
+    return blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
+}
+
+/** External images of one parse: their loads, results, and the stand-ins handed to the materials meanwhile. */
+interface ExternalLoads {
+    loads: Map<string, Promise<Texture | null>>
+    results: Map<string, Texture | null>
+    variants: Map<string, Texture>
+    placeholders: Set<Texture>
 }
 
 /** Images of one .blend that couldn't be used, reported in one warning. */

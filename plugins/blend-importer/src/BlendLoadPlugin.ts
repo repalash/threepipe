@@ -41,6 +41,7 @@ import {
 } from 'threepipe'
 import {parseBlend} from './js-blend/main.js'
 import {createObjects} from './loader'
+import {rebuildExternalMaterials} from './loader/mesh'
 import {decompressBlend} from './decompress'
 import type {BlendEvaluationMode} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
@@ -105,20 +106,24 @@ class TGATextureLoader extends FileLoader implements ILoader {
     }
 }
 
-interface ExternalTextureRequest { texture: Texture, url: string, srgb: boolean, path: string }
+interface ExternalTextureRequest { url: string, path: string }
+
+// Blender's path of an external image as a URL path: `//` (the .blend's folder) and `./` dropped, `\` as `/`.
+function blenderImagePath(blenderPath: string): string {
+    return blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
+}
 
 /**
- * Resolve a Blender Image file path to an absolute URL relative to the `.blend`, and return a placeholder
- * {@link Texture} plus a request to import it later. Resolution happens NOW, while the importer's root
- * context for this `.blend` is active — the actual import is deferred (see {@link importExternalTexture})
- * because importing re-enters the AssetImporter and would clobber that root context for sibling textures.
+ * Resolve a Blender Image file path to an absolute URL relative to the `.blend`, as a request to import it
+ * later. Resolution happens NOW, while the importer's root context for this `.blend` is active — the actual
+ * import is deferred (see {@link importExternalTexture}) because importing re-enters the AssetImporter and would
+ * clobber that root context for sibling textures.
  *
  * Blender path conventions: leading `//` means relative to the `.blend`'s directory; `\` separators and a
- * leading `./` are normalised. Returns `null` in Node (no DOM) or for an empty path.
+ * leading `./` are normalised. Returns `null` in Node (no DOM), for an empty path or a format no importer reads.
  */
-function resolveExternalTexture(blenderPath: string, srgb: boolean, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
+function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
     if (typeof document === 'undefined') return null // image decoding needs the DOM
-    const path = blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
     if (!path) return null
     // No importer for the format: say so once, at the end, instead of an AssetImporter error per image.
     if (!canImport(importer, extOf(path))) {
@@ -132,29 +137,7 @@ function resolveExternalTexture(blenderPath: string, srgb: boolean, importer: IA
     if (url === path && !/^([a-z][a-z0-9+.-]*:|\/|blob:|data:)/i.test(url)) {
         url = blendUrl.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + path
     }
-    // Start as a benign 1x1 texture so a failed/unsupported import leaves a harmless map (white) instead of
-    // an undefined-image texture that crashes the GPU upload. The placeholder must match the imported
-    // texture's CLASS: EXR/HDR import as a DataTexture (float data, different GPU upload path) — a regular
-    // Texture placeholder would crash on upload even after copying. Replaced by the real image on success.
-    // Detect EXR/HDR from the Blender PATH's extension, not the resolved `url`: a dropped/registered file
-    // (folder drop, importFiles) resolves to a blob: URL with the real path in the #fragment
-    // (`blob:…uuid#/dir/x.exr`), so testing `url` would miss the extension and wrongly pick a non-data
-    // Texture placeholder — breaking the GPU upload (texSubImage2D) and the UI preview (putImageData) of
-    // EXR/HDR maps. `path` always carries the true extension.
-    const isData = /\.(exr|hdr|rgbe|tga)$/i.test(path.split(/[?#]/)[0])
-    let texture: Texture
-    if (isData) {
-        texture = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
-    } else {
-        const canvas = document.createElement('canvas')
-        canvas.width = canvas.height = 1
-        const c2d = canvas.getContext('2d')
-        if (c2d) { c2d.fillStyle = '#ffffff'; c2d.fillRect(0, 0, 1, 1) }
-        texture = new Texture(canvas)
-    }
-    texture.needsUpdate = true
-    if (srgb) texture.colorSpace = SRGBColorSpace
-    return {texture, url, srgb, path}
+    return {url, path}
 }
 
 /**
@@ -192,11 +175,11 @@ function flipDataTextureRowsY(tex: DataTexture): void {
 /**
  * Import a resolved external texture through threepipe's {@link IAssetImporter} — which selects the correct
  * loader per format (EXR/HDR/KTX2/JPG/PNG/WebP/...) and applies its cache and progress tracking, so any
- * format threepipe supports works, not just browser-native rasters. Fills the placeholder texture from the
- * result. Missing/unsupported files log a warning and resolve (no throw) so one bad path doesn't fail the
- * whole import.
+ * format threepipe supports works, not just browser-native rasters. Resolves with the texture, or null for a
+ * missing or unreadable file (logged once per file in `issues`, no throw, so one bad path doesn't fail the
+ * whole import).
  */
-async function importExternalTexture(req: ExternalTextureRequest, importer: IAssetImporter, issues: TextureIssues): Promise<void> {
+async function importExternalTexture(req: ExternalTextureRequest, importer: IAssetImporter, issues: TextureIssues): Promise<Texture | null> {
     // A missing file would make the AssetImporter log three errors; check first with a HEAD request
     // (http(s), relative URLs resolved against the page - blob:/data: URLs of dropped files exist). If the server or CORS
     // refuses HEAD, fall through and let the import try.
@@ -213,7 +196,7 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
             const html = res.ok && /text\/html/i.test(res.headers.get('content-type') ?? '')
             if (res.status === 404 || res.status === 410 || html) {
                 issues.missing.push(req.path)
-                return
+                return null
             }
         } catch (e) {
             // network/CORS error on HEAD: try the import anyway
@@ -221,26 +204,22 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
     }
     try {
         const imported: any = await importer.importSingle<Texture>(req.url)
-        if (imported && imported.isTexture && imported.image) {
-            // Copy the FULL texture state — source, type, format, filters, flipY — not just the image, so a
-            // HalfFloat/Float DataTexture (EXR/HDR) uploads with the correct type (copying only the source
-            // onto a default UnsignedByte texture crashes the GPU upload). But preserve the wrap mode (from the
-            // node's Extension) and the UV transform (from a Mapping node) the loader set on the placeholder —
-            // copy() would overwrite them with the importer's defaults (ClampToEdge, repeat 1 / offset 0).
-            const wrapS = req.texture.wrapS, wrapT = req.texture.wrapT, rotation = req.texture.rotation
-            const repeat = req.texture.repeat.clone(), offset = req.texture.offset.clone(), center = req.texture.center.clone()
-            req.texture.copy(imported)
-            req.texture.wrapS = wrapS; req.texture.wrapT = wrapT; req.texture.rotation = rotation
-            req.texture.repeat.copy(repeat); req.texture.offset.copy(offset); req.texture.center.copy(center)
-            req.texture.colorSpace = req.srgb ? SRGBColorSpace : imported.colorSpace
-            // Align flipY=false data textures (EXR/HDR) to the flipY=true raster convention — see helper.
-            if (imported.isDataTexture && imported.flipY === false) flipDataTextureRowsY(req.texture as DataTexture)
-            req.texture.needsUpdate = true
-        } else {
+        if (!imported || !imported.isTexture || !imported.image) {
             issues.failed.push(req.path)
+            return null
         }
+        // The importer's texture is cached and may be shared: the materials get clones (of its class, so a
+        // HalfFloat/Float DataTexture of an EXR/HDR keeps its upload path).
+        // Align flipY=false data textures (EXR/HDR) to the flipY=true raster convention — see helper.
+        if (imported.isDataTexture && imported.flipY === false) {
+            const flipped = imported.clone() as DataTexture
+            flipDataTextureRowsY(flipped)
+            return flipped
+        }
+        return imported
     } catch (e) {
         issues.failed.push(req.path)
+        return null
     }
 }
 
@@ -378,7 +357,9 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
             // active during createObjects), then import them all AFTER createObjects — importing re-enters
             // the AssetImporter and would otherwise clobber the root context for sibling textures.
             const importer = this.assetImporter
-            const texReqs: ExternalTextureRequest[] = []
+            // one import per file; the materials get stand-ins meanwhile and are rebuilt with the textures after
+            const texReqs = new Map<string, ExternalTextureRequest | null>()
+            const placeholders = new Set<Texture>()
             const issues: TextureIssues = {missing: [], unsupported: [], packedUnsupported: [], failed: []}
             const pending: Promise<void>[] = []
             const ctx = createCtx({
@@ -405,10 +386,14 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
                 scene: this.plugin?.scene || undefined,
                 lightUnits: this.plugin?.lightUnits,
                 loadExternalTexture: importer
-                    ? (p: string, srgb: boolean) => {
-                        const req = resolveExternalTexture(p, srgb, importer, url, issues)
-                        if (req) texReqs.push(req)
-                        return req ? req.texture : null
+                    ? (p: string) => {
+                        const path = blenderImagePath(p)
+                        if (!texReqs.has(path)) texReqs.set(path, resolveExternalTexture(path, importer, url, issues))
+                        if (!texReqs.get(path)) return null
+                        // a stand-in, never rendered (rebuildExternalMaterials replaces it)
+                        const placeholder = new Texture()
+                        placeholders.add(placeholder)
+                        return placeholder
                     }
                     : undefined,
                 onTextureIssue: (_issue, name) => issues.packedUnsupported.push(name),
@@ -416,7 +401,22 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
             })
             const objects = await createObjects(blend, ctx)
             if (pending.length) await Promise.all(pending)
-            if (importer && texReqs.length) await Promise.all(texReqs.map(r => importExternalTexture(r, importer, issues)))
+            if (importer && placeholders.size) {
+                const results = new Map<string, Texture | null>()
+                await Promise.all([...texReqs.values()].map(async r => r && results.set(r.path, await importExternalTexture(r, importer, issues))))
+                const srgbVariants = new Map<Texture, Texture>()
+                rebuildExternalMaterials(objects, ctx, placeholders, (p, srgb) => {
+                    const tex = results.get(blenderImagePath(p))
+                    if (!tex || !srgb || tex.colorSpace === SRGBColorSpace) return tex ?? null
+                    let s = srgbVariants.get(tex)
+                    if (!s) {
+                        s = tex.clone()
+                        s.colorSpace = SRGBColorSpace
+                        srgbVariants.set(tex, s)
+                    }
+                    return s
+                })
+            }
             reportTextureIssues(issues, url)
             const root = new Object3D()
             root.add(...objects)
