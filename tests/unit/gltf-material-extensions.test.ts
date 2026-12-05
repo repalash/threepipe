@@ -141,20 +141,30 @@ describe('legacy bump scale flag on export', () => {
     })
 })
 
-describe('PhysicalMaterial.legacyBumpScale', () => {
-    it('sets the flag and the define together, and survives copy', () => {
-        const m = new tp.PhysicalMaterial()
+// both materials show the Legacy Bump Scale checkbox (iMaterialUI.bumpNormal), so both have the accessor (Codex review on #107)
+describe.each(['PhysicalMaterial', 'LegacyPhongMaterial'] as const)('%s.legacyBumpScale', (cls) => {
+    it('sets the flag and the define together, and survives copy and serialization', () => {
+        const make = () => new tp[cls]()
+        const m = make()
         m.legacyBumpScale = true
         expect(m.userData.legacyBumpScale).toBe(true)
         expect(m.defines!.BUMP_MAP_SCALE_LEGACY).toBe('1')
-        const c = new tp.PhysicalMaterial()
-        c.copy(m)
+        const c = make()
+        c.copy(m as any)
         expect(c.legacyBumpScale).toBe(true)
         expect(c.defines!.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        // the path the material manager takes (the public fromJSON hands the data to it with an event)
+        const j = make()
+        j.fromJSON(m.toJSON(), undefined, true)
+        expect(j.legacyBumpScale).toBe(true)
+        expect(j.defines!.BUMP_MAP_SCALE_LEGACY).toBe('1')
         m.legacyBumpScale = false
         expect(m.userData.legacyBumpScale).toBe(undefined)
         expect(m.defines!.BUMP_MAP_SCALE_LEGACY).toBe(undefined)
     })
+})
+
+describe('PhysicalMaterial.legacyBumpScale (setValues)', () => {
 
     it('setValues applies the define from userData even before a bump map is set', () => {
         const m = new tp.PhysicalMaterial()
