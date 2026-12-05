@@ -35,6 +35,20 @@ const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
 /* ---------- small helpers ---------- */
 const lit = JSON.stringify // a string in a where expression
+/**
+ * The authors of a row: {name, role, kind, url?, credit?} objects (the catalog since 2026-12-05) or plain names (before).
+ * A link where the author has a page; the role in brackets when it isn't plain authorship ("mrdoob (original)",
+ * "Daniel Greenheck (tool: EZ-Tree)"), an ai author marked.
+ */
+function authorsHtml(authors) {
+    const ROLE = {'co-author': 'co-author', original: 'original', tool: 'tool'}
+    return authors.map(a => {
+        if (typeof a === 'string') return esc(a)
+        const name = a.url ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + '</a>' : esc(a.name)
+        const notes = [ROLE[a.role] && (a.role === 'tool' && a.credit ? 'tool: ' + a.credit : ROLE[a.role]), a.kind === 'ai' && 'AI'].filter(Boolean)
+        return name + (notes.length ? ' <span class="muted">(' + esc(notes.join(', ')) + ')</span>' : '')
+    }).join(', ')
+}
 const size = n => n == null ? '' : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB'
 const count = n => n == null ? '' : n < 1e3 ? String(n) : n < 1e6 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + 'k' : (n / 1e6).toFixed(1) + 'M'
 const ext = u => (String(u || '').split(/[?#]/)[0].split('.').pop() || '').toLowerCase()
@@ -237,7 +251,7 @@ async function drawPanel() {
         + (r.license ? '<div><span class="lic">' + (spdx ? '<a href="' + esc(spdx) + '" target="_blank" rel="noopener">' + esc(r.license) + '</a>' : esc(r.license)) + '</span>'
             + (/CC0/.test(r.license) && !/AND|OR/.test(r.license) ? ' · free to use for anything, no credit needed' : /NC/.test(r.license) ? ' · <span class="warn">not for commercial use</span>' : /BY/.test(r.license) ? ' · credit the authors where you use it' : '') + '</div>'
             : '<div class="warn">Licence not known yet: do not use it in public work.</div>')
-        + (authors.length ? '<div>By ' + esc(authors.join(', ')) + '</div>' : '')
+        + (authors.length ? '<div>By ' + authorsHtml(authors) + '</div>' : '')
         + (m.license_note ? '<div class="muted">' + esc(m.license_note) + '</div>' : '') + '</div></div>'
         + '<div class="sec"><div class="sh">Use in threepipe</div><div class="sb"><div class="code"><pre>' + esc(call) + '</pre>'
         + '<button class="icon" data-copy="' + esc(call) + '" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
