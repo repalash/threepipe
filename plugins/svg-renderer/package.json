@@ -56,7 +56,7 @@
     "types": "dist/index.d.ts",
     "files": [
         "dist",
-        "src", "!src/**/*.test.ts", "README.md", "CHANGELOG.md", "docs", "tsconfig.json"
+        "src", "!src/**/*.test.ts", "!src/**/setuptests.ts", "!src/**/testutils.ts", "README.md", "CHANGELOG.md", "docs", "tsconfig.json"
     ],
     "scripts": {
         "new:pack": "npm run build 1>&2 && npm run docs 1>&2 && clean-package && npm pack --silent && clean-package restore",
@@ -65,7 +65,7 @@
         "docs": "rimraf docs && npx typedoc --skipErrorChecking"
     },
     "author": "repalash <palash@shaders.app>",
-    "license": "GPL-3.0-or-later",
+    "license": "GPL-3.0-only",
     "keywords": [
         "three",
         "three.js",
