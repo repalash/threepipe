@@ -479,6 +479,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (this._ccd.size) for (const r of this._ccd) this._sweep(r, dt)
         if (this._held.size) this._collectHeld()
         w.step(dt)
+        if (this._swept.size) this._unsweep(dt)
         // a kinematic target is for one step
         if (this._targeted.size) {
             for (const r of this._targeted) {
@@ -1007,6 +1008,25 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         b.position.y += dy * k
         b.position.z += dz * k
         b.aabbNeedsUpdate = true
+        // the step integrates the whole step's velocity on top: what it moves the body for the part of the step it took to
+        // get here is taken back after it (see _unsweep), so the step moves it k of the way and then 1 - k at the velocity
+        // the contact leaves (a fast body grazing a wall moved 1.8 times its speed along it)
+        this._swept.set(r, k)
+    }
+
+    /** CCD bodies moved to their hit before this step, with the fraction of the step that took. */
+    private readonly _swept = new Map<BodyRecord, number>()
+
+    /** After the step: the part of its motion that repeats the CCD advance, taken back (motion clamping, as Bullet's CCD). */
+    private _unsweep(dt: number) {
+        for (const [r, k] of this._swept) {
+            const b = r.body
+            b.position.x -= b.velocity.x * dt * k
+            b.position.y -= b.velocity.y * dt * k
+            b.position.z -= b.velocity.z * dt * k
+            b.aabbNeedsUpdate = true
+        }
+        this._swept.clear()
     }
 
     private _setGravityScale(r: BodyRecord, scale: number) {
@@ -2348,7 +2368,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const candidates = this._qCandidates
         candidates.length = 0
         w.broadphase.aabbQuery(w, aabb, candidates)
-        const cands = candidates.slice()
+        // only what the query can hit (the excluded, masked and sensor ones would only add samples)
+        const cands = candidates.filter(b => b.shapes.some(sh => this._passes(this._shapeInfo.get(sh), options)))
         if (!cands.length) return null
         const dir = _v2.set(translation.x, translation.y, translation.z)
         const planes: PhysicsContactPlane[] = []
@@ -2414,7 +2435,6 @@ function capsuleSpheres(C: CannonModule, radius: number, halfHeight: number): Ca
     return parts
 }
 
-/** Half the smallest size of a shape (the sweep's step). */
 /**
  * The shape's width along a unit direction `d` (world space; the shape turned by `q`, its axis local y): a sweep along
  * `d` sampled at a quarter of it has a sample while the shape enters anything lying across its path (a thin disc swept

@@ -419,6 +419,20 @@ function primitivePoints(shape: PhysicsShape): Float32Array {
     return new Float32Array(out)
 }
 
+/**
+ * A round shape's scales: its section's (the bounding circle of the ellipse it becomes: the largest stretch of the
+ * section's plane, its largest singular value) and its axis's. Null for a capsule scaled other than evenly: its ends are
+ * spheres, ellipsoids once stretched (cut off by a primitive), so it is a hull, as an 'auto' capsule.
+ */
+function roundScales(type: PhysicsShapeType, cx: Vector3, cy: Vector3, cz: Vector3): {radial: number, ky: number} | null {
+    const g11 = cx.dot(cx), g12 = cx.dot(cz), g22 = cz.dot(cz)
+    const radial = Math.sqrt((g11 + g22 + Math.sqrt((g11 - g22) ** 2 + 4 * g12 * g12)) / 2)
+    const low = Math.sqrt(Math.max(0, (g11 + g22 - Math.sqrt((g11 - g22) ** 2 + 4 * g12 * g12)) / 2))
+    const ky = cy.length()
+    if (type === 'capsule' && (Math.abs(ky - radial) > 1e-6 * radial || Math.abs(low - radial) > 1e-6 * radial)) return null
+    return {radial, ky}
+}
+
 /** The shape parameters of a collider component (see `PhysicsColliderComponent`). */
 export interface ColliderShapeParams {
     shape: 'auto' | PhysicsShapeType
@@ -474,11 +488,8 @@ export function shapeFromCollider(params: ColliderShapeParams, object: Object3D,
         // mirrored (a left-handed basis): the box is the same with its z axis the other way
         if (_v.crossVectors(cx, cy).dot(cz) < 0) cz.negate()
         desc.quaternion.setFromRotationMatrix(_m.makeBasis(cx.divideScalar(k[0]), cy.divideScalar(k[1]), cz.divideScalar(k[2])))
-    } else if (type !== 'box' && right(cy, cx) && right(cy, cz)) {
-        // the section an ellipse: its bounding circle, the largest stretch of the section's plane (its largest singular value)
-        const g11 = cx.dot(cx), g12 = cx.dot(cz), g22 = cz.dot(cz)
-        const radial = Math.sqrt((g11 + g22 + Math.sqrt((g11 - g22) ** 2 + 4 * g12 * g12)) / 2)
-        const ky = cy.length()
+    } else if (type !== 'box' && right(cy, cx) && right(cy, cz) && roundScales(type, cx, cy, cz)) {
+        const {radial, ky} = roundScales(type, cx, cy, cz)!
         desc.shape = primitiveShape(params, type, [radial, ky, radial])
         // z from x and y: right-handed even when mirrored (the section is round), the axis keeps its direction (a cone's tip)
         const y = cy.divideScalar(ky), x = cx.normalize()

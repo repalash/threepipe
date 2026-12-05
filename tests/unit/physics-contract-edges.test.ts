@@ -418,7 +418,8 @@ describe.each(engines)('contract edges on $name', engine => {
         const a = make(0, Math.PI / 2, [1, 2, 1])
         // an eighth: skewed, a parallelogram with corners at x 2 sqrt 2 and y sqrt 2
         const b = make(10, Math.PI / 4, [1, 1, 1])
-        // a capsule along y turned a quarter: its axis along x, stretched to 2, its section (y and z) not scaled
+        // a capsule along y turned a quarter: its axis along x, stretched to 2, and its ends with it (a hull): 2 + 1 along x,
+        // its section (y and z) not scaled
         const c = make(20, Math.PI / 2, [1, 1, 1], 'capsule')
         ctx.frame()
         const left = {x: -1, y: 0, z: 0}, down = {x: 0, y: -1, z: 0}
@@ -429,7 +430,7 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ctx.plugin.raycast({x: 10, y: 5, z: 10}, left, 20)?.distance).toBeCloseTo(10 - 2 * Math.SQRT2, 2)
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 10}, down, 20)?.distance).toBeCloseTo(5 - Math.SQRT2, 2)
         expect(ctx.plugin.raycast({x: 10, y: 5, z: 20}, left, 20)?.object).toBe(c)
-        expect(ctx.plugin.raycast({x: 10, y: 5, z: 20}, left, 20)?.distance).toBeCloseTo(10 - 2.5, 2)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 20}, left, 20)?.distance).toBeCloseTo(10 - 3, 2)
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 20}, down, 20)?.distance).toBeCloseTo(5 - 0.5, 2)
     })
 
@@ -468,6 +469,42 @@ describe.each(engines)('contract edges on $name', engine => {
         const h = ctx.plugin.raycast({x: 0.3, y: 10, z: 40}, down, 20)
         expect(h?.object).toBe(cone)
         expect(h?.distance).toBeCloseTo(4, 2)
+    })
+
+    test('a capsule stretched along its axis keeps its ends: as tall as the stretched capsule', () => {
+        const ctx = setup(engine)
+        const m = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        m.position.set(0, 5, 0)
+        m.scale.set(1, 2, 1)
+        m.updateMatrixWorld(true)
+        ctx.ecp.addComponent(m as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'capsule', fit: false, radius: 0.5, halfHeight: 0.5}})
+        ctx.frame()
+        // the segment 1 and the caps 1 tall above the centre: the top at 7
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 20)?.distance).toBeCloseTo(3, 2)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 0}, {x: -1, y: 0, z: 0}, 20)?.distance).toBeCloseTo(9.5, 2)
+    })
+
+    test('a fast CCD ball grazing the floor moves no further in a step than its speed', () => {
+        const ctx = setup(engine)
+        const g = ctx.plugin.gravity.clone()
+        ctx.plugin.gravity.set(0, 0, 0)
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.1, 16, 8)))
+        ball.position.set(0, 0.2, 0)
+        ball.updateMatrixWorld(true)
+        ctx.ecp.addComponent(ball as any, {type: 'PhysicsBodyComponent', state: {ccd: true, linearVelocity: [60, -6, 0], linearDamping: 0, angularDamping: 0}})
+        const p = new Vector3(), prev = new Vector3()
+        ctx.plugin.getPose(ball, prev)
+        let most = 0
+        // a step a frame at 120 Hz: 60.3 m/s is 0.503 a step
+        for (let i = 0; i < 12; i++) {
+            ctx.frame(1000 / 120)
+            ctx.plugin.getPose(ball, p)
+            most = Math.max(most, p.distanceTo(prev))
+            prev.copy(p)
+        }
+        ctx.plugin.gravity.copy(g)
+        expect(most).toBeLessThan(Math.hypot(60, 6) / 120 * 1.05)
+        expect(p.y).toBeGreaterThan(0.05)
     })
 
     test('a thin disc or card swept along its thin axis finds a thin board across its path', () => {

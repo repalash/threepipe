@@ -17,7 +17,8 @@ export type PhysicsAxis = typeof physicsAxes[number]
  * while its vertices are still the primitive's, else a convex hull on a dynamic body and a triangle mesh on a fixed or
  * kinematic one; the other shapes fit the geometry's bounds. The object's world scale is baked in: without `fit` it
  * stretches the shape as turned by `offsetRotation`, so a turn other than by quarter turns under an uneven scale skews
- * a box or a round shape's axis into a hull (a sphere, and a round shape's section, take their bounding circle).
+ * a box or a round shape's axis into a hull (a sphere, and a round shape's section, take their bounding circle; a
+ * capsule scaled other than evenly is a hull, its ends ellipsoids).
  *
  * The material, the filter and the events are flat properties (not nested objects) so each one is a state property:
  * its change is seen, saved and shown in the UI.

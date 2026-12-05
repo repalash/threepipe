@@ -6,7 +6,7 @@
         "cannon-es": "^0.20.0"
     },
     "dependencies": {
-        "threepipe": ">=0.7.0"
+        "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
         "cannon-es": ">=0.20.0",
