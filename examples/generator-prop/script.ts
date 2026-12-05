@@ -12,14 +12,14 @@ async function init() {
     const generators = viewer.addPluginSync(GeneratorPlugin)
     // generator modules built from threepipe-webgi's props (scripts/build-generators.mjs), served next to this page
     const gen = new URL('./gen/', location.href).href
-    generators.known = {barrel: gen + 'barrel.js', windmill: gen + 'windmill.js'}
+    generators.known = {barrel: gen + 'prop-barrel.js', windmill: gen + 'prop-windmill.js'}
 
     const picking = viewer.addPluginSync(PickingPlugin)
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
 
     // a generator loads like any file; params and seed are the recipe
-    const barrel = await viewer.load<IObject3D>(gen + 'barrel.js', {fileExtension: 'tpgen', params: {staves: 18}, seed: 3})
-    const mill = await viewer.load<IObject3D>(gen + 'windmill.js', {fileExtension: 'tpgen'})
+    const barrel = await viewer.load<IObject3D>(gen + 'prop-barrel.js', {fileExtension: 'tpgen', params: {staves: 18}, seed: 3})
+    const mill = await viewer.load<IObject3D>(gen + 'prop-windmill.js', {fileExtension: 'tpgen'})
     mill?.position.set(5, 0, -2)
     mill?.setDirty?.()
     await viewer.fitToView(undefined, 1.2)
