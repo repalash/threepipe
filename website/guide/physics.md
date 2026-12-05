@@ -125,3 +125,4 @@ A plugin uses them or not:
 | Breakable joints | no (rapier.js does not expose joint impulses) | yes |
 | Character | Rapier's KinematicCharacterController | the core one |
 | Determinism | same build (the deterministic build: cross-platform) | yes (pure JavaScript) |
+| Cost of a big awake stack | the demolition tower (360 boxes, Node): 4.3 ms a step while it settles, asleep within 2 s | about 20 ms a step (box against box in pure JavaScript); 299 of the 360 still awake after 2 s |

@@ -90,6 +90,11 @@ Rapier, and benefit from more `solverIterations`.
 
 ## Notes
 
+- **Cost.** cannon-es is pure JavaScript, and box-against-box contacts are its expensive case. The demolition example's
+  tower (360 boxes on 24 rings) takes about 20 ms a step in Node while it is awake, and its stacked blocks jitter
+  enough that most stay awake (299 of 360 after 2 s); Rapier takes 4.3 ms a step while the same tower settles and has it
+  asleep within 2 s. For big stacks, use Rapier, fewer bodies, or start them asleep (`startAsleep`).
+
 - Tested with cannon-es 0.20.
 - The plugin uses the sweep-and-prune broadphase (cannon-es's default is the naive O(n²) one).
 - A body that falls asleep keeps its touches (cannon-es drops the contacts of sleeping bodies; the plugin does not

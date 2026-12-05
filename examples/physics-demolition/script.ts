@@ -216,7 +216,7 @@ async function init() {
     createExampleCard(viewer, {
         description: [
             'Bring the tower down: 360 blocks wait asleep. Swing the wrecking ball (a rope joint to the crane) or fire the cannon; click on the tower to aim. Score: the blocks knocked off their rings, with as few shots as you can.',
-            'Everything is a core physics component: the Engine dropdown runs the same scene on Rapier or cannon-es, from its start. Compare the frame time when the tower comes down.',
+            'Everything is a core physics component: the Engine dropdown runs the same scene on Rapier or cannon-es, from its start. Compare the physics time when the tower comes down: cannon-es (pure JavaScript) takes about 20 ms a step for the awake tower and keeps most of it awake, Rapier a few ms until it falls asleep.',
         ],
         actions: [
             ...engines.actions(),
