@@ -70,6 +70,8 @@
     "cloud:upload": "node scripts/cloud-upload.mjs",
     "assets:catalog": "node scripts/sample-assets/build-catalog.mjs",
     "assets:render": "node scripts/sample-assets/render-catalog.mjs",
+    "assets:render-hdris": "node scripts/sample-assets/render-hdris.mjs",
+    "assets:hdri-views": "node scripts/sample-assets/hdri-views.mjs",
     "assets:insert": "node scripts/sample-assets/insert-catalog.mjs",
     "cloud:upload-preview": "node scripts/cloud-upload.mjs --preview",
     "test": "npm run test:unit && npm run test:e2e",

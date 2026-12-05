@@ -2,7 +2,8 @@
 // place, the references standing on its projected ground, its own shadows (EnvShadowsPlugin, threepipe-webgi #45), its
 // measurements. Not an example: a tool page, like examples/_material-studio.
 // ?hdri=<set>/<name> &layout=spheres|four|ball|hero &ground=projected|checker &hero=<model URL> &res=4k &sun=<degrees>
-// &fill=<0..1> &height=<m> &back=1 (the other half of the place)
+// &fill=<0..1> &height=<m> &back=1 (the other half of the place) &env=<HDR or EXR URL> &exposure=<n>
+// &tonemap=agx&look=punchy (the Poly Haven look)
 import {_testFinish, _testStart, AgXToneMapping, getUrlQueryParam, HDRiGroundPlugin, ShaderChunk, ThreeViewer, TonemapPlugin} from 'threepipe'
 import * as webgi from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
@@ -39,7 +40,9 @@ async function init() {
     const row = await catalogRow(state.hdri)
     const metadata = JSON.parse(row?.metadata || '{}')
     // the 1k HDR: the measurements and the floor read its pixels
-    const file = metadata.files?.find((f: any) => (f.resolution || '').toLowerCase() === state.res && f.format === 'hdr') ?? {url: row?.url}
+    // ?env=<url>: a file of the HDRI the catalog doesn't list as hdr/exr (ambientCG's preview EXR: its files are zips)
+    const file = getUrlQueryParam('env') ? {url: getUrlQueryParam('env')!} :
+        metadata.files?.find((f: any) => (f.resolution || '').toLowerCase() === state.res && f.format === 'hdr') ?? {url: row?.url}
     if (!file?.url) throw new Error('not in the catalog: ' + state.hdri)
     const env = await viewer.setEnvironmentMap(file.url, {setBackground: true})
     if (!env) throw new Error('the HDRI did not load')

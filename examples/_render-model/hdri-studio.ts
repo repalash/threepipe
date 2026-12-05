@@ -91,7 +91,11 @@ function pixelDirection(i: number, width: number, height: number, out: Vector3) 
 export function measureHdri(texture: any): HdriMeasure {
     const image = texture?.image
     if (!image?.data) throw new Error('the HDRI has no pixel data to measure')
-    const {width, height} = image, read = reader(image), rgb = [0, 0, 0]
+    const {width, height} = image, rgb = [0, 0, 0]
+    // pixels by their place in the picture (row 0 at the top): an .hdr's data is top-down (flipY true), an .exr's
+    // bottom-up (flipY false)
+    const readRaw = reader(image), bottomUp = texture.flipY === false
+    const read = (i: number, out: number[]) => readRaw(bottomUp ? (height - 1 - Math.floor(i / width)) * width + i % width : i, out)
     const lum = new Float32Array(width * height)
     let peak = -1, peakI = 0, total = 0, logSum = 0, weightSum = 0, r = 0, g = 0, b = 0
     const floor = [0, 0, 0]
@@ -268,9 +272,9 @@ export function setupHdriStudio(viewer: ThreeViewer, o: HdriStudioOptions = {}):
     const projection = viewer.getPlugin(HDRiGroundPlugin)
     const checker = o.ground === 'checker'
     // EnvShadowsPlugin (#45) fits its shadow maps around every opaque mesh: a floor of tens of metres would leave a 30 cm
-    // sphere's shadow a texel wide. Small floors: the checker one is all the camera sees within 3 m; past the projected
+    // sphere's shadow a texel wide. Smaller floors: the checker one 12 m (2 cm a texel; the camera sees no edge); past the projected
     // one (6 m) the background projection goes on, the same image
-    const radius = checker ? 3 : 6
+    const radius = checker ? 12 : 6
     if (projection && checker) projection.enabled = false
     else if (projection) {
         projection.originPosition.set(0, 0, 0) // its projection is from (0, tripod, 0); keep the floor at the origin

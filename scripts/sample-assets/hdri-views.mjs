@@ -9,14 +9,35 @@ import {createRequire} from 'node:module'
 const req = createRequire(import.meta.url)
 const sharp = req('sharp')
 const {RGBELoader} = await import('three/examples/jsm/loaders/RGBELoader.js')
+const {EXRLoader} = await import('three/examples/jsm/loaders/EXRLoader.js')
 const {FloatType} = await import('three')
 
 const [input, prefix, exposureArg] = process.argv.slice(2)
 const exposure = parseFloat(exposureArg || '1')
 const buf = fs.readFileSync(input)
-const loader = new RGBELoader(); loader.setDataType(FloatType)
+// .hdr (Radiance) or .exr (OpenEXR, ambientCG's previews)
+const exr = /\.exr$/i.test(input)
+const loader = exr ? new EXRLoader() : new RGBELoader(); loader.setDataType(FloatType)
 const hdr = loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength))
-const {width: W, height: H, data} = hdr // RGBA floats, row 0 at the top (three.js flips it on upload)
+const {width: W, height: H} = hdr
+let data = hdr.data // RGBA floats, row 0 at the top for .hdr (three.js flips it on upload)
+if (exr && hdr.flipY !== true) {
+    // EXRLoader returns the rows bottom-up (it sets no flipY): turn them top-down like the .hdr
+    const rows = new Float32Array(data.length), stride = W * 4
+    for (let y = 0; y < H; y++) rows.set(data.subarray((H - 1 - y) * stride, (H - y) * stride), y * stride)
+    data = rows
+}
+const ONLY_TOP = !!process.env.ONLY_TOP
+// MEASURE: the light an open, upward floor gets (cosine-weighted mean luminance of the upper half), printed as JSON
+if (process.env.MEASURE) {
+    let sum = 0, wsum = 0
+    for (let y = 0; y < H / 2; y++) {
+        const lat = (0.5 - (y + 0.5) / H) * Math.PI, w = Math.cos(lat) * Math.sin(lat)
+        for (let x = 0; x < W; x += 2) { const k = (y * W + x) * 4; sum += (0.2126 * data[k] + 0.7152 * data[k + 1] + 0.0722 * data[k + 2]) * w; wsum += w }
+    }
+    console.log(JSON.stringify({floorLight: sum / wsum}))
+    process.exit(0)
+}
 
 // bilinear sample at equirect (u, v), v = 0 at the top row, u wraps
 function sample(u, v, out) {
@@ -137,6 +158,11 @@ const sunEl = (0.5 - sunV) * 180
     fs.writeFileSync(prefix + '-exposure.json', JSON.stringify({logAverage}))
 }
 
+if (ONLY_TOP) {
+    await write(prefix + '-phtop.png', 1024, 512, (x, y, c) => sample(x, y, c))
+    console.log(prefix, 'top')
+    process.exit(0)
+}
 // 1. panorama band: the whole 360 degrees from 35 below to 55 above the horizon, the sun a third in from the left
 await write(prefix + '-band.png', 2048, 512, (x, y, c) => sample(sunU - 1 / 3 + x, (0.5 - 55 / 180) + y * (90 / 180), c))
 
