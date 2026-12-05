@@ -3,7 +3,7 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, DataTexture, Mesh, MeshPhysicalMaterial, Scene} from 'three'
+import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, Scene, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib} from './TransmissionGlassTracer'
 
@@ -65,4 +65,77 @@ test('with three-mesh-bvh, the BVH is built once for a static scene and again wh
     expect(tracer.ready).toBe(false)
     expect(tracer.update(scene)).toBe(true) // built again with the same library
     expect(builds).toBe(3)
+})
+
+// the lib with MeshBVH counting the builds and keeping the geometry of the last one
+function recordingLib() {
+    const record = {builds: 0, geometry: undefined as BufferGeometry | undefined}
+    const lib: TransmissionTracerBVHLib = {
+        ...bvhLib as any,
+        MeshBVH: class extends bvhLib.MeshBVH {
+            constructor(geometry: BufferGeometry, options?: any) {
+                super(geometry, options)
+                record.builds++
+                record.geometry = geometry.clone()
+            }
+        } as any,
+    }
+    return {lib, record}
+}
+
+test('the world matrices are updated before they are read: a moved mesh is traced where it is drawn', () => {
+    const {scene, traced, a} = makeScene()
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = m => m === traced
+    tracer.update(scene)
+    a.position.y = 5 // an animation moved it, the render has not updated matrixWorld yet
+    tracer.update(scene)
+    expect(record.builds).toBe(2)
+    record.geometry!.computeBoundingBox()
+    expect(record.geometry!.boundingBox!.min.y).toBeCloseTo(4.5)
+})
+
+test('a material of a mesh with several that starts or stops being traced rebuilds the BVH', () => {
+    const scene = new Scene()
+    const first = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
+    const second = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.4})
+    const geometry = new BoxGeometry() // 6 groups, materials 0 to 5
+    const mesh = new Mesh(geometry, [first, first, first, second, second, second])
+    scene.add(mesh)
+    const traced = new Set([first])
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = m => traced.has(m as MeshPhysicalMaterial)
+    tracer.update(scene)
+    expect(tracer.triangleCount).toBe(6)
+    traced.add(second) // only which materials are traced changed
+    tracer.update(scene)
+    expect(record.builds).toBe(2)
+    expect(tracer.triangleCount).toBe(12)
+    traced.delete(second)
+    tracer.update(scene)
+    expect(record.builds).toBe(3)
+    expect(tracer.triangleCount).toBe(6)
+})
+
+test('a mirrored mesh keeps its faces outward in the BVH (the winding is reversed with the transform)', () => {
+    const {scene, traced, a} = makeScene()
+    a.scale.x = -1
+    a.updateMatrixWorld()
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = m => m === traced
+    tracer.update(scene)
+    const g = record.geometry!
+    const position = g.attributes.position, index = g.index!
+    const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), n = new Vector3(), c = new Vector3()
+    for (let i = 0; i < index.count; i += 3) {
+        p0.fromBufferAttribute(position, index.getX(i))
+        p1.fromBufferAttribute(position, index.getX(i + 1))
+        p2.fromBufferAttribute(position, index.getX(i + 2))
+        n.subVectors(p1, p0).cross(c.subVectors(p2, p0))
+        c.addVectors(p0, p1).add(p2).divideScalar(3).sub(a.position) // from the centre of the box to the face
+        expect(n.dot(c)).toBeGreaterThan(0) // the face normal (counter-clockwise) points out of the box
+    }
 })

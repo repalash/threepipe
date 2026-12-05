@@ -114,10 +114,14 @@ export class TransmissionGlassTracer {
             const mats = Array.isArray(m.material) ? m.material : [m.material]
             if (mats.some(mat => mat && this.isTracedMaterial(mat))) this._meshes.push(m)
         })
+        // this runs before the render updates the world matrices (an animation moved the mesh since the last frame)
+        for (const m of this._meshes) m.updateWorldMatrix(true, false)
         const key = this._meshes.map(m => {
             const mats = Array.isArray(m.material) ? m.material : [m.material]
+            // which materials are traced too: on a mesh with several, another one can start or stop being traced
             return m.uuid + ':' + m.geometry.uuid + ':' + (m.geometry.attributes.position as BufferAttribute).version + ':' +
-                m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' + mats.map(transmissionMediumKey).join('/')
+                m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' +
+                mats.map(mat => mat ? (this.isTracedMaterial(mat) ? 't' : '-') + transmissionMediumKey(mat) : '').join('/')
         }).join('|')
         this.needsLib = !this.lib && this._meshes.length > 0
         if (!this.lib) return false
@@ -146,6 +150,9 @@ export class TransmissionGlassTracer {
             const src = mesh.geometry
             const groups = src.groups.length && Array.isArray(mesh.material) ? src.groups : [{start: 0, count: src.index ? src.index.count : src.attributes.position.count, materialIndex: 0}]
             normalMatrix.getNormalMatrix(mesh.matrixWorld)
+            // a mirrored transform (negative determinant) turns the triangles inside out in world space: their winding
+            // is reversed again, as the shader tells entering from leaving by the side of the hit face
+            const mirrored = mesh.matrixWorld.determinant() < 0
             for (const group of groups) {
                 const mat = mats[group.materialIndex ?? 0]
                 if (!mat || !this.isTracedMaterial(mat)) continue
@@ -153,8 +160,10 @@ export class TransmissionGlassTracer {
                 g.setAttribute('position', src.attributes.position.clone())
                 if (src.attributes.normal) g.setAttribute('normal', src.attributes.normal.clone())
                 else g.computeVertexNormals()
-                if (src.index) g.setIndex(Array.from(src.index.array.slice(group.start, group.start + group.count)))
-                else g.setIndex(Array.from({length: group.count}, (_, i) => group.start + i))
+                const indices = src.index ? Array.from(src.index.array.slice(group.start, group.start + group.count)) :
+                    Array.from({length: group.count}, (_, i) => group.start + i)
+                if (mirrored) for (let i = 0; i + 2 < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]]
+                g.setIndex(indices)
                 g.applyMatrix4(mesh.matrixWorld) // positions and normals to world space
                 const n = g.attributes.normal, count = n.count
                 const data = new Float32Array(count * 4), index = this.materialIndex.get(mat)!
