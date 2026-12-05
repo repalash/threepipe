@@ -45,6 +45,7 @@ export default defineConfig({
           {text: 'UI Configuration', link: 'guide/ui-config'},
           {text: 'Serialization', link: 'guide/serialization'},
           {text: 'Plugin System', link: 'guide/plugin-system'},
+          {text: 'Physics', link: 'guide/physics'},
           {text: 'Material Extension', link: 'guide/material-extension'},
           {text: 'Screen Pass Shaders', link: 'guide/screen-pass'},
         ]
@@ -244,6 +245,7 @@ export default defineConfig({
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
           {text: 'Rapier Physics', link: 'package/rapier'},
+          {text: 'Cannon Physics', link: 'package/cannon'},
         ]
       },
     ],
