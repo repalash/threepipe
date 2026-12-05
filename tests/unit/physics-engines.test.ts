@@ -508,6 +508,26 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(j.broken).toBe(false)
     })
 
+    test('a collider changed while its body moves keeps its place on the body (the interpolation gap not built in)', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 6, 0, {gravityScale: 0, linearVelocity: [24, 0, 0], linearDamping: 0})
+        const col = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        // partial frames: the object is drawn between two steps, up to 0.2 m behind the body at 24 m/s
+        for (let i = 0; i < 37; i++) ctx.frame(1000 / 97)
+        col.friction = 0.9
+        ctx.frame(1000 / 97)
+        // stopped: once it rests, the drawn mesh and the body coincide; an offset left is one built into the collider
+        ctx.plugin.setVelocity(b, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0})
+        ctx.frames(30)
+        b.updateMatrixWorld(true)
+        const hit = ctx.plugin.raycast({x: b.position.x, y: 20, z: 0}, {x: 0, y: -1, z: 0}, 40)
+        expect(hit?.object).toBe(b)
+        expect(hit?.point.y).toBeCloseTo(b.position.y + 0.5, 2)
+        // rays just inside each side still hit it, and just outside miss it: the collider is where the mesh is along x
+        for (const dx of [-0.46, 0.46]) expect(ctx.plugin.raycast({x: b.position.x + dx, y: 20, z: 0}, {x: 0, y: -1, z: 0}, 40)?.object).toBe(b)
+        for (const dx of [-0.54, 0.54]) expect(ctx.plugin.raycast({x: b.position.x + dx, y: 20, z: 0}, {x: 0, y: -1, z: 0}, 40)?.object).toBe(ctx.ground)
+    })
+
     test('setPose moves a static body and its object together: rays hit where the mesh is', () => {
         const ctx = setup(engine)
         const block = ctx.box(1, 0, 3, 0, {type: 'static'})

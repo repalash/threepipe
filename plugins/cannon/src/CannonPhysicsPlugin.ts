@@ -1073,7 +1073,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
         r.colliders.clear()
         while (body.shapes.length) body.removeShape(body.shapes[body.shapes.length - 1])
-        const frame = {position: body.position as unknown as V3Like, quaternion: body.quaternion as unknown as Q4Like}
+        // the colliders' local transforms from the body's object, not from the body: while it moves, the objects are drawn
+        // at the interpolated pose, up to a step behind the body, and that gap would be built into the shapes for good
+        const frame = worldPose(r.object)
         const dynamic = r.type === 'dynamic'
         let volumeMass = 0
         for (const c of this._colliderComps) {
