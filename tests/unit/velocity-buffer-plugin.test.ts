@@ -30,3 +30,50 @@ test('removing the plugin disposes the instance-history textures and drops its l
     expect(disposed).toBe(2)
     expect(listeners()).toBe(before)
 })
+
+test('the velocity split compiles in only while it is on (camera motion left of it), and its x is the uniform', () => {
+    const plugin = new VelocityBufferPlugin()
+    const m = plugin.material as any
+    expect(m.defines.VELOCITY_SPLIT).toBeUndefined()
+    const v0 = m.version
+    plugin.split = 0.4
+    expect(m.defines.VELOCITY_SPLIT).toBe(1)
+    expect(m.uniforms.velocitySplitX.value).toBe(0.4)
+    expect(m.version).toBeGreaterThan(v0)
+    // moving it is a uniform change, no recompile
+    const v1 = m.version
+    plugin.split = 0.7
+    expect(m.uniforms.velocitySplitX.value).toBe(0.7)
+    expect(m.version).toBe(v1)
+    plugin.split = 0
+    expect(m.defines.VELOCITY_SPLIT).toBeUndefined()
+})
+
+test('the TAA split compiles in only while it is on (the current frame left of it)', async() => {
+    const {TemporalAAPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/TemporalAAPlugin')
+    const pass = new TemporalAAPluginPass('taa', undefined) as any
+    expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
+    pass.split = 0.5
+    expect(pass.material.defines.TAA_SPLIT).toBe(1)
+    expect(pass.uniforms.taaSplitX.value).toBe(0.5)
+    expect(pass.material.fragmentShader).toContain('taaSplitX')
+    pass.split = 0
+    expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
+})
+
+test('the TAA clamp is compiled out only while it is off (the history kept as reprojected), and back on', async() => {
+    const {TemporalAAPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/TemporalAAPlugin')
+    const pass = new TemporalAAPluginPass('taa', undefined) as any
+    expect(pass.clamp).toBe(true)
+    expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
+    // the clamp is in the shader, under the define
+    const fs: string = pass.material.fragmentShader
+    expect(fs).toContain('TAA_NO_CLAMP')
+    expect(fs.indexOf('TAA_NO_CLAMP')).toBeLessThan(fs.indexOf('clip_aabb(cmin'))
+    const v0 = pass.material.version
+    pass.clamp = false
+    expect(pass.material.defines.TAA_NO_CLAMP).toBe(1)
+    expect(pass.material.version).toBeGreaterThan(v0)
+    pass.clamp = true
+    expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
+})
