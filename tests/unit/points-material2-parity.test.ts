@@ -151,5 +151,24 @@ describe('Codex review fixes', () => {
         pass.preprocessMaterial(custom2)
         expect(custom2.transparent).toBe(false) // drawn as opaque, as a fully opaque transparent mesh is
     })
-})
 
+    it('the GBuffer material a Points object made is disposed with it; one set from outside is not', () => {
+        const points = new tp.Points(new tp.BufferGeometry(), new tp.PointsMaterial2())
+        tp.iObjectCommons.upgradeObject3D.call(points)
+        const made = (points as any).customGBufferMaterial
+        let disposed = 0
+        made.addEventListener('dispose', () => disposed++)
+        points.dispose()
+        expect(disposed).toBe(1)
+        expect((points as any).customGBufferMaterial).not.toBe(made) // made again if it's used after
+
+        const other = new tp.Points(new tp.BufferGeometry(), new tp.PointsMaterial2())
+        tp.iObjectCommons.upgradeObject3D.call(other)
+        const mine = new tp.MeshBasicMaterial()
+        let mineDisposed = 0
+        mine.addEventListener('dispose', () => mineDisposed++)
+        ;(other as any).customGBufferMaterial = mine
+        other.dispose()
+        expect(mineDisposed).toBe(0)
+    })
+})
