@@ -78,6 +78,7 @@ type RowKey = 'frame' | 'render' | 'renders' | 'draws' | 'canvas' | 'gpu' | 'hea
  */
 export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> {
     static readonly PluginType = 'PerfPanelPlugin'
+    static readonly WebGLOnly = true // reads the WebGL context
     serializeWithViewer = false
 
     /** The root element of the panel. It is in the container while the plugin is added. */

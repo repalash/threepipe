@@ -22,6 +22,7 @@ export class FrameFadePlugin
 
     readonly passId = 'frameFade'
     public static readonly PluginType = 'FrameFadePlugin'
+    public static readonly WebGLOnly = true // copies the composer's target
 
     dependencies = [ProgressivePlugin]
 

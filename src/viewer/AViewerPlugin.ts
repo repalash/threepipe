@@ -18,6 +18,11 @@ export abstract class AViewerPlugin<TE extends AViewerPluginEventMap = AViewerPl
     declare ['constructor']: typeof AViewerPlugin
     public static readonly PluginType: string = 'AViewerPlugin'
     public static readonly OldPluginType?: string
+    /**
+     * The plugin needs the WebGL renderer: it uses `WebGLRenderer` or the effect composer of {@link RenderManager}.
+     * With `renderer: 'webgpu'` the viewer does not add it and says so in the console.
+     */
+    public static readonly WebGLOnly?: boolean
     protected _dirty = false
     abstract isViewerPluginSync: IsSync extends true ? true : false
 

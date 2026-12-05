@@ -25,6 +25,7 @@ import {PhysicalMaterial} from '../../core'
 @uiPanelContainer('Ground Plane (Contact Shadows)')
 export class ContactShadowGroundPlugin extends BaseGroundPlugin {
     static readonly PluginType = 'ContactShadowGroundPlugin'
+    static readonly WebGLOnly = true // renders the shadow with a GBufferRenderPass (WebGLRenderer render modes)
 
     @uiToggle('Contact Shadows')
     @onChange(ContactShadowGroundPlugin.prototype.refresh)

@@ -1046,6 +1046,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             this.console.error('ThreeViewer: PluginType is not defined for', p)
             return p
         }
+        if (this._skipWebGLOnly(p)) return p
 
         for (const d of p.dependencies || []) {
             await this.getOrAddPlugin(d)
@@ -1081,6 +1082,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             this.console.error('ThreeViewer: PluginType is not defined for', p)
             return p
         }
+        if (this._skipWebGLOnly(p)) return p
         for (const d of p.dependencies || []) {
             this.getOrAddPluginSync(d)
         }
@@ -1109,6 +1111,15 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         }
         this._onPluginAdd(p)
         return p
+    }
+
+    /**
+     * With `renderer: 'webgpu'`, a plugin that needs WebGL ({@link AViewerPlugin.WebGLOnly}) is not added.
+     */
+    private _skipWebGLOnly(p: IViewerPlugin): boolean {
+        if (!p.constructor.WebGLOnly || !(this.renderManager as {isWebGPURenderManager?: boolean}).isWebGPURenderManager) return false
+        this.console.warn(`ThreeViewer: ${p.constructor.PluginType} needs the WebGL renderer, it is not added with renderer: 'webgpu'.`)
+        return true
     }
 
     /**

@@ -14,6 +14,7 @@ export interface IViewerPlugin<TViewer extends ThreeViewer = ThreeViewer, IsSync
         PluginType: string
         PluginTags?: string[]
         OldPluginType?: string // rename to type alias maybe
+        WebGLOnly?: boolean // see AViewerPlugin.WebGLOnly
     }
 
     // these plugins will be added automatically(with default settings), if they are not added yet.
