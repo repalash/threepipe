@@ -124,6 +124,7 @@ interface ActivePair {
 }
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3()
+const _vTeleport = new Vector3()
 
 /**
  * Rapier physics for threepipe: owns a {@link RapierPhysics} world and runs its one loop on the viewer's `preFrame`.
@@ -567,6 +568,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._charComps.clear()
         this._flushRemovals()
         this.physics?.resetStepClock()
+        for (const c of startedPhysicsComponents(this._viewer)) if (c instanceof PhysicsJointComponent) c.broken = false // a reset replays the scene as it started
         this._buildAll()
         this._needsRedraw = true
     }
@@ -1365,6 +1367,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             r.body.setNextKinematicTranslation(position)
             if (quaternion) r.body.setNextKinematicRotation(quaternion)
         }
+        // a character's mover keeps its own position: it carries on from here, else its next step moves the body back
+        for (const cr of this._characters.values()) if (cr.record === r) cr.mover?.teleported(_vTeleport.set(position.x, position.y, position.z))
         this.physics?.snap(r.body)
         this._needsRedraw = true
     }

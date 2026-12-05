@@ -198,6 +198,8 @@ export interface PhysicsCapabilities {
 export interface ICharacterMover {
     /** Before each fixed step: read the component's input, move, write its read-outs. */
     step(dt: number): void
+    /** The plugin teleported the character's body ({@link IPhysicsPlugin.setPose}): carry on from `position` (its feet). */
+    teleported(position: Vector3): void
     dispose(): void
 }
 

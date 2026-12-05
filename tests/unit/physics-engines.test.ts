@@ -462,6 +462,68 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ctx.plugin.capabilities.ccd).toBeTruthy()
     })
 
+    test('CCD with balls of different sizes: each reaches the wall and stops at it with its own radius', () => {
+        // both orders: on cannon-es the sweeps share one cached query sphere
+        for (const radii of [[0.08, 0.5], [0.5, 0.08]]) {
+            const ctx = setup(engine)
+            const wall = ctx.add(new Mesh(new BoxGeometry(6, 4, 0.1)))
+            wall.position.set(0, 2, 0)
+            wall.updateMatrixWorld(true)
+            ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+            const balls = radii.map((radius, i) => {
+                const b = ctx.add(new Mesh(new SphereGeometry(radius, 16, 12)))
+                b.position.set(i * 2.5 - 1.25, 2, 3)
+                b.updateMatrixWorld(true)
+                ctx.ecp.addComponent(b as any, {type: 'PhysicsBodyComponent', state: {ccd: true, linearVelocity: [0, 0, -80], gravityScale: 0}})
+                return {b, radius, closest: Infinity, behind: false}
+            })
+            for (let i = 0; i < 30; i++) {
+                ctx.frame()
+                for (const x of balls) { x.closest = Math.min(x.closest, x.b.position.z); if (x.b.position.z < 0) x.behind = true }
+            }
+            // the wall's face is at z 0.05: each ball got to it (not stopped short by the other's radius) and never through it
+            for (const x of balls) {
+                expect(x.behind).toBe(false)
+                expect(x.closest).toBeLessThan(0.05 + x.radius + 0.05)
+            }
+        }
+    })
+
+    test('a broken joint is whole again after reset and on the next play', () => {
+        const ctx = setup(engine)
+        const bob = ctx.ball(0.2, 2, 5)
+        const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
+        j.type = 'spherical'
+        j.frameAPosition = [-2, 0, 0] // the pivot at (0, 5, 0)
+        ctx.frames(2)
+        // as the plugin marks it when it breaks
+        j.broken = true
+        ctx.plugin.reset()
+        expect(j.broken).toBe(false)
+        ctx.frames(90)
+        expect(bob.position.distanceTo(new Vector3(0, 5, 0))).toBeCloseTo(2, 1)
+        j.broken = true
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(j.broken).toBe(false)
+    })
+
+    test('setPose teleports a character: it carries on from there, not from where it was', () => {
+        const ctx = setup(engine)
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.2, 0)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        ctx.plugin.reset()
+        ctx.frames(60)
+        expect(c.grounded).toBe(true)
+        ctx.plugin.setPose(hero, {x: 8, y: 0.2, z: -3})
+        ctx.frames(60)
+        expect(hero.position.x).toBeCloseTo(8, 1)
+        expect(hero.position.z).toBeCloseTo(-3, 1)
+        expect(c.grounded).toBe(true)
+    })
+
     test('reset restores the poses and replays the same steps', () => {
         const ctx = setup(engine)
         const bodies = [ctx.box(1, 0, 3), ctx.ball(0.4, 0.3, 5), ctx.box(0.6, -0.2, 7)]

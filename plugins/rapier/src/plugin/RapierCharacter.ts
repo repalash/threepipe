@@ -54,6 +54,10 @@ export class RapierCharacterMover extends ACharacterMover {
 
     private readonly _filter = (c: RAPIER.Collider) => c.handle !== this.collider.handle
 
+    teleported(position: Vector3) {
+        this._pos.copy(position)
+    }
+
     step(dt: number) {
         if (!(dt > 0) || !this.body.isValid()) return
         const c = this.component

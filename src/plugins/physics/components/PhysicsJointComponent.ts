@@ -78,6 +78,11 @@ export class PhysicsJointComponent extends APhysicsComponent {
     /** The joint breaks (is removed until the next play) above this force; 0 never. */
     breakForce = 0
 
-    /** Set by the plugin when the joint broke. */
+    /** Set by the plugin when the joint broke; cleared when a play starts and by the plugin's `reset()`. */
     broken = false
+
+    start() {
+        this.broken = false
+        super.start()
+    }
 }

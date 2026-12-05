@@ -186,6 +186,10 @@ export abstract class ACharacterMover implements ICharacterMover {
 
     abstract step(dt: number): void
 
+    teleported(_position: Vector3) {
+        return
+    }
+
     dispose() {
         return
     }
@@ -218,10 +222,13 @@ export class KinematicCharacter extends ACharacterMover {
         this.position.setFromMatrixPosition(this.object.matrixWorld)
     }
 
-    /** Teleport the character (its velocity kept). */
+    /** Teleport the character (its velocity kept): the plugin's {@link IPhysicsPlugin.setPose}, which calls {@link teleported}. */
     setPosition(p: Vector3) {
-        this.position.copy(p)
         this.plugin.setPose(this.object, p)
+    }
+
+    teleported(position: Vector3) {
+        this.position.copy(position)
     }
 
     step(dt: number) {

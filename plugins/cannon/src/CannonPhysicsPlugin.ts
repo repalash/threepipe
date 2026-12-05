@@ -135,6 +135,7 @@ interface ActivePair {
 }
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _s = new Vector3()
+const _vTeleport = new Vector3()
 const identity = new Matrix4()
 const isIdentity = (m: Matrix4) => {
     const a = m.elements, b = identity.elements
@@ -694,7 +695,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._jointComps.clear()
         this._charComps.clear()
         this.clock.reset()
-        for (const c of startedPhysicsComponents(this._viewer)) this.physicsComponentStarted(c)
+        for (const c of startedPhysicsComponents(this._viewer)) {
+            if (c instanceof PhysicsJointComponent) c.broken = false // a reset replays the scene as it started
+            this.physicsComponentStarted(c)
+        }
         this._needsRedraw = true
     }
 
@@ -1462,6 +1466,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (quaternion) r.body.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
         r.body.aabbNeedsUpdate = true
         r.body.wakeUp()
+        // a character's mover keeps its own position: it carries on from here, else its next step moves the body back
+        for (const cr of this._characters.values()) if (cr.record === r) cr.mover?.teleported(_vTeleport.set(position.x, position.y, position.z))
         this._snap(r)
     }
 
@@ -1549,6 +1555,16 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             parts = shape.type === 'capsule' ? capsuleSpheres(C, shape.radius, shape.halfHeight) : cannonShapes(C, {shape, position: new Vector3(), quaternion: new Quaternion()}, {dynamic: true})
             this._queryParts.set(shape, parts)
         }
+        // a sphere description is reused with a new radius (the CCD sweep's, one per body): the cached part follows it
+        let resized = false
+        if (shape.type === 'sphere') {
+            const sphere = parts[0].shape as CANNON.Sphere
+            if (sphere.radius !== shape.radius) {
+                sphere.radius = shape.radius
+                sphere.updateBoundingSphereRadius()
+                resized = true
+            }
+        }
         if (q.shapes.length !== parts.length || q.shapes[0] !== parts[0]?.shape) {
             q.shapes.length = 0
             q.shapeOffsets.length = 0
@@ -1559,7 +1575,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 q.shapeOrientations.push(new C.Quaternion(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w))
             }
             q.updateBoundingRadius()
-        }
+        } else if (resized) q.updateBoundingRadius()
         for (const p of parts) {
             p.shape.collisionFilterGroup = 0xffff
             p.shape.collisionFilterMask = mask
