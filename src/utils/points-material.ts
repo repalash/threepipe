@@ -224,8 +224,9 @@ export class PointsDrawState {
 }
 
 /**
- * The shadow materials of a Points object, with its point size and shape: `customDepthMaterial` (also used by the depth
- * pass of DepthBufferPlugin) and `customDistanceMaterial` (point lights). three.js' own draw the points 1 px big. The
+ * The shadow materials of a Points object, with its point size and shape: `customDepthMaterial` and
+ * `customDistanceMaterial` (point lights). DepthBufferPlugin doesn't use them: its override material sizes the points
+ * in its own depth packing (MeshDepthMaterialOverride, PointsDrawState). three.js' own draw the points 1 px big. The
  * uniforms are set in the object's `onBeforeShadow` (the shadow pass doesn't call the material's onBeforeRender) and in
  * onBeforeRender (the depth pass).
  */

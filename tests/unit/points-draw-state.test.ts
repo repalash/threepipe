@@ -103,4 +103,26 @@ describe('shadow materials of a Points object', () => {
         expect(depth.pointsState.uniforms.pointsHalfHeight.value).toBe(1024)
         expect(depth.version).toBe(version + 1) // needsUpdate: a new program with the points code
     })
+
+    it('one set before the upgrade is kept and not disposed; one the object made is disposed with it', () => {
+        const cloud = points(new tp.PointsMaterial2())
+        const mine = new tp.MeshDepthMaterial()
+        ;(cloud as any).customDepthMaterial = mine
+        tp.iObjectCommons.upgradeObject3D.call(cloud)
+        expect(cloud.customDepthMaterial).toBe(mine)
+        const made = cloud.customDistanceMaterial
+        let mineDisposed = 0, madeDisposed = 0
+        mine.addEventListener('dispose', () => mineDisposed++)
+        made.addEventListener('dispose', () => madeDisposed++)
+        cloud.dispose()
+        expect([mineDisposed, madeDisposed]).toEqual([0, 1])
+    })
+
+    it('the depth pass of DepthBufferPlugin draws points with its override material, not their shadow material', () => {
+        const cloud = points(new tp.PointsMaterial2())
+        tp.iObjectCommons.upgradeObject3D.call(cloud)
+        const pass = new tp.GBufferRenderPass('depth', () => undefined, new tp.MeshDepthMaterialOverride({}), new tp.Color(), 1)
+        expect(pass.preprocessObject(cloud)).toBe(cloud.material)
+        expect(cloud.forcedOverrideMaterial).toBeUndefined()
+    })
 })

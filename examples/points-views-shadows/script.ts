@@ -7,6 +7,7 @@ import {
     DirectionalLight2,
     estimatePointSize,
     Float32BufferAttribute,
+    GBufferPlugin,
     LoadingScreenPlugin,
     Mesh,
     NormalBufferPlugin,
@@ -14,6 +15,7 @@ import {
     PlaneGeometry,
     Points,
     PointsMaterial2,
+    RenderTargetPreviewPlugin,
     ThreeViewer,
     TorusKnotGeometry,
     SphereGeometry,
@@ -34,6 +36,7 @@ async function init() {
     const views = viewer.addPluginSync(ViewOverridesPlugin)
     const depthBuffer = viewer.addPluginSync(DepthBufferPlugin)
     const normalBuffer = viewer.addPluginSync(NormalBufferPlugin)
+    const gbuffer = viewer.addPluginSync(GBufferPlugin)
     viewer.scene.setBackgroundColor('#15161a')
     const camera = viewer.scene.mainCamera
     camera.position.set(0, 3.2, 7.5)
@@ -94,7 +97,7 @@ async function init() {
 
     createExampleCard(viewer, {
         description: [
-            'Point clouds keep their size and shape where other materials draw them: the debug views (ViewOverridesPlugin), the depth and normal buffers, and the shadow maps. three.js\' own materials draw them 1 px big there.',
+            'Point clouds keep their size and shape where other materials draw them: the debug views (ViewOverridesPlugin), the GBuffer, the depth and normal buffers (the previews at the bottom), and the shadow maps. three.js\' own materials draw them 1 px big there.',
             'Pick a view, change the size and the shape, and turn the shadows on and off. The sphere has normals; the knot has none, so its points face the camera in the normal views.',
         ],
         actions: [
@@ -108,6 +111,12 @@ async function init() {
             {type: 'dropdown', label: 'Shape', icon: 'shapes', property: [settings, 'shape'], children: ['circle', 'square'].map(label => ({label}))},
         ],
     })
+
+    // the buffers, always on screen, as in the fat-lines example: the points are in each at their size and shape
+    const previews = viewer.addPluginSync(RenderTargetPreviewPlugin)
+    previews.addTarget(() => gbuffer.target, 'normalDepth')
+    previews.addTarget(() => ({texture: depthBuffer.texture}), 'depthTexture')
+    previews.addTarget(() => ({texture: normalBuffer.texture}), 'normalBuffer')
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
     ui.setupPluginUi(ViewOverridesPlugin)

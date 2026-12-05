@@ -351,14 +351,22 @@ export const iObjectCommons = {
                     this.setDirty && this.setDirty({change: 'customGBufferMaterial'})
                 },
             })
-            // the shadow materials (and the depth pass of DepthBufferPlugin) with the size and shape of the points; the shadow
+            // the shadow materials with the size and shape of the points (DepthBufferPlugin sizes them with its override); the shadow
             // pass doesn't call the material's onBeforeRender, so the object updates them (see createPointsShadowMaterial)
             for (const [key, create] of [['customDepthMaterial', createPointsDepthMaterial], ['customDistanceMaterial', createPointsDistanceMaterial]] as const) {
                 const saved = '_' + key
+                // one set before the upgrade (a data property) is kept
+                const before = Object.getOwnPropertyDescriptor(this, key)
+                if (before && 'value' in before && before.value) (this as any)[saved] = before.value
                 Object.defineProperty(this, key, {
                     configurable: true,
                     enumerable: true,
-                    get: () => (this as any)[saved] ??= create(),
+                    get: () => {
+                        if ((this as any)[saved]) return (this as any)[saved]
+                        const m = (this as any)[saved] = create()
+                        ownMaterial(this, m) // disposed with the object
+                        return m
+                    },
                     set: (val) => {
                         (this as any)[saved] = val
                         if (val) val.needsUpdate = true
