@@ -402,6 +402,37 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(h?.point.y).toBeCloseTo(1 + 0.1 / Math.cos(Math.PI / 6), 1)
     })
 
+    test('a collider\'s offset rotation turns its shape before the object\'s scale stretches it', () => {
+        const ctx = setup(engine)
+        const make = (z: number, angle: number, he: number[], shape = 'box') => {
+            const m = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+            m.position.set(0, 5, z)
+            m.scale.set(2, 1, 1)
+            m.updateMatrixWorld(true)
+            ctx.ecp.addComponent(m as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {
+                shape, fit: false, halfExtents: he, radius: 0.5, halfHeight: 1, offsetRotation: [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)],
+            }})
+            return m
+        }
+        // a quarter turn: the 2 along y lies along x, stretched to 4
+        const a = make(0, Math.PI / 2, [1, 2, 1])
+        // an eighth: skewed, a parallelogram with corners at x 2 sqrt 2 and y sqrt 2
+        const b = make(10, Math.PI / 4, [1, 1, 1])
+        // a capsule along y turned a quarter: its axis along x, stretched to 2, its section (y and z) not scaled
+        const c = make(20, Math.PI / 2, [1, 1, 1], 'capsule')
+        ctx.frame()
+        const left = {x: -1, y: 0, z: 0}, down = {x: 0, y: -1, z: 0}
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 0}, left, 20)?.object).toBe(a)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 0}, left, 20)?.distance).toBeCloseTo(6, 3)
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, down, 20)?.distance).toBeCloseTo(4, 3)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 10}, left, 20)?.object).toBe(b)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 10}, left, 20)?.distance).toBeCloseTo(10 - 2 * Math.SQRT2, 2)
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 10}, down, 20)?.distance).toBeCloseTo(5 - Math.SQRT2, 2)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 20}, left, 20)?.object).toBe(c)
+        expect(ctx.plugin.raycast({x: 10, y: 5, z: 20}, left, 20)?.distance).toBeCloseTo(10 - 2.5, 2)
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 20}, down, 20)?.distance).toBeCloseTo(5 - 0.5, 2)
+    })
+
     test('a thin disc or card swept along its thin axis finds a thin board across its path', () => {
         const ctx = setup(engine)
         const board = ctx.add(new Mesh(new BoxGeometry(4, 0.02, 4)))

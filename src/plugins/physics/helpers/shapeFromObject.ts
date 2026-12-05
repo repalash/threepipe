@@ -378,6 +378,47 @@ export function convexHull(points: ArrayLike<number>): {vertices: Float32Array, 
     return {vertices: new Float32Array(vertices), indices: new Uint32Array(indices), faces}
 }
 
+/**
+ * A collider component's primitive with its own axes scaled by `k` (x, y, z of the shape's frame; a round shape's axis
+ * is its y). A sphere or the round section of the others takes the larger of its scales (an ellipse as its bounding circle).
+ */
+function primitiveShape(params: ColliderShapeParams, type: PhysicsShapeType, k: number[]): PhysicsShape {
+    const he = params.halfExtents
+    if (type === 'box') return {type: 'box', halfExtents: {x: Math.max((he[0] ?? 0.5) * k[0], 1e-4), y: Math.max((he[1] ?? 0.5) * k[1], 1e-4), z: Math.max((he[2] ?? 0.5) * k[2], 1e-4)}}
+    if (type === 'sphere') return {type: 'sphere', radius: Math.max(params.radius * Math.max(k[0], k[1], k[2]), 1e-4)}
+    const t = type === 'capsule' || type === 'cylinder' || type === 'cone' ? type : 'cylinder'
+    return {type: t, radius: Math.max(params.radius * Math.max(k[0], k[2]), 1e-4), halfHeight: Math.max(params.halfHeight * k[1], t === 'capsule' ? 0 : 1e-4)}
+}
+
+/** Points on a primitive's surface (its corners; 16 around a round one), for its hull once skewed. */
+function primitivePoints(shape: PhysicsShape): Float32Array {
+    const out: number[] = []
+    const ring = (y: number, r: number) => { for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; out.push(Math.cos(t) * r, y, Math.sin(t) * r) } }
+    switch (shape.type) {
+    case 'box': {
+        const h = shape.halfExtents
+        for (const x of [-h.x, h.x]) for (const y of [-h.y, h.y]) for (const z of [-h.z, h.z]) out.push(x, y, z)
+        break
+    }
+    case 'sphere':
+    case 'capsule': {
+        const r = shape.radius, hh = shape.type === 'capsule' ? shape.halfHeight : 0
+        for (let j = 1; j < 8; j++) {
+            const phi = j / 8 * Math.PI
+            const y = Math.cos(phi) * r
+            ring(y + (y >= 0 ? hh : -hh), Math.sin(phi) * r)
+            if (hh > 0 && j === 4) ring(-hh, r)
+        }
+        out.push(0, r + hh, 0, 0, -r - hh, 0)
+        break
+    }
+    case 'cylinder': ring(shape.halfHeight, shape.radius); ring(-shape.halfHeight, shape.radius); break
+    case 'cone': ring(-shape.halfHeight, shape.radius); out.push(0, shape.halfHeight, 0); break
+    default: break
+    }
+    return new Float32Array(out)
+}
+
 /** The shape parameters of a collider component (see `PhysicsColliderComponent`). */
 export interface ColliderShapeParams {
     shape: 'auto' | PhysicsShapeType
@@ -404,23 +445,48 @@ export function shapeFromCollider(params: ColliderShapeParams, object: Object3D,
         return shapeFromObject(object, {shape: type, frame, dynamic, skip})
     }
     const {position, quaternion, scale} = worldPose(object, new Vector3(), new Quaternion(), new Vector3())
-    const s = [Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z)]
-    const he = params.halfExtents, op = params.offsetPosition, or = params.offsetRotation
+    const op = params.offsetPosition, or = params.offsetRotation
+    // the shape's own frame in the object's: the offset rotation, and for the round shapes their axis to local y
+    const rot = new Quaternion(or[0] ?? 0, or[1] ?? 0, or[2] ?? 0, or[3] ?? 1).normalize()
+    const a = AXIS_INDEX[params.axis] ?? 1
+    if (type !== 'box' && type !== 'sphere') rot.multiply(axisRotation(a, _q))
     const desc: PhysicsShapeDesc = {
-        shape: {type: 'sphere', radius: 0.5},
+        shape: primitiveShape(params, type, [1, 1, 1]),
         position: new Vector3((op[0] ?? 0) * scale.x, (op[1] ?? 0) * scale.y, (op[2] ?? 0) * scale.z),
-        quaternion: new Quaternion(or[0] ?? 0, or[1] ?? 0, or[2] ?? 0, or[3] ?? 1).normalize(),
+        quaternion: rot,
     }
-    if (type === 'box') {
-        desc.shape = {type: 'box', halfExtents: {x: Math.max((he[0] ?? 0.5) * s[0], 1e-4), y: Math.max((he[1] ?? 0.5) * s[1], 1e-4), z: Math.max((he[2] ?? 0.5) * s[2], 1e-4)}}
-    } else if (type === 'sphere') {
-        desc.shape = {type: 'sphere', radius: Math.max(params.radius * Math.max(s[0], s[1], s[2]), 1e-4)}
+    // the object's scale applies after the shape's rotation (scale x rotation x shape): the shape's axes turned and
+    // scaled. While they stay at right angles (quarter turns, a uniform scale; for a round shape its axis and its
+    // section, a turn about its axis changes nothing) it is a primitive with each axis's scale and their directions as
+    // its rotation; else it is skewed, and the hull of the primitive's points
+    const s = new Vector3(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z))
+    const col = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(rot).multiply(s)
+    const cx = col(1, 0, 0), cy = col(0, 1, 0), cz = col(0, 0, 1)
+    const right = (u: Vector3, v: Vector3) => Math.abs(u.dot(v)) <= 1e-6 * u.length() * v.length()
+    if (type === 'sphere') {
+        // an ellipsoid once scaled unevenly: its bounding sphere
+        desc.shape = primitiveShape(params, type, [s.x, s.y, s.z])
+        desc.quaternion.identity()
+    } else if (type === 'box' && right(cx, cy) && right(cy, cz) && right(cx, cz)) {
+        const k = [cx.length(), cy.length(), cz.length()]
+        desc.shape = primitiveShape(params, type, k)
+        desc.quaternion.setFromRotationMatrix(_m.makeBasis(cx.divideScalar(k[0]), cy.divideScalar(k[1]), cz.divideScalar(k[2])))
+    } else if (type !== 'box' && right(cy, cx) && right(cy, cz)) {
+        // the section an ellipse: its bounding circle, the largest stretch of the section's plane (its largest singular value)
+        const g11 = cx.dot(cx), g12 = cx.dot(cz), g22 = cz.dot(cz)
+        const radial = Math.sqrt((g11 + g22 + Math.sqrt((g11 - g22) ** 2 + 4 * g12 * g12)) / 2)
+        const ky = cy.length()
+        desc.shape = primitiveShape(params, type, [radial, ky, radial])
+        const y = cy.divideScalar(ky), x = cx.normalize()
+        desc.quaternion.setFromRotationMatrix(_m.makeBasis(x, y, new Vector3().crossVectors(x, y)))
     } else {
-        const a = AXIS_INDEX[params.axis] ?? 1
-        const radius = Math.max(params.radius * Math.max(s[(a + 1) % 3], s[(a + 2) % 3]), 1e-4)
-        const halfHeight = Math.max(params.halfHeight * s[a], type === 'capsule' ? 0 : 1e-4)
-        desc.shape = {type, radius, halfHeight}
-        desc.quaternion.multiply(axisRotation(a, _q))
+        const points = primitivePoints(primitiveShape(params, type, [1, 1, 1]))
+        for (let i = 0; i < points.length; i += 3) {
+            _v.set(points[i], points[i + 1], points[i + 2]).applyQuaternion(rot).multiply(s)
+            points[i] = _v.x; points[i + 1] = _v.y; points[i + 2] = _v.z
+        }
+        desc.shape = {type: 'hull', points}
+        desc.quaternion.identity()
     }
     return placeShape(desc, position, quaternion, frame)
 }
