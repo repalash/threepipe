@@ -226,8 +226,9 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * Draws the glass objects one at a time, the farthest first, each over the scene with the glass drawn before it
      * (through ExtendedRenderPass.transmissionHook): a liquid in a glass and a glass behind another are seen through the
      * glass in front, with every model (with 'backface', each object uses its own back faces). Costs the Gaussian chain
-     * again before each object that overlaps glass drawn since the last one (on the screen), and one render of the back
-     * faces of each 'backface' object. Needs a blur mode other than 'mipmap'; works with MSAA (the changed rectangle
+     * again before each object that overlaps glass drawn since the last one (on the screen), but glass its own ray
+     * follows ('traced' over 'traced', 'peeled' over 'peeled'), and one render of the back faces of each 'backface'
+     * object. Needs a blur mode other than 'mipmap'; works with MSAA (the changed rectangle
      * is resolved before each refresh). The real-time denoiser of rough glass is off on the frames where glass overlaps
      * glass; when none does (one layer), the frame is drawn as without this, at no extra cost. On by default.
      */
@@ -422,10 +423,12 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         if (!viewer || !blurPass && !backfacePass && !peelPass || !scene || !camera) return undefined
         this._glassDepthPass?.reset()
         if (!hasVisibleTransmissive(scene, camera)) return undefined
+        // before the sorter: the peeled objects of this frame are its groups (groupOf)
+        peelPass?.render(renderer, scene, camera, source.width, source.height)
         let sorted = this.sortedTransmission && !!blurPass
         if (sorted) {
             // a volume (thickness > 0, not thin-walled) can contain another object: ice in water
-            this._sorter.begin(camera, scene, m => (m as any).transmission > 0 && (m as any).thickness > 0)
+            this._sorter.begin(camera, scene, m => (m as any).transmission > 0 && (m as any).thickness > 0, o => this._groupOf(o))
             // one layer: no glass overlaps another on the screen, so the plain render draws the same (and keeps the
             // denoiser of rough glass), without the layer targets and the glass depth
             sorted = this._sorter.layerCount > 1
@@ -439,7 +442,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
                 this.sortedGlassDepth === 'layers')
                 glassDepth.renderLayers(renderer, scene, camera, [...this._sorter.objects], o => this._sorter.layerOf(o))
         }
-        peelPass?.render(renderer, scene, camera, source.width, source.height)
         const chain = blurPass?.render(renderer, source)
         this._sortedFrame = sorted && !!chain
         const denoisePass = this._denoisePass?.enabled ? this._denoisePass : undefined
@@ -448,6 +450,19 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
             denoisePass.render(renderer, scene, camera, viewer.scene.mainCamera, chain, viewer.renderManager.frameCount > 0)
         }
         return chain
+    }
+
+    // The group of a transmissive object in the sorted render (TransmissionSorter.groupOf): 'traced' when it is in the
+    // BVH and all its transmissive materials are traced, 'peeled' when it is in the layers of this frame and all are
+    // peeled. Their rays follow every glass of the group, so the group's glass is not refreshed into what they sample.
+    private _groupOf(object: Object3D): string | undefined {
+        const material = (object as any).material as Material | Material[] | undefined
+        const materials = (Array.isArray(material) ? material : material ? [material] : []).filter(m => m.visible && (m as any).transmission > 0)
+        if (!materials.length) return undefined
+        if (this.tracer.traces(object) && materials.every(m => this.tracer.isTracedMaterial(m))) return 'traced'
+        const peelPass = this._peelPass
+        if (peelPass?.peels(object) && materials.every(m => peelPass.drawsMaterial(m))) return 'peeled'
+        return undefined
     }
 
     /**
