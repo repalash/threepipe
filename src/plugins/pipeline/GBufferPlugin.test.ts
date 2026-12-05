@@ -164,7 +164,7 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(vs2[1]).toBe(pass.preprocessObject(mesh(mapped)))
     })
 
-    test('a source material losing or swapping an extension (no version change) gets another variant, alone or in an array', () => {
+    test('a source material losing or swapping an extension gets another variant, also with no version change, alone or in an array', () => {
         const {pass} = plugin()
         const extA = {uuid: 'ext-a', isCompatible: () => true}, extB = {uuid: 'ext-b', isCompatible: () => true}
         const plain = opaque(), extended = opaque()
@@ -174,7 +174,7 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         const vs = pass.preprocessObject(o)
         pass.postprocessObject(o)
         const version = extended.version
-        extended.unregisterMaterialExtensions([extA])
+        extended.materialExtensions = [] // set directly: no version change
         expect(extended.version).toBe(version)
         const vs2 = pass.preprocessObject(o)
         pass.postprocessObject(o)

@@ -66,6 +66,7 @@ export default defineConfig({
           {text: 'Material Previews', link: 'notes/material-previews'},
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
           {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
+          {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
         ]
       },
       {
