@@ -573,12 +573,15 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
             float t;
             vec3 h = transmissionTraceRay(a, d, transmissionRayThickness * dist / 8., jitter, 8, t);
             if (t <= 1.) {
+                // the distance to the hit in view space: t is the parameter on the screen (perspective-correct, and
+                // of the segment clipped to the screen), not a fraction of dist
+                float gap = min(distance(transmissionScreenToView(h.xy, h.z, projMatrix), a), dist);
                 transmissionTracedOpaque = true;
                 transmissionTracedOpaqueHit = h;
-                transmissionTracedOpaqueGap = dist * t;
+                transmissionTracedOpaqueGap = gap;
                 if (inMedium) {
-                    if (c0.y > 0.) transmissionTracedTransmittance *= exp(log(max(c1.rgb, vec3(1e-4))) / c0.y * dist * t);
-                    e.inside += dist * t;
+                    if (c0.y > 0.) transmissionTracedTransmittance *= exp(log(max(c1.rgb, vec3(1e-4))) / c0.y * gap);
+                    e.inside += gap;
                 }
                 break;
             }
