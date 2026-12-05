@@ -279,7 +279,11 @@ function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
                     if (instanced.instanceColor) instanced.getColorAt(i, instanceColor = new Color())
                 }
                 const area = surfaceArea(part, matrix, a, b, c)
-                if (area > 0) surfaces.push({part, material, matrix, instanceColor, area})
+                if (area <= 0) continue
+                // the sampler weights the faces by their area in the geometry's own space, which keeps their ratios
+                // under a uniform scale only: a non-uniformly scaled part is sampled in world space (a transformed copy)
+                if (isNonUniform(matrix)) surfaces.push({part: transformed(part, matrix), material, matrix: new Matrix4(), instanceColor, area})
+                else surfaces.push({part, material, matrix, instanceColor, area})
             }
         }
     })
@@ -364,6 +368,33 @@ function surfaceArea(geometry: BufferGeometry, matrixWorld: Matrix4, a: Vector3,
         area += b.sub(a).cross(c.sub(a)).length() / 2 * step
     }
     return area
+}
+
+/** Whether a matrix scales its axes by different amounts (by more than 0.1%) */
+function isNonUniform(matrix: Matrix4) {
+    const e = matrix.elements
+    const sx = Math.hypot(e[0], e[1], e[2]), sy = Math.hypot(e[4], e[5], e[6]), sz = Math.hypot(e[8], e[9], e[10])
+    return Math.max(sx, sy, sz) > Math.min(sx, sy, sz) * 1.001
+}
+
+/** A copy of a geometry with its positions and normals in world space; the other attributes and the index are shared */
+function transformed(geometry: BufferGeometry, matrix: Matrix4) {
+    const result = new BufferGeometry()
+    for (const name of Object.keys(geometry.attributes)) result.setAttribute(name, geometry.getAttribute(name))
+    result.setIndex(geometry.getIndex())
+    const position = geometry.getAttribute('position')
+    const v = new Vector3()
+    const positions = new Float32Array(position.count * 3)
+    for (let i = 0; i < position.count; i++) v.fromBufferAttribute(position, i).applyMatrix4(matrix).toArray(positions, i * 3)
+    result.setAttribute('position', new Float32BufferAttribute(positions, 3))
+    const normal = geometry.getAttribute('normal')
+    if (normal) {
+        const normalMatrix = new Matrix3().getNormalMatrix(matrix)
+        const normals = new Float32Array(normal.count * 3)
+        for (let i = 0; i < normal.count; i++) v.fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize().toArray(normals, i * 3)
+        result.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+    }
+    return result
 }
 
 /** A texture coordinate wrapped as the texture wraps it (RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping) */
