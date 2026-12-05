@@ -348,8 +348,9 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             if (!((material as any).transmission > 0)) return
             const {depthAware, model, depth} = plugin.refractionDefines(material, renderer)
             const steps = [8, 16, 32].includes(plugin.traceSteps) ? plugin.traceSteps : 32
-            // for cameraHelpers.glsl (viewZ from the depth), the camera the G-buffer was rendered with
-            const perspective = plugin.perspectiveCamera ? 1 : 0
+            // for cameraHelpers.glsl (viewZ from the depth), the camera the G-buffer was rendered with; a string as the
+            // camera's updateShaderProperties sets it (an extension with the camera in its updaters writes it here too)
+            const perspective = plugin.perspectiveCamera ? '1' : '0'
             const d = material.defines ?? (material.defines = {})
             if (d.TRANSMISSION_DEPTH_AWARE !== depthAware || d.TRANSMISSION_MODEL !== model || d.TRANSMISSION_HAS_DEPTH !== depth ||
                 d.TRANSMISSION_MARCH_STEPS !== steps || d.PERSPECTIVE_CAMERA !== perspective) {
