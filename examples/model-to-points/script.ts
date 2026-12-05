@@ -2,8 +2,10 @@ import {
     _testFinish,
     _testStart,
     Box3,
+    BufferAttribute,
     BufferGeometry,
     BufferGeometry2,
+    ClampToEdgeWrapping,
     Color,
     DropzonePlugin,
     estimatePointSize,
@@ -12,6 +14,7 @@ import {
     ITexture,
     LoadingScreenPlugin,
     MaterialExtension,
+    MirroredRepeatWrapping,
     Matrix3,
     Matrix4,
     Mesh,
@@ -227,26 +230,35 @@ const easeInOutCubic = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 
  */
 function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
     root.updateMatrixWorld(true)
-    const meshes: {mesh: Mesh, area: number}[] = []
+    // the surfaces to sample: a mesh, or each geometry group of a mesh with an array of materials, with its material
+    const surfaces: {mesh: Mesh, material: any, area: number}[] = []
     const a = new Vector3(), b = new Vector3(), c = new Vector3()
     root.traverse((o) => {
         const mesh = o as Mesh
-        if (!mesh.isMesh || !mesh.geometry?.getAttribute('position') || !mesh.visible) return
-        // area in world space, to spread the points over all the meshes evenly
-        const position = mesh.geometry.getAttribute('position')
-        const index = mesh.geometry.getIndex()
-        const triangles = index ? index.count / 3 : position.count / 3
-        let area = 0
-        const step = Math.max(1, Math.floor(triangles / 5000)) // a sample of the triangles is enough for the area
-        for (let t = 0; t < triangles; t += step) {
-            const i0 = index ? index.getX(t * 3) : t * 3, i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1, i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
-            a.fromBufferAttribute(position, i0).applyMatrix4(mesh.matrixWorld)
-            b.fromBufferAttribute(position, i1).applyMatrix4(mesh.matrixWorld)
-            c.fromBufferAttribute(position, i2).applyMatrix4(mesh.matrixWorld)
-            area += b.sub(a).cross(c.sub(a)).length() / 2 * step
+        const geometry = mesh.geometry
+        if (!mesh.isMesh || !geometry?.getAttribute('position') || !mesh.visible) return
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        const index = geometry.getIndex()
+        const vertices = index ? index.count : geometry.getAttribute('position').count
+        const groups = Array.isArray(mesh.material) && geometry.groups.length ? geometry.groups : [{start: 0, count: vertices, materialIndex: 0}]
+        for (const group of groups) {
+            const material = materials[group.materialIndex ?? 0]
+            if (!material) continue
+            // a geometry for the group: the same attributes, the group's triangles as its index
+            let part = geometry
+            if (groups.length > 1 || group.start !== 0 || group.count < vertices) {
+                part = new BufferGeometry()
+                for (const name of Object.keys(geometry.attributes)) part.setAttribute(name, geometry.getAttribute(name))
+                const end = Math.min(vertices, group.start + group.count)
+                const ids = new Uint32Array(Math.max(0, end - group.start))
+                for (let i = group.start; i < end; i++) ids[i - group.start] = index ? index.getX(i) : i
+                part.setIndex(new BufferAttribute(ids, 1))
+            }
+            const area = surfaceArea(part, mesh.matrixWorld, a, b, c)
+            if (area > 0) surfaces.push({mesh: Object.assign(new Mesh(part), {matrixWorld: mesh.matrixWorld}), material, area})
         }
-        if (area > 0) meshes.push({mesh, area})
     })
+    const meshes = surfaces
     const total = meshes.reduce((s, m) => s + m.area, 0)
     const positions = new Float32Array(count * 3)
     const normals = new Float32Array(count * 3)
@@ -255,11 +267,10 @@ function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
     const p = new Vector3(), n = new Vector3(), vc = new Color(), uv = new Vector2(), color = new Color(), texel = new Color()
     const normalMatrix = new Matrix3()
     let written = 0
-    meshes.forEach(({mesh, area}, k) => {
+    meshes.forEach(({mesh, material, area}, k) => {
         const n0 = k === meshes.length - 1 ? count - written : Math.round(count * area / total)
         if (n0 <= 0) return
         const sampler = new MeshSurfaceSampler(mesh).build()
-        const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as any
         const base = material?.color as Color | undefined
         const texture = textureReader(material?.map)
         const hasColors = !!mesh.geometry.getAttribute('color')
@@ -292,7 +303,34 @@ function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
     return geometry
 }
 
-/** Reads a texture's pixels at a uv (with its offset, repeat and rotation, and flipY), as linear colours */
+/** The area of the triangles of a geometry in world space (a sample of up to about 5000 of them) */
+function surfaceArea(geometry: BufferGeometry, matrixWorld: Matrix4, a: Vector3, b: Vector3, c: Vector3) {
+    const position = geometry.getAttribute('position')
+    const index = geometry.getIndex()
+    const triangles = Math.floor((index ? index.count : position.count) / 3)
+    let area = 0
+    const step = Math.max(1, Math.floor(triangles / 5000))
+    for (let t = 0; t < triangles; t += step) {
+        const i0 = index ? index.getX(t * 3) : t * 3, i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1, i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
+        a.fromBufferAttribute(position, i0).applyMatrix4(matrixWorld)
+        b.fromBufferAttribute(position, i1).applyMatrix4(matrixWorld)
+        c.fromBufferAttribute(position, i2).applyMatrix4(matrixWorld)
+        area += b.sub(a).cross(c.sub(a)).length() / 2 * step
+    }
+    return area
+}
+
+/** A texture coordinate wrapped as the texture wraps it (RepeatWrapping, ClampToEdgeWrapping, MirroredRepeatWrapping) */
+function wrap(t: number, mode: number) {
+    if (mode === ClampToEdgeWrapping) return Math.min(Math.max(t, 0), 1)
+    if (mode === MirroredRepeatWrapping) {
+        const m = t - Math.floor(t / 2) * 2 // 0 to 2
+        return m > 1 ? 2 - m : m
+    }
+    return t - Math.floor(t)
+}
+
+/** Reads a texture's pixels at a uv (with its offset, repeat, rotation and wrapping, and flipY), as linear colours */
 function textureReader(texture?: ITexture | null) {
     const image = texture?.image as CanvasImageSource & {width: number, height: number} | undefined
     if (!texture || !image?.width) return undefined
@@ -315,7 +353,7 @@ function textureReader(texture?: ITexture | null) {
     return {
         read(uv: Vector2, target: Color) {
             t.copy(uv).applyMatrix3(texture.matrix)
-            const u = t.x - Math.floor(t.x), v = t.y - Math.floor(t.y)
+            const u = wrap(t.x, texture.wrapS), v = wrap(t.y, texture.wrapT)
             const x = Math.min(w - 1, Math.floor(u * w)), y = Math.min(h - 1, Math.floor((texture.flipY ? 1 - v : v) * h))
             const i = (y * w + x) * 4
             if (srgb) target.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, SRGBColorSpace)
