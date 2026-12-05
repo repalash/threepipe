@@ -526,6 +526,8 @@ describe('RapierPhysics bindings', () => {
         // rotated or scaled unevenly: a hull of the vertices
         expect(type(new CylinderGeometry(0.5, 0.5, 2, 16).rotateZ(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         expect(type(new CapsuleGeometry(0.3, 1, 4, 8).rotateX(Math.PI / 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
+        // scaled evenly across in its vertices: height, pole and a round section stay, the ends are ellipsoids now
+        expect(type(new CapsuleGeometry(1, 2, 4, 8).scale(2, 1, 2))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         expect(type(new BoxGeometry(1, 2, 3).rotateY(Math.PI / 4))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         expect(type(new SphereGeometry(1, 16, 8).scale(1, 2, 1))).toBe(RAPIER.ShapeType.ConvexPolyhedron)
         // as tall as wide, turned onto z: the bounding box can't tell, the first vertex can
