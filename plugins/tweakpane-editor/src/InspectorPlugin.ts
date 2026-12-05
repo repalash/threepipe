@@ -19,12 +19,15 @@ import {
     onChange,
     PickingPlugin,
     safeSetProperty,
+    setElementTooltip,
     shortcutsOf,
     ThreeViewer,
+    UiConfigRendererBase,
     uiDropdown,
     uiFolderContainer,
     uiToggle,
     UiObjectConfig,
+    type UiTooltipInfo,
     Vector3,
 } from 'threepipe'
 import type {ViewerAction} from 'threepipe'
@@ -106,7 +109,8 @@ class InspectorUiRenderer extends TweakpaneUiPlugin {
  * - A right-click on a setting (a long press on a touch screen) offers Reset to default, when its value is not the default
  *   of its class (the value of a new object of the same class), with undo; not on a disabled or read-only setting.
  * - The head has the name of the selection, the actions of the selected object ({@link InspectorPlugin.BarActions}: Focus,
- *   Hide or show, Select the parent) as icons with their label and key in the tooltip, and then the actions of the open
+ *   Hide or show, Select the parent) as icons with their label and key in the tooltip (the tooltip hook of the renderer,
+ *   `UiConfigRendererBase.Tooltip`: the tippy.js `editorTooltip` in the editor), and then the actions of the open
  *   tab: the buttons of its uiConfig with the `context-menu` tag (`UiTags.ContextMenu`: Duplicate Object, Delete Object,
  *   Auto Center...), as in a folder header: buttons while they fit, the rest in a ⋮ menu (uiconfig-tweakpane
  *   `mountFolderActions`). One with the `inline` tag (`UiTags.Inline`) stays in the settings. The actions of the icons run
@@ -587,13 +591,18 @@ export class InspectorPlugin extends AViewerPluginSync<InspectorPluginEventMap> 
     }
 
     /**
-     * A label with the key of the action now: for an action of `viewer.actions`, the key there (the one that the app set,
-     * none after `setShortcut(id, null)`), else its own
+     * The tooltip of a button of the bar: the label and the key of its action now. For an action of `viewer.actions`, the
+     * key there (the one that the app set, none after `setShortcut(id, null)`), else its own.
      */
-    private _labelWithKey(a: ViewerAction) {
+    private _setBarTip(b: HTMLButtonElement, a: ViewerAction) {
         const actions = this._viewer?.actions
         const key = shortcutsOf(actions?.get(a.id) === a ? actions.shortcutOf(a.id) : a.shortcut)[0]
-        return key ? `${a.label} (${formatShortcut(key)})` : a.label
+        const shortcut = key ? formatShortcut(key) : undefined
+        this._tooltip(b, shortcut ? `${a.label} (${shortcut})` : a.label, {label: a.label, shortcut})
+    }
+
+    private _tooltip(element: HTMLElement, text?: string, info?: Partial<UiTooltipInfo>) {
+        setElementTooltip(this._ui ? this._ui.tooltipHook : UiConfigRendererBase.Tooltip, element, text, info)
     }
 
     /** Runs an action: through `viewer.actions` when it is registered there (the toasts of the result), else on its own */
@@ -612,6 +621,7 @@ export class InspectorPlugin extends AViewerPluginSync<InspectorPluginEventMap> 
         if (!this._bar) return // the first set of enabled, before the constructor makes the elements
         const active = document.activeElement as HTMLElement | null
         const focused = active?.parentElement === this._bar ? active.dataset.action : undefined
+        for (const {button} of this._barButtons) this._tooltip(button) // a tippy.js tooltip is destroyed with its button
         this._bar.replaceChildren()
         this._barButtons = []
         for (const a of this._barActions()) {
@@ -621,9 +631,7 @@ export class InspectorPlugin extends AViewerPluginSync<InspectorPluginEventMap> 
             b.dataset.action = a.id
             this._barButtons.push({action: a, button: b, icon: ''})
             // the key now, also when the app changed it after the bar was made
-            const tip = () => {
-                b.title = this._labelWithKey(a)
-            }
+            const tip = () => this._setBarTip(b, a)
             b.addEventListener('pointerenter', tip)
             b.addEventListener('focus', tip)
             b.addEventListener('click', () => {
@@ -660,8 +668,10 @@ export class InspectorPlugin extends AViewerPluginSync<InspectorPluginEventMap> 
                 item.icon = icon
             }
             b.setAttribute('aria-label', a.label)
-            b.title = this._labelWithKey(a)
-            b.disabled = !!a.enabled && !a.enabled()
+            this._setBarTip(b, a)
+            // not `disabled`: a disabled button gets no hover and no focus, so it would show no tooltip; a click runs
+            // nothing while the action cannot run (_runAction)
+            b.setAttribute('aria-disabled', String(!!a.enabled && !a.enabled()))
         }
     }
 

@@ -83,7 +83,7 @@ R=$(curl -s -X POST -H "$H" -F "examples/a.txt=@$TMP/a.txt" -F "examples/sub/b.t
 [ "$(code -X POST -H "$H" -F "a.txt=@$TMP/a.txt" "$A/api/v1/uploads/a/x/")" = "400" ] && ok "POST a/ -> 400 (one PUT per file)" || bad "POST a/"
 [ "$(code -X POST -H "$H" -F "x/a.txt=@$TMP/a.txt" -F "x/a.txt=@$TMP/b.txt" "$A/api/v1/uploads/s/$U-dup/")" = "400" ] && ok "POST: a path twice -> 400" || bad "POST duplicate path"
 [ "$(code -X POST -H "$H" -F "pr-$U-1/a.txt=@$TMP/a.txt" -F "pr-$U-2/a.txt=@$TMP/a.txt" "$A/api/v1/uploads/b/demo/")" = "400" ] && ok "POST: files of two scopes -> 400" || bad "POST two scopes"
-R=$(curl -s -X POST -H "$H" -F "a.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-ttl/?ttl=2"); echo "$R" | j "['files'][0]['expires_at']" | grep -q "^$(date -u -d '+2 days' +%Y-%m-%d)" && ok "POST s/ ?ttl" || bad "POST s/ ttl: $R"
+R=$(curl -s -X POST -H "$H" -F "a.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-ttl/?ttl=2"); TTLURL=$(echo "$R" | j "['files'][0]['url']"); [ "$(echo "$R" | j "['files'][0]['expires_at']")" = "None" ] && ok "POST s/: shares never expire (an old ?ttl is ignored)" || bad "POST s/ ttl: $R"
 R=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$H" "$A/api/v1/uploads/s/$U-share/a.txt"); [ "$R" = "200" ] && ok "delete s/" || bad "delete s/: $R"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$SURL")" = "410" ] && ok "deleted -> 410" || bad "deleted status"
 # another user cannot write into the first user's scope
@@ -91,9 +91,9 @@ U2=v$RANDOM
 T2RAW=$(curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$U2\",\"email\":\"$U2@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$U2\"}"); T2=$(echo "$T2RAW" | j "['token']" 2>/dev/null) || bad "fixture: second user: ${T2RAW:0:300}"
 R=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-page/x.txt"); [ "$R" = "403" ] && ok "scope owned by first uploader" || bad "scope check: $R"
 [ "$(code -X POST -H "Authorization: Bearer $T2" -F "x.txt=@$TMP/a.txt" "$A/api/v1/uploads/b/demo/pr-$U/")" = "403" ] && ok "POST: scope owned by first uploader" || bad "POST scope check"
-# a share whose files have all expired can be claimed by another user
-[ "$(admin scopes/update "{\"where\":\"scope == 's/$U-ttl'\",\"setValues\":{\"expires_at\":\"2000-01-01T00:00:00.000Z\"}}")" = "200" ] || bad "fixture: expire a share"
-[ "$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/b.txt")" = "200" ] && [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/c.txt")" = "403" ] && ok "an expired share can be claimed by another user" || bad "expired share claim"
+# a share stays its owner's, also one with an expiry from when shares still expired, and its files are still served
+[ "$(admin scopes/update "{\"where\":\"scope == 's/$U-ttl'\",\"setValues\":{\"expires_at\":\"2000-01-01T00:00:00.000Z\"}}")" = "200" ] || bad "fixture: an old share expiry"
+[ "$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/b.txt")" = "403" ] && [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-ttl/c.txt")" = "200" ] && [ "$(curl -s "$TTLURL")" = "hello share" ] && ok "an old share stays its owner's and is still served" || bad "old share: claim or serving"
 [ "$(code -H "$H" "$A/api/v1/table/files/select")" = "403" ] && [ "$(code -X POST -H "$H" -H 'content-type: application/json' -d '{"password":"other12345","passwordConfirm":"other12345"}' "$A/api/v1/table/users/auth/change-password")" = "403" ] && [ "$(code -X POST -H "$H" -H 'content-type: application/json' -d "{\"where\":\"id == '$LID'\"}" "$A/api/v1/table/access_links/delete")" = "403" ] && ok "an access key can't use teenybase routes" || bad "key on teenybase routes"
 [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-one")" = "400" ] && ok "p/ needs a name and a file path" || bad "p/ one segment"
 # revoke the link: the key stops working

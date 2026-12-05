@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, beforeEach, describe, expect, test, vi} from 'vitest'
 import {BoxGeometry, Euler, EventDispatcher} from 'three'
-import {Mesh, PhysicalMaterial, PickingPlugin, UnlitMaterial, ViewerActions} from 'threepipe'
+import {Mesh, PhysicalMaterial, PickingPlugin, UiConfigRendererBase, type UiTooltipHook, UnlitMaterial, ViewerActions} from 'threepipe'
 
 // The inspector of the tweakpane editor (plugins/tweakpane-editor/src/InspectorPlugin.ts), and the selectionUi option of
 // the PickingPlugin that it uses. The node setup has no DOM: a small element with what the inspector uses, a fake
@@ -43,6 +43,11 @@ class FakeElement {
     }
     getAttribute(k: string) {
         return this._attrs.get(k) ?? null
+    }
+    /** `title` is the property here (the default tooltip hook removes it) */
+    removeAttribute(k: string) {
+        if (k === 'title') this.title = ''
+        this._attrs.delete(k)
     }
     appendChild(c: FakeElement) {
         c.remove()
@@ -104,6 +109,11 @@ class FakeRenderer {
     }), clickButton: vi.fn(async(c: any) => c.value?.())}
     added = false
     disposed = false
+    /** As in uiconfig.js: the hook of this renderer, else the one of every renderer */
+    tooltip?: UiTooltipHook | false
+    get tooltipHook() {
+        return this.tooltip === false ? undefined : this.tooltip ?? UiConfigRendererBase.Tooltip
+    }
     constructor(..._args: any[]) {
         renderers.push(this)
     }
@@ -292,7 +302,7 @@ describe('InspectorPlugin', () => {
         expect(bar().map(b => b.dataset.action)).toEqual(InspectorPlugin.BarActions)
         expect(bar().map(b => b.getAttribute('aria-label'))).toEqual(['Focus', 'Hide or show', 'Select the parent'])
         // the mesh has no parent: Select the parent cannot run
-        expect(bar().map(b => b.disabled)).toEqual([false, false, true])
+        expect(bar().map(b => b.getAttribute('aria-disabled'))).toEqual(['false', 'false', 'true'])
         bar()[1].fire('pointerenter')
         expect(bar()[1].title).toBe('Hide or show (H)')
         bar()[0].click()
@@ -323,6 +333,45 @@ describe('InspectorPlugin', () => {
         viewer.scene.dispatchEvent({type: 'objectUpdate', object: a})
         expect(el.find('isp-action')[1]).toBe(hide)
         expect([hide.innerHTML, hide.getAttribute('aria-label'), hide.title]).toEqual(['<svg eye-off/>', 'Show', 'Show (H)'])
+    })
+
+    test('the tooltips of the icons use the tooltip hook of the renderer (the tippy.js tooltip of the editor), set again only on a change', () => {
+        const {el, viewer, ui} = setup()
+        const p = picking
+        Object.defineProperty(p.actions[1], 'label', {get: () => p.selected?.visible === false ? 'Show' : 'Hide'})
+        const tips: {element: any, text: string, label: string, shortcut?: string, removed: boolean}[] = []
+        ui.tooltip = (element, text, {label, shortcut}) => {
+            const t = {element, text, label, shortcut, removed: false}
+            tips.push(t)
+            return () => void (t.removed = true)
+        }
+        const live = () => tips.filter(t => !t.removed).map(t => [t.element.dataset.action, t.text, t.label, t.shortcut])
+        const a = mesh(new PhysicalMaterial())
+        p.select(a)
+        expect(live()).toEqual([
+            ['picking.focus', 'Focus (F)', 'Focus', 'F'],
+            ['picking.toggleVisibility', 'Hide (H)', 'Hide', 'H'],
+            ['picking.selectParent', 'Select the parent', 'Select the parent', undefined],
+        ])
+        // no native title next to the tippy.js tooltip
+        expect(el.find('isp-action').map(b => b.title)).toEqual(['', '', ''])
+        // a hover and an update with the same text keep the tooltip
+        el.find('isp-action')[1].fire('pointerenter')
+        viewer.scene.dispatchEvent({type: 'objectUpdate', object: a})
+        expect(tips).toHaveLength(3)
+        // a new label: that tooltip only is made again
+        a.visible = false
+        viewer.scene.dispatchEvent({type: 'objectUpdate', object: a})
+        expect(tips).toHaveLength(4)
+        expect(live()[2]).toEqual(['picking.toggleVisibility', 'Show (H)', 'Show', 'H'])
+        // the bar goes (no object): its tooltips are removed with it
+        p.select(a.material)
+        expect(live()).toEqual([])
+        // no hook on the renderer: no tooltip, the label stays the accessible name
+        ui.tooltip = false
+        p.select(a)
+        expect(live()).toEqual([])
+        expect(el.find('isp-action').map(b => [b.title, b.getAttribute('aria-label')])).toEqual([['', 'Focus'], ['', 'Show'], ['', 'Select the parent']])
     })
 
     test('the head draws the actions of the open tab (its context-menu buttons) with mountFolderActions; no Configuration header', () => {
