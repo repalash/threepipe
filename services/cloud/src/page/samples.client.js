@@ -419,9 +419,8 @@ function applyTiling() {
 /** Every shape from the view of the ball file's own camera, as the stills */
 function frameShape() {
     if (!viewer || !mat?.shown) return
-    if (mat.shape === 'ball' || mat.shape === 'cloth') return studio.frameBall(viewer, mat.ball, 1.2, mat.shape === 'cloth')
-    // a flat plane fills less of its bounding sphere: framed closer
-    return studio.frameBall(viewer, mat.ball, mat.shape === 'plane' ? 1.05 : 1.6, false, [mat.shown])
+    if (mat.shape === 'ball' || mat.shape === 'cloth') return studio.frameBall(viewer, mat.ball, 0.9, mat.shape === 'cloth')
+    return studio.frameBall(viewer, mat.ball, 0.8, false, [mat.shown])
 }
 function setTiling(t) {
     if (!mat) return
