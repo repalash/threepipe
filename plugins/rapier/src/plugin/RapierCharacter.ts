@@ -39,17 +39,26 @@ export class RapierCharacterMover extends ACharacterMover {
 
     constructor(plugin: IPhysicsPlugin, component: CharacterControllerComponent, readonly physics: RapierPhysics, readonly body: RAPIER.RigidBody, readonly collider: RAPIER.Collider) {
         super(plugin, component)
-        const kcc = this.controller = physics.world.createCharacterController(Math.max(component.skin, 1e-4))
-        const up = this._up
-        kcc.setUp({x: up.x, y: up.y, z: up.z})
-        kcc.setMaxSlopeClimbAngle(component.maxSlope)
-        kcc.setMinSlopeSlideAngle(component.maxSlope)
-        if (component.stepHeight > 0) kcc.enableAutostep(component.stepHeight, component.radius * 0.5, true)
-        if (component.snapDistance > 0) kcc.enableSnapToGround(component.snapDistance)
-        kcc.setApplyImpulsesToDynamicBodies(component.pushBodies)
-        kcc.setCharacterMass(component.mass)
+        this.controller = physics.world.createCharacterController(Math.max(component.skin, 1e-4))
+        this.configure()
         const t = body.translation()
         this._pos.set(t.x, t.y, t.z)
+    }
+
+    /** Puts the component's settings on Rapier's controller (at the start, and after a setting changed). */
+    configure() {
+        const kcc = this.controller, c = this.component
+        const up = this._up
+        kcc.setOffset(Math.max(c.skin, 1e-4))
+        kcc.setUp({x: up.x, y: up.y, z: up.z})
+        kcc.setMaxSlopeClimbAngle(c.maxSlope)
+        kcc.setMinSlopeSlideAngle(c.maxSlope)
+        if (c.stepHeight > 0) kcc.enableAutostep(c.stepHeight, c.radius * 0.5, true)
+        else kcc.disableAutostep()
+        if (c.snapDistance > 0) kcc.enableSnapToGround(c.snapDistance)
+        else kcc.disableSnapToGround()
+        kcc.setApplyImpulsesToDynamicBodies(c.pushBodies)
+        kcc.setCharacterMass(c.mass)
     }
 
     private readonly _filter = (c: RAPIER.Collider) => c.handle !== this.collider.handle

@@ -173,14 +173,20 @@ function planeHeightfield(geometry: BufferGeometry, scale: Vector3): {shape: Phy
     const pos = geometry.getAttribute('position')
     if (pos.count !== rows * columns) return null
     const w = p.width!, h = p.height!
-    const heights = new Float32Array(rows * columns)
     for (let r = 0; r < rows; r++) {
         for (let c = 0; c < columns; c++) {
             const i = r * columns + c
             // PlaneGeometry: x from -w/2, rows from y = +h/2 down
             if (!near(pos.getX(i), c * w / (columns - 1) - w / 2) || !near(pos.getY(i), h / 2 - r * h / (rows - 1))) return null
-            heights[i] = pos.getZ(i) * scale.z
         }
+    }
+    // a mirror along the grid's x or y reverses its columns or rows: the heightfield's grid keeps its axes, its samples
+    // are read from the other end (the heights' own mirror, along z, is in their sign)
+    const flipC = scale.x < 0, flipR = scale.y < 0
+    const heights = new Float32Array(rows * columns)
+    for (let r = 0; r < rows; r++) {
+        const sr = flipR ? rows - 1 - r : r
+        for (let c = 0; c < columns; c++) heights[r * columns + c] = pos.getZ(sr * columns + (flipC ? columns - 1 - c : c)) * scale.z
     }
     return {
         shape: {type: 'heightfield', rows, columns, heights, size: {x: w * Math.abs(scale.x), z: h * Math.abs(scale.y)}},

@@ -242,6 +242,12 @@ export interface IPhysicsPlugin {
     hasBody(object: Object3D): boolean
     /** Reads the body's velocities into the given vectors; false without a body. */
     getVelocity(object: Object3D, linear?: Vector3, angular?: Vector3): boolean
+    /**
+     * Reads the body's world pose in the simulation now (after the last step) into the given vectors; false without a
+     * body. Its object is drawn between the last two steps (and moved after all the steps of a frame), so between the
+     * steps of a frame its matrix is behind: code that runs per step (a character's ground probe) reads this.
+     */
+    getPose(object: Object3D, position?: Vector3, quaternion?: Quaternion): boolean
     /** Sets the velocities given (null or undefined: unchanged) and wakes the body. */
     setVelocity(object: Object3D, linear?: V3Like | null, angular?: V3Like | null): void
     /** An impulse (mass x velocity) at a world point (default the centre of mass); wakes the body. */
@@ -261,7 +267,14 @@ export interface IPhysicsPlugin {
     /** The body's total mass (kg); 0 for a fixed or kinematic body. */
     getMass(object: Object3D): number
 
-    // queries
+    // queries: they see the world as it is now (a body teleported with setPose or a collider added since the last step
+    // included). A query shape is a plain description, read on every call: the plugins cache their engine shapes by its
+    // sizes (its point, vertex and height arrays by identity: pass a new array to change them).
+
+    /**
+     * The first hit along a ray. Rays are solid: one that starts inside a collider hits it at distance 0, at the
+     * origin, with the normal against the ray.
+     */
     raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit | null
     /** Every hit along the ray, nearest first. */
     raycastAll(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit[]

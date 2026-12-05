@@ -186,6 +186,25 @@ export abstract class ACharacterMover implements ICharacterMover {
 
     abstract step(dt: number): void
 
+    /**
+     * Carries on from the mover it replaces (the character's body was made again after a change of its shape or mode):
+     * its velocity, whether it is grounded or jumping, and what it stands on. The plugin puts the new body where the old
+     * one was and calls {@link teleported}.
+     */
+    carryOver(previous: ICharacterMover) {
+        if (!(previous instanceof ACharacterMover)) return
+        this.velocity.copy(previous.velocity)
+        this._grounded = previous._grounded
+        this._jumping = previous._jumping
+        const g = this._ground, pg = previous._ground
+        g.hit = pg.hit
+        g.normal.copy(pg.normal)
+        g.point.copy(pg.point)
+        g.distance = pg.distance
+        g.velocity.copy(pg.velocity)
+        g.object = pg.object
+    }
+
     teleported(_position: Vector3) {
         return
     }
@@ -218,8 +237,11 @@ export class KinematicCharacter extends ACharacterMover {
     constructor(plugin: IPhysicsPlugin, component: CharacterControllerComponent) {
         super(plugin, component)
         this._overlapQuery = {...this._query, margin: 2 * component.skin}
-        this.object.updateWorldMatrix(true, false)
-        this.position.setFromMatrixPosition(this.object.matrixWorld)
+        // where the body is (its object can be drawn behind it)
+        if (!plugin.getPose(this.object, this.position)) {
+            this.object.updateWorldMatrix(true, false)
+            this.position.setFromMatrixPosition(this.object.matrixWorld)
+        }
     }
 
     /** Teleport the character (its velocity kept): the plugin's {@link IPhysicsPlugin.setPose}, which calls {@link teleported}. */
@@ -229,6 +251,11 @@ export class KinematicCharacter extends ACharacterMover {
 
     teleported(position: Vector3) {
         this.position.copy(position)
+    }
+
+    carryOver(previous: ICharacterMover) {
+        super.carryOver(previous)
+        if (previous instanceof KinematicCharacter) this._pogoVelocity = previous._pogoVelocity
     }
 
     step(dt: number) {
@@ -363,6 +390,11 @@ export class DynamicCharacter extends ACharacterMover {
     protected readonly _feet = new Vector3()
     protected readonly _impulse = new Vector3()
     protected _jumpTicks = 0
+    carryOver(previous: ICharacterMover) {
+        super.carryOver(previous)
+        if (previous instanceof DynamicCharacter) this._jumpTicks = previous._jumpTicks
+    }
+
     /** The most horizontal acceleration the ground gives (world units per second squared, at 1 unit per metre). */
     maxGroundAcceleration = 60
     /** The most the spring pulls down, as a multiple of the character's weight. */
@@ -375,8 +407,13 @@ export class DynamicCharacter extends ACharacterMover {
         const object = this.object
         const up = this._up
         const mass = plugin.getMass(object) || c.mass
-        object.updateWorldMatrix(true, false)
-        const feet = this._feet.setFromMatrixPosition(object.matrixWorld)
+        // the body's pose now: the object is drawn between the last two steps and moved once after all the steps of a
+        // frame, so its matrix is a step or more behind (it gave the same stale probe to every step of a frame)
+        const feet = this._feet
+        if (!plugin.getPose(object, feet)) {
+            object.updateWorldMatrix(true, false)
+            feet.setFromMatrixPosition(object.matrixWorld)
+        }
 
         const rest = this._restLength
         const reach = rest + (this._grounded ? c.snapDistance : 0)

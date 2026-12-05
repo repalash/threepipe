@@ -118,7 +118,10 @@ export interface ColliderOptions {
      * every step (m g), so a threshold of 0 reports every resting contact every step.
      */
     impactThreshold?: number
-    /** Report contact start and stop through {@link RapierPhysics.onCollision} (always on for sensors). */
+    /**
+     * Report contact start and stop through {@link RapierPhysics.onCollision} (always on for sensors), touches of
+     * kinematic and fixed bodies included.
+     */
     collisionEvents?: boolean
 }
 

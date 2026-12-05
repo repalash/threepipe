@@ -41,7 +41,9 @@ export class PhysicsJointComponent extends APhysicsComponent {
 
     type: PhysicsJointType = 'spherical'
     /**
-     * Body B's object: its uuid or its name (empty: the world). {@link targetObject}, set from code, wins.
+     * Body B's object: its uuid or its name (empty: the world). {@link targetObject}, set from code, wins. A target that
+     * is not in the scene (removed, or a name that matches nothing) makes no joint until it is there: never a joint to
+     * the world.
      */
     target = ''
     /** Body B's object from code (not saved), e.g. for joints made at runtime (a ragdoll). */

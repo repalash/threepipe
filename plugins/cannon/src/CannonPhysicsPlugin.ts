@@ -1514,6 +1514,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return true
     }
 
+    getPose(object: Object3D, position?: Vector3, quaternion?: Quaternion) {
+        const r = this._byObject.get(object)
+        if (!r) return false
+        const b = r.body
+        position?.set(b.position.x, b.position.y, b.position.z)
+        quaternion?.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
+        return true
+    }
+
     setVelocity(object: Object3D, linear?: V3Like | null, angular?: V3Like | null) {
         const r = this._byObject.get(object)
         if (!r || r.type === 'static') return

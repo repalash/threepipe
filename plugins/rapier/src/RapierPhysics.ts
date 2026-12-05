@@ -786,7 +786,9 @@ export class RapierPhysics {
     private readonly _onCollisionEvent = (h1: number, h2: number, started: boolean) => {
         const w = this.world
         const c1 = w.getCollider(h1), c2 = w.getCollider(h2)
-        if (!c1 || !c2) return
+        // the stop of a removed collider names its handle, and Rapier finds a collider by the handle's index alone: a
+        // collider made since in the freed slot (a rebuild) would get the stop of a contact it never had
+        if (!c1 || !c2 || c1.handle !== h1 || c2.handle !== h2) return
         const e: CollisionEvent = {collider1: c1, collider2: c2, started, sensor: c1.isSensor() || c2.isSensor()}
         for (const l of this._collisionListeners) l(e)
     }
@@ -825,6 +827,9 @@ export class RapierPhysics {
         // a sensor sees every body type: Rapier skips pairs of non-dynamic bodies unless one collider asks for them, so a
         // kinematic character (or a sensor on a kinematic platform) would never enter a fixed or kinematic sensor
         if (o.sensor) desc.setSensor(true).setActiveCollisionTypes(R.ActiveCollisionTypes.ALL)
+        // the same for a collider that reports its contacts: a kinematic body touching a fixed or kinematic collider is a
+        // contact too (as on other engines); the solver has nothing to do for such a pair either way
+        else if (o.collisionEvents) desc.setActiveCollisionTypes(R.ActiveCollisionTypes.ALL)
         desc.setCollisionGroups(collisionGroups(o.membership ?? ALL_GROUPS, o.filter ?? ALL_GROUPS))
         let events = 0
         if (o.impactThreshold !== undefined && o.impactThreshold >= 0) {

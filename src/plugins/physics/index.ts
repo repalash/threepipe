@@ -20,3 +20,4 @@ export {
     CHARACTER_POGO_HERTZ, CHARACTER_POGO_DAMPING_RATIO, CHARACTER_MIN_SPEED, CHARACTER_STOP_SPEED, type CharacterBodySpec,
 } from './helpers/CharacterController'
 export {setObjectWorldPose} from './helpers/objectPose'
+export {PhysicsShapeCache} from './helpers/shapeCache'

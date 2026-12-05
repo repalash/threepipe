@@ -342,6 +342,7 @@ function analyticWorld(options: {step?: {x: number, height: number}} = {}) {
         setPose(o: Object3D, p: any) { o.position.set(p.x, p.y, p.z); o.updateMatrixWorld(true) },
         getMass: () => 0,
         getVelocity: () => false,
+        getPose: () => false,
         applyImpulse: () => undefined,
     }
     return plugin

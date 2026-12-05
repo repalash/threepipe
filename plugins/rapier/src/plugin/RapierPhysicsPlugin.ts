@@ -1,4 +1,5 @@
 import {
+    ACharacterMover,
     APhysicsComponent,
     AViewerPluginSync,
     BufferGeometry,
@@ -26,6 +27,7 @@ import {
     PhysicsRayHit,
     PhysicsSensorEvent,
     PhysicsShape,
+    PhysicsShapeCache,
     PhysicsShapeDesc,
     PhysicsShapeHit,
     PhysicsTouchEvent,
@@ -75,6 +77,10 @@ interface BodyRecord {
     /** Total mass to give the colliders (kg); 0: from their density. */
     mass: number
     colliders: RAPIER.Collider[]
+    /** The collider component of each collider (null: the fallback, or a character's). */
+    comps: (PhysicsColliderComponent | null)[]
+    /** The fallback's or character's collider info, kept over rebuilds of the body (its pairs carry on). */
+    ownInfo: ColliderInfo | null
     /** Creation order, see {@link RapierPhysicsPlugin._flushRemovals}. */
     seq: number
     /** Its collider is the fallback from its object's meshes (it has no collider components), see `_buildColliders`. */
@@ -86,8 +92,15 @@ interface BodyRecord {
     preAng: Vector3 | null
 }
 
-/** What a collider is, by its handle: for events and queries. */
+/**
+ * What a collider is, by its handle: for events and queries. One per collider component (or fallback / character
+ * collider), kept while its Rapier collider is rebuilt, so the pairs it is in carry on over a rebuild.
+ */
 interface ColliderInfo {
+    /** Stable id, for the pair ids. */
+    id: number
+    /** Its live Rapier colliders (one; two while it moves from a body to another). */
+    live: number
     /** The collider's object. */
     object: IObject3D
     /** Its body's object (the collider's own for a collider without a body). */
@@ -113,15 +126,21 @@ interface JointRecord {
     bodyB: RAPIER.RigidBody | null
     /** Frame B as computed at the first build of the play (autoFrameB), kept for rebuilds. */
     frameB: {position: Vector3, quaternion: Quaternion} | null
+    /** Its target was found once (a name that never matched is warned about). */
+    resolved: boolean
 }
 
-/** An active touch or overlap, kept so its end can be reported when a collider is removed. */
+/** An active touch or overlap (or a contact of a hit collider), kept so its end can be reported when a collider is removed. */
 interface ActivePair {
+    id: string
     a: ColliderInfo
     b: ColliderInfo
     sensor: boolean
     touch: boolean
 }
+
+/** The collider component properties a live collider takes in place (no rebuild: its contacts carry on). */
+const inPlaceColliderKeys = ['friction', 'restitution', 'density', 'materialId', 'filterLayer', 'filterMask', 'contactEvents', 'hitEvents', 'hitThreshold']
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3()
 const _vTeleport = new Vector3()
@@ -418,7 +437,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the bounds colliders and fallback at or above the object, up to the nearest body: the removed body's meshes are
         // theirs again
         const rebuild = this._boundsUsersFrom(e.object ?? null)
-        for (const c of this._colliderComps) {
+        // its collider components (on its object and below: the only ones it can have held)
+        for (const c of e.object ? this._collidersAround(e.object) : this._colliderComps) {
             if (this._colliders.get(c)) continue
             const body = this._bodyOf(c)
             const r = body && this._records.get(body)
@@ -426,6 +446,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             else if (!body) this._createFixedCollider(c)
         }
         for (const r of rebuild) this._buildColliders(r)
+        this._settle()
     }
 
     onRemove(viewer: ThreeViewer) {
@@ -509,7 +530,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _poses = new PoseSnapshot()
     /** Collider handle -> what made it, for events and queries. */
     private readonly _colliderInfo = new Map<number, ColliderInfo>()
-    private _hitColliders = 0
 
     physicsComponentStarted(c: APhysicsComponent) {
         if (c instanceof PhysicsBodyComponent) this._addBodyComponent(c)
@@ -519,6 +539,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._jointComps.add(c)
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) this._addCharacter(c)
+        this._settle()
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
@@ -528,21 +549,22 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._jointComps.delete(c)
             this._removeJoint(c)
         } else if (c instanceof CharacterControllerComponent) this._removeCharacter(c)
+        this._settle()
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
         if (c instanceof PhysicsBodyComponent) this._refreshBody(c, key)
-        else if (c instanceof PhysicsColliderComponent) this._refreshCollider(c)
-        else if (c instanceof PhysicsJointComponent) {
+        else if (c instanceof PhysicsColliderComponent) {
+            // a material, filter or event setting goes on the live collider; a shape change rebuilds it (its touches
+            // carry on when it still touches)
+            if (!inPlaceColliderKeys.includes(key) || !this._updateCollider(c, key)) this._refreshCollider(c)
+        } else if (c instanceof PhysicsJointComponent) {
             if (!this._jointComps.has(c)) return
             // a motor or a limit keeps the joint's frames; a new target, type or frame A recomputes an automatic frame B
             this._removeJoint(c, !PhysicsJointComponent.FrameKeys.includes(key))
             this._jointsDirty = true
-        } else if (c instanceof CharacterControllerComponent) {
-            if (!this._charComps.has(c)) return
-            this._removeCharacter(c, true)
-            this._addCharacter(c)
-        }
+        } else if (c instanceof CharacterControllerComponent) this._refreshCharacter(c, key)
+        this._settle()
         this._needsRedraw = true
     }
 
@@ -571,6 +593,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this.physics?.resetStepClock()
         for (const c of startedPhysicsComponents(this._viewer)) if (c instanceof PhysicsJointComponent) c.broken = false // a reset replays the scene as it started
         this._buildAll()
+        this._settle()
         this._needsRedraw = true
     }
 
@@ -586,7 +609,13 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._colliders.clear()
         this._flushRemovals()
         this._poses.restoreAll(keepPoses, RapierPhysicsPlugin.PluginType)
+        // the touches end with the scene (reported, as for any removed collider)
+        this._settle()
         this._activePairs.clear()
+        this._suspects.clear()
+        this._infos.clear()
+        this._compsByObject.clear()
+        this._compOrder.clear()
         this._needsRedraw = true
     }
 
@@ -603,6 +632,45 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     /** The nearest body component on the collider's object or a parent. */
     private _bodyOf(c: PhysicsColliderComponent) {
         return EntityComponentPlugin.GetComponentInParent(c.object, PhysicsBodyComponent) as PhysicsBodyComponent | null
+    }
+
+    /** Started collider components by object (a body finds its own in its subtree, see {@link _ownColliders}). */
+    private readonly _compsByObject = new Map<Object3D, PhysicsColliderComponent[]>()
+    /** Start order of the collider components (colliders are made in it). */
+    private readonly _compOrder = new Map<PhysicsColliderComponent, number>()
+    private _compSeq = 0
+
+    /**
+     * The started collider components a body owns: on its object and below, down to the objects with a body of their
+     * own, in start order. Linear in the subtree (a scan of every collider component per body made a play's start
+     * quadratic in the bodies).
+     */
+    private _ownColliders(owner: PhysicsBodyComponent, out: PhysicsColliderComponent[] = []) {
+        const visit = (o: Object3D) => {
+            const comps = this._compsByObject.get(o)
+            if (comps) for (const c of comps) out.push(c)
+            for (const ch of o.children) if (!this._nestedBody(ch)) visit(ch)
+        }
+        visit(owner.object)
+        if (out.length > 1) out.sort((a, b) => (this._compOrder.get(a) ?? 0) - (this._compOrder.get(b) ?? 0))
+        return out
+    }
+
+    /**
+     * The started collider components a body on `object` can have held or kept from the meshes around it: on and below
+     * `object` (bodies below included), and above it up to the nearest body (bounds colliders that left its meshes out).
+     */
+    private _collidersAround(object: Object3D, out: PhysicsColliderComponent[] = []) {
+        object.traverse(o => {
+            const comps = this._compsByObject.get(o)
+            if (comps) for (const c of comps) out.push(c)
+        })
+        for (let a = object.parent; a; a = a.parent) {
+            const comps = this._compsByObject.get(a)
+            if (comps) for (const c of comps) out.push(c)
+            if (this._nestedBody(a)) break
+        }
+        return out
     }
 
     private _addBodyComponent(c: PhysicsBodyComponent) {
@@ -629,7 +697,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (c.enabled && !r) this._createBody(c)
             else if (!c.enabled && r) this._removeBody(c)
             // its collider components: on it, or now on a body above / fixed
-            for (const cc of this._colliderComps) if (this._bodyOf(cc) === c && !c.enabled) this._removeCollider(cc)
+            if (!c.enabled) for (const cc of this._ownColliders(c)) this._removeCollider(cc)
             return
         }
         if (!r) return
@@ -642,16 +710,16 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         else if (key === 'gravityScale') b.setGravityScale(c.gravityScale, true)
         else if (key === 'lockRotation') b.setEnabledRotations(!c.lockRotation[0], !c.lockRotation[1], !c.lockRotation[2], true)
         else if (key === 'mass' && this._bodyType(c) === r.type) {
-            // on the same body: its colliders' masses to the new total (or their density's), its motion as it was
+            // on the same colliders: their masses to the new total (or their density's), the body's motion as it was
             r.mass = this._bodyMass(c)
-            this._buildColliders(r)
+            this._remass(r)
         } else {
             // rebuilt (Rapier has no setter for canSleep or the type on a live body), moving on as it was: rebuilt as at the
             // start, a moving body stopped and one placed asleep (startAsleep) slept again in mid-flight
             if (key === 'canSleep' && !c.canSleep) b.wakeUp()
             const live: LiveState = {position: v3of(b.translation()), quaternion: q4of(b.rotation()), linvel: v3of(b.linvel()), angvel: v3of(b.angvel()), sleeping: b.isSleeping()}
             this._removeBody(c)
-            this._createBody(c, live)
+            this._createBody(c, live, r.ownInfo)
         }
         this._needsRedraw = true
     }
@@ -660,6 +728,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (this._colliderComps.has(c)) return
         this._playStarts()
         this._colliderComps.add(c)
+        this._compOrder.set(c, ++this._compSeq)
+        const list = this._compsByObject.get(c.object)
+        if (list) list.push(c)
+        else this._compsByObject.set(c.object, [c])
         if (!this.physics) return
         const body = this._bodyOf(c)
         if (!body) this._createFixedCollider(c)
@@ -672,10 +744,23 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private _removeColliderComponent(c: PhysicsColliderComponent) {
         if (!this._colliderComps.delete(c)) return
+        this._compOrder.delete(c)
+        const list = this._compsByObject.get(c.object)
+        if (list) {
+            const i = list.indexOf(c)
+            if (i >= 0) list.splice(i, 1)
+            if (!list.length) this._compsByObject.delete(c.object)
+        }
         const r = this._recordOfCollider(c)
         if (r) this._buildColliders(r)
         else this._removeCollider(c)
         this._colliders.delete(c)
+        // its touches end now (not carried on: the collider is gone)
+        const info = this._infos.get(c)
+        if (info) {
+            this._infos.delete(c)
+            if (!info.live) this._endInfo(info)
+        }
     }
 
     /** Rebuilds the collider after a change of its component's state. */
@@ -687,6 +772,35 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._removeCollider(c)
             if (!this._bodyOf(c)) this._createFixedCollider(c)
         }
+    }
+
+    /**
+     * Puts a material, filter or event setting on a live collider (no rebuild: what it touches goes on touching).
+     * False when it has no collider now.
+     */
+    private _updateCollider(c: PhysicsColliderComponent, key: string) {
+        const col = this._colliders.get(c), info = this._infos.get(c)
+        const p = this.physics
+        if (!p || !col || !info || !col.isValid()) return false
+        const o = this._colliderOptions(c)
+        if (key === 'friction') col.setFriction(o.friction ?? c.friction)
+        else if (key === 'restitution') col.setRestitution(o.restitution ?? c.restitution)
+        else if (key === 'filterLayer' || key === 'filterMask') col.setCollisionGroups(collisionGroups(o.membership ?? ALL_GROUPS, o.filter ?? ALL_GROUPS))
+        else if (key === 'contactEvents' || key === 'hitEvents') {
+            // the same events and collision types a new collider gets (RapierPhysics.applyColliderOptions)
+            const R = p.R
+            let events = 0
+            if (o.impactThreshold !== undefined && o.impactThreshold >= 0) events |= R.ActiveEvents.CONTACT_FORCE_EVENTS
+            if (o.collisionEvents || o.sensor) events |= R.ActiveEvents.COLLISION_EVENTS
+            col.setActiveEvents(events)
+            col.setActiveCollisionTypes(o.sensor || o.collisionEvents ? R.ActiveCollisionTypes.ALL : R.ActiveCollisionTypes.DEFAULT)
+        } else if (key === 'density') {
+            if (info.record) this._remass(info.record)
+            else col.setDensity(c.density)
+        }
+        this._readInfo(info, c)
+        this._needsRedraw = true
+        return true
     }
 
     private _recordOfCollider(c: PhysicsColliderComponent) {
@@ -714,21 +828,76 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return d
     }
 
-    private _registerCollider(col: RAPIER.Collider, object: IObject3D, record: BodyRecord | null, comp: PhysicsColliderComponent | null) {
-        const info: ColliderInfo = {
-            object, bodyObject: record?.object ?? object, record, comp,
-            contactEvents: !!comp?.contactEvents, hitEvents: !!comp?.hitEvents, hitThreshold: comp?.hitThreshold ?? 0,
-            sensor: !!comp?.sensor, materialId: comp?.materialId ?? 0,
-        }
-        if (info.hitEvents) this._hitColliders++
-        this._colliderInfo.set(col.handle, info)
+    private _infoId = 0
+    /** The info of each collider component, kept while it plays (over rebuilds of its collider). */
+    private readonly _infos = new Map<PhysicsColliderComponent, ColliderInfo>()
+    /** Live colliders with hit events (the step reads the velocities before it while there are any). */
+    private readonly _hitInfos = new Set<ColliderInfo>()
+    /** Infos left without a collider by the last change: their touches end in {@link _settle}, unless rebuilt by then. */
+    private readonly _pendingEnd = new Set<ColliderInfo>()
+
+    private _readInfo(info: ColliderInfo, comp: PhysicsColliderComponent | null) {
+        info.contactEvents = !!comp?.contactEvents
+        info.hitEvents = !!comp?.hitEvents
+        info.hitThreshold = comp?.hitThreshold ?? 0
+        info.sensor = !!comp?.sensor
+        info.materialId = comp?.materialId ?? 0
+        if (info.hitEvents && info.live > 0) this._hitInfos.add(info)
+        else this._hitInfos.delete(info)
     }
 
+    /**
+     * Maps a new collider to its component's info (the same one over rebuilds; a fallback's or character's on its
+     * record) and marks it for the next queries (the broad phase has it after the next step).
+     */
+    private _registerCollider(col: RAPIER.Collider, object: IObject3D, record: BodyRecord | null, comp: PhysicsColliderComponent | null) {
+        let info = comp ? this._infos.get(comp) : record?.ownInfo
+        if (!info) {
+            info = {id: ++this._infoId, live: 0, object, bodyObject: object, record, comp, contactEvents: false, hitEvents: false, hitThreshold: 0, sensor: false, materialId: 0}
+            if (comp) this._infos.set(comp, info)
+            else if (record) record.ownInfo = info
+        }
+        info.object = object
+        info.bodyObject = record?.object ?? object
+        info.record = record
+        info.live++
+        this._readInfo(info, comp)
+        this._pendingEnd.delete(info)
+        this._colliderInfo.set(col.handle, info)
+        this._markQueryDirty(col)
+        return info
+    }
+
+    /**
+     * A collider goes (removed or rebuilt). Its touches wait: rebuilt, the next step carries on those it still has (and
+     * ends the others); removed, they end in {@link _settle}. The bodies it touched wake, so the step sees the pairs.
+     */
     private _unregisterCollider(col: RAPIER.Collider) {
         const info = this._colliderInfo.get(col.handle)
         if (!info) return
-        if (info.hitEvents) this._hitColliders--
         this._colliderInfo.delete(col.handle)
+        this._queryDirty.delete(col.handle)
+        if (--info.live > 0) return
+        this._hitInfos.delete(info)
+        this._pendingEnd.add(info)
+        if (!this._activePairs.size) return
+        for (const pair of this._activePairs.values()) {
+            if (pair.a !== info && pair.b !== info) continue
+            this._suspects.add(pair)
+            for (const r of [pair.a.record, pair.b.record]) if (r && r.type !== 'fixed' && r.body.isValid()) r.body.wakeUp()
+        }
+    }
+
+    /** Ends the touches of the colliders that went and were not made again (after a change, a removal, a reset). */
+    private _settle() {
+        if (!this._pendingEnd.size) return
+        for (const info of [...this._pendingEnd]) if (!info.live) this._endInfo(info)
+        this._pendingEnd.clear()
+    }
+
+    private _endInfo(info: ColliderInfo) {
+        this._pendingEnd.delete(info)
+        this._hitInfos.delete(info)
         this._endPairsOf(info)
     }
 
@@ -802,9 +971,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     /**
      * Creates the body of a component: as at the start of a play (from its object's pose, at rest or at its initial
      * velocity, asleep with `startAsleep`), or rebuilt mid-play from the body it replaces (`live`: its pose, velocities
-     * and sleep).
+     * and sleep; `ownInfo`: its fallback collider's info, so its touches carry on).
      */
-    private _createBody(c: PhysicsBodyComponent, live?: LiveState) {
+    private _createBody(c: PhysicsBodyComponent, live?: LiveState, ownInfo?: ColliderInfo | null) {
         const p = this.physics
         if (!p || this._records.has(c) || !c.enabled) return
         const o = c.object
@@ -821,7 +990,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             ...this.bodyOptions?.(c),
         })
         if (c.lockRotation.some(Boolean)) body.setEnabledRotations(!c.lockRotation[0], !c.lockRotation[1], !c.lockRotation[2], false)
-        const r: BodyRecord = {owner: c, object: o, body, type, mass: this._bodyMass(c), colliders: [], seq: ++this._seq, fallback: false, driven: type === 'kinematic', preLin: null, preAng: null}
+        const r: BodyRecord = {owner: c, object: o, body, type, mass: this._bodyMass(c), colliders: [], comps: [], ownInfo: ownInfo ?? null, seq: ++this._seq, fallback: false, driven: type === 'kinematic', preLin: null, preAng: null}
         this._records.set(c, r)
         this._byObject.set(o, r)
         this._buildColliders(r)
@@ -853,9 +1022,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _boundsUsersFrom(object: Object3D | null) {
         const rebuild = new Set<BodyRecord>()
         for (let a = object; a; a = a.parent) {
-            if (!(a as Object3D & {geometry?: BufferGeometry}).geometry?.isBufferGeometry) {
-                for (const c of this._colliderComps) {
-                    if (c.object !== a || !this._colliders.get(c)) continue
+            const comps = this._compsByObject.get(a)
+            if (comps && !(a as Object3D & {geometry?: BufferGeometry}).geometry?.isBufferGeometry) {
+                for (const c of comps) {
+                    if (!this._colliders.get(c)) continue
                     const body = this._bodyOf(c), r = body && this._records.get(body)
                     if (r) rebuild.add(r)
                     else if (!body) { this._removeCollider(c); this._createFixedCollider(c) }
@@ -877,11 +1047,16 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._records.delete(c)
         if (this._byObject.get(r.object) === r) this._byObject.delete(r.object)
         for (const col of r.colliders) this._unregisterCollider(col)
-        for (const [cc, col] of this._colliders) if (col && r.colliders.includes(col)) this._colliders.set(cc, null)
+        for (const cc of r.comps) {
+            // (a collider component that moved on to another body keeps its new collider)
+            const col = cc && this._colliders.get(cc)
+            if (col && r.colliders.includes(col)) this._colliders.set(cc!, null)
+        }
         // the object is free now (its pose can be restored); the body goes in _flushRemovals
         this.physics?.unbind(r.object)
         this._pendingRemovals.push({seq: r.seq, body: r.body, colliders: r.colliders.slice()})
         r.colliders.length = 0
+        r.comps.length = 0
         // its joints go with it (Rapier removes them with the body); rebuilt when the body comes back
         for (const jr of this._joints.values()) if (jr.bodyA === r.body || jr.bodyB === r.body) { jr.joint = null; jr.bodyA = jr.bodyB = null }
         this._jointsDirty = true
@@ -896,17 +1071,18 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const p = this.physics!
         if (r.owner instanceof CharacterControllerComponent) return
         const owner = r.owner
-        // a collider component that was a fixed collider until this body came above it
-        for (const c of this._colliderComps) {
-            const col = this._colliders.get(c)
-            if (col && this._fixedSeq.has(col) && this._bodyOf(c) === owner) this._removeCollider(c)
-        }
-        // or that was on a body above until this body came between them: that body is rebuilt without it, below
+        const own = this._ownColliders(owner)
         const previous = new Set<BodyRecord>()
-        for (const c of this._colliderComps) {
+        for (const c of own) {
             const col = this._colliders.get(c)
-            if (!col || this._bodyOf(c) !== owner || r.colliders.includes(col)) continue
-            for (const other of this._records.values()) if (other !== r && other.colliders.includes(col)) previous.add(other)
+            if (!col || r.colliders.includes(col)) continue
+            // a collider component that was a fixed collider until this body came above it
+            if (this._fixedSeq.has(col)) this._removeCollider(c)
+            // or that was on a body above until this body came between them: that body is rebuilt without it, below
+            else {
+                const other = this._colliderInfo.get(col.handle)?.record
+                if (other && other !== r) previous.add(other)
+            }
         }
         this._flushRemovals()
         for (const col of r.colliders) {
@@ -914,11 +1090,11 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             p.removeCollider(col, true)
         }
         r.colliders.length = 0
+        r.comps.length = 0
         const o = r.object
         const frame = worldPose(o)
         const dynamic = r.type === 'dynamic'
-        for (const c of this._colliderComps) {
-            if (this._bodyOf(c) !== owner) continue
+        for (const c of own) {
             const desc = this._colliderDesc(c, frame, dynamic)
             const col = desc ? p.addCollider(desc, this._colliderOptions(c), r.body) : null
             this._colliders.set(c, col)
@@ -927,6 +1103,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 continue
             }
             r.colliders.push(col)
+            r.comps.push(c)
             this._registerCollider(col, c.object, r, c)
         }
         r.fallback = !r.colliders.length
@@ -937,12 +1114,24 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (desc) {
                 const col = p.addCollider(desc, {}, r.body)
                 r.colliders.push(col)
+                r.comps.push(null)
                 this._registerCollider(col, o, r, null)
             } else console.warn('PhysicsBodyComponent: no geometry to make a collider from', o)
         }
         this._applyMass(r)
         this._needsRedraw = true
         for (const other of previous) this._buildColliders(other)
+    }
+
+    /** The colliders' masses from their densities again, then the body's total (a changed density or mass). */
+    private _remass(r: BodyRecord) {
+        for (let i = 0; i < r.colliders.length; i++) {
+            const comp = r.comps[i]
+            const o = comp ? this._colliderOptions(comp) : null
+            if (o?.mass !== undefined) r.colliders[i].setMass(o.mass)
+            else r.colliders[i].setDensity(o?.density ?? 1)
+        }
+        this._applyMass(r)
     }
 
     private _applyMass(r: BodyRecord) {
@@ -962,18 +1151,22 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     // ---------- characters ----------
 
-    private _addCharacter(c: CharacterControllerComponent) {
+    /**
+     * Makes a character's body and mover: at its object's pose (a play starts), or moving on from the body it replaces
+     * (`live`, after a change of its shape or mode).
+     */
+    private _addCharacter(c: CharacterControllerComponent, live?: {position: V3Like, quaternion: Q4Like, linvel: V3Like, ownInfo: ColliderInfo | null, mover: ICharacterMover | null}) {
         if (this._characters.has(c)) return
         this._playStarts()
         this._charComps.add(c)
-        this._poses.save(c.object)
+        if (!live) this._poses.save(c.object)
         const p = this.physics
         if (!p) return
         this._flushRemovals()
         const spec = characterBodySpec(c)
         const engine = spec.type === 'kinematic' && this.engineCharacters
         const o = c.object
-        const pose = worldPose(o)
+        const pose = live ?? worldPose(o)
         const body = p.createBody({type: spec.type, position: pose.position, rotation: pose.quaternion, canSleep: false, linearDamping: 0, angularDamping: 0, gravityScale: spec.gravityScale})
         if (spec.type === 'dynamic') body.lockRotations(true, false)
         // Rapier's controller moves a capsule down to the feet (it climbs steps itself); the core movers float it
@@ -982,15 +1175,44 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const col = p.addCollider(desc, {friction: 0, restitution: 0, density: 1}, body)
         if (spec.mass > 0) col.setMass(spec.mass)
         body.recomputeMassPropertiesFromColliders()
-        const r: BodyRecord = {owner: c, object: o, body, type: spec.type, mass: spec.mass, colliders: [col], seq: ++this._seq, fallback: false, driven: false, preLin: null, preAng: null}
+        const r: BodyRecord = {owner: c, object: o, body, type: spec.type, mass: spec.mass, colliders: [col], comps: [null], ownInfo: live?.ownInfo ?? null, seq: ++this._seq, fallback: false, driven: false, preLin: null, preAng: null}
         this._records.set(c, r)
         this._byObject.set(o, r)
         this._registerCollider(col, o, r, null)
         p.bind(o, body)
         const cr: CharacterRecord = {comp: c, record: r, mover: null}
         this._characters.set(c, cr)
-        cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c)
+        const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c)
+        if (live) {
+            if (spec.type === 'dynamic') body.setLinvel(live.linvel, true)
+            if (live.mover && mover instanceof ACharacterMover) mover.carryOver(live.mover)
+            mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
+        }
         this._needsRedraw = true
+    }
+
+    /**
+     * A character setting changed: its shape or mode makes the body and mover again, moving on from where the body is
+     * at its velocity; the mass and gravity scale go on the live body, Rapier's controller takes its settings again; the
+     * speeds, friction and jump are read by the mover each step.
+     */
+    private _refreshCharacter(c: CharacterControllerComponent, key: string) {
+        if (!this._charComps.has(c)) return
+        const cr = this._characters.get(c)
+        if (!cr) return
+        const r = cr.record, b = r.body
+        if (CharacterControllerComponent.BodyKeys.includes(key)) {
+            const live = {position: v3of(b.translation()), quaternion: q4of(b.rotation()), linvel: v3of(b.linvel()), ownInfo: r.ownInfo, mover: cr.mover}
+            this._dropCharacter(c)
+            this._addCharacter(c, live)
+            return
+        }
+        if (key === 'mass' && r.type === 'dynamic') {
+            r.mass = Math.max(c.mass, 1e-3)
+            r.colliders[0]?.setMass(r.mass)
+            b.recomputeMassPropertiesFromColliders()
+        } else if (key === 'gravityScale' && r.type === 'dynamic') b.setGravityScale(c.gravityScale, true)
+        if (cr.mover instanceof RapierCharacterMover) cr.mover.configure()
     }
 
     /** Removes a character's mover and body (its pose is left as it is). */
@@ -1002,12 +1224,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._removeBody(c)
     }
 
-    private _removeCharacter(c: CharacterControllerComponent, keepPose = false) {
+    private _removeCharacter(c: CharacterControllerComponent) {
         this._dropCharacter(c)
-        if (!keepPose) {
-            this._charComps.delete(c)
-            this._poses.restore(c.object, false, RapierPhysicsPlugin.PluginType)
-        }
+        this._charComps.delete(c)
+        this._poses.restore(c.object, false, RapierPhysicsPlugin.PluginType)
         this._needsRedraw = true
     }
 
@@ -1027,12 +1247,35 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     /** The world anchor: a fixed body at the origin for joints with no target. */
     private _worldBody: RAPIER.RigidBody | null = null
 
+    /**
+     * The joint's target object in the scene: `targetObject`, else `target` (a uuid or a name). Null when it names none
+     * or one that is not in the scene (removed, or a name that never matched): see {@link _buildJoints}.
+     */
     private _targetObject(c: PhysicsJointComponent): Object3D | null {
-        if (c.targetObject) return c.targetObject
+        const scene = this._viewer?.scene
+        if (!scene) return null
+        if (c.targetObject) {
+            let o: Object3D | null = c.targetObject
+            while (o && o !== scene) o = o.parent
+            return o ? c.targetObject : null
+        }
         const t = c.target
-        if (!t || !this._viewer) return null
-        const scene = this._viewer.scene
+        if (!t) return null
         return scene.getObjectByProperty('uuid', t) ?? scene.getObjectByName(t) ?? null
+    }
+
+    /**
+     * Whether a joint names a target that is not there now: it is then no joint at all (not a joint to the world, whose
+     * frame B would be the old target's), until the target is back. A name that never matched is warned about once.
+     */
+    private _targetMissing(c: PhysicsJointComponent, jr: JointRecord, target: Object3D | null) {
+        if (!c.targetObject && !c.target) return false
+        if (target) {
+            jr.resolved = true
+            return false
+        }
+        if (!jr.resolved) this._warnOnce('jointTarget:' + c.uuid + ':' + c.target, `RapierPhysicsPlugin: the joint's target "${c.target || c.targetObject?.name || ''}" is not in the scene; the joint waits for it`, c.object)
+        return true
     }
 
     private _jointRecordOf(object: Object3D | null): BodyRecord | null {
@@ -1060,10 +1303,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._flushRemovals()
         for (const c of this._jointComps) {
             let jr = this._joints.get(c)
-            if (!jr) this._joints.set(c, jr = {joint: null, bodyA: null, bodyB: null, frameB: null})
+            if (!jr) this._joints.set(c, jr = {joint: null, bodyA: null, bodyB: null, frameB: null, resolved: false})
             if (c.broken) continue
             const ra = this._jointRecordOf(c.object)
             const target = this._targetObject(c)
+            if (this._targetMissing(c, jr, target)) {
+                if (jr.joint) this._removeJoint(c, true)
+                continue
+            }
             const rb = target ? this._jointRecordOf(target) : null
             if (!ra || target && !rb) continue
             const bodyB = rb?.body ?? this._anchor()
@@ -1160,10 +1407,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private readonly _warned = new Set<string>()
-    private _warnOnce(key: string, msg: string) {
+    private _warnOnce(key: string, msg: string, ...args: unknown[]) {
         if (this._warned.has(key)) return
         this._warned.add(key)
-        console.warn(msg)
+        console.warn(msg, ...args)
     }
 
     // ---------- steps and events ----------
@@ -1173,8 +1420,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _beforeStep = () => {
         const p = this.physics!
         const dt = p.dt
+        // a change between the frames left colliders without their touches: those end before the step
+        this._settle()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
-        if (this._hitColliders > 0) {
+        if (this._hitInfos.size > 0) {
             // the velocities before the step: a hit's approach speed (after the step the contact has stopped it)
             for (const r of this._records.values()) {
                 if (r.type === 'fixed') continue
@@ -1186,36 +1435,69 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
+    /** The events of the step, dispatched after it, and each one's pair id (see {@link _endPairsOf}). */
     private readonly _events: PhysicsEvent[] = []
+    private readonly _eventPairs: string[] = []
+    /** The index of the event being dispatched (-1: none). */
+    private _dispatching = -1
     private readonly _activePairs = new Map<string, ActivePair>()
+    /** Pairs of a collider that was rebuilt: carried on by a start in the next step, else they end after it. */
+    private readonly _suspects = new Set<ActivePair>()
 
-    private _pairId(h1: number, h2: number) {
-        return h1 < h2 ? h1 + ':' + h2 : h2 + ':' + h1
+    private _pairId(a: ColliderInfo, b: ColliderInfo) {
+        return a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id
+    }
+
+    private _queue(e: PhysicsEvent, pairId: string) {
+        this._events.push(e)
+        this._eventPairs.push(pairId)
+    }
+
+    /** The end event of a pair (null for a pair of a hit collider without contact events). */
+    private _endEvent(pair: ActivePair) {
+        return pair.sensor ? this._sensorEvent('sensorExit', pair.a, pair.b, pair.id) : pair.touch ? this._touchEvent('touchEnd', pair.a, pair.b, pair.id) : null
     }
 
     private _onCollision = (e: CollisionEvent) => {
         const a = this._colliderInfo.get(e.collider1.handle), b = this._colliderInfo.get(e.collider2.handle)
         if (!a || !b) return
-        const id = this._pairId(e.collider1.handle, e.collider2.handle)
+        const id = this._pairId(a, b)
+        const pair = this._activePairs.get(id)
+        if (!e.started) {
+            // only a pair that began ends (a stop for a pair nobody saw start is not an end)
+            if (!pair) return
+            this._activePairs.delete(id)
+            this._suspects.delete(pair)
+            const end = this._endEvent(pair)
+            if (end) this._queue(end, id)
+            return
+        }
+        if (pair) {
+            // a rebuilt collider still touching: the touch goes on (no new begin, no hit)
+            if (pair.sensor === e.sensor) {
+                this._suspects.delete(pair)
+                return
+            }
+            // it became a sensor or stopped being one: the old pair ends, the new one begins
+            this._activePairs.delete(id)
+            this._suspects.delete(pair)
+            const end = this._endEvent(pair)
+            if (end) this._queue(end, id)
+        }
         if (e.sensor) {
-            const sensorIsA = a.sensor
-            const s = sensorIsA ? a : b, o = sensorIsA ? b : a
-            if (e.started) this._activePairs.set(id, {a: s, b: o, sensor: true, touch: false})
-            else this._activePairs.delete(id)
-            this._events.push(this._sensorEvent(e.started ? 'sensorEnter' : 'sensorExit', s, o, id))
+            const s = a.sensor ? a : b, o = a.sensor ? b : a
+            this._activePairs.set(id, {id, a: s, b: o, sensor: true, touch: false})
+            this._queue(this._sensorEvent('sensorEnter', s, o, id), id)
             return
         }
         const touch = a.contactEvents || b.contactEvents
-        if (e.started) {
-            if (touch) this._activePairs.set(id, {a, b, sensor: false, touch})
-            if (touch) this._events.push(this._touchEvent('touchBegin', a, b, id))
-            if (a.hitEvents || b.hitEvents) {
-                const hit = this._hitEvent(e.collider1, e.collider2, a, b)
-                if (hit) this._events.push(hit)
-            }
-        } else if (touch) {
-            this._activePairs.delete(id)
-            this._events.push(this._touchEvent('touchEnd', a, b, id))
+        const hits = a.hitEvents || b.hitEvents
+        if (!touch && !hits) return
+        this._activePairs.set(id, {id, a, b, sensor: false, touch})
+        if (touch) this._queue(this._touchEvent('touchBegin', a, b, id), id)
+        if (hits) {
+            const hit = this._hitEvent(e.collider1, e.collider2, a, b)
+            if (hit) this._queue(hit, id)
         }
     }
 
@@ -1274,15 +1556,31 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _afterStep = () => {
+        // the broad phase has every collider where it is now (see _markQueryDirty)
+        if (this._queryDirty.size) this._clearQueryDirty()
         if (this._forced.length) {
             for (const b of this._forced) if (b.isValid()) { b.resetForces(false); b.resetTorques(false) }
             this._forced.length = 0
         }
+        // pairs of rebuilt colliders that did not start again in this step: they stopped touching
+        if (this._suspects.size) {
+            for (const pair of this._suspects) {
+                this._activePairs.delete(pair.id)
+                const end = this._endEvent(pair)
+                if (end) this._queue(end, pair.id)
+            }
+            this._suspects.clear()
+        }
         const events = this._events
         if (events.length) {
-            // dispatched after the step, in order; listeners may add events (none are lost)
-            for (const e of events) this._dispatch(e)
+            // dispatched after the step, in order; a listener's changes can drop events still queued (see _endPairsOf)
+            for (let i = 0; i < events.length; i++) {
+                this._dispatching = i
+                this._dispatch(events[i])
+            }
+            this._dispatching = -1
             events.length = 0
+            this._eventPairs.length = 0
         }
         this._stepEvent.dt = this.physics!.dt
         this.dispatchEvent(this._stepEvent)
@@ -1296,13 +1594,31 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         dispatchPhysicsEvent(e)
     }
 
-    /** Reports the end of a removed collider's touches and overlaps at once (no step will). */
+    /**
+     * Reports the end of a removed collider's touches and overlaps at once (no step will). A pair whose begin is still
+     * queued (a listener removed the collider while the step's events were dispatched) did not begin for anyone: its
+     * queued events are dropped and no end is sent.
+     */
     private _endPairsOf(info: ColliderInfo) {
         if (!this._activePairs.size) return
         for (const [id, pair] of this._activePairs) {
             if (pair.a !== info && pair.b !== info) continue
             this._activePairs.delete(id)
-            this._dispatch(pair.sensor ? this._sensorEvent('sensorExit', pair.a, pair.b, id) : this._touchEvent('touchEnd', pair.a, pair.b, id))
+            this._suspects.delete(pair)
+            let begunUnseen = false
+            if (this._dispatching >= 0) {
+                const events = this._events, pairs = this._eventPairs
+                for (let i = events.length - 1; i > this._dispatching; i--) {
+                    if (pairs[i] !== id) continue
+                    const t = events[i].type
+                    if (t === 'touchBegin' || t === 'sensorEnter' || t === 'hit') begunUnseen = true
+                    events.splice(i, 1)
+                    pairs.splice(i, 1)
+                }
+            }
+            if (begunUnseen) continue
+            const end = this._endEvent(pair)
+            if (end) this._dispatch(end)
         }
     }
 
@@ -1315,6 +1631,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!r) return false
         if (linear) r.body.linvel(linear)
         if (angular) r.body.angvel(angular)
+        return true
+    }
+
+    getPose(object: Object3D, position?: Vector3, quaternion?: Quaternion) {
+        const r = this._byObject.get(object)
+        if (!r) return false
+        if (position) r.body.translation(position)
+        if (quaternion) r.body.rotation(quaternion)
         return true
     }
 
@@ -1358,6 +1682,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!r) return
         r.body.setTranslation(position, true)
         if (quaternion) r.body.setRotation(quaternion, true)
+        // the queries before the next step find it here (see _queryDirty)
+        for (const col of r.colliders) this._markQueryDirty(col)
         if (r.driven) {
             // the object goes there and the body starts following it from there (a teleport, not a sweep)
             setObjectWorldPose(object, position, quaternion)
@@ -1387,95 +1713,178 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     // ---------- queries (IPhysicsPlugin) ----------
 
+    /**
+     * Colliders made or moved since the last step, by handle. rapier.js 0.21 has no query pipeline to update between
+     * steps: its queries read the broad phase, which a step updates. A collider added since, or one whose body was
+     * teleported (setPose), is missing there or at its old place, so the queries skip it in the broad phase and test it
+     * directly, where it is now. Cleared after each step.
+     */
+    private readonly _queryDirty = new Map<number, RAPIER.Collider>()
+    private _propagated = true
+
+    private _markQueryDirty(col: RAPIER.Collider) {
+        this._queryDirty.set(col.handle, col)
+        this._propagated = false
+    }
+
+    private _clearQueryDirty() {
+        this._queryDirty.clear()
+        this._propagated = true
+    }
+
+    /** Before a query: the moved bodies' colliders where their bodies are now (Rapier does it at the next step). */
+    private _prepareQuery() {
+        if (this._queryDirty.size && !this._propagated) {
+            this.physics!.world.propagateModifiedBodyPositionsToColliders()
+            this._propagated = true
+        }
+    }
+
     private _ray: RAPIER.Ray | null = null
     private _qOptions: PhysicsQueryOptions | undefined
+    /** The colliders' filter in the broad phase: the options, and not a collider tested directly (see _queryDirty). */
     private readonly _queryPredicate = (collider: RAPIER.Collider) => {
+        if (this._queryDirty.size && this._queryDirty.has(collider.handle)) return false
+        return this._passes(collider)
+    }
+
+    /**
+     * Whether a collider passes the query's options: a collider of a component (or body) of this plugin, the mask
+     * against its layer, without `layer` its own mask unchecked (with it Rapier's groups test both, see {@link _groups}),
+     * the excluded objects and the predicate.
+     */
+    private _passes(collider: RAPIER.Collider) {
         const info = this._colliderInfo.get(collider.handle)
         if (!info) return false
         const o = this._qOptions
         if (!o) return true
+        if (o.layer === undefined && o.mask !== undefined && !((collider.collisionGroups() >>> 16) & o.mask)) return false
         if (o.exclude?.length && (o.exclude.includes(info.object) || o.exclude.includes(info.bodyObject))) return false
         if (o.predicate && !o.predicate(info.object)) return false
         return true
+    }
+
+    /** {@link _passes} for a collider tested directly (no broad-phase filter): the sensors and the two-way groups too. */
+    private _passesDirect(collider: RAPIER.Collider) {
+        if (!collider.isValid()) return false
+        const o = this._qOptions
+        if (!o?.includeSensors && collider.isSensor()) return false
+        if (o?.layer !== undefined) {
+            const g = collider.collisionGroups()
+            if (!((g >>> 16) & (o.mask ?? ALL_GROUPS)) || !((g & 0xffff) & o.layer)) return false
+        }
+        return this._passes(collider)
     }
 
     private _flags(options?: PhysicsQueryOptions) {
         return options?.includeSensors ? undefined : this.physics!.R.QueryFilterFlags.EXCLUDE_SENSORS
     }
 
+    /**
+     * Rapier's groups for a query with a `layer`: its layers against the colliders' masks, its mask against their layers.
+     * Without one the colliders' masks are not checked, which no groups can say (a collider with mask 0 fails every groups
+     * test): no groups, the mask is checked on the colliders' layers in the predicate ({@link _passes}).
+     */
     private _groups(options?: PhysicsQueryOptions) {
-        // the query's layers (its membership: all unless given) against the colliders' masks, and its mask against their layers
-        return collisionGroups(options?.layer ?? ALL_GROUPS, options?.mask ?? ALL_GROUPS)
+        return options?.layer === undefined ? undefined : collisionGroups(options.layer, options.mask ?? ALL_GROUPS)
     }
 
-    private _hitOf(collider: RAPIER.Collider, point: V3Like, normal: V3Like, distance: number): PhysicsRayHit | null {
+    /** A hit. A ray from inside a collider hits it at distance 0, the normal against the ray (the contract's). */
+    private _hitOf(collider: RAPIER.Collider, point: V3Like, normal: V3Like, distance: number, dir?: V3Like): PhysicsRayHit | null {
         const info = this._colliderInfo.get(collider.handle)
         if (!info) return null
         const velocity = new Vector3()
         const body = collider.parent()
         if (body && !body.isFixed()) body.velocityAtPoint(point, velocity)
+        const n = new Vector3(normal.x, normal.y, normal.z)
+        if (dir && distance <= 0) n.set(-dir.x, -dir.y, -dir.z)
         return {
             object: info.bodyObject, collider: info.object, point: new Vector3(point.x, point.y, point.z),
-            normal: new Vector3(normal.x, normal.y, normal.z), distance, materialId: info.materialId, velocity,
+            normal: n, distance, materialId: info.materialId, velocity,
         }
     }
 
     raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit | null {
         const p = this.physics
         if (!p || !this._ray) return null
+        this._prepareQuery()
         const dir = _v1.set(direction.x, direction.y, direction.z).normalize()
         const ray = this._ray
         setV(ray.origin, origin)
         setV(ray.dir, dir)
         this._qOptions = options
+        // solid: a ray from inside a collider hits it at once
         const hit = p.world.castRayAndGetNormal(ray, maxDistance, true, this._flags(options), this._groups(options), undefined, undefined, this._queryPredicate)
+        let col = hit?.collider ?? null, t = hit ? hit.timeOfImpact : Infinity
+        const n = _v2
+        if (hit) n.set(hit.normal.x, hit.normal.y, hit.normal.z)
+        if (this._queryDirty.size) {
+            for (const c of this._queryDirty.values()) {
+                if (!this._passesDirect(c)) continue
+                const h = c.castRayAndGetNormal(ray, Math.min(maxDistance, t), true)
+                if (h && h.timeOfImpact < t) { col = c; t = h.timeOfImpact; n.set(h.normal.x, h.normal.y, h.normal.z) }
+            }
+        }
         this._qOptions = undefined
-        if (!hit) return null
-        const t = hit.timeOfImpact
-        return this._hitOf(hit.collider, {x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t}, hit.normal, t)
+        if (!col) return null
+        return this._hitOf(col, {x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t}, n, t, dir)
     }
 
     raycastAll(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit[] {
         const p = this.physics
         const out: PhysicsRayHit[] = []
         if (!p || !this._ray) return out
+        this._prepareQuery()
         const dir = new Vector3(direction.x, direction.y, direction.z).normalize()
         const ray = this._ray
         setV(ray.origin, origin)
         setV(ray.dir, dir)
         this._qOptions = options
-        p.world.intersectionsWithRay(ray, maxDistance, true, hit => {
-            const t = hit.timeOfImpact
-            const h = this._hitOf(hit.collider, {x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t}, hit.normal, t)
+        const add = (c: RAPIER.Collider, t: number, normal: V3Like) => {
+            const h = this._hitOf(c, {x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t}, normal, t, dir)
             if (h) out.push(h)
+        }
+        p.world.intersectionsWithRay(ray, maxDistance, true, hit => {
+            add(hit.collider, hit.timeOfImpact, hit.normal)
             return true
         }, this._flags(options), this._groups(options), undefined, undefined, this._queryPredicate)
+        for (const c of this._queryDirty.values()) {
+            if (!this._passesDirect(c)) continue
+            const h = c.castRayAndGetNormal(ray, maxDistance, true)
+            if (h) add(c, h.timeOfImpact, h.normal)
+        }
         this._qOptions = undefined
         return out.sort((a, b) => a.distance - b.distance)
     }
 
-    private readonly _shapes = new WeakMap<PhysicsShape, RAPIER.Shape>()
+    /** Rapier shapes of the query descriptions, by their sizes (a description changed between calls gets a new one). */
+    private readonly _shapes = new PhysicsShapeCache<RAPIER.Shape>(1)
+    private readonly _makeShape = (shape: PhysicsShape) => rapierShape(this.physics!.R, shape)
     private _rapierShape(shape: PhysicsShape) {
-        let s = this._shapes.get(shape)
-        if (!s) {
-            s = rapierShape(this.physics!.R, shape) ?? undefined
-            if (s) this._shapes.set(shape, s)
-        }
-        return s ?? null
+        return this._shapes.get(shape, this._makeShape)
     }
+
+    private readonly _zero = {x: 0, y: 0, z: 0}
 
     shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions): PhysicsShapeHit | null {
         const p = this.physics
         const s = p && this._rapierShape(shape)
         if (!p || !s) return null
+        this._prepareQuery()
         this._qOptions = options
         // stopAtPenetration false: a shape inside a collider and moving out of it is let go (a mover pushed out)
         const hit = p.world.castShape(position, quaternion, translation, s, 0, 1, false, this._flags(options), this._groups(options), undefined, undefined, this._queryPredicate)
+        let col = hit?.collider ?? null, f = hit ? hit.time_of_impact : Infinity
+        let witness: V3Like | null = hit ? v3of(hit.witness1) : null, normal: V3Like | null = hit ? v3of(hit.normal1) : null
+        for (const c of this._queryDirty.values()) {
+            if (!this._passesDirect(c)) continue
+            const h = c.castShape(this._zero, s, position, quaternion, translation, 0, Math.min(1, f), false)
+            if (h && h.time_of_impact < f) { col = c; f = h.time_of_impact; witness = v3of(h.witness1); normal = v3of(h.normal1) }
+        }
         this._qOptions = undefined
-        if (!hit) return null
+        if (!col) return null
         const len = Math.hypot(translation.x, translation.y, translation.z)
-        const f = hit.time_of_impact
-        const h = this._hitOf(hit.collider, hit.witness1, hit.normal1, f * len)
+        const h = this._hitOf(col, witness!, normal!, f * len)
         if (!h) return null
         return {...h, fraction: f, startedInside: f <= 1e-7}
     }
@@ -1485,28 +1894,34 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const s = p && this._rapierShape(shape)
         const out: PhysicsContactPlane[] = []
         if (!p || !s) return out
+        this._prepareQuery()
         const margin = Math.max(options?.margin ?? 0, 0)
         const ext = boundingRadius(shape) + margin
         const mask = options?.mask ?? ALL_GROUPS
         const sensors = !!options?.includeSensors
         this._qOptions = options
-        p.world.collidersWithAabbIntersectingAabb(position, {x: ext, y: ext, z: ext}, collider => {
-            if (!sensors && collider.isSensor()) return true
-            // the collider's filter has to accept the query's mask (its memberships: all) and its layer the mask
-            const groups = collider.collisionGroups()
-            if (!((groups >>> 16) & mask)) return true
-            if (options?.layer !== undefined && !((groups & 0xffff) & options.layer)) return true
-            if (!this._queryPredicate(collider)) return true
+        const test = (collider: RAPIER.Collider) => {
             const ct = collider.contactShape(s, position, quaternion, margin)
-            if (!ct || ct.distance > margin) return true
+            if (!ct || ct.distance > margin) return
             const info = this._colliderInfo.get(collider.handle)!
             out.push({
                 object: info.bodyObject, collider: info.object,
                 normal: new Vector3(ct.normal1.x, ct.normal1.y, ct.normal1.z), depth: -ct.distance,
                 point: new Vector3(ct.point1.x, ct.point1.y, ct.point1.z),
             })
+        }
+        p.world.collidersWithAabbIntersectingAabb(position, {x: ext, y: ext, z: ext}, collider => {
+            if (this._queryDirty.has(collider.handle)) return true
+            if (!sensors && collider.isSensor()) return true
+            // the collider's filter has to accept the query's mask (its memberships: all) and its layer the mask
+            const groups = collider.collisionGroups()
+            if (!((groups >>> 16) & mask)) return true
+            if (options?.layer !== undefined && !((groups & 0xffff) & options.layer)) return true
+            if (!this._passes(collider)) return true
+            test(collider)
             return true
         })
+        for (const c of this._queryDirty.values()) if (this._passesDirect(c)) test(c)
         this._qOptions = undefined
         return out
     }

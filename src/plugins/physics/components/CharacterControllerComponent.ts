@@ -37,6 +37,14 @@ export class CharacterControllerComponent extends APhysicsComponent {
         'pushBodies', 'mass',
     ]
 
+    /**
+     * The state keys that change the character's body (its type or shape): after a change of one of these a plugin
+     * makes the body and mover again, moving on from where the body is, at its velocity
+     * (`ACharacterMover.carryOver`). Any other setting changes in place: the movers read the speeds, the friction and
+     * the jump each step, the plugin sets the mass and the gravity scale on the live body.
+     */
+    static readonly BodyKeys: readonly string[] = ['mode', 'shape', 'radius', 'height', 'up', 'stepHeight']
+
     mode: CharacterMode = 'kinematic'
     shape: CharacterShape = 'capsule'
     /** The capsule's radius (half the box's width). */
