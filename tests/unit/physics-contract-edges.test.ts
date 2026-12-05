@@ -384,6 +384,25 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(most).toBeLessThan(0.05)
     })
 
+    test('a thin disc or card swept along its thin axis finds a thin board across its path', () => {
+        const ctx = setup(engine)
+        const board = ctx.add(new Mesh(new BoxGeometry(4, 0.02, 4)))
+        board.position.set(0, 0.25, 0)
+        board.updateMatrixWorld(true)
+        ctx.ecp.addComponent(board as any, tp.PhysicsColliderComponent)
+        ctx.frame()
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        const down = {x: 0, y: -1, z: 0}
+        const disc = {type: 'cylinder' as const, radius: 1, halfHeight: 0.001}
+        const h1 = ctx.plugin.shapeCast(disc, {x: 0, y: 0.5, z: 0}, q, down, {exclude: [ctx.ground]})
+        expect(h1?.object).toBe(board)
+        expect(h1?.fraction).toBeCloseTo(0.5 - 0.001 - 0.26, 2)
+        const card = {type: 'hull' as const, points: new Float32Array([-1, -0.002, -1, 1, -0.002, -1, 1, -0.002, 1, -1, -0.002, 1, -1, 0.002, -1, 1, 0.002, -1, 1, 0.002, 1, -1, 0.002, 1])}
+        const h2 = ctx.plugin.shapeCast(card, {x: 0, y: 0.5, z: 0}, q, down, {exclude: [ctx.ground]})
+        expect(h2?.object).toBe(board)
+        expect(h2?.fraction).toBeCloseTo(0.5 - 0.002 - 0.26, 2)
+    })
+
     test('a ray from inside that ends inside still hits at distance 0; one from inside the bounds but outside the shape does not', () => {
         const ctx = setup(engine)
         const s = ctx.add(new Mesh(new SphereGeometry(1, 32, 16)))

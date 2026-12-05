@@ -164,7 +164,7 @@ interface ActivePair {
     touch: boolean
 }
 
-const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _s = new Vector3()
+const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _s = new Vector3()
 const _vTeleport = new Vector3()
 /** The collider component properties live shapes take in place (no rebuild: their contacts carry on). */
 const inPlaceColliderKeys = ['friction', 'restitution', 'density', 'materialId', 'filterLayer', 'filterMask', 'contactEvents', 'hitEvents', 'hitThreshold']
@@ -2327,8 +2327,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     /**
-     * Sweeps the shape (cannon-es has no shape cast): overlaps along the translation in steps of at most half the
-     * shape's smallest size, then bisection to the first contact (12 halvings). A collider the shape starts in and moves
+     * Sweeps the shape (cannon-es has no shape cast): overlaps along the translation in steps of a quarter of the shape's
+     * width along it, where its bounds meet a candidate's, then bisection to the first contact (12 halvings). A collider the shape starts in and moves
      * out of is let go (as Rapier's cast with stopAtPenetration off).
      */
     shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions): PhysicsShapeHit | null {
@@ -2340,6 +2340,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (this._setQuery(shape, position, quaternion, mask) < 0) return null
         const aabb = new C.AABB()
         aabb.copy(q.aabb)
+        const aabb0Lo = aabb.lowerBound.clone(), aabb0Hi = aabb.upperBound.clone()
         q.position.set(position.x + translation.x, position.y + translation.y, position.z + translation.z)
         q.aabbNeedsUpdate = true
         q.updateAABB()
@@ -2362,14 +2363,24 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         const start = blocking(0)
         if (start) return {...this._shapeHit(start, 0, 0), startedInside: true}
-        const step = Math.max(minHalfSize(shape) * 0.5, 1e-4)
-        const n = Math.max(1, Math.ceil(len / step))
+        if (!(len > 0)) return null
+        // sampled in steps of a quarter of the shape's width along the sweep (see widthAlong), only where its bounds meet a
+        // candidate's: the shapes can't touch elsewhere, and a thin shape's fine steps cost nothing in the open (a 2 mm
+        // disc swept 3 m: 6,000 overlaps, 13 ms a cast; a few now)
+        const dt = Math.max(widthAlong(shape, quaternion, {x: translation.x / len, y: translation.y / len, z: translation.z / len}) * 0.25, 1e-4) / len
+        const spans = sweptSpans(aabb0Lo, aabb0Hi, translation, cands, this._sweepSpans)
         let lo = 0, hi = -1, hit: PhysicsContactPlane | null = null
-        for (let i = 1; i <= n; i++) {
-            const t = i / n
-            const b = blocking(t)
-            if (b) { hi = t; hit = b; break }
-            lo = t
+        outer: for (let s = 0; s < spans.length; s += 2) {
+            const a = spans[s], b = spans[s + 1]
+            // at a the bounds just touch: nothing overlaps yet
+            if (a > lo) lo = a
+            for (let t = lo + dt; ; t += dt) {
+                const tt = Math.min(t, b)
+                const bl = blocking(tt)
+                if (bl) { hi = tt; hit = bl; break outer }
+                lo = tt
+                if (tt >= b) break
+            }
         }
         if (hi < 0) return null
         for (let k = 0; k < 12; k++) {
@@ -2379,6 +2390,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         return {...this._shapeHit(hit!, lo, lo * len), startedInside: false}
     }
+
+    private readonly _sweepSpans: number[] = []
 
     private _shapeHit(p: PhysicsContactPlane, fraction: number, distance: number): PhysicsShapeHit {
         const info = this._planeInfo.get(p)!
@@ -2402,15 +2415,79 @@ function capsuleSpheres(C: CannonModule, radius: number, halfHeight: number): Ca
 }
 
 /** Half the smallest size of a shape (the sweep's step). */
-function minHalfSize(shape: PhysicsShape): number {
+/**
+ * The shape's width along a unit direction `d` (world space; the shape turned by `q`, its axis local y): a sweep along
+ * `d` sampled at a quarter of it has a sample while the shape enters anything lying across its path (a thin disc swept
+ * along its axis is as wide as it is thick, not as its radius).
+ */
+function widthAlong(shape: PhysicsShape, q: Q4Like, d: V3Like): number {
+    const l = _v3.set(d.x, d.y, d.z).applyQuaternion(_q3.set(-q.x, -q.y, -q.z, q.w))
+    const ax = Math.abs(l.x), ay = Math.abs(l.y), az = Math.abs(l.z)
+    const across = Math.sqrt(Math.max(0, 1 - ay * ay))
     switch (shape.type) {
-    case 'box': return Math.min(shape.halfExtents.x, shape.halfExtents.y, shape.halfExtents.z)
-    case 'sphere':
-    case 'capsule':
-    case 'cylinder':
-    case 'cone': return shape.radius
-    default: return 0.05
+    case 'box': return 2 * (shape.halfExtents.x * ax + shape.halfExtents.y * ay + shape.halfExtents.z * az)
+    case 'sphere': return 2 * shape.radius
+    case 'capsule': return 2 * (shape.radius + shape.halfHeight * ay)
+    case 'cylinder': return 2 * (shape.halfHeight * ay + shape.radius * across)
+    case 'cone': {
+        // the tip at +halfHeight, the base circle at -halfHeight
+        const tip = shape.halfHeight * l.y, base = -shape.halfHeight * l.y, r = shape.radius * across
+        return Math.max(tip, base + r) - Math.min(tip, base - r)
     }
+    case 'hull': return projectedWidth(shape.points, l)
+    case 'trimesh': return projectedWidth(shape.vertices, l)
+    // a heightfield query: steps of 0.025, as before
+    default: return 0.1
+    }
+}
+
+/**
+ * The fractions of a sweep where the moving bounds (`lo`..`hi` at the start, moved by `t * translation`) meet each
+ * body's bounds, merged and sorted, as [start, end, start, end, ...] in `out`.
+ */
+function sweptSpans(lo: V3Like, hi: V3Like, translation: V3Like, bodies: readonly CANNON.Body[], out: number[]) {
+    out.length = 0
+    const axes = ['x', 'y', 'z'] as const
+    for (const b of bodies) {
+        let t0 = 0, t1 = 1
+        for (const k of axes) {
+            const d = translation[k], blo = b.aabb.lowerBound[k], bhi = b.aabb.upperBound[k]
+            if (d === 0) {
+                if (hi[k] < blo || lo[k] > bhi) { t0 = 1; t1 = 0; break }
+                continue
+            }
+            // lo + t d <= bhi and hi + t d >= blo
+            let a = (blo - hi[k]) / d, c = (bhi - lo[k]) / d
+            if (a > c) { const x = a; a = c; c = x }
+            if (a > t0) t0 = a
+            if (c < t1) t1 = c
+            if (t0 > t1) break
+        }
+        if (t0 <= t1) out.push(t0, t1)
+    }
+    // sorted by start, overlapping spans merged
+    const n = out.length / 2
+    if (n > 1) {
+        const order = Array.from({length: n}, (_, i) => i).sort((i, j) => out[2 * i] - out[2 * j])
+        const sorted = order.flatMap(i => [out[2 * i], out[2 * i + 1]])
+        out.length = 0
+        for (let i = 0; i < sorted.length; i += 2) {
+            const last = out.length - 1
+            if (last > 0 && sorted[i] <= out[last]) out[last] = Math.max(out[last], sorted[i + 1])
+            else out.push(sorted[i], sorted[i + 1])
+        }
+    }
+    return out
+}
+
+function projectedWidth(points: ArrayLike<number>, l: V3Like) {
+    let lo = Infinity, hi = -Infinity
+    for (let i = 0; i + 2 < points.length; i += 3) {
+        const t = points[i] * l.x + points[i + 1] * l.y + points[i + 2] * l.z
+        if (t < lo) lo = t
+        if (t > hi) hi = t
+    }
+    return hi > lo ? hi - lo : 0
 }
 
 /**
