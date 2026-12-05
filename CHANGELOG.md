@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.8.0-r172.1] - 2026-12-05
+
+Replaces 0.7.0-r172.1 (published 2026-11-05), whose version sorts below the released 0.7.0.
+
+Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `three-r172`, with `three-modded` and `three-types-modded` 0.172.10001-rc.2: the changes listed under [Unreleased] below, the r172 upgrade among them.
+
+An app that installs the release candidate pins `three` and `@types/three` to the same versions with `overrides`, since other packages' ranges (such as `uiconfig-tweakpane`'s peer `@types/three`) do not match prerelease versions:
+
+```json
+"dependencies": {
+    "threepipe": "0.8.0-r172.1",
+    "three": "npm:three-modded@0.172.10001-rc.2",
+    "@types/three": "npm:three-types-modded@0.172.10001-rc.2"
+},
+"overrides": {
+    "three": "$three",
+    "@types/three": "$@types/three"
+}
+```
+
 ## [Unreleased]
 
 ### Added
@@ -14,9 +34,24 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Changed
+
+- Upgrade `three` from v0.168.10008 to v0.172.10001 (three.js r172)
+  - **Breaking** `RenderManager.exportRenderTarget()` is async and returns `Promise<BlobExt>` (three.js r169 made `EXRExporter.parse()` async); `RenderTargetPreviewPlugin.downloadTarget()` returns a promise too
+  - **Breaking** glTF export is async (three.js r170): `GLTFWriter2.processObjects/processMaterial/processTexture` are now `processObjectsAsync/processMaterialAsync/processTextureAsync`, and glTF exporter plugins must implement `writeMaterialAsync` instead of `writeMaterial` — the old hook is silently ignored by three, so material extensions would be dropped from exports. All built-in extensions are updated. The `writeMesh`, `writeNode`, `beforeParse` and `afterParse` hooks may return a promise (three-modded awaits them)
+  - `DisplayP3ColorSpace` moved out of three.js core (r170). threepipe registers Display P3 from `three/examples/jsm/math/ColorSpaces.js`, so the `ColorSpace` ui mapping keeps working
+  - `colorSpace` in `CreateRenderTargetOptions`, `getTexelDecoding` and `textureDataToImageData` accepts any registered color space (`string`), like `Texture.colorSpace` in three.js
+  - `LineMaterial2` ui properties are accessor overrides, as three.js types `LineMaterial`'s properties as accessors
+  - `TiltLoadPlugin` removed from `@threepipe/plugins-extra-importers` (three.js r169 removed `TiltLoader`)
+  - glTF export of non-PBR materials (e.g. OBJ/MTL Phong materials) writes `roughnessFactor: 1, metallicFactor: 0` instead of `0.5, 0.5` (three.js r170, #29692); such materials look less glossy after an export/import round trip
+  - glTF export of a compressed texture that cannot be written as is (a KTX2 texture without its source, `KTX2LoadPlugin.SAVE_SOURCE_BLOBS` off) decompresses it as before: three.js r170 does that only with texture utils, which `GLTFExporter2` now sets (`setTextureUtils({decompress})`); without them the export threw
+  - **Breaking** threepipe exports `USDLoader` in place of `USDZLoader`, as `three/addons` does in three-modded 0.172.10001-rc.2 (three.js r179). `three/examples/jsm/loaders/USDZLoader.js` is still there as a deprecated `USDLoader`
+  - `USDZLoadPlugin` loads with three.js `USDLoader` (from r187 in three-modded): also `.usdc` and `.usd` files, and USDZ files with a binary (USDC) layer, which failed with "usdc files are not supported"
+
 ### Fixed
 
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
+- `tweakpane` image input: downloading a Float/HalfFloat `DataTexture` as EXR threw `EXRExporter.parse: Unsupported first parameter`
 - `maxShadowMaps` counts only the lights the render camera sees, as three.js renders them: a light outside the camera's layers took a shadow slot, so `AdvancedGroundPlugin`'s baked-shadow light (layer 5, casting only into its bake) could take the shadow of a real light at the texture limit, and the warning could name it. Each layers mask of a render camera gets its own budget, kept until the scene changes, so a camera switch, a change of its layers or cameras rendered in turn (`VirtualCamerasPlugin`) use the right one. After changing the layers of a light, call `renderManager.shadowBudgetNeedsUpdate()`
 - `Box3B.expandByObject` measures every instance of an `InstancedMesh` also when precise (`autoCenter`, `autoScale`): the precise path read the vertices of one instance, as three.js avoids, so a model of instances (a 3D Tiles `.i3dm` or `.cmpt` of trees) was scaled to the size of one and the camera then fitted to all of them, far away
 - `Box3B.expandByObject` measures a `SkinnedMesh` in its pose before its first render: its bone matrices are set by the renderer, so they were zeros and the mesh measured as one point (`autoCenter`, `autoScale`, and the bounding box `fitToView` keeps)
