@@ -21,6 +21,7 @@ Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `thr
 ### Changed
 
 - `AnisotropyPlugin` glTF export uses the async `writeMaterialAsync` hook and `processTextureAsync` (three.js r170 made `GLTFExporter` async and no longer calls `writeMaterial`; without this, exported files silently lost the anisotropy extension)
+- License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 
 ### Fixed
 
