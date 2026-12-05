@@ -8,12 +8,14 @@ import {
     DirectionalLight2,
     EntityComponentPlugin,
     Group,
+    IObject3D,
     LoadingScreenPlugin,
     Mesh,
     Object3D,
     PhysicalMaterial,
     PhysicsBodyComponent,
     PhysicsColliderComponent,
+    PhysicsSensorEvent,
     ThreeViewer,
     Vector3,
 } from 'threepipe'
@@ -86,6 +88,10 @@ async function init() {
         m.castShadow = m.receiveShadow = true
         m.name = name
         const o = viewer.scene.addObject(m)
+        // its own collider component: coins (sensor colliders) ride below it, and a body with collider components gets only
+        // those (no 'auto' collider from its mesh): without this one the platforms were coins only, and the hero fell
+        // through the turntable
+        ecp.addComponent(o, PhysicsColliderComponent)
         ecp.addComponent(o, {type: PhysicsBodyComponent.ComponentType, state: {type: 'kinematic'}})
         return o
     }
@@ -154,6 +160,55 @@ async function init() {
         }
     })
 
+    // coins to collect: sensors (a sphere each), some on the moving platforms (as colliders below a kinematic body they
+    // ride with it); a coin the hero touches is taken: its collider removed, its mesh hidden
+    const coinGeometry = new CylinderGeometry(0.22, 0.22, 0.05, 24), gold = mat('#f5c518', 0.25, 0.9)
+    const coinSpots: [Object3D | null, number, number, number][] = [
+        [null, -6, 2.5, -9], [null, -6, 1.5, -4], [null, 4, 3.4, -8.2], [null, 2, 0.9, 6], [null, -1, 2.0, 7],
+        [slider, 0, 0.9, 0], [elevator, 0, 0.9, 0], [turntable, 1.8, 0.9, 0], [turntable, -1.8, 0.9, 0], [null, 12, 0.9, 3],
+        [null, -10, 0.9, 6], [null, -3, 0.9, -3],
+    ]
+    const coins: {object: IObject3D, visual: Mesh}[] = []
+    const addCoinCollider = (o: IObject3D) => ecp.addComponent(o, {type: PhysicsColliderComponent.ComponentType, state: {shape: 'sphere', fit: false, radius: 0.4, sensor: true}})
+    for (const [parent, x, y, z] of coinSpots) {
+        const coin = viewer.scene.addObject(new Object3D())
+        coin.name = 'Coin'
+        coin.position.set(x, y, z)
+        if (parent) parent.add(coin)
+        const disc = new Mesh(coinGeometry, gold)
+        disc.rotation.x = Math.PI / 2
+        disc.castShadow = true
+        coin.add(disc)
+        coin.updateMatrixWorld(true)
+        addCoinCollider(coin)
+        coins.push({object: coin, visual: disc})
+    }
+    const score = {coins: 0, of: coins.length}
+    viewer.addEventListener('preFrame', e => {
+        for (const c of coins) if (c.visual.visible) c.visual.rotation.z += 2.5 * Math.min(0.1, (e.deltaTime || 0) / 1000)
+    })
+    const onSensor = (e: PhysicsSensorEvent) => {
+        if (e.otherBody !== hero) return
+        const c = coins.find(x => x.object === e.sensor)
+        if (!c || !c.visual.visible) return
+        c.visual.visible = false
+        for (const comp of EntityComponentPlugin.GetComponents(c.object)) ecp.removeComponent(c.object, comp.uuid)
+        score.coins++
+        viewer.setDirty()
+    }
+    engines.plugin.addEventListener('sensorEnter', onSensor)
+    engines.onChange.push(p => p.addEventListener('sensorEnter', onSensor))
+    const resetGame = () => {
+        for (const c of coins) {
+            if (c.visual.visible) continue
+            c.visual.visible = true
+            addCoinCollider(c.object)
+        }
+        score.coins = 0
+        engines.plugin.reset()
+        last.copy(hero.position)
+    }
+
     const state = {grounded: 'no', speed: '0.0', ground: '-'}
     viewer.addEventListener('postFrame', () => {
         state.grounded = character.grounded ? 'yes' : 'no'
@@ -163,14 +218,15 @@ async function init() {
 
     createExampleCard(viewer, {
         description: [
-            'WASD or the arrow keys to walk, space to jump. Climb the steps, walk up the 30 degree slope (the 60 degree one is too steep), push the crates, ride the platforms and the turntable.',
+            'Collect the 12 coins: WASD or the arrow keys to walk, space to jump. Climb the steps, walk up the 30 degree slope (the 60 degree one is too steep), push the crates, ride the platforms, the elevator and the turntable.',
             'A CharacterControllerComponent: kinematic (collide and slide; Rapier\'s KinematicCharacterController on Rapier, the core mover on cannon-es) or dynamic (a floating rigid body). The Engine dropdown switches live.',
         ],
         actions: [
             ...engines.actions(),
             {type: 'dropdown', label: 'Mode', property: [character, 'mode'], children: [{label: 'Kinematic', value: 'kinematic'}, {label: 'Dynamic', value: 'dynamic'}]},
             {type: 'button', label: 'Jump', icon: 'arrow-up', value: () => { character.jump = true }},
-            {type: 'button', label: 'Reset', icon: 'rotate-ccw', value: () => { engines.plugin.reset(); last.copy(hero.position) }},
+            {type: 'button', label: 'Reset', icon: 'rotate-ccw', value: resetGame},
+            {type: 'monitor', label: 'Coins', property: [score, 'coins']},
             {type: 'monitor', label: 'Grounded', property: [state, 'grounded']},
             {type: 'monitor', label: 'Speed (m/s)', property: [state, 'speed']},
             {type: 'monitor', label: 'Standing on', property: [state, 'ground']},
