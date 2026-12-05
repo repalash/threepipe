@@ -444,6 +444,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const w = this.world!
         // a change between the frames left colliders without their touches: those end before the step
         this._settle()
+        if (this._reclaimDue) this._reclaimMaterials()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         // objects driving kinematic bodies: the velocity to the object's pose spread over the frame's steps
         if (this._driven.length) {
@@ -828,6 +829,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._infos.clear()
         this._compsByObject.clear()
         this._compOrder.clear()
+        this._reclaimMaterials()
         this._needsRedraw = true
     }
 
@@ -1240,12 +1242,21 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _materials = new Map<string, CANNON.Material>()
-    /** A material per friction and restitution, with a contact material for every pair (their values averaged). */
+    /** The cache size past which the unused materials are reclaimed before the next step (see {@link _reclaimMaterials}). */
+    private _materialsLimit = 16
+    private _reclaimDue = false
+    /**
+     * A material per friction and restitution, with a contact material for every pair (their values averaged). The
+     * pairs grow with the square of the materials, so values no shape uses any more (a friction animated or dragged in
+     * the editor) are reclaimed once the cache doubles.
+     */
     private _material(friction: number, restitution: number) {
         const key = friction + ',' + restitution
         let m = this._materials.get(key)
         if (m) return m
         const C = this.C!, w = this.world!
+        // not here: the shapes of a body being built are not in the world yet, and would lose their material
+        if (this._materials.size >= this._materialsLimit) this._reclaimDue = true
         // -1: the contact materials decide (cannon multiplies the materials' own values otherwise)
         m = new C.Material({friction: -1, restitution: -1})
         ;(m as CANNON.Material & {_f: number, _r: number})._f = friction
@@ -1256,6 +1267,23 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             w.addContactMaterial(new C.ContactMaterial(m, other, {friction: (friction + o._f) / 2, restitution: (restitution + o._r) / 2}))
         }
         return m
+    }
+
+    /** Removes the materials no shape in the world uses, and their contact materials. Between steps (all shapes in the world). */
+    private _reclaimMaterials() {
+        this._reclaimDue = false
+        const w = this.world
+        if (!w) return
+        const used = new Set<CANNON.Material>()
+        for (const b of w.bodies) for (const sh of b.shapes) if (sh.material) used.add(sh.material)
+        const gone = new Set<CANNON.Material>()
+        for (const [key, m] of this._materials) if (!used.has(m)) { this._materials.delete(key); gone.add(m) }
+        if (gone.size) {
+            for (const cm of [...w.contactmaterials]) {
+                if (gone.has(cm.materials[0]) || gone.has(cm.materials[1])) w.removeContactMaterial(cm)
+            }
+        }
+        this._materialsLimit = Math.max(16, this._materials.size * 2)
     }
 
     private _infoId = 0

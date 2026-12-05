@@ -517,6 +517,38 @@ describe('contract edges on cannon', () => {
     })
 
 
+    test('materials no shape uses any more are reclaimed with their contact pairs; those in use stay', () => {
+        const ctx = setup(engines[1])
+        const w = ctx.plugin.world
+        const pair = (a: any, b: any) => w.getContactMaterial(a, b)
+        const crate = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        crate.position.set(0, 0.5, 0)
+        crate.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(crate as any, tp.PhysicsColliderComponent).component
+        ctx.frame()
+        for (let i = 1; i <= 200; i++) {
+            c.friction = i / 200
+            ctx.frame()
+        }
+        // 200 values: 20,100 pairs if every one were kept
+        expect(ctx.plugin._materials.size).toBeLessThanOrEqual(34)
+        expect(w.contactmaterials.length).toBeLessThanOrEqual(34 * 35 / 2)
+        const ground = ctx.plugin.shapesOf(ctx.groundCollider)[0].material
+        expect(pair(ctx.plugin.shapesOf(c)[0].material, ground)?.friction).toBeCloseTo((1 + 0.5) / 2, 6)
+        // another collider's material is in use: kept, with its pair
+        const post = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        post.position.set(3, 0.5, 0)
+        post.updateMatrixWorld(true)
+        const pc = ctx.ecp.addComponent(post as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {friction: 0.8}}).component
+        ctx.frame()
+        for (let i = 0; i < 60; i++) { c.friction = 0.3 + i / 1000; ctx.frame() }
+        expect(pair(ctx.plugin.shapesOf(pc)[0].material, ground)?.friction).toBeCloseTo((0.8 + 0.5) / 2, 6)
+        // a reset keeps only the materials in use
+        ctx.plugin.reset()
+        const used = new Set(w.bodies.flatMap((b: any) => b.shapes.map((s: any) => s.material)))
+        expect([...ctx.plugin._materials.values()].every(m => used.has(m))).toBe(true)
+    })
+
     test('overlap with a margin reuses its cannon shapes (grown once, not every call)', () => {
         const ctx = setup(engines[1])
         const cap = {type: 'capsule' as const, radius: 0.3, halfHeight: 0.6}
