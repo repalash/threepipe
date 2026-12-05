@@ -119,6 +119,8 @@ interface ColliderInfo {
     layer: number
     mask: number
     id: number
+    /** The collider's shape in its body's frame (for the CCD sweep of the actual shapes). */
+    desc: PhysicsShapeDesc
 }
 
 interface CharacterRecord {
@@ -855,6 +857,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _ccd = new Set<BodyRecord>()
     private readonly _sweepShape: PhysicsShape = {type: 'sphere', radius: 1}
     private readonly _sweepOptions: PhysicsQueryOptions = {exclude: []}
+    private readonly _sweepSeen = new Set<ColliderInfo>()
+    private readonly _sweepPos = new Vector3()
+    private readonly _sweepRot = new Quaternion()
 
     /**
      * Continuous collision for a fast body (cannon-es has none): its bounding sphere is swept along its motion of the
@@ -879,11 +884,31 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         for (const s of b.shapes) { layer |= s.collisionFilterGroup; mask |= s.collisionFilterMask }
         this._sweepOptions.layer = layer & 0xffff
         this._sweepOptions.mask = mask & 0xffff
-        const hit = this.shapeCast(shape, b.position, _q1.identity(), {x: dx, y: dy, z: dz}, this._sweepOptions)
+        const delta = {x: dx, y: dy, z: dz}
+        // the bounding sphere first (one cast, most fast bodies hit nothing), then the body's own shapes: the sphere
+        // touching something doesn't mean they do (a cube face on reaches 0.5, its sphere 0.87), and moved only to the
+        // sphere's hit the body stayed apart, got no contact, and integrated the whole step through a thin wall
+        const hit = this.shapeCast(shape, b.position, _q1.identity(), delta, this._sweepOptions)
         if (!hit || hit.startedInside || hit.fraction >= 1) return
+        let fraction = Infinity
+        const seen = this._sweepSeen
+        seen.clear()
+        for (const s of b.shapes) {
+            const info = this._shapeInfo.get(s)
+            if (!info || info.sensor || seen.has(info)) continue
+            seen.add(info)
+            const d = info.desc
+            const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
+            const pos = this._sweepPos.copy(d.position).applyQuaternion(rot)
+            pos.x += b.position.x; pos.y += b.position.y; pos.z += b.position.z
+            rot.multiply(d.quaternion)
+            const h = this.shapeCast(d.shape, pos, rot, delta, this._sweepOptions)
+            if (h && !h.startedInside && h.fraction < fraction) fraction = h.fraction
+        }
+        if (!(fraction < 1)) return
         // a little into it: cannon-es makes contacts only for overlapping shapes, and one just short of the collider would
         // get none and integrate through it
-        const k = Math.min(1, (hit.fraction * len + 0.02 * radius) / len)
+        const k = Math.min(1, (fraction * len + 0.02 * radius) / len)
         b.position.x += dx * k
         b.position.y += dy * k
         b.position.z += dz * k
@@ -1095,7 +1120,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const info: ColliderInfo = {
             object, bodyObject: r.owner instanceof PhysicsColliderComponent ? object : r.object, record: r.owner instanceof PhysicsColliderComponent ? null : r, comp: c,
             contactEvents: !!c?.contactEvents, hitEvents: !!c?.hitEvents, hitThreshold: c?.hitThreshold ?? 0, sensor: !!c?.sensor,
-            materialId: c?.materialId ?? 0, layer: c?.filterLayer ?? 1, mask: c?.filterMask ?? 0xffff, id: ++this._infoId,
+            materialId: c?.materialId ?? 0, layer: c?.filterLayer ?? 1, mask: c?.filterMask ?? 0xffff, id: ++this._infoId, desc,
         }
         if (info.hitEvents) this._hitColliders++
         const material = this._material(c?.friction ?? 0.5, c?.restitution ?? 0)

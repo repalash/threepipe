@@ -1275,7 +1275,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private _afterStep = () => {
         if (this._forced.length) {
-            for (const b of this._forced) if (b.isValid()) b.resetForces(false)
+            for (const b of this._forced) if (b.isValid()) { b.resetForces(false); b.resetTorques(false) }
             this._forced.length = 0
         }
         const events = this._events

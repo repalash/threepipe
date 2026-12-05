@@ -462,6 +462,35 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ctx.plugin.capabilities.ccd).toBeTruthy()
     })
 
+    test('CCD with a box face on: it stops at a thin wall (its own shape, not its bounding sphere, decides)', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(6, 4, 0.1)))
+        wall.position.set(0, 2, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        const crate = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        crate.position.set(0, 2, 4)
+        crate.updateMatrixWorld(true)
+        ctx.ecp.addComponent(crate as any, {type: 'PhysicsBodyComponent', state: {ccd: true, linearVelocity: [0, 0, -150], gravityScale: 0, angularDamping: 1}})
+        let behind = false
+        for (let i = 0; i < 40; i++) { ctx.frame(); if (crate.position.z < 0) behind = true }
+        expect(behind).toBe(false)
+    })
+
+    test('a force off the centre for one step: the spin it gave stays, it doesn\'t keep growing', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 5, 0, {gravityScale: 0, angularDamping: 0, linearDamping: 0})
+        ctx.frames(2)
+        ctx.plugin.applyForce(b, {x: 0, y: 0, z: 200}, {x: b.position.x + 0.5, y: b.position.y, z: b.position.z})
+        ctx.frames(2)
+        const w1 = new Vector3(), w2 = new Vector3()
+        ctx.plugin.getVelocity(b, undefined, w1)
+        ctx.frames(30)
+        ctx.plugin.getVelocity(b, undefined, w2)
+        expect(w1.length()).toBeGreaterThan(0.01)
+        expect(w2.length()).toBeCloseTo(w1.length(), 2)
+    })
+
     test('CCD with balls of different sizes: each reaches the wall and stops at it with its own radius', () => {
         // both orders: on cannon-es the sweeps share one cached query sphere
         for (const radii of [[0.08, 0.5], [0.5, 0.08]]) {
