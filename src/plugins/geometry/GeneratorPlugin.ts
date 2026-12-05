@@ -59,6 +59,17 @@ export interface GenerateResult {
      * keeps the viewer rendering (threepipe renders only when something is dirty), like GLTFAnimationPlugin.
      */
     update?(delta: number, time: number): void
+    /**
+     * Applies parameters without building again (a world's view, time of day, waves): resolves true when it did, false
+     * when they need a new build. GeneratorPlugin tries it first.
+     */
+    setParams?(params: Record<string, any>): boolean | Promise<boolean>
+    /** Named camera views (a world's), the first is the opening view */
+    views?: Record<string, () => void>
+    /** Named times of day (a world's) */
+    times?: Record<string, () => void | Promise<void>>
+    /** Credits of the assets it uses */
+    credits?: string
 }
 
 export interface GeneratorModule {
@@ -86,6 +97,8 @@ interface Live {
     /** the build that is running; changes made meanwhile give one more build after it, with the latest values */
     running?: Promise<void>
     again?: boolean
+    /** the params and seed of the current result: a build with the same ones is skipped */
+    built?: string
 }
 
 /**
@@ -147,6 +160,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
         // as GeometryGeneratorPlugin: objects added anywhere (loaded files too) come through object3dManager
         viewer.object3dManager.getObjects().forEach(object => this._objectAdd({object}))
         viewer.object3dManager.addEventListener('objectAdd', this._objectAdd)
+        viewer.object3dManager.addEventListener('objectRemove', this._objectRemove)
         viewer.forPlugin<Object3DGeneratorPlugin>('Object3DGeneratorPlugin', p => this.refreshAddMenu(p), p => p.removeObject3DGenerators('generator-'), this)
         viewer.addEventListener('postFrame', this._postFrame)
     }
@@ -160,6 +174,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
         viewer.removeEventListener('postFrame', this._postFrame)
         this._animating(false)
         viewer.object3dManager.removeEventListener('objectAdd', this._objectAdd)
+        viewer.object3dManager.removeEventListener('objectRemove', this._objectRemove)
         viewer.object3dManager.unregisterObjectExtension(this._extension)
         viewer.assetManager.importer.removeImporter(this._importer)
         for (const o of [...this._live.keys()]) this._release(o)
@@ -280,6 +295,19 @@ export class GeneratorPlugin extends AViewerPluginSync {
     private async _buildOnce(root: IObject3D, live: Live) {
         if (!this._viewer) return
         const recipe = root.userData.generator as GeneratorRecipe
+        // nothing changed since the last build (a panel refresh sends the controls' values back): no build
+        const key = JSON.stringify([recipe.params, recipe.seed])
+        if (live.result && live.built === key) return
+        // what the result can apply in place (a world's view or time of day): no new build
+        if (live.result?.setParams && live.built && JSON.parse(live.built)[1] === recipe.seed && await live.result.setParams({...recipe.params})) {
+            if (this._live.get(root) !== live) return
+            live.built = key
+            this._viewer.setDirty()
+            this._folders.get(root)?.uiRefresh?.(true, 'postFrame')
+            return
+        }
+        // the new result is made before the old one is disposed: a world that stages the viewer keeps the app's state
+        // saved once, and gives it back when the last world goes
         const result = await live.module.generate({params: {...recipe.params}, seed: recipe.seed, viewer: this._viewer})
         if (this._live.get(root) !== live) { result.dispose(); return } // released meanwhile
         if (live.result) {
@@ -290,6 +318,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
             for (const c of [...root.children]) { c.removeFromParent(); (c as IObject3D).dispose?.() }
         }
         live.result = result
+        live.built = key
         root.add(result.object)
         root.setDirty?.({refreshScene: true})
         // the panel shows the values, also after a change made in code
@@ -332,6 +361,11 @@ export class GeneratorPlugin extends AViewerPluginSync {
         this._fadeDisabled = on
     }
 
+    /** What the generator returned for a generated object (its views, times, credits), while it is live */
+    resultOf(object: IObject3D): GenerateResult | undefined {
+        return this._live.get(object)?.result
+    }
+
     private _release(o: IObject3D) {
         const live = this._live.get(o)
         if (!live) return
@@ -347,6 +381,15 @@ export class GeneratorPlugin extends AViewerPluginSync {
         o.addEventListener('dispose', () => this._release(o))
         if (this._live.has(o) || !this.isTrusted(recipe.url)) return // being built, or the stored geometry stays
         this.regenerate(o).catch(err => console.error('GeneratorPlugin: could not build', recipe.url, err))
+    }
+
+    /**
+     * A generated object taken out of the scene (removeSceneModels, delete) gives its result back at once: a world
+     * restores the viewer. Put back (undo), it is built again (objectAdd).
+     */
+    private _objectRemove = (e: {object?: IObject3D}) => {
+        const o = e.object
+        if (o?.userData?.generator && this._live.has(o)) this._release(o)
     }
 
     private _uiConfig(o: IObject3D, refresh?: UiObjectConfig['uiRefresh']): UiObjectConfig[] {

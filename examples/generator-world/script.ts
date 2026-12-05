@@ -45,7 +45,7 @@ async function init() {
     const url = gen + 'tile_harbour.js'
     let world: IObject3D | undefined
     // the plugin keeps the generate() result (views, times) to itself; the page reads it to offer them (see the report)
-    const result = () => world ? (generators as any)._live.get(world)?.result : undefined
+    const result = () => world ? generators.resultOf(world) as any : undefined
     const load = async(params: Record<string, any> = {}, seed?: number) => {
         world = await viewer.load<IObject3D>(url, {fileExtension: 'tpgen', params, seed})
         if (world) picking.setSelectedObject(world)
