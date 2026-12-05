@@ -4,6 +4,8 @@
 //
 //   node scripts/build-generators.mjs <generators dir> <out dir>
 //
+// GEN_ONLY=<regex> builds only the entries whose name matches (a quick check of one model).
+//
 // threepipe is not bundled: `import {...} from 'threepipe'` in a generator becomes a read of the app's threepipe,
 // which GeneratorPlugin hands over before it imports the module (globalThis.__threepipeGenerators.threepipe). So a
 // generator works in any app, bundled or with an import map, with one copy of three.js. Shared code (the props, the
@@ -20,25 +22,36 @@ if (!dir || !out) throw new Error('usage: build-generators.mjs <generators dir> 
 // (a prop is a thin wrapper around its PropDef: a module made here instead of 26 files)
 const entries = Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith('.ts') && !/Generator\.ts$|\.d\.ts$/.test(f))
     .map(f => [f.replace(/\.ts$/, ''), path.resolve(dir, f)]))
-const propsFile = path.join(dir, 'props.json')
-const PROP_IDS = fs.existsSync(propsFile) ? JSON.parse(fs.readFileSync(propsFile, 'utf8')).props : []
-if (PROP_IDS.length) {
-    // one small entry file per prop, written for this build (Vite's library mode takes entries as files)
+// a model is a thin wrapper around its PropDef: a module made here per id instead of a file each. models.json gives
+// `model-<id>` (contract v2), props.json the older `prop-<id>` names
+const listed = (file, key, prefix) => {
+    const f = path.join(dir, file)
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8'))[key].map(id => [prefix + id, id]) : []
+}
+const MODELS = [...listed('props.json', 'props', 'prop-'), ...listed('models.json', 'models', 'model-')]
+if (MODELS.length) {
+    // one small entry file per model, written for this build (Vite's library mode takes entries as files)
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-generators-'))
     const rel = f => JSON.stringify(path.resolve(dir, f).replace(/\\/g, '/'))
-    for (const id of PROP_IDS) {
-        const file = path.join(tmp, `prop-${id}.ts`)
+    for (const [name, id] of MODELS) {
+        const file = path.join(tmp, `${name}.ts`)
         fs.writeFileSync(file, `import {propById} from ${rel('../props/index.ts')}
 import {propGenerator} from ${rel('propGenerator.ts')}
 const def = propById(${JSON.stringify(id)})
-if (!def) throw new Error('no prop ${id}')
+if (!def) throw new Error('no model ${id}')
 export const {generator, generate} = propGenerator(def)
 `)
-        entries['prop-' + id] = file
+        entries[name] = file
     }
 }
+if (process.env.GEN_ONLY) {
+    const only = new RegExp(process.env.GEN_ONLY)
+    for (const k of Object.keys(entries)) if (!only.test(k)) delete entries[k]
+    if (!Object.keys(entries).length) throw new Error('GEN_ONLY matches no entry')
+}
 
-const PROVIDED = {threepipe: 'threepipe', '@threepipe/webgi-plugins': '@threepipe/webgi-plugins'}
+// 'three' is threepipe's three.js (threepipe exports all of it): ported code that imports 'three' gets the same copy
+const PROVIDED = {threepipe: 'threepipe', three: 'threepipe', '@threepipe/webgi-plugins': '@threepipe/webgi-plugins'}
 // the export names of each provided package, read from its ES build (the version the generators are built against;
 // prototype: THREEPIPE_DIST / WEBGI_DIST, final: the packages in node_modules)
 await init
@@ -48,7 +61,14 @@ if (!NAMES.threepipe.length) throw new Error('set THREEPIPE_DIST to threepipe\'s
 const provided = {
     name: 'threepipe-generators-provided',
     enforce: 'pre',
-    resolveId: id => id in PROVIDED ? '\0provided:' + id : null,
+    resolveId(id) {
+        if (id in PROVIDED) return '\0provided:' + id
+        // three's addons: the BufferGeometryUtils functions are threepipe exports; other addons are bundled from this
+        // repository's three (their own 'three' imports are the app's copy, above)
+        if (id === 'three/examples/jsm/utils/BufferGeometryUtils.js') return '\0provided:three'
+        if (id.startsWith('three/examples/jsm/')) return path.resolve(import.meta.dirname, '..', 'node_modules', id)
+        return null
+    },
     load(id) {
         if (!id.startsWith('\0provided:')) return null
         const pkg = id.slice('\0provided:'.length), key = PROVIDED[pkg]
@@ -77,5 +97,7 @@ await build({
         rollupOptions: {output: {chunkFileNames: 'chunks/[name]-[hash].js'}},
     },
 })
+// the list of modules, for pages that offer them all (examples/generator-models)
+fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify(Object.keys(entries).sort(), null, 1))
 const files = fs.readdirSync(out, {recursive: true}).filter(f => f.endsWith('.js'))
 for (const f of files) console.log(f, fs.statSync(path.join(out, f)).size)

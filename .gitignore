@@ -3,6 +3,7 @@ lib
 docs
 examples/**/*.js
 examples/**/*.js.map
+examples/generator-prop/gen/
 examples/globals.js
 examples/.env
 
