@@ -135,7 +135,8 @@ const ICONS = {
  *   F2) renames a material or a texture ({@link renameAsset}); a hover outlines its users.
  * - The scene and the default camera are the first two rows, above the model ({@link sceneRows}), dimmer; a click
  *   selects them. Meshes, lines, points, cameras and lights show no children ({@link leafTypes},
- *   {@link showLeafChildren}).
+ *   {@link showLeafChildren}), but the ones that are or hold the selection (a mesh selected in the viewport can be the
+ *   child of another mesh).
  * - A double-click on a row selects it and moves the camera to it ({@link doubleClickFocus}; the scene row frames the
  *   model); a double-click on the name renames it. With {@link clickToUnselect}, a click on a selected row unselects it.
  * - An open row shows its first {@link maxChildren} children (5), then a "… N more" row; a click on it shows all of them
@@ -223,8 +224,9 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
         sceneRows = true
 
     /**
-     * The kinds of objects that show no children in the list: their helpers, targets or parts. Set a new list to change
-     * it. {@link showLeafChildren} shows the children of all kinds.
+     * The kinds of objects that show no children in the list: their helpers, targets or parts. A child that is or holds
+     * the selection still shows, so a selection in the viewport has its row. Set a new list to change it.
+     * {@link showLeafChildren} shows the children of all kinds.
      */
     @onChange(LayersPanelPlugin.prototype._structureChanged)
         leafTypes: LayerLeafType[] = ['mesh', 'line', 'points', 'camera', 'light']
@@ -300,6 +302,10 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
     private _index = new Map<IObject3D, number>()
     private _total = 0
     private _structureDirty = true
+    /** The selected objects and the objects that hold them, as of the last build: a child of these always shows */
+    private _holdsSel = new Set<IObject3D>()
+    /** As of the last build: a selected object is inside an object of {@link leafTypes}, so its row depends on the selection */
+    private _selInLeaf = false
     private _frame = 0
     /** The rows in the DOM, filled for the part of the list in view */
     private _pool: RowElements[] = []
@@ -405,6 +411,8 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
 
     onRemove(viewer: ThreeViewer) {
         this._renaming?.(false)
+        this._holdsSel.clear()
+        this._selInLeaf = false
         this._hoverRowEl = null
         this._setRowHover(null)
         viewer.scene.removeEventListener('sceneUpdate', this._onSceneUpdate)
@@ -707,7 +715,27 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
                 }
             }
         }
-        this.refresh(opened || this._selectionBehindMore())
+        // a selection inside a mesh (or a light, a camera...) adds its row to that mesh, and takes it away again after:
+        // compared with the last build (which sets _selInLeaf), so a change of showLeafChildren or leafTypes counts too
+        const leafChanged = this._selInLeaf || this._selectionInLeaf()
+        this.refresh(opened || leafChanged || this._selectionBehindMore())
+    }
+
+    /**
+     * A selected object is inside an object of {@link leafTypes} whose children do not show ({@link showLeafChildren}
+     * off), in the model root. Not outside it: a child of the default camera has no row (its pinned row does not open).
+     */
+    private _selectionInLeaf() {
+        if (this.showLeafChildren) return false
+        const root = this._viewer?.scene.modelRoot
+        return this._selected().some(s => {
+            let leaf = false
+            for (let p = s.parent as IObject3D | null; p; p = p.parent as IObject3D | null) {
+                if (p === root) return leaf
+                if (this._isLeaf(p)) leaf = true
+            }
+            return false
+        })
     }
 
     /** A selected object is not in the list, and an object that holds it has a "… N more" row: the build shows all */
@@ -998,7 +1026,8 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
     }
 
     private _kids(o: IObject3D) {
-        if (!this.showLeafChildren && this._isLeaf(o)) return []
+        // an object of leafTypes: only the children that are or hold the selection
+        if (!this.showLeafChildren && this._isLeaf(o)) return (o.children as IObject3D[]).filter(c => this._holdsSel.has(c) && this._isLayer(c))
         return (o.children as IObject3D[]).filter(c => this._isLayer(c))
     }
 
@@ -1035,6 +1064,15 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
                 this._flat.push({object: o, depth: 0, kids: 0, open: false, pinned: true})
             }
         }
+        // the selected objects and the objects that hold them: a child of these always shows (also in a leaf, _kids)
+        const holdsSel = this._holdsSel
+        holdsSel.clear()
+        for (const s of this._selected()) {
+            holdsSel.add(s)
+            s.traverseAncestors(a => holdsSel.add(a as IObject3D))
+        }
+        // whatever made this build (the selection, showLeafChildren, leafTypes...), the next selection change compares with it
+        this._selInLeaf = this._selectionInLeaf()
         // one pass for the search: an object stays when it or an object inside it matches
         const keep = new Set<IObject3D>()
         const mark = (o: IObject3D): boolean => {
@@ -1046,12 +1084,6 @@ export class LayersPanelPlugin extends AViewerPluginSync<LayersPanelPluginEventM
         }
         const top = this._kids(root)
         for (const o of top) mark(o)
-        // the selected objects and the objects that hold them: a child of these always shows
-        const holdsSel = new Set<IObject3D>()
-        for (const s of this._selected()) {
-            holdsSel.add(s)
-            s.traverseAncestors(a => holdsSel.add(a as IObject3D))
-        }
         const limit = Math.max(0, Math.floor(this.maxChildren))
         const add = (o: IObject3D, depth: number) => {
             if (!keep.has(o)) return
