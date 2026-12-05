@@ -103,6 +103,8 @@ async function init() {
             m.visible = state.shape === 'cloth' ? cloth : !cloth
             m.material = (state.shape === 'cloth' ? cloth : sphere) && current ? current : m.userData.studioMaterial
         }
+        // the colour chart stands by the stand: not with the cloth, which sits apart from it
+        ball.traverse((o: any) => { if (o.isMesh && /colou?r[ _]?chart/i.test(o.name)) o.visible = state.shape !== 'cloth' })
         viewer.setDirty()
     }
     async function loadMaterial() {

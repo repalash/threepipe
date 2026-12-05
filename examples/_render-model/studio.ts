@@ -312,9 +312,10 @@ export function placeTilingView(viewer: ThreeViewer, model: any, material: any, 
  * framed. `targets` frames other objects from the same view (a shape shown instead of the ball). The tiling view in the
  * scene (the round mat) is framed too. The distance is found by projection: the nearest at which every part's corners
  * and the mat's rim are inside `margin` of the frame (a bounding sphere would leave a flat mat seen from low far too
- * small, and the old `fit` cut it).
+ * small, and the old `fit` cut it). `elevation` (degrees) raises the view, keeping its direction around (a flat plane
+ * fills the frame only from above).
  */
-export async function frameBall(viewer: ThreeViewer, model: any, margin = 0.9, cloth = false, targets?: any[]) {
+export async function frameBall(viewer: ThreeViewer, model: any, margin = 0.9, cloth = false, targets?: any[], elevation?: number) {
     const parts = [...targets ?? ballParts(model, cloth)]
     const tiling = viewer.scene.getObjectByName(TILING_VIEW_NAME)
     if (tiling?.visible && tiling.parent) parts.push(tiling)
@@ -324,6 +325,10 @@ export async function frameBall(viewer: ThreeViewer, model: any, margin = 0.9, c
     let own: any
     model.traverse((m: any) => { if (!own && m.isPerspectiveCamera) own = m })
     const direction = own ? new Vector3().setFromMatrixPosition(own.matrixWorld).sub(center).normalize() : new Vector3(0, 0.35, 1).normalize()
+    if (elevation !== undefined) {
+        const around = Math.atan2(direction.x, direction.z), up = elevation * Math.PI / 180
+        direction.set(Math.sin(around) * Math.cos(up), Math.sin(up), Math.cos(around) * Math.cos(up))
+    }
     const camera = viewer.scene.mainCamera as any
     camera.updateProjectionMatrix?.()
     // the nearest distance with every point inside the margin (bisection: the largest NDC coordinate falls with distance)
