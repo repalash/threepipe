@@ -100,10 +100,13 @@ export class MaterialExtender {
 
     static UnregisterExtensions(material: IMaterial, customMaterialExtensions?: MaterialExtension[]) {
         if (customMaterialExtensions) {
+            const count = material.materialExtensions?.length || 0
             material.materialExtensions = material.materialExtensions?.filter((v)=>!customMaterialExtensions.includes(v)) || []
             for (const ext of customMaterialExtensions) {
                 ext.onUnregister && ext.onUnregister(material)
             }
+            // recompile without the shader changes of the removed extensions, as RegisterExtensions does when adding
+            if (material.materialExtensions.length !== count) material.needsUpdate = true
         }
 
         if (!material.materialExtensions?.length && (material as any).__extListen) {
