@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-01
+
 ### Changed
 
 - ESM only, as it is built (`vite.config.js` makes `dist/index.mjs` only): `main` is `dist/index.mjs` and the exports have no `require` condition. Both pointed at `dist/index.js`, which the build never made, so `require('@threepipe/plugin-r3f')` failed
