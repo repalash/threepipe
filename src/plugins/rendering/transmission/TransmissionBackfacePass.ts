@@ -290,8 +290,11 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
     onBeforeRender(_renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
-        this.uniforms.backfaceId.value = this._pass.idOf(object)
-        this.uniforms.backfaceEnabled.value = this._pass.drawsMaterial(groupMaterial) ? 1 : 0
+        const id = this._pass.idOf(object)
+        this.uniforms.backfaceId.value = id
+        // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers
+        // exclude, is drawn too, and would hide their back faces
+        this.uniforms.backfaceEnabled.value = id > 0 && this._pass.drawsMaterial(groupMaterial) ? 1 : 0
         this.uniformsNeedUpdate = true
     }
 }
