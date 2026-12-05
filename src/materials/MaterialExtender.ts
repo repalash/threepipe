@@ -98,12 +98,18 @@ export class MaterialExtender {
         return exts
     }
 
-    static UnregisterExtensions(material: IMaterial, customMaterialExtensions?: MaterialExtension[]) {
-        if (customMaterialExtensions) {
-            material.materialExtensions = material.materialExtensions?.filter((v)=>!customMaterialExtensions.includes(v)) || []
-            for (const ext of customMaterialExtensions) {
+    /**
+     * Removes the extensions of `customMaterialExtensions` from the `materialExtensions` of `material`, and recompiles
+     * the material (`needsUpdate`) when one was removed, so its shader changes go too. Returns the removed ones.
+     */
+    static UnregisterExtensions(material: IMaterial, customMaterialExtensions?: MaterialExtension[]): MaterialExtension[] {
+        const removed = customMaterialExtensions && material.materialExtensions?.filter(ext => customMaterialExtensions.includes(ext)) || []
+        if (removed.length) {
+            material.materialExtensions = material.materialExtensions.filter(ext => !removed.includes(ext))
+            for (const ext of removed) {
                 ext.onUnregister && ext.onUnregister(material)
             }
+            material.needsUpdate = true
         }
 
         if (!material.materialExtensions?.length && (material as any).__extListen) {
@@ -115,6 +121,7 @@ export class MaterialExtender {
 
             delete (material as any).__extListen
         }
+        return removed
     }
 }
 
