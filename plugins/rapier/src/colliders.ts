@@ -104,6 +104,15 @@ export function triangleIndex(geometry: BufferGeometry) {
 }
 
 /**
+ * Each triangle's winding turned over, in place (its second and third corners swapped). Vertices baked through a mirror
+ * (a negative determinant: an odd number of negative scale axes) need it, or a closed mesh comes out inside out.
+ */
+function flipWinding(indices: Uint32Array) {
+    for (let i = 0; i + 2 < indices.length; i += 3) { const t = indices[i + 1]; indices[i + 1] = indices[i + 2]; indices[i + 2] = t }
+    return indices
+}
+
+/**
  * The axis a round shape runs along: y for three.js cylinders and capsules (their own axis) while their vertices are
  * the primitive's ({@link primitiveIntact}), else for a capsule the longest extent, for a cylinder the axis whose
  * cross-section is the most round (the other two extents closest).
@@ -134,6 +143,8 @@ export function geometryColliderDesc(R: RapierModule, geometry: BufferGeometry, 
     if (shape === 'trimesh') {
         const vertices = scaledPositions(geometry, scale), indices = triangleIndex(geometry)
         if (indices.length < 3) return null
+        // a mirror turns the triangles over (see flipWinding)
+        if (scale.x * scale.y * scale.z < 0) flipWinding(indices)
         const flags = R.TriMeshFlags?.FIX_INTERNAL_EDGES
         return flags !== undefined ? R.ColliderDesc.trimesh(vertices, indices, flags) : R.ColliderDesc.trimesh(vertices, indices)
     }
@@ -247,7 +258,8 @@ export function signedVolume(vertices: ArrayLike<number>, indices: ArrayLike<num
     return vol
 }
 
-/** World-space vertices and a triangle index of a mesh (non-indexed geometry gets a sequential index). */
+/** World-space vertices and a triangle index of a mesh (non-indexed geometry gets a sequential index), wound as the mesh
+ * is drawn (a mirrored world matrix turns the index over, see flipWinding). */
 export function worldTriangles(mesh: Object3D & {geometry: BufferGeometry}): {vertices: Float32Array, indices: Uint32Array} {
     mesh.updateWorldMatrix(true, false)
     const pos = mesh.geometry.getAttribute('position')
@@ -259,7 +271,9 @@ export function worldTriangles(mesh: Object3D & {geometry: BufferGeometry}): {ve
         vertices[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]
         vertices[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]
     }
-    return {vertices, indices: triangleIndex(mesh.geometry)}
+    const indices = triangleIndex(mesh.geometry)
+    if (mesh.matrixWorld.determinant() < 0) flipWinding(indices)
+    return {vertices, indices}
 }
 
 const visibleInScene = (o: Object3D | null): boolean => {

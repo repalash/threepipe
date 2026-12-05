@@ -6,7 +6,7 @@
 import {beforeAll, describe, expect, test} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {BoxGeometry, BufferGeometry, CapsuleGeometry, CylinderGeometry, Group, Mesh, Object3D, Quaternion, SphereGeometry, Vector3} from 'three'
-import {createFixedColliders, geometryColliderDesc, Impact, RapierDebugView, RapierPhysics, signedVolume} from '../../plugins/rapier/src'
+import {createFixedColliders, geometryColliderDesc, Impact, RapierDebugView, RapierPhysics, signedVolume, worldTriangles} from '../../plugins/rapier/src'
 
 const H = 1 / 120
 
@@ -584,6 +584,31 @@ describe('RapierPhysics bindings', () => {
         physics.update(1 / 60)
         expect(physics.update(1 / 60)).toBe(false)
         physics.free()
+    })
+
+    test('a mirrored mesh (a negative scale) keeps its triangles facing out: baked to the world, and as a scaled triangle mesh', () => {
+        // a mirror (negative determinant) turns each triangle's winding over; with the index kept, a closed mesh came out
+        // inside out (its collider pushes bodies the wrong way, and the inward warning fired for a correct mesh)
+        const box = () => new BoxGeometry(1, 2, 3)
+        const straight = worldTriangles(new Mesh(box()))
+        expect(signedVolume(straight.vertices, straight.indices)).toBeGreaterThan(0)
+        const mirrored = new Mesh(box())
+        mirrored.scale.x = -1
+        const m = worldTriangles(mirrored)
+        expect(signedVolume(m.vertices, m.indices)).toBeCloseTo(6, 4)
+        // mirrored by a parent, and twice (no mirror: the winding stays)
+        const parent = new Group(), child = new Mesh(box())
+        parent.scale.z = -1; parent.add(child)
+        const p = worldTriangles(child)
+        expect(signedVolume(p.vertices, p.indices)).toBeCloseTo(6, 4)
+        child.scale.y = -1
+        const twice = worldTriangles(child)
+        expect(signedVolume(twice.vertices, twice.indices)).toBeCloseTo(6, 4)
+        // the scaled triangle mesh of a body's collider
+        for (const scale of [{x: -1, y: 1, z: 1}, {x: -1, y: -1, z: 1}, {x: -2, y: -1, z: -1}]) {
+            const shape = geometryColliderDesc(RAPIER, box(), 'trimesh', {scale})!.shape as RAPIER.TriMesh
+            expect(signedVolume(shape.vertices, shape.indices)).toBeCloseTo(6 * Math.abs(scale.x * scale.y * scale.z), 4)
+        }
     })
 
     test('fixed colliders from meshes follow their visibility', () => {
