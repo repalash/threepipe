@@ -106,10 +106,6 @@ export class RagdollComponent extends Object3DComponent {
             return
         }
         this.object.updateWorldMatrix(true, true)
-        // the meshes are drawn wherever the bodies take the bones: three culls a SkinnedMesh by the bounding sphere of
-        // its pose where it was made, so once the ragdoll fell away from there it vanished (its shadow still drawn)
-        this._culled = meshes.map(mesh => [mesh, mesh.frustumCulled] as [SkinnedMesh, boolean])
-        for (const mesh of meshes) mesh.frustumCulled = false
         const skeleton = meshes[0].skeleton
         const bones = skeleton.bones
         this._savedBones = bones.map(bone => ({bone, position: bone.position.clone(), quaternion: bone.quaternion.clone()}))
@@ -163,6 +159,11 @@ export class RagdollComponent extends Object3DComponent {
             console.warn('RagdollComponent: no bone long enough for a body', this.object)
             return
         }
+        // the meshes are drawn wherever the bodies take the bones: three culls a SkinnedMesh by the bounding sphere of
+        // its pose where it was made, so once the ragdoll fell away from there it vanished (its shadow still drawn). Only
+        // once there are bodies: with none, deactivate() has nothing to undo and would never put the flags back
+        this._culled = meshes.map(mesh => [mesh, mesh.frustumCulled] as [SkinnedMesh, boolean])
+        for (const mesh of meshes) mesh.frustumCulled = false
         // radii: the median distance of the vertices skinned mostly to each bone from its segment
         const dists = new Map<Bone, number[]>()
         for (const mesh of meshes) {

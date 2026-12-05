@@ -142,7 +142,7 @@ interface ActivePair {
 /** The collider component properties a live collider takes in place (no rebuild: its contacts carry on). */
 const inPlaceColliderKeys = ['friction', 'restitution', 'density', 'materialId', 'filterLayer', 'filterMask', 'contactEvents', 'hitEvents', 'hitThreshold']
 
-const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3()
+const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3(), _q1 = new Quaternion()
 const _vTeleport = new Vector3()
 
 /**
@@ -1880,7 +1880,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         for (const c of this._queryDirty.values()) {
             if (!this._passesDirect(c)) continue
             const h = c.castShape(this._zero, s, position, quaternion, translation, 0, Math.min(1, f), false)
-            if (h && h.time_of_impact < f) { col = c; f = h.time_of_impact; witness = v3of(h.witness1); normal = v3of(h.normal1) }
+            if (h && h.time_of_impact < f) {
+                // a collider's own cast gives the point and normal in its local space (the world's cast: in world space)
+                const r = _q1.copy(c.rotation() as Quaternion)
+                col = c
+                f = h.time_of_impact
+                witness = new Vector3().copy(h.witness1 as Vector3).applyQuaternion(r).add(c.translation() as Vector3)
+                normal = new Vector3().copy(h.normal1 as Vector3).applyQuaternion(r)
+            }
         }
         this._qOptions = undefined
         if (!col) return null

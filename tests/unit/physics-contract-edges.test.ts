@@ -384,6 +384,24 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(most).toBeLessThan(0.05)
     })
 
+    test('a shape cast against a collider added since the last step gives its point and normal in world space', () => {
+        const ctx = setup(engine)
+        ctx.frame()
+        const board = ctx.add(new Mesh(new BoxGeometry(2, 0.2, 2)))
+        board.position.set(5, 1, 0)
+        board.rotation.z = Math.PI / 6
+        board.updateMatrixWorld(true)
+        ctx.ecp.addComponent(board as any, tp.PhysicsColliderComponent)
+        // no step since: Rapier tests it directly
+        const h = ctx.plugin.shapeCast({type: 'sphere', radius: 0.1}, {x: 5, y: 4, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 0, y: -4, z: 0}, {exclude: [ctx.ground]})
+        expect(h?.object).toBe(board)
+        expect(h?.normal.x).toBeCloseTo(-0.5, 2)
+        expect(h?.normal.y).toBeCloseTo(Math.sqrt(3) / 2, 2)
+        // on the board's top face under the sphere: 0.1 / cos 30 above its centre
+        expect(h?.point.x).toBeCloseTo(5, 1)
+        expect(h?.point.y).toBeCloseTo(1 + 0.1 / Math.cos(Math.PI / 6), 1)
+    })
+
     test('a thin disc or card swept along its thin axis finds a thin board across its path', () => {
         const ctx = setup(engine)
         const board = ctx.add(new Mesh(new BoxGeometry(4, 0.02, 4)))

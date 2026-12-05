@@ -3,7 +3,7 @@
  * bodies fall and rest, queries, events, kinematic targets, joints, characters, reset and switching engines. No WebGL:
  * a small viewer with the parts the plugins use.
  */
-import {beforeAll, describe, expect, test} from 'vitest'
+import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as CANNON from 'cannon-es'
 import {Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Object3D, PlaneGeometry, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector3} from 'three'
@@ -769,6 +769,27 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(hero.position.z).toBeGreaterThan(2)
         // upright (the rotation is locked)
         expect(Math.abs(hero.quaternion.w)).toBeCloseTo(1, 3)
+    })
+
+    test('a ragdoll that finds no bone long enough leaves its meshes\' culling as it was', () => {
+        const ctx = setup(engine)
+        const {root} = humanoid()
+        ctx.add(root)
+        const mesh = root.children.find((c: any) => c.isSkinnedMesh)!
+        expect(mesh.frustumCulled).toBe(true)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const ragdoll = ctx.ecp.addComponent(root as any, {type: tp.RagdollComponent.ComponentType, state: {minBoneLength: 5}}).component
+        expect(ragdoll.parts.length).toBe(0)
+        expect(warn).toHaveBeenCalled()
+        warn.mockRestore()
+        expect(mesh.frustumCulled).toBe(true)
+        // a retry that makes bodies saves the flag as it was, and its deactivate puts it back
+        ragdoll.minBoneLength = 0.06
+        ragdoll.activate()
+        expect(ragdoll.parts.length).toBeGreaterThan(0)
+        expect(mesh.frustumCulled).toBe(false)
+        ragdoll.deactivate()
+        expect(mesh.frustumCulled).toBe(true)
     })
 
     test('a ragdoll from a skeleton: a body per segment, joints to the parents; it falls and the bones follow; stop puts it back', () => {
