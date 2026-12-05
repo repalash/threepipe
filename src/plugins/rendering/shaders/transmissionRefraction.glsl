@@ -76,8 +76,8 @@ TransmissionExit transmissionExitSlab(const in vec3 position, const in vec3 n, c
     float NoR = dot(n, t1);
     e.inside = thickness / max(-NoR, 0.001);
     e.position = position + t1 * e.inside;
-    // out through the back face (normal -n): -v again for a smooth slab
-    e.direction = transmissionRefractOut(t1, -n, ior, e.tir);
+    // out through the back face, whose normal facing into the glass is n (refract needs it against the ray): -v again
+    e.direction = transmissionRefractOut(t1, n, ior, e.tir);
     return e;
 }
 

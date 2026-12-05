@@ -58,7 +58,7 @@ Add the plugin before the materials are created (like other plugins with a mater
 |---|---|---|
 | `backface` (default) | refracts at the front and at the real back surface of the object, from a render of the back faces of the glass in view (Wyman 2005); the sphere where a pixel has no back face of its own object | solid glass, resin, gems; hollow glass refracts as if solid |
 | `sphere` | the sphere of diameter `thickness` tangent at the pixel (Filament) | balls, drops, round shapes |
-| `slab` | parallel faces `thickness` apart: the ray leaves in the view direction, shifted (Filament) | panes, flat blocks; wrong at grazing angles on curved shapes |
+| `slab` | parallel faces `thickness` apart: the ray leaves in the view direction, shifted (Filament) | panes, flat blocks |
 | `thin` | no offset | windows, sheets, thin shells |
 | `fixed` | three.js: one refraction, a step of `thickness`, the screen there | as without the plugin |
 

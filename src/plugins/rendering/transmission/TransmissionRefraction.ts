@@ -67,12 +67,14 @@ export function transmissionExitSphere(position: Vector3, n: Vector3, t1: Vector
 
 /**
  * 'slab': ported from Filament refractionSolidBox (surface_light_indirect.fs:512-525, Apache License 2.0). The far face
- * is parallel to the near one at `thickness`: the path is thickness / cos(theta_t), and the ray leaves in the view
- * direction (-v).
+ * is parallel to the near one at `thickness`: the path is thickness / cos(theta_t), and the ray refracts out through
+ * it, whose normal facing into the glass is `n`, so it leaves in the view direction (-v). `v` is not used: it is the
+ * signature of the shader, which refracts the same way.
  */
-export function transmissionExitSlab(position: Vector3, n: Vector3, v: Vector3, t1: Vector3, thickness: number): TransmissionExit {
+export function transmissionExitSlab(position: Vector3, n: Vector3, _v: Vector3, t1: Vector3, ior: number, thickness: number): TransmissionExit {
     const inside = thickness / Math.max(-n.dot(t1), 0.001)
-    return {position: position.clone().add(t1.clone().multiplyScalar(inside)), direction: v.clone().negate(), inside, tir: false}
+    const out = transmissionRefractOut(t1, n, ior)
+    return {position: position.clone().add(t1.clone().multiplyScalar(inside)), direction: out.direction, inside, tir: out.tir}
 }
 
 /**

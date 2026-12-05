@@ -38,6 +38,8 @@ export const TRANSMISSION_BACKFACE_LAYER = 30
  */
 export function renderTransmissiveObjects(renderer: IWebGLRenderer, scene: Scene, camera: Camera, objects: Object3D[],
     target: WebGLRenderTarget, overrideMaterial: Material | null, clearAlpha: number, clearColor = 0x000000): void {
+    // their own masks, restored after: an object can be on this layer already
+    const objectMasks = objects.map(o => o.layers.mask)
     objects.forEach(o => o.layers.enable(TRANSMISSION_BACKFACE_LAYER))
     const cameraMask = camera.layers.mask
     camera.layers.set(TRANSMISSION_BACKFACE_LAYER)
@@ -74,7 +76,7 @@ export function renderTransmissiveObjects(renderer: IWebGLRenderer, scene: Scene
     renderer.setClearColor(tempClearColor, lastClearAlpha)
     renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
     camera.layers.mask = cameraMask
-    objects.forEach(o => o.layers.disable(TRANSMISSION_BACKFACE_LAYER))
+    objects.forEach((o, i) => o.layers.mask = objectMasks[i])
 }
 const tempClearColor = new Color()
 

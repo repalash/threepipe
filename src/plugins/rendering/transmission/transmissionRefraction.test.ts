@@ -72,7 +72,7 @@ test('slab exit = exact refraction through parallel faces', () => {
             // exact: the plane z = -t, and the refraction out of it (inward normal +z)
             const exitExact = p.clone().add(t1.clone().multiplyScalar(-t / t1.z))
             const dirExact = refractGlsl(t1, n, ior)
-            const e = transmissionExitSlab(p, n, v, t1, t)
+            const e = transmissionExitSlab(p, n, v, t1, ior, t)
             close(e.position, exitExact, 1e-9, `ior ${ior} angle ${angle} exit`)
             close(e.direction, dirExact, 1e-9, `ior ${ior} angle ${angle} direction (= -v)`)
             close(e.direction, v.clone().negate(), 1e-9, 'direction -v')
