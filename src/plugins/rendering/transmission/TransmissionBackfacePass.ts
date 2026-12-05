@@ -303,7 +303,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
      * `objects` has a displacement map (the objects without one are drawn with a scale of 0), so the shared program is
      * not switched per object. Its uv is `uv` (texture channel 0), as in GBufferMaterial.
      */
-    updateDisplacement(objects: Iterable<Object3D>) {
+    updateDisplacement(objects: Iterable<Object3D>): void {
         let displaced = false
         for (const object of objects) {
             const material = (object as any).material as Material | Material[] | undefined
@@ -340,7 +340,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         if (map) {
             // as three's refreshTransformUniform (WebGLMaterials)
             if (map.matrixAutoUpdate) map.updateMatrix()
-            this.uniforms.displacementMapTransform.value.copy(map.matrix)
+            ;(this.uniforms.displacementMapTransform.value as Matrix3).copy(map.matrix)
         }
         this.uniformsNeedUpdate = true
     }
