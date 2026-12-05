@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, DataTexture, InterleavedBufferAttribute, Material, Matrix3, Mesh, Object3D} from 'three'
+import {BufferAttribute, BufferGeometry, DataTexture, InterleavedBuffer, InterleavedBufferAttribute, Material, Matrix3, Mesh, Object3D} from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {TransmissionMediaTable, transmissionMediumKey} from './TransmissionMediaTable'
 
@@ -78,7 +78,7 @@ export class TransmissionGlassTracer {
 
     private _key = ''
     // an id for each buffer attribute seen: a replaced index, position or normal buffer changes the key
-    private readonly _attributeIds = new WeakMap<object, number>()
+    private readonly _attributeIds = new WeakMap<BufferAttribute | InterleavedBuffer, number>()
     private _nextAttributeId = 0
     private _meshes: Mesh[] = []
     private readonly _meshSet = new Set<Object3D>()
