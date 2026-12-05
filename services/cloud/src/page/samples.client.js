@@ -11,13 +11,13 @@ const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photo
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
 const CARD = 'id,kind,set_name,name,label,license,size,triangles,thumb_url,video_url'
-const KINDS = [['', 'All'], ['model', 'Models'], ['scene', 'Worlds'], ['hdri', 'HDRIs'], ['material', 'Materials'], ['texture', 'Textures']]
-const KIND_ONE = {model: 'Model', scene: 'World', hdri: 'HDRI', material: 'Material', texture: 'Texture'}
+const KINDS = [['', 'All'], ['model', 'Models'], ['scene', 'Scenes'], ['hdri', 'HDRIs'], ['material', 'Materials'], ['texture', 'Textures']]
+const KIND_ONE = {model: 'Model', scene: 'Scene', hdri: 'HDRI', material: 'Material', texture: 'Texture'}
 const SETS = {'khronos': 'Khronos glTF samples', 'gltf-research-scenes': 'glTF research scenes', 'poly-haven': 'Poly Haven',
-    'ambientcg': 'ambientCG', 'props': 'threepipe props', 'worlds': 'threepipe worlds', 'demos': 'threepipe demos',
+    'ambientcg': 'ambientCG', 'models': 'threepipe models', 'scenes': 'threepipe scenes', 'demos': 'threepipe demos',
     'minimal': 'threepipe minimal', 'tests': 'threepipe tests', 'blender': 'Blender', 'threejs': 'three.js examples'}
 // the front page's first picks (`<set>/<name>`); the rows below it come from the catalog
-const FEATURED = ['worlds/tile_harbour', 'khronos/DamagedHelmet', 'worlds/tile_volcano', 'khronos/SheenChair', 'worlds/riad']
+const FEATURED = ['scenes/tile_harbour', 'khronos/DamagedHelmet', 'scenes/tile_volcano', 'khronos/SheenChair', 'scenes/riad']
 // what the bundle opens without another plugin (by the file's extension or load_as)
 const LIVE = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm', 'hdr', 'exr', 'phmatgltf', 'acgzip'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
@@ -126,18 +126,18 @@ const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><spa
 
 /* ---------- the front page ---------- */
 const ROWS = [
-    {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB with their recipe', kind: 'scene', where: 'kind == "scene" & url ~ "%.glb"', order: 'name', wide: true},
+    {title: 'Procedural scenes', text: 'Dioramas and places built in code with threepipe, as GLB with their recipe', kind: 'scene', where: 'kind == "scene" & url ~ "%.glb"', order: 'name', wide: true},
     {title: 'Models', text: 'glTF showcase models, with turntables', kind: 'model', where: 'kind == "model" & json_contains(tags, "showcase")', order: 'name'},
     {title: 'HDRIs', text: 'Environment maps from Poly Haven and ambientCG', kind: 'hdri', where: 'kind == "hdri"', order: '-created', wide: true},
     {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', kind: 'material', where: 'kind == "material"', order: '-created'},
-    {title: 'Procedural props', text: 'Trees, houses, bridges and more from the threepipe prop library', set: 'props', where: 'set_name == "props"', order: 'name'},
+    {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', set: 'models', where: 'set_name == "models"', order: 'name'},
 ]
 let homeToken = 0
 async function drawHome() {
     const token = ++homeToken
     const total = S.summary ? S.summary.total.toLocaleString() : 'Thousands of'
     el('content').innerHTML = '<div class="home">'
-        + '<div class="hero"><h1>Sample assets</h1><p>' + esc(total) + ' free 3D models, procedural worlds, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.</p>'
+        + '<div class="hero"><h1>Sample assets</h1><p>' + esc(total) + ' free 3D models, procedural models and scenes, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.</p>'
         + '<div class="acts"><code>await viewer.load(url)</code><a class="btn ghost" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener">' + icon('open') + 'Catalog API</a></div></div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
@@ -679,5 +679,5 @@ draw(); drawPanel()
 fetch('/api/v1/samples/summary').then(r => r.ok ? r.json() : null).then(s => {
     if (!s) return
     S.summary = s; drawToolbar()
-    if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + ' free 3D models, procedural worlds, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.' }
+    if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + ' free 3D models, procedural models and scenes, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.' }
 }).catch(() => undefined)
