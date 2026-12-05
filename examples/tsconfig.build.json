@@ -5,6 +5,8 @@
             "threepipe": ["../dist/"],
             "@threepipe/rapier": ["../plugins/rapier/dist"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/dist/plugin"],
+            "@threepipe/soft-damage": ["../plugins/soft-damage/dist"],
+            "@threepipe/soft-damage/plugin": ["../plugins/soft-damage/dist/plugin"],
             "@threepipe/plugin-*": ["../plugins/*/dist"],
             "@threepipe/plugins-*": ["../plugins/*/dist"]
         },
