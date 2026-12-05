@@ -1,0 +1,72 @@
+import {ComponentDefn, Object3DComponent} from 'threepipe'
+import type {RapierDamageBody} from '../rapier/RapierDamageBody'
+import type {DamageDeformer} from '../three/DamageDeformer'
+import type {SoftDamagePlugin} from './SoftDamagePlugin'
+
+/**
+ * Soft damage for its object (a car model: +z forward, +y up, the origin on the ground under the middle), as data:
+ * the {@link SoftDamagePlugin} makes a damage body when the component starts (the EntityComponentPlugin plays) and
+ * removes it when it stops, restoring the object's pose and its meshes' geometry. The plugin's one loop deforms the
+ * meshes; the component never runs per frame.
+ *
+ * The damage body is the object's rigid body (a dynamic body with the lattice in its frame, its collider a compound
+ * of convex hulls of the lattice, rebuilt from the dents): the object must not have a `PhysicsBodyComponent`, which would
+ * make a second body with its own colliders.
+ *
+ * The lattice: the stand-in body (an 80s three-box car), fitted to the object's bounds ({@link fit}) or at its own
+ * size (4.2 x 1.7 x 1.3 m). For another shape, give the plugin a body ({@link SoftDamagePlugin.bodyFor}).
+ */
+export class SoftDamageComponent extends Object3DComponent {
+    static ComponentType = 'SoftDamageComponent'
+    static StateProperties: ComponentDefn['StateProperties'] = [
+        'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping',
+    ]
+
+    /** The hull's mass (kg). */
+    mass = 1200
+    /** Fit the stand-in lattice to the object's bounds (else its own size). */
+    fit = true
+    /** The damage paint on the meshes' physical materials (crease normals, scratches, primer, bare metal). */
+    paint = true
+    /** The obstacle's shape intrudes into the lattice (else only the footprint splat). */
+    intruders = true
+    friction = 0.5
+    restitution = 0.05
+    /** Impacts above this impulse in a step dent (N s). */
+    impactThreshold = 200
+    /** Continuous collision detection for the body (a fast car against thin dynamic bodies). */
+    ccd = true
+    angularDamping = 0.05
+
+    /** The damage body while the component plays (set by the plugin): its lattice, read-outs and Rapier body. */
+    damage: RapierDamageBody | null = null
+    /** The meshes that follow the lattice while the component plays. */
+    deformer: DamageDeformer | null = null
+
+    constructor() {
+        super()
+        for (const key of ['mass', 'fit', 'paint', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping'] as const) {
+            this.onStateChange(key, () => this._plugin()?.refreshComponent(this))
+        }
+        this.onStateChange('intruders', v => { if (this.damage) this.damage.intruders = v })
+    }
+
+    protected _plugin() {
+        const p = this.ctx?.viewer.getPlugin<SoftDamagePlugin>('SoftDamagePlugin')
+        if (!p) console.warn('SoftDamageComponent: add the SoftDamagePlugin to the viewer')
+        return p
+    }
+
+    start() {
+        this._plugin()?.addComponent(this)
+    }
+
+    stop() {
+        this._plugin()?.removeComponent(this)
+    }
+
+    /** A fresh, undamaged lattice and hull (the object keeps its pose). */
+    repair() {
+        this.damage?.reset()
+    }
+}

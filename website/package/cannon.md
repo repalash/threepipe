@@ -3,7 +3,9 @@ prev:
   text: '@threepipe/rapier'
   link: './rapier'
 
-next: false
+next:
+  text: '@threepipe/soft-damage'
+  link: './soft-damage'
 
 aside: false
 ---
