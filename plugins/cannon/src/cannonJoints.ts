@@ -211,7 +211,16 @@ export function createCannonJoint(C: CannonModule, classes: CannonConstraintClas
     const joint: CannonJoint = {constraint: null, spring: null, update: null}
     switch (c.type) {
     case 'fixed':
-        joint.constraint = withAlignedPose(bodyA, bodyB, frameA, frameB, () => new C.LockConstraint(bodyA, bodyB, {maxForce}))
+        joint.constraint = withAlignedPose(bodyA, bodyB, frameA, frameB, () => {
+            const lock = new C.LockConstraint(bodyA, bodyB, {maxForce})
+            // the shared point at the frames' origin (where they coincide), as the frames say: cannon-es puts it halfway
+            // between the bodies' origins, and from there (2.5 from a ball joined to the world origin) its correction
+            // went through a long lever into the ball's small inertia, and the joint held it like a soft spring (a
+            // ball at 20 m/s swung 1.6 past)
+            lock.pivotA.copy(pa)
+            lock.pivotB.copy(pb)
+            return lock
+        })
         break
     case 'revolute': {
         const hinge = new C.HingeConstraint(bodyA, bodyB, {pivotA: pa, pivotB: pb, axisA: xAxisOf(C, frameA.quaternion), axisB: xAxisOf(C, frameB.quaternion), maxForce, collideConnected})

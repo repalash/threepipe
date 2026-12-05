@@ -1690,10 +1690,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             let frameB: JointFrame
             if (c.autoFrameB) {
                 if (!jr.frameB) {
-                    const pa = worldPose(ra.object, new Vector3(), new Quaternion())
+                    // from the bodies' simulated poses (their objects are drawn between the last two steps: from those,
+                    // a moving body was held behind where it is)
+                    const simPose = (b: CANNON.Body) => ({position: new Vector3(b.position.x, b.position.y, b.position.z), quaternion: new Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)})
+                    const pa = simPose(ra.body)
                     const wp = frameA.position.clone().applyQuaternion(pa.quaternion).add(pa.position)
                     const wq = pa.quaternion.clone().multiply(frameA.quaternion)
-                    const pb = rb ? worldPose(rb.object, new Vector3(), new Quaternion()) : {position: new Vector3(), quaternion: new Quaternion()}
+                    const pb = rb ? simPose(rb.body) : {position: new Vector3(), quaternion: new Quaternion()}
                     const inv = pb.quaternion.clone().invert()
                     jr.frameB = {position: wp.sub(pb.position).applyQuaternion(inv), quaternion: inv.multiply(wq)}
                 }

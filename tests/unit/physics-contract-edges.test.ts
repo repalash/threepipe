@@ -349,6 +349,41 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(bob.position.distanceTo(b.position)).toBeGreaterThan(3)
     })
 
+    test('a joint with an automatic frame added to a moving body holds it where it is in the simulation, not where it is drawn', () => {
+        const ctx = setup(engine)
+        const bob = ctx.ball(0.2, 0, 5)
+        ctx.plugin.setVelocity(bob, {x: 20, y: 0, z: 0})
+        ctx.plugin.wake(bob)
+        const g = ctx.plugin.gravity.clone()
+        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.frames(3)
+        const sim = new Vector3()
+        ctx.plugin.getPose(bob, sim)
+        // drawn between the last two steps: behind the body
+        expect(sim.x - bob.position.x).toBeGreaterThan(0.05)
+        const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
+        j.type = 'fixed'
+        ctx.frames(30)
+        ctx.plugin.gravity.copy(g)
+        expect(bob.position.x).toBeCloseTo(sim.x, 1)
+        expect(Math.abs(bob.position.x - sim.x)).toBeLessThan(0.03)
+    })
+
+    test('a fixed joint holds a light ball far from the other body rigidly, kicked at 20 m/s', () => {
+        const ctx = setup(engine)
+        const bob = ctx.ball(0.2, 1, 5)
+        const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
+        j.type = 'fixed' // to the world, whose origin is 5.1 away
+        ctx.frames(2)
+        const p0 = new Vector3()
+        ctx.plugin.getPose(bob, p0)
+        ctx.plugin.setVelocity(bob, {x: 20, y: 0, z: 0})
+        const p = new Vector3()
+        let most = 0
+        for (let i = 0; i < 60; i++) { ctx.frame(); ctx.plugin.getPose(bob, p); most = Math.max(most, p.distanceTo(p0)) }
+        expect(most).toBeLessThan(0.05)
+    })
+
     test('a ray from inside that ends inside still hits at distance 0; one from inside the bounds but outside the shape does not', () => {
         const ctx = setup(engine)
         const s = ctx.add(new Mesh(new SphereGeometry(1, 32, 16)))

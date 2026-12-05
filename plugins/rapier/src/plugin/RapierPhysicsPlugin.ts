@@ -1335,11 +1335,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         let bPos: Vector3, bRot: Quaternion
         if (c.autoFrameB) {
             if (!jr.frameB) {
-                // where frame A is now, in body B's frame (the bodies' poses: their objects' world poses)
-                const pa = worldPose(ra.object, new Vector3(), new Quaternion())
+                // where frame A is now, in body B's frame, from the bodies' simulated poses (their objects are drawn
+                // between the last two steps: from those, a moving body was held behind where it is)
+                const pa = {position: new Vector3().copy(ra.body.translation()), quaternion: new Quaternion().copy(ra.body.rotation() as Quaternion)}
                 const worldPos = aPos.clone().applyQuaternion(pa.quaternion).add(pa.position)
                 const worldRot = pa.quaternion.clone().multiply(aRot)
-                const pb = rb ? worldPose(rb.object, new Vector3(), new Quaternion()) : {position: new Vector3(), quaternion: new Quaternion()}
+                const pb = rb ? {position: new Vector3().copy(rb.body.translation()), quaternion: new Quaternion().copy(rb.body.rotation() as Quaternion)} : {position: new Vector3(), quaternion: new Quaternion()}
                 const inv = pb.quaternion.clone().invert()
                 jr.frameB = {position: worldPos.sub(pb.position).applyQuaternion(inv), quaternion: inv.multiply(worldRot)}
             }
