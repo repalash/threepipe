@@ -344,6 +344,9 @@ export class GBufferPlugin
                     // a hidden or faded-out line draws nothing (no depth, no normal, no flags), as in the colour pass
                     mat.visible = current0.visible
                     mat.opacity = current0.opacity
+                    // in the GBuffer or not as the object's own material would be (transparent, opacity, maps): a half
+                    // transparent point cloud or line stays out, as a mesh would
+                    pass.setMaterialSource(mat as IMaterial, current0)
                 }
                 // the flags of the object come from the updaters of the plugins, as for the other objects
                 if (mat instanceof GBufferMaterial && this.material) {

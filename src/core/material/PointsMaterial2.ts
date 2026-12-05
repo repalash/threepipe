@@ -118,7 +118,8 @@ const PointsMaterialBase = PointsMaterial as unknown as new <TE extends Material
  *
  * The size is in world units by default ({@link sizeMode}), with the object's scale applied, kept between
  * {@link minPixelSize} and {@link maxPixelSize} on screen; the points are circles ({@link shape}). A three.js
- * `PointsMaterial` converted to it keeps its size: `sizeAttenuation` becomes the `'attenuated'` mode, none `'pixels'`.
+ * `PointsMaterial` converted to it keeps its size: `sizeAttenuation` becomes the `'attenuated'` mode, none `'pixels'`,
+ * and it has no pixel limits (0 and {@link NoMaxPixelSize}), as in three.js.
  *
  * Points don't cast shadows: three.js draws the shadow map with a depth material that doesn't size them (Points
  * objects have `castShadow` off).
@@ -153,6 +154,9 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
     readonly setDirty = iMaterialCommons.setDirty
     dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}
     clone(track = false): this {return iMaterialCommons.clone(super.clone).call(this, track)}
+
+    /** {@link maxPixelSize} of a converted three.js PointsMaterial, which has no limit: larger than any screen */
+    static readonly NoMaxPixelSize = 16384
 
     /** The uniforms of the point size code, see {@link PointsSizeUniforms} */
     readonly pointsUniforms: PointsSizeUniforms = {
@@ -318,6 +322,9 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
         if (fromThree) {
             this.sizeMode = p.sizeAttenuation ? 'attenuated' : 'pixels'
             if (p.shape === undefined) this.shape = 'square'
+            // three.js has no pixel limits: the converted points keep their size at any distance
+            if ((p as PointsMaterial2Parameters).minPixelSize === undefined) this.minPixelSize = 0
+            if ((p as PointsMaterial2Parameters).maxPixelSize === undefined) this.maxPixelSize = PointsMaterial2.NoMaxPixelSize
         }
 
         this.userData.uuid = this.uuid

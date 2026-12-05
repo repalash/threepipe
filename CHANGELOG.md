@@ -18,11 +18,13 @@ All notable changes to this project will be documented in this file.
   - Picking: a threepipe `Points` object picks with the size of its own points (`raycaster.params.Points.threshold` while it's tested; three.js' default is 1 world unit), PickingPlugin has a points placeholder (`AssetImporter.DummyPointsMaterial`) and a New Points Material button
   - `map` and `alphaMap` in its UI (a texture on each point), the `beforeModulation` and `afterModulation` markers of the other materials, and material previews draw it as points
   - Its size is measured against the viewport being drawn into (`pointsHalfHeight`), not the canvas, so the points keep their size in a render target of another size (a preview, a snapshot); three.js' `PointsMaterial` sizes them by the canvas there
+  - A converted three.js `PointsMaterial` has no pixel limits (0 and `PointsMaterial2.NoMaxPixelSize`), as in three.js, so it keeps its size
 - Points draw into the GBuffer (depth, normal, flags) as they are drawn (size, shape), with a GBuffer material per object as fat lines have, so effects that read the depth see them; a point without a normal faces the camera
 - `estimatePointSize(geometry)`: a point size in world units at which neighbouring points of a cloud about touch (the median distance from a point to its nearest other point), and the load option `pointSize` (`PointCloudLoadOptions`) to set it instead
 
 ### Fixed
 
+- The `customGBufferMaterial` of fat lines and points is in the GBuffer as the object's own material would be: a half transparent line or point cloud stays out, as a mesh does (`GBufferRenderPass.setMaterialSource`); it was always drawn
 - A PLY file with only vertices (a scan) loads as a point cloud (`Points` with a `PointsMaterial2`, with its colours, sized with `estimatePointSize`), not as a mesh of made-up triangles
 - Points objects are set up like meshes and lines (material and geometry properties, `currentMaterial` and `forcedOverrideMaterial`, disposal); they don't cast or receive shadows by default, as three.js' shadow map doesn't size points
 - `Box3B.expandByObject` measures every instance of an `InstancedMesh` also when precise (`autoCenter`, `autoScale`): the precise path read the vertices of one instance, as three.js avoids, so a model of instances (a 3D Tiles `.i3dm` or `.cmpt` of trees) was scaled to the size of one and the camera then fitted to all of them, far away

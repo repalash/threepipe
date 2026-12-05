@@ -327,6 +327,9 @@ export const iObjectCommons = {
             // todo createNormalMaterial
         }
         if (this.isPoints) {
+            // one set before the upgrade (a data property) is kept
+            const own = Object.getOwnPropertyDescriptor(this, 'customGBufferMaterial')
+            if (own && 'value' in own && own.value) this._customGBufferMaterial = own.value
             // the depth, normal and flags of points as they are drawn (size, shape), see createPointsGBufferMaterial
             Object.defineProperty(this, 'customGBufferMaterial', {
                 configurable: true,
