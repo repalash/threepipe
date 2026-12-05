@@ -1,0 +1,1665 @@
+import {
+    APhysicsComponent,
+    AViewerPluginSync,
+    BufferGeometry,
+    CharacterControllerComponent,
+    characterBodySpec,
+    createCoreCharacter,
+    dispatchPhysicsEvent,
+    effectiveMass,
+    EntityComponentPlugin,
+    FixedStepClock,
+    ICharacterMover,
+    IObject3D,
+    IPhysicsPlugin,
+    ISerializedConfig,
+    Matrix4,
+    Object3D,
+    onChange,
+    PhysicsBodyComponent,
+    PhysicsCapabilities,
+    PhysicsColliderComponent,
+    PhysicsContactPlane,
+    PhysicsEvent,
+    PhysicsHitEvent,
+    PhysicsJointComponent,
+    PhysicsOverlapOptions,
+    PhysicsPluginEventMap,
+    PhysicsQueryOptions,
+    PhysicsRayHit,
+    PhysicsSensorEvent,
+    PhysicsShape,
+    PhysicsShapeDesc,
+    PhysicsShapeHit,
+    PhysicsTouchEvent,
+    PoseSnapshot,
+    ProgressivePlugin,
+    Q4Like,
+    Quaternion,
+    SerializationMetaType,
+    serialize,
+    setObjectWorldPose,
+    shapeFromCollider,
+    shapeFromObject,
+    shapeVolume,
+    startedPhysicsComponents,
+    ThreeViewer,
+    uiButton,
+    uiFolderContainer,
+    uiMonitor,
+    uiNumber,
+    uiSlider,
+    uiToggle,
+    uiVector,
+    UnlitLineMaterial,
+    V3Like,
+    Vector3,
+    worldPose,
+} from 'threepipe'
+import type {CANNON, CannonModule} from './types'
+import {cannonShapes, CannonShapePart, inflateShape} from './cannonShapes'
+import {CannonConstraintClasses, CannonJoint, createCannonJoint, createConstraintClasses, JointFrame} from './cannonJoints'
+import {CannonDebugView} from './CannonDebugView'
+import {legacyCannonComponents} from './legacyComponents'
+
+type BodyType = 'dynamic' | 'static' | 'kinematic'
+
+/** An object following a body, drawn between the last two steps (as `@threepipe/rapier`'s bindings). */
+interface Binding {
+    prevPos: Vector3
+    prevRot: Quaternion
+    awake: boolean
+    rest: boolean
+    parentInv: Matrix4 | null
+    parentRotInv: Quaternion | null
+}
+
+/** A body of a body component, a character or a fixed collider component. */
+interface BodyRecord {
+    owner: PhysicsBodyComponent | CharacterControllerComponent | PhysicsColliderComponent
+    object: IObject3D
+    body: CANNON.Body
+    type: BodyType
+    /** The total mass to give the body (kg); 0: from the colliders' density and volume. */
+    mass: number
+    gravityScale: number
+    /** The shapes of each collider (null: the fallback, or a character's). */
+    colliders: Map<PhysicsColliderComponent | null, CANNON.Shape[]>
+    seq: number
+    fallback: boolean
+    /** The object moves the body (a kinematic body component); else the body moves the object (binding). */
+    drive: {from: Vector3, fromRot: Quaternion, to: Vector3, toRot: Quaternion, moving: boolean} | null
+    binding: Binding | null
+    /** A kinematic target for the next step (characters, setKinematicTarget). */
+    target: {position: Vector3, quaternion: Quaternion | null} | null
+    preLin: Vector3 | null
+    preAng: Vector3 | null
+    /** The colliders' volumes x densities (the mass when none is given). */
+    volumeMass: number
+}
+
+interface ColliderInfo {
+    object: IObject3D
+    bodyObject: IObject3D
+    record: BodyRecord | null
+    comp: PhysicsColliderComponent | null
+    contactEvents: boolean
+    hitEvents: boolean
+    hitThreshold: number
+    sensor: boolean
+    materialId: number
+    layer: number
+    id: number
+}
+
+interface CharacterRecord {
+    comp: CharacterControllerComponent
+    record: BodyRecord
+    mover: ICharacterMover | null
+}
+
+interface JointRecord {
+    joint: CannonJoint | null
+    bodyA: CANNON.Body | null
+    bodyB: CANNON.Body | null
+    frameB: JointFrame | null
+}
+
+interface ActivePair {
+    a: ColliderInfo
+    b: ColliderInfo
+    /** Shape pairs touching (a capsule is three shapes): the colliders touch while it is above 0. */
+    count: number
+    sensor: boolean
+    touch: boolean
+}
+
+const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _s = new Vector3()
+const identity = new Matrix4()
+const isIdentity = (m: Matrix4) => {
+    const a = m.elements, b = identity.elements
+    for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false
+    return true
+}
+/** Rapier's damping `v / (1 + d dt)` (the core's convention) as cannon-es's `v (1 - c)^dt`: `c = 1 - e^-d`. */
+const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
+
+/**
+ * cannon-es physics for threepipe: a cannon-es world, stepped at a fixed rate on the viewer's `preFrame`, built from
+ * threepipe's core physics components (PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent,
+ * CharacterControllerComponent). Implements `IPhysicsPlugin`: switching to another engine (`@threepipe/rapier`) is
+ * removing this plugin and adding the other; the scene's components stay the same data.
+ *
+ * - The same loop as `@threepipe/rapier`'s: a fixed step (core FixedStepClock), objects of awake bodies drawn between the
+ *   last two steps, nothing allocated per frame, the viewer marked dirty and the shadows reset once, only when
+ *   something moved; the converge-mode recording clock.
+ * - What cannon-es lacks is done another way and reported in {@link capabilities}: capsules from spheres and a
+ *   cylinder, cones and hulls as convex polyhedra, a dynamic triangle mesh as its hull and a static one as thin prisms
+ *   (cannon-es's Trimesh collides only with spheres and planes), gravity scale as a force, shape casts and overlaps
+ *   through cannon-es's own narrowphase (casts by stepping and bisection), prismatic and rope joints from cannon-es
+ *   equations, a revolute position motor as a velocity motor. Not at all: CCD, revolute limits, prismatic and spherical
+ *   motors.
+ * - Mass from density: cannon-es takes a body's mass; the plugin sums its colliders' volumes x densities. cannon-es puts
+ *   a body's centre of mass at its origin and its inertia from its bounding box.
+ *
+ * ```ts
+ * import * as CANNON from 'cannon-es'
+ * const physics = viewer.addPluginSync(new CannonPhysicsPlugin(CANNON))
+ * ecp.addComponent(mesh, PhysicsBodyComponent)
+ * ```
+ */
+@uiFolderContainer('Cannon Physics')
+export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
+    public static readonly PluginType = 'CannonPhysicsPlugin'
+    readonly isPhysicsPlugin = true
+    dependencies = [EntityComponentPlugin]
+
+    @serialize()
+    @uiToggle('Enabled')
+        enabled = true
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiToggle('Running')
+        running = true
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiVector('Gravity', undefined, 0.01, (t: CannonPhysicsPlugin) => ({onChange: () => t._applySettings()}))
+        gravity = new Vector3(0, -9.81, 0)
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiSlider('Step rate (Hz)', [30, 480], 1)
+        stepRate = FixedStepClock.DEFAULT_STEP_RATE
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Max steps per frame')
+        maxStepsPerFrame = FixedStepClock.MAX_STEPS_PER_FRAME
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiToggle('Frame budget')
+        budget = false
+
+    /** Solver iterations (cannon-es's default 10): more for stacks and chains. */
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Solver iterations')
+        solverIterations = 10
+
+    /** Scene units in a metre (scales the sleep speed and the thickness of static triangle meshes). */
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Length units per metre')
+        lengthUnitsPerMeter = 1
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiToggle('Debug view')
+        debug = false
+
+    @uiButton('Step once (while paused)')
+        stepOnce = () => this.clock.stepOnce()
+
+    @uiButton('Reset')
+        resetButton = () => this.reset()
+
+    @uiMonitor('Awake bodies')
+        awake = 0
+
+    /** The frame's time step (s) from the viewer's delta time (s); null: the delta time or the recording's. */
+    clockOverride: ((deltaTime: number) => number) | null = null
+
+    readonly capabilities: PhysicsCapabilities = {
+        engine: 'cannon-es',
+        ccd: false,
+        shapeCast: 'emulated',
+        overlap: 'emulated',
+        dynamicTrimesh: 'emulated',
+        shapes: {box: 'native', sphere: 'native', capsule: 'emulated', cylinder: 'native', cone: 'emulated', hull: 'emulated', trimesh: 'emulated', heightfield: 'native'},
+        gravityScale: 'emulated',
+        lockRotation: 'native',
+        joints: {fixed: 'native', revolute: 'native', prismatic: 'emulated', spherical: 'native', distance: 'emulated'},
+        jointLimits: {fixed: false, revolute: false, prismatic: 'emulated', spherical: 'native', distance: 'emulated'},
+        jointMotors: {fixed: false, revolute: 'native', prismatic: false, spherical: false, distance: false},
+        jointSprings: {fixed: false, revolute: false, prismatic: false, spherical: false, distance: 'native'},
+        breakableJoints: 'native',
+        determinism: 'cross-platform',
+        characterController: 'core',
+    }
+
+    readonly C: CannonModule | null = null
+    /** The cannon-es world (null until a module is given). */
+    world: CANNON.World | null = null
+    readonly clock = new FixedStepClock()
+    private _classes: CannonConstraintClasses | null = null
+    private _debugView: CannonDebugView | null = null
+
+    /**
+     * @param cannon - the cannon-es module (`import * as CANNON from 'cannon-es'`), or nothing and {@link init} later.
+     */
+    constructor(cannon?: CannonModule) {
+        super()
+        if (cannon) this.init(cannon)
+    }
+
+    /** Creates the world with the cannon-es module. */
+    init(cannon: CannonModule) {
+        if (this.world) return this.world
+        ;(this as {C: CannonModule | null}).C = cannon
+        const world = this.world = new cannon.World({gravity: new cannon.Vec3(this.gravity.x, this.gravity.y, this.gravity.z)})
+        world.allowSleep = true
+        // sweep and prune instead of the naive O(n^2) pairs: piles of hundreds of bodies
+        world.broadphase = new cannon.SAPBroadphase(world)
+        // friction and restitution come from the per-pair contact materials (the colliders' values averaged)
+        world.defaultContactMaterial.friction = 0.5
+        world.defaultContactMaterial.restitution = 0
+        world.addEventListener('beginShapeContact', this._onBeginShapeContact)
+        world.addEventListener('endShapeContact', this._onEndShapeContact)
+        this._classes = createConstraintClasses(cannon)
+        this._query = new cannon.Body({mass: 1, type: cannon.Body.DYNAMIC})
+        this.clock.clock = this._clock
+        this._applySettings()
+        for (const c of this._bodyComps) this._createBody(c)
+        for (const c of this._colliderComps) if (!this._colliderRecord(c) && !this._bodyOf(c)) this._createFixedCollider(c)
+        for (const c of this._charComps) this._addCharacter(c)
+        this._jointsDirty = true
+        return world
+    }
+
+    private _clock = (dt: number) => {
+        if (this.clockOverride) return this.clockOverride(dt)
+        const d = this._viewer?.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
+        return d === undefined || d < 0 ? dt : d
+    }
+
+    protected _applySettings() {
+        const w = this.world
+        // the decorated settings call this while the fields are made, before the clock exists
+        if (!this.clock) return
+        this.clock.running = this.running
+        if (this.stepRate > 0) this.clock.stepRate = this.stepRate
+        this.clock.maxStepsPerFrame = Math.max(1, Math.floor(this.maxStepsPerFrame) || 1)
+        this.clock.budget = this.budget
+        if (!w || !this.C) return
+        w.gravity.set(this.gravity.x, this.gravity.y, this.gravity.z)
+        ;(w.solver as CANNON.GSSolver).iterations = Math.max(1, Math.floor(this.solverIterations) || 10)
+        if (this.debug && !this._debugView) {
+            this._debugView = new CannonDebugView(this.C, w, new UnlitLineMaterial({color: '#ff6a1f', transparent: true, opacity: 0.9, depthTest: false, depthWrite: false}))
+            const g = this._debugView.group
+            g.userData.excludeFromExport = true
+            g.userData.userSelectable = false
+        }
+        if (this._debugView) {
+            const g = this._debugView.group
+            if (this.debug && this._viewer && g.parent !== this._viewer.scene) this._viewer.scene.addObject(g, {addToRoot: true})
+            this._debugView.visible = this.debug
+        }
+        this._needsRedraw = true
+        this.uiConfig?.uiRefresh?.(true)
+    }
+
+    fromJSON(data: ISerializedConfig, meta?: SerializationMetaType): this | null | Promise<this | null> {
+        const r = super.fromJSON(data, meta)
+        this._applySettings()
+        return r
+    }
+
+    // ---------- the frame ----------
+
+    private _needsRedraw = false
+    private _errorReported = false
+    private _offPreFrame?: () => void
+    frameTimeMs = 0
+    /** Steps done since the world was made. */
+    get steps() { return this.clock.steps }
+    get bodyCount() { return this.world?.bodies.length ?? 0 }
+
+    private _preFrame = (e: {deltaTime: number}) => {
+        const viewer = this._viewer, w = this.world
+        if (!viewer || !w || this.isDisabled()) return
+        try {
+            const t0 = performance.now()
+            if (this._jointsDirty) this._buildJoints()
+            const g = w.gravity
+            if (g.x !== this.gravity.x || g.y !== this.gravity.y || g.z !== this.gravity.z) {
+                g.set(this.gravity.x, this.gravity.y, this.gravity.z)
+                this._wakeAll()
+            }
+            const moved = this._update((e.deltaTime || 0) / 1000)
+            this.frameTimeMs = performance.now() - t0
+            if (moved || this._needsRedraw) {
+                this._needsRedraw = false
+                viewer.renderManager.resetShadows()
+                viewer.setDirty(this)
+            }
+        } catch (err) {
+            if (!this._errorReported) {
+                this._errorReported = true
+                console.error('CannonPhysicsPlugin: the physics frame failed', err)
+            }
+        }
+    }
+
+    private _moved = false
+    private _drivenMoved = false
+
+    /** Steps the world for the frame and moves the objects; returns whether anything moved. */
+    private _update(deltaTime: number) {
+        if (this._driven.length) this._readDriven()
+        this.clock.frame(deltaTime, this._step)
+        this._drivenMoved = false
+        if (this.clock.lastSteps > 0) for (const r of this._driven) {
+            const d = r.drive!
+            if (d.moving) this._drivenMoved = true
+            d.from.copy(d.to)
+            d.fromRot.copy(d.toRot)
+        }
+        this._moved = this._drivenMoved
+        if (!this.clock.still) this._sync(this.clock.alpha)
+        if (this._debugView?.visible && (this._moved || this._debugDirty)) {
+            this._debugView.update()
+            this._debugDirty = false
+        }
+        return this._moved
+    }
+
+    private readonly _step = (dt: number, index: number, count: number) => {
+        const w = this.world!
+        for (const cr of this._characters.values()) cr.mover?.step(dt)
+        // objects driving kinematic bodies: the velocity to the object's pose spread over the frame's steps
+        if (this._driven.length) {
+            const t = (index + 1) / Math.max(count, index + 1)
+            for (const r of this._driven) {
+                const d = r.drive!
+                if (!d.moving) { r.body.velocity.setZero(); r.body.angularVelocity.setZero(); continue }
+                this._velocityTo(r.body, _v1.lerpVectors(d.from, d.to, t), _q1.slerpQuaternions(d.fromRot, d.toRot, t), dt)
+            }
+        }
+        for (const r of this._targeted) {
+            if (r.target) this._velocityTo(r.body, r.target.position, r.target.quaternion, dt)
+        }
+        // gravity scale: the difference as a force
+        for (const r of this._scaled) {
+            if (r.body.sleepState === this.C!.Body.SLEEPING) continue
+            const k = (r.gravityScale - 1) * r.body.mass
+            r.body.force.x += w.gravity.x * k
+            r.body.force.y += w.gravity.y * k
+            r.body.force.z += w.gravity.z * k
+        }
+        for (const jr of this._joints.values()) jr.joint?.update?.(dt)
+        if (this._hitColliders > 0) {
+            for (const r of this._records.values()) {
+                if (r.type === 'static') continue
+                if (!r.preLin) { r.preLin = new Vector3(); r.preAng = new Vector3() }
+                r.preLin.copy(r.body.velocity as unknown as Vector3)
+                r.preAng!.copy(r.body.angularVelocity as unknown as Vector3)
+            }
+        }
+        if (index === count - 1) this._storePoses()
+        w.step(dt)
+        // a kinematic target is for one step
+        if (this._targeted.size) {
+            for (const r of this._targeted) {
+                r.target = null
+                r.body.velocity.setZero()
+                r.body.angularVelocity.setZero()
+            }
+            this._targeted.clear()
+        }
+        this._processContacts()
+        if (this._breakable.size) this._checkBreaks()
+        if (this._events.length) {
+            for (const e of this._events) this._dispatch(e)
+            this._events.length = 0
+        }
+        this._stepEvent.dt = dt
+        this.dispatchEvent(this._stepEvent)
+    }
+
+    private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
+
+    /** Sets a kinematic body's velocities so it reaches the pose at the end of the step. */
+    private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
+        body.velocity.set((position.x - body.position.x) / dt, (position.y - body.position.y) / dt, (position.z - body.position.z) / dt)
+        if (!quaternion) { body.angularVelocity.setZero(); return }
+        // q_delta = q_target q^-1, the shortest way: axis x angle / dt
+        const qd = _q2.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w).multiply(_q1.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w).invert())
+        if (qd.w < 0) qd.set(-qd.x, -qd.y, -qd.z, -qd.w)
+        const s = Math.sqrt(qd.x * qd.x + qd.y * qd.y + qd.z * qd.z)
+        if (s < 1e-9) { body.angularVelocity.setZero(); return }
+        const angle = 2 * Math.atan2(s, qd.w)
+        const k = angle / s / dt
+        body.angularVelocity.set(qd.x * k, qd.y * k, qd.z * k)
+    }
+
+    private _readDriven() {
+        for (const r of this._driven) {
+            const d = r.drive!
+            worldPose(r.object, d.to, d.toRot, _s)
+            d.moving = !d.to.equals(d.from) || !d.toRot.equals(d.fromRot)
+        }
+    }
+
+    private _storePoses() {
+        const SLEEPING = this.C!.Body.SLEEPING
+        for (const r of this._bound) {
+            const b = r.binding!, body = r.body
+            const asleep = body.sleepState === SLEEPING
+            if (asleep && b.rest) continue
+            b.rest = asleep
+            b.prevPos.set(body.position.x, body.position.y, body.position.z)
+            b.prevRot.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)
+        }
+    }
+
+    private _write(r: BodyRecord, pos: Vector3, rot: Quaternion) {
+        const o = r.object, b = r.binding!
+        if (b.parentInv) {
+            o.position.copy(pos).applyMatrix4(b.parentInv)
+            o.quaternion.copy(_q2.copy(b.parentRotInv!).multiply(rot))
+        } else {
+            o.position.copy(pos)
+            o.quaternion.copy(rot)
+        }
+        o.updateMatrix()
+        this._moved = true
+    }
+
+    private _sync(alpha: number) {
+        const SLEEPING = this.C!.Body.SLEEPING
+        let awake = 0
+        for (const r of this._bound) {
+            const b = r.binding!, body = r.body
+            if (body.sleepState === SLEEPING) {
+                if (!b.awake) continue
+                b.awake = false
+                b.rest = true
+                b.prevPos.set(body.position.x, body.position.y, body.position.z)
+                b.prevRot.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)
+                this._write(r, b.prevPos, b.prevRot)
+                continue
+            }
+            b.awake = true
+            awake++
+            const pos = _v1.set(body.position.x, body.position.y, body.position.z)
+            const rot = _q1.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w)
+            if (alpha < 1) this._write(r, pos.lerpVectors(b.prevPos, pos, alpha), rot.slerpQuaternions(b.prevRot, rot, alpha))
+            else this._write(r, pos, rot)
+        }
+        this.awake = awake
+    }
+
+    private _bindRecord(r: BodyRecord) {
+        const o = r.object
+        const b: Binding = {prevPos: new Vector3(), prevRot: new Quaternion(), awake: true, rest: false, parentInv: null, parentRotInv: null}
+        const p = o.parent
+        if (p) {
+            p.updateWorldMatrix(true, false)
+            if (!isIdentity(p.matrixWorld)) {
+                b.parentInv = p.matrixWorld.clone().invert()
+                b.parentRotInv = new Quaternion()
+                p.matrixWorld.decompose(_v3, b.parentRotInv, _s)
+                b.parentRotInv.invert()
+            }
+        }
+        b.prevPos.set(r.body.position.x, r.body.position.y, r.body.position.z)
+        b.prevRot.set(r.body.quaternion.x, r.body.quaternion.y, r.body.quaternion.z, r.body.quaternion.w)
+        r.binding = b
+        this._bound.push(r)
+        this._write(r, b.prevPos, b.prevRot)
+        this._needsRedraw = true
+    }
+
+    private _snap(r: BodyRecord) {
+        const b = r.binding
+        if (!b) return
+        b.awake = true
+        b.rest = false
+        b.prevPos.set(r.body.position.x, r.body.position.y, r.body.position.z)
+        b.prevRot.set(r.body.quaternion.x, r.body.quaternion.y, r.body.quaternion.z, r.body.quaternion.w)
+        this._write(r, b.prevPos, b.prevRot)
+        this._needsRedraw = true
+    }
+
+    private _wakeAll() {
+        for (const b of this.world?.bodies ?? []) if (b.type === this.C!.Body.DYNAMIC) b.wakeUp()
+    }
+
+    onAdded(viewer: ThreeViewer) {
+        super.onAdded(viewer)
+        this._offPreFrame = viewer.on('preFrame', {order: -1, callback: this._preFrame})
+        const ecp = viewer.getPlugin(EntityComponentPlugin)
+        if (!ecp) console.error('CannonPhysicsPlugin: EntityComponentPlugin is required')
+        // the core components, and the threepipe editor's old cannon components loaded as them (kept when removed: data)
+        for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, ...legacyCannonComponents]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
+        ecp?.addEventListener('unregisterComponent', this._onUnregister)
+        this._applySettings()
+        for (const c of startedPhysicsComponents(viewer)) this.physicsComponentStarted(c)
+    }
+
+    private _onUnregister = (e: {component: unknown, object?: Object3D}) => {
+        if (!(e.component instanceof PhysicsBodyComponent) || !this.world) return
+        // its collider components go on the next body above, or become fixed colliders
+        const rebuild = new Set<BodyRecord>()
+        for (const c of this._colliderComps) {
+            if (this._colliderRecord(c)) continue
+            const body = this._bodyOf(c)
+            const r = body && this._records.get(body)
+            if (r) rebuild.add(r)
+            else if (!body) this._createFixedCollider(c)
+        }
+        for (const r of this._boundsUsersFrom(e.object ?? null)) rebuild.add(r)
+        for (const r of rebuild) this._buildColliders(r)
+    }
+
+    onRemove(viewer: ThreeViewer) {
+        this._offPreFrame?.()
+        this._offPreFrame = undefined
+        viewer.getPlugin(EntityComponentPlugin)?.removeEventListener('unregisterComponent', this._onUnregister)
+        this._teardown(false)
+        this._bodyComps.clear()
+        this._colliderComps.clear()
+        this._jointComps.clear()
+        this._charComps.clear()
+        this._debugView?.group.removeFromParent()
+        super.onRemove(viewer)
+    }
+
+    dispose() {
+        this._debugView?.dispose()
+        this._debugView = null
+        this.world = null
+        super.dispose()
+    }
+
+    // ---------- components ----------
+
+    private readonly _bodyComps = new Set<PhysicsBodyComponent>()
+    private readonly _colliderComps = new Set<PhysicsColliderComponent>()
+    private readonly _jointComps = new Set<PhysicsJointComponent>()
+    private readonly _charComps = new Set<CharacterControllerComponent>()
+    private readonly _records = new Map<BodyRecord['owner'], BodyRecord>()
+    private readonly _byObject = new Map<Object3D, BodyRecord>()
+    private readonly _characters = new Map<CharacterControllerComponent, CharacterRecord>()
+    private readonly _joints = new Map<PhysicsJointComponent, JointRecord>()
+    private readonly _breakable = new Map<PhysicsJointComponent, JointRecord>()
+    private _jointsDirty = false
+    private readonly _poses = new PoseSnapshot()
+    private readonly _shapeInfo = new Map<CANNON.Shape, ColliderInfo>()
+    /** Bodies whose objects follow them, in a dense array (the sync loop). */
+    private readonly _bound: BodyRecord[] = []
+    /** Kinematic bodies following their objects. */
+    private readonly _driven: BodyRecord[] = []
+    private readonly _targeted = new Set<BodyRecord>()
+    private readonly _scaled = new Set<BodyRecord>()
+    private _hitColliders = 0
+    private _seq = 0
+    private _infoId = 0
+    private _debugDirty = false
+
+    /** The cannon-es body of an object's body component or character, or null. */
+    bodyOf(object: Object3D): CANNON.Body | null { return this._byObject.get(object)?.body ?? null }
+
+    /** The cannon-es shapes of a collider component (several for a capsule), or an empty array. */
+    shapesOf(component: PhysicsColliderComponent): readonly CANNON.Shape[] {
+        const r = this._colliderRecord(component)
+        return r?.colliders.get(component) ?? []
+    }
+
+    /** The cannon-es constraint of a joint component, or null (built before the next step). */
+    constraintOf(component: PhysicsJointComponent): CANNON.Constraint | null {
+        if (this._jointsDirty) this._buildJoints()
+        return this._joints.get(component)?.joint?.constraint ?? null
+    }
+
+    physicsComponentStarted(c: APhysicsComponent) {
+        if (c instanceof PhysicsBodyComponent) this._addBodyComponent(c)
+        else if (c instanceof PhysicsColliderComponent) this._addColliderComponent(c)
+        else if (c instanceof PhysicsJointComponent) {
+            this._playStarts()
+            this._jointComps.add(c)
+            this._jointsDirty = true
+        } else if (c instanceof CharacterControllerComponent) this._addCharacter(c)
+    }
+
+    physicsComponentStopped(c: APhysicsComponent) {
+        if (c instanceof PhysicsBodyComponent) this._removeBodyComponent(c)
+        else if (c instanceof PhysicsColliderComponent) this._removeColliderComponent(c)
+        else if (c instanceof PhysicsJointComponent) {
+            this._jointComps.delete(c)
+            this._removeJoint(c)
+        } else if (c instanceof CharacterControllerComponent) this._removeCharacter(c)
+    }
+
+    physicsComponentChanged(c: APhysicsComponent, key: string) {
+        if (c instanceof PhysicsBodyComponent) this._refreshBody(c, key)
+        else if (c instanceof PhysicsColliderComponent) this._refreshCollider(c)
+        else if (c instanceof PhysicsJointComponent) {
+            if (!this._jointComps.has(c)) return
+            this._removeJoint(c, true)
+            this._jointsDirty = true
+        } else if (c instanceof CharacterControllerComponent) {
+            if (!this._charComps.has(c)) return
+            this._dropCharacter(c)
+            this._addCharacter(c)
+        }
+        this._needsRedraw = true
+    }
+
+    reset() {
+        if (!this._viewer) return
+        this._teardown(true)
+        this._bodyComps.clear()
+        this._colliderComps.clear()
+        this._jointComps.clear()
+        this._charComps.clear()
+        this.clock.reset()
+        for (const c of startedPhysicsComponents(this._viewer)) this.physicsComponentStarted(c)
+        this._needsRedraw = true
+    }
+
+    private _teardown(keepPoses: boolean) {
+        for (const c of [...this._joints.keys()]) this._removeJoint(c)
+        for (const c of [...this._characters.keys()]) this._dropCharacter(c)
+        // newest first, so a rebuild adds them in the same order
+        for (const r of [...this._records.values()].sort((a, b) => b.seq - a.seq)) this._removeRecord(r)
+        this._poses.restoreAll(keepPoses, CannonPhysicsPlugin.PluginType)
+        this._activePairs.clear()
+        this._shapePairs.clear()
+        this._contactQueue.length = 0
+        this._needsRedraw = true
+    }
+
+    private _playStarts() {
+        if (!this._bodyComps.size && !this._colliderComps.size && !this._charComps.size && !this._jointComps.size) this.clock.reset()
+    }
+
+    private _bodyOf(c: PhysicsColliderComponent) {
+        return EntityComponentPlugin.GetComponentInParent(c.object, PhysicsBodyComponent) as PhysicsBodyComponent | null
+    }
+
+    /** The record holding a collider component's shapes: its body's, or its own fixed one. */
+    private _colliderRecord(c: PhysicsColliderComponent): BodyRecord | null {
+        const own = this._records.get(c)
+        if (own) return own
+        const body = this._bodyOf(c)
+        const r = body ? this._records.get(body) : undefined
+        return r && r.colliders.has(c) ? r : null
+    }
+
+    private _addBodyComponent(c: PhysicsBodyComponent) {
+        if (this._bodyComps.has(c)) return
+        this._playStarts()
+        this._bodyComps.add(c)
+        this._poses.save(c.object)
+        if (this.world) this._createBody(c)
+    }
+
+    private _removeBodyComponent(c: PhysicsBodyComponent) {
+        if (!this._bodyComps.delete(c)) return
+        const r = this._records.get(c)
+        if (r) this._removeRecord(r)
+        this._poses.restore(c.object, false, CannonPhysicsPlugin.PluginType)
+        this._needsRedraw = true
+    }
+
+    private _refreshBody(c: PhysicsBodyComponent, key: string) {
+        if (!this._bodyComps.has(c) || !this.C) return
+        const r = this._records.get(c)
+        if (key === 'enabled') {
+            if (c.enabled && !r) this._createBody(c)
+            else if (!c.enabled && r) this._removeRecord(r)
+            return
+        }
+        if (!r) return
+        const b = r.body
+        if (key === 'startAsleep' || key === 'linearVelocity' || key === 'angularVelocity') return
+        if (key === 'linearDamping') b.linearDamping = cannonDamping(c.linearDamping)
+        else if (key === 'angularDamping') b.angularDamping = cannonDamping(c.angularDamping)
+        else if (key === 'canSleep') {
+            b.allowSleep = c.canSleep
+            if (!c.canSleep) b.wakeUp()
+        } else if (key === 'gravityScale') this._setGravityScale(r, c.gravityScale)
+        else if (key === 'lockRotation') b.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
+        else if (key === 'ccd') this._warnCcd(c)
+        else if (key === 'mass' && this._bodyType(c) === r.type) {
+            r.mass = this._bodyMass(c)
+            this._applyMass(r)
+        } else {
+            // the type changed: rebuilt where it is, moving on as it was
+            const lin = b.velocity.clone(), ang = b.angularVelocity.clone()
+            const pos = b.position.clone(), rot = b.quaternion.clone()
+            this._removeRecord(r)
+            this._createBody(c, {pos, rot, lin, ang})
+        }
+        this._needsRedraw = true
+    }
+
+    private _warnCcd(c: PhysicsBodyComponent) {
+        if (c.ccd) this._warnOnce('ccd', 'CannonPhysicsPlugin: cannon-es has no continuous collision detection; ccd is ignored')
+    }
+
+    private _setGravityScale(r: BodyRecord, scale: number) {
+        r.gravityScale = scale
+        if (scale !== 1 && r.type === 'dynamic') this._scaled.add(r)
+        else this._scaled.delete(r)
+    }
+
+    private _bodyType(c: PhysicsBodyComponent): BodyType {
+        if (c.type === 'dynamic' && c.object.userData?.physicsMass === 0 && c.mass <= 0) return 'static'
+        return c.type
+    }
+
+    private _bodyMass(c: PhysicsBodyComponent) {
+        const userMass = c.object.userData?.physicsMass
+        return c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
+    }
+
+    private _newBody(type: BodyType, pos: V3Like, rot: Q4Like) {
+        const C = this.C!
+        const body = new C.Body({type: type === 'dynamic' ? C.Body.DYNAMIC : type === 'kinematic' ? C.Body.KINEMATIC : C.Body.STATIC, mass: type === 'dynamic' ? 1 : 0})
+        body.position.set(pos.x, pos.y, pos.z)
+        body.quaternion.set(rot.x, rot.y, rot.z, rot.w)
+        body.previousPosition.copy(body.position)
+        body.interpolatedPosition.copy(body.position)
+        body.previousQuaternion.copy(body.quaternion)
+        body.interpolatedQuaternion.copy(body.quaternion)
+        // the colliders' filters decide (cannon checks the bodies' too)
+        body.collisionFilterGroup = -1
+        body.collisionFilterMask = -1
+        const u = this.lengthUnitsPerMeter || 1
+        body.sleepSpeedLimit = 0.1 * u
+        return body
+    }
+
+    private _createBody(c: PhysicsBodyComponent, live?: {pos: V3Like, rot: Q4Like, lin: V3Like, ang: V3Like}) {
+        const w = this.world
+        if (!w || this._records.has(c) || !c.enabled) return
+        const o = c.object
+        const type = this._bodyType(c)
+        const pose = worldPose(o)
+        const body = this._newBody(type, live?.pos ?? pose.position, live?.rot ?? pose.quaternion)
+        body.linearDamping = cannonDamping(c.linearDamping)
+        body.angularDamping = cannonDamping(c.angularDamping)
+        body.allowSleep = c.canSleep && type === 'dynamic'
+        if (c.lockRotation.some(Boolean)) body.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
+        this._warnCcd(c)
+        const r: BodyRecord = {
+            owner: c, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0,
+        }
+        this._records.set(c, r)
+        this._byObject.set(o, r)
+        this._setGravityScale(r, c.gravityScale)
+        this._buildColliders(r)
+        w.addBody(body)
+        if (type === 'dynamic') {
+            const lv = live?.lin ?? {x: c.linearVelocity[0] ?? 0, y: c.linearVelocity[1] ?? 0, z: c.linearVelocity[2] ?? 0}
+            const av = live?.ang ?? {x: c.angularVelocity[0] ?? 0, y: c.angularVelocity[1] ?? 0, z: c.angularVelocity[2] ?? 0}
+            body.velocity.set(lv.x, lv.y, lv.z)
+            body.angularVelocity.set(av.x, av.y, av.z)
+            if (!live && c.startAsleep && c.canSleep) body.sleep()
+        }
+        if (type === 'kinematic') {
+            r.drive = {from: pose.position.clone(), fromRot: pose.quaternion.clone(), to: pose.position.clone(), toRot: pose.quaternion.clone(), moving: false}
+            this._driven.push(r)
+        } else if (type === 'dynamic') this._bindRecord(r)
+        for (const above of this._boundsUsersFrom(o.parent)) this._buildColliders(above)
+        this._jointsDirty = true
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._needsRedraw = true
+    }
+
+    private readonly _nestedBody = (x: Object3D) => !!EntityComponentPlugin.GetComponent(x as IObject3D, PhysicsBodyComponent)
+
+    /** The bodies whose fallback (a box around their meshes) changes when a body is added or removed below `object`. */
+    private _boundsUsersFrom(object: Object3D | null) {
+        const rebuild = new Set<BodyRecord>()
+        for (let a = object; a; a = a.parent) {
+            if (!(a as Object3D & {geometry?: BufferGeometry}).geometry?.isBufferGeometry) {
+                for (const c of this._colliderComps) {
+                    if (c.object !== a) continue
+                    const r = this._colliderRecord(c)
+                    if (!r) continue
+                    if (r.owner === c) { this._removeRecord(r); this._createFixedCollider(c) } else rebuild.add(r)
+                }
+            }
+            const bc = EntityComponentPlugin.GetComponent(a as IObject3D, PhysicsBodyComponent) as PhysicsBodyComponent | null
+            if (bc) {
+                const r = this._records.get(bc)
+                if (r?.fallback) rebuild.add(r)
+                break
+            }
+        }
+        return rebuild
+    }
+
+    /** Removes a record's body, its shapes' infos and its binding (the pose is left to the caller). */
+    private _removeRecord(r: BodyRecord) {
+        if (this._records.get(r.owner) !== r) return
+        this._records.delete(r.owner)
+        if (this._byObject.get(r.object) === r) this._byObject.delete(r.object)
+        for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
+        r.colliders.clear()
+        const bi = this._bound.indexOf(r)
+        if (bi >= 0) { this._bound[bi] = this._bound[this._bound.length - 1]; this._bound.pop() }
+        const di = this._driven.indexOf(r)
+        if (di >= 0) this._driven.splice(di, 1)
+        this._targeted.delete(r)
+        this._scaled.delete(r)
+        r.binding = null
+        // its joints go with it (rebuilt when it comes back)
+        for (const [jc, jr] of this._joints) if (jr.bodyA === r.body || jr.bodyB === r.body) this._removeJoint(jc, true)
+        this.world?.removeBody(r.body)
+        this._jointsDirty = true
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._needsRedraw = true
+    }
+
+    private _addColliderComponent(c: PhysicsColliderComponent) {
+        if (this._colliderComps.has(c)) return
+        this._playStarts()
+        this._colliderComps.add(c)
+        if (!this.world) return
+        const body = this._bodyOf(c)
+        if (!body) this._createFixedCollider(c)
+        else {
+            const r = this._records.get(body)
+            if (r) this._buildColliders(r)
+        }
+    }
+
+    private _removeColliderComponent(c: PhysicsColliderComponent) {
+        if (!this._colliderComps.delete(c)) return
+        const r = this._colliderRecord(c)
+        if (!r) return
+        if (r.owner === c) this._removeRecord(r)
+        else this._buildColliders(r)
+    }
+
+    private _refreshCollider(c: PhysicsColliderComponent) {
+        if (!this._colliderComps.has(c) || !this.world) return
+        const r = this._colliderRecord(c)
+        if (r && r.owner !== c) this._buildColliders(r)
+        else {
+            if (r) this._removeRecord(r)
+            if (!this._bodyOf(c)) this._createFixedCollider(c)
+        }
+    }
+
+    /** A collider without a body above it: a static body of its own at its object's pose. */
+    private _createFixedCollider(c: PhysicsColliderComponent) {
+        const w = this.world
+        if (!w || this._records.has(c)) return
+        const pose = worldPose(c.object)
+        const body = this._newBody('static', pose.position, pose.quaternion)
+        const r: BodyRecord = {
+            owner: c, object: c.object, body, type: 'static', mass: 0, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0,
+        }
+        const desc = shapeFromCollider(c, c.object, pose, false, this._nestedBody)
+        const shapes = desc ? this._addShapes(r, desc, c, c.object) : []
+        if (!shapes.length) {
+            console.warn('PhysicsColliderComponent: no geometry to make a collider from', c.object)
+            return
+        }
+        r.colliders.set(c, shapes)
+        this._records.set(c, r)
+        w.addBody(body)
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._needsRedraw = true
+    }
+
+    private _materials = new Map<string, CANNON.Material>()
+    /** A material per friction and restitution, with a contact material for every pair (their values averaged). */
+    private _material(friction: number, restitution: number) {
+        const key = friction + ',' + restitution
+        let m = this._materials.get(key)
+        if (m) return m
+        const C = this.C!, w = this.world!
+        // -1: the contact materials decide (cannon multiplies the materials' own values otherwise)
+        m = new C.Material({friction: -1, restitution: -1})
+        ;(m as CANNON.Material & {_f: number, _r: number})._f = friction
+        ;(m as CANNON.Material & {_f: number, _r: number})._r = restitution
+        this._materials.set(key, m)
+        for (const other of this._materials.values()) {
+            const o = other as CANNON.Material & {_f: number, _r: number}
+            w.addContactMaterial(new C.ContactMaterial(m, other, {friction: (friction + o._f) / 2, restitution: (restitution + o._r) / 2}))
+        }
+        return m
+    }
+
+    /** Adds the cannon shapes of a core shape to the record's body, with the collider's material, filter and sensor. */
+    private _addShapes(r: BodyRecord, desc: PhysicsShapeDesc, c: PhysicsColliderComponent | null, object: IObject3D): CANNON.Shape[] {
+        const C = this.C!
+        const u = this.lengthUnitsPerMeter || 1
+        if (desc.shape.type === 'trimesh' && r.type === 'dynamic') this._warnOnce('dynamicTrimesh', 'CannonPhysicsPlugin: a triangle mesh on a dynamic body is its convex hull on cannon-es')
+        const parts = cannonShapes(C, desc, {dynamic: r.type === 'dynamic', trimeshThickness: 0.1 * u})
+        if (!parts.length) return []
+        const info: ColliderInfo = {
+            object, bodyObject: r.owner instanceof PhysicsColliderComponent ? object : r.object, record: r.owner instanceof PhysicsColliderComponent ? null : r, comp: c,
+            contactEvents: !!c?.contactEvents, hitEvents: !!c?.hitEvents, hitThreshold: c?.hitThreshold ?? 0, sensor: !!c?.sensor,
+            materialId: c?.materialId ?? 0, layer: c?.filterLayer ?? 1, id: ++this._infoId,
+        }
+        if (info.hitEvents) this._hitColliders++
+        const material = this._material(c?.friction ?? 0.5, c?.restitution ?? 0)
+        const shapes: CANNON.Shape[] = []
+        for (const p of parts) {
+            const s = p.shape
+            s.material = material
+            s.collisionFilterGroup = c?.filterLayer ?? 1
+            s.collisionFilterMask = c?.filterMask ?? 0xffff
+            // the constructor's option is ignored for false (cannon-es 0.20)
+            s.collisionResponse = !c?.sensor
+            r.body.addShape(s, new C.Vec3(p.offset.x, p.offset.y, p.offset.z), new C.Quaternion(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w))
+            this._shapeInfo.set(s, info)
+            shapes.push(s)
+        }
+        return shapes
+    }
+
+    private _unregisterShape(s: CANNON.Shape) {
+        const info = this._shapeInfo.get(s)
+        if (!info) return
+        this._shapeInfo.delete(s)
+        if (this._shapePairs.size) {
+            const pre = s.id + ':', post = ':' + s.id
+            for (const k of this._shapePairs) if (k.startsWith(pre) || k.endsWith(post)) this._shapePairs.delete(k)
+        }
+        // once per collider: the last of its shapes
+        for (const other of this._shapeInfo.values()) if (other === info) return
+        if (info.hitEvents) this._hitColliders--
+        this._endPairsOf(info)
+    }
+
+    /** (Re)creates a body's shapes: its collider components (on its object and below, down to another body) or a fallback. */
+    private _buildColliders(r: BodyRecord) {
+        if (!(r.owner instanceof PhysicsBodyComponent)) return
+        const owner = r.owner
+        // collider components that were fixed colliders until this body came above them
+        for (const c of this._colliderComps) {
+            const own = this._records.get(c)
+            if (own && this._bodyOf(c) === owner) this._removeRecord(own)
+        }
+        // or on a body above until this body came between: that body is rebuilt without them
+        const previous = new Set<BodyRecord>()
+        for (const c of this._colliderComps) {
+            if (this._bodyOf(c) !== owner || r.colliders.has(c)) continue
+            for (const other of this._records.values()) if (other !== r && other.colliders.has(c)) previous.add(other)
+        }
+        const body = r.body
+        for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
+        r.colliders.clear()
+        while (body.shapes.length) body.removeShape(body.shapes[body.shapes.length - 1])
+        const frame = {position: body.position as unknown as V3Like, quaternion: body.quaternion as unknown as Q4Like}
+        const dynamic = r.type === 'dynamic'
+        let volumeMass = 0
+        for (const c of this._colliderComps) {
+            if (this._bodyOf(c) !== owner) continue
+            const desc = shapeFromCollider(c, c.object, frame, dynamic, this._nestedBody)
+            const shapes = desc ? this._addShapes(r, desc, c, c.object) : []
+            if (!shapes.length) {
+                console.warn('PhysicsColliderComponent: no geometry to make a collider from', c.object)
+                continue
+            }
+            r.colliders.set(c, shapes)
+            volumeMass += shapeVolume(desc!.shape) * c.density
+        }
+        r.fallback = !r.colliders.size
+        if (r.fallback) {
+            const desc = shapeFromObject(r.object, {frame, dynamic, skip: this._nestedBody})
+            const shapes = desc ? this._addShapes(r, desc, null, r.object) : []
+            if (shapes.length) {
+                r.colliders.set(null, shapes)
+                volumeMass += shapeVolume(desc!.shape)
+            } else console.warn('PhysicsBodyComponent: no geometry to make a collider from', r.object)
+        }
+        r.volumeMass = volumeMass
+        this._applyMass(r)
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._needsRedraw = true
+        for (const other of previous) this._buildColliders(other)
+    }
+
+    private _applyMass(r: BodyRecord) {
+        const b = r.body
+        if (r.type === 'dynamic') {
+            const fromVolume = r.volumeMass
+            b.mass = r.mass > 0 ? r.mass : fromVolume > 0 ? fromVolume : 1
+        } else b.mass = 0
+        b.updateMassProperties()
+        b.updateBoundingRadius()
+        b.aabbNeedsUpdate = true
+    }
+
+    // ---------- characters ----------
+
+    private _addCharacter(c: CharacterControllerComponent) {
+        if (this._characters.has(c)) return
+        this._playStarts()
+        this._charComps.add(c)
+        this._poses.save(c.object)
+        const w = this.world
+        if (!w) return
+        const spec = characterBodySpec(c)
+        const o = c.object
+        const pose = worldPose(o)
+        const body = this._newBody(spec.type, pose.position, pose.quaternion)
+        body.allowSleep = false
+        body.linearDamping = 0
+        body.angularDamping = 0
+        if (spec.type === 'dynamic') body.angularFactor.set(0, 0, 0)
+        const r: BodyRecord = {
+            owner: c, object: o, body, type: spec.type, mass: spec.mass, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0,
+        }
+        this._records.set(c, r)
+        this._byObject.set(o, r)
+        const shapes = this._addShapes(r, spec.collider, null, o)
+        // slides along walls (the movers own the friction)
+        const slick = this._material(0, 0)
+        for (const s of shapes) s.material = slick
+        r.colliders.set(null, shapes)
+        this._applyMass(r)
+        this._setGravityScale(r, spec.gravityScale)
+        w.addBody(body)
+        this._bindRecord(r)
+        const cr: CharacterRecord = {comp: c, record: r, mover: null}
+        this._characters.set(c, cr)
+        // cannon-es has no character controller: the core one, on this plugin's queries
+        cr.mover = createCoreCharacter(this, c)
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._needsRedraw = true
+    }
+
+    private _dropCharacter(c: CharacterControllerComponent) {
+        const cr = this._characters.get(c)
+        if (!cr) return
+        cr.mover?.dispose()
+        this._characters.delete(c)
+        this._removeRecord(cr.record)
+    }
+
+    private _removeCharacter(c: CharacterControllerComponent) {
+        this._dropCharacter(c)
+        this._charComps.delete(c)
+        this._poses.restore(c.object, false, CannonPhysicsPlugin.PluginType)
+        this._needsRedraw = true
+    }
+
+    // ---------- joints ----------
+
+    private _worldBody: CANNON.Body | null = null
+
+    private _targetObject(c: PhysicsJointComponent): Object3D | null {
+        if (c.targetObject) return c.targetObject
+        const t = c.target
+        if (!t || !this._viewer) return null
+        const scene = this._viewer.scene
+        return scene.getObjectByProperty('uuid', t) ?? scene.getObjectByName(t) ?? null
+    }
+
+    private _jointRecordOf(object: Object3D | null): BodyRecord | null {
+        for (let o = object; o; o = o.parent) {
+            const r = this._byObject.get(o)
+            if (r) return r
+        }
+        return null
+    }
+
+    private _removeJoint(c: PhysicsJointComponent, keepFrame = false) {
+        const jr = this._joints.get(c)
+        if (!jr) return
+        if (jr.joint?.constraint) this.world?.removeConstraint(jr.joint.constraint)
+        jr.joint = null
+        jr.bodyA = jr.bodyB = null
+        this._breakable.delete(c)
+        if (!keepFrame) this._joints.delete(c)
+    }
+
+    private _anchor() {
+        const w = this.world!
+        if (!this._worldBody || !w.bodies.includes(this._worldBody)) {
+            this._worldBody = this._newBody('static', {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0, w: 1})
+            w.addBody(this._worldBody)
+        }
+        return this._worldBody
+    }
+
+    private _buildJoints() {
+        this._jointsDirty = false
+        const w = this.world, C = this.C
+        if (!w || !C || !this._classes) return
+        for (const c of this._jointComps) {
+            let jr = this._joints.get(c)
+            if (!jr) this._joints.set(c, jr = {joint: null, bodyA: null, bodyB: null, frameB: null})
+            if (c.broken) continue
+            const ra = this._jointRecordOf(c.object)
+            const target = this._targetObject(c)
+            const rb = target ? this._jointRecordOf(target) : null
+            if (!ra || target && !rb) continue
+            const bodyB = rb?.body ?? this._anchor()
+            if (jr.joint && jr.bodyA === ra.body && jr.bodyB === bodyB) continue
+            if (jr.joint?.constraint) w.removeConstraint(jr.joint.constraint)
+            const fa = c.frameAPosition, fr = c.frameARotation
+            const frameA: JointFrame = {position: new Vector3(fa[0] ?? 0, fa[1] ?? 0, fa[2] ?? 0), quaternion: new Quaternion(fr[0] ?? 0, fr[1] ?? 0, fr[2] ?? 0, fr[3] ?? 1).normalize()}
+            let frameB: JointFrame
+            if (c.autoFrameB) {
+                if (!jr.frameB) {
+                    const pa = worldPose(ra.object, new Vector3(), new Quaternion())
+                    const wp = frameA.position.clone().applyQuaternion(pa.quaternion).add(pa.position)
+                    const wq = pa.quaternion.clone().multiply(frameA.quaternion)
+                    const pb = rb ? worldPose(rb.object, new Vector3(), new Quaternion()) : {position: new Vector3(), quaternion: new Quaternion()}
+                    const inv = pb.quaternion.clone().invert()
+                    jr.frameB = {position: wp.sub(pb.position).applyQuaternion(inv), quaternion: inv.multiply(wq)}
+                }
+                frameB = jr.frameB
+            } else {
+                const fb = c.frameBPosition, fbr = c.frameBRotation
+                frameB = {position: new Vector3(fb[0] ?? 0, fb[1] ?? 0, fb[2] ?? 0), quaternion: new Quaternion(fbr[0] ?? 0, fbr[1] ?? 0, fbr[2] ?? 0, fbr[3] ?? 1).normalize()}
+            }
+            const mass = effectiveMass(ra.type === 'dynamic' ? ra.body.mass : 0, rb?.type === 'dynamic' ? rb.body.mass : 0)
+            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, (k, m) => this._warnOnce(k, m))
+            jr.joint = joint
+            jr.bodyA = ra.body
+            jr.bodyB = bodyB
+            if (joint?.constraint) {
+                w.addConstraint(joint.constraint)
+                ra.body.wakeUp()
+                bodyB.wakeUp()
+                if (c.breakForce > 0) this._breakable.set(c, jr)
+            }
+        }
+    }
+
+    /** Joints whose equations pushed harder than their break force in the step are removed (until the next play). */
+    private _checkBreaks() {
+        for (const [c, jr] of this._breakable) {
+            const con = jr.joint?.constraint
+            if (!con) continue
+            let max = 0
+            for (const eq of con.equations) max = Math.max(max, Math.abs(eq.multiplier))
+            if (max > c.breakForce) {
+                this.world?.removeConstraint(con)
+                jr.joint = null
+                c.broken = true
+                this._breakable.delete(c)
+            }
+        }
+    }
+
+    private readonly _warned = new Set<string>()
+    private _warnOnce(key: string, msg: string) {
+        if (this._warned.has(key)) return
+        this._warned.add(key)
+        console.warn(msg)
+    }
+
+    // ---------- events ----------
+
+    private readonly _contactQueue: {a: CANNON.Shape | null, b: CANNON.Shape | null, begin: boolean}[] = []
+    private readonly _onBeginShapeContact = (e: {shapeA: CANNON.Shape | null, shapeB: CANNON.Shape | null}) => {
+        this._contactQueue.push({a: e.shapeA, b: e.shapeB, begin: true})
+    }
+    private readonly _onEndShapeContact = (e: {shapeA: CANNON.Shape | null, shapeB: CANNON.Shape | null}) => {
+        this._contactQueue.push({a: e.shapeA, b: e.shapeB, begin: false})
+    }
+    private readonly _events: PhysicsEvent[] = []
+    private readonly _activePairs = new Map<string, ActivePair>()
+    /** Shape pairs in contact (by cannon shape ids), see _processContacts. */
+    private readonly _shapePairs = new Set<string>()
+
+    private _processContacts() {
+        const q = this._contactQueue
+        if (!q.length) return
+        const SLEEPING = this.C!.Body.SLEEPING, STATIC = this.C!.Body.STATIC
+        const resting = (b: CANNON.Body | null | undefined) => !b || b.sleepState === SLEEPING || b.type === STATIC
+        for (const {a: sa, b: sb, begin} of q) {
+            const a = sa && this._shapeInfo.get(sa), b = sb && this._shapeInfo.get(sb)
+            if (!a || !b || a === b) continue
+            const shapeKey = sa!.id < sb!.id ? sa!.id + ':' + sb!.id : sb!.id + ':' + sa!.id
+            if (begin) {
+                if (this._shapePairs.has(shapeKey)) continue
+                this._shapePairs.add(shapeKey)
+            } else {
+                // cannon-es drops the contacts of a body that fell asleep on a static one or another sleeping one: the
+                // touch goes on (as in Rapier), and the begin when it wakes is not a new one
+                if (resting(sa!.body) && resting(sb!.body)) continue
+                if (!this._shapePairs.delete(shapeKey)) continue
+            }
+            const id = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id
+            let pair = this._activePairs.get(id)
+            const sensor = a.sensor || b.sensor
+            if (begin) {
+                if (pair) { pair.count++; continue }
+                const touch = a.contactEvents || b.contactEvents
+                if (!sensor && !touch && !a.hitEvents && !b.hitEvents) continue
+                pair = {a, b, count: 1, sensor, touch}
+                this._activePairs.set(id, pair)
+                if (sensor) {
+                    const s = a.sensor ? a : b, o = a.sensor ? b : a
+                    this._events.push(this._sensorEvent('sensorEnter', s, o, id))
+                    continue
+                }
+                if (touch) this._events.push(this._touchEvent('touchBegin', a, b, id))
+                if (a.hitEvents || b.hitEvents) {
+                    const hit = this._hitEvent(sa!, sb!, a, b)
+                    if (hit) this._events.push(hit)
+                }
+            } else {
+                if (!pair || --pair.count > 0) continue
+                this._activePairs.delete(id)
+                if (pair.sensor) {
+                    const s = pair.a.sensor ? pair.a : pair.b, o = pair.a.sensor ? pair.b : pair.a
+                    this._events.push(this._sensorEvent('sensorExit', s, o, id))
+                } else if (pair.touch) this._events.push(this._touchEvent('touchEnd', pair.a, pair.b, id))
+            }
+        }
+        q.length = 0
+    }
+
+    private _touchEvent(type: 'touchBegin' | 'touchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
+        return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
+    }
+
+    private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
+        return {type, sensor: s.object, other: o.object, otherBody: o.bodyObject, pairId}
+    }
+
+    /** A hit: the mean point and normal of the pair's contacts in this step, the speed from before the step. */
+    private _hitEvent(sa: CANNON.Shape, sb: CANNON.Shape, a: ColliderInfo, b: ColliderInfo): PhysicsHitEvent | null {
+        const ba = sa.body, bb = sb.body
+        if (!ba || !bb) return null
+        const point = new Vector3(), normal = new Vector3()
+        let n = 0
+        for (const c of this.world!.contacts) {
+            const flip = c.bi === bb && c.bj === ba
+            if (!flip && !(c.bi === ba && c.bj === bb)) continue
+            const ss = c.si.body === ba ? c.si : c.sj.body === ba ? c.sj : null
+            const so = c.si.body === bb ? c.si : c.sj.body === bb ? c.sj : null
+            if (ss !== sa || so !== sb) continue
+            point.x += c.bi.position.x + c.ri.x; point.y += c.bi.position.y + c.ri.y; point.z += c.bi.position.z + c.ri.z
+            // ni points from bi to bj: from A to B unless flipped
+            if (flip) normal.x -= c.ni.x, normal.y -= c.ni.y, normal.z -= c.ni.z
+            else normal.x += c.ni.x, normal.y += c.ni.y, normal.z += c.ni.z
+            n++
+        }
+        if (!n) return null
+        point.divideScalar(n)
+        normal.normalize()
+        const va = this._preVelocityAt(a.record, point, _v1)
+        const vb = this._preVelocityAt(b.record, point, _v2)
+        const speed = -vb.sub(va).dot(normal)
+        if (!(a.hitEvents && speed >= a.hitThreshold || b.hitEvents && speed >= b.hitThreshold)) return null
+        return {type: 'hit', objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, point, normal, speed}
+    }
+
+    private _preVelocityAt(r: BodyRecord | null, point: Vector3, target: Vector3) {
+        target.set(0, 0, 0)
+        if (!r || !r.preLin) return target
+        const arm = _v3.set(point.x - r.body.position.x, point.y - r.body.position.y, point.z - r.body.position.z)
+        return target.crossVectors(r.preAng!, arm).add(r.preLin)
+    }
+
+    private _dispatch(e: PhysicsEvent) {
+        this.dispatchEvent(e)
+        dispatchPhysicsEvent(e)
+    }
+
+    private _endPairsOf(info: ColliderInfo) {
+        if (!this._activePairs.size) return
+        for (const [id, pair] of this._activePairs) {
+            if (pair.a !== info && pair.b !== info) continue
+            this._activePairs.delete(id)
+            if (pair.sensor) {
+                const s = pair.a.sensor ? pair.a : pair.b, o = pair.a.sensor ? pair.b : pair.a
+                this._dispatch(this._sensorEvent('sensorExit', s, o, id))
+            } else if (pair.touch) this._dispatch(this._touchEvent('touchEnd', pair.a, pair.b, id))
+        }
+    }
+
+    // ---------- bodies (IPhysicsPlugin) ----------
+
+    hasBody(object: Object3D) { return this._byObject.has(object) }
+
+    getVelocity(object: Object3D, linear?: Vector3, angular?: Vector3) {
+        const r = this._byObject.get(object)
+        if (!r) return false
+        linear?.set(r.body.velocity.x, r.body.velocity.y, r.body.velocity.z)
+        angular?.set(r.body.angularVelocity.x, r.body.angularVelocity.y, r.body.angularVelocity.z)
+        return true
+    }
+
+    setVelocity(object: Object3D, linear?: V3Like | null, angular?: V3Like | null) {
+        const r = this._byObject.get(object)
+        if (!r || r.type === 'static') return
+        if (linear) r.body.velocity.set(linear.x, linear.y, linear.z)
+        if (angular) r.body.angularVelocity.set(angular.x, angular.y, angular.z)
+        r.body.wakeUp()
+    }
+
+    private readonly _rel = (r: BodyRecord, atPoint?: V3Like) => {
+        const C = this.C!
+        return atPoint ? new C.Vec3(atPoint.x - r.body.position.x, atPoint.y - r.body.position.y, atPoint.z - r.body.position.z) : undefined
+    }
+
+    applyImpulse(object: Object3D, impulse: V3Like, atPoint?: V3Like) {
+        const r = this._byObject.get(object)
+        if (!r || r.type !== 'dynamic') return
+        r.body.applyImpulse(new this.C!.Vec3(impulse.x, impulse.y, impulse.z), this._rel(r, atPoint))
+    }
+
+    applyForce(object: Object3D, force: V3Like, atPoint?: V3Like) {
+        const r = this._byObject.get(object)
+        if (!r || r.type !== 'dynamic') return
+        // cannon-es clears the forces after each step: for the next step only
+        r.body.applyForce(new this.C!.Vec3(force.x, force.y, force.z), this._rel(r, atPoint))
+    }
+
+    setKinematicTarget(object: Object3D, position: V3Like, quaternion?: Q4Like) {
+        const r = this._byObject.get(object)
+        if (!r || r.type !== 'kinematic') return
+        if (r.drive) {
+            setObjectWorldPose(object, position, quaternion)
+            return
+        }
+        if (!r.target) r.target = {position: new Vector3(), quaternion: null}
+        r.target.position.set(position.x, position.y, position.z)
+        r.target.quaternion = quaternion ? (r.target.quaternion ?? new Quaternion()).set(quaternion.x, quaternion.y, quaternion.z, quaternion.w) : null
+        this._targeted.add(r)
+    }
+
+    setPose(object: Object3D, position: V3Like, quaternion?: Q4Like) {
+        const r = this._byObject.get(object)
+        if (!r) return
+        if (r.drive) {
+            setObjectWorldPose(object, position, quaternion)
+            r.drive.from.set(position.x, position.y, position.z)
+            r.drive.to.copy(r.drive.from)
+            if (quaternion) { r.drive.fromRot.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w); r.drive.toRot.copy(r.drive.fromRot) }
+        }
+        r.body.position.set(position.x, position.y, position.z)
+        r.body.previousPosition.copy(r.body.position)
+        if (quaternion) r.body.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+        r.body.aabbNeedsUpdate = true
+        r.body.wakeUp()
+        this._snap(r)
+    }
+
+    wake(object: Object3D) { this._byObject.get(object)?.body.wakeUp() }
+    sleep(object: Object3D) {
+        const r = this._byObject.get(object)
+        if (r?.type === 'dynamic') r.body.sleep()
+    }
+    isSleeping(object: Object3D) {
+        const r = this._byObject.get(object)
+        return !!r && r.body.sleepState === this.C!.Body.SLEEPING
+    }
+    getMass(object: Object3D) {
+        const r = this._byObject.get(object)
+        return r && r.type === 'dynamic' ? r.body.mass : 0
+    }
+
+    // ---------- queries (IPhysicsPlugin) ----------
+
+    private _passes(info: ColliderInfo | undefined, options?: PhysicsQueryOptions) {
+        if (!info) return false
+        if (!options) return !info.sensor
+        if (info.sensor && !options.includeSensors) return false
+        if (!(info.layer & (options.mask ?? 0xffff))) return false
+        if (options.exclude?.length && (options.exclude.includes(info.object) || options.exclude.includes(info.bodyObject))) return false
+        if (options.predicate && !options.predicate(info.object)) return false
+        return true
+    }
+
+    private _hitOf(info: ColliderInfo, point: V3Like, normal: V3Like, distance: number): PhysicsRayHit {
+        const velocity = new Vector3()
+        const r = info.record
+        if (r && r.type !== 'static') {
+            const v = r.body.getVelocityAtWorldPoint(new this.C!.Vec3(point.x, point.y, point.z), new this.C!.Vec3())
+            velocity.set(v.x, v.y, v.z)
+        }
+        return {
+            object: info.bodyObject, collider: info.object, point: new Vector3(point.x, point.y, point.z),
+            normal: new Vector3(normal.x, normal.y, normal.z).normalize(), distance, materialId: info.materialId, velocity,
+        }
+    }
+
+    private _rayHits(origin: V3Like, direction: V3Like, maxDistance: number, options: PhysicsQueryOptions | undefined, all: boolean): PhysicsRayHit[] {
+        const w = this.world, C = this.C
+        const out: PhysicsRayHit[] = []
+        if (!w || !C) return out
+        const dir = _v1.set(direction.x, direction.y, direction.z).normalize()
+        const from = new C.Vec3(origin.x, origin.y, origin.z)
+        const to = new C.Vec3(origin.x + dir.x * maxDistance, origin.y + dir.y * maxDistance, origin.z + dir.z * maxDistance)
+        w.raycastAll(from, to, {skipBackfaces: true, checkCollisionResponse: !options?.includeSensors, collisionFilterMask: -1, collisionFilterGroup: -1}, res => {
+            const info = res.shape ? this._shapeInfo.get(res.shape) : undefined
+            if (!info || !this._passes(info, options)) return
+            out.push(this._hitOf(info, res.hitPointWorld, res.hitNormalWorld, res.distance))
+        })
+        out.sort((a, b) => a.distance - b.distance)
+        // one hit per collider (cannon-es reports a box's entry and exit), the nearest
+        for (let i = out.length - 1; i > 0; i--) for (let k = 0; k < i; k++) if (out[k].collider === out[i].collider) { out.splice(i, 1); break }
+        if (!all && out.length > 1) out.length = 1
+        return out
+    }
+
+    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit | null {
+        return this._rayHits(origin, direction, maxDistance, options, false)[0] ?? null
+    }
+
+    raycastAll(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit[] {
+        return this._rayHits(origin, direction, maxDistance, options, true)
+    }
+
+    /** The query body: the query shape's parts on a body outside the world, for cannon-es's narrowphase. */
+    private _query: CANNON.Body | null = null
+    private readonly _queryParts = new WeakMap<PhysicsShape, CannonShapePart[]>()
+    private readonly _qCandidates: CANNON.Body[] = []
+    private readonly _qP1: CANNON.Body[] = []
+    private readonly _qP2: CANNON.Body[] = []
+    private readonly _qResult: CANNON.ContactEquation[] = []
+    private readonly _qPool: CANNON.ContactEquation[] = []
+    private readonly _qFriction: CANNON.FrictionEquation[] = []
+    private readonly _qFrictionPool: CANNON.FrictionEquation[] = []
+
+    private _setQuery(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, mask: number) {
+        const C = this.C!, q = this._query!
+        let parts = this._queryParts.get(shape)
+        if (!parts) {
+            parts = shape.type === 'capsule' ? capsuleSpheres(C, shape.radius, shape.halfHeight) : cannonShapes(C, {shape, position: new Vector3(), quaternion: new Quaternion()}, {dynamic: true})
+            this._queryParts.set(shape, parts)
+        }
+        if (q.shapes.length !== parts.length || q.shapes[0] !== parts[0]?.shape) {
+            q.shapes.length = 0
+            q.shapeOffsets.length = 0
+            q.shapeOrientations.length = 0
+            for (const p of parts) {
+                q.shapes.push(p.shape)
+                q.shapeOffsets.push(new C.Vec3(p.offset.x, p.offset.y, p.offset.z))
+                q.shapeOrientations.push(new C.Quaternion(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w))
+            }
+            q.updateBoundingRadius()
+        }
+        for (const p of parts) {
+            p.shape.collisionFilterGroup = 0xffff
+            p.shape.collisionFilterMask = mask
+        }
+        q.position.set(position.x, position.y, position.z)
+        q.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+        q.aabbNeedsUpdate = true
+        q.updateAABB()
+    }
+
+    /** The contacts of the query body with the candidates (cannon-es's narrowphase), as planes. */
+    private _contacts(candidates: readonly CANNON.Body[], options: PhysicsOverlapOptions | undefined, margin: number, out: PhysicsContactPlane[]) {
+        const w = this.world!, q = this._query!
+        const p1 = this._qP1, p2 = this._qP2
+        p1.length = p2.length = 0
+        for (const b of candidates) { p1.push(q); p2.push(b) }
+        const result = this._qResult
+        w.narrowphase.getContacts(p1, p2, w, result, this._qPool, this._qFriction, this._qFrictionPool)
+        for (const c of result) {
+            const queryIsI = c.bi === q
+            const other = queryIsI ? c.bj : c.bi
+            const shape = c.si.body === other ? c.si : c.sj.body === other ? c.sj : null
+            const info = shape ? this._shapeInfo.get(shape) : undefined
+            if (!info || !this._passes(info, options)) continue
+            // g = ni . (xj + rj - xi - ri), below 0 when overlapping
+            const g = c.ni.x * (c.bj.position.x + c.rj.x - c.bi.position.x - c.ri.x) +
+                c.ni.y * (c.bj.position.y + c.rj.y - c.bi.position.y - c.ri.y) +
+                c.ni.z * (c.bj.position.z + c.rj.z - c.bi.position.z - c.ri.z)
+            const s = queryIsI ? -1 : 1
+            const pt = queryIsI ? {x: c.bj.position.x + c.rj.x, y: c.bj.position.y + c.rj.y, z: c.bj.position.z + c.rj.z} : {x: c.bi.position.x + c.ri.x, y: c.bi.position.y + c.ri.y, z: c.bi.position.z + c.ri.z}
+            const plane: PhysicsContactPlane = {
+                object: info.bodyObject, collider: info.object, normal: new Vector3(c.ni.x * s, c.ni.y * s, c.ni.z * s),
+                depth: -g - margin, point: new Vector3(pt.x, pt.y, pt.z),
+            }
+            this._planeInfo.set(plane, info)
+            out.push(plane)
+        }
+        // the equations back to the pool (no allocation in the next query)
+        for (const c of result) this._qPool.push(c)
+        result.length = 0
+        for (const f of this._qFriction) this._qFrictionPool.push(f)
+        this._qFriction.length = 0
+        return out
+    }
+
+    overlap(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, options?: PhysicsOverlapOptions): PhysicsContactPlane[] {
+        const out: PhysicsContactPlane[] = []
+        const w = this.world
+        if (!w || !this._query) return out
+        const margin = Math.max(options?.margin ?? 0, 0)
+        this._setQuery(inflateShape(shape, margin), position, quaternion, options?.mask ?? 0xffff)
+        const candidates = this._qCandidates
+        candidates.length = 0
+        w.broadphase.aabbQuery(w, this._query.aabb, candidates)
+        this._contacts(candidates, options, margin, out)
+        // one plane per collider and direction (the deepest): a capsule's spheres touch a wall at several points
+        for (let i = out.length - 1; i >= 0; i--) {
+            const p = out[i]
+            for (let k = 0; k < i; k++) {
+                const o = out[k]
+                if (o.collider !== p.collider || o.normal.dot(p.normal) < 0.999) continue
+                if (p.depth > o.depth) out[k] = p
+                out.splice(i, 1)
+                break
+            }
+        }
+        return out
+    }
+
+    /**
+     * Sweeps the shape (cannon-es has no shape cast): overlaps along the translation in steps of at most half the
+     * shape's smallest size, then bisection to the first contact (12 halvings). A collider the shape starts in and moves
+     * out of is let go (as Rapier's cast with stopAtPenetration off).
+     */
+    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions): PhysicsShapeHit | null {
+        const w = this.world, q = this._query, C = this.C
+        if (!w || !q || !C) return null
+        const len = Math.hypot(translation.x, translation.y, translation.z)
+        const mask = options?.mask ?? 0xffff
+        // the candidates along the whole sweep
+        this._setQuery(shape, position, quaternion, mask)
+        const aabb = new C.AABB()
+        aabb.copy(q.aabb)
+        q.position.set(position.x + translation.x, position.y + translation.y, position.z + translation.z)
+        q.aabbNeedsUpdate = true
+        q.updateAABB()
+        aabb.extend(q.aabb)
+        const candidates = this._qCandidates
+        candidates.length = 0
+        w.broadphase.aabbQuery(w, aabb, candidates)
+        const cands = candidates.slice()
+        if (!cands.length) return null
+        const dir = _v2.set(translation.x, translation.y, translation.z)
+        const planes: PhysicsContactPlane[] = []
+        /** Planes blocking the move at fraction t: overlapping and moving into them. */
+        const blocking = (t: number) => {
+            planes.length = 0
+            this._setQuery(shape, {x: position.x + translation.x * t, y: position.y + translation.y * t, z: position.z + translation.z * t}, quaternion, mask)
+            this._contacts(cands, options, 0, planes)
+            let best: PhysicsContactPlane | null = null
+            for (const p of planes) if (p.depth > 0 && p.normal.dot(dir) < 0 && (!best || p.depth > best.depth)) best = p
+            return best
+        }
+        const start = blocking(0)
+        if (start) return {...this._shapeHit(start, 0, 0), startedInside: true}
+        const step = Math.max(minHalfSize(shape) * 0.5, 1e-4)
+        const n = Math.max(1, Math.ceil(len / step))
+        let lo = 0, hi = -1, hit: PhysicsContactPlane | null = null
+        for (let i = 1; i <= n; i++) {
+            const t = i / n
+            const b = blocking(t)
+            if (b) { hi = t; hit = b; break }
+            lo = t
+        }
+        if (hi < 0) return null
+        for (let k = 0; k < 12; k++) {
+            const mid = (lo + hi) / 2
+            const b = blocking(mid)
+            if (b) { hi = mid; hit = b } else lo = mid
+        }
+        return {...this._shapeHit(hit!, lo, lo * len), startedInside: false}
+    }
+
+    private _shapeHit(p: PhysicsContactPlane, fraction: number, distance: number): PhysicsShapeHit {
+        const info = this._planeInfo.get(p)!
+        return {...this._hitOf(info, p.point, p.normal, distance), fraction, startedInside: false}
+    }
+
+    /** The collider of each plane the queries made (weak: the planes are the caller's). */
+    private readonly _planeInfo = new WeakMap<PhysicsContactPlane, ColliderInfo>()
+}
+
+/**
+ * A query capsule as a chain of spheres along its segment, at most half a radius apart (the surface dips by 3 % of the
+ * radius between them): cannon-es's convex-convex contacts give wrong normals for a cylinder against a box face (seen
+ * as +y planes on a wall beside a character), its sphere contacts are exact.
+ */
+function capsuleSpheres(C: CannonModule, radius: number, halfHeight: number): CannonShapePart[] {
+    const n = Math.max(1, Math.ceil(2 * halfHeight / (radius / 2)))
+    const parts: CannonShapePart[] = []
+    for (let i = 0; i <= n; i++) parts.push({shape: new C.Sphere(radius), offset: new Vector3(0, -halfHeight + 2 * halfHeight * i / n, 0), orientation: new Quaternion()})
+    return parts
+}
+
+/** Half the smallest size of a shape (the sweep's step). */
+function minHalfSize(shape: PhysicsShape): number {
+    switch (shape.type) {
+    case 'box': return Math.min(shape.halfExtents.x, shape.halfExtents.y, shape.halfExtents.z)
+    case 'sphere':
+    case 'capsule':
+    case 'cylinder':
+    case 'cone': return shape.radius
+    default: return 0.05
+    }
+}

@@ -5,13 +5,16 @@
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
+import * as CANNON from 'cannon-es'
 import {BoxGeometry, EventDispatcher, Group, Mesh, Object3D, PlaneGeometry, Scene, SphereGeometry, Vector3} from 'three'
 
 let tp: typeof import('threepipe')
 let rp: typeof import('../../plugins/rapier/src/plugin')
+let cp: typeof import('../../plugins/cannon/src')
 beforeAll(async() => {
     tp = await import('threepipe')
     rp = await import('../../plugins/rapier/src/plugin')
+    cp = await import('../../plugins/cannon/src')
     await RAPIER.init()
 }, 60_000)
 
@@ -23,6 +26,7 @@ interface Engine {
 }
 const engines: Engine[] = [
     {name: 'rapier', create: () => new rp.RapierPhysicsPlugin(RAPIER), tolerance: 0.02},
+    {name: 'cannon', create: () => new cp.CannonPhysicsPlugin(CANNON), tolerance: 0.04},
 ]
 
 interface Listener {order?: number, callback: (e: any) => void}

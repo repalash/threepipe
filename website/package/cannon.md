@@ -1,0 +1,95 @@
+---
+prev:
+  text: '@threepipe/rapier'
+  link: './rapier'
+
+next: false
+
+aside: false
+---
+
+# @threepipe/cannon
+
+[cannon-es](https://github.com/pmndrs/cannon-es) physics for [threepipe](https://threepipe.org/): `CannonPhysicsPlugin`
+builds threepipe's core physics components (bodies, colliders, joints, characters) in a cannon-es world.
+
+[Github](https://github.com/repalash/threepipe/tree/dev/plugins/cannon) &mdash;
+[Example](https://threepipe.org/examples/#rapier-physics-plugin) &mdash;
+[Physics guide](../guide/physics) &mdash;
+[API Reference](https://threepipe.org/docs/)
+
+[![NPM Package](https://img.shields.io/npm/v/@threepipe/cannon.svg)](https://www.npmjs.com/package/@threepipe/cannon)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://opensource.org/license/apache-2-0/)
+
+```bash
+npm install @threepipe/cannon cannon-es
+```
+
+The scene is the same data as for [`@threepipe/rapier`](./rapier): switch engines by removing
+one plugin and adding the other. The package never imports cannon-es at runtime: you pass your module in.
+
+```ts
+import {EntityComponentPlugin, PhysicsBodyComponent, PhysicsColliderComponent, ThreeViewer} from 'threepipe'
+import {CannonPhysicsPlugin} from '@threepipe/cannon'
+import * as CANNON from 'cannon-es'
+
+const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
+const physics = viewer.addPluginSync(new CannonPhysicsPlugin(CANNON))
+const ecp = viewer.getPlugin(EntityComponentPlugin)!
+
+ecp.addComponent(ground, PhysicsColliderComponent) // no body above it: a fixed collider
+ecp.addComponent(box, PhysicsBodyComponent)         // an 'auto' collider from its geometry
+
+physics.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 100)
+physics.addEventListener('hit', e => console.log(e.objectA, e.objectB, e.speed))
+physics.reset()
+```
+
+## What it does
+
+- **The same loop as `@threepipe/rapier`**: a fixed step (120 Hz, the core `FixedStepClock`) with a step cap and an
+  optional budget; objects of awake bodies drawn between the last two steps; nothing allocated per frame in the sync;
+  the viewer marked dirty and the shadows reset once, only when something moved, so a resting scene stops redrawing;
+  the clock follows threepipe's converge-mode recording.
+- **`IPhysicsPlugin`**: bodies by object, queries (`raycast`, `raycastAll`, `shapeCast`, `overlap`), events
+  (`touchBegin`/`touchEnd`, `hit` with the approach speed, `sensorEnter`/`sensorExit`, dispatched after each step on the
+  plugin and to the objects' components), joints, characters (the core controller), `reset()` (it replays: cannon-es
+  is deterministic), `capabilities`.
+- **Materials**: a cannon-es material per friction and restitution, with a contact material for each pair (the two
+  values averaged, as Rapier does by default).
+- **Mass from density**: cannon-es takes a mass; the plugin sums the colliders' volumes x densities.
+- **`bodyOf(object)`, `shapesOf(component)`, `constraintOf(component)`, `world`** for cannon-es code.
+- **A debug view** (`debug`): lines along every shape, ported from cannon-es-debugger.
+- **The editor's old components**: `Cannon3DBodyComponent` and `Cannon3DShapeComponent` in a saved scene load as the
+  core components (and are saved as them from then on).
+
+## What cannon-es lacks, and what the plugin does instead
+
+See `physics.capabilities` ('native', 'emulated' or false):
+
+| Feature | On cannon-es |
+|---|---|
+| Capsule | two spheres and a cylinder (one body, three shapes) |
+| Cone, hull | convex polyhedra from three.js's quickhull, centred on their centroid |
+| Static triangle mesh | thin prisms, one per triangle: cannon-es's Trimesh collides with spheres and planes only |
+| Dynamic triangle mesh | its convex hull (warned once) |
+| Heightfield | native for square cells, prisms otherwise |
+| Gravity scale | the difference as a force each step |
+| Kinematic bodies | a velocity to the target pose each step (cannon-es integrates kinematic bodies by velocity) |
+| Shape cast, overlap | cannon-es's own narrowphase against a query body; a cast steps along the sweep and bisects to the contact; a query capsule is a chain of spheres (cannon-es's cylinder-box contact normals are not reliable) |
+| Prismatic joint | cannon-es's equations: LockConstraint's rotations, PointToPoint's linear equations across the axis, one-sided contact equations at the limits |
+| Distance joint | a rope (a one-sided contact equation between the anchors), or a `Spring` |
+| Spherical limits | ConeTwistConstraint (the twist limit is symmetric) |
+| Revolute position motor | a velocity motor towards the angle |
+| CCD, revolute limits, prismatic and spherical motors | not supported (warned once) |
+
+cannon-es puts a body's centre of mass at its origin and takes its inertia from its bounding box; its friction is
+approximated from gravity, not the normal force. Contacts are soft (cannon-es's defaults): tall stacks sway more than on
+Rapier, and benefit from more `solverIterations`.
+
+## Notes
+
+- Tested with cannon-es 0.20.
+- The plugin uses the sweep-and-prune broadphase (cannon-es's default is the naive O(n²) one).
+- A body that falls asleep keeps its touches (cannon-es drops the contacts of sleeping bodies; the plugin does not
+  report them as ended).
