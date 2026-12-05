@@ -17,7 +17,7 @@ Exports [ThreeSVGRendererPlugin](https://threepipe.org/plugins/svg-renderer/docs
 [Example](https://threepipe.org/examples/#three-svg-renderer-plugin/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/plugins/svg-renderer/src/index.ts) &mdash;
 [API Reference](https://threepipe.org/plugins/svg-renderer/docs) &mdash;
-[GPLv3 License](https://github.com/repalash/threepipe/blob/master/plugins/svg-renderer/LICENSE)
+[GPL-3.0-or-later License](https://github.com/repalash/threepipe/blob/master/plugins/svg-renderer/LICENSE)
 
 [![NPM Package](https://img.shields.io/npm/v/@threepipe/plugin-svg-renderer.svg)](https://www.npmjs.com/package/@threepipe/plugin-svg-renderer)
 

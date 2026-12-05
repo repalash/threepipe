@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The ranges of `ts-browser-helpers` (`^0.24.0`), `uiconfig.js` (`^0.5.2`) and the optional peer `three-mesh-bvh` (`^0.9.5`) are `^` (were `>=`, which allowed any later, breaking, 0.x version)
 - `GBufferPlugin` draws each kind of opaque material with its own `GBufferMaterial` variant (`materialVariants`, default `true`): the shared G-buffer material reconfigured itself and set `needsUpdate` on every draw, so three.js rebuilt every draw's program parameters and cache key (the top source of garbage in a scene with ~400 G-buffer draws a frame). A variant (`GBufferMaterial.stableSource`) is forced on its objects for the pass, draws the object's own material and keeps its program. Transparent, transmissive, hidden (`visible: false`), `pluginsDisabled` and `renderToGBuffer: false` materials, `customGBufferMaterial` and `forcedOverrideMaterial` objects keep the shared material. `updateMaterialDefines` no longer makes an array per call
 
 ### Fixed
