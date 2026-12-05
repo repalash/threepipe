@@ -632,7 +632,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         projection: {value: new Matrix4()},
         tTransmissionBackface: {value: null as Texture | null},
         // the 'traced' model (TransmissionGlassTracer): its BVH, set for each traced render
-        transmissionBVH: {value: null as object | null},
+        transmissionBVH: {value: null as TransmissionGlassTracer['bvh'] | null},
         tTransmissionTraceNormals: {value: null as Texture | null},
         tTransmissionTraceMaterials: {value: null as Texture | null},
         transmissionTraceSelf: {value: 0},

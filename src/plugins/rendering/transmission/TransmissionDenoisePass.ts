@@ -14,8 +14,8 @@ import {
     WebGLRenderer,
     WebGLRenderTarget,
 } from 'three'
-import {ICamera} from '../../../core'
 import {RenderManager} from '../../../rendering'
+import {ICamera} from '../../../core'
 import {GBufferMaterial} from '../../pipeline/GBufferMaterial'
 import {SpatioTemporalDenoiser} from './SpatioTemporalDenoiser'
 import {renderTransmissiveObjects} from './TransmissionBackfacePass'

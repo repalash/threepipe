@@ -7,7 +7,7 @@ import {TransmissionMediaTable, transmissionMediumKey} from './TransmissionMedia
  * (`import * as bvh from 'three-mesh-bvh'`, or `await import('three-mesh-bvh')`) fits this type.
  */
 export interface TransmissionTracerBVHLib {
-    MeshBVH: new (geometry: BufferGeometry, options?: {strategy?: number, targetLeafSize?: number}) => object
+    MeshBVH: new (geometry: BufferGeometry, options?: {strategy?: number, targetLeafSize?: number}) => unknown
     MeshBVHUniformStruct: new () => {updateFrom(bvh: any): void, dispose(): void}
     FloatVertexAttributeTexture: new () => DataTexture & {updateFrom(attribute: BufferAttribute): void}
     SAH: number

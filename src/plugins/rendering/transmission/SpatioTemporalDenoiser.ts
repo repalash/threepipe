@@ -14,10 +14,10 @@ import {
     WebGLRenderTarget,
 } from 'three'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
-import {serialize} from 'ts-browser-helpers'
-import {uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {ExtendedShaderMaterial, ICamera} from '../../../core'
 import {RenderManager} from '../../../rendering'
+import {serialize} from 'ts-browser-helpers'
+import {uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {shaderUtils} from '../../../utils'
 import cameraHelpers from '../../../utils/shaders/cameraHelpers.glsl'
 import unpackGbuffer from '../../pipeline/shaders/GBufferPlugin.unpack.glsl'
