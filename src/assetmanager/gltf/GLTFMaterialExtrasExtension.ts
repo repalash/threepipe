@@ -2,7 +2,7 @@ import type {GLTF, GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loader
 import {ThreeSerialization} from '../../utils/serialization'
 import {Color, DoubleSide, Material} from 'three'
 import type {GLTFExporterPlugin, GLTFWriter} from 'three/examples/jsm/exporters/GLTFExporter.js'
-import {ITexture, LineMaterial2, PhysicalMaterial} from '../../core'
+import {iMaterialCommons, ITexture, LineMaterial2, PhysicalMaterial} from '../../core'
 import {threeMaterialPropList} from '../../core/material/threeMaterialPropList'
 import {isNonRelativeUrl} from '../../utils'
 
@@ -236,7 +236,8 @@ export class GLTFMaterialExtrasExtension {
             if (material.dithering !== undefined && material.dithering !== threeMaterialPropList.dithering) dat.dithering = material.dithering
 
             if (material.alphaToCoverage !== undefined && material.alphaToCoverage !== threeMaterialPropList.alphaToCoverage) dat.alphaToCoverage = material.alphaToCoverage
-            if (material.premultipliedAlpha !== undefined && material.premultipliedAlpha !== threeMaterialPropList.premultipliedAlpha) dat.premultipliedAlpha = material.premultipliedAlpha
+            const premultipliedAlpha = iMaterialCommons.userPremultipliedAlpha(material) // not the one Multiply and Subtractive blending force
+            if (premultipliedAlpha !== undefined && premultipliedAlpha !== threeMaterialPropList.premultipliedAlpha) dat.premultipliedAlpha = premultipliedAlpha
 
             // if (material.visible !== undefined && material.visible !== threeMaterialPropList.visible) dat.visible = material.visible
 
