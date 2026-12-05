@@ -33,6 +33,7 @@ import {
     IRenderManager,
     type IRenderManagerOptions,
     IRenderManagerUpdateEvent,
+    ICamera,
     IScene,
     ITexture,
     IWebGLRenderer,
@@ -102,7 +103,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
      * `renderer.capabilities.maxTextures` textures per shader: 16 on Apple GPUs, 32 on most others. Past that, no
      * shader compiles and nothing is drawn (an imported Blender scene with 16 shadow-casting lights, for example).
      *
-     * Only visible lights count. Lights over the budget don't cast shadows while rendering: directional lights first, then point and spot lights by
+     * Only visible lights in the layers of the render camera count (each layers mask gets its own budget). Lights over the budget don't cast shadows while rendering: directional lights first, then point and spot lights by
      * intensity, keep their shadows. Their `castShadow` is left as it is in the scene, the UI and exports; it's only
      * turned off during {@link render}. A warning names the lights that lose their shadows.
      *
@@ -133,26 +134,59 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     private _shadowBudgetLimit = -1
     private _shadowBudgetOff: Light[] = []
     private _shadowBudgetHidden: Light[] = [] // group members other than the first, when their group is off
+    private _shadowBudgets = new Map<number, {off: Light[], hidden: Light[], limit: number, count: number}>() // by the camera's layers mask
+    private _shadowBudgetsWarned = new Map<number, string>() // the uuids of the lights a warning named, by layers mask
+    private _shadowBudgetScene?: IScene // the scene of _shadowBudgets
     private _renderDepth = 0 // render() can be called from a preRender/postRender listener; only the outer call toggles shadows
 
     /**
      * Recompute which lights cast shadows within {@link maxShadowMaps} before the next render. The viewer calls it when
-     * the scene changes or a light updates; call it after showing or hiding lights (or their parents), since only visible
-     * lights count.
+     * the scene changes or a light updates; call it after showing or hiding lights (or their parents), or changing the
+     * layers of a light, since only visible lights in the render camera's layers count. A change of the camera or its
+     * layers needs no call.
      */
     shadowBudgetNeedsUpdate() {
         this._shadowBudgetDirty = true
     }
 
     protected _refreshShadowBudget(scene: IScene) {
-        this._shadowBudgetDirty = false
+        if (this._shadowBudgetDirty || scene !== this._shadowBudgetScene) {
+            this._shadowBudgetDirty = false
+            this._shadowBudgetScene = scene
+            this._shadowBudgets.clear()
+        }
         const max = this.maxShadowMaps === 'auto' ?
             Math.max(0, this._renderer.capabilities.maxTextures - RenderManager.SHADOW_TEXTURE_RESERVE) :
             this.maxShadowMaps
-        const casting: Light[] = []
         // lights the render camera sees only: three.js skips invisible lights and lights outside the camera's layers (and
-        // their shadows), like the baked-shadow light of AdvancedGroundPlugin, which casts shadows only into its own bake
+        // their shadows), like the baked-shadow light of AdvancedGroundPlugin, which casts shadows only into its own bake.
+        // One budget per layers mask, so cameras rendered in turn (VirtualCamerasPlugin) each get theirs.
         const camera = (scene as Partial<IScene>).renderCamera
+        const mask = camera ? camera.layers.mask : -1
+        let budget = this._shadowBudgets.get(mask)
+        if (!budget || budget.limit !== max) {
+            budget = this._computeShadowBudget(scene, camera, max)
+            const warned = budget.off.map(l => l.uuid).join()
+            if (budget.off.length && this._shadowBudgetsWarned.get(mask) !== warned) {
+                console.warn(`RenderManager: ${budget.count} lights cast shadows, but a shader here can sample only ${max} shadow maps ` +
+                    `(maxShadowMaps, ${this._renderer.capabilities.maxTextures} textures per shader on this GPU). ` +
+                    `No shadows from the ${budget.off.length} dimmest: ${budget.off.map(l => l.name || l.type).join(', ')}`)
+            }
+            this._shadowBudgetsWarned.set(mask, warned)
+            this._shadowBudgets.set(mask, budget)
+        }
+        const off = budget.off
+        const changed = off.length !== this._shadowBudgetOff.length || off.some((l, i) => l !== this._shadowBudgetOff[i]) || max !== this._shadowBudgetLimit
+        this._shadowBudgetOff = off
+        this._shadowBudgetHidden = budget.hidden
+        this._shadowBudgetLimit = max
+        // shadow maps are rendered only when asked (shadowMap.autoUpdate is off): lights that get their shadows back
+        // need new ones
+        if (changed) this.resetShadows()
+    }
+
+    private _computeShadowBudget(scene: IScene, camera: ICamera | undefined, max: number) {
+        const casting: Light[] = []
         scene.traverseVisible((o: any) => {
             if (o.isLight && o.castShadow && o.shadow && (o.isDirectionalLight || o.isPointLight || o.isSpotLight) &&
                 (!camera || o.layers.test(camera.layers))) casting.push(o)
@@ -187,19 +221,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             off.push(...unit)
             hidden.push(...unit.slice(1))
         }
-        const changed = off.length !== this._shadowBudgetOff.length || off.some((l, i) => l !== this._shadowBudgetOff[i]) || max !== this._shadowBudgetLimit
-        this._shadowBudgetOff = off
-        this._shadowBudgetHidden = hidden
-        this._shadowBudgetLimit = max
-        if (!changed) return
-        // shadow maps are rendered only when asked (shadowMap.autoUpdate is off): lights that get their shadows back
-        // need new ones
-        this.resetShadows()
-        if (off.length) {
-            console.warn(`RenderManager: ${casting.length} lights cast shadows, but a shader here can sample only ${max} shadow maps ` +
-                `(maxShadowMaps, ${this._renderer.capabilities.maxTextures} textures per shader on this GPU). ` +
-                `No shadows from the ${off.length} dimmest: ${off.map(l => l.name || l.type).join(', ')}`)
-        }
+        return {off, hidden, limit: max, count: casting.length}
     }
 
     private _reportedPrograms = new WeakSet<object>()
@@ -415,7 +437,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             if (pass.enabled && pass.beforeRender) pass.beforeRender(scene, scene.renderCamera, this)
         }
         this._composer.renderToScreen = renderToScreen ?? this.defaultRenderToScreen
-        if (this._shadowBudgetDirty && this._renderDepth === 0) this._refreshShadowBudget(scene)
+        if (this._renderDepth === 0) this._refreshShadowBudget(scene) // a lookup unless the scene changed or the camera's layers differ
         const shadowOff = this._renderDepth === 0 ? this._shadowBudgetOff : []
         const hidden = this._renderDepth === 0 ? this._shadowBudgetHidden : []
         for (const l of shadowOff) setQuietly(l, 'castShadow', false) // only while rendering, see maxShadowMaps

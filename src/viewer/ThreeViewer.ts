@@ -573,7 +573,6 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             if (e.geometryChanged === false) return
             this.renderManager.resetShadows()
         })
-        this._scene.addEventListener('mainCameraChange', () => this.renderManager?.shadowBudgetNeedsUpdate()) // its layers decide which lights count
         this._scene.addEventListener('mainCameraUpdate', () => {
             this._scene.mainCamera.getWorldPosition(this._lastCameraPosition)
             this._lastCameraTarget.copy(this._scene.mainCamera.target)
