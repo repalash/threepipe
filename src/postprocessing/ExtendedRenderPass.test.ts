@@ -33,6 +33,7 @@ function renderer() {
         },
         render() {
             renders.push({modes, target, transmissionTarget: r.userData.transmissionRenderTarget, blur: r.userData.blurTransmissionTarget})
+            r.events.push({render: target})
         },
         setRenderTarget(t: any) { target = t },
         getRenderTarget: () => target,
@@ -41,16 +42,26 @@ function renderer() {
         setClearColor: () => undefined,
         setClearAlpha: () => undefined,
         clear: () => undefined,
-        properties: {get: () => ({})},
+        properties: {get: (t: any) => t?.__props ?? {}},
+        state: {setScissorTest: () => undefined, bindFramebuffer: () => undefined},
+        getContext: () => ({READ_FRAMEBUFFER: 1, DRAW_FRAMEBUFFER: 2, COLOR_BUFFER_BIT: 4, NEAREST: 5, blitFramebuffer: (...a: number[]) => r.events.push({resolve: a})}),
+        events: [] as any[],
     }
     return r
 }
 
-function pass(rgbm: boolean) {
+/** A target as three sets it up with MSAA: a multisampled framebuffer resolved into the framebuffer of the texture. */
+function msaaTarget() {
+    const t = new tp.WebGLRenderTarget(4, 4, {samples: 4})
+    t.__props = {__webglMultisampledFramebuffer: {}, __webglFramebuffer: {}}
+    return t
+}
+
+function pass(rgbm: boolean, msaa = false) {
     const blits: any[] = []
-    const target = () => new tp.WebGLRenderTarget(4, 4)
+    const target = (o?: any) => o?.samples ? msaaTarget() : new tp.WebGLRenderTarget(4, 4)
     const renderManager: any = {
-        rgbm, msaa: false, zPrepass: false, depthBuffer: true, gbufferTarget: undefined, maxHDRIntensity: 16,
+        rgbm, msaa, zPrepass: false, depthBuffer: true, gbufferTarget: undefined, maxHDRIntensity: 16,
         composerTarget: target(),
         renderer: {extensions: {has: () => true}},
         getTempTarget: target,
@@ -129,5 +140,27 @@ describe.each([false, true])('ExtendedRenderPass.transmissionHook (rgbm: %s)', (
         // without rgbm the objects are drawn into read; with rgbm into the transparent target, blended into write
         expect(scene).toBe(rgbm ? write : read)
         expect(write.scissorTest).toBe(false)
+    })
+
+    test('with MSAA, sceneSoFar resolves the drawn rectangle of the target the objects are drawn into', () => {
+        const {p} = pass(rgbm, true)
+        const r = renderer()
+        const write = new tp.WebGLRenderTarget(4, 4), read = rgbm ? new tp.WebGLRenderTarget(4, 4) : msaaTarget()
+        let drawn: any
+        p.transmissionHook = {
+            beforeTransmission: () => undefined,
+            renderTransmission: (_: any, draw: () => void, sceneSoFar: (rect: any) => any) => {
+                draw()
+                drawn = rgbm ? p.transparentTarget : read
+                r.events.length = 0
+                sceneSoFar(new tp.Box2(new tp.Vector2(0.25, 0.25), new tp.Vector2(0.5, 0.5)))
+            },
+        }
+        p.preserveTransparentTarget = true
+        p.render(r, write, read)
+        expect(drawn.samples).toBe(4)
+        // pixels 1..2 of the 4x4 target, copied before anything reads it (with rgbm, the blend into write)
+        expect(r.events[0]).toEqual({resolve: [1, 1, 2, 2, 1, 1, 2, 2, 4, 5]})
+        if (rgbm) expect(r.events.slice(1).some((e: any) => e.render === write)).toBe(true)
     })
 })
