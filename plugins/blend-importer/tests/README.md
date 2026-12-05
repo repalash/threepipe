@@ -32,6 +32,9 @@ The files currently used, all of them ordinary Blender saves:
 | `blend-load-test-prim.blend` | 4.3 | `CustomData` | a 482-vertex UV sphere: mixed face sizes, 32-valence poles |
 | `blender-5.0.0-startup.blend` | 5.0 | `attribute_storage` | the only layout where attributes are not `CustomData` |
 | `curve_bevel_profile.blend` | 2.91 | `MPoly`/`MLoop` | the pre-3.6 layout, which is still most of the corpus |
+| `scenes-lights-5.3.blend` | 5.3 | `attribute_storage` | three scenes, a background scene, color management, normalized and unnormalized lights (made by a `bpy` script, described in `scenes-lights.test.ts`) |
+| `mr_elephant.blend` | 2.93 | `MPoly`/`MLoop` | Blender's Mr Elephant demo: lights before 4.0, CMYK packed JPEGs |
+| `classroom-2.79.blend` | 2.79 | `MPoly`/`MLoop` | Blender's Classroom demo (`download.blender.org/demo/test/classroom.zip`): Cycles lights with emission nodes, from before 2.80 |
 
 ## Ground truth
 

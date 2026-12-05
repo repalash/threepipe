@@ -11,7 +11,7 @@
         "@threepipe/plugin-tweakpane": "*"
     },
     "peerDependencies": {
-        "threepipe": ">=0.7.0-next.1",
+        "threepipe": ">=0.7.1-0",
         "@threepipe/plugin-tweakpane": ">=0.11.0-0"
     },
     "exports": {
