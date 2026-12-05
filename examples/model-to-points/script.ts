@@ -10,6 +10,7 @@ import {
     DropzonePlugin,
     estimatePointSize,
     Float32BufferAttribute,
+    InstancedMesh,
     InterleavedBufferAttribute,
     IObject3D,
     ITexture,
@@ -111,11 +112,19 @@ async function init() {
         points.setDirty?.({refreshScene: true})
     }
 
+    // the latest model asked for (picked or dropped): an earlier import that finishes later is dropped
+    let request = 0
     async function loadModel(index: number) {
         state.model = index
+        const token = ++request
         // imported only: the model isn't added to the scene, its surfaces are sampled into the points
         const imported = await viewer.assetManager.importer.import<IObject3D>(models[index].url)
-        setSource(imported?.find(o => (o as any)?.isObject3D) as Object3D | undefined)
+        const root = imported?.find(o => (o as any)?.isObject3D) as Object3D | undefined
+        if (token !== request) {
+            root?.traverse((o: any) => {o.geometry?.dispose?.()})
+            return
+        }
+        setSource(root)
     }
     function setSource(root?: Object3D) {
         if (!root) return
@@ -127,6 +136,7 @@ async function init() {
     // drop a model (glb, gltf, obj, fbx...) on the page to turn it into points
     const dropzone = viewer.addPluginSync(new DropzonePlugin({autoAdd: false}))
     dropzone.addEventListener('drop', ({imported}) => {
+        request++ // newer than a model still loading
         const objects = [...imported?.values() ?? []].flat(2)
         setSource(objects.find(o => (o as any)?.isObject3D) as Object3D | undefined)
     })
@@ -226,13 +236,16 @@ const easeInOutCubic = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 
 
 /**
  * Samples `count` points on the surfaces of the meshes under `root`, spread by area, with their normals and colours
- * (the material's colour, times its base colour texture at the point, or the vertex colours). Each mesh is sampled in
- * its own space, then moved to world space; the result is centred and scaled to a radius of 1.
+ * (the material's colour, times its base colour texture at the point, or the vertex colours, and the instance colour).
+ * Each mesh (each geometry group of a multi-material mesh, each instance of an InstancedMesh) is sampled in its own
+ * space, then moved to world space; the result is centred and scaled to a radius of 1.
  */
 function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
     root.updateMatrixWorld(true)
-    // the surfaces to sample: a mesh, or each geometry group of a mesh with an array of materials, with its material
-    const surfaces: {mesh: Mesh, material: any, area: number}[] = []
+    const tempMatrix = new Matrix4()
+    // the surfaces to sample: a mesh, or each geometry group of a mesh with an array of materials, with its material;
+    // each instance of an InstancedMesh, with its matrix (and colour)
+    const surfaces: {part: BufferGeometry, material: any, matrix: Matrix4, instanceColor?: Color, area: number}[] = []
     const a = new Vector3(), b = new Vector3(), c = new Vector3()
     root.traverse((o) => {
         const mesh = o as Mesh
@@ -255,8 +268,19 @@ function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
                 for (let i = group.start; i < end; i++) ids[i - group.start] = index ? index.getX(i) : i
                 part.setIndex(new BufferAttribute(ids, 1))
             }
-            const area = surfaceArea(part, mesh.matrixWorld, a, b, c)
-            if (area > 0) surfaces.push({mesh: Object.assign(new Mesh(part), {matrixWorld: mesh.matrixWorld}), material, area})
+            const instanced = mesh as unknown as InstancedMesh
+            const instances = instanced.isInstancedMesh ? instanced.count : 1
+            for (let i = 0; i < instances; i++) {
+                const matrix = mesh.matrixWorld.clone()
+                let instanceColor: Color | undefined
+                if (instanced.isInstancedMesh) {
+                    instanced.getMatrixAt(i, tempMatrix)
+                    matrix.multiply(tempMatrix)
+                    if (instanced.instanceColor) instanced.getColorAt(i, instanceColor = new Color())
+                }
+                const area = surfaceArea(part, matrix, a, b, c)
+                if (area > 0) surfaces.push({part, material, matrix, instanceColor, area})
+            }
         }
     })
     const meshes = surfaces
@@ -268,26 +292,42 @@ function sampleSurfaces(root: Object3D, count: number): BufferGeometry2 {
     const p = new Vector3(), n = new Vector3(), vc = new Color(), uv = new Vector2(), color = new Color(), texel = new Color()
     const normalMatrix = new Matrix3()
     let written = 0
-    meshes.forEach(({mesh, material, area}, k) => {
-        const n0 = k === meshes.length - 1 ? count - written : Math.round(count * area / total)
+    // one sampler for each part and UV set, and one texture reader for each texture (shared by the instances)
+    type Sampler = MeshSurfaceSampler & {uvAttribute?: BufferAttribute | InterleavedBufferAttribute}
+    const samplers = new Map<BufferGeometry, Map<number, Sampler>>()
+    const readers = new Map<ITexture, ReturnType<typeof textureReader>>()
+    let cumulative = 0
+    meshes.forEach(({part, material, matrix, instanceColor, area}) => {
+        // up to its share of the area so far: the rounding doesn't add up over many small surfaces (instances)
+        cumulative += area
+        const n0 = Math.round(count * cumulative / total) - written
         if (n0 <= 0) return
-        // uvAttribute is in three.js' MeshSurfaceSampler (it samples the 'uv' attribute by default), not in its types
-        const sampler = new MeshSurfaceSampler(mesh) as MeshSurfaceSampler & {uvAttribute?: BufferAttribute | InterleavedBufferAttribute}
         // the UV set of the base colour texture (texture.channel: uv, uv1, uv2, uv3)
         const channel = material?.map?.channel || 0
-        sampler.uvAttribute = mesh.geometry.getAttribute(channel ? 'uv' + channel : 'uv')
-        sampler.build()
+        let byChannel = samplers.get(part)
+        if (!byChannel) samplers.set(part, byChannel = new Map())
+        let sampler = byChannel.get(channel)
+        if (!sampler) {
+            // uvAttribute is in three.js' MeshSurfaceSampler (it samples the 'uv' attribute by default), not in its types
+            sampler = new MeshSurfaceSampler(new Mesh(part)) as Sampler
+            sampler.uvAttribute = part.getAttribute(channel ? 'uv' + channel : 'uv')
+            sampler.build()
+            byChannel.set(channel, sampler)
+        }
         const base = material?.color as Color | undefined
-        const texture = textureReader(material?.map)
-        const hasColors = !!mesh.geometry.getAttribute('color')
+        const map = material?.map as ITexture | undefined
+        if (map && !readers.has(map)) readers.set(map, textureReader(map))
+        const texture = map ? readers.get(map) : undefined
+        const hasColors = !!part.getAttribute('color')
         const hasUv = !!sampler.uvAttribute
-        normalMatrix.getNormalMatrix(mesh.matrixWorld)
+        normalMatrix.getNormalMatrix(matrix)
         for (let i = 0; i < n0 && written < count; i++, written++) {
             sampler.sample(p, n, vc, uv)
-            p.applyMatrix4(mesh.matrixWorld)
+            p.applyMatrix4(matrix)
             n.applyMatrix3(normalMatrix).normalize()
             color.setRGB(1, 1, 1)
             if (base) color.copy(base)
+            if (instanceColor) color.multiply(instanceColor)
             if (hasColors) color.multiply(vc)
             if (texture && hasUv && texture.read(uv, texel)) color.multiply(texel)
             p.toArray(positions, written * 3)
