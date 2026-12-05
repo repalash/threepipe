@@ -4,7 +4,7 @@ import type {PartSpec} from '../body'
 import {applyContact, CONTACT, damageReadouts, END_FACE, lightObstacleCap} from '../contract'
 import {cross3, norm, Q4, qmul, rotate, V3} from './math'
 import {DEFAULT_HULL_GROUPS, RapierDamageParts} from './RapierDamageParts'
-import {erodedHull} from './hull'
+import {erodedHull, hullPlanes} from './hull'
 
 /** The impact {@link RapierDamageBody.handleImpact} reads: `@threepipe/rapier`'s `Impact` fits it. */
 export interface DamageImpact {
@@ -131,10 +131,15 @@ interface Crush extends ObstacleClass {
     pushed: boolean
     /** Against another damage body: the split of the crush between the two, shared with its side (see CrushPair). */
     pair?: CrushPair
+    /** Against another damage body: the plane across the crush's direction where this side's share ends (in the other's
+     * frame: nx, ny, nz, d), as the last step of the crush left it, and at rest the same plane through this side's dented
+     * surface (see _shapeNow). */
+    cut?: number[]
+    restCut?: number[] | null
 }
 
 /**
- * Two damage bodies crushing each other: how the overlap of their hull boxes is split between them, shared by the two
+ * Two damage bodies crushing each other: how the overlap of their bounding boxes is split between them, shared by the two
  * sides' crushes. The force between them is one (equal and opposite), and each crushes by its own stiffness: each step's
  * new overlap goes to the two in inverse proportion to their reactions in the last step, so the side that pushes back
  * less takes more until the two match (a softer structure, or one the other's box has not reached yet). Pressed faster,
@@ -144,21 +149,43 @@ interface Crush extends ObstacleClass {
  * (a hardpoint or the lattice's backstop), or whose crush has ended, takes no more, and the other takes all of it: a
  * nose into a door crumples on once the door is against the cabin. Only when neither can crush do the two stop as a
  * rigid contact. The total is always the boxes' overlap, so the two lattices can't feed each other into a runaway crush
- * (each moved back by the other's measured crush, the crush went on growing after the hit). The two hull boxes are the
+ * (each moved back by the other's measured crush, the crush went on growing after the hit). The two boxes are the
  * ones the contact started with, for as long as it lasts: a hull rebuilt from its dented lattice when its side's crush
  * ended is shorter by its dent, and the overlap of the new box read as the two coming apart (each other's box moved back
  * to the middle of the smaller overlap: the lattices relaxed onto it and drifted to 38 and 51 cm).
+ *
+ * While either side crushes, the overlap is measured along the crush's direction (its pushes', `normal`) between the
+ * two sides' bounding boxes, and each is pressed by the other's box moved back by its share: a flat face over the other's
+ * whole section, as the surface two crushing cars meet on is (two identical cars head-on crush as each would into a wall
+ * at the same speed). Once neither crushes, they rest on each other: the other's hull (the convex hull of its outer
+ * nodes, PairHull) is pressed, cut flat through this side's dented surface and kept in the other's frame, so the dented
+ * face moves with it whatever it does; nothing is measured again until the two hulls are clear of each other. Measured
+ * on along the crush's normal while they rested, the overlap grew to metres when the other car turned away under a push
+ * after the hit (the boxes' extents along the kept normal growing to their length) while the two came apart, and its
+ * share, pressed into the other's lattice, dented its side 53 cm in one step (issues/open/
+ * wreck-arena-car-vs-car-chaotic-side-dent.md in threepipe-webgi). Measured as the boxes' penetration depth instead, a
+ * turning car met the box's corner (a false 20 cm dent); as the hulls' penetration depth, the direction tilted once two
+ * rounded noses were deep in each other; pressed by the hull while crushing, a side crushed 17 % more than into a wall.
  */
-type HullBox = Readonly<{center: V3, half: V3}>
+interface PairHull {
+    /** The hull's vertices (body frame) and Rapier's shape of them (whether the two are clear of each other). */
+    vertices: Float32Array
+    shape: RAPIER.ConvexPolyhedron
+    /** Its face planes (body frame): nx, ny, nz, d per face (see IntruderShape's hull), and its bounds (the box the
+     * overlap is measured with while crushing). */
+    planes: Float64Array
+    lo: V3
+    hi: V3
+}
 
 interface CrushPair {
     /** The two bodies; index 0 started it. */
     sides: [RapierDamageBody, RapierDamageBody]
-    /** Their hull boxes (body frames) when the contact started (null: take them at the next press). */
-    boxes: [HullBox, HullBox] | null
+    /** Their hulls (body frames) when the contact started (null: take them at the next press). */
+    hulls: [PairHull, PairHull] | null
     /** The step the split was last updated (-1: not yet). */
     step: number
-    /** The hull boxes' overlap along the contact's normal then (m). */
+    /** The boxes' overlap along the crush's direction then (m). */
     overlap: number
     /** Each side's share of the overlap: how far the other's box is in its lattice (m). */
     depth: [number, number]
@@ -302,8 +329,9 @@ export class RapierDamageBody {
     private _crushKey = 0
     /** The hull's collider handles. */
     private _cells = new Set<number>()
-    /** The centre of each hull cell's points (body frame). */
+    /** The centre of each hull cell's points (body frame), and the points, by `colliders`' order. */
     private _cellCenters: V3[] = []
+    private _cellPointsOf: number[][] = []
     /** The contact filter: drops the pairs of a hull cell and an obstacle it crushes (decided before the step). */
     private readonly _filter = (c1: number, c2: number, b1: number | null, b2: number | null) => {
         if (!this._crushes.length) return true
@@ -434,7 +462,7 @@ export class RapierDamageBody {
                 }
             }
         }
-        const lo = {x: Infinity, y: Infinity, z: Infinity}, hi = {x: -Infinity, y: -Infinity, z: -Infinity}, cellCenters: V3[] = []
+        const lo = {x: Infinity, y: Infinity, z: Infinity}, hi = {x: -Infinity, y: -Infinity, z: -Infinity}, cellCenters: V3[] = [], cellPoints: number[][] = []
         const total = cells.reduce((m, sl) => m + sl.length, 0)
         const mass = o.mass ?? 1200, groups = o.groups ?? DEFAULT_HULL_GROUPS
         const colliderOptions = {
@@ -466,6 +494,7 @@ export class RapierDamageBody {
             let cx = 0, cy = 0, cz = 0
             for (let i = 0; i < sl.length; i += 3) { cx += sl[i]; cy += sl[i + 1]; cz += sl[i + 2] }
             cellCenters.push({x: cx * 3 / sl.length, y: cy * 3 / sl.length, z: cz * 3 / sl.length})
+            cellPoints.push(sl)
             // the hull's bounds: its shape when it hits another car (the hull's points are in the body's frame)
             for (let i = 0; i < sl.length; i += 3) {
                 lo.x = Math.min(lo.x, sl[i]); lo.y = Math.min(lo.y, sl[i + 1]); lo.z = Math.min(lo.z, sl[i + 2])
@@ -475,6 +504,7 @@ export class RapierDamageBody {
         if (this.colliders.length) this._hullBox = {center: {x: (lo.x + hi.x) / 2, y: (lo.y + hi.y) / 2, z: (lo.z + hi.z) / 2}, half: {x: (hi.x - lo.x) / 2, y: (hi.y - lo.y) / 2, z: (hi.z - lo.z) / 2}}
         this._cells = new Set(this.colliders.map(c => c.handle))
         this._cellCenters = cellCenters
+        this._cellPointsOf = cellPoints
         // Rapier updates a body's mass properties at its next step: until then the old cells and the new counted both
         // (2400 kg for a 1200 kg body), for anything that applies an impulse or reads the mass before it
         this.body.recomputeMassPropertiesFromColliders()
@@ -540,6 +570,7 @@ export class RapierDamageBody {
         this.colliders = []
         this._cellColliders = []
         this._cellPoints = []
+        this._cellPointsOf = []
         this._cells.clear()
         if (this._ownsBody) this.physics.removeBody(this.body)
     }
@@ -664,6 +695,11 @@ export class RapierDamageBody {
                     const oq = co.rotation(), ot = v3(co.translation())
                     n = scale3(rotate(oq, v3(hit.normal2)), -1)
                     point = add3(add3(ot, rotate(oq, v3(hit.witness2))), scale3(vo, hit.time_of_impact))
+                    // a box: from its own geometry (see _boxContact)
+                    if (co.shapeType() === R.ShapeType.Cuboid) {
+                        const bc = this._boxContact(k, co, vc, vo, hit.time_of_impact)
+                        if (bc) { n = bc.normal; point = bc.point }
+                    }
                 } else {
                     // touching or overlapping already: the contact's normal (see _contactNormal)
                     const sc = cell.contactCollider(co, DETECT_MARGIN)
@@ -682,6 +718,35 @@ export class RapierDamageBody {
             }
             if (best) this._startCrush(co, cls, best.point, best.normal)
         }
+    }
+
+    /**
+     * A hull cell's contact with a box collider at a cast's time of impact `toi` (each moving at its velocity, `vc` and
+     * `vo`), from the two shapes' geometry: the cell's point nearest the box (its points' hull is the cell's surface) and
+     * the box's outward normal there, reversed (world, out of the cell towards the box). A cast against a large box goes
+     * through Parry's GJK, whose result there is rounding noise (the box's corners 100 m out): a nose pressed onto a 100 m
+     * ground box met it along a normal 44 degrees off its face, at the box's centre 3 m from the car, and the crush into
+     * the ground that started then stopped the car (issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi).
+     */
+    private _boxContact(k: number, co: RAPIER.Collider, vc: V3, vo: V3, toi: number): {normal: V3, point: V3} | null {
+        const h = co.halfExtents(), pts = this._cellPointsOf[k]
+        if (!h || !pts?.length) return null
+        const t = v3(this.body.translation()), q = this.body.rotation(), oq = co.rotation(), oqi = conj(oq)
+        const oc = add3(v3(co.translation()), scale3(vo, toi)), shift = scale3(vc, toi)
+        let best = Infinity, bn: V3 | null = null, bp: V3 | null = null
+        for (let i = 0; i < pts.length; i += 3) {
+            const pw = add3(add3(t, rotate(q, {x: pts[i], y: pts[i + 1], z: pts[i + 2]})), shift)
+            const l = rotate(oqi, sub3(pw, oc))
+            const qx = Math.abs(l.x) - h.x, qy = Math.abs(l.y) - h.y, qz = Math.abs(l.z) - h.z
+            let d: number, nl: V3
+            if (qx > 0 || qy > 0 || qz > 0) {
+                const mx = Math.max(qx, 0), my = Math.max(qy, 0), mz = Math.max(qz, 0)
+                d = Math.hypot(mx, my, mz)
+                nl = {x: mx * Math.sign(l.x) / d, y: my * Math.sign(l.y) / d, z: mz * Math.sign(l.z) / d}
+            } else if (qx >= qy && qx >= qz) { d = qx; nl = {x: Math.sign(l.x) || 1, y: 0, z: 0} } else if (qy >= qz) { d = qy; nl = {x: 0, y: Math.sign(l.y) || 1, z: 0} } else { d = qz; nl = {x: 0, y: 0, z: Math.sign(l.z) || 1} }
+            if (d < best) { best = d; bn = rotate(oq, nl); bp = sub3(pw, scale3(bn, d)) }
+        }
+        return bn && bp ? {normal: scale3(bn, -1), point: bp} : null
     }
 
     /**
@@ -715,7 +780,7 @@ export class RapierDamageBody {
                 shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
                 point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2, pushed: false}
             // the other body's side of the contact holds the split already, if it has started its crush
-            if (cls.car) c.pair = cls.car._byBody.get(this.body.handle)?.pair ?? {sides: [this, cls.car], boxes: null, step: -1, overlap: 0,
+            if (cls.car) c.pair = cls.car._byBody.get(this.body.handle)?.pair ?? {sides: [this, cls.car], hulls: null, step: -1, overlap: 0,
                 depth: [0, 0], w: [0.5, 0.5], reaction: [-1, -1], limited: [false, false]}
             this._crushes.push(c)
             if (cls.car) this._byBody.set(cls.car.body.handle, c)
@@ -752,27 +817,104 @@ export class RapierDamageBody {
     }
 
     /**
-     * A crush obstacle's shape in the body's frame now. Another damage body: its hull box, moved back along the contact's
-     * normal so that it is in by this body's share of the two hull boxes' overlap (see CrushPair).
+     * A crush obstacle's shape in the body's frame now. Another damage body (see CrushPair): while either side crushes,
+     * its box moved back along the crush's direction so that it is in by this body's share of the boxes' overlap; at
+     * rest, its hull cut through this body's dented surface.
      */
     private _shapeNow(c: Crush): IntruderShape {
         if (c.local.kind !== 'car') return this._inBodyFrame(c.local, c.collider)
-        const t = v3(this.body.translation()), qi = conj(this.body.rotation())
-        // the hull boxes the contact started with (see CrushPair)
+        const t = v3(this.body.translation()), q = this.body.rotation(), qi = conj(q)
+        // the hulls the contact started with (see CrushPair)
         const p = c.pair!, i = p.sides[0] === this ? 0 : 1
-        const boxes = p.boxes ??= [p.sides[0].hullBox, p.sides[1].hullBox]
-        const car = c.car!, ot = v3(car.body.translation()), oq = car.body.rotation(), hb = boxes[1 - i], mine = boxes[i]
+        const hulls = p.hulls ??= [p.sides[0]._pairHull(), p.sides[1]._pairHull()]
+        const car = c.car!, ot = v3(car.body.translation()), oq = car.body.rotation(), other = hulls[1 - i], mine = hulls[i]
         const ax = (a: V3) => rotate(qi, rotate(oq, a))
         const axes: [V3, V3, V3] = [ax({x: 1, y: 0, z: 0}), ax({x: 0, y: 1, z: 0}), ax({x: 0, y: 0, z: 1})]
-        const cb = rotate(qi, sub3(add3(ot, rotate(oq, hb.center)), t))
-        // towards the other body, and the two boxes' extents along it
+        const center = rotate(qi, sub3(ot, t))
+        const other2 = p.sides[1 - i]._byBody.get(this.body.handle)
+        const n = other.planes.length
+        const cutHull = (cut: ArrayLike<number>): IntruderShape => {
+            const planes = new Float64Array(n + 4)
+            planes.set(other.planes); planes.set(cut, n)
+            return {kind: 'hull', center, axes, planes, lo: other.lo, hi: other.hi}
+        }
+        if (c.phase !== 'crush' && other2?.phase !== 'crush') {
+            // resting on each other: the other's dented shape moves with it, its hull cut where the crush left the cut (in
+            // its own frame), whatever it does now; nothing is measured again but whether they are apart (the hulls clear
+            // of each other: a later contact is a new one). Measured again along the direction of least penetration, the
+            // overlap jumped where the noses were deep in each other, the cut tilted with it, and the nodes were thrown
+            // along the tilt (two identical cars at rest after a head-on: 10 kN s in a step, 18 cm more crush)
+            if (p.step !== this.physics.steps) {
+                p.step = this.physics.steps
+                if (!mine.shape.intersectsShape(t, q, other.shape, ot, oq)) {
+                    p.overlap = 0; p.depth = [0, 0]; p.w = [0.5, 0.5]; p.reaction = [-1, -1]; p.limited = [false, false]; p.hulls = null
+                }
+            }
+            // the plane through this side's dented surface where the other meets it: its nodes inside the other's hull,
+            // the frontmost of them along the crush's direction. Put where the crush's share ended, it was deeper than the
+            // nodes (a box lets them out at its sides too): at rest it pushed them in, 16 cm more dent in a step
+            if (c.cut && !c.restCut) {
+                const dn = add3(add3(scale3(axes[0], -c.cut[0]), scale3(axes[1], -c.cut[1])), scale3(axes[2], -c.cut[2]))
+                const P = other.planes, pos = this.damage.positions
+                let top = -Infinity
+                for (let k = 0; k < this.lattice.numOuter; k++) {
+                    const x = pos[3 * k] - center.x, y = pos[3 * k + 1] - center.y, z = pos[3 * k + 2] - center.z
+                    const l0 = x * axes[0].x + y * axes[0].y + z * axes[0].z, l1 = x * axes[1].x + y * axes[1].y + z * axes[1].z, l2 = x * axes[2].x + y * axes[2].y + z * axes[2].z
+                    let inside = true
+                    for (let f = 0; f < P.length && inside; f += 4) inside = P[f] * l0 + P[f + 1] * l1 + P[f + 2] * l2 <= P[f + 3]
+                    if (inside) top = Math.max(top, dn.x * pos[3 * k] + dn.y * pos[3 * k + 1] + dn.z * pos[3 * k + 2])
+                }
+                c.restCut = top > -Infinity ? [c.cut[0], c.cut[1], c.cut[2], -top + dot3(dn, center)] : c.cut
+            }
+            return c.restCut ? cutHull(c.restCut) : {kind: 'hull', center, axes, planes: other.planes, lo: other.lo, hi: other.hi}
+        }
+        // crushing (either side): the two hulls' bounding boxes as the contact started, the overlap along the crush's own
+        // direction (its pushes', c.normal), and the other pressed as its box moved back by its share: a flat face over the
+        // other's whole section, as the surface two crushing cars meet on is (two identical cars head-on crush as each into
+        // a wall at the same speed: 37.6 / 37.4 cm, the wall 36.5). Pressed by the other's hull instead, cut flat at the
+        // same share, each crushed 43 cm: the hull's face pushed back less than a wall on the same nodes. Along the
+        // direction of least penetration, the overlap tilted once the rounded noses were deep in each other (43.5 / 46.6)
         const d = scale3(c.normal, -1)
-        const ra = Math.abs(mine.half.x * d.x) + Math.abs(mine.half.y * d.y) + Math.abs(mine.half.z * d.z)
-        const rb = Math.abs(hb.half.x * dot3(axes[0], d)) + Math.abs(hb.half.y * dot3(axes[1], d)) + Math.abs(hb.half.z * dot3(axes[2], d))
-        const overlap = Math.max(0, ra + rb - dot3(sub3(cb, mine.center), d))
+        const box = (h: PairHull) => ({mid: scale3(add3(h.lo, h.hi), 0.5), half: scale3(sub3(h.hi, h.lo), 0.5)})
+        const mb = box(mine), ob = box(other)
+        const a0 = dot3(d, axes[0]), a1 = dot3(d, axes[1]), a2 = dot3(d, axes[2]), dc = dot3(d, center)
+        const ra = Math.abs(mb.half.x * d.x) + Math.abs(mb.half.y * d.y) + Math.abs(mb.half.z * d.z)
+        const rb = Math.abs(ob.half.x * a0) + Math.abs(ob.half.y * a1) + Math.abs(ob.half.z * a2)
+        const cb = add3(center, add3(add3(scale3(axes[0], ob.mid.x), scale3(axes[1], ob.mid.y)), scale3(axes[2], ob.mid.z)))
+        const front = dot3(d, mb.mid) + ra
+        const overlap = Math.max(0, front + rb - dot3(cb, d))
         if (p.step !== this.physics.steps) this._splitPair(p, overlap)
         const depth = Math.min(overlap, p.depth[i])
-        return {kind: 'box', center: add3(cb, scale3(d, overlap - depth)), axes, half: {...hb.half}}
+        // where the crush leaves the surface they meet on, in the other's frame, for the rest after (see above): a plane
+        // across d, this body's share in (x = center + axes . l: -d . (axes . l) <= -(front - depth) + d . center)
+        c.cut = [-a0, -a1, -a2, depth - front + dc]
+        c.restCut = null
+        return {kind: 'box', center: add3(cb, scale3(d, overlap - depth)), axes, half: ob.half}
+    }
+
+    /** This body's hull for a crush pair (see PairHull): the convex hull of its outer lattice nodes as they are now. */
+    private _pairHull(): PairHull {
+        const pos = this.damage.positions, n = this.lattice.numOuter
+        const pts = new Float64Array(3 * n)
+        for (let k = 0; k < 3 * n; k++) pts[k] = pos[k]
+        const pl = hullPlanes(pts)
+        if (!pl) throw new Error('RapierDamageBody: the lattice\'s outer nodes span no volume')
+        // the hull's vertices: the nodes on a face plane (the rest are inside; Rapier builds its hull of what it is given)
+        let lo = Infinity, hi = -Infinity
+        for (let k = 0; k < 3 * n; k++) { lo = Math.min(lo, pts[k]); hi = Math.max(hi, pts[k]) }
+        const eps = 1e-6 * Math.max(1, hi - lo), verts: number[] = []
+        const b = {lo: {x: Infinity, y: Infinity, z: Infinity}, hi: {x: -Infinity, y: -Infinity, z: -Infinity}}
+        for (let k = 0; k < n; k++) {
+            const x = pts[3 * k], y = pts[3 * k + 1], z = pts[3 * k + 2]
+            if (!pl.some(f => f.nx * x + f.ny * y + f.nz * z >= f.d - eps)) continue
+            verts.push(x, y, z)
+            b.lo = {x: Math.min(b.lo.x, x), y: Math.min(b.lo.y, y), z: Math.min(b.lo.z, z)}
+            b.hi = {x: Math.max(b.hi.x, x), y: Math.max(b.hi.y, y), z: Math.max(b.hi.z, z)}
+        }
+        const planes = new Float64Array(4 * pl.length)
+        pl.forEach((f, k) => { planes[4 * k] = f.nx; planes[4 * k + 1] = f.ny; planes[4 * k + 2] = f.nz; planes[4 * k + 3] = f.d })
+        const vertices = Float32Array.from(verts)
+        return {vertices, shape: new this.physics.R.ConvexPolyhedron(vertices, null), planes, lo: b.lo, hi: b.hi}
     }
 
     /** A side of a crush pair can crush on: its crush is on (closing) and not at its rigid frame. */
@@ -781,7 +923,7 @@ export class RapierDamageBody {
         return !!c && c.pair === p && c.phase === 'crush' && !p.limited[i]
     }
 
-    /** A crush pair's split for this step, from the boxes' overlap now (see CrushPair); once per step, by the first side
+    /** A crush pair's split for this step, from the hulls' overlap now (see CrushPair); once per step, by the first side
      * to press. */
     private _splitPair(p: CrushPair, overlap: number) {
         const first = p.step < 0
@@ -794,7 +936,7 @@ export class RapierDamageBody {
         const a0 = RapierDamageBody._pairAble(p, 0), a1 = RapierDamageBody._pairAble(p, 1)
         const [r0, r1] = p.reaction
         p.w = a0 !== a1 ? a0 ? [1, 0] : [0, 1] : r0 >= 0 && r1 >= 0 && r0 + r1 > 0 ? [r1 / (r0 + r1), r0 / (r0 + r1)] : [0.5, 0.5]
-        const dO = overlap - p.overlap
+        const dO = overlap - p.overlap, was = p.overlap
         if (dO >= 0) p.depth = [p.depth[0] + p.w[0] * dO, p.depth[1] + p.w[1] * dO]
         else {
             // coming apart: both shares shrink alike
@@ -802,8 +944,8 @@ export class RapierDamageBody {
             p.depth = [p.depth[0] * f, p.depth[1] * f]
         }
         p.overlap = overlap
-        // apart: a later contact is a new one
-        if (!(overlap > 0)) { p.limited = [false, false]; p.reaction = [-1, -1]; p.boxes = null }
+        // apart: a later contact is a new one (with the hulls as they are then; not taken again each step of an approach)
+        if (!(overlap > 0)) { p.limited = [false, false]; p.reaction = [-1, -1]; if (was > 0) p.hulls = null }
     }
 
     /** A shape in a collider's frame, posed with the collider, in the body's frame now. */

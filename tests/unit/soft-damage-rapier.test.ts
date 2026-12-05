@@ -258,6 +258,57 @@ describe('RapierDamageBody', () => {
         physics.free()
     })
 
+    test('pushed on into another car\'s side after the hit while that car turns away, the side takes no new hit and no new dent', () => {
+        // the bench's car vs car: the driven car keeps its throttle on through the hit, and the other car, pushed off its
+        // middle, turns away against its nose. The two hull boxes' overlap was measured along the contact's normal as the
+        // pushes last gave it: as the other car turned, that line ran along its length, and the "overlap" grew to metres
+        // while the two came apart; the other's box, moved into its lattice by its share of that, then dented its side
+        // 53 cm in one step with a car's momentum (issues/open/wreck-arena-car-vs-car-chaotic-side-dent.md in
+        // threepipe-webgi). No gravity and no ground: the two bodies alone (on the ground the hit lifts the side's car, and
+        // its landing is a jolt of its own), and the turn given once the hit is over (the game's van turned 74 degrees in 3 s)
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        let nose = -Infinity, side = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) { nose = Math.max(nose, lattice.restPos[3 * i + 2]); side = Math.max(side, lattice.restPos[3 * i]) }
+        // a at 50 km/h (+z) into b's side; b turned a quarter about y, at rest
+        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, linearDamping: 0, position: {x: 0, y: 0, z: -nose - 0.005}}})
+        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, linearDamping: 0, position: {x: 0, y: 0, z: side + 0.005}, rotation: {x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        // while they rest against each other after the hit (until they are apart)
+        let worst = 0, after = false, resting = false
+        a.onImpact = e => { if (resting) worst = Math.max(worst, e.impulse) }
+        b.onImpact = e => { if (resting) worst = Math.max(worst, e.impulse) }
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        // the throttle: a car's drive force in second gear, 250 N m x 2.1 x 3.9 (final drive) / 0.31 m (wheel) = 6.6 kN,
+        // along a's heading
+        const drive = 6600, turn = 74 / 180 * Math.PI / 3
+        let dentEnd = -1, dentMax = 0, turned = b.body.rotation()
+        for (let i = 0; i < Math.round(3.5 / physics.dt); i++) {
+            const q = a.body.rotation(), fwd = new Vector3(0, 0, 1).applyQuaternion(new Quaternion(q.x, q.y, q.z, q.w))
+            a.body.resetForces(true)
+            a.body.addForce({x: fwd.x * drive, y: fwd.y * drive, z: fwd.z * drive}, true)
+            // when the hit is over, b is set turning about y (its side at a's nose swings on along a's push), then left free
+            physics.step()
+            if (!after && i > 2 && !a.crushing && !b.crushing) {
+                after = resting = true; dentEnd = b.readouts().dent
+                const w = b.body.angvel(); b.body.setAngvel({x: w.x, y: w.y - turn, z: w.z}, true)
+            }
+            if (resting && !a.numCrushes && !b.numCrushes) resting = false
+            if (resting) { dentMax = Math.max(dentMax, b.readouts().dent); turned = b.body.rotation() }
+        }
+        expect(dentEnd).toBeGreaterThanOrEqual(0)
+        // b turned against a's nose while they rested on each other (by 10 degrees and more)
+        expect(Math.abs(2 * Math.atan2(turned.y, turned.w) - Math.PI / 2)).toBeGreaterThan(0.17)
+        // after the hit the push is the drive force's: 6.6 kN x 1/120 s = 55 N s a step (a step's reaction can hold a few
+        // steps' of it); the false hit was a car's momentum, 12-18 kN s, in a step
+        expect(worst).toBeLessThan(1000)
+        // and the side's dent stays what the hit made (the push rests a's dented nose on it)
+        expect(dentMax - dentEnd).toBeLessThan(0.03)
+        physics.free()
+    })
+
     test('an engine block 25 cm behind the nose: in a 50 km/h wall crash the nose folds up to it and the block never enters the wall', () => {
         // the block's front face 25 cm behind the nose (2.10 m); without it the nose crushes past there (36 cm)
         const engine = {name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}
