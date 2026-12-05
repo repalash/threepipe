@@ -16,8 +16,8 @@ import type {WebGPURenderer} from 'three/webgpu'
 import {serializable, serialize} from 'ts-browser-helpers'
 import {uiDropdown, uiFolderContainer, uiMonitor, uiSlider} from 'uiconfig.js'
 import {BaseRenderManager} from '../BaseRenderManager'
+import {WebGPUScreenPass} from './WebGPUScreenPass'
 import type {IRenderManagerOptions} from '../../core/IRenderer'
-import {AmbientLight2, DirectionalLight2, HemisphereLight2, PointLight2, RectAreaLight2, SpotLight2} from '../../core'
 import type {IScene, ITexture} from '../../core'
 
 type ThreeWebGPUModule = typeof import('three/webgpu')
@@ -73,6 +73,11 @@ export class WebGPURenderManager extends BaseRenderManager {
     @uiSlider('Exposure', [0, 4], 0.01)
         toneMappingExposure = 1
 
+    /**
+     * Not built yet: extensions are named in a warning and not applied, see {@link WebGPUScreenPass}.
+     */
+    readonly screenPass = new WebGPUScreenPass()
+
     protected _renderer: WebGPURenderer | undefined
     private _shadowsNeedUpdate = true
     private _warnedPasses = new Set<string>()
@@ -98,7 +103,6 @@ export class WebGPURenderManager extends BaseRenderManager {
         renderer.setClearColor(0x000000, 0)
         renderer.shadowMap.enabled = true
         renderer.shadowMap.type = PCFShadowMap
-        this._registerLightClasses(renderer)
         renderer.onDeviceLost = (info) => {
             console.error('WebGPURenderManager: device lost', info)
             this.dispatchEvent({type: 'contextLost', event: info as any})
@@ -107,19 +111,6 @@ export class WebGPURenderManager extends BaseRenderManager {
         this._dirty = true
         this._updated({change: 'rendererReady'})
         await renderer.setAnimationLoop(this.animationLoop)
-    }
-
-    /**
-     * The node library of WebGPURenderer finds light nodes by the exact light class (`light.constructor`), so the
-     * threepipe light classes are registered with the light node of their three.js base class.
-     */
-    protected _registerLightClasses(renderer: WebGPURenderer) {
-        const library = renderer.library as any // the types take a light instance, three.js passes the class
-        for (const light of [AmbientLight2, DirectionalLight2, HemisphereLight2, PointLight2, RectAreaLight2, SpotLight2]) {
-            const base = Object.getPrototypeOf(light)
-            const node = library.getLightNodeClass(base)
-            if (node && !library.getLightNodeClass(light)) library.addLight(node, light)
-        }
     }
 
     get renderer(): WebGPURenderer | undefined {
@@ -150,10 +141,7 @@ export class WebGPURenderManager extends BaseRenderManager {
     render(scene: IScene, renderToScreen?: boolean): void {
         const renderer = this._renderer
         if (!renderer) return
-        if (this._passesNeedsUpdate) {
-            this._refreshPipeline()
-            this.refreshPasses()
-        }
+        if (this._passesNeedsUpdate) this.refreshPasses() // no pipeline to sort while passes are not rendered
         renderToScreen = renderToScreen ?? this.defaultRenderToScreen
 
         this.dispatchEvent({type: 'preRender', scene, renderToScreen})

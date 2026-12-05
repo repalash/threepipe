@@ -5,9 +5,7 @@ async function init() {
 
     const webgpuViewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
-        // @ts-expect-error experimental, not in ThreeViewerOptions yet
-        rmClass: WebGPURenderManager,
-        tonemap: false, // tone mapping is done by WebGPURenderManager (renderer.toneMapping)
+        renderer: 'webgpu',
     })
     const webglViewer = new ThreeViewer({
         canvas: document.getElementById('webgl-canvas') as HTMLCanvasElement,
