@@ -977,9 +977,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const delta = {x: dx, y: dy, z: dz}
         // the bounding sphere first (one cast, most fast bodies hit nothing), then the body's own shapes: the sphere
         // touching something doesn't mean they do (a cube face on reaches 0.5, its sphere 0.87), and moved only to the
-        // sphere's hit the body stayed apart, got no contact, and integrated the whole step through a thin wall
+        // sphere's hit the body stayed apart, got no contact, and integrated the whole step through a thin wall. A sphere
+        // that starts in a collider is no answer either: the body may still be apart from it (a cube face on, 0.3 from a
+        // wall its sphere reaches into), so its shapes decide then too
         const hit = this.shapeCast(shape, b.position, _q1.identity(), delta, this._sweepOptions)
-        if (!hit || hit.startedInside || hit.fraction >= 1) return
+        if (!hit || !hit.startedInside && hit.fraction >= 1) return
         let fraction = Infinity
         const seen = this._sweepSeen
         seen.clear()
@@ -2079,10 +2081,50 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private readonly _rayFirst = new Map<CANNON.Shape, {distance: number, back: boolean, info: ColliderInfo, point: V3Like, normal: V3Like}>()
 
+    private _rayBox: CANNON.AABB | null = null
+    private readonly _rayCands: CANNON.Body[] = []
+    /** The shapes whose bounds hold the ray's origin (only these can be exited past `maxDistance`). */
+    private readonly _rayInside = new Set<CANNON.Shape>()
+    private readonly _rayShapeBox = {lo: null as CANNON.Vec3 | null, hi: null as CANNON.Vec3 | null, pos: null as CANNON.Vec3 | null, rot: null as CANNON.Quaternion | null}
+
+    /** How far a ray goes: `maxDistance`, or through the far side of each collider shape whose bounds hold the origin. */
+    private _rayLength(origin: CANNON.Vec3, maxDistance: number) {
+        const w = this.world!, C = this.C!
+        const box = this._rayBox ??= new C.AABB()
+        box.lowerBound.copy(origin)
+        box.upperBound.copy(origin)
+        const cands = this._rayCands
+        cands.length = 0
+        this._rayInside.clear()
+        w.broadphase.aabbQuery(w, box, cands)
+        if (!cands.length) return maxDistance
+        const t = this._rayShapeBox
+        const lo = t.lo ??= new C.Vec3(), hi = t.hi ??= new C.Vec3(), pos = t.pos ??= new C.Vec3(), rot = t.rot ??= new C.Quaternion()
+        let length = maxDistance
+        for (const b of cands) {
+            for (let i = 0; i < b.shapes.length; i++) {
+                const s = b.shapes[i]
+                if (!this._shapeInfo.has(s) || !Number.isFinite(s.boundingSphereRadius)) continue
+                b.quaternion.vmult(b.shapeOffsets[i], pos)
+                pos.vadd(b.position, pos)
+                b.quaternion.mult(b.shapeOrientations[i], rot)
+                s.calculateWorldAABB(pos, rot, lo, hi)
+                if (origin.x < lo.x || origin.y < lo.y || origin.z < lo.z || origin.x > hi.x || origin.y > hi.y || origin.z > hi.z) continue
+                this._rayInside.add(s)
+                // past the shape's far side from anywhere inside it (and a little)
+                length = Math.max(length, origin.distanceTo(pos) + s.boundingSphereRadius * 1.01 + 1e-3)
+            }
+        }
+        cands.length = 0
+        return length
+    }
+
     /**
      * The hits along a ray, one per collider (the nearest). A ray from inside a collider hits it at distance 0 (the
      * contract's, as Rapier's solid rays): cannon-es reports the faces it crosses, and a shape whose first face crossed
-     * faces away from the ray (its exit) has the origin inside.
+     * faces away from the ray (its exit) has the origin inside. cannon-es reports only the faces within the segment (a
+     * short ray from a sphere's centre crosses none), so the ray goes on through every shape whose bounds hold the origin,
+     * and the crossings past `maxDistance` count only as such exits.
      */
     private _rayHits(origin: V3Like, direction: V3Like, maxDistance: number, options: PhysicsQueryOptions | undefined, all: boolean): PhysicsRayHit[] {
         const w = this.world, C = this.C
@@ -2090,7 +2132,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!w || !C) return out
         const dir = _v1.set(direction.x, direction.y, direction.z).normalize()
         const from = new C.Vec3(origin.x, origin.y, origin.z)
-        const to = new C.Vec3(origin.x + dir.x * maxDistance, origin.y + dir.y * maxDistance, origin.z + dir.z * maxDistance)
+        const length = this._rayLength(from, maxDistance)
+        const to = new C.Vec3(origin.x + dir.x * length, origin.y + dir.y * length, origin.z + dir.z * length)
         const first = this._rayFirst
         first.clear()
         w.raycastAll(from, to, {skipBackfaces: false, checkCollisionResponse: !options?.includeSensors, collisionFilterMask: -1, collisionFilterGroup: -1}, res => {
@@ -2105,11 +2148,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             })
         })
         const inside = _v2.set(-dir.x, -dir.y, -dir.z)
-        for (const f of first.values()) {
+        for (const [shape, f] of first) {
+            if (f.distance > maxDistance && !(f.back && this._rayInside.has(shape))) continue
             if (f.back) out.push(this._hitOf(f.info, origin, inside, 0))
             else out.push(this._hitOf(f.info, f.point, f.normal, f.distance))
         }
         first.clear()
+        this._rayInside.clear()
         out.sort((a, b) => a.distance - b.distance)
         // one hit per collider (a capsule is several shapes), the nearest
         for (let i = out.length - 1; i > 0; i--) for (let k = 0; k < i; k++) if (out[k].collider === out[i].collider) { out.splice(i, 1); break }

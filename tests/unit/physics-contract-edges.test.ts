@@ -6,7 +6,7 @@
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as CANNON from 'cannon-es'
-import {BoxGeometry, Group, Mesh, PlaneGeometry, Vector3} from 'three'
+import {BoxGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, Vector3} from 'three'
 import {PhysicsTestEngine, setupPhysicsViewer} from './physics-test-viewer'
 
 let tp: typeof import('threepipe')
@@ -330,6 +330,40 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(all.map((h: any) => [h.object, h.distance])).toEqual([[b, 0], [ctx.ground, 3]])
         // from outside, the face it enters
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 100)?.distance).toBeCloseTo(6, 4)
+    })
+
+    test('a ray from inside that ends inside still hits at distance 0; one from inside the bounds but outside the shape does not', () => {
+        const ctx = setup(engine)
+        const s = ctx.add(new Mesh(new SphereGeometry(1, 32, 16)))
+        s.position.set(0, 3, 0)
+        s.updateMatrixWorld(true)
+        ctx.ecp.addComponent(s as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'sphere'}})
+        const b = ctx.box(2, 6, 3, 0, {type: 'static'})
+        ctx.frame()
+        const hit = ctx.plugin.raycast({x: 0, y: 3, z: 0}, {x: 1, y: 0, z: 0}, 0.1)
+        expect(hit?.object).toBe(s)
+        expect(hit?.distance).toBe(0)
+        expect(ctx.plugin.raycastAll({x: 6.2, y: 3.1, z: 0}, {x: 0, y: 0, z: 1}, 0.1).map((h: any) => [h.object, h.distance])).toEqual([[b, 0]])
+        // in the sphere's bounds, 1.13 from its centre: the sphere is 0.13 away along the ray, past 0.05
+        const d = {x: -Math.SQRT1_2, y: -Math.SQRT1_2, z: 0}
+        expect(ctx.plugin.raycast({x: 0.8, y: 3.8, z: 0}, d, 0.05)).toBeNull()
+        expect(ctx.plugin.raycast({x: 0.8, y: 3.8, z: 0}, d, 0.5)?.distance).toBeCloseTo(Math.hypot(0.8, 0.8) - 1, 2)
+    })
+
+    test('CCD: a fast box whose bounding sphere starts in a thin wall, its face still apart, stops at the wall', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(6, 4, 0.1)))
+        wall.position.set(0, 2, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        // the face at 0.3 from the wall's, the bounding sphere (0.87) 0.07 into it; 300 m/s: 2.5 m a 120 Hz step
+        const crate = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        crate.position.set(0, 2, 0.85)
+        crate.updateMatrixWorld(true)
+        ctx.ecp.addComponent(crate as any, {type: 'PhysicsBodyComponent', state: {ccd: true, linearVelocity: [0, 0, -300], gravityScale: 0, angularDamping: 1}})
+        let behind = false
+        for (let i = 0; i < 20; i++) { ctx.frame(); if (crate.position.z < 0) behind = true }
+        expect(behind).toBe(false)
     })
 
     test('a collider whose mask leaves out every layer is still hit by queries without a layer (its mask unchecked), missed with one', () => {
