@@ -20,6 +20,7 @@ import type {LineMaterial} from 'three/examples/jsm/lines/LineMaterial.js'
 import {IMaterial, PhysicalMaterial} from '../../core'
 import {shaderReplaceString} from '../../utils'
 import {mergeLineShader} from '../../utils/line-material'
+import {PointsDrawState} from '../../utils/points-material'
 import {MeshDepthMaterialOverride} from '../pipeline/DepthBufferPlugin'
 import {MeshNormalMaterialOverride} from '../pipeline/NormalBufferPlugin'
 
@@ -100,6 +101,17 @@ function textureKey(texture: Texture | null): [boolean, number | false] {
  */
 abstract class PerObjectBasicMaterial extends MeshBasicMaterial {
     private _lastProgramKey = ''
+    /** The size and shape of the points of a Points object (three.js' basic material draws them 1 px) */
+    readonly pointsState = new PointsDrawState()
+
+    customProgramCacheKey() {
+        return super.customProgramCacheKey() + this.pointsState.key
+    }
+
+    /** Subclasses that change the shader call this first */
+    onBeforeCompile(shader: any, _renderer?: WebGLRenderer) {
+        this.pointsState.patch(shader)
+    }
 
     onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onBeforeRender(renderer, scene, camera, geometry, object, group)
@@ -107,6 +119,7 @@ abstract class PerObjectBasicMaterial extends MeshBasicMaterial {
         if (!material) return
         copyCommon(this, material)
         this._copyFrom(material, geometry)
+        this.pointsState.update(object, renderer)
         const key = this._programKey(object, geometry).join(',')
         if (key !== this._lastProgramKey) {
             this._lastProgramKey = key
@@ -133,6 +146,7 @@ abstract class PerObjectBasicMaterial extends MeshBasicMaterial {
             ...textureKey(this.alphaMap), // alphaMap, alphaMapUv
             // pointsUvs
             (object as Object3D & {isPoints?: boolean}).isPoints === true && !!geometry.attributes.uv && (!!this.map || !!this.alphaMap),
+            this.pointsState.key, // the size and shape code of points (customProgramCacheKey)
         ]
     }
 
@@ -212,7 +226,8 @@ abstract class MapAlphaOverrideMaterial extends PerObjectBasicMaterial {
         return [...super._programKey(object, geometry), ...textureKey(this.map)] // map, mapUv
     }
 
-    onBeforeCompile(shader: any, _renderer?: WebGLRenderer) {
+    onBeforeCompile(shader: any, renderer?: WebGLRenderer) {
+        super.onBeforeCompile(shader, renderer)
         shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <map_fragment>', `
 #ifdef USE_MAP
     diffuseColor.a *= texture2D( map, vMapUv ).a;
@@ -246,7 +261,7 @@ export class MaterialIdOverrideMaterial extends MapAlphaOverrideMaterial {
     }
 
     customProgramCacheKey() {
-        return 'view-override-material-id'
+        return 'view-override-material-id' + this.pointsState.key
     }
 
     protected _copyFrom(material: SourceMaterial, geometry: BufferGeometry) {
@@ -267,7 +282,7 @@ export class UvOverrideMaterial extends MapAlphaOverrideMaterial {
     }
 
     customProgramCacheKey() {
-        return 'view-override-uv-' + this.uvChannel
+        return 'view-override-uv-' + this.uvChannel + this.pointsState.key
     }
 
     onBeforeCompile(shader: any) {
@@ -330,10 +345,11 @@ export class NormalOverrideMaterial extends MeshNormalMaterialOverride {
     }
 
     customProgramCacheKey() {
-        return 'view-override-normal'
+        return 'view-override-normal' + this.pointsState.key
     }
 
     onBeforeCompile(shader: any) {
+        super.onBeforeCompile(shader)
         encodeOutput(shader)
     }
 }
@@ -344,7 +360,7 @@ export class NormalOverrideMaterial extends MeshNormalMaterialOverride {
  */
 export class NormalWorldOverrideMaterial extends NormalOverrideMaterial {
     customProgramCacheKey() {
-        return 'view-override-normal-world'
+        return 'view-override-normal-world' + this.pointsState.key
     }
 
     onBeforeCompile(shader: any) {
@@ -368,10 +384,11 @@ export class LinearDepthOverrideMaterial extends MeshDepthMaterialOverride {
     }
 
     customProgramCacheKey() {
-        return 'view-override-linear-depth'
+        return 'view-override-linear-depth' + this.pointsState.key
     }
 
     onBeforeCompile(shader: any) {
+        super.onBeforeCompile(shader)
         shader.uniforms.depthNear = this.depthNear
         shader.uniforms.depthFar = this.depthFar
         shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <common>', '\nvarying float vViewOverrideZ;', {append: true})

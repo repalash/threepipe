@@ -1,4 +1,20 @@
-import {BufferGeometry, Camera, Group, Material, NoBlending, Object3D, Points, Raycaster, Scene, Vector3, Vector4, WebGLRenderer} from 'three'
+import {
+    BufferGeometry,
+    Camera,
+    Group,
+    Material,
+    MeshDepthMaterial,
+    MeshDistanceMaterial,
+    NoBlending,
+    Object3D,
+    Points,
+    Raycaster,
+    RGBADepthPacking,
+    Scene,
+    Vector3,
+    Vector4,
+    WebGLRenderer,
+} from 'three'
 import type {IObject3D} from '../core'
 import {
     PointsMaterial2,
@@ -118,5 +134,125 @@ export function pointsRaycastThreshold(points: Points, raycaster: Raycaster): nu
     else pixels = m.size
     if (m.sizeMode !== 'pixels') pixels = Math.min(Math.max(pixels, m.minPixelSize), m.maxPixelSize)
     return pixels / 2 * worldPerPixel
+}
+
+/**
+ * The own material of a Points object: `material`, or `currentMaterial` when another one is set as its
+ * `forcedOverrideMaterial` (GBufferRenderPass, ViewOverridesPlugin). `undefined` when it isn't a points material.
+ */
+export function ownPointsMaterial(object: Object3D): (Material & {isPointsMaterial: true}) | undefined {
+    const first = (m: any) => Array.isArray(m) ? m[0] : m
+    const m = first((object as IObject3D).material)
+    if (m?.isPointsMaterial) return m
+    const c = first((object as IObject3D).currentMaterial)
+    return c?.isPointsMaterial ? c : undefined
+}
+
+const _viewport = new Vector4()
+
+/** Puts code at the start of `main()` (three.js' shaders don't all write `void main() {` the same way) */
+function afterMainStart(source: string, code: string) {
+    const match = /void\s+main\s*\(\s*(void)?\s*\)\s*\{/.exec(source)
+    if (!match) {
+        console.warn('PointsDrawState: no main() in the shader')
+        return source
+    }
+    const end = match.index + match[0].length
+    return source.slice(0, end) + '\n' + code + '\n' + source.slice(end)
+}
+
+/**
+ * The point size and shape code for a material that draws Points objects it wasn't made for: the override materials
+ * that draw every object (depth and normal buffers, the views of ViewOverridesPlugin) and the shadow materials of a
+ * Points object. three.js' mesh materials draw a Points object with 1 px square points: their shaders don't set
+ * `gl_PointSize`. Call {@link update} for each object before it's drawn (onBeforeRender, onBeforeShadow), add {@link key}
+ * to the material's `customProgramCacheKey` and set `needsUpdate` when update returns true, and call {@link patch} in its
+ * `onBeforeCompile`. For an object that isn't a Points object the key is '' and the shader stays as it is.
+ */
+export class PointsDrawState {
+    /** The defines of the points being drawn, as a string; '' for other objects */
+    key = ''
+    private _defines: Record<string, number> = {}
+    readonly uniforms: PointsSizeUniforms & {size: {value: number}} = {
+        size: {value: 1},
+        pointsMinPixelSize: {value: 2},
+        pointsMaxPixelSize: {value: 50},
+        pointsPixelRatio: {value: 1},
+        pointsHalfHeight: {value: 1},
+    }
+
+    /**
+     * @param facingNormal - for a normal material: points without a `normal` attribute get a normal that faces the camera
+     */
+    constructor(readonly facingNormal = false) {}
+
+    /** Sets the defines and uniforms for this object. Returns true when the key (the program) changed. */
+    update(object: Object3D, renderer: WebGLRenderer): boolean {
+        const m = (object as Points).isPoints ? ownPointsMaterial(object) as PointsMaterial2 | undefined : undefined
+        const last = this.key
+        if (!m) {
+            this.key = ''
+            return last !== ''
+        }
+        this._defines = pointsDefinesOf(m)
+        if (this.facingNormal) this._defines.POINTS_FACING_NORMAL = (object as Points).geometry?.hasAttribute('normal') ? 0 : 1
+        this.key = 'points' + JSON.stringify(this._defines)
+        // as three.js sets them for its points shader, and the viewport of the target (see PointsSizeUniforms)
+        const pixelRatio = renderer.getPixelRatio()
+        const u = this.uniforms
+        u.size.value = (m as any).size * pixelRatio
+        u.pointsPixelRatio.value = pixelRatio
+        u.pointsHalfHeight.value = renderer.getCurrentViewport(_viewport).w / 2
+        u.pointsMinPixelSize.value = m.pointsUniforms?.pointsMinPixelSize.value ?? 0
+        u.pointsMaxPixelSize.value = m.pointsUniforms?.pointsMaxPixelSize.value ?? 1e6
+        return this.key !== last
+    }
+
+    /** Adds the size and shape code for the points of the last {@link update} to a shader (in onBeforeCompile) */
+    patch(shader: {vertexShader: string, fragmentShader: string, uniforms: Record<string, any>, defines?: Record<string, any>}) {
+        if (!this.key) return
+        Object.assign(shader.defines ??= {}, this._defines)
+        Object.assign(shader.uniforms, this.uniforms)
+        shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', '\nuniform float size;\n' + pointsSizeVertexParsGLSL, {prepend: true})
+        shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', pointsSizeVertexGLSL, {append: true})
+        shader.fragmentShader = afterMainStart(shader.fragmentShader, pointsShapeFragmentGLSL)
+        if (this.facingNormal) shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <normal_fragment_maps>',
+            '\n#if POINTS_FACING_NORMAL == 1\n    normal = vec3( 0.0, 0.0, 1.0 );\n#endif\n', {append: true})
+    }
+}
+
+/**
+ * The shadow materials of a Points object, with its point size and shape: `customDepthMaterial` (also used by the depth
+ * pass of DepthBufferPlugin) and `customDistanceMaterial` (point lights). three.js' own draw the points 1 px big. The
+ * uniforms are set in the object's `onBeforeShadow` (the shadow pass doesn't call the material's onBeforeRender) and in
+ * onBeforeRender (the depth pass).
+ */
+export function createPointsShadowMaterial<T extends MeshDepthMaterial | MeshDistanceMaterial>(material: T): T & {pointsState: PointsDrawState} {
+    const state = new PointsDrawState()
+    const m = material as T & {pointsState: PointsDrawState}
+    m.pointsState = state
+    const onBeforeCompile = m.onBeforeCompile.bind(m)
+    m.onBeforeCompile = (shader, renderer) => {
+        onBeforeCompile(shader, renderer)
+        state.patch(shader)
+    }
+    const cacheKey = m.customProgramCacheKey.bind(m)
+    m.customProgramCacheKey = () => cacheKey() + state.key
+    const onBeforeRender = m.onBeforeRender.bind(m)
+    m.onBeforeRender = (renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, obj: Object3D, group: Group) => {
+        onBeforeRender(renderer, scene, camera, geometry, obj, group)
+        if (state.update(obj, renderer)) m.needsUpdate = true
+    }
+    return m
+}
+
+/** {@link createPointsShadowMaterial} with a MeshDepthMaterial in RGBA packing, as three.js' shadow maps need */
+export function createPointsDepthMaterial() {
+    return createPointsShadowMaterial(new MeshDepthMaterial({depthPacking: RGBADepthPacking, blending: NoBlending, transparent: false}))
+}
+
+/** {@link createPointsShadowMaterial} with a MeshDistanceMaterial, for the shadows of point lights */
+export function createPointsDistanceMaterial() {
+    return createPointsShadowMaterial(new MeshDistanceMaterial())
 }
 

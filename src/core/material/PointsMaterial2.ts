@@ -120,8 +120,9 @@ const PointsMaterialBase = PointsMaterial as unknown as new <TE extends Material
  * {@link minPixelSize} and {@link maxPixelSize} on screen; the points are circles ({@link shape}). A three.js
  * `PointsMaterial` converted to it keeps its size: `sizeAttenuation` becomes the `'attenuated'` mode, none `'pixels'`.
  *
- * Points don't cast shadows: three.js draws the shadow map with a depth material that doesn't size them (Points
- * objects have `castShadow` off).
+ * Shadows: a threepipe Points object has shadow materials with the size and shape of its points (customDepthMaterial,
+ * customDistanceMaterial); `castShadow` is off by default. A world size casts a shadow of that size; a pixel size is in
+ * pixels of the shadow map.
  *
  * @category Materials
  */

@@ -12,7 +12,12 @@ import {iMaterialCommons} from '../material/iMaterialCommons'
 import {ILight} from '../light/ILight'
 import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
-import {createPointsGBufferMaterial, pointsRaycastThreshold} from '../../utils/points-material'
+import {
+    createPointsDepthMaterial,
+    createPointsDistanceMaterial,
+    createPointsGBufferMaterial,
+    pointsRaycastThreshold,
+} from '../../utils/points-material'
 import {ThreeViewer} from '../../viewer'
 
 export const iObjectCommons = {
@@ -342,6 +347,30 @@ export const iObjectCommons = {
                     this.setDirty && this.setDirty({change: 'customGBufferMaterial'})
                 },
             })
+            // the shadow materials (and the depth pass of DepthBufferPlugin) with the size and shape of the points; the shadow
+            // pass doesn't call the material's onBeforeRender, so the object updates them (see createPointsShadowMaterial)
+            for (const [key, create] of [['customDepthMaterial', createPointsDepthMaterial], ['customDistanceMaterial', createPointsDistanceMaterial]] as const) {
+                const saved = '_' + key
+                Object.defineProperty(this, key, {
+                    configurable: true,
+                    enumerable: true,
+                    get: () => (this as any)[saved] ??= create(),
+                    set: (val) => {
+                        (this as any)[saved] = val
+                        if (val) val.needsUpdate = true
+                        this.setDirty && this.setDirty({change: key})
+                    },
+                })
+            }
+            if (!(this as any).__pointsShadow) {
+                (this as any).__pointsShadow = true
+                const onBeforeShadow = this.onBeforeShadow
+                this.onBeforeShadow = function(this: IObject3D, renderer, object, camera, shadowCamera, geometry, depthMaterial, group) {
+                    onBeforeShadow.call(this, renderer, object, camera, shadowCamera, geometry, depthMaterial, group)
+                    const state = (depthMaterial as any).pointsState
+                    if (state?.update(this, renderer)) depthMaterial.needsUpdate = true
+                }
+            }
             // picking: three.js uses one threshold for all points, in world units (1 by default); each threepipe Points
             // object uses the size of its own points while it's tested, see pointsRaycastThreshold
             if (!(this as any).__pointsRaycast) {

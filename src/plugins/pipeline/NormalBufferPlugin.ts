@@ -16,8 +16,10 @@ import {
     TextureDataType,
     WebGLRenderer,
     WebGLRenderTarget,
+    WebGLProgramParametersWithUniforms,
 } from 'three'
 import {GBufferRenderPass} from '../../postprocessing'
+import {PointsDrawState} from '../../utils/points-material'
 import {ThreeViewer} from '../../viewer'
 import {PipelinePassPlugin} from '../base/PipelinePassPlugin'
 import {IMaterial, IObject3D, PhysicalMaterial} from '../../core'
@@ -153,10 +155,24 @@ export class NormalBufferPlugin
 }
 
 export class MeshNormalMaterialOverride extends MeshNormalMaterial {
+    /**
+     * The size and shape of the points of a Points object it draws (three.js' normal material draws them 1 px); points
+     * without a `normal` attribute face the camera
+     */
+    readonly pointsState = new PointsDrawState(true)
 
     constructor(parameters: MeshNormalMaterialParameters) {
         super(parameters)
         this.reset()
+    }
+
+    customProgramCacheKey() {
+        return super.customProgramCacheKey() + this.pointsState.key
+    }
+
+    /** Subclasses that change the shader call this first */
+    onBeforeCompile(shader: WebGLProgramParametersWithUniforms, _renderer?: WebGLRenderer) {
+        this.pointsState.patch(shader)
     }
 
     onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
@@ -187,6 +203,8 @@ export class MeshNormalMaterialOverride extends MeshNormalMaterial {
 
         if (material.wireframe !== undefined) this.wireframe = material.wireframe
         if (material.wireframeLinewidth !== undefined) this.wireframeLinewidth = material.wireframeLinewidth
+
+        if (this.pointsState.update(object, renderer)) this.needsUpdate = true
 
         // @ts-expect-error todo add to type
         renderer.resetCurrentMaterial && renderer.resetCurrentMaterial()
