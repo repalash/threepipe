@@ -22,6 +22,34 @@ export function pointsDefinesOf(material: Material | undefined): Record<string, 
 
 const tempViewport = new Vector4()
 
+/** For {@link pointsSpriteUvGLSL}: the texture transforms, which three.js declares only in the vertex shader */
+const pointsSpriteUvParsGLSL = /* glsl */`
+#if POINTS_SPRITE_UV == 1
+    #ifdef USE_MAP
+        uniform mat3 mapTransform;
+    #endif
+    #ifdef USE_ALPHAMAP
+        uniform mat3 alphaMapTransform;
+    #endif
+#endif
+`
+/**
+ * The texture coordinates of map and alphaMap across each point, as three.js' points shader has them
+ * (map_particle_fragment), in place of the mesh UVs of the GBuffer shader, so a sprite's alpha cuts the same pixels
+ */
+const pointsSpriteUvGLSL = /* glsl */`
+#if POINTS_SPRITE_UV == 1
+    #ifdef USE_MAP
+        vec2 pointsSpriteMapUv = ( mapTransform * vec3( gl_PointCoord.x, 1.0 - gl_PointCoord.y, 1.0 ) ).xy;
+        #define vMapUv pointsSpriteMapUv
+    #endif
+    #ifdef USE_ALPHAMAP
+        vec2 pointsSpriteAlphaMapUv = ( alphaMapTransform * vec3( gl_PointCoord.x, 1.0 - gl_PointCoord.y, 1.0 ) ).xy;
+        #define vAlphaMapUv pointsSpriteAlphaMapUv
+    #endif
+#endif
+`
+
 /**
  * A GBuffer material that draws a Points object as its material does: the same point size (mode, object scale, pixel
  * limits) and shape, so the depth, normal and flags have the points as they are drawn. Like the GBuffer material of fat
@@ -48,6 +76,8 @@ export function createPointsGBufferMaterial(object: Points & IObject3D, material
     const defines = () => ({
         ...pointsDefinesOf(pointsMaterial()),
         POINTS_FACING_NORMAL: object.geometry?.hasAttribute('normal') ? 0 : 1,
+        // without a uv attribute, three.js samples map and alphaMap across each point (map_particle_fragment)
+        POINTS_SPRITE_UV: object.geometry?.hasAttribute('uv') ? 0 : 1,
     })
 
     // the material's own onBeforeCompile runs after (it processes the #glMarker lines this code is placed by)
@@ -59,7 +89,8 @@ export function createPointsGBufferMaterial(object: Points & IObject3D, material
         Object.assign(shader.uniforms, uniforms)
         shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', 'uniform float size;\n' + pointsSizeVertexParsGLSL, {prepend: true})
         shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', pointsSizeVertexGLSL, {append: true})
-        shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker mainStart', pointsShapeFragmentGLSL, {append: true})
+        shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'void main()', pointsSpriteUvParsGLSL, {prepend: true})
+        shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker mainStart', pointsShapeFragmentGLSL + pointsSpriteUvGLSL, {append: true})
         shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker beforeOutput',
             '\n#if POINTS_FACING_NORMAL == 1\n    normal = vec3( 0.0, 0.0, 1.0 );\n#endif\n', {prepend: true})
         onBeforeCompile(shader, renderer)
