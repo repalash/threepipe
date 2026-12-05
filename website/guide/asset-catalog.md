@@ -13,13 +13,15 @@ next:
 threepipe cloud keeps a public catalog of sample assets: models from the
 [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets), the
 [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes), [Poly Haven](https://polyhaven.com) and threepipe's own
-demos, and the textures inside them. Each one comes with a rendered thumbnail and turntable videos, its licence and
-credit, and counts to filter on (size, triangles). HDRIs and materials from Poly Haven and ambientCG are next.
+demos, and the textures inside them; HDRIs and materials from [Poly Haven](https://polyhaven.com) and
+[ambientCG](https://ambientcg.com); and procedural assets made with threepipe (models, and 22 scenes such as dioramas, a cathedral and a riad, with their galleries). Each one comes with a thumbnail, its
+licence and credit, and counts to filter on (size, triangles); models also have turntable videos.
 
 The catalog is two database tables you can query from any app, script or agent, with no key. They hold no files,
 only URLs: you find assets with a query, then load each file from its URL.
 
-As of November 2026 it holds 1,133 assets: 199 models and 934 textures embedded in them.
+As of December 2026 it holds about 5,500 assets: 225 models (26 of them procedural), 934 textures embedded in
+them, 1,440 HDRIs, 2,919 materials and 24 procedural scenes (22 scenes and 2 gallery pages).
 
 ## Finding assets
 
@@ -68,7 +70,8 @@ Strings go in single quotes, and `null` is an empty value. `~` is SQL `LIKE` (`%
 | CC0 or CC BY | `(license == 'CC0-1.0' \| license == 'CC-BY-4.0')` |
 | By name | `name ~ 'Damaged%'`, or `label ~ '%helmet%'` (the label is the source's own name) |
 | One set | `set_name == 'poly-haven'` |
-| By author | `json_contains(authors, 'Rico Cilliers (All)')` |
+| By author | `authors ~ '%"name":"Rico Cilliers"%'` (the authors are objects: match the name in their JSON text) |
+| Made with AI | `json_contains(tags, 'ai-generated') \| json_contains(tags, 'ai-assisted')` |
 
 `select` lists the columns to return (all of them without it), `order` sorts by one or more columns
 (`order=set_name,name`; a `-` sorts that column largest first), `limit` and `offset` page through.
@@ -77,7 +80,7 @@ Strings go in single quotes, and `null` is an empty value. `~` is SQL `LIKE` (`%
 
 | Column | |
 |---|---|
-| `kind` | `model` or `texture` now; `hdri`, `material` and `scene` later |
+| `kind` | `model`, `texture`, `hdri`, `material` or `scene` (a composed or generated world, or a live page) |
 | `set_name`, `name` | where it comes from (`khronos`, `gltf-research-scenes`, `poly-haven`, `demos`, `minimal`, `tests`) and its name there. Together they name the asset: `khronos/DamagedHelmet` |
 | `label` | the name to show |
 | `url` | the file to load |
@@ -87,11 +90,30 @@ Strings go in single quotes, and `null` is an empty value. `~` is SQL `LIKE` (`%
 | `triangles`, `poly` | triangle count, and `low` / `mid` / `high` |
 | `tags` | JSON array: what's in it and what it needs (below) |
 | `license` | an [SPDX](https://spdx.org/licenses/) expression like `CC-BY-4.0`, or `CC-BY-4.0 AND CC0-1.0` for an asset whose parts have different licences. Empty when not known |
-| `authors` | JSON array of the credits, as the source gives them |
+| `authors` | JSON array of `{name, role, kind, url?, credit?}` (below) |
 | `source_url` | where it comes from |
 | `metadata` | JSON object with the rest (below) |
 
 `tags`, `authors` and `metadata` come back as JSON **text**: parse them (`JSON.parse(row.tags)`).
+
+### Authors
+
+```json
+[
+  {"name": "Rico Cilliers", "role": "author", "kind": "person", "url": "https://polyhaven.com/all?a=Rico%20Cilliers", "credit": "All"},
+  {"name": "Daniel Greenheck", "role": "tool", "kind": "person", "url": "https://github.com/dgreenheck/ez-tree", "credit": "EZ-Tree"},
+  {"name": "mrdoob", "role": "original", "kind": "person", "credit": "Codevember 2026 / 18"}
+]
+```
+
+- `role`: `author`, `co-author`, `original` (the asset is a port or a derivative of their work) or `tool` (what
+  generated it).
+- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors) or
+  `ai-assisted` (with people).
+- `credit`: the source's own words for the contribution, when it has them (Poly Haven's `All`, `Photography`; the
+  year of a copyright line).
+
+Credit for a CC BY asset is the names of its `author`, `co-author` and `original` entries, with `source_url`.
 
 ### Tags
 
@@ -146,6 +168,34 @@ A texture row is a texture found inside a model, so its `url` is the model's fil
 256 px `thumb_url`, its size in pixels in `metadata.width` and `metadata.height`, and a link to the models that use it
 (below). One texture used by several models of a set is one row.
 
+## HDRIs, materials and procedural assets
+
+- **HDRIs** (`kind == 'hdri'`): `url` is a 2k HDR (Poly Haven) or a 2K zip (ambientCG); every resolution and format is
+  in `metadata.files` (for ambientCG also its preview EXRs, single files: `format: 'exr'`, 1536 × 768 and 6144 × 3072).
+  `metadata.light` describes the light: `sunElevation` and `sunAzimuth` (degrees), `sunShare` (how much of the light
+  comes from the sun: near 0 overcast, over 0.5 a hard sun), `stops` (dynamic range) and `kelvin`. Use one as the
+  environment:
+  ```ts
+  const file = JSON.parse(row.metadata).files[0] // the default; load_as is set when the url's extension doesn't pick the loader
+  await viewer.setEnvironmentMap(row.url, {fileExtension: file.load_as, setBackground: true})
+  ```
+- **Materials** (`kind == 'material'`): `url` is a Poly Haven material glTF (1k) or an ambientCG zip (1K-JPG), loaded
+  with `fileExtension: file.load_as` (`phmatgltf`, `acgzip`) as a PhysicalMaterial. Their loaders are coming in
+  `@threepipe/plugins-extra-importers` (`PolyhavenMaterialLoadPlugin`, `AmbientCGLoadPlugin`). An ambientCG material
+  also lists its preview maps as single files: one `metadata.files` entry with `format: 'maps'` and `map_urls`
+  (`color`, `normal` in DirectX convention, `roughness`, `displacement`, and for some `ao`, `metalness`, `opacity`;
+  1024 × 2048 JPEG).
+- **Procedural assets** (tag `procedural`): generated by code. `metadata.recipe` says how to make one again
+  (`generator`, `version`, `params`, `seed`), `metadata.params` documents the parameters, and `metadata.files` lists
+  each level of detail (tag `lods`). A `scene` with the tag `page` is a live page (`url`, `metadata.page_url`), and it
+  `uses` the assets it shows (see Links below). threepipe's own are in the sets `models` (procedural models, and the assets
+  the scenes use: tag `world-asset`) and `scenes`. A procedural model with `metadata.generator` is also a generator
+  module: threepipe's GeneratorPlugin builds it live with its parameters (`viewer.load(generator.url,
+  {fileExtension: 'tpgen', params, seed})`); `url` stays its baked GLB for any viewer.
+
+HDRIs and materials are linked where their source hosts them (with CORS); their thumbnail is the source's own preview
+until threepipe's render of it replaces it.
+
 ## Links between assets
 
 `threepipe_asset_links` (the same API, `…/table/threepipe_asset_links/select`) has one row per link: `from_asset`,
@@ -168,6 +218,9 @@ Check `license` before you use an asset in something public:
 - `CC0-1.0`: no conditions.
 - `CC-BY-*`: give visible credit, from `authors` and `source_url`.
 - Some are non-commercial (`*-NC-*`) or limited to testing (`LicenseRef-…`, like the CRYENGINE and 3DRT models).
+- `LicenseRef-CC-BY`, `LicenseRef-CC-BY-SA`, `LicenseRef-CC-BY-ND`: a Creative Commons licence that its source gives
+  without a version (several of Blender's demo files); `metadata.license_note` has the source's words. Use them as
+  that licence: credit; share alike (SA); share only unchanged, a format conversion is fine (ND).
 - An expression with `AND` has parts under each licence; all of them apply.
 - An empty `license` is not known yet: don't use those in public work.
 
@@ -181,7 +234,9 @@ Check `license` before you use an asset in something public:
 
 ## Adding assets
 
-Assets are added by the threepipe maintainers with the scripts in
+A tool or a session that makes assets can publish them with a manifest in the catalog's own shape (the rows as JSON,
+like https://files.threepipe.org/p/ssgi-worlds/props/manifest.json): add it to a list in `scripts/sample-assets/lists`
+and run the steps below. Assets are added by the threepipe maintainers with the scripts in
 [`scripts/sample-assets`](https://github.com/repalash/threepipe/tree/master/scripts/sample-assets): they read the
 sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token.
 The steps are in its README. Only the admin token can write the tables; anyone can read them.
