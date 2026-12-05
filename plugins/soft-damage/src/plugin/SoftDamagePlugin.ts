@@ -1,10 +1,12 @@
 import {
     AViewerPluginSync,
     Box3,
+    BufferAttribute,
     BufferGeometry,
     EntityComponentPlugin,
     Group,
     IMaterial,
+    InterleavedBufferAttribute,
     IObject3D,
     Matrix4,
     Mesh,
@@ -24,7 +26,8 @@ import {
 import type {RapierPhysics} from '@threepipe/rapier'
 import type {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {buildShellLattice, DamageSolverOptions, ShellLattice} from '../lattice'
-import {bodyCage, BodyLattice, bodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
+import {BodyLattice, buildBodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
+import {BodyFit, FitMesh, FitWheel, fitBodyToMesh} from '../fit'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
 import {DamageDeformer, plainPositions} from '../three/DamageDeformer'
@@ -42,6 +45,15 @@ interface MeshRecord {
     frustumCulled: boolean
     /** The mesh's physical materials with the paint (released at the stop, see `_paintUsers`). */
     painted: IMaterial[]
+}
+
+/** A component's meshes in the body's frame: the body's (to fit and to bend), and the wheels' bounds. */
+interface BodyMeshes {
+    meshes: Mesh[]
+    toLattice: Map<Mesh, Matrix4>
+    /** The body meshes' bounds (no wheels). */
+    bounds: Box3
+    wheels: {root: Object3D, min: [number, number, number], max: [number, number, number]}[]
 }
 
 interface DamageRecord {
@@ -70,6 +82,9 @@ interface DamageRecord {
  *   dent each other.
  * - The paint: the damage paint extension ({@link softDamagePaintExtension}) on the meshes' physical materials, with
  *   the damage attributes on their geometry.
+ * - The lattice: fitted to the object's shape (`fitBodyToMesh`), to its bounds, or the stand-in, by the component's
+ *   `fit`; {@link bodyFor} overrides it. The wheels ({@link isWheel}) are left out of the fit and of the bending, and
+ *   give the fit its axles.
  *
  * ```ts
  * const rapier = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
@@ -82,6 +97,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     public static readonly PluginType = 'SoftDamagePlugin'
     /** The stand-in body's height (m, its roof), for fitting it to an object's bounds. */
     static readonly STAND_IN_HEIGHT = Math.max(...STAND_IN_BODY.sections.map(s => s.top))
+    /** Wheel meshes whose bounds come this close (body frame units) are one wheel (its tyre, rim, brake). */
+    static WHEEL_TOUCH = 0.01
     /** A fitted object up to this many times the stand-in keeps the lattice's spacing in metres; a larger one gets a
      * coarser lattice (the node count of one this many times the stand-in). */
     static MAX_UNSCALED = 2
@@ -94,6 +111,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     private readonly _records = new Map<SoftDamageComponent, DamageRecord>()
     private readonly _pendingRemovals: {seq: number, damage: RapierDamageBody}[] = []
     private readonly _lattices = new Map<string, ShellLattice>()
+    /** Shape fits and their lattices, by the geometries and their placement (null: the fit failed). */
+    private readonly _fits = new Map<string, {fit: BodyFit, lattice: ShellLattice} | null>()
     /**
      * The meshes using each material's paint extension: a material shared by meshes (or cars) gets it once, and loses it
      * when its last user stops, only if this plugin added it (`owned`).
@@ -128,11 +147,46 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     solver: Partial<DamageSolverOptions> = {}
 
     /**
-     * The lattice for a component, instead of the stand-in: a body from `bodyLattice` (or `standInBody`) in the
-     * object's frame (+z forward, +y up, the origin on the ground under the middle). Null (default) or a null result:
-     * the stand-in, fitted to the object's bounds if the component's `fit` is on.
+     * The lattice for a component, instead of its `fit`: a body from `bodyLattice` (or `standInBody`) in the object's
+     * frame (+z forward, +y up, the origin on the ground under the middle), such as a hand-written description's
+     * (`bodyLattice(d, bodyCage(d).beams, bodyCage(d).keyPoints)`). Null (default) or a null result: the component's
+     * `fit`.
      */
     bodyFor: ((component: SoftDamageComponent) => BodyLattice | null) | null = null
+
+    /** Names of a wheel's object (a mesh, or a group of the tyre, the rim and the brake), unless {@link notWheelNames}
+     * matches too. */
+    wheelNames = /wheel|tyre|tire/i
+    /** Names that look like a wheel's but are not one (a steering wheel, a wheel arch or well). */
+    notWheelNames = /steer|arch|well|house/i
+
+    /**
+     * Whether an object is a wheel: its `userData.softDamageWheel` when set (true or false), else its name matches
+     * {@link wheelNames} and not {@link notWheelNames}. A mesh is a wheel's part when it or an ancestor below the
+     * component's object is a wheel, and the nearest of them with the flag (the mesh, or an ancestor) does not say
+     * false: `softDamageWheel = false` on a group makes all of it body. The wheels are left out of the fit and of the
+     * bending (they ride with the body), and their bounds give the fit its axles and track.
+     */
+    isWheel(object: Object3D) {
+        const flag = object.userData.softDamageWheel
+        if (typeof flag === 'boolean') return flag
+        return this.wheelNames.test(object.name) && !this.notWheelNames.test(object.name)
+    }
+
+    /** The wheel a mesh belongs to: its outermost ancestor (or itself) below `root` that is a wheel, or null; null too
+     * when the nearest object on the way with `userData.softDamageWheel` has it false. */
+    private _wheelOf(mesh: Object3D, root: Object3D) {
+        let wheel: Object3D | null = null, flagged = false
+        for (let o: Object3D | null = mesh; o && o !== root; o = o.parent) {
+            const flag = o.userData.softDamageWheel
+            if (!flagged && typeof flag === 'boolean') {
+                if (!flag) return null
+                flagged = true
+            }
+            if (this.isWheel(o)) wheel = o
+        }
+        return wheel
+    }
 
     /** The damage bodies of the world, fed with its impacts. */
     readonly roster = new DamageRoster()
@@ -273,32 +327,74 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         return null
     }
 
-    /** The lattice for a component: the plugin's `bodyFor`, else the stand-in, fitted to the bounds in the body frame. */
-    private _lattice(c: SoftDamageComponent, bounds: Box3) {
+    /** The lattice for a component: the plugin's `bodyFor`, else by the component's `fit`: the shape, the bounds (in the
+     * body frame, without the wheels), or the stand-in. Sets the component's `bodyFit`. */
+    private _lattice(c: SoftDamageComponent, body: BodyMeshes) {
+        c.bodyFit = null
         const custom = this.bodyFor?.(c)
         if (custom) return buildShellLattice(custom.lattice)
+        const bounds = body.bounds
         const size = bounds.isEmpty() ? null : {length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y}
-        const fitted = c.fit && size && size.length > 0.1 && size.width > 0.1 && size.height > 0.1
-        // one build per size: the lattice is the same for every body of the size, and building it is the slow part
-        const key = fitted ? `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}` : 'stand-in'
-        let lattice = this._lattices.get(key)
-        if (!lattice) {
-            let b: BodyLattice
-            if (fitted) {
-                // the lattice's spacing and shell thickness are in metres (0.25 and 0.08 m): a model up to MAX_UNSCALED
-                // times the stand-in (a van, a truck) keeps them; a larger one gets them scaled up with it, so its node
-                // count stays that of a model MAX_UNSCALED times the stand-in (a car modelled in centimetres is 100
-                // times larger: at 0.25 m it would have millions of nodes, and the page would hang)
-                const ratio = Math.max(size.length / STAND_IN_BODY.length, size.width / STAND_IN_BODY.width, size.height / SoftDamagePlugin.STAND_IN_HEIGHT)
-                const k = Math.max(1, ratio / SoftDamagePlugin.MAX_UNSCALED)
-                if (ratio > SoftDamagePlugin.LARGE_SCALE) console.warn(`SoftDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} units, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (scale the model to metres for real masses and dents)`, c.object)
-                const d = fitBody(STAND_IN_BODY, size)
-                const cage = bodyCage(d)
-                b = bodyLattice(d, cage.beams, cage.keyPoints, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {})
-            } else b = standInBody()
-            lattice = buildShellLattice(b.lattice)
-            this._lattices.set(key, lattice)
+        const sized = c.fit !== 'none' && size && size.length > 0.1 && size.width > 0.1 && size.height > 0.1
+        if (!sized) return this._cached('stand-in', () => buildShellLattice(standInBody().lattice))
+        // the lattice's spacing and shell thickness are in metres (0.25 and 0.08 m): a model up to MAX_UNSCALED
+        // times the stand-in (a van, a truck) keeps them; a larger one gets them scaled up with it, so its node
+        // count stays that of a model MAX_UNSCALED times the stand-in (a car modelled in centimetres is 100
+        // times larger: at 0.25 m it would have millions of nodes, and the page would hang)
+        const ratio = Math.max(size.length / STAND_IN_BODY.length, size.width / STAND_IN_BODY.width, size.height / SoftDamagePlugin.STAND_IN_HEIGHT)
+        const k = Math.max(1, ratio / SoftDamagePlugin.MAX_UNSCALED)
+        const opts = k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {}
+        if (ratio > SoftDamagePlugin.LARGE_SCALE) console.warn(`SoftDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} units, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (scale the model to metres for real masses and dents)`, c.object)
+        if (c.fit === 'shape') {
+            const shape = this._shapeFit(c, body, k)
+            if (shape) {
+                c.bodyFit = shape.fit
+                return shape.lattice
+            }
         }
+        // one build per size: the lattice is the same for every body of the size, and building it is the slow part
+        const key = `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}`
+        return this._cached(key, () => buildBodyLattice(fitBody(STAND_IN_BODY, size), opts).lattice)
+    }
+
+    /**
+     * The shape fit of a component's meshes (`fitBodyToMesh`, the wheels apart), and its lattice; null (with a warning)
+     * when it fails, and the bounds fit is used. One fit and build per set of geometries (and their positions' and
+     * index's versions: a geometry edited in place keeps its uuid, and got the fit of its old shape) and their placement
+     * in the body's frame. `k`: the scale guard's factor (the fit's `unit`, the lattice's spacing and thickness scaled
+     * by it).
+     */
+    private _shapeFit(c: SoftDamageComponent, body: BodyMeshes, k: number) {
+        const parts = body.meshes.filter(m => body.toLattice.has(m))
+        const version = (a: BufferAttribute | InterleavedBufferAttribute) => (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as InterleavedBufferAttribute).data.version : (a as BufferAttribute).version
+        const geometryKey = (g: BufferGeometry) => `${g.uuid} v${version(g.getAttribute('position'))}/${g.index?.version ?? '-'}`
+        const key = 'shape ' + parts.map(m => geometryKey(m.geometry as BufferGeometry) + ' ' + body.toLattice.get(m)!.elements.map(v => v.toFixed(5)).join(',')).join(';') +
+            ' wheels ' + body.wheels.map(w => [...w.min, ...w.max].map(v => v.toFixed(4)).join(',')).join(';')
+        let entry = this._fits.get(key)
+        if (entry === undefined) {
+            try {
+                const meshes: FitMesh[] = parts.map(m => {
+                    const g = m.geometry as BufferGeometry, a = g.getAttribute('position'), t = body.toLattice.get(m)!
+                    const v = new Vector3(), out = new Float32Array(a.count * 3)
+                    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(t); out[3 * i] = v.x; out[3 * i + 1] = v.y; out[3 * i + 2] = v.z }
+                    return {positions: out, index: g.index ? g.index.array : null}
+                })
+                const wheels: FitWheel[] = body.wheels.map(w => ({min: w.min, max: w.max}))
+                const fit = fitBodyToMesh(meshes, {wheels, unit: k})
+                const lattice = buildBodyLattice(fit.description, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {}).lattice
+                entry = {fit, lattice}
+            } catch (err) {
+                console.warn('SoftDamageComponent: the shape fit failed, the stand-in is fitted to the bounds instead', c.object, err)
+                entry = null
+            }
+            this._fits.set(key, entry)
+        }
+        return entry
+    }
+
+    private _cached(key: string, build: () => ShellLattice) {
+        let lattice = this._lattices.get(key)
+        if (!lattice) this._lattices.set(key, lattice = build())
         return lattice
     }
 
@@ -317,22 +413,41 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         o.matrixWorld.decompose(position, quaternion, scale)
         // the body's frame: the object's world pose without its scale
         const toBody = new Matrix4().compose(position, quaternion, new Vector3(1, 1, 1)).invert()
-        const meshes: Mesh[] = []
+        // the body's meshes (bent with the lattice, fitted) and the wheels' (left alone; their bounds give the axles)
+        const meshes: Mesh[] = [], wheelMeshes = new Map<Object3D, Mesh[]>()
         o.traverse(child => {
             const m: Object3D = child
-            if ((m as Mesh).isMesh && !m.userData.softDamageIgnore) meshes.push(m as Mesh)
+            if (!(m as Mesh).isMesh || m.userData.softDamageIgnore) return
+            const wheel = this._wheelOf(m, o)
+            if (wheel) { const list = wheelMeshes.get(wheel) ?? []; list.push(m as Mesh); wheelMeshes.set(wheel, list) } else meshes.push(m as Mesh)
         })
         const bounds = new Box3(), mb = new Box3(), toLattice = new Map<Mesh, Matrix4>()
-        for (const m of meshes) {
+        const boundsIn = (m: Mesh, t: Matrix4) => {
             const g = m.geometry as BufferGeometry
-            if (!g.getAttribute('position')) continue
+            if (!g.boundingBox) g.computeBoundingBox()
+            return mb.copy(g.boundingBox!).applyMatrix4(t)
+        }
+        for (const m of meshes) {
+            if (!(m.geometry as BufferGeometry).getAttribute('position')) continue
             const t = new Matrix4().multiplyMatrices(toBody, m.matrixWorld)
             toLattice.set(m, t)
-            if (!g.boundingBox) g.computeBoundingBox()
-            bounds.union(mb.copy(g.boundingBox!).applyMatrix4(t))
+            bounds.union(boundsIn(m, t))
+        }
+        // one entry per wheel: the meshes under a wheel object are clustered by their overlapping bounds, so a container
+        // named like a wheel ('Wheels' over four wheel groups) gives four wheels, and one wheel's tyre, rim and brake
+        // (which overlap) one
+        const wheels: BodyMeshes['wheels'] = []
+        for (const [root, list] of wheelMeshes) {
+            const boxes = list.filter(m => (m.geometry as BufferGeometry).getAttribute('position'))
+                .map(m => boundsIn(m, new Matrix4().multiplyMatrices(toBody, m.matrixWorld)).clone())
+            for (const cluster of overlapClusters(boxes, SoftDamagePlugin.WHEEL_TOUCH)) {
+                const wb = new Box3()
+                for (const i of cluster) wb.union(boxes[i])
+                if (!wb.isEmpty()) wheels.push({root, min: wb.min.toArray(), max: wb.max.toArray()})
+            }
         }
         const damage = new RapierDamageBody(p, {
-            lattice: this._lattice(c, bounds),
+            lattice: this._lattice(c, {meshes, toLattice, bounds, wheels}),
             solver: this.solver,
             bodyOptions: {ccd: c.ccd, angularDamping: c.angularDamping, position, rotation: quaternion},
             mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
@@ -460,3 +575,16 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     /** Started components and their damage bodies. */
     get components(): ReadonlySet<SoftDamageComponent> { return this._comps }
 }
+
+/** Groups boxes into clusters of boxes that overlap (directly or through others), within `margin`. */
+function overlapClusters(boxes: Box3[], margin: number) {
+    const parent = boxes.map((_, i) => i)
+    const find = (i: number): number => parent[i] === i ? i : (parent[i] = find(parent[i]))
+    const near = (a: Box3, b: Box3) => a.min.x <= b.max.x + margin && b.min.x <= a.max.x + margin && a.min.y <= b.max.y + margin &&
+        b.min.y <= a.max.y + margin && a.min.z <= b.max.z + margin && b.min.z <= a.max.z + margin
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (near(boxes[i], boxes[j])) parent[find(i)] = find(j)
+    const groups = new Map<number, number[]>()
+    for (let i = 0; i < boxes.length; i++) { const r = find(i); groups.set(r, [...groups.get(r) ?? [], i]) }
+    return [...groups.values()]
+}
+

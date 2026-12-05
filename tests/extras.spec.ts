@@ -81,6 +81,7 @@ test('editor-camera-plugin', async({page}) => expect(page).toHaveTitle('Editor C
 test('entity-component-custom', async({page}) => expect(page).toHaveTitle('Entity Component Custom'))
 test('entity-component-plugin', async({page}) => expect(page).toHaveTitle('Entity Component Plugin'))
 test('rapier-physics-plugin', async({page}) => expect(page).toHaveTitle('Rapier Physics Plugin'))
+test('soft-damage-car', async({page}) => expect(page).toHaveTitle('Soft Damage Car'))
 test('soft-damage-plugin', async({page}) => expect(page).toHaveTitle('Soft Damage Plugin'))
 test('fat-line-spiral', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Lines 2'))
 test('fat-lines', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Lines'))

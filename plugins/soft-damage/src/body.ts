@@ -1,4 +1,4 @@
-import {BeamSpec, KeyPointSpec, ShellLatticeOptions, ShellSurface, Vec3, ZoneMaterial} from './lattice'
+import {BeamSpec, buildShellLattice, KeyPointSpec, ShellLattice, ShellLatticeOptions, ShellSurface, Vec3, ZoneMaterial} from './lattice'
 
 /**
  * Body descriptions: a car body as a three-box side profile (sections joined by ramps, a tumblehome, rounded edges,
@@ -204,13 +204,17 @@ export function tessellateBody(d: BodyDescription, spacing: number): ShellSurfac
     }
 }
 
+/** The lattice options of {@link bodyLattice}: the grid's spacing (m, default 0.25), the shell's thickness (m, default
+ * 0.08), the seed of the yield jitter (default 1), and the mass the nodes carry (kg, default 800). */
+export interface BodyLatticeOptions {spacing?: number, thickness?: number, seed?: number, totalMass?: number}
+
 /**
  * A body lattice from a description, cage beams and key points (any car whose shape the three-box description can
  * follow; `bodyCage` gives the beams and key points from the description). `standInBody` is this with the stand-in's
  * own beams and key points. Returns the lattice build options (`buildShellLattice(result.lattice)`), the description,
  * the grid's cell counts and the surface (for a render mesh: `surface.tessellate(0.04)`, or sample `surface.point`).
  */
-export function bodyLattice(d: BodyDescription, beams: BeamSpec[], keyPoints: KeyPointSpec[], opts: {spacing?: number, thickness?: number, seed?: number, totalMass?: number} = {}) {
+export function bodyLattice(d: BodyDescription, beams: BeamSpec[], keyPoints: KeyPointSpec[], opts: BodyLatticeOptions = {}) {
     const spacing = opts.spacing ?? 0.25
     const surface = tessellateBody(d, spacing)
     const lattice: ShellLatticeOptions = {
@@ -295,8 +299,43 @@ export function fitBody(d: BodyDescription, size: {length: number, width: number
     }
 }
 
+/**
+ * A description in other units: every length times `k` (sizes, heights, stations, radii, the beads' ridge heights), the
+ * ratios kept (`endNarrow`, the beads' yield scales). Not {@link fitBody}, which fits a description to another car's
+ * size and keeps the beads' ridges at their size (a stamped bead is the same on a bigger car).
+ */
+export function scaleBody(d: BodyDescription, k: number): BodyDescription {
+    return {
+        ...d,
+        length: d.length * k, width: d.width * k, floorY: d.floorY * k,
+        sections: d.sections.map(s => ({name: s.name, zMin: s.zMin * k, zMax: s.zMax * k, top: s.top * k})),
+        beltY: d.beltY * k, roofHalfWidth: d.roofHalfWidth * k,
+        endTaper: d.endTaper * k, endDrop: d.endDrop * k, endLift: d.endLift === undefined ? undefined : d.endLift * k,
+        crown: d.crown * k, edgeRadius: d.edgeRadius * k,
+        firewallZ: d.firewallZ * k, bulkheadZ: d.bulkheadZ * k,
+        beads: d.beads.map(b => ({z: b.z * k, scale: b.scale, height: b.height * k})),
+        axles: d.axles.map(z => z * k), mountHalfWidth: d.mountHalfWidth * k,
+    }
+}
+
 /** What {@link bodyLattice} and {@link standInBody} return. */
 export type BodyLattice = ReturnType<typeof bodyLattice>
+
+/** What {@link buildBodyLattice} returns: the built lattice and the body it was built from. */
+export interface BuiltBodyLattice {
+    lattice: ShellLattice
+    body: BodyLattice
+}
+
+/**
+ * A description's lattice, built: the cage of {@link bodyCage} (or `cage`), {@link bodyLattice}, then
+ * `buildShellLattice`, in one call.
+ */
+export function buildBodyLattice(d: BodyDescription, opts: BodyLatticeOptions & {cage?: {beams: BeamSpec[], keyPoints: KeyPointSpec[]}} = {}): BuiltBodyLattice {
+    const cage = opts.cage ?? bodyCage(d)
+    const body = bodyLattice(d, cage.beams, cage.keyPoints, opts)
+    return {lattice: buildShellLattice(body.lattice), body}
+}
 
 /**
  * Cage beams and key points from a description: cross-car diagonals at the A, B and C pillars (the firewall, the middle

@@ -1,8 +1,8 @@
 /**
  * `@threepipe/soft-damage`: soft-body car damage. This entry is the core, pure TypeScript with no imports: the
  * two-layer plastic shell lattice (dents, limits, tears, regions, sleeping), the read-outs, the binding of mesh points
- * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, and the contract the
- * physics adapters follow. The adapters are `@threepipe/soft-damage/rapier` (physics), `@threepipe/soft-damage/three`
+ * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, the auto-fit of a
+ * description to a car mesh (`fitBodyToMesh`), and the contract the physics adapters follow. The adapters are `@threepipe/soft-damage/rapier` (physics), `@threepipe/soft-damage/three`
  * (meshes and the x-ray) and `@threepipe/soft-damage/plugin` (the threepipe plugin).
  * @module
  */
@@ -16,9 +16,11 @@ export type {
 } from './lattice'
 export {
     standInZones, STAND_IN_BODY, ZONE_NOSE, ZONE_CABIN, ZONE_TAIL, ZONE_DOOR, profileTop, roundBoxParam, bodyPoint,
-    tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, HINGE_TEAR, MOUNT_TEAR,
+    tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, scaleBody, buildBodyLattice, HINGE_TEAR, MOUNT_TEAR,
 } from './body'
-export type {BodySection, BodyDescription, BodyLattice, PartSpec} from './body'
+export type {BodySection, BodyDescription, BodyLattice, BodyLatticeOptions, BuiltBodyLattice, PartSpec} from './body'
+export {sampleBodyProfile, bodyFromProfile, fitBodyToMesh, profileZ, FIT_RULES} from './fit'
+export type {FitMesh, FitWheel, ProfileOptions, BodyProfile, BodyFit, FitOptions} from './fit'
 export {matchShape, extractRotation} from './shapematch'
 export type {Quat} from './shapematch'
 export {applyContact, CONTACT, lightObstacleCap, damageReadouts, regionDisplacement, END_FACE} from './contract'
