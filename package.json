@@ -103,6 +103,8 @@
     "lib",
     "plugins/*/dist",
     "plugins/*/src",
+    "!src/**/*.test.ts",
+    "!plugins/*/src/**/*.test.ts",
     "plugins/*/tsconfig.json",
     "!plugins/webgi-plugins/tsconfig.json",
     "tsconfig.json"
