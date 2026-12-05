@@ -1,4 +1,4 @@
-import {Box2, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
+import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
 
 /**
  * The order and the screen rectangles of the transmissive objects for the sorted transmission render of ExtendedRenderPass
@@ -43,6 +43,13 @@ export class TransmissionSorter {
         this._cameraPosition.setFromMatrixPosition(camera.matrixWorld)
         const objects: Object3D[] = []
         collectTransmissive(scene, camera, objects)
+        // an instanced mesh is drawn where its instances are: the bounds of all of them (in the mesh's space), once a frame
+        for (const o of objects) {
+            const mesh = o as any
+            if (!mesh.isInstancedMesh) continue
+            mesh.computeBoundingBox()
+            mesh.computeBoundingSphere()
+        }
         this._updateContainers(objects, isVolume)
         // the layers of the objects three draws (frustum culled as three)
         this._frustum.setFromProjectionMatrix(this._projScreen)
@@ -113,15 +120,20 @@ export class TransmissionSorter {
 
     private _isVolume: (material: Material) => boolean = () => false
 
-    // The containment only changes with the objects, their geometry and their transforms (not the camera): it is found
-    // again only then. A centre is inside a closed mesh when the rays from it cross the mesh an odd number of times.
+    // The containment only changes with the objects, their geometry, their transforms (and instances) and which ones are
+    // volumes (not the camera): it is found again only then. A centre is inside a closed mesh when the rays from it cross
+    // the mesh an odd number of times. An instanced mesh is not a container (the test is of the base geometry).
     private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean) {
         this._isVolume = isVolume
-        const key = objects.map(o => o.uuid + (o as any).geometry.uuid + o.matrixWorld.elements.join(',')).join(';')
+        const key = objects.map(o => {
+            const mesh = o as any
+            return o.uuid + mesh.geometry.uuid + (volumeMaterialOf(o, isVolume) ? 'v' : '') +
+                (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') + o.matrixWorld.elements.join(',')
+        }).join(';')
         if (key === this._containersKey) return
         this._containersKey = key
         this._containers.clear()
-        const volumes = objects.filter(o => volumeMaterialOf(o, isVolume))
+        const volumes = objects.filter(o => !(o as any).isInstancedMesh && volumeMaterialOf(o, isVolume))
         for (const object of objects) {
             const sphere = this._worldSphere(object)
             if (!sphere) continue
@@ -196,8 +208,9 @@ export class TransmissionSorter {
     }
 
     /**
-     * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the bounding box of its geometry,
-     * the whole screen when the box crosses the camera plane, or with skinning or morph targets.
+     * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the bounding box of its geometry (of
+     * all its instances for an instanced mesh), the whole screen when the box crosses the camera plane, or with skinning
+     * or morph targets.
      */
     rectOf(object: Object3D): Box2 {
         let rect = this._rects.get(object)
@@ -206,10 +219,10 @@ export class TransmissionSorter {
             const geometry = (object as any).geometry as BufferGeometry | undefined
             if (geometry && !geometry.boundingBox) geometry.computeBoundingBox()
             const o = object as any
+            const box: Box3 | null | undefined = o.isInstancedMesh ? o.boundingBox : geometry?.boundingBox
             // skinning and morph targets move the vertices out of the box of the geometry: the whole screen
-            if (!geometry?.boundingBox || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
+            if (!box || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
             else {
-                const box = geometry.boundingBox
                 tempMatrix.multiplyMatrices(this._projScreen, object.matrixWorld)
                 for (let i = 0; i < 8; i++) {
                     tempVec4.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1)
@@ -226,12 +239,15 @@ export class TransmissionSorter {
         return rect
     }
 
+    // the bounding sphere of `object` in world space: of all its instances for an instanced mesh (begin computes it)
     private _worldSphere(object: Object3D): Sphere | undefined {
-        const geometry = (object as any).geometry
+        const o = object as any
+        const geometry = o.geometry
         if (!geometry) return undefined
-        if (!geometry.boundingSphere) geometry.computeBoundingSphere()
-        if (!geometry.boundingSphere) return undefined
-        return tempSphere.copy(geometry.boundingSphere).applyMatrix4(object.matrixWorld)
+        if (!o.isInstancedMesh && !geometry.boundingSphere) geometry.computeBoundingSphere()
+        const sphere: Sphere | null | undefined = o.isInstancedMesh ? o.boundingSphere : geometry.boundingSphere
+        if (!sphere) return undefined
+        return tempSphere.copy(sphere).applyMatrix4(object.matrixWorld)
     }
 }
 

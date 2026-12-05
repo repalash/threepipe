@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry} from 'three'
+import {BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
 
 function glass(ior: number, thickness = 1) {
@@ -51,12 +51,46 @@ test('the medium around an object is the smallest volume that contains it, air (
     expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
     expect(sorter.outerIorOf(outer)).toBe(1)
     expect(sorter.outerIorOf(ball)).toBe(1)
-    // a thin-walled glass (thickness 0) is no volume: it contains nothing
+    // a thin-walled glass (thickness 0) is no volume: it contains nothing; and a volume again, without a move
     ;(outer.material as MeshPhysicalMaterial).thickness = 0
-    outer.position.x = 1e-9 // a change of the transforms finds the containers again
-    outer.updateMatrixWorld()
     sorter.begin(camera, scene, isVolume)
     expect(sorter.outerIorOf(liquid)).toBe(1)
+    ;(outer.material as MeshPhysicalMaterial).thickness = 1
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    // thin-walled from the start, then a volume: the containers are found again
+    const fresh = new TransmissionSorter()
+    ;(outer.material as MeshPhysicalMaterial).thickness = 0
+    fresh.begin(camera, scene, isVolume)
+    expect(fresh.outerIorOf(liquid)).toBe(1)
+    ;(outer.material as MeshPhysicalMaterial).thickness = 1
+    fresh.begin(camera, scene, isVolume)
+    expect(fresh.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+
+test('an instanced mesh covers the screen and the distance of all its instances, and contains nothing', () => {
+    const {scene, camera, liquid, ball} = makeScene()
+    // instances at x = -3 and x = 3: the base box at the origin covers neither the ball (x = 3) nor the left side
+    const instanced = new InstancedMesh(new BoxGeometry(0.5, 0.5, 0.5), glass(1.5), 2)
+    instanced.setMatrixAt(0, new Matrix4().makeTranslation(-3, 0, 0))
+    instanced.setMatrixAt(1, new Matrix4().makeTranslation(3, 0, 1))
+    scene.remove(scene.getObjectByName('outer')!)
+    scene.add(instanced)
+    scene.updateMatrixWorld()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    const rect = sorter.rectOf(instanced)
+    expect(rect.min.x).toBeLessThan(sorter.rectOf(liquid).min.x)
+    expect(rect.intersectsBox(sorter.rectOf(ball))).toBe(true) // the instance in front of the ball overlaps it
+    expect(sorter.layerOf(ball)).not.toBe(sorter.layerOf(instanced))
+    // the nearest instance (z = 1) is nearer than the liquid at the origin
+    expect(sorter.nearDistanceOf(instanced)).toBeLessThan(sorter.nearDistanceOf(liquid))
+    // a moved instance: found again, without a change of the mesh's own transform
+    instanced.setMatrixAt(1, new Matrix4().makeTranslation(-2, 0, 0)) // both on the left now
+    instanced.instanceMatrix.needsUpdate = true
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.rectOf(instanced).intersectsBox(sorter.rectOf(ball))).toBe(false)
+    expect(sorter.outerIorOf(ball)).toBe(1)
 })
 
 test('the sort draws by layer, then the farthest first; renderOrder and the group order come before', () => {
