@@ -204,10 +204,11 @@ function shapes() {
 const motionMaterial = new ExtendedCopyPass((s: string) => `${s} = vec4(${s}.rg, 0.5, 1.);`).material
 viewer.addEventListener('postRender', () => {
     if (!state.showMotion || !velocity.target) return
+    // in CSS pixels: the renderer scales a screen viewport by its pixel ratio (canvas.width is in device pixels)
     const c = viewer.canvas
     viewer.renderManager.blit(null, {
         source: velocity.target.texture,
-        viewport: new Vector4(0, 0, c.width, c.height),
+        viewport: new Vector4(0, 0, c.clientWidth, c.clientHeight),
         material: motionMaterial,
         respectColorSpace: false,
     })
