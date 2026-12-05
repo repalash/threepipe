@@ -1,0 +1,111 @@
+/**
+ * PointsMaterial2 next to the other materials: its settings in glTF (WEBGI_material_extras), the picking radius of
+ * threepipe Points objects, the placeholder material of PickingPlugin, and the material preview of a points material.
+ */
+import {beforeAll, describe, expect, it} from 'vitest'
+
+let tp: any
+let pointsRaycastThreshold: (points: any, raycaster: any) => number | undefined
+beforeAll(async() => {
+    tp = await import('threepipe')
+    pointsRaycastThreshold = (await import('../../src/utils/points-material')).pointsRaycastThreshold
+}, 60_000)
+
+const EXT = 'WEBGI_material_extras'
+/** The parts of a GLTFWriter that the extension uses */
+const writer = () => ({extensionsUsed: {}, options: {exporterOptions: {}}} as any)
+
+describe('PointsMaterial2 in glTF (WEBGI_material_extras)', () => {
+    it('writes all its point settings, defaults too (the loader makes points materials in pixels, size 1)', () => {
+        const exporter = tp.GLTFMaterialExtrasExtension.Export(writer())
+        const matDef: any = {}
+        exporter.writeMaterial(new tp.PointsMaterial2(), matDef)
+        expect(matDef.extensions[EXT]).toMatchObject({
+            pointsSizeMode: 'world', pointsSize: 1, pointsShape: 'circle', pointsMinPixelSize: 2, pointsMaxPixelSize: 50,
+        })
+        const unlitDef: any = {}
+        exporter.writeMaterial(new tp.UnlitMaterial(), unlitDef)
+        expect(unlitDef.extensions?.[EXT]?.pointsSize).toBeUndefined()
+    })
+
+    it('reads them back onto the PointsMaterial2 that GLTFLoader2 made (sizeAttenuation false: pixels)', async() => {
+        const source = new tp.PointsMaterial2({size: 0.05, sizeMode: 'attenuated', shape: 'square', minPixelSize: 3, maxPixelSize: 20})
+        const matDef: any = {}
+        tp.GLTFMaterialExtrasExtension.Export(writer()).writeMaterial(source, matDef)
+
+        // what GLTFLoader does for a points primitive: a PointsMaterial (PointsMaterial2 in GLTFLoader2), sizeAttenuation
+        // false, with the userData (and the extension data in it) of the glTF material
+        const loaded = new tp.PointsMaterial2()
+        loaded.sizeAttenuation = false
+        loaded.userData.gltfExtensions = {[EXT]: matDef.extensions[EXT]}
+        expect(loaded.sizeMode).toBe('pixels')
+        const scene = new tp.Scene()
+        scene.add(new tp.Points(new tp.BufferGeometry(), loaded))
+        const plugin = tp.GLTFMaterialExtrasExtension.Import(async() => ({}))({} as any)
+        await plugin.afterRoot!({scene, scenes: [scene]} as any)
+        expect([loaded.size, loaded.sizeMode, loaded.shape, loaded.minPixelSize, loaded.maxPixelSize]).toEqual([0.05, 'attenuated', 'square', 3, 20])
+    })
+})
+
+describe('pointsRaycastThreshold', () => {
+    const cloud = (material: any) => {
+        const g = new tp.BufferGeometry()
+        g.setAttribute('position', new tp.Float32BufferAttribute([0, 0, 0, 1, 0, 0], 3))
+        const points = new tp.Points(g, material)
+        points.position.set(0, 0, -10)
+        points.updateMatrixWorld(true)
+        return points
+    }
+    const raycaster = (camera?: any) => Object.assign(new tp.Raycaster(), {camera})
+
+    it('world mode without a camera or a render: half the size, with the object scale', () => {
+        const points = cloud(new tp.PointsMaterial2({size: 0.2}))
+        points.scale.setScalar(3)
+        points.updateMatrixWorld(true)
+        expect(pointsRaycastThreshold(points, raycaster())).toBeCloseTo(0.3)
+        expect(pointsRaycastThreshold(cloud(new tp.PointsMaterial2({sizeMode: 'pixels'})), raycaster())).toBeUndefined()
+        expect(pointsRaycastThreshold(cloud(new tp.PointsMaterial()), raycaster())).toBeUndefined()
+    })
+
+    it('pixel sizes become world units at the distance of the cloud, within the pixel limits', () => {
+        const camera = new tp.PerspectiveCamera(90, 1, 0.1, 100) // projection[1][1] = 1
+        camera.updateMatrixWorld(true)
+        const height = 1000 // about 2 * 10 / (1 * 1000) = 0.02 world units a pixel at that distance
+        const centre = Math.hypot(0.5, 10) // the distance to the bounding sphere's centre, (0.5, 0, -10)
+        const perPixel = 2 * centre / height
+        const pixels = cloud(new tp.PointsMaterial2({sizeMode: 'pixels', size: 10}))
+        pixels.material.lastViewHeight = height
+        expect(pointsRaycastThreshold(pixels, raycaster(camera))).toBeCloseTo(5 * perPixel, 6)
+        const world = cloud(new tp.PointsMaterial2({size: 0.2})) // 0.2 / perPixel = about 10 px, between 2 and 50
+        world.material.lastViewHeight = height
+        expect(pointsRaycastThreshold(world, raycaster(camera))).toBeCloseTo(0.1, 6)
+        const tiny = cloud(new tp.PointsMaterial2({size: 0.0001, minPixelSize: 4})) // clamped up to 4 px
+        tiny.material.lastViewHeight = height
+        expect(pointsRaycastThreshold(tiny, raycaster(camera))).toBeCloseTo(2 * perPixel, 6)
+    })
+
+    it('a threepipe Points object picks with the size of its points, and puts three.js\' threshold back', () => {
+        const points = cloud(new tp.PointsMaterial2({size: 0.2}))
+        tp.iObjectCommons.upgradeObject3D.call(points)
+        const r = raycaster()
+        r.ray.origin.set(1.08, 0, 0) // 0.08 from the point at x = 1: within its radius of 0.1
+        r.ray.direction.set(0, 0, -1)
+        expect(r.intersectObject(points).length).toBe(1)
+        expect(r.params.Points.threshold).toBe(1)
+        r.ray.origin.set(1.15, 0, 0) // 0.15 away: outside (three.js' default threshold of 1 would hit both points)
+        expect(r.intersectObject(points).length).toBe(0)
+    })
+})
+
+describe('PickingPlugin and points', () => {
+    it('the placeholder of points is a points material, and New Points Material is offered for points', () => {
+        const plugin = new tp.PickingPlugin()
+        const points = new tp.Points(new tp.BufferGeometry(), new tp.PointsMaterial2())
+        tp.iObjectCommons.upgradeObject3D.call(points)
+        expect(plugin.getPlaceholderMaterial(points)).toBe(tp.AssetImporter.DummyPointsMaterial)
+        points.material = tp.AssetImporter.DummyPointsMaterial
+        const buttons = plugin.objectMaterialManageUiConfig(points)
+        const shown = buttons.filter((b: any) => !(typeof b.hidden === 'function' ? b.hidden() : b.hidden)).map((b: any) => b.label)
+        expect(shown).toEqual(['New Points Material'])
+    })
+})

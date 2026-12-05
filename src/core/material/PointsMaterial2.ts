@@ -5,10 +5,12 @@ import {
     MaterialEventMap,
     PointsMaterial,
     PointsMaterialParameters,
+    Vector2,
+    Vector4,
     WebGLProgramParametersWithUniforms,
     WebGLRenderer,
 } from 'three'
-import {generateUiConfig, uiColor, uiDropdown, uiInput, uiNumber, UiObjectConfig, uiSlider, uiToggle} from 'uiconfig.js'
+import {generateUiConfig, uiColor, uiDropdown, uiImage, uiInput, uiNumber, UiObjectConfig, uiSlider, uiToggle} from 'uiconfig.js'
 import {IMaterial, IMaterialEventMap, IMaterialParameters, IMaterialUserData} from '../IMaterial'
 import {MaterialExtension} from '../../materials'
 import {AnimateTime, serialize, SerializationMetaType, shaderReplaceString, ThreeSerialization} from '../../utils'
@@ -48,13 +50,20 @@ export interface PointsSizeUniforms {
     pointsMinPixelSize: IUniform<number>
     pointsMaxPixelSize: IUniform<number>
     pointsPixelRatio: IUniform<number>
+    /**
+     * Half the height of the viewport being drawn into, in its pixels (`renderer.getCurrentViewport`), set before each
+     * draw. three.js' own `scale` is half the canvas' height in CSS pixels, also for a render target of another size (a
+     * small preview, a large snapshot), where its points come out too big or too small.
+     */
+    pointsHalfHeight: IUniform<number>
 }
 
-/** Declarations for {@link pointsSizeVertexGLSL}, before `main()`. Needs the `size` and `scale` uniforms of three.js' points shader. */
+/** Declarations for {@link pointsSizeVertexGLSL}, before `main()`. Needs the `size` uniform of three.js' points shader. */
 export const pointsSizeVertexParsGLSL = /* glsl */`
 uniform float pointsMinPixelSize;
 uniform float pointsMaxPixelSize;
 uniform float pointsPixelRatio;
+uniform float pointsHalfHeight;
 `
 
 /**
@@ -74,12 +83,13 @@ export const pointsSizeVertexGLSL = /* glsl */`
 		bool pointsPerspective = projectionMatrix[ 2 ][ 3 ] == - 1.0; // isPerspectiveMatrix, written out for shaders without <common>
 		#if POINTS_SIZE_MODE == 1
 			// world units: projected like a length at this depth, projectionMatrix[1][1] = 1 / tan(fov / 2) (perspective) or 2 / height (orthographic)
-			gl_PointSize = size * pointsObjectScale * projectionMatrix[ 1 ][ 1 ] * scale;
+			// (size is in CSS pixels times the pixel ratio: size / pointsPixelRatio is the size in world units)
+			gl_PointSize = size * pointsObjectScale * projectionMatrix[ 1 ][ 1 ] * pointsHalfHeight / pointsPixelRatio;
 			if ( pointsPerspective ) gl_PointSize /= - mvPosition.z;
 		#elif POINTS_SIZE_MODE == 2
-			// three.js' sizeAttenuation
+			// three.js' sizeAttenuation (its scale is pointsHalfHeight / pointsPixelRatio for the canvas)
 			gl_PointSize = size * pointsObjectScale;
-			if ( pointsPerspective ) gl_PointSize *= ( scale / - mvPosition.z );
+			if ( pointsPerspective ) gl_PointSize *= pointsHalfHeight / pointsPixelRatio / - mvPosition.z;
 		#else
 			gl_PointSize = size;
 		#endif
@@ -143,14 +153,13 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
     readonly setDirty = iMaterialCommons.setDirty
     dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}
     clone(track = false): this {return iMaterialCommons.clone(super.clone).call(this, track)}
-    declare map: ITexture | null
-    declare alphaMap: ITexture | null
 
     /** The uniforms of the point size code, see {@link PointsSizeUniforms} */
     readonly pointsUniforms: PointsSizeUniforms = {
         pointsMinPixelSize: {value: 2},
         pointsMaxPixelSize: {value: 50},
         pointsPixelRatio: {value: 1},
+        pointsHalfHeight: {value: 1},
     }
 
     constructor({customMaterialExtensions, ...parameters}: PointsMaterial2Parameters & IMaterialParameters = {}) {
@@ -219,6 +228,10 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
 
     @uiToggle() declare vertexColors: boolean
     @uiToggle() declare transparent: boolean
+    /** A texture on each point (a sprite), from its top left to its bottom right; times the color */
+    @uiImage('Map') declare map: ITexture | null
+    /** The alpha of each point from a texture (its green channel), as for `map` */
+    @uiImage('Alpha map') declare alphaMap: ITexture | null
 
     // region Material Extension
 
@@ -242,7 +255,10 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
 
         const f = [
             ['#include <clipping_planes_fragment>', 'mainStart'],
+            // points have no lighting or ambient occlusion: the three markers of the other materials are all here
             ['outgoingLight = diffuseColor.rgb;', 'beforeAccumulation'],
+            ['outgoingLight = diffuseColor.rgb;', 'beforeModulation'],
+            ['outgoingLight = diffuseColor.rgb;', 'afterModulation'],
         ]
         const v = [
             ['#include <color_vertex>', 'mainStart'],
@@ -259,7 +275,17 @@ export class PointsMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
     onBeforeRender = iMaterialCommons.onBeforeRenderOverride((renderer: WebGLRenderer) => {
         // three.js multiplies `size` by the pixel ratio; the pixel limits are in CSS pixels too
         this.pointsUniforms.pointsPixelRatio.value = renderer.getPixelRatio()
+        this.pointsUniforms.pointsHalfHeight.value = renderer.getCurrentViewport(PointsMaterial2._viewport).w / 2
+        this.lastViewHeight = renderer.getSize(PointsMaterial2._size).y
     })
+
+    /**
+     * The height of the renderer (CSS pixels) in the last render with this material: three.js sizes points by it.
+     * Used to find the size of the points on screen outside a render (picking, see `pointsRaycastThreshold`).
+     */
+    lastViewHeight = 0
+    private static _size = new Vector2()
+    private static _viewport = new Vector4()
     /** @ignore */
     onAfterRender = iMaterialCommons.onAfterRenderOverride(super.onAfterRender)
 

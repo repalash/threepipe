@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `pointsMaterial2` element (`PointsMaterial2`). The peer dependency is now `threepipe >=0.7.1-0`, the first version with it
+
 ## [0.2.1] - 2026-12-01
 
 ### Changed
