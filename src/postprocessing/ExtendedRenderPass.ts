@@ -345,6 +345,8 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
                 let blended = source === writeBuffer
                 this._renderTransmission(renderer, renderFn, writeBuffer && readBuffer ? rect => {
                     if (!blended || !rect.isEmpty()) {
+                        // the objects drawn so far are still in the renderbuffer when multisampled
+                        resolveMultisampleRect(renderer, this.transparentTarget, rect)
                         if (blended) setScissorUv(writeBuffer, rect)
                         this._blendPass.uniforms.tDiffuse2.value = this.transparentTarget.texture
                         // a full screen quad is an opaque object: drawn with every mode, not only transmission
