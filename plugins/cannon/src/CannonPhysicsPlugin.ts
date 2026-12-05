@@ -366,6 +366,21 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _moved = false
     private _drivenMoved = false
 
+    /**
+     * Runs the physics for `seconds` in frames of `frameTime` now, without rendering (the same steps as live): a scene
+     * settled before its first frame, a test. Returns whether anything moved.
+     */
+    simulate(seconds: number, frameTime = 1 / 60) {
+        if (!this.world) return false
+        let moved = false
+        for (let t = 0; t < seconds - 1e-9; t += frameTime) {
+            if (this._jointsDirty) this._buildJoints()
+            if (this._update(frameTime)) moved = true
+        }
+        if (moved) this._needsRedraw = true
+        return moved
+    }
+
     /** Steps the world for the frame and moves the objects; returns whether anything moved. */
     private _update(deltaTime: number) {
         if (this._driven.length) this._readDriven()

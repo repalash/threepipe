@@ -38,6 +38,16 @@ physics = viewer.addPluginSync(new CannonPhysicsPlugin(CANNON))
 getPhysicsPlugin(viewer) // the viewer's physics plugin, whichever it is
 ```
 
+## Examples
+
+Each has an engine dropdown that switches between Rapier and cannon-es live, with the physics time and the body count:
+
+- [Physics Playground](https://threepipe.org/examples/#rapier-physics-plugin): a brick wall, a plank tower, dominoes, a rain of boxes and balls, a kinematic sweeper, balls thrown with a click.
+- [Demolition](https://threepipe.org/examples/#physics-demolition): a tower of 360 blocks, a wrecking ball on a rope joint, a cannon.
+- [Marble Run](https://threepipe.org/examples/#physics-marble-run): ramps, a kinematic paddle wheel and lift, sensors counting marbles.
+- [Ragdolls](https://threepipe.org/examples/#physics-ragdolls): a skinned character as a ragdoll from its own skeleton, down the stairs.
+- [Character](https://threepipe.org/examples/#physics-character): the character controller on steps, slopes, crates and moving platforms.
+
 ## Components
 
 Plain data (like Box3D's definition structs), saved with their objects, with a generated UI. They are built in the

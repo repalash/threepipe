@@ -241,10 +241,11 @@ export class RagdollComponent extends Object3DComponent {
         // the components (after every proxy exists: a joint finds its target's body)
         for (const part of this.parts) {
             const o = part.proxy as IObject3D
-            part.components.push(ecp.addComponent(o, {type: PhysicsBodyComponent.ComponentType, state: {mass: part.mass, angularDamping: this.angularDamping, linearDamping: 0.05}}).component as APhysicsComponent)
+            // the collider first: the body is made with it (else with a fallback from the proxy, which has no geometry)
             part.components.push(ecp.addComponent(o, {type: PhysicsColliderComponent.ComponentType, state: {
                 shape: 'capsule', fit: false, radius: part.radius, halfHeight: Math.max(part.length / 2 - part.radius, 0), friction: this.friction,
             }}).component as APhysicsComponent)
+            part.components.push(ecp.addComponent(o, {type: PhysicsBodyComponent.ComponentType, state: {mass: part.mass, angularDamping: this.angularDamping, linearDamping: 0.05}}).component as APhysicsComponent)
             if (!part.parent) continue
             const j = ecp.addComponent(o, PhysicsJointComponent).component
             part.components.push(j)

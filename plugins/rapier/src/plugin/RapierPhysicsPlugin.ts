@@ -378,6 +378,23 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
+    /**
+     * Runs the physics for `seconds` in frames of `frameTime` now, without rendering (the same steps as live): a scene
+     * settled before its first frame, a test. Returns whether anything moved.
+     */
+    simulate(seconds: number, frameTime = 1 / 60) {
+        const p = this.physics
+        if (!p) return false
+        let moved = false
+        for (let t = 0; t < seconds - 1e-9; t += frameTime) {
+            this._flushRemovals()
+            if (this._jointsDirty) this._buildJoints()
+            if (p.update(frameTime)) moved = true
+        }
+        if (moved) this._needsRedraw = true
+        return moved
+    }
+
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
         // before the components' update (EntityComponentPlugin runs at order 1): they see this frame's poses
@@ -1336,9 +1353,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     setPose(object: Object3D, position: V3Like, quaternion?: Q4Like) {
         const r = this._byObject.get(object)
         if (!r) return
-        if (r.driven) setObjectWorldPose(object, position, quaternion)
         r.body.setTranslation(position, true)
         if (quaternion) r.body.setRotation(quaternion, true)
+        if (r.driven) {
+            // the object goes there and the body starts following it from there (a teleport, not a sweep)
+            setObjectWorldPose(object, position, quaternion)
+            this.physics?.drive(object, r.body)
+            return
+        }
         if (r.type === 'kinematic' && !r.driven) {
             r.body.setNextKinematicTranslation(position)
             if (quaternion) r.body.setNextKinematicRotation(quaternion)
