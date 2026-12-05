@@ -322,9 +322,20 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
         return EntityComponentPlugin.GetComponentInParent(c.object, RapierBodyComponent) as RapierBodyComponent | null
     }
 
+    /**
+     * The first component of a play (none playing before): the fixed-step clock starts over. Carried over from the last
+     * play, and grown by the frames while stopped, the time left over made a play after a stop step on other frames than
+     * the first, and not replay its poses for the same frame times (5 ms frames at 1/120 s steps). Bodies made through
+     * the code API go on as they were; only when their next step lands moves.
+     */
+    private _playStarts() {
+        if (!this._bodyComps.size && !this._colliderComps.size) this.physics?.resetStepClock()
+    }
+
     /** Called by {@link RapierBodyComponent.start}. */
     addBodyComponent(c: RapierBodyComponent) {
         if (this._bodyComps.has(c)) return
+        this._playStarts()
         this._bodyComps.add(c)
         const o = c.object
         if (!this._saved.has(o)) this._saved.set(o, {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()})
@@ -375,6 +386,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
     /** Called by {@link RapierColliderComponent.start}. */
     addColliderComponent(c: RapierColliderComponent) {
         if (this._colliderComps.has(c)) return
+        this._playStarts()
         this._colliderComps.add(c)
         if (!this.physics) return
         const body = this._bodyOf(c)

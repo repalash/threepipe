@@ -149,6 +149,26 @@ describe('RapierPhysicsPlugin with components', () => {
         bodies.forEach((b, i) => expect(b.position.equals(midway[i])).toBe(true))
     })
 
+    test('a play after a stop replays the same poses for the same frame times, whatever the frames while stopped (5 ms frames)', () => {
+        // the fixed step is 1/120 s: a 5 ms frame steps only on some frames, by the time carried over. Carried over from
+        // the last play and grown by the frames while stopped, the second play stepped on other frames than the first
+        const ctx = setup()
+        const {ecp, frame} = ctx
+        const {bodies} = pile(ctx, 4)
+        const play = () => {
+            ecp.start()
+            const poses: string[] = []
+            for (let i = 0; i < 61; i++) { frame(5); poses.push(bodies.map(b => b.position.toArray().join(',')).join(';')) }
+            ecp.stop()
+            return poses
+        }
+        const first = play()
+        // stopped for a few frames of another length (7 ms: not a whole number of steps)
+        for (let i = 0; i < 3; i++) frame(7)
+        const second = play()
+        expect(second).toEqual(first)
+    })
+
     test('userData.physicsMass is the mass default; physicsMass 0 makes a body fixed', () => {
         const ctx = setup({running: true})
         const {ecp, add, plugin} = ctx
