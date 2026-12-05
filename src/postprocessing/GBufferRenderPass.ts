@@ -129,7 +129,9 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     }
 
     preprocessObject = (object: IObject3D) => {
-        if (object.customDepthMaterial) {
+        // points draw with the override material of the pass, which sizes them (PointsDrawState), in its depth packing and
+        // with its transparency rules; their customDepthMaterial is for the shadow maps (RGBA packing)
+        if (!(object as {isPoints?: boolean}).isPoints && object.customDepthMaterial) {
             const mat = object.customDepthMaterial
             mat.allowOverride = false
             const current = object.material
