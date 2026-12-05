@@ -4,7 +4,9 @@ All notable changes to this project will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
-## [0.7.0-r182.1] - 2026-11-27
+## [0.8.0-r182.1] - 2026-12-05
+
+Was 0.7.0-r182.1 (not published), which sorts below the released 0.7.0.
 
 Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `three-r182`, with `three-modded` and `three-types-modded` 0.182.10001-rc.1: the changes listed under [Unreleased] below, the r172, r177, r180 and r181 upgrades among them.
 
@@ -12,7 +14,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ```json
 "dependencies": {
-    "threepipe": "0.7.0-r182.1",
+    "threepipe": "0.8.0-r182.1",
     "three": "npm:three-modded@0.182.10001-rc.1",
     "@types/three": "npm:three-types-modded@0.182.10001-rc.1"
 },
@@ -66,7 +68,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
   - **Breaking** the `PhysicalMaterial` struct of the shaders splits its colors (three.js r182, #32190): `diffuseColor` is the base color and `diffuseContribution` the diffuse part, `specularColor` the dielectric F0 and `specularColorBlended` the F0 mixed with the base color by metalness. Shader patches that read `material.diffuseColor` or `material.specularColor` for the lighting use `diffuseContribution` and `specularColorBlended`, as the webgi-plugins patches (SSGI, SSR, `Reflector2`, `AnisotropyPlugin`) now do
   - `MeshNormalMaterial` writes `normalize( normal ) * 0.5 + 0.5` (three.js r182); the world normals view of `ViewOverridesPlugin` replaces that line
   - `SSContactShadowsPlugin` (webgi-plugins) adds the contact shadow to each `getShadow` of three.js r182 (one for each shadow map type; with the default `PCFShadowMap` the material did not compile), and to every directional and spot call, also those that `CascadedShadowsPlugin` adds (with both plugins a material did not compile, also before r182)
-  - `VOXLoadPlugin` (extra-importers) uses the `VOXLoader` result of three.js r182 (#32488): the scene of the file, so its models keep their positions; `VOXMesh` is deprecated. The r182 release candidates of webgi-plugins and extra-importers need threepipe 0.7.0-r182.1 (peer range `>=0.7.0-r182.1`)
+  - `VOXLoadPlugin` (extra-importers) uses the `VOXLoader` result of three.js r182 (#32488): the scene of the file, so its models keep their positions; `VOXMesh` is deprecated. The r182 release candidates of webgi-plugins and extra-importers need threepipe 0.8.0-r182.1 (peer range `>=0.8.0-r182.1`)
   - `ICameraControls.domElement` can be an `SVGElement`, as `Controls.domElement` in the r182 types
   - `OrbitControls` (and `OrbitControls3`) listen to `pointermove` and `pointerup` on the document of their element (`domElement.ownerDocument`, three.js r182), so a drag goes on outside the canvas; an element without an `ownerDocument` (a fake one in tests, an `OffscreenCanvas`) does not work with them
   - PBR materials look different with three.js r182: the indirect light computes multiple scattering separately for the dielectric and the metal parts and mixes them by metalness; the diffuse energy conservation uses the dielectric scattering of each color channel instead of its maximum; the multiple-scattering compensation of direct light (`BRDF_GGX_Multiscatter`) has a corrected denominator; the iridescence of metals uses the base color; sheen has energy compensation in direct and indirect light, a new albedo fit, and its roughness is clamped at 0.0001 instead of 0.07; `V_GGX_SmithCorrelated_Anisotropic` is no longer clamped to 1, which changes the anisotropic lobe of `AnisotropyPlugin` (webgi-plugins) too
