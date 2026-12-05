@@ -9,10 +9,11 @@ import {
     LoadingScreenPlugin,
     Mesh,
     PhysicalMaterial,
+    PhysicsColliderComponent,
     ThreeViewer,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {RapierColliderComponent, RapierPhysicsPlugin, signedVolume} from '@threepipe/rapier/plugin'
+import {RapierPhysicsPlugin, signedVolume} from '@threepipe/rapier/plugin'
 import {SoftDamageComponent, SoftDamagePlugin, standInBody, XRAY_MODES} from '@threepipe/soft-damage/plugin'
 // your own Rapier module: the standard build or the deterministic one (@dimforge/rapier3d-deterministic-compat)
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -60,14 +61,14 @@ async function init() {
     ground.position.y = -0.5
     ground.receiveShadow = true
     ground.name = 'Ground'
-    ecp.addComponent(ground, RapierColliderComponent).component.friction = 0.8
+    ecp.addComponent(ground, PhysicsColliderComponent).component.friction = 0.8
 
     // the wall: a collider component (a fixed box from its geometry), its face at z = 6
     const wall = viewer.scene.addObject(new Mesh(new BoxGeometry(5, 1.6, 1), new PhysicalMaterial({color: '#b9b4aa', roughness: 0.85})))
     wall.position.set(0, 0.8, 6.5)
     wall.castShadow = wall.receiveShadow = true
     wall.name = 'Wall'
-    ecp.addComponent(wall, RapierColliderComponent)
+    ecp.addComponent(wall, PhysicsColliderComponent)
 
     // the car: the stand-in body's outer surface (+z forward, its origin on the ground) as a mesh
     const surface = standInBody().surface.tessellate(0.04)

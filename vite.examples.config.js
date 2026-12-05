@@ -36,6 +36,7 @@ const alias = {
     // the subpath first: an alias also matches the ids that start with its key and a slash
     '@threepipe/rapier/plugin': path.resolve(import.meta.dirname, './plugins/rapier/src/plugin/index.ts'),
     '@threepipe/rapier': path.resolve(import.meta.dirname, './plugins/rapier/src/index.ts'),
+    '@threepipe/cannon': path.resolve(import.meta.dirname, './plugins/cannon/src/index.ts'),
     '@threepipe/soft-damage/plugin': path.resolve(import.meta.dirname, './plugins/soft-damage/src/plugin/index.ts'),
     '@threepipe/soft-damage': path.resolve(import.meta.dirname, './plugins/soft-damage/src/index.ts'),
     '@threepipe/webgi-plugins': path.resolve(import.meta.dirname, './plugins/webgi-plugins/src/index.ts'),

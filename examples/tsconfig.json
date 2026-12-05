@@ -27,6 +27,7 @@
             "@threepipe/plugins-*": ["../plugins/*/src"],
             "@threepipe/rapier": ["../plugins/rapier/src"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/src/plugin"],
+            "@threepipe/cannon": ["../plugins/cannon/src"],
             "@threepipe/soft-damage": ["../plugins/soft-damage/src"],
             "@threepipe/soft-damage/plugin": ["../plugins/soft-damage/src/plugin"],
             "threepipe": ["../src/"]
