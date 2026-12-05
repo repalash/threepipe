@@ -77,7 +77,7 @@ export class ColorTintPlugin extends AScreenPassExtensionPlugin {
 
 ## How It Works
 
-1. On `onAdded`: registers itself as a material extension on `viewer.renderManager.screenPass.material`
+1. On `onAdded`: registers itself as an extension of the screen pass with `viewer.renderManager.screenPass.registerExtension(this)` (and `unregisterExtension` on `onRemove`)
 2. During shader compilation, `shaderExtender()` prepends `_shaderPatch` before `#glMarker` in the ScreenPass fragment shader
 3. `parsFragmentSnippet` injects uniform declarations and helper functions before `main()`
 4. The `@uniform` decorator syncs TypeScript property values to GPU uniforms automatically

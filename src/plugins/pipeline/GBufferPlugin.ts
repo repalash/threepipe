@@ -293,7 +293,7 @@ export class GBufferPlugin
         if (this.isPrimaryGBuffer) {
             this._viewer.renderManager.gbufferTarget = this.target
             this._viewer.renderManager.gbufferUnpackExtension = this.unpackExtension
-            this._viewer.renderManager.screenPass.material.registerMaterialExtensions([this.unpackExtension])
+            this._viewer.renderManager.screenPass.registerExtension(this.unpackExtension)
             this._isPrimaryGBufferSet = true
         }
     }
@@ -308,7 +308,7 @@ export class GBufferPlugin
         if (this._isPrimaryGBufferSet) { // using a separate flag as when isPrimaryGBuffer is changed, we cannot check it.
             this._viewer.renderManager.gbufferTarget = undefined
             this._viewer.renderManager.gbufferUnpackExtension = undefined
-            // this._viewer.renderManager.screenPass.material.unregisterMaterialExtensions([this.unpackExtension]) // todo
+            // this._viewer.renderManager.screenPass.unregisterExtension(this.unpackExtension) // todo
             this._isPrimaryGBufferSet = false
         }
     }

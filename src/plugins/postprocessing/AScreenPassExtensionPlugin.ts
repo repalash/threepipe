@@ -87,12 +87,12 @@ export abstract class AScreenPassExtensionPlugin<TE extends AViewerPluginEventMa
         }, (gbuffer)=>{
             gbuffer.unregisterGBufferUpdater(this.constructor.PluginType)
         }, this)
-        viewer.renderManager.screenPass.material.registerMaterialExtensions([this])
+        viewer.renderManager.screenPass.registerExtension(this)
     }
 
     onRemove(viewer: ThreeViewer) {
         viewer.getPlugin(GBufferPlugin)?.unregisterGBufferUpdater(this.constructor.PluginType)
-        viewer.renderManager.screenPass.material.unregisterMaterialExtensions([this])
+        viewer.renderManager.screenPass.unregisterExtension(this)
         super.onRemove(viewer)
     }
 

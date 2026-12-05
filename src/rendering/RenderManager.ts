@@ -14,7 +14,6 @@ import {
     NoToneMapping,
     OneMinusConstantAlphaFactor,
     PCFShadowMap,
-    RenderTargetOptions,
     ShaderChunk,
     ShaderLib,
     ShadowMapType,
@@ -41,7 +40,6 @@ import {
 import {
     base64ToArrayBuffer,
     canvasFlipY,
-    Class,
     getOrCall,
     onChange2,
     serializable,
@@ -58,7 +56,7 @@ import {
     uiToggle,
 } from 'uiconfig.js'
 import {UiTags} from '../ui/uiconfig'
-import {bindToValue, generateUUID, textureDataToImageData} from '../three'
+import {bindToValue, textureDataToImageData} from '../three'
 import {BlobExt, EXRExporter2} from '../assetmanager'
 import {IRenderManagerEventMap, RendererBlitOptions} from '../core/IRenderer'
 
@@ -908,86 +906,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     }
 
     // endregion
-
-    protected _createTargetClass(clazz: Class<WebGLRenderTarget>, size: number[], options: RenderTargetOptions): IRenderTarget {
-        const processNewTarget = this._processNewTarget
-        const disposeTarget = this.disposeTarget.bind(this)
-        return new class RenderTarget extends clazz implements IRenderTarget {
-            isTemporary?: boolean
-            sizeMultiplier?: number
-            uuid: string
-            readonly assetType = 'renderTarget'
-            name = 'RenderTarget'
-            // texture: ValOrArr<Texture&{_target: IRenderTarget}>
-            declare textures: ITexture[]
-            get texture(): ITexture {
-                return this.textures[0]
-            }
-            set texture(value: ITexture) {
-                this.textures[0] = value
-            }
-
-            constructor(public readonly renderManager: IRenderManager, ...ps: any[]) {
-                super(...ps)
-                this.uuid = generateUUID()
-                const ops = ps[ps.length - 1] as RenderTargetOptions
-                const colorSpace = ops?.colorSpace
-                this._initTexture(colorSpace)
-            }
-
-            private _initTexture(colorSpace?: string) {
-                const init = (t: ITexture)=>{
-                    if (colorSpace !== undefined) t.colorSpace = colorSpace
-                    if (!t.userData) t.userData = {}
-                    t._target = this
-                    ;(t as any).toJSON = () => ({ // todo use readRenderTargetPixels as data url or data buffer.
-                        isRenderTargetTexture: true,
-                    }) // so that it doesn't get serialized
-                }
-                if (Array.isArray(this.textures) && this.textures.length > 1) {
-                    this.textures.forEach(init)
-                } else {
-                    init(this.texture)
-                }
-            }
-
-            setSize(w: number, h: number, depth?: number) {
-                super.setSize(Math.floor(w), Math.floor(h), depth)
-                // console.log('setSize', w, h, depth)
-                return this
-            }
-
-            clone(trackTarget = true): any {
-                if (this.isTemporary) throw 'Cloning temporary render targets not supported' // todo why?
-                if (Array.isArray(this.texture)) throw 'Cloning multiple render targets not supported'
-                // Note: todo: webgl render target.clone messes up the texture, by not copying isRenderTargetTexture prop and maybe some other stuff. So its better to just create a new one
-                // const cloned = super.clone() as IRenderTarget
-                const cloned = new (this.constructor as Class<typeof this>)(this.renderManager)
-                cloned.copy(this as any)
-                cloned._initTexture((Array.isArray(this.texture) ? this.texture[0] : this.texture)?.colorSpace)
-                const tex = cloned.texture
-                if (Array.isArray(tex)) tex.forEach(t => t.isRenderTargetTexture = true)
-                else tex.isRenderTargetTexture = true
-                return processNewTarget(cloned, this.sizeMultiplier || 1, trackTarget)
-            }
-
-            // copy(source: IRenderTarget|RenderTarget): this {
-            //     super.copy(source as any)
-            //     return this
-            // }
-
-            // Note - by default unregister need to be false.
-            dispose(unregister = false) {
-                if (unregister === true) disposeTarget(this, true)
-                else super.dispose()
-            }
-
-            // required for uiconfig.js. see UiConfigMethods.getValue
-            // eslint-disable-next-line @typescript-eslint/naming-convention
-            _ui_isPrimitive = true
-
-        }(this, ...size, options)
-    }
 
     static ShaderChunk = ShaderChunk
     static ShaderLib = ShaderLib

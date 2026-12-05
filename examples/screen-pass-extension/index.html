@@ -60,7 +60,7 @@
             },
             // add other properties like computeCacheKey etc
         } /*as MaterialExtension */
-        viewer.renderManager.screenPass.material.registerMaterialExtensions([extension])
+        viewer.renderManager.screenPass.registerExtension(extension)
 
         async function init() {
             viewer.scene.backgroundColor.set(0)

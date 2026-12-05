@@ -36,10 +36,13 @@ export function isPixelFormat(format: AnyPixelFormat): format is PixelFormat {
     return pixelFormats.has(format)
 }
 
-export function getTextureDataType(renderer?: WebGLRenderer): TextureDataType {
+export function getTextureDataType(renderer?: WebGLRenderer | {isWebGPURenderer: true}): TextureDataType {
     if (!renderer) return UnsignedByteType
-    const halfFloatSupport = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')
-    const floatSupport = renderer.capabilities.isWebGL2 || renderer.extensions.has('OES_texture_float') || renderer.extensions.has('WEBGL_color_buffer_float')
+    if ((renderer as {isWebGPURenderer?: boolean}).isWebGPURenderer) return HalfFloatType // half float textures and render targets are core in WebGPU and in the WebGL 2 fallback
+    const gl = renderer as WebGLRenderer
+    if (!gl.extensions) return UnsignedByteType
+    const halfFloatSupport = gl.extensions.has('EXT_color_buffer_half_float') || gl.capabilities.isWebGL2 && gl.extensions.has('EXT_color_buffer_float')
+    const floatSupport = gl.capabilities.isWebGL2 || gl.extensions.has('OES_texture_float') || gl.extensions.has('WEBGL_color_buffer_float')
     return halfFloatSupport ? HalfFloatType : floatSupport ? FloatType : UnsignedByteType
 }
 
