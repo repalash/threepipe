@@ -11,6 +11,12 @@
 .sh-plus path { fill: none; stroke: var(--sh-accent); stroke-width: 1.5; }
 .sh-plus.sh-hover circle { opacity: 1; }
 .sh-halo { fill: none; stroke: var(--sh-accent); stroke-width: 1.5; opacity: .45; }
+/* the axes (an axis lock): red x, green y, blue z; a guide line along the locked axis */
+.sh-axis-x { --sh-accent: #f2464b; }
+.sh-axis-y { --sh-accent: #2fbf5b; }
+.sh-axis-z { --sh-accent: #3b82f6; }
+.sh-line.sh-axis { stroke-width: 2; opacity: 1; }
+.sh-guide { stroke-dasharray: 6 4; opacity: .8; }
 .sh-hint {
   /* --sh-hint-bottom: an app with a bar at the bottom of the viewer puts the hint above it */
   position: absolute; left: 50%; bottom: var(--sh-hint-bottom, 16px); transform: translateX(-50%); z-index: 13; display: none;

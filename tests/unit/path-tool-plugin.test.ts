@@ -254,10 +254,15 @@ describe('PathToolPlugin', {timeout}, () => {
         test('the keys are actions of the viewer, removed with the plugin', () => {
             const {plugin, viewer} = setup()
             const ids = viewer.actions.list('Path').map((a: any) => a.id)
-            expect(ids).toEqual(['pathTool.draw', 'pathTool.editSelected', 'pathTool.pen', 'pathTool.done', 'pathTool.back', 'pathTool.removePoint'])
+            const tool = ['pathTool.pen', 'pathTool.done', 'pathTool.back', 'pathTool.removePoint']
+            const axes = ['pathTool.axisX', 'pathTool.axisY', 'pathTool.axisZ']
+            expect(ids).toEqual(['pathTool.draw', 'pathTool.editSelected', ...tool, ...axes])
             expect(viewer.actions.shortcutOf('pathTool.draw')).toBe('Shift+KeyP')
+            expect(viewer.actions.shortcutOf('pathTool.axisX')).toEqual(['KeyX', 'Shift+KeyX'])
             // the keys of the active tool are above the selection and the pivot edit
-            expect(plugin.actions.filter(a => a.priority === 2).map(a => a.id)).toEqual(['pathTool.pen', 'pathTool.done', 'pathTool.back', 'pathTool.removePoint'])
+            expect(plugin.actions.filter(a => a.priority === 2).map(a => a.id)).toEqual(tool)
+            // the axis locks (during a drag) are above the axis keys of a gizmo too
+            expect(plugin.actions.filter(a => a.priority === 3).map(a => a.id)).toEqual(axes)
             plugin.onRemove(viewer)
             expect(viewer.actions.list('Path')).toEqual([])
         })
@@ -357,6 +362,76 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(arr(curve.points[1])).toEqual([0, 2, 0])
             undoManager.redo()
             expect(arr(curve.points[1])).toEqual([1, 3, 0])
+        })
+
+        test('the selected point has the arrows of the axes: a drag of one moves the point along its axis only, one undo step', () => {
+            const {plugin, line, click, frame, ev, screen, svg, undoManager} = setup()
+            const curve = spline()
+            plugin.edit(line(curve))
+            expect(svg().innerHTML).not.toContain('sh-axis')
+            click(new Vector3(0, 2, 0))
+            expect(plugin.selectedPoint).toBe(1)
+            frame()
+            // the camera looks along z: no z arrow
+            expect(svg().innerHTML).toContain('sh-axis-x')
+            expect(svg().innerHTML).toContain('sh-axis-y')
+            expect(svg().innerHTML).not.toContain('sh-axis-z')
+            // the x arrow is 40 px to the right of the point; drag it 100 px to the right, then up
+            const s = screen(new Vector3(0, 2, 0))
+            const at = (dx: number, dy: number, extra?: any) => ev({clientX: s.clientX + dx, clientY: s.clientY + dy}, extra)
+            const down = at(40, 0)
+            win.fire('pointerdown', down)
+            expect(down.stopPropagation).toHaveBeenCalled()
+            win.fire('pointermove', at(140, 0, {buttons: 1}))
+            const unit = H / (2 * 10 * Math.tan(22.5 * Math.PI / 180)) // px for a world unit at the point
+            expect(near(curve.points[1], [100 / unit, 2, 0])).toBe(true)
+            win.fire('pointermove', at(140, -80, {buttons: 1}))
+            expect(curve.points[1].y).toBeCloseTo(2)
+            expect(curve.points[1].z).toBeCloseTo(0)
+            // no arrows during the drag, a guide line along the axis
+            expect(svg().innerHTML).not.toContain('sh-diamond')
+            expect(svg().innerHTML).toContain('sh-guide sh-axis-x')
+            win.fire('pointerup', at(140, -80))
+            expect(svg().innerHTML).toContain('sh-axis-x')
+            undoManager.undo()
+            expect(arr(curve.points[1])).toEqual([0, 2, 0])
+        })
+
+        test('X, Y and Z during the drag of a point lock its axis, the same key again unlocks it; Shift is not used while locked', async() => {
+            const {plugin, viewer, line, press, ev, screen, key, hint, svg, undoManager} = setup()
+            const curve = spline()
+            plugin.edit(line(curve))
+            expect(viewer.actions.get('pathTool.axisX').enabled()).toBe(false)
+            press(new Vector3(0, 2, 0))
+            expect(hint().innerHTML).toContain('Lock an axis')
+            win.fire('pointermove', ev(screen(new Vector3(1, 3, 0)), {buttons: 1}))
+            expect(arr(curve.points[1])).toEqual([1, 3, 0])
+            // locked: on the x line through the point at the press, nearest to the pointer
+            await key('x')
+            expect(curve.points[1].y).toBeCloseTo(2)
+            expect(curve.points[1].z).toBeCloseTo(0)
+            expect(curve.points[1].x).toBeGreaterThan(0.5)
+            expect(hint().innerHTML).toContain('On the X axis')
+            expect(svg().innerHTML).toContain('sh-guide sh-axis-x')
+            win.fire('pointermove', ev(screen(new Vector3(2, 5, 1)), {buttons: 1}))
+            expect(curve.points[1].y).toBeCloseTo(2)
+            expect(curve.points[1].z).toBeCloseTo(0)
+            // unlocked: the point goes back under the pointer, on the plane facing the camera
+            await key('x')
+            const pointer = screen(new Vector3(2, 5, 1)), point = screen(curve.points[1].clone())
+            expect(Math.hypot(point.clientX - pointer.clientX, point.clientY - pointer.clientY)).toBeLessThan(0.5)
+            expect(svg().innerHTML).not.toContain('sh-guide')
+            win.fire('pointermove', ev(screen(new Vector3(2, 4, 0)), {buttons: 1}))
+            expect(arr(curve.points[1])).toEqual([2, 4, 0])
+            // y, with Shift held: the height changes, x and z stay at the press
+            await key('y')
+            win.fire('pointermove', ev(screen(new Vector3(3, 0, 0)), {buttons: 1, shiftKey: true}))
+            expect(near(curve.points[1], [0, 0, 0])).toBe(true)
+            win.fire('pointerup', ev(screen(new Vector3(3, 0, 0))))
+            expect(viewer.actions.get('pathTool.axisX').enabled()).toBe(false)
+            expect(hint().innerHTML).not.toContain('Lock an axis')
+            undoManager.undo()
+            expect(arr(curve.points[1])).toEqual([0, 2, 0])
         })
 
         test('an undo during a drag ends the drag first: the point comes back, no undo step on release', () => {

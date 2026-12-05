@@ -50,7 +50,8 @@ export interface PathToolOptions {
     linewidth?: number
 }
 
-type PathHandle = {kind: 'point', index: number} | {kind: 'add', segment: number} | {kind: 'draft'}
+type Axis = 'x' | 'y' | 'z'
+type PathHandle = {kind: 'point', index: number} | {kind: 'add', segment: number} | {kind: 'axis', index: number, axis: Axis} | {kind: 'draft'}
 
 /** The state of a curve for undo: the curve object and each of its vectors with its value */
 interface CurveState {
@@ -77,6 +78,11 @@ const SEGMENT_SAMPLES = 24
  */
 const MAX_PLANE_DEPTH = 3
 const UP = new Vector3(0, 1, 0)
+const AXES: Record<Axis, Vector3> = {x: new Vector3(1, 0, 0), y: UP, z: new Vector3(0, 0, 1)}
+/** The length of the axis arrows on the selected point, px */
+const AXIS_LENGTH = 40
+/** An axis shorter than this on the screen (the camera looks along it) has no arrow, px */
+const AXIS_MIN = 12
 
 /** The generator parameters of the geometry of an object (GeometryGeneratorPlugin) */
 function genParams(o: IObject3D | null | undefined): {curve?: Curve<any>, closePath?: boolean} | undefined {
@@ -123,12 +129,14 @@ function isVisible(o: Object3D | null): boolean {
  * Start it with {@link draw} (a new path, with the pen on) or {@link edit} (an object), or double-click a line
  * (`editOnDoubleClick`). Its keys are actions in `viewer.actions`: Shift+P draws a path, Enter edits the selected line,
  * and while the tool is on: P turns the pen on or off, Enter is done, Esc cancels a drag, then turns the pen off, then
- * is done, Delete or Backspace removes the selected point (or the last drawn one).
+ * is done, Delete or Backspace removes the selected point (or the last drawn one), and during the drag of a point X, Y
+ * or Z locks it to that world axis (the same key again unlocks it).
  *
  * Edit (the pen off):
  * - drag a point to move it, on a plane facing the camera through the point; hold <kbd>Shift</kbd> (also during the
  *   drag) to keep its height. Moving an anchor moves its Bezier handles, a joint moves both curves, and a handle of a
  *   smooth point keeps it smooth,
+ * - drag an arrow of the selected point (red X, green Y, blue Z) to move it along that world axis,
  * - click a `+` between two points to add one there (and drag it),
  * - <kbd>Alt</kbd> + click a point to remove it, or select it and press <kbd>Delete</kbd> (a Bezier handle goes back to
  *   its anchor),
@@ -215,7 +223,16 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         id: 'pathTool.removePoint', label: 'Remove the selected point', group: 'Path', shortcut: ['Delete', 'Backspace'], priority: 2,
         enabled: () => this._active,
         run: () => this._removeKey(),
-    }]
+    }, ...(['x', 'y', 'z'] as Axis[]).map((a): ViewerAction => {
+        const A = a.toUpperCase()
+        return {
+            // also with Shift, held to keep the height when the key is pressed. Above the axis keys of a gizmo (priority
+            // up to 2, gizmoKeyboardHandler), only during the drag of a point
+            id: 'pathTool.axis' + A, label: `Lock the drag to the ${A} axis, or unlock it`, group: 'Path', shortcut: ['Key' + A, 'Shift+Key' + A], priority: 3,
+            enabled: () => this._active && !!this._dragOrigin,
+            run: () => this._lockAxis(a),
+        }
+    })]
 
     private _active = false
     private _pen = false
@@ -242,6 +259,10 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     private _orbit = false
     /** A pen drag that pulls out the handles of a point */
     private _pulling = false
+    /** The world position of a 3D point at the press of its drag, during the drag: X, Y and Z lock an axis through it */
+    private _dragOrigin: Vector3 | null = null
+    /** The axis that the drag of a point is locked to (its arrow, or X, Y or Z during the drag) */
+    private _lock: Axis | null = null
     private _unregister?: () => void
 
     private _layer = new ScreenHandles<PathHandle>({
@@ -482,25 +503,41 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     /** The hint, the cursor, the overlay and the UI follow the state */
     private _update() {
-        const layer = this._layer
-        if (this._active) {
-            const k = (id: string) => {
-                const key = this._viewer?.actions?.shortcutOf(id)
-                const first = Array.isArray(key) ? key[0] : key
-                return first ? `<kbd>${formatShortcut(first)}</kbd> ` : ''
-            }
-            // the pen with no active end: the path is closed
-            const drawing = this._pen && (this._activeEnd || !this._object)
-            layer.hint = !this._pen ?
-                `Drag a point to move it · Click <b>+</b> to add a point · <kbd>Alt</kbd>-click a point to remove it · ${k('pathTool.pen')}Pen · ${k('pathTool.done')}Done` :
+        this._setHint()
+        this._cursor()
+        this._layer.redraw()
+        this.uiConfig?.uiRefresh?.(true)
+        this.dispatchEvent({type: 'stateChange'})
+    }
+
+    /** The hint of the state: the keys of the drag of a point during one */
+    private _setHint() {
+        if (!this._active) return
+        const k = (id: string) => {
+            const key = this._viewer?.actions?.shortcutOf(id)
+            const first = Array.isArray(key) ? key[0] : key
+            return first ? `<kbd>${formatShortcut(first)}</kbd> ` : ''
+        }
+        const axes = (['x', 'y', 'z'] as Axis[]).filter(a => a !== this._lock).map(a => k('pathTool.axis' + a.toUpperCase())).join('')
+        // the pen with no active end: the path is closed
+        const drawing = this._pen && (this._activeEnd || !this._object)
+        this._layer.hint = this._dragOrigin ?
+            this._lock ?
+                `On the ${this._lock.toUpperCase()} axis · ${k('pathTool.axis' + this._lock.toUpperCase())}Unlock · ${axes}Another axis · ${k('pathTool.back')}Cancel` :
+                `${axes}Lock an axis · <kbd>Shift</kbd> Keep the height · ${k('pathTool.back')}Cancel` :
+            !this._pen ?
+                `Drag a point to move it${this._arrowPoint() !== null ? ', or an arrow along its axis' : ''} · Click <b>+</b> to add a point · <kbd>Alt</kbd>-click a point to remove it · ${k('pathTool.pen')}Pen · ${k('pathTool.done')}Done` :
                 drawing ?
                     `Click to add a point, drag to curve it · ${this._object ? 'Click the first point to close · ' : ''}<kbd>Shift</kbd> Keep the height · <kbd>Space</kbd>-drag Rotate the view · ${k('pathTool.back')}Stop drawing` :
                     `Click the line to add a point · Click elsewhere for a new path · ${k('pathTool.back')}Stop drawing`
-        }
-        this._cursor()
-        layer.redraw()
-        this.uiConfig?.uiRefresh?.(true)
-        this.dispatchEvent({type: 'stateChange'})
+    }
+
+    /** X, Y or Z during the drag of a point: lock its axis, or unlock it (the same key again) */
+    private _lockAxis(axis: Axis) {
+        this._lock = this._lock === axis ? null : axis
+        this._layer.updateDrag()
+        this._setHint()
+        this._layer.redraw()
     }
 
     private _closed() {
@@ -845,6 +882,15 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
                     data: {kind: 'point', index: i},
                 })
             })
+            const arrows = this._arrowPoint()
+            if (arrows !== null) this._drawArrows(world[arrows], arrows)
+            if (this._lock && this._dragOrigin) {
+                // the line of the locked axis, through the point at the press
+                const camera = this._viewer!.scene.mainCamera
+                const length = 2 * camera.position.distanceTo(this._dragOrigin), dir = AXES[this._lock]
+                const guide = Array.from({length: 21}, (_, i) => this._dragOrigin!.clone().addScaledVector(dir, length * (i / 10 - 1)))
+                layer.polyline(guide, `sh-line sh-guide sh-axis-${this._lock}`)
+            }
         }
         if (this._draft) layer.handle({id: 'draft', position: this._draft.p, shape: 'square', size: 9, selected: true, data: {kind: 'draft'}})
         const free = this._draft?.out ?? this._pending
@@ -862,6 +908,34 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         if (this._hover && !this._insert && !this._pulling) layer.handle({id: 'pointer', position: this._hover, shape: 'dot', size: 7, hitRadius: 0, data: {kind: 'draft'}})
     }
 
+    /** The selected point when it has the axis arrows (edit, a 3D curve, no drag), else null */
+    private _arrowPoint() {
+        const i = this.selectedPoint
+        if (this._pen || i === null || this._layer.dragging) return null
+        const point = getCurveEditPoints(curveOf(this._object))[i]
+        return (point?.vec as Vector3 | undefined)?.isVector3 ? i : null
+    }
+
+    /** The arrows of the world axes on a point, a drag of one moves the point along its axis */
+    private _drawArrows(position: Vector3, index: number) {
+        const layer = this._layer, camera = this._viewer!.scene.mainCamera
+        const viewport = layer.viewport()
+        const o = layer.project(position, viewport)
+        if (o.behind) return
+        // the world length of AXIS_LENGTH px at the point, from a short step to the right of the camera
+        const step = camera.position.distanceTo(position) * 0.01 || 1
+        const r = layer.project(position.clone().addScaledVector(new Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize(), step), viewport)
+        const px = Math.hypot(r.x - o.x, r.y - o.y) / step
+        if (!(px > 0)) return
+        for (const axis of ['x', 'y', 'z'] as Axis[]) {
+            const tip = position.clone().addScaledVector(AXES[axis], AXIS_LENGTH / px)
+            const t = layer.project(tip, viewport)
+            if (t.behind || Math.hypot(t.x - o.x, t.y - o.y) < AXIS_MIN) continue
+            layer.line(position, tip, `sh-line sh-axis sh-axis-${axis}`)
+            layer.handle({id: 'axis' + axis, position: tip, shape: 'diamond', size: 10, className: `sh-axis-${axis}`, data: {kind: 'axis', index, axis}})
+        }
+    }
+
     /** A crosshair with the pen; grab while Space or Alt is held, grabbing during the orbit */
     private _cursor() {
         this._layer.canvasCursor = !this._pen ? '' : this._orbit ? 'grabbing' : !this._pulling && (this._space || this._alt) ? 'grab' : this._insert ? 'copy' : 'crosshair'
@@ -871,7 +945,10 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     // region input
 
-    /** The drag of point `index`; Shift (also pressed during the drag) keeps its height */
+    /**
+     * The drag of point `index`; Shift (also pressed during the drag) keeps its height. A 3D point moves along an axis
+     * while it is locked ({@link _lock}: its arrow, or X, Y or Z during the drag).
+     */
     private _pointDrag(object: IObject3D, index: number, before?: CurveState): ScreenHandleDrag<CurveState> | undefined {
         const curve = curveOf(object)
         const point = getCurveEditPoints(curve)[index]
@@ -894,15 +971,18 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         }
         let lastY = origin.y, keepY: number | null = null
         const is3 = (point.vec as Vector3).isVector3
+        if (is3) this._dragOrigin = origin
+        this._setHint()
         return {
             origin,
             plane,
+            axis: is3 ? () => this._lock ? AXES[this._lock] : undefined : undefined,
             before,
             record: before ? 'always' : 'moved',
             snapshot: () => this._snapshot(object),
             restore: this._restore,
             move: (p, e) => {
-                if (is3 && e.shiftKey) {
+                if (is3 && e.shiftKey && !this._lock) {
                     keepY ??= lastY
                     p.y = keepY
                 } else keepY = null
@@ -911,7 +991,10 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
                 this._changed(object, 'move', false)
             },
             end: () => {
-                (object.geometry as any)?.uiConfig?.uiRefresh?.(true, 'postFrame')
+                this._dragOrigin = null
+                this._lock = null
+                this._setHint()
+                ;(object.geometry as any)?.uiConfig?.uiRefresh?.(true, 'postFrame')
             },
         }
     }
@@ -926,6 +1009,13 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         if (d.kind === 'add') {
             if (e.altKey) return true
             return this._insertAt(object, d.segment, 0.5, e)
+        }
+        if (d.kind === 'axis') {
+            if (e.altKey) return true
+            this._lock = d.axis
+            const drag = this._pointDrag(object, d.index)
+            if (!drag) this._lock = null
+            return drag
         }
         if (e.altKey) {
             this.removePoint(d.index)

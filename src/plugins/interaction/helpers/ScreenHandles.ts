@@ -31,6 +31,8 @@ export interface ScreenHandle<T = unknown> {
     selected?: boolean
     /** CSS cursor over the handle. Default `move` */
     cursor?: string
+    /** CSS classes added to the shape (e.g. one that sets `--sh-accent`, its color) */
+    className?: string
     /** The owner's data, given back on a press */
     data: T
 }
@@ -48,8 +50,13 @@ export interface ScreenHandleDrag<S = unknown> {
      * plane; when the plane changes, the drag goes on from where it is, with no jump.
      */
     plane?: Plane | ((e: PointerEvent, current: Vector3) => Plane | undefined)
-    /** World direction: the drag moves along the line through `origin` (for a length). Used instead of `plane` */
-    axis?: Vector3
+    /**
+     * World direction: the drag moves along the line through `origin` (for a length, or an axis lock). Used instead of
+     * `plane`. A function is called at the press and on each move (and on {@link ScreenHandles.updateDrag}), like
+     * `plane`, so a key can lock and unlock an axis during the drag: with a new axis, the drag is at the point of its
+     * line through `origin` nearest to the pointer; with no axis, it is under the pointer, on the plane.
+     */
+    axis?: Vector3 | ((e: PointerEvent, current: Vector3) => Vector3 | undefined)
     /** Called on each pointer move after the drag started, with the new world position of `origin` */
     move(position: Vector3, e: PointerEvent): void
     /** Called at the end of the drag (also when cancelled, with `moved` false) */
@@ -104,6 +111,22 @@ function samePlane(a: Plane | undefined, b: Plane | undefined) {
     return a === b || a.normal.distanceToSquared(b.normal) < 1e-12 && Math.abs(a.constant - b.constant) < 1e-9
 }
 
+function sameAxis(a: Vector3 | undefined, b: Vector3 | undefined) {
+    if (!a || !b) return a === b
+    return a === b || a.distanceToSquared(b) < 1e-12
+}
+
+/** A drag of a handle, or of the canvas (`pressCanvas`, no handle) */
+interface Drag<T> {
+    spec: ScreenHandleDrag<any>, start: Vector2, offset: Vector3, before: any, moved: boolean, handle?: ScreenHandle<T>,
+    /** The axis in use, from `spec.axis` */
+    axis?: Vector3
+    /** The plane in use, from `spec.plane`; undefined: the camera plane through {@link current} at the last change */
+    plane?: Plane, camera: Plane, current: Vector3
+    /** The last event of the drag, for {@link ScreenHandles.updateDrag} */
+    event: PointerEvent
+}
+
 /**
  * A layer of handles on the screen, over the canvas of a viewer: SVG in the viewer container, drawn from world points
  * after each frame, with hover, press, drag (on a plane facing the camera, or along a line) and one undo step per
@@ -136,12 +159,7 @@ export class ScreenHandles<T = unknown> {
     private _pointerId?: number
     /** The last press on the page was in this viewer (for the keys typed on the page, see {@link ownsKey}) */
     private _pressedHere = false
-    /** A drag of a handle, or of the canvas (`pressCanvas`, no handle) */
-    private _drag: {
-        spec: ScreenHandleDrag<any>, start: Vector2, offset: Vector3, before: any, moved: boolean, handle?: ScreenHandle<T>,
-        /** The plane in use, from `spec.plane`; undefined: the camera plane through {@link current} at the last change */
-        plane?: Plane, camera: Plane, current: Vector3
-    } | null = null
+    private _drag: Drag<T> | null = null
     private _canvasCursor = ''
     private _ray = new Raycaster()
 
@@ -260,6 +278,15 @@ export class ScreenHandles<T = unknown> {
         return !!this._drag
     }
 
+    /**
+     * Apply the drag again at the last pointer position, after a change of its `axis` or `plane` that no pointer move
+     * brought (a key). Nothing before the drag started (the pointer moved).
+     */
+    updateDrag() {
+        const d = this._drag
+        if (d?.moved) this._dragTo(d, d.event)
+    }
+
     /** End the drag and put back the state of its press, with no undo step */
     cancelDrag() {
         const d = this._drag
@@ -282,7 +309,7 @@ export class ScreenHandles<T = unknown> {
         const hover = h.id === this._hoverId || this._drag?.handle?.id === h.id
         const r = (h.size ?? 9) / 2 * (hover ? 1.25 : 1)
         const shape = h.shape ?? 'dot'
-        const cls = `sh-${shape}${hover ? ' sh-hover' : ''}${h.selected ? ' sh-selected' : ''}`
+        const cls = `sh-${shape}${hover ? ' sh-hover' : ''}${h.selected ? ' sh-selected' : ''}${h.className ? ' ' + h.className : ''}`
         const x = f(s.x), y = f(s.y)
         let el: string
         if (shape === 'square') el = `<rect x="${f(s.x - r)}" y="${f(s.y - r)}" width="${f(2 * r)}" height="${f(2 * r)}" rx="1.5" class="${cls}"/>`
@@ -455,23 +482,62 @@ export class ScreenHandles<T = unknown> {
         e.preventDefault()
     }
 
-    /** Where the pointer is on the plane or the line of the drag, null when it misses */
-    private _dragPoint(spec: ScreenHandleDrag<any>, s: Vector2, plane: Plane) {
+    /** Where the pointer is on the line or the plane of the drag, null when it misses */
+    private _dragPoint(d: Drag<T>, s: Vector2) {
         const ray = this.rayAt(s)
-        if (spec.axis) {
+        if (d.axis) {
             // the point of the line nearest to the ray: closest points of two lines
-            const dir = spec.axis.clone().normalize()
-            const w0 = ray.origin.clone().sub(spec.origin)
-            const b = ray.direction.dot(dir), d = ray.direction.dot(w0), e = dir.dot(w0)
+            const origin = d.spec.origin
+            const dir = d.axis.clone().normalize()
+            const w0 = ray.origin.clone().sub(origin)
+            const b = ray.direction.dot(dir), dw = ray.direction.dot(w0), e = dir.dot(w0)
             const den = 1 - b * b
             if (den < 1e-6) return null // looking along the line
-            return spec.origin.clone().addScaledVector(dir, (e - b * d) / den)
+            return origin.clone().addScaledVector(dir, (e - b * dw) / den)
         }
-        return ray.intersectPlane(plane, new Vector3())
+        return ray.intersectPlane(d.plane ?? d.camera, new Vector3())
     }
 
     private _planeOf(spec: ScreenHandleDrag<any>, e: PointerEvent, current: Vector3) {
         return typeof spec.plane === 'function' ? spec.plane(e, current) : spec.plane
+    }
+
+    private _axisOf(spec: ScreenHandleDrag<any>, e: PointerEvent, current: Vector3) {
+        return typeof spec.axis === 'function' ? spec.axis(e, current) : spec.axis
+    }
+
+    /** Move the drag to the pointer of an event; a new axis or plane (a key) goes on from where the drag is */
+    private _dragTo(d: Drag<T>, e: PointerEvent) {
+        d.event = e
+        const s = this.pointer(e)
+        const axis = this._axisOf(d.spec, e, d.current)
+        if (!sameAxis(axis, d.axis)) {
+            d.axis = axis
+            if (!axis) {
+                d.plane = this._planeOf(d.spec, e, d.current)
+                if (!d.plane) d.camera = this.cameraPlane(d.current)
+            }
+            // locked: the point of the line nearest to the pointer; unlocked: under the pointer, on the plane
+            d.offset.set(0, 0, 0)
+        } else if (!axis) {
+            const plane = this._planeOf(d.spec, e, d.current)
+            if (!samePlane(plane, d.plane)) this._replane(d, s, plane)
+        }
+        const p = this._dragPoint(d, s)
+        if (p) {
+            d.spec.move(p.add(d.offset), e)
+            // after the move, which can change the position (a height kept)
+            d.current.copy(p)
+        }
+        this.redraw()
+    }
+
+    /** A new plane (a key pressed or released during the drag): the drag goes on from where it is now, with no jump */
+    private _replane(d: Drag<T>, s: Vector2, plane: Plane | undefined) {
+        d.plane = plane
+        if (!plane) d.camera = this.cameraPlane(d.current)
+        const hit = this._dragPoint(d, s)
+        if (hit) d.offset.subVectors(d.current, hit)
     }
 
     private _onDown = (e: PointerEvent) => {
@@ -498,12 +564,15 @@ export class ScreenHandles<T = unknown> {
             return
         }
         const spec = res
-        const plane = this._planeOf(spec, e, spec.origin)
-        const camera = this.cameraPlane(spec.origin)
-        const hit = this._dragPoint(spec, s, plane ?? camera)
-        const offset = hit ? spec.origin.clone().sub(hit) : new Vector3()
-        const before = spec.before !== undefined ? spec.before : spec.snapshot?.()
-        this._drag = {spec, start: s, offset, before, moved: false, handle: h ?? undefined, plane, camera, current: spec.origin.clone()}
+        const axis = this._axisOf(spec, e, spec.origin)
+        const d: Drag<T> = {
+            spec, start: s, offset: new Vector3(), before: spec.before !== undefined ? spec.before : spec.snapshot?.(), moved: false,
+            handle: h ?? undefined, axis, plane: axis ? undefined : this._planeOf(spec, e, spec.origin),
+            camera: this.cameraPlane(spec.origin), current: spec.origin.clone(), event: e,
+        }
+        const hit = this._dragPoint(d, s)
+        if (hit) d.offset.subVectors(spec.origin, hit)
+        this._drag = d
         this._cursor()
         this.redraw()
     }
@@ -518,21 +587,7 @@ export class ScreenHandles<T = unknown> {
             const s = this.pointer(e)
             if (!d.moved && s.distanceTo(d.start) < DRAG_START) return
             d.moved = true
-            const plane = this._planeOf(d.spec, e, d.current)
-            if (!samePlane(plane, d.plane)) {
-                // a new plane (a key pressed or released during the drag): go on from where the drag is now
-                d.plane = plane
-                if (!plane) d.camera = this.cameraPlane(d.current)
-                const hit = this._dragPoint(d.spec, s, plane ?? d.camera)
-                if (hit) d.offset.subVectors(d.current, hit)
-            }
-            const p = this._dragPoint(d.spec, s, d.plane ?? d.camera)
-            if (p) {
-                d.spec.move(p.add(d.offset), e)
-                // after the move, which can change the position (a height kept)
-                d.current.copy(p)
-            }
-            this.redraw()
+            this._dragTo(d, e)
             return
         }
         // another finger during a drag: not a hover

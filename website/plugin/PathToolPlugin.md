@@ -50,6 +50,8 @@ paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pe
 |---|---|
 | Drag a point | Move it, on a plane facing the camera through the point. An anchor moves its Bezier handles, a joint moves both curves, a handle of a smooth point keeps it smooth |
 | <kbd>Shift</kbd> (also pressed during the drag) | Keep the height of the point (a level plane) |
+| Drag an arrow of the selected point | Move it along that world axis: red X, green Y, blue Z (no arrow for an axis that points at the camera) |
+| <kbd>X</kbd>, <kbd>Y</kbd> or <kbd>Z</kbd> during a drag | Lock the drag to that world axis (a dashed line shows it; the point goes on the axis, nearest to the pointer). The same key again unlocks it, and the point goes back under the pointer. <kbd>Shift</kbd> does nothing while an axis is locked |
 | Click a `+` between two points | Add a point there (a Bezier is split, the shape stays); drag it in the same gesture |
 | <kbd>Alt</kbd> + click a point | Remove it (a Bezier handle goes back to its anchor) |
 | Click a point, then <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Remove it |
@@ -88,12 +90,13 @@ The keys are actions in `viewer.actions` (group `Path`), so a UI lists them and 
 | `pathTool.done` | <kbd>Enter</kbd> | The tool is on |
 | `pathTool.back` | <kbd>Esc</kbd> | The tool is on: cancel a drag, else turn the pen off, else done |
 | `pathTool.removePoint` | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | The tool is on |
+| `pathTool.axisX`, `pathTool.axisY`, `pathTool.axisZ` | <kbd>X</kbd>, <kbd>Y</kbd>, <kbd>Z</kbd> (also with <kbd>Shift</kbd>) | During the drag of a point of a 3D curve |
 
-While the tool is on, its keys are above the keys of the selection and of the pivot edit (`priority: 2`). <kbd>Space</kbd> and <kbd>Alt</kbd> are held keys, not actions. A key typed in a text field does nothing.
+While the tool is on, its keys are above the keys of the selection and of the pivot edit (`priority: 2`); the axis locks are also above the axis keys of a gizmo (`priority: 3`, only during a drag). <kbd>Space</kbd> and <kbd>Alt</kbd> are held keys, not actions. A key typed in a text field does nothing.
 
 ## Overlay, undo and touch
 
-The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen; the CSS variable `--sh-hint-bottom` on the viewer container puts it above a bar at the bottom). Each drag, add, remove and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
+The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, the axis arrows of the selected point (a 3D curve, the pen off), a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen; the CSS variable `--sh-hint-bottom` on the viewer container puts it above a bar at the bottom). Each drag, add, remove and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
 
 The dots of `LineHelper` ([Object3DWidgetsPlugin](./Object3DWidgetsPlugin): the points of a line in the scene) are pickable: a click on one picks the line, so it can be selected and edited.
 
