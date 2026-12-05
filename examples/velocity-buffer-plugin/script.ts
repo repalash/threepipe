@@ -51,10 +51,12 @@ const state = {
     speed: 1,
     paused: false,
     showMotion: false,
+    // a mirror floor: the screen-space reflections reuse the velocity buffer too (their history), and show the trucks
+    mirror: false,
     time: 0,
 }
 
-// ---------- chase: a truck driving round a road at 65 km/h, the camera behind it; trucks coming the other way ----------
+// ---------- chase: a truck driving round a road at 90 km/h, the camera behind it; trucks coming the other way ----------
 
 // From threepipe's sample asset catalog (https://threepipe.org/guide/asset-catalog): Cesium Milk Truck, CC BY 4.0, by
 // Cesium (Khronos glTF Sample Assets)
@@ -218,7 +220,13 @@ async function init() {
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {setBackground: false})
     viewer.scene.backgroundColor = new Color(0xeef1f4)
 
-    const floor = new Mesh(new PlaneGeometry(120, 120), new PhysicalMaterial({color: 0xd8dde3, roughness: 0.12, metalness: 0}))
+    const floorMaterial = new PhysicalMaterial({color: 0xd8dde3, roughness: 0.12, metalness: 0})
+    const floor = new Mesh(new PlaneGeometry(120, 120), floorMaterial)
+    const setMirror = () => {
+        floorMaterial.roughness = state.mirror ? 0 : 0.12
+        floorMaterial.metalness = state.mirror ? 1 : 0
+        floorMaterial.setDirty()
+    }
     floor.rotation.x = -Math.PI / 2
     floor.name = 'floor'
     viewer.scene.addObject(floor)
@@ -260,6 +268,7 @@ async function init() {
         description: [
             'TAA blends each frame with the ones before, moved by how each pixel moved. The velocity buffer tells it how; without it, only the camera\'s motion is known.',
             'The screen is split. Left: camera motion only, as without the buffer. The truck the camera follows smears and ghosts there (its logo doubles), and so do the trucks coming the other way. Right: with the buffer, sharp. The road and posts look the same on both sides.',
+            'TAA clamps each pixel\'s history to the colours around it, which hides most of the error: turn TAA clamp off to see it whole (the left side ghosts, the right stays sharp). Mirror floor shows it in the screen-space reflections, which reuse the buffer too.',
             'Show motion draws the buffer (grey: still, redder: moving right, greener: moving up). Render scale sets the pixels per screen pixel.',
         ],
         actions: [
@@ -270,6 +279,10 @@ async function init() {
             {type: 'checkbox', label: 'Velocity buffer', property: [velocity, 'enabled'], onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'TAA', property: [taa, 'enabled'], onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'Show motion', property: [state, 'showMotion'], onChange: () => viewer.setDirty()},
+            // off: TAA keeps the history it reprojected whatever it is, so the camera-only side ghosts and smears; on (as
+            // normally), it clamps the history to the colours around each pixel, which hides most of it
+            {type: 'checkbox', label: 'TAA clamp', property: [taa.pass!, 'clamp'], onChange: () => viewer.setDirty()},
+            {type: 'checkbox', label: 'Mirror floor', property: [state, 'mirror'], onChange: setMirror},
             {
                 type: 'dropdown', label: 'Scene', property: [state, 'scene'],
                 children: [{label: 'Chase', value: 'chase'}, {label: 'Shapes', value: 'shapes'}],

@@ -140,7 +140,9 @@ vec4 computeTAA(const in vec2 uv, const in vec2 screenSpaceVelocity, const in fl
 
     cmin = 0.5 * (cmin + min5);
     cmax = 0.5 * (cmax + max5);
+    #ifndef TAA_NO_CLAMP
     previousColor = clip_aabb(cmin, cmax, previousColor);
+    #endif
 
     float lum0 = luminance(currentColor.rgb);
     float lum1 = luminance(previousColor.rgb);

@@ -60,3 +60,20 @@ test('the TAA split compiles in only while it is on (the current frame left of i
     pass.split = 0
     expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
 })
+
+test('the TAA clamp is compiled out only while it is off (the history kept as reprojected), and back on', async() => {
+    const {TemporalAAPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/TemporalAAPlugin')
+    const pass = new TemporalAAPluginPass('taa', undefined) as any
+    expect(pass.clamp).toBe(true)
+    expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
+    // the clamp is in the shader, under the define
+    const fs: string = pass.material.fragmentShader
+    expect(fs).toContain('TAA_NO_CLAMP')
+    expect(fs.indexOf('TAA_NO_CLAMP')).toBeLessThan(fs.indexOf('clip_aabb(cmin'))
+    const v0 = pass.material.version
+    pass.clamp = false
+    expect(pass.material.defines.TAA_NO_CLAMP).toBe(1)
+    expect(pass.material.version).toBeGreaterThan(v0)
+    pass.clamp = true
+    expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
+})

@@ -286,6 +286,26 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
     @onChange(TemporalAAPluginPass.prototype._splitChanged)
     @serialize() split = 0
 
+    /**
+     * Debug: clamp the history to the colours around each pixel in the current frame (on, the default). Off, a pixel
+     * whose history was taken from the wrong place (an object moving where only the camera's motion is known) shows it as
+     * ghosting and smear, which the clamp otherwise hides at the cost of less smoothing on that object. Off, it is
+     * compiled out of the shader.
+     */
+    @uiToggle('Clamp history', {tags: ['debug']})
+    @onChange(TemporalAAPluginPass.prototype._clampChanged)
+    @serialize() clamp = true
+
+    protected _clampChanged() {
+        const off = !this.clamp
+        if (!!this.material.defines.TAA_NO_CLAMP !== off) {
+            if (off) this.material.defines.TAA_NO_CLAMP = 1
+            else delete this.material.defines.TAA_NO_CLAMP
+            this.material.needsUpdate = true
+        }
+        this.setDirty()
+    }
+
     protected _splitChanged() {
         const on = this.split > 0
         this.uniforms.taaSplitX.value = this.split
