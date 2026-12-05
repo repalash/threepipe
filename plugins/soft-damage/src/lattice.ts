@@ -658,10 +658,15 @@ interface PendingImpact {nodes: Uint32Array, weights: Float32Array, dir: Vec3, r
 /**
  * An obstacle's shape in the car's frame, for an intruder (see `addIntruder`). Box: centre, three unit axes and half
  * extents. Cylinder: centre, unit axis, half height and radius (Rapier's cylinder runs along its local y). Ball:
- * centre and radius. Plane: a point and the normal pointing out of the obstacle (towards the car).
+ * centre and radius. Plane: a point and the normal pointing out of the obstacle (towards the car). Hull: a convex
+ * polyhedron posed as a box is (centre and three unit axes), its faces as planes in that frame, `planes` holding
+ * `nx, ny, nz, d` per face (outward unit normal, the half-space `n . x <= d`; see hullPlanes in rapier/hull.ts), and its
+ * bounds in that frame (`lo`, `hi`): another car's shape as it rests on this one after a crush (cut flat where the
+ * crush left it, see RapierDamageBody's crush pair).
  */
 export type IntruderShape =
     | {kind: 'box', center: XYZ, axes: [XYZ, XYZ, XYZ], half: XYZ}
+    | {kind: 'hull', center: XYZ, axes: [XYZ, XYZ, XYZ], planes: ArrayLike<number>, lo: XYZ, hi: XYZ}
     | {kind: 'cylinder', center: XYZ, axis: XYZ, halfHeight: number, radius: number}
     | {kind: 'ball', center: XYZ, radius: number}
     | {kind: 'plane', point: XYZ, normal: XYZ}
@@ -766,6 +771,10 @@ function lerpShape(a: IntruderShape, b: IntruderShape, f: number): IntruderShape
         const s = a as typeof b
         return {kind: 'box', center: lerp3(s.center, b.center, f), axes: orthonormal(s.axes.map((x, k) => lerp3(x, b.axes[k], f)) as [XYZ, XYZ, XYZ]), half: b.half}
     }
+    case 'hull': {
+        const s = a as typeof b
+        return {...b, center: lerp3(s.center, b.center, f), axes: orthonormal(s.axes.map((x, k) => lerp3(x, b.axes[k], f)) as [XYZ, XYZ, XYZ])}
+    }
     }
 }
 
@@ -785,22 +794,22 @@ function extrapolateShape(a: IntruderShape, b: IntruderShape): IntruderShape {
     case 'ball': return {...b, center: ex((a as typeof b).center, b.center)}
     case 'plane': return {...b, point: ex((a as typeof b).point, b.point), normal: unit3(ex((a as typeof b).normal, b.normal))}
     case 'cylinder': { const s = a as typeof b; return {...b, center: ex(s.center, b.center), axis: unit3(ex(s.axis, b.axis))} }
-    case 'box': {
+    case 'box': case 'hull': {
         const s = a as typeof b
         return {...b, center: ex(s.center, b.center), axes: orthonormal([ex(s.axes[0], b.axes[0]), ex(s.axes[1], b.axes[1]), ex(s.axes[2], b.axes[2])])}
     }
     }
 }
 
-/** Where a point fixed to a shape at pose `a` is at pose `b`, minus where it was (m): a box's rotation is followed
- * (its axes), the other shapes translate (a cylinder's spin about its own axis does not move its surface). */
+/** Where a point fixed to a shape at pose `a` is at pose `b`, minus where it was (m): a box's and a hull's rotation is
+ * followed (their axes), the other shapes translate (a cylinder's spin about its own axis does not move its surface). */
 function shapeMotion(a: IntruderShape, b: IntruderShape, px: number, py: number, pz: number, out: Vec3) {
     out[0] = out[1] = out[2] = 0
     if (a.kind !== b.kind) return
     switch (b.kind) {
     case 'ball': case 'cylinder': { const c0 = (a as typeof b).center; out[0] = b.center.x - c0.x; out[1] = b.center.y - c0.y; out[2] = b.center.z - c0.z; return }
     case 'plane': { const p0 = (a as typeof b).point; out[0] = b.point.x - p0.x; out[1] = b.point.y - p0.y; out[2] = b.point.z - p0.z; return }
-    case 'box': {
+    case 'box': case 'hull': {
         const s = a as typeof b, dx = px - s.center.x, dy = py - s.center.y, dz = pz - s.center.z
         let x = b.center.x - px, y = b.center.y - py, z = b.center.z - pz
         for (let k = 0; k < 3; k++) {
@@ -821,6 +830,11 @@ function shapeTravel(a: IntruderShape, b: IntruderShape): number {
     case 'cylinder': { const s = a as typeof b; return dist3(s.center, b.center) + dist3(s.axis, b.axis) * (b.halfHeight + b.radius) }
     case 'box': {
         const s = a as typeof b, h = [b.half.x, b.half.y, b.half.z]
+        return dist3(s.center, b.center) + s.axes.reduce((m, ax, k) => m + dist3(ax, b.axes[k]) * h[k], 0)
+    }
+    case 'hull': {
+        const s = a as typeof b
+        const h = [Math.max(-b.lo.x, b.hi.x), Math.max(-b.lo.y, b.hi.y), Math.max(-b.lo.z, b.hi.z)]
         return dist3(s.center, b.center) + s.axes.reduce((m, ax, k) => m + dist3(ax, b.axes[k]) * h[k], 0)
     }
     }
@@ -865,6 +879,22 @@ function shapeDistance(sh: IntruderShape, px: number, py: number, pz: number, ou
         out[0] = n0 * a0.x + n1 * a1.x + n2 * a2.x
         out[1] = n0 * a0.y + n1 * a1.y + n2 * a2.y
         out[2] = n0 * a0.z + n1 * a1.z + n2 * a2.z
+        return d
+    }
+    case 'hull': {
+        // the farthest face plane: inside (and on a face's own region outside) the exact signed distance; outside past an
+        // edge or a corner, less than it (the plane's distance is a lower bound of the distance to the face)
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z
+        const a0 = sh.axes[0], a1 = sh.axes[1], a2 = sh.axes[2], P = sh.planes
+        const l0 = dx * a0.x + dy * a0.y + dz * a0.z, l1 = dx * a1.x + dy * a1.y + dz * a1.z, l2 = dx * a2.x + dy * a2.y + dz * a2.z
+        let d = -Infinity, k = 0
+        for (let i = 0; i < P.length; i += 4) {
+            const e = P[i] * l0 + P[i + 1] * l1 + P[i + 2] * l2 - P[i + 3]
+            if (e > d) { d = e; k = i }
+        }
+        out[0] = P[k] * a0.x + P[k + 1] * a1.x + P[k + 2] * a2.x
+        out[1] = P[k] * a0.y + P[k + 1] * a1.y + P[k + 2] * a2.y
+        out[2] = P[k] * a0.z + P[k + 1] * a1.z + P[k + 2] * a2.z
         return d
     }
     case 'cylinder': {
@@ -919,6 +949,16 @@ function shapeBounds(sh: IntruderShape, out: Float64Array): boolean {
         ex = Math.abs(a.x) * h.x + Math.abs(b.x) * h.y + Math.abs(c.x) * h.z
         ey = Math.abs(a.y) * h.x + Math.abs(b.y) * h.y + Math.abs(c.y) * h.z
         ez = Math.abs(a.z) * h.x + Math.abs(b.z) * h.y + Math.abs(c.z) * h.z
+        break
+    }
+    case 'hull': {
+        // the box of its bounds in its frame
+        const [a, b, c] = sh.axes, mx = (sh.lo.x + sh.hi.x) / 2, my = (sh.lo.y + sh.hi.y) / 2, mz = (sh.lo.z + sh.hi.z) / 2
+        const hx = (sh.hi.x - sh.lo.x) / 2, hy = (sh.hi.y - sh.lo.y) / 2, hz = (sh.hi.z - sh.lo.z) / 2
+        cx = sh.center.x + a.x * mx + b.x * my + c.x * mz; cy = sh.center.y + a.y * mx + b.y * my + c.y * mz; cz = sh.center.z + a.z * mx + b.z * my + c.z * mz
+        ex = Math.abs(a.x) * hx + Math.abs(b.x) * hy + Math.abs(c.x) * hz
+        ey = Math.abs(a.y) * hx + Math.abs(b.y) * hy + Math.abs(c.y) * hz
+        ez = Math.abs(a.z) * hx + Math.abs(b.z) * hy + Math.abs(c.z) * hz
         break
     }
     case 'cylinder': {
@@ -991,6 +1031,17 @@ function shapeExit(sh: IntruderShape, px: number, py: number, pz: number, floor:
             const a = sh.axes[k], l = dx * a.x + dy * a.y + dz * a.z
             tryExit(h[k] - l, a.x, a.y, a.z)
             tryExit(h[k] + l, -a.x, -a.y, -a.z)
+        }
+        break
+    }
+    case 'hull': {
+        // out through each face: its plane's distance, along its normal
+        const dx = px - sh.center.x, dy = py - sh.center.y, dz = pz - sh.center.z
+        const a0 = sh.axes[0], a1 = sh.axes[1], a2 = sh.axes[2], P = sh.planes
+        const l0 = dx * a0.x + dy * a0.y + dz * a0.z, l1 = dx * a1.x + dy * a1.y + dz * a1.z, l2 = dx * a2.x + dy * a2.y + dz * a2.z
+        for (let i = 0; i < P.length; i += 4) {
+            const nx = P[i], ny = P[i + 1], nz = P[i + 2]
+            tryExit(P[i + 3] - (nx * l0 + ny * l1 + nz * l2), nx * a0.x + ny * a1.x + nz * a2.x, nx * a0.y + ny * a1.y + nz * a2.y, nx * a0.z + ny * a1.z + nz * a2.z)
         }
         break
     }
