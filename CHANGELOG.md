@@ -15,7 +15,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 ```json
 "dependencies": {
     "threepipe": "0.8.0-r182.1",
-    "three": "npm:three-modded@0.182.10001-rc.1",
+    "three": "npm:three-modded@0.182.10001-rc.2",
     "@types/three": "npm:three-types-modded@0.182.10001-rc.1"
 },
 "overrides": {
