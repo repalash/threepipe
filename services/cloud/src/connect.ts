@@ -121,7 +121,7 @@ function appTarget(c: Context<CloudEnv>, ret: unknown, access: unknown, state?: 
 
 /**
  * The user who serves the app (who uploaded to its scope), or 400 for an unknown app. Localhost: none.
- * A share (s/) can change hands once it has expired: grants are tied to this owner (findGrant).
+ * Grants are tied to this owner (findGrant): a share that changed hands when shares still expired keeps its old grants out.
  */
 async function appOwner(c: Context<CloudEnv>, t: AppTarget): Promise<AppOwner> {
     if (!t.scope) return null

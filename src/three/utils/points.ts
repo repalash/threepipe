@@ -23,9 +23,10 @@ export function estimatePointSize(geometry: BufferGeometry): number {
     const position = geometry.getAttribute('position')
     const n = position?.count ?? 0
     if (n < 2) return 1
-    // flat x, y, z for the inner loop (getX/getY/getZ per point would be much slower)
+    // flat x, y, z for the inner loop (getX/getY/getZ per point would be much slower). Interleaved, other item sizes and
+    // normalized integers (quantized positions: getX decodes them) are copied out as floats first
     let xyz = position.array as ArrayLike<number>
-    if ((position as any).isInterleavedBufferAttribute || position.itemSize !== 3) {
+    if ((position as any).isInterleavedBufferAttribute || position.itemSize !== 3 || position.normalized) {
         const flat = new Float32Array(n * 3)
         for (let i = 0; i < n; i++) {
             flat[i * 3] = position.getX(i)

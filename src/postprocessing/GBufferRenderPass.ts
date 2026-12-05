@@ -38,13 +38,32 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     private _transparentMats = new Set<IMaterial>()
     private _transmissiveMats = new Set<[IMaterial, number]>()
 
+    /**
+     * The own material of an object that draws with a material of its own in this pass (the `customGBufferMaterial` or
+     * `customDepthMaterial` of fat lines and points): {@link preprocessMaterial} decides from it whether the object is in
+     * the target (its transparency, opacity, maps, transmission), as for an object drawn with the override material.
+     * Set by {@link setMaterialSource} in preprocessObject.
+     */
+    private _sources = new WeakMap<IMaterial, IMaterial>()
+
+    /**
+     * Makes {@link preprocessMaterial} decide for `material` (drawn in place of `source` in this pass) from `source`, and
+     * gives it the `transparent` of `source` to start from.
+     */
+    setMaterialSource(material: IMaterial, source: IMaterial) {
+        this._sources.set(material, source)
+        material.transparent = source.transparent
+    }
+
     // todo make a global parameter in the viewer to be able to render all transparent and transmissive materials to gbuffer by default
     preprocessMaterial = (material: IMaterial, renderToGBuffer?: boolean) => {
         renderToGBuffer = renderToGBuffer ?? material.userData.renderToGBuffer
         if (material.userData.pluginsDisabled) renderToGBuffer = false
+        // the values the decision reads: of the object's own material for a material set by setMaterialSource
+        const source = this._sources.get(material) ?? material
         if (
-            material.transparent && (renderToGBuffer || renderToGBuffer !== false && material.opacity > 0.99 && !material.map && !material.alphaMap) || // transparent and render to gbuffer (or draws as opaque, when not set)
-            !material.transparent && !material.transmission && renderToGBuffer === false // opaque and dont render to gbuffer
+            material.transparent && (renderToGBuffer || renderToGBuffer !== false && source.opacity > 0.99 && !source.map && !source.alphaMap) || // transparent and render to gbuffer (or draws as opaque, when not set)
+            !material.transparent && !source.transmission && renderToGBuffer === false // opaque and dont render to gbuffer
         ) {
             this._transparentMats.add(material)
             material.transparent = !material.transparent
@@ -90,7 +109,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
      * Sets `object.forcedOverrideMaterial` for the render of this pass, and saves the one that the object had: a plugin
      * can set one for the whole frame, as ViewOverridesPlugin does for fat lines. {@link restoreObjectMaterial} puts it back.
      */
-    forceObjectMaterial(object: IObject3D, material: Material) {
+    forceObjectMaterial(object: IObject3D, material: Material | Material[]) {
         if (!this._savedForcedMaterials.has(object)) this._savedForcedMaterials.set(object, object.forcedOverrideMaterial)
         object.forcedOverrideMaterial = material
     }
@@ -117,6 +136,8 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
                 mat.userData.pluginsDisabled = current0.userData.pluginsDisabled
                 // todo other plugin userData
                 mat.side = current0.side
+                // in the target or not as the object's own material would be (transparent, opacity, maps)
+                this.setMaterialSource(mat as IMaterial, current0)
             }
             return mat as IMaterial
         }
