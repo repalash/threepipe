@@ -250,6 +250,15 @@ export class WebGPURenderManager extends RenderTargetManager<IRenderManagerEvent
     }
 
     /**
+     * Called by the viewer when lights or the scene change. `RenderManager` then recounts the shadow maps it keeps under
+     * `maxShadowMaps` (the textures a WebGL shader can sample). There is no shadow map budget on WebGPU yet: every light
+     * that casts shadows keeps them, so this does nothing.
+     */
+    shadowBudgetNeedsUpdate(): void {
+        return
+    }
+
+    /**
      * WebGPURenderer updates shadows per light (`light.shadow.autoUpdate` / `needsUpdate`), there is no renderer wide
      * `shadowMap.needsUpdate` like in WebGLRenderer.
      */
