@@ -12,6 +12,10 @@ All notable changes to this plugin will be documented in this file.
 - `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
 - `VelocityBufferPlugin`: a debug `split` (0 to 1): left of it the buffer holds the camera's motion only, as without the plugin, so TAA and the screen-space reflections and GI smear moving objects there and the difference shows in one image. Off (0) it is not compiled in
 
+### Changed
+
+- License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
+
 ### Fixed
 
 - Screen-space effects with an orthographic camera: `SSReflectionPlugin` takes the view direction from the projection (the camera axis in orthographic), `getWorldPositionFromViewZ` (TAA, SSR, SSRTAO) uses the general formula of `screenToView3`, and `traceRay` (`ssrt.glsl`: SSR, SSGI, SSRTAO, contact shadows) scales the depth of a ray clipped at the screen edge with its other components (the depth along it was wrong with an orthographic camera). No change with a perspective camera

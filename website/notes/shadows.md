@@ -2,6 +2,9 @@
 prev:
   text: 'Frame Updates: last, debounce, throttle'
   link: './frame-updates'
+next:
+  text: 'Legacy Bump Scale'
+  link: './legacy-bump-scale'
 
 aside: false
 ---

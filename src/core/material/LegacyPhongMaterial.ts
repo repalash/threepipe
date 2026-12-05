@@ -48,6 +48,18 @@ export class LegacyPhongMaterial<TE extends IMaterialEventMap = IMaterialEventMa
 
     envMap: ITexture | null = null
 
+    /**
+     * Use the bump map scale of three.js before r158 (not normalized by the screen space derivatives) for files made with older threepipe/webgi.
+     * Stored in `userData.legacyBumpScale` and set automatically on import. See https://threepipe.org/notes/legacy-bump-scale.html
+     */
+    get legacyBumpScale(): boolean {
+        return iMaterialCommons.getLegacyBumpScale.call(this)
+    }
+
+    set legacyBumpScale(value: boolean) {
+        iMaterialCommons.setLegacyBumpScale.call(this, value)
+    }
+
     constructor({customMaterialExtensions, ...parameters}: MeshPhongMaterialParameters & IMaterialParameters = {}) {
         super()
         !this.defines && (this.defines = {})
