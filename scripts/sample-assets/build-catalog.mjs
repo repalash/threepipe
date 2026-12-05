@@ -1,7 +1,7 @@
 // Builds the catalog of sample models from their sources: one GLB per model and catalog.json with what the table
 // holds (`threepipe_assets` in services/cloud/teenybase.ts). It only reads the sources and writes locally; nothing is uploaded.
 //
-//   npm run assets:catalog -- [--src /tmp/models-src] [--out tmp/models] [--set khronos|gltf-research-scenes|bucket] [--only Name]
+//   npm run assets:catalog -- [--src /tmp/models-src] [--out tmp/models] [--set khronos|gltf-research-scenes|bucket] [--only Name] [--list world-assets.json]
 //
 // Files go to <out>/samples/ as in the samples bucket, with the source's file name: `khronos/FlightHelmet.glb`, or a folder for
 // a model of several files: `khronos/Box/glTF/Box.gltf`. Thumbnails, videos and screenshots can be redone, so they go to the
@@ -34,12 +34,14 @@ import {dedup, meshopt, prune, textureCompress} from '@gltf-transform/functions'
 import draco3d from 'draco3dgltf'
 import {MeshoptDecoder, MeshoptEncoder} from 'meshoptimizer'
 import sharp from 'sharp'
+import {ambientcgPreviewFiles} from './ambientcg.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
     out: {type: 'string', default: 'tmp/models'},
     set: {type: 'string'},
     only: {type: 'string'},
+    list: {type: 'string'}, // with --set lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets: the first N assets of each
 }})
 const RESEARCH_TAG = 'v1.2.0'
@@ -477,7 +479,7 @@ async function crawlTileset(url, dir) {
 
 /** The entries of the lists, fetched to --src: {file, extra: [paths next to it], sourceZip, ...row fields}. */
 async function* lists() {
-    for (const listFile of fs.readdirSync(LISTS).filter(f => f.endsWith('.json')).sort()) {
+    for (const listFile of fs.readdirSync(LISTS).filter(f => f.endsWith('.json') && (!args.list || f === args.list || f === args.list + '.json')).sort()) {
         const list = JSON.parse(fs.readFileSync(path.join(LISTS, listFile), 'utf8'))
         for (const a of list.assets) {
             if (a.manifest) { // a catalog-shaped manifest published by another session or tool: its rows, as they are
@@ -752,7 +754,7 @@ async function* polyHavenMaterials() {
 async function ambientcgAssets(type) {
     const found = []
     for (let offset = 0; ; offset += 250) {
-        const page = await getJson(`https://ambientcg.com/api/v2/full_json?type=${type}&limit=250&offset=${offset}&sort=Alphabet&include=downloadData,tagData,displayData,imageData`)
+        const page = await getJson(`https://ambientcg.com/api/v2/full_json?type=${type}&limit=250&offset=${offset}&sort=Alphabet&include=downloadData,tagData,displayData,imageData,previewData`)
         found.push(...page.foundAssets)
         if (!page.foundAssets.length || found.length >= page.numberOfResults || args.limit && found.length >= parseInt(args.limit)) break
     }
@@ -782,7 +784,8 @@ async function* ambientcgHdris() {
         const main = list.find(f => f.resolution === HDRI_DEFAULT_RES) ?? list[0]
         if (!main) continue
         // ambientCG doesn't normalise its HDRIs (some are 30x darker than others): their previews are exposed from their own brightness
-        yield {...ambientcgRow(a), kind: 'hdri', autoExposure: true, url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main)],
+        // its preview EXRs too: single files (the downloads are zips)
+        yield {...ambientcgRow(a), kind: 'hdri', autoExposure: true, url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main), ...ambientcgPreviewFiles(a)],
             width: resolutionOrder(main.resolution) * 1024, height: resolutionOrder(main.resolution) * 512}
     }
 }
@@ -794,7 +797,8 @@ async function* ambientcgMaterials() {
             .map(d => ({format: 'zip', load_as: AMBIENTCG_LOAD_AS, resolution: d.attribute.split('-')[0].toLowerCase(), maps: d.attribute.split('-')[1]?.toLowerCase(), url: d.url, size: d.size}))
         const main = list.find(f => f.resolution === MATERIAL_DEFAULT_RES && f.maps === 'jpg') ?? list[0]
         if (!main) continue
-        yield {...ambientcgRow(a), kind: 'material', url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main)],
+        // its preview maps too: single files (the downloads are zips)
+        yield {...ambientcgRow(a), kind: 'material', url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main), ...ambientcgPreviewFiles(a)],
             extra: {maps: a.maps, dimensions: [a.dimensionX, a.dimensionY, a.dimensionZ].some(Boolean) ? {x: a.dimensionX, y: a.dimensionY, z: a.dimensionZ} : undefined}}
     }
 }
