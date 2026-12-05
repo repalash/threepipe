@@ -1,4 +1,4 @@
-import {BufferGeometry, Camera, Group, Material, NoBlending, Object3D, Points, Scene, Vector2, WebGLRenderer} from 'three'
+import {BufferGeometry, Camera, Group, Material, NoBlending, Object3D, Points, Raycaster, Scene, Vector3, Vector4, WebGLRenderer} from 'three'
 import type {IObject3D} from '../core'
 import {
     PointsMaterial2,
@@ -20,7 +20,7 @@ export function pointsDefinesOf(material: Material | undefined): Record<string, 
     return {POINTS_SIZE_MODE: m?.sizeAttenuation === false ? 0 : 2, POINTS_SHAPE: 0, POINTS_NO_OBJECT_SCALE: 1}
 }
 
-const tempSize = new Vector2()
+const tempViewport = new Vector4()
 
 /**
  * A GBuffer material that draws a Points object as its material does: the same point size (mode, object scale, pixel
@@ -31,12 +31,12 @@ const tempSize = new Vector2()
 export function createPointsGBufferMaterial(object: Points & IObject3D, material: GBufferMaterial = new GBufferMaterial(true, {
     blending: NoBlending, transparent: false,
 })) {
-    const uniforms: PointsSizeUniforms & {size: {value: number}, scale: {value: number}} = {
+    const uniforms: PointsSizeUniforms & {size: {value: number}} = {
         size: {value: 1},
-        scale: {value: 1},
         pointsMinPixelSize: {value: 2},
         pointsMaxPixelSize: {value: 50},
         pointsPixelRatio: {value: 1},
+        pointsHalfHeight: {value: 1},
     }
     // the own material of the points, also when another one is set as forcedOverrideMaterial (ViewOverridesPlugin)
     const pointsMaterial = () => {
@@ -57,7 +57,7 @@ export function createPointsGBufferMaterial(object: Points & IObject3D, material
         ;(shader as any).__modified = true
         Object.assign(shader.defines ??= {}, defines())
         Object.assign(shader.uniforms, uniforms)
-        shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', 'uniform float size;\nuniform float scale;\n' + pointsSizeVertexParsGLSL, {prepend: true})
+        shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', 'uniform float size;\n' + pointsSizeVertexParsGLSL, {prepend: true})
         shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', pointsSizeVertexGLSL, {append: true})
         shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker mainStart', pointsShapeFragmentGLSL, {append: true})
         shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker beforeOutput',
@@ -76,10 +76,47 @@ export function createPointsGBufferMaterial(object: Points & IObject3D, material
         // as three.js sets them for its points shader (refreshUniformsPoints)
         const pixelRatio = renderer.getPixelRatio()
         uniforms.size.value = m.size * pixelRatio
-        uniforms.scale.value = renderer.getSize(tempSize).y * 0.5
         uniforms.pointsPixelRatio.value = pixelRatio
+        uniforms.pointsHalfHeight.value = renderer.getCurrentViewport(tempViewport).w / 2
         uniforms.pointsMinPixelSize.value = m.pointsUniforms?.pointsMinPixelSize.value ?? 0
         uniforms.pointsMaxPixelSize.value = m.pointsUniforms?.pointsMaxPixelSize.value ?? 1e6
     }
     return material
 }
+
+const _center = new Vector3()
+const _scale = new Vector3()
+const _camera = new Vector3()
+
+/**
+ * The picking radius of a Points object with a {@link PointsMaterial2}, in world units, for
+ * `raycaster.params.Points.threshold`: half the size of its points as they are drawn. In the `'world'` mode it's half
+ * the size (with the object's scale); in the `'pixels'` and `'attenuated'` modes the size on screen is turned into world
+ * units at the distance of the cloud (its bounding sphere's centre); all modes keep the material's pixel limits. Needs
+ * the raycaster's camera (`setFromCamera`) and a render of the material (its `lastViewHeight`) for the pixel sizes;
+ * returns `undefined` for other materials (three.js' threshold stays).
+ */
+export function pointsRaycastThreshold(points: Points, raycaster: Raycaster): number | undefined {
+    const m = (Array.isArray(points.material) ? points.material[0] : points.material) as PointsMaterial2 | undefined
+    if (!m?.isPointsMaterial2) return undefined
+    points.getWorldScale(_scale)
+    const objectScale = (Math.abs(_scale.x) + Math.abs(_scale.y) + Math.abs(_scale.z)) / 3
+    const camera = raycaster.camera as Camera & {isPerspectiveCamera?: boolean} | undefined
+    const height = m.lastViewHeight
+    if (!camera || !height) return m.sizeMode === 'world' ? m.size * objectScale / 2 : undefined
+    const geometry = points.geometry
+    if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+    _center.copy(geometry.boundingSphere!.center).applyMatrix4(points.matrixWorld)
+    const perspective = camera.projectionMatrix.elements[11] === -1
+    const distance = Math.max(1e-6, _center.distanceTo(camera.getWorldPosition(_camera)))
+    const projection = camera.projectionMatrix.elements[5] // as in pointsSizeVertexGLSL
+    // world units per CSS pixel at that distance
+    const worldPerPixel = perspective ? 2 * distance / (projection * height) : 2 / (projection * height)
+    let pixels: number
+    if (m.sizeMode === 'world') pixels = m.size * objectScale / worldPerPixel
+    else if (m.sizeMode === 'attenuated') pixels = perspective ? m.size * objectScale * height / 2 / distance : m.size * objectScale
+    else pixels = m.size
+    if (m.sizeMode !== 'pixels') pixels = Math.min(Math.max(pixels, m.minPixelSize), m.maxPixelSize)
+    return pixels / 2 * worldPerPixel
+}
+

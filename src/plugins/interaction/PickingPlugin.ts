@@ -14,6 +14,7 @@ import {
     IWidget,
     LineMaterial2,
     PhysicalMaterial,
+    PointsMaterial2,
     UnlitLineMaterial,
     UnlitMaterial,
 } from '../../core'
@@ -1016,7 +1017,9 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
                 hidden: matType.line ?
                     // ()=>(!obj.isLineSegments2 && !obj.isLine && !obj.isLineSegments) || !(!obj.materials?.length || obj.materials.length === 1 && obj.materials[0].userData?.isPlaceholder) :
                     ()=>!obj.isLineSegments2 && !obj.isLine && !obj.isLineSegments && !obj.isWireframe || !(!obj.materials?.length || obj.materials.length === 1 && obj.materials[0] === matType.def) :
-                    ()=>!(!obj.materials?.length || obj.materials.length === 1 && obj.materials[0].userData?.isPlaceholder) || !obj.isMesh,
+                    matType.points ?
+                        ()=>!obj.isPoints || !(!obj.materials?.length || obj.materials.length === 1 && obj.materials[0].userData?.isPlaceholder) :
+                        ()=>!(!obj.materials?.length || obj.materials.length === 1 && obj.materials[0].userData?.isPlaceholder) || !obj.isMesh,
                 value: ()=>{
                     const mat = obj.material
                     obj.material = new matType.cls()
@@ -1045,7 +1048,8 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
         if (!def[0]) throw new Error('No default material found')
         const mat = obj.isLineSegments2 || obj.isWireframe ? this.materialTypes.find(m => m.cls === LineMaterial2)?.def :
             obj.isLine || obj.isLineSegments ? this.materialTypes.find(m => m.cls === UnlitLineMaterial)?.def :
-                null
+                obj.isPoints ? this.materialTypes.find(m => m.cls === PointsMaterial2)?.def :
+                    null
         return mat ? mat : def[0]
     }
 
@@ -1064,6 +1068,11 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
         def: AssetImporter.DummyLineMaterial,
         line: true,
         name: 'Line',
+    }, {
+        cls: PointsMaterial2,
+        def: AssetImporter.DummyPointsMaterial,
+        points: true,
+        name: 'Points',
     }, {
         cls: PhysicalMaterial,
         // def: new PhysicalMaterial(),

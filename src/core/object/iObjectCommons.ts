@@ -12,7 +12,7 @@ import {iMaterialCommons} from '../material/iMaterialCommons'
 import {ILight} from '../light/ILight'
 import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
-import {createPointsGBufferMaterial} from '../../utils/points-material'
+import {createPointsGBufferMaterial, pointsRaycastThreshold} from '../../utils/points-material'
 import {ThreeViewer} from '../../viewer'
 
 export const iObjectCommons = {
@@ -342,6 +342,24 @@ export const iObjectCommons = {
                     this.setDirty && this.setDirty({change: 'customGBufferMaterial'})
                 },
             })
+            // picking: three.js uses one threshold for all points, in world units (1 by default); each threepipe Points
+            // object uses the size of its own points while it's tested, see pointsRaycastThreshold
+            if (!(this as any).__pointsRaycast) {
+                (this as any).__pointsRaycast = true
+                const raycast = this.raycast
+                this.raycast = function(this: IObject3D, raycaster, intersects) {
+                    const params = raycaster.params.Points ??= {threshold: 1}
+                    const threshold = pointsRaycastThreshold(this as any, raycaster)
+                    if (threshold === undefined) return raycast.call(this, raycaster, intersects)
+                    const saved = params.threshold
+                    params.threshold = threshold
+                    try {
+                        raycast.call(this, raycaster, intersects)
+                    } finally {
+                        params.threshold = saved
+                    }
+                }
+            }
         }
 
 
