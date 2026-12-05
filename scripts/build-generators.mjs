@@ -54,9 +54,10 @@ const provided = {
         const pkg = id.slice('\0provided:'.length), key = PROVIDED[pkg]
         // every export of the package, read from the app's copy when the module is imported (unused ones are dropped)
         const names = NAMES[key]
+        const missing = `This generator needs ${pkg} from the app: load it with threepipe GeneratorPlugin` + (key === 'threepipe' ? '' : ` and set GeneratorPlugin.provided['${key}']`)
         if (!names.length) throw new Error(`no export names for ${pkg}: set ${pkg === 'threepipe' ? 'THREEPIPE_DIST' : 'WEBGI_DIST'}`)
         return `const p = globalThis.__threepipeGenerators?.[${JSON.stringify(key)}]
-if (!p) throw new Error('This generator needs threepipe GeneratorPlugin (it provides ${pkg})')
+if (!p) throw new Error(${JSON.stringify(missing)})
 export const {${names.join(', ')}} = p
 export default p`
     },
