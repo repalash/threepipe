@@ -246,6 +246,15 @@ void main() {
             float sampleSigma = sqrt(max(spatialVariance, histMoments.g - histMoments.r * histMoments.r));
             float sigma = sampleSigma / 3.0 + 0.05 * max(histLum, spatialMean) + 0.01;
             float disagreement = abs(spatialMean - histLum) / sigma;
+            #ifndef REFLECTION_MODE
+            // Each channel too: a change of colour can keep the luminance (red weighs 0.21 in it: a red object moved
+            // from behind glass to behind the next one), and its history would stay for up to maxHistory frames. The
+            // noise is the window's own per channel, without the floor from the history: the history's variance holds
+            // the change itself. (REFLECTION_MODE clamps the history per channel above, where windows are sparse.)
+            vec4 channelSigma = sqrt(max(vec4(0.0), m2 - m1 * m1)) / 3.0 + 0.05 * max(abs(histColor), abs(m1)) + 0.01;
+            vec4 channelDisagreement = abs(m1 - histColor) / channelSigma;
+            disagreement = max(disagreement, max(max(channelDisagreement.r, channelDisagreement.g), max(channelDisagreement.b, channelDisagreement.a)));
+            #endif
             float keep = clamp(1.0 - (disagreement - 2.0) * 0.25 * antiLag, 0.0, 1.0);
             historyLength = min(historyLength, max(1.0, maxHistory * keep));
         }
