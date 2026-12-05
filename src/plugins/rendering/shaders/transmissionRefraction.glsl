@@ -212,7 +212,8 @@ float transmissionTraceViewZ(const in vec2 uv) {
 //   vase) is hit, or a crossing at a depth edge passes, depended on where the steps of each pixel landed: neighbouring
 //   pixels flipped between a hit and a miss. Behind a depth edge (the ray passes behind an object) the search ends on
 //   the edge, far behind the surface there: not a hit, the trace goes on.
-// jitter: the start of the steps, in steps. Returns the hit (uv, view z of the ray); t: its parameter, 2 on a miss.
+// jitter: the start of the steps, in steps; one more step at the end of the ray, so the last interval is tested too
+// (an object just before the exit of the glass). Returns the hit (uv, view z of the ray); t: its parameter, 2 on a miss.
 vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const in float band, const in float jitter, const in int steps, out float t) {
     vec4 o = viewToScreen3(originView);
     vec4 d = viewToScreen3(originView + rayView) - o;
@@ -227,8 +228,8 @@ vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const
     float stepT = 1. / float(steps);
     float prevT = 0.;
     float prevDiff = o.z / o.w - transmissionTraceViewZ(o.xy); // < 0: the ray is behind the surface
-    for (int i = 0; i < steps; i++) {
-        float ti = (float(i) + jitter) * stepT;
+    for (int i = 0; i <= steps; i++) {
+        float ti = min((float(i) + jitter) * stepT, 1.);
         vec4 p = o + d * ti;
         float diff = p.z / p.w - transmissionTraceViewZ(p.xy);
         if (prevDiff >= 0. && diff < 0.) {
