@@ -1,13 +1,13 @@
 import {defineConfig} from 'vite'
 import license from 'rollup-plugin-license';
 import replace from '@rollup/plugin-replace';
-import packageJson from './package.json';
+import packageJson from './package.json' with {type: 'json'};
 import path from 'node:path';
 
 // Build of the plain three.js entry (`@threepipe/plugin-blend-importer/three`, src/threejs.ts).
 // Unlike vite.config.js, `three` stays `three` (no rewrite to threepipe) and is the only external:
 // the parser, fflate and fzstd are bundled, so a three.js project needs nothing else installed.
-// Types come from vite.config.js's dts step, which covers every file in src/.
+// Types come from vite.config.js's declarations step, which covers every file in src/.
 const isProd = process.env.NODE_ENV === 'production'
 const {name, version, author} = packageJson
 
@@ -24,7 +24,7 @@ export default defineConfig({
         },
         outDir: 'dist',
         emptyOutDir: false, // runs after vite.config.js, which owns dist/
-        rollupOptions: {
+        rolldownOptions: {
             external: ['three'],
             output: {globals: {three: 'THREE'}},
         },
@@ -43,7 +43,7 @@ export default defineConfig({
         See ./dependencies-three.txt for bundled third-party dependencies and licenses.
       `,
             thirdParty: {
-                output: path.join(__dirname, 'dist', 'dependencies-three.txt'),
+                output: path.join(import.meta.dirname, 'dist', 'dependencies-three.txt'),
                 includePrivate: true,
             },
         }),

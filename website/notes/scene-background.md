@@ -13,7 +13,7 @@ aside: false
 
 The Background in `threepipe` is managed by the `scene` in the `viewer`.
 
-It can be set to a color(using [`scene.setBackgroundColor`](https://threepipe.org/docs/classes/RootScene.html#setBackgroundColor)), a flat 2d or environment map texture(using [`scene.background`](https://threepipe.org/docs/classes/RootScene.html#background)), or both. 
+It can be set to a color(using [`scene.setBackgroundColor`](https://threepipe.org/docs/classes/RootScene.html#setbackgroundcolor)), a flat 2d or environment map texture(using [`scene.background`](https://threepipe.org/docs/classes/RootScene.html#background)), or both. 
 When both are set, the color is multiplied with the texture, so it can be used to tint the background.
 
 The final intensity(brightness) of the background can also be controlled with the [`scene.backgroundIntensity`](https://threepipe.org/docs/classes/RootScene.html#backgroundintensity) property on the scene.
@@ -113,6 +113,24 @@ This allows you to adjust the brightness of the background without changing the 
 ```javascript
 viewer.scene.backgroundIntensity = 0.5; // Set background intensity to 50%
 viewer.scene.backgroundIntensity = 5; // Set background intensity to 500%
+```
+
+## Background Blurriness
+
+`backgroundBlurriness` blurs a background texture or environment map, from `0` (sharp) to `1` (most blurred), as in three.js. The environment light on the materials does not change, so a model keeps its sharp reflections in front of a soft background. It is saved with the scene and shows in the scene UI.
+
+```javascript
+viewer.scene.background = 'environment'
+viewer.scene.backgroundBlurriness = 0.5
+```
+
+## Background Tone Mapping
+
+The `TonemapPlugin` tone maps the whole image, the background too, so a white background comes out light grey with the default ACES mode. Set `viewer.scene.backgroundTonemap = false` to keep the background colour as it is. The screen pass finds the background pixels from the depth, so this needs a `GBufferPlugin` or `DepthBufferPlugin` in the viewer; without one the background stays tone mapped and the `TonemapPlugin` logs a warning.
+
+```javascript
+viewer.addPluginSync(new DepthBufferPlugin(UnsignedByteType, true))
+viewer.scene.backgroundTonemap = false
 ```
 
 ## Pan/Scale Background
