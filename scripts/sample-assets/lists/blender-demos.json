@@ -1,0 +1,431 @@
+{
+    "about": "Blender's official demo scenes (blender.org/download/demo-files), in the samples bucket under blender/: the default file is a GLB exported by Blender 5.3's own glTF exporter (scripts/sample-assets/blender-export-glb.py), alt_files has the .blend compressed with zstd as Blender saves compressed files (scripts/sample-assets/blend-zstd.py; lossless, Blender 3.0+ opens it), the source's zip when the scene has its textures and linked files next to it, or blender.org's own download when the .blend is over 90 MB. Licences as the demo files page or the file's own text gives them (Palash, 2026-12-05: CC BY-SA is fine and our GLBs stay CC BY-SA; CC BY-ND allows sharing in any format). Same fields as preview-objects.json.",
+    "tag": "blender-demo",
+    "assets": [
+        {
+            "set": "blender",
+            "name": "classroom",
+            "label": "Classroom (by Christophe Seux)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/classroom.glb",
+            "alt_files": [
+                {
+                    "format": "zip",
+                    "url": "https://samples.threepipe.org/blender/classroom.zip",
+                    "size": 70279690,
+                    "label": "blender.org's zip, unchanged: classroom/classroom.blend, its 11 linked asset .blend files (assets/*) and textures (Blender 2.79)"
+                }
+            ],
+            "license": "CC0-1.0",
+            "license_note": "blender.org/download/demo-files: \"Classroom By Christophe Seux. (CC0, 72 MB)\". CC0 has one version (1.0).",
+            "authors": [
+                "Christophe Seux"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org (zip)",
+                    "url": "https://download.blender.org/demo/test/classroom.zip"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene '_mainScene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'renderCam') and punctual lights, textures embedded, no compression (13.5 MB). The .blend is not packed: its textures and linked asset files are next to it in blender.org's zip, and packing them would mean saving the file with Blender 5.3 (a newer file version); the zip is hosted as it is (70.3 MB). Not in the GLB: 2 area lights (glTF has none); the world (glTF has no environment): a background colour; 12 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 8 of 38 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 36 materials; displacement in 2 materials; 0 of the file's 50 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "fishy-cat",
+            "label": "Fishy Cat (Blender 2.74 splash, by Manu Jarvinen)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/fishy-cat.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/fishy-cat.blend",
+                    "size": 29800191,
+                    "label": "Blender 2.73 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": "CC0-1.0",
+            "license_note": "blender.org/download/demo-files: \"Blender 2.74 – Fishy Cat. Fishy Cat, by Manu Jarvinen (manujarvinen.com) (CC0, 32 MB)\". CC0 has one version (1.0).",
+            "authors": [
+                "Manu Jarvinen"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org (zip)",
+                    "url": "https://download.blender.org/demo/test/splash_fishy_cat_2.zip"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene_cat' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'CAM_camera1') and punctual lights, textures embedded, no compression (49.2 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 79.1 MB; 34.5 MB to 29.8 MB). Not in the GLB: the world (glTF has no environment): TexGradient, TexNoise texture; hair strands: cat (long_hair), cat (short_hair); grass: 55% of its 13111 particle instances (the viewport amount; the exporter reads the viewport); 12 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 6 of 16 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 13 materials; 0 of the file's 2 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "cube-diorama",
+            "label": "Cube Diorama (by Blender Studio)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/cube-diorama.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/cube-diorama.blend",
+                    "size": 11674153,
+                    "label": "Blender 3.0 file, as blender.org serves it (already zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": "CC0-1.0",
+            "license_note": "blender.org/download/demo-files: \"Cube Diorama by Blender Studio 11MB – CC0\"; the file's README text: \"License: CC-0\". CC0 has one version (1.0).",
+            "authors": [
+                "Blender Studio"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org (zip)",
+                    "url": "https://download.blender.org/demo/bundles/bundles-3.0/asset-demo-bundle-3.0-cube-diorama.zip"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Cube Diorama' at frame 0, objects that render (left out: 34 objects of collections excluded from the view layer: Art Supplies - Brushes, Art Supplies - Palette, Bird Cage, Curtains, Display Case, Dresser, ...), modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (64.7 MB). The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 11.7 MB). Not in the GLB: 3 area lights (glTF has none); the world (glTF has no environment): TexWhiteNoise texture; 34 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 14 of 46 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 12 materials; written as 8-bit PNG by the exporter: rug_pattern; 4 of the file's 15 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "monster-under-the-bed",
+            "label": "Monster Under The Bed (by Metin Seven)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/monster-under-the-bed.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/monster-under-the-bed.blend",
+                    "size": 77990525,
+                    "label": "Blender 2.93 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "blender.org/download/demo-files: \"Monster Under The Bed by Metin Seven. Based on 2D concept art by Blake Stevenson. License: CC-BY\"; the file's README text: \"3D scene created by Metin Seven ( metinseven.nl ). Based on 2D concept art by Blake Stevenson ( jetpacksandrollerskates.com ). Some materials and textures by Blenderkit ( blenderkit.com ). License: CC-BY\". CC BY without a version.",
+            "authors": [
+                "Metin Seven",
+                "Blake Stevenson (2D concept art)",
+                "BlenderKit (some materials and textures)"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/cycles/monster_under_the_bed_sss_demo_by_metin_seven.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (37.3 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 116.1 MB; 78.1 MB to 78.0 MB). Not in the GLB: 9 area lights (glTF has none); the world (glTF has no environment): a background colour; 2 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 4 of 19 materials; displacement in 1 materials; 6 of the file's 22 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "wasp-bot",
+            "label": "Wasp Bot (by Emiliano Colantoni)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/wasp-bot.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/wasp-bot.blend",
+                    "size": 61307967,
+                    "label": "Blender 2.80 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": "CC-BY-4.0",
+            "license_note": "The file's README.txt text: \"Creative Commons 4.0 Attribution. By: Emiliano Colantoni\". blender.org/download/demo-files: \"Wasp Bot By Emiliano Colantoni\" (no licence on the page).",
+            "authors": [
+                "Emiliano Colantoni"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/eevee/wasp_bot/wasp_bot.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (64.6 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 121.1 MB; 60.7 MB to 61.3 MB). Not in the GLB: 2 area lights (glTF has none); the world (glTF has no environment): a background colour; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 3 materials; 6 of the file's 10 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "ember-forest",
+            "label": "Ember Forest (by Mike Pan)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/ember-forest.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/ember-forest.blend",
+                    "size": 68479484,
+                    "label": "Blender 2.80 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "The file's README text: \"Credits: CC-BY | Scene by Mike Pan, Tree by 3dxy\": CC BY without a version. blender.org/download/demo-files: \"Ember Forest By Mike Pan\" (no licence on the page).",
+            "authors": [
+                "Mike Pan",
+                "3dxy (tree)"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/eevee/ember_forest/forest.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 105, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (22.8 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 109.7 MB; 74.3 MB to 68.5 MB). Not in the GLB: the world (glTF has no environment): TexEnvironment, TexNoise texture; procedural textures in 1 of 3 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 2 materials; written as 8-bit PNG by the exporter: pond_bridge_night_4k.hdr; 0 of the file's 4 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "race-spaceship",
+            "label": "Race Spaceship (by Alessandro Chiffi / ONdata Studio)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/race-spaceship.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/race-spaceship.blend",
+                    "size": 18420596,
+                    "label": "Blender 2.80 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "The file's README text: \"Credits: CC-BY Alessandro Chiffi / ONdata Studio\": CC BY without a version. blender.org/download/demo-files: \"Race Spaceship By Alessandro Chiffi / ONdata Studio.\" (no licence on the page).",
+            "authors": [
+                "Alessandro Chiffi",
+                "ONdata Studio"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/eevee/race_spaceship/race_spaceship.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (10.9 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 38.6 MB; 18.4 MB to 18.4 MB). Not in the GLB: 7 area lights (glTF has none); the world (glTF has no environment): TexEnvironment texture; 15 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 10 materials; images missing in the source file itself: fx3_Panels_Bump2.jpg; 2 of the file's 4 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "cozy-kitchen",
+            "label": "Cozy Kitchen (Blender 3.5 splash, by Nicole Morena)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/cozy-kitchen.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/cozy-kitchen.blend",
+                    "size": 7685702,
+                    "label": "Blender 3.5 file, as blender.org serves it (already zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "blender.org/download/demo-files: \"Blender 3.5 – Cozy Kitchen by Nicole Morena 7MB – CC-BY-SA\": CC BY-SA without a version; the file's Credits text: \"Bakery - by Nicole Morena\". Our GLB, a conversion, is under the same licence (CC BY-SA).",
+            "authors": [
+                "Nicole Morena"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/splash/blender-3.5-splash.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Main' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'CAM-wide') and punctual lights, textures embedded, no compression (65.2 MB). The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 7.7 MB). Not in the GLB: 6 area lights (glTF has none); the world (glTF has no environment): a background colour; 42 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 62 of 174 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 12 materials; 4 of the file's 4 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "gaku",
+            "label": "Gaku (Blender 4.0 splash, by Gaku Tada)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/gaku.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/gaku.blend",
+                    "size": 33844223,
+                    "label": "Blender 4.0 file, as blender.org serves it (already zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "blender.org/download/demo-files: \"Blender 4.0 – Gaku by Gaku Tada 32MB – CC-BY-SA\"; the file's LICENSE text: \"Blender 4.0 splash artwork by Gaku Tada http://gakutada.com/ CC-BY-SA\": CC BY-SA without a version. Our GLB, a conversion, is under the same licence (CC BY-SA).",
+            "authors": [
+                "Gaku Tada"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/splash/blender-4.0-splash.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Splash-Gaku-Tada' at frame 1, objects that render (left out: 3 objects of collections excluded from the view layer: leafB, leafA, flowerA.001), modifiers applied as the viewport evaluates them, Geometry Nodes instances, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (40.5 MB). The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 33.8 MB). Not in the GLB: the world (glTF has no environment): a background colour; procedural textures in 32 of 45 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 31 materials; 1 of the file's 20 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        }
+    ],
+    "over_limit_note": "Rows whose GLB is over the 90 MB upload limit, so it can't be hosted (Blender's export, lossless, nothing shrunk): build-catalog reads only assets, so these stay out of the catalog until a decision. Their .blend or zip is in alt_files as for the other rows.",
+    "over_limit": [
+        {
+            "set": "blender",
+            "name": "agent-327-barbershop",
+            "label": "Agent 327 Barbershop (Blender Animation Studio)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/agent-327-barbershop.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://svn.blender.org/svnroot/bf-blender/trunk/lib/benchmarks/cycles/barbershop_interior/barbershop_interior.blend",
+                    "size": 287574804,
+                    "label": "Blender 2.78 file on blender.org's SVN, uncompressed (287.6 MB; not hosted: 124.1 MB with zstd, over the 90 MB upload limit)"
+                }
+            ],
+            "license": null,
+            "license_note": "blender.org/download/demo-files: \"Agent 327 Barbershop. Branched path tracing test file, available in GPU and CPU version. (CC-BY, 280MB)\": CC BY without a version. The page names no author; the scene is from Blender Animation Studio's Agent 327: Operation Barbershop. The file has no licence text.",
+            "authors": [
+                "Blender Animation Studio"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://svn.blender.org/svnroot/bf-blender/trunk/lib/benchmarks/cycles/barbershop_interior/barbershop_interior.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (223.8 MB). Over the 90 MB upload limit: not hosted. The .blend is not hosted: 124.1 MB with zstd (lossless), over the 90 MB limit; the row links blender.org's file. Not in the GLB: 7 area lights (glTF has none); the world (glTF has no environment): a background colour; hair strands: GEO-broom_strands (ParticleSystem), GEO-shaving_brush_strands (ParticleSystem), GEO-shaving_brush_strands.001 (ParticleSystem), GEO-shaving_brush_strands.002 (ParticleSystem); 134 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 81 of 263 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 260 materials; displacement in 59 materials; volume shaders in 1 materials; images missing in the source file itself: agent_face_bruises_color, agent_face_bump, agent_face_color, agent_face_spec, Dirt_Patch_512.png, generic_scratches.png, guilder_ornament.png; written as 8-bit PNG by the exporter: cash_register_bump.exr, cash_register_drawer_bump.exr, heater_bump.exr; 0 of the file's 189 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "barcelona-pavillion",
+            "label": "Barcelona Pavillion (by eMirage)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/barcelona-pavillion.glb",
+            "alt_files": [
+                {
+                    "format": "zip",
+                    "url": "https://samples.threepipe.org/blender/barcelona-pavillion.zip",
+                    "size": 24661092,
+                    "label": "blender.org's zip, unchanged: 3d/pavillon_barcelone_v1.2.blend, its textures (3d/textures) and three renders (Blender 2.66)"
+                }
+            ],
+            "license": null,
+            "license_note": "blender.org/download/demo-files: \"Barcelona Pavillion. High quality archviz demo from eMirage. (CC-BY, 24 MB)\": CC BY without a version. The file's notes text: \"additional modeling / shaders / lighting / rendering by Hamza Cheggour. Base model/textures by Claudio Andres. architecture designed by Ludwig Mies van der Rohe. distributed under creative commons license so feel free to distribute and use it for your commercial and personal projects\".",
+            "authors": [
+                "eMirage",
+                "Hamza Cheggour (modeling, shaders, lighting, rendering)",
+                "Claudio Andres (base model and textures)"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org (zip)",
+                    "url": "https://download.blender.org/demo/test/pabellon_barcelona_v1.scene_.zip"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene '2- time: sunset' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (354.8 MB). Over the 90 MB upload limit: not hosted. The .blend is not packed: its textures are next to it in blender.org's zip, and packing them would mean saving the file with Blender 5.3 (a newer file version); the zip is hosted as it is (24.7 MB). Not in the GLB: the world (glTF has no environment): TexImage, TexSky texture; 6 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 2 of 15 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 14 materials; displacement in 1 materials; images missing in the source file itself: Mies-BCN_M11.jpg; 1 of the file's 15 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "scanlands",
+            "label": "Scanlands (Blender 3.3 splash, by Piotr Krynski)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/scanlands.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/scanlands.blend",
+                    "size": 84857521,
+                    "label": "Blender 3.3 file, as blender.org serves it (already zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "blender.org/download/demo-files: \"Blender 3.3 LTS – Scanlands by Piotr Krynski 81 MB – CC-BY-SA\"; the file's README text: \"Artwork by Piotr Krynski - CC-BY-SA\": CC BY-SA without a version. Our GLB, a conversion, is under the same licence (CC BY-SA).",
+            "authors": [
+                "Piotr Krynski"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/splash/blender-3.3-splash.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 0, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (357.8 MB). Over the 90 MB upload limit: not hosted. The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 84.9 MB). Not in the GLB: the world (glTF has no environment): TexEnvironment texture; 5 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 22 of 106 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 7 materials; volume shaders in 3 materials; written as 8-bit PNG by the exporter: versveldpas_1k.hdr; 16 of the file's 61 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        },
+        {
+            "set": "blender",
+            "name": "mr-elephant",
+            "label": "Mr. Elephant (by Glenn Melenhorst)",
+            "link": true,
+            "url": "https://samples.threepipe.org/blender/mr-elephant.glb",
+            "alt_files": [
+                {
+                    "format": "blend",
+                    "url": "https://samples.threepipe.org/blender/mr-elephant.blend",
+                    "size": 65807950,
+                    "label": "Blender 2.93 file (zstd, as Blender saves compressed files)"
+                }
+            ],
+            "license": null,
+            "license_note": "The file's README text: \"License: CC-BY-ND (only for sharing as a demo). Attribute to: Glenn Melenhorst http://www.glennmelenhorst.com\": CC BY-ND without a version. blender.org/download/demo-files: \"Mr. Elephant By Glenn Melenhorst\" (no licence on the page). No derivatives: the GLB is a format conversion and the .blend a lossless compression (Palash, 2026-12-05: \"cc by nd allows sharing in any format\"); nothing edited or shrunk.",
+            "authors": [
+                "Glenn Melenhorst"
+            ],
+            "source_url": "https://www.blender.org/download/demo-files/",
+            "links": [
+                {
+                    "label": "Download on blender.org",
+                    "url": "https://download.blender.org/demo/eevee/mr_elephant/mr_elephant.blend"
+                },
+                {
+                    "label": "blender.org demo files page, Internet Archive copy of 2026-11-15 (where the licence was read)",
+                    "url": "https://web.archive.org/web/20261115152100/https://www.blender.org/download/demo-files/"
+                }
+            ],
+            "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 190, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'HERO') and punctual lights, textures embedded, no compression (330.7 MB). Over the 90 MB upload limit: not hosted. The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 116.9 MB; 69.2 MB to 65.8 MB). Not in the GLB: 1 area light (glTF has none); the world (glTF has no environment): TexEnvironment texture; hair strands: poker_bristle (ParticleSystem); 44 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 86 materials; images missing in the source file itself: url.jpg, ZBrush Document.jpg; written as 8-bit PNG by the exporter: fin4_Env.hdr, spines_longer.tga, spines_longer.tga.001; 35 of the file's 57 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
+        }
+    ]
+}

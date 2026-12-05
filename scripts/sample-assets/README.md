@@ -49,6 +49,17 @@ How the catalog is queried and used: [Sample Asset Catalog](https://threepipe.or
   - `links`, `changes`, `tags`.
 - The list's `tag` goes on every row.
 
+### Blender files (`set: "blender"`: `lists/blender-demos.json`, `lists/preview-objects.json`)
+
+The default file is a GLB that Blender exported itself, and `alt_files` holds the `.blend`. Both are made on a machine
+with Blender and uploaded to `samples/blender/` by hand:
+
+- `blender-export-glb.py` exports the active scene with Blender's glTF exporter and writes a report of what the GLB
+  can't hold (area lights, the world, hair, procedural materials, ...): `Blender -b <file> --python
+  scripts/sample-assets/blender-export-glb.py -- --out <file.glb> --report <file.json>`.
+- `blend-zstd.py` compresses a `.blend` the way Blender saves a compressed file (zstd with a seek table), and checks
+  that it decompresses to the same bytes. Run it with the Python inside Blender, which has `zstandard`.
+
 ## Steps
 
 1. **Build:** `npm run assets:catalog -- --set <set> --out <out> [--src <cache>] [--only Name] [--limit N]`. This writes
