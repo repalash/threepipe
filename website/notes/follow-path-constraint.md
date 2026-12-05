@@ -156,6 +156,7 @@ The constraint system works seamlessly with:
 - **Animation Plugins:** Can be keyframed and controlled via timeline
 - **UI Controls:** Real-time parameter adjustment via Tweakpane
 - **Multiple Objects:** The same path can constrain multiple objects with different offsets
+- **[PathToolPlugin](../plugin/PathToolPlugin):** Edit the points of the path (double-click it); the object follows the edit, as the constraint reads the path each frame
 
 ## Performance Considerations
 

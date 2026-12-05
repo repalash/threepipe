@@ -12,7 +12,8 @@
 .sh-plus.sh-hover circle { opacity: 1; }
 .sh-halo { fill: none; stroke: var(--sh-accent); stroke-width: 1.5; opacity: .45; }
 .sh-hint {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 13; display: none;
+  /* --sh-hint-bottom: an app with a bar at the bottom of the viewer puts the hint above it */
+  position: absolute; left: 50%; bottom: var(--sh-hint-bottom, 16px); transform: translateX(-50%); z-index: 13; display: none;
   /* one line when it fits, else it wraps (a phone) */
   width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; text-align: center;
   background: rgba(30,30,30,.92); color: #fff; border-radius: 6px; padding: 7px 12px; pointer-events: none;

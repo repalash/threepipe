@@ -72,7 +72,7 @@ paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pe
 | <kbd>P</kbd>, <kbd>Esc</kbd> or double-click | Turn the pen off (a new path with one point ends) |
 | <kbd>Enter</kbd> | Done |
 
-A point goes on the visible surface of a model under the pointer, else on the ground (y = 0), else (above the horizon) on the level plane through the active end. A drag pulls the handles on a level plane through the point, or on a plane facing the camera when the camera looks along the ground. The path object is made at the second point, so the line shows while drawing; it is in the model root, at the centre of its first two points.
+A point goes on the visible surface of a model under the pointer, else on the ground (y = 0), else (above the horizon) on the level plane through the active end. When the camera looks level at the height of that plane (it has no hit in front of the camera), the point goes on a plane facing the camera, through the active end, else through the camera target. A drag pulls the handles on a level plane through the point, or on a plane facing the camera when the camera looks along the ground. The path object is made at the second point, so the line shows while drawing; it is in the model root, at the centre of its first two points.
 
 The pen turns on at the selected end point of an open path (click it first), else at its last point. While the pen is on, it takes the left button on the canvas: no selection and no orbit. To rotate the camera, hold <kbd>Space</kbd> (like the hand tool of Figma) or <kbd>Alt</kbd> and drag. A drag that starts as a rotation stays one until the button is released. The right button still pans, the middle button and the wheel still zoom. Some Linux desktops use <kbd>Alt</kbd> + drag to move windows; use <kbd>Space</kbd> there.
 
@@ -93,8 +93,48 @@ While the tool is on, its keys are above the keys of the selection and of the pi
 
 ## Overlay, undo and touch
 
-The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen). Each drag, add, remove and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
+The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen; the CSS variable `--sh-hint-bottom` on the viewer container puts it above a bar at the bottom). Each drag, add, remove and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
 
 The dots of `LineHelper` ([Object3DWidgetsPlugin](./Object3DWidgetsPlugin): the points of a line in the scene) are pickable: a click on one picks the line, so it can be selected and edited.
+
+## In an editor
+
+A toolbar runs the same actions as the keys, so a button and its key do the same, and it shows the key that the app set. `stateChange` tells when the buttons change:
+
+```typescript
+import {formatShortcut, shortcutsOf} from 'threepipe'
+
+const button = (label: string, action: () => string) => {
+    const el = document.createElement('button')
+    el.onclick = () => viewer.actions.run(action())
+    const refresh = () => {
+        const id = action(), a = viewer.actions.get(id)
+        el.disabled = !a || !!a.enabled && !a.enabled()
+        el.textContent = `${label} ${shortcutsOf(viewer.actions.shortcutOf(id)).map(k => formatShortcut(k)).join(', ')}`
+    }
+    paths.addEventListener('stateChange', refresh)
+    viewer.actions.addEventListener('actionsChange', refresh)
+    refresh()
+    return el
+}
+toolbar.append(
+    button('Pen', () => paths.active ? 'pathTool.pen' : 'pathTool.draw'), // a new path, else the pen on or off
+    button('Edit', () => 'pathTool.editSelected'),
+    button('Done', () => 'pathTool.done'),
+)
+```
+
+An object that follows a path takes the new curve on `pointChange` (also on undo and redo, `restore`). A tube along a line:
+
+```typescript
+const curveOf = (o: IObject3D) => o.geometry?.userData.generationParams?.curve
+const tube = generator.generateObject('tube', {path: curveOf(line), radius: 0.05})
+line.add(tube) // it moves with the line
+paths.addEventListener('pointChange', ({object}) => {
+    if (object === line) generator.updateGeometry(tube.geometry, {path: curveOf(line)})
+})
+```
+
+A [follow path constraint](../notes/follow-path-constraint) reads the line each frame, so its object follows an edit with no code. The examples: [path-tool-plugin](https://threepipe.org/examples/#path-tool-plugin/) (a toolbar, a list of the paths, a tube on a line), [follow-path-constraint](https://threepipe.org/examples/#follow-path-constraint/) (double-click the path) and [tweakpane-editor](https://threepipe.org/examples/#tweakpane-editor/) (the Interaction mode).
 
 The curve helpers are exported from `three/utils` for other tools: `getCurveEditPoints`, `setCurveEditPoint`, `addCurvePoint`, `removeCurvePoint`, `getCurveEnds`, `extendCurve`, `closeCurve`, `snapshotCurve`, `restoreCurve`.

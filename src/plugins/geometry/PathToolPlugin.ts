@@ -132,7 +132,7 @@ function isVisible(o: Object3D | null): boolean {
  * Pen (the pen on):
  * - click to add a point at the active end of the path, drag to pull out smooth Bezier handles. A point goes on the
  *   surface under the pointer, else on the ground (y = 0); with <kbd>Shift</kbd> (or above the horizon) on the level
- *   plane of the active end,
+ *   plane of the active end; when the camera looks level at the height of that plane, on a plane facing the camera,
  * - click the other end to close the path; click an end point to continue the path from it; click the line to add a
  *   point there; drag a point or a handle to move it,
  * - with no active end (a closed path), a click on the empty canvas starts a new path,
@@ -586,7 +586,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     /**
      * The surface under the pointer, else the ground (y = 0). With `keepHeight` (Shift), or when the pointer misses
-     * the ground (above the horizon), the level plane through the active end.
+     * the ground (above the horizon), the level plane through the active end. When that misses too (the camera looks
+     * level, at the height of the plane), a plane facing the camera through the active end, else the camera target.
      */
     private _place(s: Vector2, keepHeight = false): Vector3 | null {
         const viewer = this._viewer!
@@ -599,7 +600,10 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
             const ground = onPlane(ray.ray, new Plane(UP, 0))
             if (ground) return ground
         }
-        return onPlane(ray.ray, new Plane(UP, -(end?.y ?? 0)))
+        const level = onPlane(ray.ray, new Plane(UP, -(end?.y ?? 0)))
+        if (level) return level
+        const camera = viewer.scene.mainCamera
+        return onPlane(ray.ray, new Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new Vector3()), end ?? camera.target))
     }
 
     /** The place on the edited line nearest to a point in the container, within {@link LINE_DISTANCE} */

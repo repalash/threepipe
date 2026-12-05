@@ -129,6 +129,7 @@ function setup({top = false, withUndo = true} = {}) {
     camera.position.set(0, top ? 10 : 0, 10)
     camera.lookAt(0, 0, 0)
     camera.updateMatrixWorld()
+    Object.assign(camera, {target: new Vector3()}) // the orbit target of a threepipe camera
     const scene = new Scene()
     const modelRoot = new Object3D()
     scene.add(modelRoot)
@@ -782,6 +783,15 @@ describe('PathToolPlugin', {timeout}, () => {
             const obj = modelRoot.children[1] as any
             click([-3, 0, -3]) // off the model, no Shift: the ground
             expect(anchors(obj)).toEqual([[0, 1, 0], [0, 1, 4], [-3, 0, -3]])
+        })
+
+        test('a level camera (at the height of the ground): the points go on a plane facing the camera', () => {
+            const {plugin, modelRoot, click} = setup()
+            plugin.draw()
+            click([-2, -1, 0]) // no end yet: through the camera target
+            click([2, -1, 0])
+            click([0, 1, 0])
+            expect(anchors(modelRoot.children[0])).toEqual([[-2, -1, 0], [2, -1, 0], [0, 1, 0]])
         })
 
         test('surfaces under a hidden parent take no points', () => {
