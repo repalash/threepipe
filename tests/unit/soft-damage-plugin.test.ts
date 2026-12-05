@@ -71,10 +71,10 @@ function arena(ctx: ReturnType<typeof setup>) {
     const {ecp, add} = ctx
     const ground = add(new Mesh(new BoxGeometry(40, 1, 40)))
     ground.position.y = -0.5
-    ecp.addComponent(ground as any, rp.RapierColliderComponent)
+    ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
     const wall = add(new Mesh(new BoxGeometry(6, 2, 1)))
     wall.position.set(0, 1, 6.5)
-    ecp.addComponent(wall as any, rp.RapierColliderComponent)
+    ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
     const material = new tp.PhysicalMaterial()
     const car = add(new Mesh(new BoxGeometry(1.7, 1.3, 4.2, 8, 6, 20).translate(0, 0.65, 0), material))
     car.position.set(0, -0.29, 0)
@@ -403,7 +403,7 @@ describe('SoftDamagePlugin fit', () => {
         // it drives into a wall and dents
         const wall = ctx.add(new Mesh(new BoxGeometry(6, 2, 1)))
         wall.position.set(0, 1, 6.5)
-        ctx.ecp.addComponent(wall as any, rp.RapierColliderComponent)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
         comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
         for (let i = 0; i < 180; i++) ctx.frame()
         expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)

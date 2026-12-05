@@ -1,7 +1,7 @@
 ---
 prev:
-  text: '@threepipe/rapier'
-  link: './rapier'
+  text: '@threepipe/cannon'
+  link: './cannon'
 
 next: false
 
@@ -251,8 +251,8 @@ attributes a paint shader reads.
 ## threepipe
 
 ```ts
-import {EntityComponentPlugin, ThreeViewer} from 'threepipe'
-import {RapierColliderComponent, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {EntityComponentPlugin, PhysicsColliderComponent, ThreeViewer} from 'threepipe'
+import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {SoftDamageComponent, SoftDamagePlugin} from '@threepipe/soft-damage/plugin'
 import RAPIER from '@dimforge/rapier3d-compat'
 
@@ -262,15 +262,15 @@ viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
 const damage = viewer.addPluginSync(SoftDamagePlugin)
 const ecp = viewer.getPlugin(EntityComponentPlugin)!
 
-ecp.addComponent(ground, RapierColliderComponent)
-ecp.addComponent(wall, RapierColliderComponent)
+ecp.addComponent(ground, PhysicsColliderComponent) // fixed colliders: no body above them
+ecp.addComponent(wall, PhysicsColliderComponent)
 const soft = ecp.addComponent(carModel, SoftDamageComponent).component // +z forward, origin on the ground
 soft.damage?.body.setLinvel({x: 0, y: 0, z: 14}, true)
 
 damage.xray = 'over'
 ```
 
-- **Components are data**, as `@threepipe/rapier`'s: saved with their objects, with a generated UI. When the
+- **Components are data**, as the core physics components: saved with their objects, with a generated UI. When the
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
   - `SoftDamageComponent`: `mass`, `fit` (`'shape'`: a description fitted to the object's meshes, the default;
@@ -278,7 +278,7 @@ damage.xray = 'over'
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice. `component.bodyFit` is the shape fit (its description and notes).
-  - The damage body is the object's rigid body: the object must not also have a `RapierBodyComponent`.
+  - The damage body is the object's rigid body: the object must not also have a `PhysicsBodyComponent`.
   - Meshes with `userData.softDamageIgnore` are left alone.
   - **Wheels** (`damage.isWheel`): an object named like a wheel (`wheelNames`: wheel, tyre, tire; not `notWheelNames`:
     steer, arch, well, house), or with `userData.softDamageWheel = true`; `false` makes it, and all under it, body. A

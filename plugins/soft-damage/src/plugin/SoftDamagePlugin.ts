@@ -404,7 +404,7 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         if (!rp || !p || this._records.has(c)) return
         this._flushRemovals()
         const o = c.object as IObject3D
-        if (EntityComponentPlugin.GetComponent(o, 'RapierBodyComponent')) console.warn('SoftDamageComponent: the object also has a RapierBodyComponent: remove it, the damage body is the object\'s body', o)
+        if (EntityComponentPlugin.GetComponent(o, 'PhysicsBodyComponent')) console.warn('SoftDamageComponent: the object also has a PhysicsBodyComponent: remove it, the damage body is the object\'s body', o)
         // the pose to restore at the stop, before the binding writes the body's (float32) pose to the object
         pose ??= {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()}
         // the ancestors too: a hierarchy started before its first render has stale parent matrices

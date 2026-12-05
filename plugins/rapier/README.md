@@ -18,7 +18,7 @@ Two entry points:
 | Import | What | Needs |
 |---|---|---|
 | `@threepipe/rapier` | `RapierPhysics`: a fixed-step world with three.js objects following its bodies; collider helpers; a debug line view | three.js, your Rapier module |
-| `@threepipe/rapier/plugin` | `RapierPhysicsPlugin` with `RapierBodyComponent` and `RapierColliderComponent` (threepipe's `EntityComponentPlugin`), and everything of `.` | threepipe, your Rapier module |
+| `@threepipe/rapier/plugin` | `RapierPhysicsPlugin`: threepipe's core physics components (bodies, colliders, joints, characters) on Rapier, `IPhysicsPlugin`, and everything of `.` | threepipe, your Rapier module |
 
 ## What it does
 
@@ -101,9 +101,14 @@ The point and normal cost a `world.contactPair` query per event. Listeners that 
 
 ## threepipe
 
+`RapierPhysicsPlugin` reads threepipe's core physics components (`PhysicsBodyComponent`, `PhysicsColliderComponent`,
+`PhysicsJointComponent`, `CharacterControllerComponent`, from `threepipe`) and implements threepipe's `IPhysicsPlugin`.
+The same scene runs on [`@threepipe/cannon`](https://threepipe.org/package/cannon) too: switching engines is removing one plugin and adding the other.
+See [Physics](https://threepipe.org/guide/physics) for the components, the contract and the core helpers.
+
 ```ts
-import {EntityComponentPlugin, Mesh, BoxGeometry, PhysicalMaterial, ThreeViewer} from 'threepipe'
-import {RapierPhysicsPlugin, RapierBodyComponent, RapierColliderComponent} from '@threepipe/rapier/plugin'
+import {EntityComponentPlugin, Mesh, BoxGeometry, PhysicalMaterial, PhysicsBodyComponent, PhysicsColliderComponent, ThreeViewer} from 'threepipe'
+import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import RAPIER from '@dimforge/rapier3d-compat'
 
 const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
@@ -113,26 +118,34 @@ const ecp = viewer.getPlugin(EntityComponentPlugin)!
 
 const ground = viewer.scene.addObject(new Mesh(new BoxGeometry(20, 1, 20), new PhysicalMaterial()))
 ground.position.y = -0.5
-ecp.addComponent(ground, RapierColliderComponent) // no body above it: a fixed collider
+ecp.addComponent(ground, PhysicsColliderComponent) // no body above it: a fixed collider
 
 const box = viewer.scene.addObject(new Mesh(new BoxGeometry(1, 1, 1), new PhysicalMaterial()))
 box.position.y = 4
-const body = ecp.addComponent(box, RapierBodyComponent).component // with no collider component: an 'auto' collider
+const body = ecp.addComponent(box, PhysicsBodyComponent).component // with no collider component: an 'auto' collider
 body.mass = 10
+
+rapier.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 100) // {object, point, normal, distance, ...}
+rapier.applyImpulse(box, {x: 0, y: 50, z: 0})
+rapier.reset() // the poses from the start of the play, the world rebuilt (it replays)
 
 ecp.stop()  // removes the bodies and puts the objects back where they were before start
 ecp.start() // plays again from the same state
 ```
 
-A play after a stop replays the first one exactly for bodies with one collider each, for the same frame times (the first component of a play starts the step clock over). A body with several colliders (a compound) can differ slightly: Rapier's broad phase and contact order keep state that removing and re-creating bodies does not reset. Each fresh viewer gives the same result every time.
+A play after a stop (or a `reset()`) replays the first one exactly for bodies with one collider each. A body with several
+colliders (a compound) can differ slightly: Rapier's broad phase and contact order keep state that removing and
+re-creating bodies does not reset. Each fresh viewer gives the same result every time.
 
-- **Components are data**, saved with their objects (in the scene file), with a generated UI in the object's Components folder. When the EntityComponentPlugin starts, each registers its body or collider with the plugin; when it stops, it unregisters and the objects get their poses from before the start back. They never run per frame.
-  - `RapierBodyComponent`: `type` (dynamic, fixed, or kinematic: the object drives the body), `mass` (0: the object's `userData.physicsMass` if set, else from the colliders' density; a `physicsMass` of 0 makes a dynamic body fixed, as threepipe's ground plane is marked), `ccd`, `linearDamping`, `angularDamping`, `canSleep`, `startAsleep` (a body placed at rest, like a stacked wall: asleep until something hits it). `component.body` is the Rapier body while it plays.
-  - `RapierColliderComponent`: `shape` (auto, box, sphere, capsule, cylinder, convex, trimesh), `friction`, `restitution`, `density`, `sensor`, `collisionMembership` and `collisionFilter` (16 bits each), `impactThreshold`. It goes on the nearest body component on its object or a parent; with none, it is a fixed collider. `component.collider` while it plays; `rapier.objectOfCollider(collider)` finds the object from an impact.
-- **One system loop** on the viewer's `preFrame`: it steps the world, moves the objects of awake bodies, and calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when something moved (no per-object `setDirty`).
+- **Components are data**, saved with their objects (in the scene file), with a generated UI in the object's Components folder. When the EntityComponentPlugin starts, each is built in the world; when it stops, it is removed and the objects get their poses from before the start back. They never run per frame. `rapier.bodyOf(object)`, `rapier.colliderOf(component)` and `rapier.jointOf(component)` give the Rapier objects while they play; `rapier.objectOfCollider(collider)` finds the object from an impact.
+- **The contract** (`IPhysicsPlugin`): bodies by object (`setVelocity`, `getVelocity`, `applyImpulse`, `applyForce` for the next step, `setKinematicTarget`, `setPose`, `wake`, `sleep`, `getMass`), queries (`raycast`, `raycastAll`, `shapeCast`, `overlap` with contact planes; mask and the query's own layer, excluded objects, sensors, a predicate), events (`touchBegin`/`touchEnd`, `hit` with the approach speed, `sensorEnter`/`sensorExit`) on the plugin and to the objects' components (`onTouchBegin`, `onHit`, ...), `reset()` and `capabilities`.
+- **Joints**: fixed, revolute, prismatic, spherical (twist and swing limits, the swing per axis: a square cone), distance (a rope, or a spring in hertz and damping ratio); revolute and prismatic limits and motors. The frames' x axis is the joint's axis. rapier.js does not expose joint impulses: `breakForce` is not supported.
+- **Characters**: a `CharacterControllerComponent` in 'kinematic' mode runs on Rapier's KinematicCharacterController (collide and slide, autostep, snap to ground, pushing dynamic bodies; `engineCharacters: false` for the core mover), in 'dynamic' mode on the core floating rigid body.
+- **Rapier-only options** from code: `rapier.bodyOptions = c => ({dominance: 1})`, `rapier.colliderOptions = c => ({impactThreshold: 20000})` (impacts through `rapier.physics.onImpact`).
+- **One system loop** on the viewer's `preFrame` (order -1): it steps the world, moves the objects of awake bodies, and calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when something moved (no per-object `setDirty`).
 - **The code API feeds the same loop**: make bodies with `rapier.physics` and `rapier.bind(object, body)`.
 - **The clock** follows threepipe's converge-mode recording (`CanvasRecorderPlugin`): no time while a frame converges, one video frame after. Set `rapier.clock` to use your own.
-- **UI and serialization**: running, gravity, step rate, max steps per frame, budget and the debug view are in the plugin's UI and saved with the viewer config.
+- **UI and serialization**: running, gravity, step rate, max steps per frame, budget, length units per metre, Rapier's character controller and the debug view are in the plugin's UI and saved with the viewer config.
 
 Round bodies need angular damping (about 1.5): Rapier has no rolling resistance, so a ball rolls forever and keeps the pile it touches awake.
 

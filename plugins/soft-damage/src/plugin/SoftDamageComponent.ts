@@ -19,7 +19,7 @@ export type SoftDamageFit = typeof softDamageFits[number]
  * meshes; the component never runs per frame.
  *
  * The damage body is the object's rigid body (a dynamic body with the lattice in its frame, its collider a compound
- * of convex hulls of the lattice, rebuilt from the dents): the object must not have a `RapierBodyComponent`, which would
+ * of convex hulls of the lattice, rebuilt from the dents): the object must not have a `PhysicsBodyComponent`, which would
  * make a second body with its own colliders.
  *
  * The lattice ({@link fit}): by default a body description fitted to the object's meshes; or the stand-in body (an 80s

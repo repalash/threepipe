@@ -11,10 +11,11 @@ import {
     Mesh,
     Object3D,
     PhysicalMaterial,
+    PhysicsColliderComponent,
     ThreeViewer,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {RapierColliderComponent, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {SoftDamageComponent, SoftDamagePlugin, XRAY_MODES} from '@threepipe/soft-damage/plugin'
 // your own Rapier module: the standard build or the deterministic one (@dimforge/rapier3d-deterministic-compat)
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -85,7 +86,7 @@ async function init() {
     groundCollider.name = 'Ground collider'
     groundCollider.visible = false
     groundCollider.position.y = floorY - 0.5
-    ecp.addComponent(groundCollider, RapierColliderComponent).component.friction = 0.8
+    ecp.addComponent(groundCollider, PhysicsColliderComponent).component.friction = 0.8
 
     // the obstacles: a concrete wall and a steel pole, fixed colliders from their geometry; the one in use stands 3 m
     // ahead of the car's nose, the other aside
@@ -104,7 +105,7 @@ async function init() {
     place()
     for (const o of [wall, pole]) {
         o.castShadow = o.receiveShadow = true
-        ecp.addComponent(o, RapierColliderComponent)
+        ecp.addComponent(o, PhysicsColliderComponent)
     }
     const launch = () => {
         // the damage body is the car's rigid body while the component plays

@@ -26,16 +26,16 @@ body, in metres**. Before anything else, put the model in that frame:
 
 1. Add the plugins: `EntityComponentPlugin`, `RapierPhysicsPlugin` (from `@threepipe/rapier/plugin`, with your Rapier
    module), then `SoftDamagePlugin`.
-2. Give the ground and the obstacles a `RapierColliderComponent` (a box ground, not a triangle mesh: see
-   [Pitfalls](#pitfalls)).
+2. Give the ground and the obstacles a `PhysicsColliderComponent` (from threepipe; with no body above it, a fixed
+   collider; a box ground, not a triangle mesh: see [Pitfalls](#pitfalls)).
 3. Load the car, put it in the car frame (above), and add a `SoftDamageComponent` to its root. Do not also give it a
-   `RapierBodyComponent`: the damage body is its rigid body.
+   `PhysicsBodyComponent`: the damage body is its rigid body.
 4. Start the `EntityComponentPlugin` (it plays): the component makes the damage body. `component.damage` is the
    `RapierDamageBody` while it plays (`component.damage.body` is the Rapier body: give it a velocity).
 
 ```ts
-import {EntityComponentPlugin, ThreeViewer} from 'threepipe'
-import {RapierColliderComponent, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {EntityComponentPlugin, PhysicsColliderComponent, ThreeViewer} from 'threepipe'
+import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {SoftDamageComponent, SoftDamagePlugin} from '@threepipe/soft-damage/plugin'
 import RAPIER from '@dimforge/rapier3d-compat'
 
@@ -44,8 +44,8 @@ await RAPIER.init()
 viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
 const damage = viewer.addPluginSync(SoftDamagePlugin)
 const ecp = viewer.getPlugin(EntityComponentPlugin)!
-ecp.addComponent(ground, RapierColliderComponent)
-ecp.addComponent(wall, RapierColliderComponent)
+ecp.addComponent(ground, PhysicsColliderComponent)
+ecp.addComponent(wall, PhysicsColliderComponent)
 
 const car = await viewer.load<IObject3D>(url) // then put it in the car frame
 const soft = ecp.addComponent(car, SoftDamageComponent).component
