@@ -538,6 +538,9 @@ async function* lists() {
  */
 async function* manifestRows(a, list) {
     const manifest = await getJson(a.manifest)
+    // the list can rename the manifest's sets (set_names: {theirs: ours}), in rows and links
+    const setOf = s => list.set_names?.[s] ?? s
+    const idOf = id => { const i = id.indexOf('/'); return i < 0 ? id : setOf(id.slice(0, i)) + id.slice(i) }
     const tag = list.tag ? [list.tag] : []
     const common = {license: a.license ?? manifest.license ?? null, authors: a.authors ?? manifest.authors, linked: true, images: [], links: [], changes: null, source_url: a.source_url ?? manifest.gallery ?? a.manifest}
     const items = manifest.props ?? manifest.assets ?? manifest.items ?? []
@@ -548,7 +551,7 @@ async function* manifestRows(a, list) {
         // a port of someone else's work keeps their credit (amiens: a port of mrdoob's Codevember 2026 / 18)
         const authors = [...common.authors ?? [], ...metadata.port_of ? [metadata.port_of] : []]
         yield {
-            ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: p.set_name, name: p.name, label: p.label ?? p.name,
+            ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: setOf(p.set_name), name: p.name, label: p.label ?? p.name,
             tags: [...new Set([...p.tags ?? [], ...files.length > 1 ? ['lods'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
             extra: Object.fromEntries(Object.entries({...metadata, recipe, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
@@ -560,10 +563,10 @@ async function* manifestRows(a, list) {
     if (c) {
         const {recipe, ...metadata} = c.metadata ?? {}
         yield {
-            ...common, fromManifest: true, kind: c.kind ?? 'scene', set_name: c.set_name, name: c.name, label: c.label ?? c.name,
+            ...common, fromManifest: true, kind: c.kind ?? 'scene', set_name: setOf(c.set_name), name: c.name, label: c.label ?? c.name,
             tags: [...new Set([...c.tags ?? [], 'page', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: 'page', url: c.url}],
             extra: {...metadata, recipe, page_url: c.url},
-            uses: items.map(p => `${p.set_name}/${p.name}`),
+            uses: items.map(p => idOf(`${p.set_name}/${p.name}`)),
         }
     }
 }

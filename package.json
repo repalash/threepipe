@@ -73,6 +73,7 @@
     "assets:render-hdris": "node scripts/sample-assets/render-hdris.mjs",
     "assets:hdri-views": "node scripts/sample-assets/hdri-views.mjs",
     "assets:insert": "node scripts/sample-assets/insert-catalog.mjs",
+    "assets:rename-set": "node scripts/sample-assets/rename-set.mjs",
     "cloud:upload-preview": "node scripts/cloud-upload.mjs --preview",
     "test": "npm run test:unit && npm run test:e2e",
     "docs": "npx typedoc --skipErrorChecking --hostedBaseUrl https://threepipe.org/docs/ && npm run website:build",
