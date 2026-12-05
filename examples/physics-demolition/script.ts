@@ -40,11 +40,13 @@ async function init() {
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
     viewer.scene.backgroundColor?.set('#cfd6e0')
     viewer.scene.environmentIntensity = 0.7
-    viewer.scene.mainCamera.position.set(-16, 11, 24)
-    viewer.scene.mainCamera.target.set(1, 4.5, 0)
+    // the camera faces the side the wrecking ball and the cannon hit (+x, +z): from the other side the hole they knock in
+    // the tower was behind it
+    viewer.scene.mainCamera.position.set(23, 10, 25)
+    viewer.scene.mainCamera.target.set(4, 5, 0)
 
     const sun = new DirectionalLight2(0xffffff, 2.6)
-    sun.position.set(-10, 20, 12)
+    sun.position.set(14, 20, 10)
     sun.lookAt(0, 0, 0)
     sun.castShadow = true
     sun.shadowFrustum = 40
@@ -134,7 +136,7 @@ async function init() {
     }
 
     // ---------- the cannon ----------
-    const barrelAt = new Vector3(-14, 1.2, 9)
+    const barrelAt = new Vector3(15, 1.2, 7)
     const barrel = viewer.scene.addObject(new Mesh(new CylinderGeometry(0.45, 0.6, 3, 24), steel))
     barrel.position.copy(barrelAt)
     barrel.castShadow = true
