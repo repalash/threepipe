@@ -528,6 +528,52 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         for (const dx of [-0.54, 0.54]) expect(ctx.plugin.raycast({x: b.position.x + dx, y: 20, z: 0}, {x: 0, y: -1, z: 0}, 40)?.object).toBe(ctx.ground)
     })
 
+    test('a body nested under a moving body is drawn at its own pose, not moved again by its parent', () => {
+        const ctx = setup(engine)
+        // the parent falls; the child is a body of its own that floats (no gravity), placed 3 m to the side
+        const parent = ctx.box(1, 0, 6)
+        const child = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+        child.position.set(3, 0, 0)
+        ctx.add(child, parent)
+        child.updateMatrixWorld(true)
+        ctx.ecp.addComponent(child as any, {type: 'PhysicsBodyComponent', state: {gravityScale: 0, linearDamping: 0}})
+        // and a static one on the other side
+        const post = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+        post.position.set(-3, 0, 0)
+        ctx.add(post, parent)
+        post.updateMatrixWorld(true)
+        ctx.ecp.addComponent(post as any, {type: 'PhysicsBodyComponent', state: {type: 'static'}})
+        const start = child.getWorldPosition(new Vector3()), postStart = post.getWorldPosition(new Vector3())
+        ctx.frames(120)
+        // the parent fell to the ground; the child, a body of its own, stayed where it was
+        expect(parent.position.y).toBeLessThan(1)
+        child.updateMatrixWorld(true)
+        const now = child.getWorldPosition(new Vector3())
+        expect(now.distanceTo(start)).toBeLessThan(0.02)
+        // and the physics agrees: a ray down at its place hits it
+        expect(ctx.plugin.raycast({x: now.x, y: 20, z: now.z}, {x: 0, y: -1, z: 0}, 40)?.object).toBe(child)
+        post.updateMatrixWorld(true)
+        expect(post.getWorldPosition(new Vector3()).distanceTo(postStart)).toBeLessThan(0.02)
+    })
+
+    test('a joint whose target changes while playing anchors at its frame A again (the old frame B not reused)', () => {
+        const ctx = setup(engine)
+        const anchor = ctx.box(1, 10, 0.5, 0, {type: 'static'})
+        anchor.name = 'anchor'
+        const bob = ctx.ball(0.2, 2, 5)
+        const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
+        j.type = 'spherical'
+        j.frameAPosition = [-2, 0, 0] // the pivot at (0, 5, 0), first on the world
+        ctx.frames(30)
+        // now on the anchor body (10 m away): the automatic frame B is where frame A is now, in the anchor's frame
+        const pivot = bob.position.clone().add(new Vector3(-2, 0, 0).applyQuaternion(bob.quaternion))
+        j.target = 'anchor'
+        ctx.frames(60)
+        // still hanging from the same point (the bob within its arm of it), not pulled 10 m towards the anchor
+        expect(bob.position.distanceTo(pivot)).toBeLessThan(2.2)
+        expect(bob.position.x).toBeLessThan(5)
+    })
+
     test('setPose moves a static body and its object together: rays hit where the mesh is', () => {
         const ctx = setup(engine)
         const block = ctx.box(1, 0, 3, 0, {type: 'static'})

@@ -72,6 +72,14 @@ interface Binding {
     rest: boolean
     parentInv: Matrix4 | null
     parentRotInv: Quaternion | null
+    /** Ancestors up to the root, for writing parents before children (see _orderBound). */
+    depth: number
+    /** An ancestor is bound or driven (a body on a body): the parent's matrix is read again at every write. */
+    follow: boolean
+    /** The parent's world matrix as last read, for a resting follower. */
+    parentMatrix: Matrix4 | null
+    /** A static body: never moves, its object is written when bound, snapped, or under a parent that moved. */
+    fixed: boolean
 }
 
 /** A body of a body component, a character or a fixed collider component. */
@@ -485,6 +493,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const SLEEPING = this.C!.Body.SLEEPING
         for (const r of this._bound) {
             const b = r.binding!, body = r.body
+            if (b.fixed) continue
             const asleep = body.sleepState === SLEEPING
             if (asleep && b.rest) continue
             b.rest = asleep
@@ -493,8 +502,59 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
+    /** The parent's inverse world transform, read now (null when it is the identity). */
+    private _readParent(r: BodyRecord, b: Binding) {
+        const p = r.object.parent
+        if (p) {
+            p.updateWorldMatrix(true, false)
+            if (!isIdentity(p.matrixWorld)) {
+                b.parentInv = (b.parentInv ?? new Matrix4()).copy(p.matrixWorld).invert()
+                b.parentRotInv = b.parentRotInv ?? new Quaternion()
+                p.matrixWorld.decompose(_v3, b.parentRotInv, _s)
+                b.parentRotInv.invert()
+                return
+            }
+        }
+        b.parentInv = null
+        b.parentRotInv = null
+    }
+
+    /** Whether the parent's world matrix changed since the binding last read it. */
+    private _parentMoved(r: BodyRecord, b: Binding) {
+        const p = r.object.parent
+        if (!p) return false
+        p.updateWorldMatrix(true, false)
+        if (!b.parentMatrix) { b.parentMatrix = p.matrixWorld.clone(); return true }
+        if (b.parentMatrix.equals(p.matrixWorld)) return false
+        b.parentMatrix.copy(p.matrixWorld)
+        return true
+    }
+
+    /**
+     * Orders the bound records parents first and marks those under a bound or driven ancestor, after bindings or drives
+     * changed: a body on a body is written after its parent's object moved, through the parent's current matrix.
+     */
+    private _orderBound() {
+        this._boundDirty = false
+        const moving = new Set<Object3D>()
+        for (const r of this._bound) if (!r.binding!.fixed) moving.add(r.object)
+        for (const r of this._driven) moving.add(r.object)
+        for (const r of this._bound) {
+            const b = r.binding!
+            let depth = 0, follow = false
+            for (let p = r.object.parent; p; p = p.parent) {
+                depth++
+                if (moving.has(p)) follow = true
+            }
+            b.depth = depth
+            b.follow = follow
+        }
+        this._bound.sort((x, y) => x.binding!.depth - y.binding!.depth)
+    }
+
     private _write(r: BodyRecord, pos: Vector3, rot: Quaternion) {
         const o = r.object, b = r.binding!
+        if (b.follow) this._readParent(r, b)
         if (b.parentInv) {
             o.position.copy(pos).applyMatrix4(b.parentInv)
             o.quaternion.copy(_q2.copy(b.parentRotInv!).multiply(rot))
@@ -509,9 +569,21 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _sync(alpha: number) {
         const SLEEPING = this.C!.Body.SLEEPING
         let awake = 0
+        if (this._boundDirty) this._orderBound()
         for (const r of this._bound) {
             const b = r.binding!, body = r.body
+            if (b.fixed) {
+                // a static body under a moving parent: its local pose changes when the parent moved
+                if (b.follow && this._parentMoved(r, b)) this._write(r, b.prevPos, b.prevRot)
+                continue
+            }
             if (body.sleepState === SLEEPING) {
+                // asleep under a moving parent: its local pose changes, written when the parent moved (a resting scene
+                // stops redrawing)
+                if (b.follow && !b.awake) {
+                    if (this._parentMoved(r, b)) this._write(r, b.prevPos, b.prevRot)
+                    continue
+                }
                 if (!b.awake) continue
                 b.awake = false
                 b.rest = true
@@ -531,22 +603,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _bindRecord(r: BodyRecord) {
-        const o = r.object
-        const b: Binding = {prevPos: new Vector3(), prevRot: new Quaternion(), awake: true, rest: false, parentInv: null, parentRotInv: null}
-        const p = o.parent
-        if (p) {
-            p.updateWorldMatrix(true, false)
-            if (!isIdentity(p.matrixWorld)) {
-                b.parentInv = p.matrixWorld.clone().invert()
-                b.parentRotInv = new Quaternion()
-                p.matrixWorld.decompose(_v3, b.parentRotInv, _s)
-                b.parentRotInv.invert()
-            }
-        }
+        const b: Binding = {prevPos: new Vector3(), prevRot: new Quaternion(), awake: true, rest: false, parentInv: null, parentRotInv: null, depth: 0, follow: false, parentMatrix: null, fixed: r.type === 'static'}
+        this._readParent(r, b)
         b.prevPos.set(r.body.position.x, r.body.position.y, r.body.position.z)
         b.prevRot.set(r.body.quaternion.x, r.body.quaternion.y, r.body.quaternion.z, r.body.quaternion.w)
         r.binding = b
         this._bound.push(r)
+        this._boundDirty = true
         this._write(r, b.prevPos, b.prevRot)
         this._needsRedraw = true
     }
@@ -629,6 +692,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _shapeInfo = new Map<CANNON.Shape, ColliderInfo>()
     /** Bodies whose objects follow them, in a dense array (the sync loop). */
     private readonly _bound: BodyRecord[] = []
+    /** Bound or driven records changed: order them again before the next sync (see _orderBound). */
+    private _boundDirty = false
     /** Kinematic bodies following their objects. */
     private readonly _driven: BodyRecord[] = []
     private readonly _targeted = new Set<BodyRecord>()
@@ -677,7 +742,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         else if (c instanceof PhysicsColliderComponent) this._refreshCollider(c)
         else if (c instanceof PhysicsJointComponent) {
             if (!this._jointComps.has(c)) return
-            this._removeJoint(c, true)
+            // a motor or a limit keeps the joint's frames; a new target, type or frame A recomputes an automatic frame B
+            this._removeJoint(c, !PhysicsJointComponent.FrameKeys.includes(key))
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) {
             if (!this._charComps.has(c)) return
@@ -881,7 +947,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (type === 'kinematic') {
             r.drive = {from: pose.position.clone(), fromRot: pose.quaternion.clone(), to: pose.position.clone(), toRot: pose.quaternion.clone(), moving: false}
             this._driven.push(r)
-        } else if (type === 'dynamic') this._bindRecord(r)
+            this._boundDirty = true
+        } else this._bindRecord(r) // dynamic, and static (written again only under a moving parent)
         for (const above of this._boundsUsersFrom(o.parent)) this._buildColliders(above)
         this._jointsDirty = true
         this._debugDirty = true
@@ -921,9 +988,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
         r.colliders.clear()
         const bi = this._bound.indexOf(r)
-        if (bi >= 0) { this._bound[bi] = this._bound[this._bound.length - 1]; this._bound.pop() }
+        if (bi >= 0) { this._bound[bi] = this._bound[this._bound.length - 1]; this._bound.pop(); this._boundDirty = true }
         const di = this._driven.indexOf(r)
-        if (di >= 0) this._driven.splice(di, 1)
+        if (di >= 0) { this._driven.splice(di, 1); this._boundDirty = true }
         this._targeted.delete(r)
         this._scaled.delete(r)
         this._ccd.delete(r)
@@ -1468,7 +1535,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (quaternion) r.body.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
         r.body.aabbNeedsUpdate = true
         r.body.wakeUp()
-        // a static body has neither a drive nor a binding (only dynamic bodies move their objects): its object goes there too
+        // a fixed collider's own static body has neither a drive nor a binding: its object goes there too
         if (!r.drive && !r.binding) {
             setObjectWorldPose(r.object, position, quaternion)
             this._needsRedraw = true

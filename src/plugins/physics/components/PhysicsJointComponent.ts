@@ -78,6 +78,12 @@ export class PhysicsJointComponent extends APhysicsComponent {
     /** The joint breaks (is removed until the next play) above this force; 0 never. */
     breakForce = 0
 
+    /**
+     * The state keys that change where the joint's frames are: after a change of one of these a plugin computes an
+     * automatic frame B again ({@link autoFrameB}); a change of any other (a motor, a limit) keeps the frames it has.
+     */
+    static readonly FrameKeys: readonly string[] = ['type', 'target', 'frameAPosition', 'frameARotation', 'frameBPosition', 'frameBRotation', 'autoFrameB']
+
     /** Set by the plugin when the joint broke; cleared when a play starts and by the plugin's `reset()`. */
     broken = false
 

@@ -535,7 +535,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         else if (c instanceof PhysicsColliderComponent) this._refreshCollider(c)
         else if (c instanceof PhysicsJointComponent) {
             if (!this._jointComps.has(c)) return
-            this._removeJoint(c, true)
+            // a motor or a limit keeps the joint's frames; a new target, type or frame A recomputes an automatic frame B
+            this._removeJoint(c, !PhysicsJointComponent.FrameKeys.includes(key))
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) {
             if (!this._charComps.has(c)) return

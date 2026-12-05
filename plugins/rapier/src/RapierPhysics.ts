@@ -14,7 +14,9 @@ export interface Bindable {
     /**
      * The three.js parent. Bodies live in world space; an object under a transformed parent gets its local pose through
      * the parent's inverse world matrix, taken when it is bound (call {@link RapierPhysics.refreshParent} if the parent
-     * moves). Rotation, translation and uniform scale are supported in the parent.
+     * moves). An object under another bound or driven object (a body on a body) follows its parent by itself: its
+     * parent's matrix is read again each time it is written, after the parent's. Rotation, translation and uniform scale
+     * are supported in the parent.
      */
     parent?: {matrixWorld: Matrix4, updateWorldMatrix?: (updateParents: boolean, updateChildren: boolean) => void} | null
 }
@@ -42,6 +44,12 @@ export interface PhysicsBinding {
     _parentInv: Matrix4 | null
     /** @internal */
     _parentRotInv: Quaternion | null
+    /** @internal ancestors up to the root, for writing parents before children */
+    _depth: number
+    /** @internal an ancestor is bound or driven: the parent's matrix is read again at every write */
+    _follow: boolean
+    /** @internal the parent's world matrix as last read, for a resting follower (see RapierPhysics._parentMoved) */
+    _parentMatrix?: Matrix4
 }
 
 export interface RapierPhysicsOptions {
@@ -435,6 +443,8 @@ export class RapierPhysics {
     // ---------- bindings ----------
 
     private readonly _bindings: PhysicsBinding[] = []
+    /** The bindings or drives changed: order them again before the next sync (see _orderBindings). */
+    private _bindingsDirty = false
     private readonly _byObject = new Map<Bindable, PhysicsBinding>()
     /** Rapier handles are opaque floats: used only as Map keys. */
     private readonly _byHandle = new Map<number, PhysicsBinding>()
@@ -470,8 +480,40 @@ export class RapierPhysics {
         }
     }
 
+    /**
+     * Orders the bindings parents first and marks those under a bound or driven ancestor, after bindings or drives
+     * changed: a body on a body is written after its parent's object moved, through the parent's current matrix.
+     */
+    private _orderBindings() {
+        this._bindingsDirty = false
+        const moving = new Set<unknown>(this._byObject.keys())
+        for (const d of this._driven) moving.add(d.object)
+        for (const b of this._bindings) {
+            let depth = 0, follow = false
+            for (let p = (b.object as unknown as Object3D).parent; p; p = p.parent) {
+                depth++
+                if (moving.has(p)) follow = true
+            }
+            b._depth = depth
+            b._follow = follow
+        }
+        this._bindings.sort((x, y) => x._depth - y._depth)
+    }
+
+    /** Whether the binding's parent's world matrix changed since the binding last read it (it is read again then). */
+    private _parentMoved(b: PhysicsBinding) {
+        const p = (b.object as unknown as Object3D).parent
+        if (!p) return false
+        p.updateWorldMatrix(true, false)
+        const last = b._parentMatrix ??= new Matrix4().copy(p.matrixWorld)
+        if (last.equals(p.matrixWorld)) return false
+        last.copy(p.matrixWorld)
+        return true
+    }
+
     private _write(b: PhysicsBinding, pos: Vector3, rot: Quaternion) {
         const o = b.object
+        if (b._follow) this._refreshParent(b)
         if (b._parentInv) {
             o.position.copy(pos).applyMatrix4(b._parentInv)
             // one quaternion write: each fires the Object3D's rotation (Euler) update
@@ -492,10 +534,21 @@ export class RapierPhysics {
         this.alpha = alpha
         const pos = this._tmpPos, rot = this._tmpRot
         let awake = 0
+        if (this._bindingsDirty) this._orderBindings()
         for (const b of this._bindings) {
-            if (b._fixed) continue
+            if (b._fixed && !b._follow) continue
             const body = b.body
-            if (body.isSleeping()) {
+            if (body.isSleeping() || b._fixed) {
+                // asleep or fixed: its pose doesn't change, but under a moving parent its local pose does
+                if (b._follow) {
+                    const settling = b._awake
+                    if (settling) { body.translation(b.prevPos); body.rotation(b.prevRot) }
+                    b._awake = false
+                    b._rest = !b._fixed
+                    // written again only when it just fell asleep or its parent moved: a resting scene stops redrawing
+                    if (settling || this._parentMoved(b)) this._write(b, b.prevPos, b.prevRot)
+                    continue
+                }
                 if (!b._awake) continue
                 // fell asleep since the last frame: its final pose, kept as the start of the interpolation when it wakes
                 b._awake = false
@@ -534,7 +587,7 @@ export class RapierPhysics {
         }
         const b: PhysicsBinding = {
             object, body, prevPos: new Vector3(), prevRot: new Quaternion(), interpolate: options.interpolate ?? true,
-            _awake: true, _fixed: body.isFixed(), _rest: false, _parentInv: null, _parentRotInv: null,
+            _awake: true, _fixed: body.isFixed(), _rest: false, _parentInv: null, _parentRotInv: null, _depth: 0, _follow: false,
         }
         this._refreshParent(b)
         body.translation(b.prevPos)
@@ -542,6 +595,7 @@ export class RapierPhysics {
         this._write(b, b.prevPos, b.prevRot)
         this._needsRedraw = true
         this._bindings.push(b)
+        this._bindingsDirty = true
         this._byObject.set(object, b)
         this._byHandle.set(body.handle, b)
         return b
@@ -555,6 +609,7 @@ export class RapierPhysics {
         const di = this._driven.findIndex(d => d.object === object)
         if (di >= 0) {
             const d = this._driven.splice(di, 1)[0]
+            this._bindingsDirty = true
             if (removeBody && d.body.isValid()) this.world.removeRigidBody(d.body)
         }
         const b = this._byObject.get(object)
@@ -565,6 +620,7 @@ export class RapierPhysics {
         if (i >= 0) {
             this._bindings[i] = this._bindings[this._bindings.length - 1]
             this._bindings.pop()
+            this._bindingsDirty = true
         }
         if (removeBody && b.body.isValid()) this.world.removeRigidBody(b.body)
         this._debugDirty = true
@@ -588,6 +644,7 @@ export class RapierPhysics {
         body.setTranslation(position, false)
         body.setRotation(quaternion, false)
         this._driven.push({object, body, from: position.clone(), fromRot: quaternion.clone(), to: position, toRot: quaternion, moving: false})
+        this._bindingsDirty = true
         this._debugDirty = true
     }
 
