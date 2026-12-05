@@ -171,4 +171,17 @@ describe('Codex review fixes', () => {
         other.dispose()
         expect(mineDisposed).toBe(0)
     })
+
+    it('a custom material shared by two objects keeps the decision made for the first (once a render)', () => {
+        const pass = new tp.GBufferRenderPass('gbuffer', () => undefined, new tp.MeshBasicMaterial(), new tp.Color(), 1)
+        const shared = new tp.MeshBasicMaterial()
+        const opaqueOut = new tp.PointsMaterial2()
+        opaqueOut.userData.renderToGBuffer = false
+        shared.userData.renderToGBuffer = false // GBufferPlugin copies it from the object's material
+        pass.setMaterialSource(shared, opaqueOut)
+        pass.preprocessMaterial(shared)
+        expect(shared.transparent).toBe(true) // left out
+        pass.setMaterialSource(shared, new tp.PointsMaterial2()) // the second object: no reset
+        expect(shared.transparent).toBe(true)
+    })
 })
