@@ -2,8 +2,11 @@ import {
     ExtendedShaderPass,
     GBufferPlugin,
     getOrCall,
+    getTextureDataType,
     getTexelDecoding,
     glsl,
+    GLSL3,
+    HalfFloatType,
     ICamera,
     IMaterial,
     IPassID,
@@ -11,10 +14,12 @@ import {
     IRenderManager,
     IScene,
     IWebGLRenderer,
+    LinearSRGBColorSpace,
     matDefine,
     matDefineBool,
     MaterialExtension,
     Matrix4,
+    onChange2,
     PhysicalMaterial,
     PipelinePassPlugin,
     ProgressivePlugin,
@@ -39,15 +44,11 @@ import {
     Vector3,
     WebGLRenderTarget,
 } from 'threepipe'
-// import ssrtaoShader from './shaders/SSGIPlugin.pass.glsl' // todo
-// import ssgiPatch from './shaders/SSGIPlugin.patch.glsl'
 import samplePointHelpers from './shaders/samplePointHelpers.glsl'
-import ssrtShader from './shaders/ssrt.glsl'
+import ssgiTrace from './shaders/ssgiTrace.glsl'
 import ssgiPatch from './shaders/giPatch.glsl'
-// import ssrtaoShader from './shaders/ssrtao.glsl'
-import {BilateralFilterPass} from "../../passes/BilateralFilterPass";
-import {getShaders} from "../../utils/shaders";
-import {VelocityBufferPlugin} from "../buffer/VelocityBufferPlugin";
+import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
+import {VelocityBufferPlugin} from '../buffer/VelocityBufferPlugin'
 
 export type SSGIPluginTarget = WebGLRenderTarget
 
@@ -57,7 +58,10 @@ type SSGIPassId = typeof passId
 /**
  * SSGI Plugin
  *
- * Adds screen space reflections to the scene.
+ * Adds screen space global illumination (one bounce per frame, so light bounces accumulate over frames) and
+ * ambient occlusion to physical materials. Each frame traces a few rays per pixel, then a spatiotemporal
+ * denoiser reprojects the history (with the {@link VelocityBufferPlugin} when present) and filters the result,
+ * so the GI stays stable while the camera and objects move.
  * @category Plugins
  */
 @uiFolderContainer('SSGI Plugin')
@@ -70,7 +74,14 @@ export class SSGIPlugin
 
     dependencies = [GBufferPlugin, SSAAPlugin]
 
+    /**
+     * Denoised GI (rgb) and occlusion (a), read by the materials.
+     */
     target?: SSGIPluginTarget
+    /**
+     * Raw trace output of the current frame: the noisy signal and its temporal gradient (always half float).
+     */
+    rawTarget?: SSGIPluginTarget
     @uiImage('SSGI Buffer', {readOnly: true}) texture?: Texture
 
     @uiConfig(undefined, {unwrapContents: true}) declare protected _pass?: SSGIPluginPass
@@ -85,7 +96,7 @@ export class SSGIPlugin
 
 
     constructor(
-        bufferType: TextureDataType = UnsignedByteType,
+        bufferType: TextureDataType = HalfFloatType,
         sizeMultiplier = 1,
         enabled = true,
     ) {
@@ -98,21 +109,25 @@ export class SSGIPlugin
     protected _createTarget(recreate = true) {
         if (!this._viewer) return
         if (recreate) this._disposeTarget()
+        const options = {
+            depthBuffer: false,
+            // half float: the renderable HDR type of the device (half float, float, or 8 bits)
+            type: this.bufferType === HalfFloatType ? getTextureDataType(this._viewer.renderManager.renderer) : this.bufferType,
+            sizeMultiplier: this.sizeMultiplier,
+            colorSpace: LinearSRGBColorSpace,
+            generateMipmaps: false,
+        }
         if (!this.target)
-            this.target = this._viewer.renderManager.createTarget<SSGIPluginTarget>(
-                {
-                    depthBuffer: false,
-                    type: this.bufferType,
-                    sizeMultiplier: this.sizeMultiplier,
-                    // magFilter: NearestFilter,
-                    // minFilter: NearestFilter,
-                    // generateMipmaps: false,
-                    // encoding: LinearEncoding,
-                })
+            this.target = this._viewer.renderManager.createTarget<SSGIPluginTarget>(options)
+        // 2 textures: the traced signal and its temporal gradient (see ssgiTrace.glsl). Half float (or float) whatever the
+        // GI buffer type: the gradient is signed, and an 8-bit target would drop every decrease of the light. A device
+        // that renders neither gets 8 bits, and the gradient is not used.
+        if (!this.rawTarget)
+            this.rawTarget = this._viewer.renderManager.createTarget<SSGIPluginTarget>({...options, type: getTextureDataType(this._viewer.renderManager.renderer), textureCount: 2})
         this.texture = this.target.texture
         this.texture.name = 'ssgiBuffer'
-
-        // if (this._pass) this._pass.target = this.target
+        this.rawTarget.textures[0].name = 'ssgiRawBuffer'
+        this.rawTarget.textures[1].name = 'ssgiRawGradient'
     }
 
     protected _disposeTarget() {
@@ -120,6 +135,10 @@ export class SSGIPlugin
         if (this.target) {
             this._viewer.renderManager.disposeTarget(this.target)
             this.target = undefined
+        }
+        if (this.rawTarget) {
+            this._viewer.renderManager.disposeTarget(this.rawTarget)
+            this.rawTarget = undefined
         }
         this.texture = undefined
     }
@@ -140,11 +159,23 @@ export class SSGIPlugin
         if (!this._viewer.renderManager.gbufferTarget || !this._viewer.renderManager.gbufferUnpackExtension)
             throw new Error('SSGIPlugin: GBuffer target not created. GBufferPlugin is required.')
         this._createTarget(true)
-        return new SSGIPluginPass(this.passId, ()=>this.target)
+        const pass = new SSGIPluginPass(this.passId, ()=>this.target, true, this.sizeMultiplier)
+        pass.rawTarget = ()=>this.rawTarget
+        pass.normalDepthTexture = ()=>this._viewer?.renderManager.gbufferTarget?.texture
+        return pass
+    }
+
+    // The warm-up after a history reset needs changing frames: a still frame would start the progressive accumulation.
+    // Only after a frame in which the pass rendered (the frame count is already advanced here): frames that do not render
+    // (rendering disabled after an error, a hidden camera) would never end the warm-up.
+    private _postFrame = () => {
+        const pass = this._pass, rm = this._viewer?.renderManager
+        if (!this.isDisabled() && pass?.warmupPending && rm && pass.renderedFrame === rm.totalFrameCount - 1) this._viewer?.setDirty()
     }
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
+        viewer.addEventListener('postFrame', this._postFrame)
         // todo why?
         if (viewer.getPlugin('Ground') || viewer.getPlugin('BaseGroundPlugin')) console.warn('GroundPlugin must be added after SSGIPlugin')
 
@@ -155,16 +186,23 @@ export class SSGIPlugin
         viewer.addEventListener('preFrame', this._releaseSsao)
         viewer.forPlugin(VelocityBufferPlugin, (vbp) => {
             this._pass?.material.registerMaterialExtensions([vbp.unpackExtension])
+            this._pass?.denoiser.setVelocityUnpackExtension(vbp.unpackExtension)
         }, (vbp)=>{
             this._pass?.material?.unregisterMaterialExtensions([vbp.unpackExtension])
+            this._pass?.denoiser.setVelocityUnpackExtension(undefined, vbp.unpackExtension)
         }, this)
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.removeEventListener('postFrame', this._postFrame)
         this._disposeTarget()
+        this._pass?.disposeHistory(viewer.renderManager)
+        this._pass?.denoiser.dispose(viewer.renderManager)
         viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         viewer.removeEventListener('preFrame', this._releaseSsao)
         viewer.getPlugin<SSAOPlugin>('SSAOPlugin')?.enable(SSGIPlugin.PluginType)
+        // a new pass gets the extension again when the plugin is added again
+        this._gbufferUnpackExtension = undefined
         return super.onRemove(viewer)
     }
 
@@ -175,6 +213,19 @@ export class SSGIPlugin
             data.pass = data.passes.ssrtgi
             delete data.passes
             if (data.pass.enabled !== undefined) data.enabled = data.pass.enabled
+        }
+        // Saved before the spatiotemporal denoiser (they carry the removed bilateralPass): map the old defaults
+        // to the new ones. The new estimator is physically scaled, so the old intensity 2 becomes 1, and the
+        // old default falloff 0.7 becomes 0 (no falloff).
+        if (data.pass?.bilateralPass !== undefined) {
+            data = {...data, pass: {...data.pass}}
+            delete data.pass.bilateralPass
+            if (typeof data.pass.intensity === 'number') data.pass.intensity /= 2
+            if (data.pass.falloff === 0.7) data.pass.falloff = 0
+            // The old ray length was objectRadius x the scene radius, with autoRadius on or off (on, it was bent by the
+            // camera distance within 0.1x to 5x of that); now that length is autoRadius on with half the value.
+            if (typeof data.pass.objectRadius === 'number') data.pass.objectRadius /= 2
+            data.pass.autoRadius = true
         }
         return super.fromJSON(data, meta)
     }
@@ -188,19 +239,13 @@ export class SSGIPlugin
     protected _beforeRender(_?: IScene, _1?: ICamera, _2?: IRenderManager): boolean {
         if (!this._viewer) return false
         const e = super._beforeRender(_, _1, _2)
-        if (e) { // && !lastEnabled) {
-            const ssao = this._viewer?.getPlugin<SSAOPlugin>('SSAOPlugin')
-            if (ssao && !ssao.isDisabled()) {
-                // const c = confirm('SSAO Plugin needs to be disabled to enable SSRTGI or SSRTAO. Disable now?')
-                // if (!c) {
-                //     this.enabled = false
-                //     e = false // for lastEnabled
-                // } else
-                ssao.disable(SSGIPlugin.PluginType)
-            }
+        // SSGI computes its own occlusion, so SSAO on top would darken twice. SSAO comes back when SSGI is off.
+        const ssao = this._viewer.getPlugin<SSAOPlugin>('SSAOPlugin')
+        if (ssao) {
+            if (e) ssao.disable(SSGIPlugin.PluginType)
+            else ssao.enable(SSGIPlugin.PluginType)
         }
-        // lastEnabled = e
-        if(!e) return e
+        if (!e) return e
 
         const progressive = this._viewer.getPlugin(ProgressivePlugin)
         this._pass?.updateShaderProperties([progressive])
@@ -218,70 +263,114 @@ export class SSGIPlugin
 
 }
 
+/**
+ * Whether the G-buffer holds the surface of this material (the rules of GBufferRenderPass.preprocessMaterial). The
+ * SSGI buffer at a pixel belongs to the surface in the G-buffer; applied to a surface in front of it, such as glass
+ * (transmission) or alpha-blended materials, it would show the occlusion of what is behind that surface.
+ */
+function writesGBuffer(material: IMaterial) {
+    const ud = material.userData
+    if (ud.pluginsDisabled) return false
+    const render = ud.renderToDepth ?? ud.renderToGBuffer
+    if (material.transparent) return !!render || material.opacity > 0.99 && !material.map && !material.alphaMap
+    if (Math.abs((material as PhysicalMaterial).transmission || 0) > 0) return !!render
+    return render !== false
+}
+
 @uiFolderContainer('SSGI Pass')
 export class SSGIPluginPass extends ExtendedShaderPass implements IPipelinePass {
     before = ['render']
-    after = ['gbuffer', 'depth']
+    after = ['gbuffer', 'depth', 'velocityBuffer'] // the velocity buffer of this frame is needed for reprojection
     required = ['render', 'progressive'] // gbuffer required check done in plugin.
 
-    @serialize() readonly bilateralPass: BilateralFilterPass
+    /**
+     * Temporal accumulation and spatial filter of the raw trace.
+     */
+    @uiConfig(undefined, {label: 'Denoiser'})
+    @serialize() readonly denoiser: SpatioTemporalDenoiser
 
     @uiToggle('GI Enabled')
     @serialize()
     @matDefineBool('SSGI_ENABLED', undefined, undefined, SSGIPluginPass.prototype.setDirty, false)
     giEnabled = true // todo make getter/setter for legacy ssgiEnabled
 
+    /**
+     * Multiplier of the bounced light. 1 is physically based; above 1 can make the bounces grow from frame to frame.
+     */
     @uiSlider('Intensity', [0, 4])
-    @serialize() @uniform() intensity = 2
+    @serialize() @uniform() intensity = 1
 
+    /**
+     * Exponent applied to the visibility (1 - occlusion) that darkens the environment light.
+     */
     @uiSlider('Power', [0, 3])
     @serialize() @uniform() power = 1.1
 
+    /**
+     * Ray length relative to the scene diameter when on (1 crosses the whole scene), in world units when off.
+     */
     @uiToggle('Auto radius') @serialize() @uniform() autoRadius = true
 
-    @uiSlider('Object Radius', [0.01, 10.0])
+    /**
+     * Ray length: a fraction of the scene diameter with autoRadius, world units without. A small model inside a large
+     * scene (a car in front of a mountain) needs a small value with autoRadius, or autoRadius off.
+     */
+    @uiSlider('Ray length', [0.001, 10.0], 0.001)
     @serialize() @uniform() objectRadius = 1
 
+    /**
+     * Upper bound of the ray length, in screen heights at the depth of each pixel. A ray longer than the screen
+     * finds nothing past it, and in a large scene its few samples would all land past the nearby geometry; so a
+     * small model in front of a large backdrop keeps its contact occlusion without tuning the ray length.
+     */
+    @uiSlider('Max screen radius', [0.05, 2], 0.01)
+    @serialize() @uniform() maxScreenRadius = 1
+
+    /**
+     * Thickness assumed behind each visible surface, relative to the ray step and the depth.
+     */
     @uiSlider('Tolerance', [0.1, 5])
     @serialize() @uniform() tolerance = 1
 
+    /**
+     * Extra offset of the ray origin along the normal, against self-occlusion.
+     */
     @uiSlider('Bias', [-0.3, 0.3])
     @serialize() @uniform() bias = 0.001
 
-    @uiSlider('Falloff', [0.0001, 4])
-    @serialize() @uniform() falloff = 0.7
+    /**
+     * Distance falloff exponent of hits along the ray, for both the occlusion and the bounced light. 0 means no
+     * falloff (physically based); higher values keep the occlusion close to contact.
+     */
+    @uiSlider('Falloff', [0, 4])
+    @serialize() @uniform() falloff = 0
 
-    // todo
-    // @uiSlider('Roughness Factor', [0.1, 5])
-    // @serialize() @uniform({propKey: 'ssgiRoughnessFactor'}) roughnessFactor = 1
+    /**
+     * Luminance cap of the light read at a hit, against fireflies from highlights.
+     */
+    @uiSlider('Radiance clamp', [0.5, 64], 0.5)
+    @serialize() @uniform() radianceClamp = 8
 
-    @uiSlider('Ray Count', [1, 5], 1, {tags: ['performance']})
+    @uiSlider('Ray Count', [1, 8], 1, {tags: ['performance']})
     @serialize() @uniform() rayCount = 4
 
-    @uiSlider('Step count', [1, 16], 1, {tags: ['performance']})
+    @uiSlider('Step count', [1, 32], 1, {tags: ['performance']})
     @serialize()
     @matDefine('RTAO_STEP_COUNT', undefined, undefined, SSGIPluginPass.prototype.setDirty)
     stepCount = 8
 
+    /**
+     * Spatial filter of the denoiser. Off shows the temporally accumulated result only.
+     */
     @uiToggle('Smooth Enabled')
+    @onChange2(SSGIPluginPass.prototype._settingChanged)
     @serialize() smoothEnabled = true
 
+    /**
+     * Render GI while the camera moves. Off skips it until the camera stops.
+     */
     @uiToggle('Render with Camera')
     renderWithCamera = true
-
-    // todo
-    // @uiSlider('Low Quality Frames', [0, 4], 1)
-    // @serialize()
-    // @matDefine('SSRTAO_LOW_QUALITY_FRAMES', undefined, undefined, SSGIPluginPass.prototype.setDirty)
-    // lowQualityFrames = 0
-    //
-    // @uiToggle('Ignore front rays')
-    // @serialize()
-    // @matDefineBool('SSRTAO_MASK_FRONT_RAYS', undefined, undefined, SSGIPluginPass.prototype.setDirty)
-    // maskFrontRays = true
-    //
-    // @uiSlider('Mask front rays factor', [-1, 1], 0.01, (that: SSGIPluginPass)=>({hidden: () => !that.maskFrontRays}))
-    // @serialize() @uniform() maskFrontFactor = -0.2
 
     @uiSlider('Split', [0, 1], 0.01, {tags: ['debug']})
     @serialize() @uniform({propKey: 'ssrtaoSplitX', onChange: SSGIPluginPass.prototype.setDirty})
@@ -289,52 +378,99 @@ export class SSGIPluginPass extends ExtendedShaderPass implements IPipelinePass 
 
     public readonly passId: IPassID
 
+    rawTarget?: ValOrFunc<WebGLRenderTarget|undefined>
+    normalDepthTexture?: ValOrFunc<Texture|undefined>
+
+    private _camera?: ICamera
+    private _lastFrame = -2
+    // Copy of the final frame before tLastFrame, for the temporal gradient (see ssgiTrace.glsl).
+    private _prevLastFrame?: WebGLRenderTarget
+    private _prevLastFrameValid = false
+    private _gradientCamera = ''
+    private _warmupLeft = 0
+    // frame index of the noise with stableNoise: counts the frames since the last history reset
+    private _noiseFrame = 0
+
+    /**
+     * The renderManager.totalFrameCount of the last frame in which the pass rendered (-2 before the first).
+     */
+    get renderedFrame() {
+        return this._lastFrame
+    }
+
+    // A setting that needs a new frame but no shader change (setDirty would also recompile the materials).
+    private _settingChanged() {
+        this.onDirty?.forEach(v => v())
+    }
+
+    /**
+     * Frames after a history reset (the first frame, a resize, a camera switch, skipped frames) that render without
+     * the temporal history and as changing frames, before a still image starts to accumulate. Bounce light builds up
+     * by one bounce per frame; a still image that starts to average before it has built up stays too dark (after 64
+     * still frames without warm-up: 11.8% in a closed Cornell box, 17.7% in a sunlit room; 2.1% in both with 16
+     * frames). 0 turns it off.
+     */
+    @uiSlider('Warm-up frames', [0, 32], 1)
+    @onChange2(SSGIPluginPass.prototype._settingChanged)
+    @serialize() warmupFrames = 16
+
+    /**
+     * True while warm-up frames are left and the pass can render them; the plugin then requests another changing frame
+     * after each frame. Not with {@link renderWithCamera} off: the pass skips changing frames then, so the warm-up could
+     * not advance.
+     */
+    get warmupPending() {
+        return this._warmupLeft > 0 && this.enabled && this.renderWithCamera
+    }
+
+    /**
+     * Drops the GI history and starts the warm-up, for example after a large lighting change in a still scene.
+     */
+    resetHistory() {
+        this.denoiser.reset()
+        this._settingChanged()
+    }
+
     constructor(pid: IPassID,
                 public target?: ValOrFunc<WebGLRenderTarget|undefined>,
-                giEnabled = true) {
+                giEnabled = true,
+                sizeMultiplier = 1) {
         super({
+            glslVersion: GLSL3,
             defines: {
-                ['RTAO_STEP_COUNT']: 16,
-                // ['SSRTAO_LOW_QUALITY_FRAMES']: 2,
-                // ['SSRTAO_MASK_FRONT_RAYS']: true,
+                ['RTAO_STEP_COUNT']: 8,
                 ['PERSPECTIVE_CAMERA']: 1, // set in PerspectiveCamera2
                 // ['CHECK_GBUFFER_FLAG']: 0, // todo like ssao plugin
             },
             uniforms: {
-                // tDiffuse: {value: null},// todo
-                // tNormalDepth: {value: null},// todo
-
-                // smoothEnabled: {value: false},
-                // smoothSigma: {value: new Vector4(0.5, 0.2, 4., 0.4)},
-                // smoothScale: {value: new Vector4(1, 10, 1, 8)},
-
-                tLastThis: {value: null},
                 tLastFrame: {value: null}, // set in progressive plugin
-                // TODO required?
+                tPrevLastFrame: {value: null},
+                gradientValid: {value: false},
                 screenSize: {value: new Vector2(0, 0)}, // set in ExtendedRenderMaterial
                 currentFrameCount: {value: 0}, // set in RenderManager
                 frameCount: {value: 0}, // set in RenderManager
+                frameIndex: {value: 0},
+                staticFrame: {value: false},
                 cameraNearFar: {value: new Vector2(0.1, 1000)}, // set in PerspectiveCamera2
                 cameraPositionWorld: {value: new Vector3()}, // set in PerspectiveCamera2
                 projection: {value: new Matrix4()}, // set in PerspectiveCamera2
-                // saoBiasEpsilon: {value: new Vector3(1, 1, 1)},
 
-                opacity: {value: 1}, // todo?
-                intensity: {value: 0.},
-                objectRadius: {value: 0},
-                autoRadius: {value: giEnabled ? false : true},
-                rayCount: {value: 0.1},
-                bias: {value: 0.015},
-                falloff: {value: 0.7},
+                intensity: {value: 1},
+                objectRadius: {value: 1},
+                autoRadius: {value: true},
+                maxScreenRadius: {value: 1},
+                rayCount: {value: 4},
+                bias: {value: 0.001},
+                falloff: {value: 0},
                 power: {value: 1.1},
-                // maskFrontFactor: {value: -0.1},
-                tolerance: {value: 0},
-                // ssrtaoRoughnessFactor: {value: 1},
-                sceneBoundingRadius: {value: 0}, // todo do same in SSAO
+                tolerance: {value: 1},
+                radianceClamp: {value: 8},
+                sceneBoundingRadius: {value: 0}, // set in RootScene
 
-                // reprojection/velocity
+                // reprojection of the light read at hits
                 currentProjectionViewMatrix: {value: new Matrix4()},
                 lastProjectionViewMatrix: {value: new Matrix4()},
+                lastLastProjectionViewMatrix: {value: new Matrix4()},
                 inverseViewMatrix: {value: new Matrix4()},
 
                 // split mode
@@ -344,8 +480,6 @@ export class SSGIPluginPass extends ExtendedShaderPass implements IPipelinePass 
             vertexShader: shaderUtils.defaultVertex,
 
             fragmentShader: `
-varying vec2 vUv;
-
 // for gbuffer
 #include <packing>
 #define THREE_PACKING_INCLUDED
@@ -353,69 +487,103 @@ varying vec2 vUv;
 #include <randomHelpers>
 ${samplePointHelpers}
 
-${ssrtShader}
-
-${getShaders().calculateGI}
+${ssgiTrace}
             `,
 
-        }, 'tDiffuse', 'tLastThis', 'tLastFrame')
+        }, 'tDiffuse', 'tLastFrame')
         this.passId = pid
-        this.needsSwap = true
-
-        this.clear = true // todo
-        // this._getUiConfig = this._getUiConfig.bind(this)
+        this.needsSwap = false
+        this.clear = false
 
         this.giEnabled = giEnabled
-        this.bilateralPass = new BilateralFilterPass(this.target, 'rgba')
-
-        // this._multiplyPass = new GenericBlendTexturePass(this._target.texture as any, 'c = vec4((1.0-b.r) * a.xyz, a.a);')
-        // this._multiplyPass = new GenericBlendTexturePass(this._target.texture as any, 'c = vec4(pow(a.rgb, vec3(a.a*10.)), 1.0);')
-        // this._multiplyPass = new GenericBlendTexturePass(this._target.texture as any, 'c = vec4(b.rgb, 0.)+a;')
-        // this._multiplyPass = new GenericBlendTexturePass(this._target.texture as any, 'c = a;')
-        // this._multiplyPass = new GenericBlendTexturePass(this._target.texture as any, 'c = vec4(0.);')
-        // this._multiplyPass = new GenericBlendTexturePass(this._target.texture as any, 'c = vec4(vec3(pow(max(0.,1.-b.r), b.g*10.)), b.a);')
+        // The history stores the frame count and squared luminance, so it is always half float (or float on a device
+        // that cannot render half float), whatever the GI buffer type.
+        this.denoiser = new SpatioTemporalDenoiser(HalfFloatType, sizeMultiplier)
+        this.denoiser.onChange = () => this._settingChanged()
     }
 
-    render(renderer: IWebGLRenderer, writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    render(renderer: IWebGLRenderer, _writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
         if (!this.enabled) return
         this.needsSwap = false
-        // console.log(renderer.renderManager.frameCount)
-        if (!this.renderWithCamera && renderer.renderManager.frameCount < 2) {
+        const rm = renderer.renderManager
+        if (!this.renderWithCamera && rm.frameCount < 2) {
             return
         }
 
         const target = getOrCall(this.target)
-        if (!target) {
-            console.warn('SSGIPluginPass: target not defined.')
+        const raw = getOrCall(this.rawTarget)
+        const normalDepth = getOrCall(this.normalDepthTexture)
+        if (!target || !raw || !normalDepth || !this._camera) {
+            console.warn('SSGIPluginPass: target, G-buffer or camera not available.')
             return
         }
 
-        renderer.renderManager.blit(writeBuffer, {
-            source: target.texture,
+        // After skipped frames (render with camera off, plugin disabled) the history is from an older view: start over.
+        const gap = rm.totalFrameCount - this._lastFrame > 1
+        if (gap) this.denoiser.reset()
+        this._lastFrame = rm.totalFrameCount
+        const staticFrame = rm.frameCount > 0
+        // The noise changes on every frame. With stableNoise it counts from the last history reset, so a still image
+        // converges to the same result whatever ran before it.
+        // (stableNoise is a setting of RenderManager, not of the IRenderManager interface)
+        this.uniforms.frameIndex.value = ((rm as {stableNoise?: boolean}).stableNoise ? this._noiseFrame : rm.totalFrameCount) % 4096
+        this._noiseFrame++
+        this.uniforms.staticFrame.value = staticFrame
+
+        // The temporal gradient compares tLastFrame with the final frame before it (a copy made in the last frame).
+        // A change shows up in tLastFrame one frame after it happens, so frames 0 and 1 after a change use the
+        // gradient; later still frames do not need it (the progressive blend changes the final frame between them).
+        // After a gap or a camera switch, tLastFrame and the matrices are from another view: no copy, no gradient.
+        const lastFrame = this.uniforms.tLastFrame.value as Texture|null
+        const fresh = !gap && this._camera.uuid === this._gradientCamera
+        this._gradientCamera = this._camera.uuid
+        const useGradient = this.denoiser.gradientAntiLag > 0 && !!lastFrame && raw.texture.type !== UnsignedByteType
+        // A copy of the final frame: colour only, without the composer target's depth buffer and samples.
+        if (useGradient && !this._prevLastFrame) this._prevLastFrame = rm.createTarget<WebGLRenderTarget>({
+            type: rm.composerTarget.texture.type,
+            colorSpace: rm.composerTarget.texture.colorSpace,
+            depthBuffer: false,
+            samples: 0,
+            generateMipmaps: false,
         })
-        if (!this.material.defines.HAS_GBUFFER) {
-            console.warn('SSGIPluginPass: DepthNormalBuffer required for ssrtao/ssgi')
+        const prevLast = this._prevLastFrame
+        const sameSize = !!prevLast && lastFrame?.image?.width === prevLast.width && lastFrame?.image?.height === prevLast.height
+        this.uniforms.tPrevLastFrame.value = prevLast?.texture ?? null
+        this.uniforms.gradientValid.value = useGradient && fresh && sameSize && this._prevLastFrameValid && rm.frameCount <= 1
+
+        // Trace into the raw target: the signal and its temporal gradient.
+        super.render(renderer, raw, readBuffer, deltaTime, maskActive)
+
+        // Denoise into the target that the materials read. During the warm-up the history is not used.
+        const warmup = this._warmupLeft > 0
+        if (warmup) this._warmupLeft--
+        const hadHistory = this.denoiser.render(renderer, raw, target, normalDepth, this._camera, staticFrame, this.smoothEnabled,
+            this.uniforms.gradientValid.value ? raw.textures[1] : undefined, !warmup)
+        // A frame without history starts the warm-up; it counts as its first frame.
+        // With render with camera off, the pass renders only still frames, so there is no warm-up.
+        if (!hadHistory) {
+            this._warmupLeft = this.renderWithCamera ? Math.max(0, Math.round(this.warmupFrames) - 1) : 0
+            this._noiseFrame = 1 // this frame was the first one
         }
 
-        this.uniforms.tLastThis.value = writeBuffer.texture
-
-        super.render(renderer, target, readBuffer, deltaTime, maskActive)
-
-        if (this.smoothEnabled) {
-            this.bilateralPass.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
-        }
-
+        // State for the next frame. Only a changing frame needs the copy: the next frame is then frame 0 or 1.
+        if (useGradient && fresh && sameSize && !staticFrame && prevLast && lastFrame) {
+            rm.blit(prevLast, {source: lastFrame, respectColorSpace: false})
+            this._prevLastFrameValid = true
+        } else this._prevLastFrameValid = false
+        this.uniforms.lastLastProjectionViewMatrix.value.copy(this.uniforms.lastProjectionViewMatrix.value)
         this.uniforms.lastProjectionViewMatrix.value.copy(this.uniforms.currentProjectionViewMatrix.value)
+    }
 
-        // if (this._multiplyPass) {
-        //     this._multiplyPass.uniforms.tDiffuse2.value = this._target.texture as any
-        //     this._multiplyPass.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
-        //     this.needsSwap = true
-        // }
+    disposeHistory(renderManager: IRenderManager) {
+        if (this._prevLastFrame) renderManager.disposeTarget(this._prevLastFrame)
+        this._prevLastFrame = undefined
+        this._prevLastFrameValid = false
     }
 
     beforeRender(scene: IScene, camera: ICamera, renderManager: IRenderManager) {
         if (!this.enabled) return
+        this._camera = camera
         this.updateShaderProperties([scene, camera, renderManager])
         this.uniforms.currentProjectionViewMatrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         this.uniforms.inverseViewMatrix.value.copy(camera.matrixWorld)
@@ -427,57 +595,31 @@ ${getShaders().calculateGI}
             ssaoPower: this.material.uniforms.power,
             ssgiIntensity: this.material.uniforms.intensity,
             ssrtaoSplitX: this.material.uniforms.ssrtaoSplitX,
-            // ssrMaskFrontFactor: this.material.uniforms.maskFrontFactor,
         },
         extraDefines: {
             ['SSGI_ENABLED']: ()=>this.material.defines.SSGI_ENABLED,
-            // ['RTAO_STEP_COUNT']: ()=>this.material.defines.SRTAOSTEP_COUNT,
-            // ['SSRTAO_LOW_QUALITY_FRAMES']: ()=>this.material.defines.SSRTAO_LOW_QUALITY_FRAMES,
-            // ['SSRTAO_MASK_FRONT_RAYS']: ()=>this.material.defines.SSRTAO_MASK_FRONT_RAYS,
-            // ['PERSPECTIVE_CAMERA']: ()=>this.material.defines.PERSPECTIVE_CAMERA,
-            // todo gbuffer stuff
         },
         shaderExtender: (shader, _material, _renderer) => {
             if (!shader.defines?.SSRTAO_ENABLED) return
-            const ls = `
-            
-            ${ssgiPatch}
-            
-#if defined(SSGI_ENABLED) && SSGI_ENABLED > 0
-            // reflectedLight.directDiffuse = vec3(0.);
-            // reflectedLight.indirectDiffuse = vec3(0.);
-            // reflectedLight.directSpecular = vec3(0.);
-            // reflectedLight.indirectSpecular = vec3(0.);
-#endif            
-            `
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader,
-                'vec3 totalDiffuse =', ls, {prepend: true})
+                'vec3 totalDiffuse =', '\n' + ssgiPatch + '\n', {prepend: true})
 
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <aomap_fragment>', '')
-
-            // ;(shader as any).defines.USE_UV = '' // todo
-
-            // this._gbufferUnpackExtension?.shaderExtender?.(shader, _material, _renderer)
         },
         onObjectRender: (_object, material, renderer: IWebGLRenderer) => {
-            // const opaque = !material.transparent && (material as MeshPhysicalMaterial).transmission < 0.001
-            let x: any = this.enabled// && opaque
+            const x: any = this.enabled
             && (this.renderWithCamera || renderer.renderManager.frameCount > 1) &&
             renderer.userData.screenSpaceRendering !== false &&
             !material.userData?.pluginsDisabled &&
             !material.userData?.ssgiDisabled && // the material UI toggle; the two below are older flags
             !material.userData?.ssrtaoDisabled &&
-            !material.userData?.ssaoDisabled ? this.split > 0 ? 2 : 1 : 0
+            !material.userData?.ssaoDisabled &&
+            writesGBuffer(material) ? this.split > 0 ? 2 : 1 : 0
 
             if (material.defines!.SSRTAO_ENABLED !== x) {
                 material.defines!.SSRTAO_ENABLED = x
                 material.needsUpdate = true
             }
-            // x = material.userData?.ssreflNonPhysical ? 1 : 0
-            // if (material.defines!.SSR_NON_PHYSICAL !== x) {
-            //     material.defines!.SSR_NON_PHYSICAL = x
-            //     material.needsUpdate = true
-            // }
         },
         parsFragmentSnippet: (_renderer)=>glsl`
             #if defined(SSRTAO_ENABLED) && SSRTAO_ENABLED > 0
@@ -488,10 +630,6 @@ ${getShaders().calculateGI}
             uniform float ssrtaoSplitX;
             #endif
             ${getTexelDecoding('tSSGIMap', getOrCall(this.target)?.texture.colorSpace)}
-            ${/*tLastFrame not requried in material extension
-            // uniform sampler2D tLastFrame;
-            ${getTexelDecoding('tLastFrame', this.material.uniforms!.tLastFrame.value?.colorSpace)}
-            */''} 
             #include <simpleCameraHelpers>
             #endif
         `,
@@ -530,20 +668,6 @@ ${getShaders().calculateGI}
                     },
                     onChange: this.setDirty,
                 },
-                // todo ssao cast
-                // {
-                //     type: 'checkbox',
-                //     label: 'Non Physical',
-                //     get value() {
-                //         return material.userData.ssreflNonPhysical ?? false
-                //     },
-                //     set value(v) {
-                //         if (v === (material.userData.ssreflNonPhysical ?? false)) return
-                //         material.userData.ssreflNonPhysical = v
-                //         material.setDirty()
-                //     },
-                //     onChange: this.setDirty,
-                // },
             ],
         }
     }
@@ -556,28 +680,18 @@ ${getShaders().calculateGI}
     protected _gbufferUnpackExtension: MaterialExtension|undefined
     setGBufferUnpackExtension(extension: MaterialExtension|undefined) {
         if (this._gbufferUnpackExtension === extension) return
-        if (this._gbufferUnpackExtension) {
-            this.material.unregisterMaterialExtensions([this._gbufferUnpackExtension])
-            this.bilateralPass.material.unregisterMaterialExtensions([this._gbufferUnpackExtension])
-        }
+        const old = this._gbufferUnpackExtension
+        if (old) this.material.unregisterMaterialExtensions([old])
         this._gbufferUnpackExtension = extension
-        if (this._gbufferUnpackExtension) {
-            this.material.registerMaterialExtensions([this._gbufferUnpackExtension])
-            this.bilateralPass.material.registerMaterialExtensions([this._gbufferUnpackExtension])
-        }
-
-        if (!this._gbufferUnpackExtension) return
-
-        // todo not possible to remove it?
-        // Object.assign(this.materialExtension.extraUniforms!, this._gbufferUnpackExtension.extraUniforms)
-        // Object.assign(this.materialExtension.extraDefines!, this._gbufferUnpackExtension.extraDefines)
+        if (extension) this.material.registerMaterialExtensions([extension])
+        this.denoiser.setGBufferUnpackExtension(extension, old)
     }
 
     // todo update gbuffer flag like in AO?
 
     setDirty() {
         this.materialExtension?.setDirty?.()
-        super.setDirty();
+        super.setDirty()
     }
 
 }
@@ -589,9 +703,5 @@ declare module 'threepipe' {
          */
         ssgiDisabled?: boolean // default false
         ssreflNonPhysical?: boolean // default false
-        // [SSGIPlugin.PluginType]?: {
-        //     enable?: boolean
-        //     nonPhysical?: boolean
-        // }
     }
 }

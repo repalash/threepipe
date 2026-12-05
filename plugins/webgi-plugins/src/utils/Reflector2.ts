@@ -273,9 +273,8 @@ export class Reflector2<TG extends BufferGeometry2 = BufferGeometry2> extends Me
                         // refBaseColor.a *= 1.0 - clamp(material.roughness * .3, 0., 1.);
                         `
                     + (this.reflectorModePhysical ? `
-                        #if !defined(SSR_ENABLED) || SSR_ENABLED < 1 
+                        // declared here also with SSR on: SSR's own is out of scope in its split mode, and this block's one hides it
                         vec3 specularColor = EnvironmentBRDF(geometryNormal, geometryViewDir, material.specularColor.rgb, material.specularF90, material.roughness);
-                        #endif
                         reflectedLight.indirectSpecular = mix(vec3(reflectedLight.indirectSpecular), saturate(specularColor.rgb * refBaseColor.rgb), refBaseColor.a);
                         ` : `
                         reflectedLight.indirectSpecular = saturate(diffuseColor.rgb * refBaseColor.rgb);
