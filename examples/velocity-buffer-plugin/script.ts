@@ -260,10 +260,13 @@ async function init() {
         description: [
             'TAA blends each frame with the ones before, moved by how each pixel moved. The velocity buffer tells it how; without it, only the camera\'s motion is known.',
             'The screen is split. Left: camera motion only, as without the buffer. The truck the camera follows smears and ghosts there (its logo doubles), and so do the trucks coming the other way. Right: with the buffer, sharp. The road and posts look the same on both sides.',
-            'Show motion draws the buffer (grey: still, redder: moving right, greener: moving up).',
+            'Show motion draws the buffer (grey: still, redder: moving right, greener: moving up). Render scale sets the pixels per screen pixel.',
         ],
         actions: [
             {type: 'slider', label: 'Split', property: [velocity, 'split'], bounds: [0, 1], stepSize: 0.01},
+            // pixels per CSS pixel ('auto' starts it at the device's pixel ratio, at most 2): lower, each pixel covers more,
+            // and the smear left of the split is plainer to see
+            {type: 'slider', label: 'Render scale', property: [viewer.renderManager, 'renderScale'], bounds: [0.25, 2], stepSize: 0.05, onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'Velocity buffer', property: [velocity, 'enabled'], onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'TAA', property: [taa, 'enabled'], onChange: () => viewer.setDirty()},
             {type: 'checkbox', label: 'Show motion', property: [state, 'showMotion'], onChange: () => viewer.setDirty()},
