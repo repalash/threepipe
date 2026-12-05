@@ -186,6 +186,42 @@ describe('RapierPhysicsPlugin with components', () => {
         expect(plugin.physics!.bindingCount).toBe(2)
     })
 
+    test('changing a playing body\'s mass or canSleep keeps it moving as it was (no stop, not put back to sleep)', () => {
+        // the change rebuilt the body as at the start: its velocity gone, and a body placed asleep (startAsleep) asleep
+        // again in mid-flight
+        const ctx = setup()
+        const {ecp, add, frame} = ctx
+        const m = add(new Mesh(new BoxGeometry(1, 1, 1)))
+        m.position.set(0, 20, 0)
+        m.updateMatrix()
+        const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+        c.startAsleep = true
+        ecp.start()
+        frame()
+        expect(c.body!.isSleeping()).toBe(true)
+        // hit: moving sideways, awake
+        c.body!.setLinvel({x: 5, y: 0, z: 0}, true)
+        c.body!.setAngvel({x: 0, y: 2, z: 0}, true)
+        frame()
+        const v0 = c.body!.linvel(), w0 = c.body!.angvel(), x0 = c.body!.translation().x
+        c.mass = 12
+        expect(c.body!.mass()).toBeCloseTo(12, 4)
+        expect(c.body!.isSleeping()).toBe(false)
+        expect(c.body!.linvel().x).toBeCloseTo(v0.x, 4)
+        expect(c.body!.linvel().y).toBeCloseTo(v0.y, 4)
+        expect(c.body!.angvel().y).toBeCloseTo(w0.y, 4)
+        expect(c.body!.translation().x).toBeCloseTo(x0, 4)
+        // a change that rebuilds the body (Rapier has no setter for canSleep) keeps it moving too
+        c.canSleep = false
+        expect(c.body!.isSleeping()).toBe(false)
+        expect(c.body!.linvel().x).toBeCloseTo(v0.x, 4)
+        expect(c.body!.angvel().y).toBeCloseTo(w0.y, 4)
+        expect(c.body!.translation().x).toBeCloseTo(x0, 4)
+        expect(c.body!.mass()).toBeCloseTo(12, 4)
+        frame()
+        expect(c.body!.translation().x).toBeGreaterThan(x0)
+    })
+
     test('collider components below a body go on it, placed where their objects are', () => {
         const ctx = setup({running: true})
         const {ecp, add, frame, plugin} = ctx
