@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The npm package no longer has the unit tests of the bundled `three-mesh-halfedge` and `three-svg-renderer` (`*.test.ts` in `src` and their `.d.ts` in `dist`)
+
 ## [0.3.0] - 2026-12-01
 
 ### Changed
