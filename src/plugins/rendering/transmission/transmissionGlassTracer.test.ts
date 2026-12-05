@@ -139,3 +139,44 @@ test('a mirrored mesh keeps its faces outward in the BVH (the winding is reverse
         expect(n.dot(c)).toBeGreaterThan(0) // the face normal (counter-clockwise) points out of the box
     }
 })
+
+test('a hidden material (visible false) is not traced, and hiding or showing it rebuilds the BVH', () => {
+    const scene = new Scene()
+    const first = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
+    const second = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.4})
+    const mesh = new Mesh(new BoxGeometry(), [first, first, first, second, second, second])
+    scene.add(mesh)
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = () => true
+    second.visible = false
+    tracer.update(scene)
+    expect(tracer.triangleCount).toBe(6)
+    expect(tracer.tracesMaterial(second)).toBe(false)
+    second.visible = true
+    tracer.update(scene)
+    expect(record.builds).toBe(2)
+    expect(tracer.triangleCount).toBe(12)
+    first.visible = second.visible = false // no traced surface left: the mesh is not traced
+    tracer.update(scene)
+    expect(tracer.traces(mesh)).toBe(false)
+})
+
+test('an indexed mesh without normals gets them from its own triangles (the index)', () => {
+    const {scene, traced, a} = makeScene()
+    a.geometry.deleteAttribute('normal')
+    const {lib, record} = recordingLib()
+    const tracer = new TransmissionGlassTracer(lib)
+    tracer.isTracedMaterial = m => m === traced
+    tracer.update(scene)
+    const g = record.geometry!
+    const position = g.attributes.position, data = g.attributes.traceData
+    const p = new Vector3(), n = new Vector3()
+    for (let i = 0; i < data.count; i++) {
+        p.fromBufferAttribute(position, i).sub(a.position)
+        n.fromBufferAttribute(data, i)
+        // each face of the box has its own 4 vertices: its normal is the face's, along the axis the vertex is out on
+        expect(n.length()).toBeCloseTo(1)
+        expect(n.dot(p)).toBeCloseTo(0.5)
+    }
+})
