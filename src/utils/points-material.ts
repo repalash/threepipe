@@ -224,8 +224,10 @@ export class PointsDrawState {
      * @param viewportHeight - the height of the viewport being drawn into, in its pixels; by default
      * `renderer.getCurrentViewport()` (the shadow pass sets the faces of a point light's shadow atlas directly in the GL
      * state, see onBeforeShadow)
+     * @param pixelRatio - the pixel ratio of the sizes in pixels; by default the renderer's. 1 for a shadow map, whose
+     * pixels aren't the canvas'
      */
-    update(object: Object3D, renderer: WebGLRenderer, viewportHeight?: number): boolean {
+    update(object: Object3D, renderer: WebGLRenderer, viewportHeight?: number, pixelRatio?: number): boolean {
         const m = (object as Points).isPoints ? ownPointsMaterial(object) as PointsMaterial2 | undefined : undefined
         const last = this.key
         if (!m) {
@@ -235,8 +237,9 @@ export class PointsDrawState {
         this._defines = pointsDefinesOf(m)
         if (this.facingNormal) this._defines.POINTS_FACING_NORMAL = (object as Points).geometry?.hasAttribute('normal') ? 0 : 1
         this.key = 'points' + JSON.stringify(this._defines)
-        // as three.js sets them for its points shader, and the viewport of the target (see PointsSizeUniforms)
-        const pixelRatio = renderer.getPixelRatio()
+        // as three.js sets them for its points shader, and the viewport of the target (see PointsSizeUniforms); read only
+        // for points (the override materials draw every object)
+        pixelRatio ??= renderer.getPixelRatio()
         const u = this.uniforms
         u.size.value = (m as any).size * pixelRatio
         u.pointsPixelRatio.value = pixelRatio

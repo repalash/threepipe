@@ -385,7 +385,8 @@ export const iObjectCommons = {
                     // directly, so renderer.getCurrentViewport() has the whole atlas, twice as tall)
                     const gl = renderer.getContext()
                     const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array | null
-                    if (state.update(this, renderer, viewport ? viewport[3] : undefined)) depthMaterial.needsUpdate = true
+                    // pixel sizes are shadow map pixels: the canvas' pixel ratio doesn't apply (world sizes don't depend on it)
+                    if (state.update(this, renderer, viewport ? viewport[3] : undefined, 1)) depthMaterial.needsUpdate = true
                 }
             }
             // picking: three.js uses one threshold for all points, in world units (1 by default); each threepipe Points

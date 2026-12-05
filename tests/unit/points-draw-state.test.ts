@@ -104,6 +104,10 @@ describe('shadow materials of a Points object', () => {
         cloud.onBeforeShadow(renderer(1, 2048, 1024), cloud, null, null, cloud.geometry, depth, null)
         expect(depth.pointsState.key).toContain('"POINTS_SIZE_MODE":1')
         expect(depth.pointsState.uniforms.pointsHalfHeight.value).toBe(512)
+        // pixel sizes in shadow map pixels: no pixel ratio of the canvas
+        cloud.onBeforeShadow(renderer(2, 2048, 1024), cloud, null, null, cloud.geometry, depth, null)
+        expect(depth.pointsState.uniforms.pointsPixelRatio.value).toBe(1)
+        expect(depth.pointsState.uniforms.size.value).toBeCloseTo(0.1)
         expect(depth.version).toBe(version + 1) // needsUpdate: a new program with the points code
     })
 
