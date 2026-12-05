@@ -1466,6 +1466,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (quaternion) r.body.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
         r.body.aabbNeedsUpdate = true
         r.body.wakeUp()
+        // a static body has neither a drive nor a binding (only dynamic bodies move their objects): its object goes there too
+        if (!r.drive && !r.binding) {
+            setObjectWorldPose(r.object, position, quaternion)
+            this._needsRedraw = true
+        }
         // a character's mover keeps its own position: it carries on from here, else its next step moves the body back
         for (const cr of this._characters.values()) if (cr.record === r) cr.mover?.teleported(_vTeleport.set(position.x, position.y, position.z))
         this._snap(r)

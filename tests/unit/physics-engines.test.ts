@@ -508,6 +508,22 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(j.broken).toBe(false)
     })
 
+    test('setPose moves a static body and its object together: rays hit where the mesh is', () => {
+        const ctx = setup(engine)
+        const block = ctx.box(1, 0, 3, 0, {type: 'static'})
+        ctx.frames(2)
+        ctx.plugin.setPose(block, {x: 5, y: 2, z: -1})
+        ctx.frames(2)
+        block.updateMatrixWorld(true)
+        expect(block.position.x).toBeCloseTo(5, 4)
+        expect(block.position.y).toBeCloseTo(2, 4)
+        expect(block.position.z).toBeCloseTo(-1, 4)
+        const hit = ctx.plugin.raycast({x: 5, y: 10, z: -1}, {x: 0, y: -1, z: 0}, 20)
+        expect(hit?.object).toBe(block)
+        expect(hit?.point.y).toBeCloseTo(2.5, 2)
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 20)?.object).toBe(ctx.ground)
+    })
+
     test('setPose teleports a character: it carries on from there, not from where it was', () => {
         const ctx = setup(engine)
         const hero = ctx.add(new Group())
