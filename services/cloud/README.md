@@ -65,7 +65,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
   (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
-- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
+- Sample assets: browse them at `/samples` (public). The catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
   `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
   logs still record the full URL.
@@ -101,6 +101,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
 | `/drive`, `/reports`, `/account` | browser | the drive, reports (with project settings) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
+| `/samples` | anyone | the sample asset catalog to browse, search and filter, with a live 3D view of an asset (`src/samples.ts`; threepipe from unpkg, so its own content-security policy) |
+| `GET /api/v1/samples/summary` | anyone | the catalog's counts per kind and set, without assets tagged `broken` (one query, cached at the edge for 5 minutes) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
 | `PUT /api/v1/buckets/<samples\|e2e>/<path>` + `x-content-sha256` | staff | write-once upload to the samples / e2e snapshot bucket (R2 serves them on `SAMPLES_URL` / `E2E_URL`); e2e paths are `blobs/<sha256><ext>` |

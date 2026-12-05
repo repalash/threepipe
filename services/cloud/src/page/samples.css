@@ -1,0 +1,163 @@
+/* The sample assets page (/samples/page.css, src/samples.ts), on top of /ui.css: the search and kind tabs, the front page
+   (intro, featured, a row per kind), the grid of cards, and the asset panel with its live 3D stage. Tokens from ui.css. */
+
+/* ---------- toolbar ---------- */
+.search { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 160px }
+.search .i { position: absolute; left: 8px; color: var(--muted); pointer-events: none }
+.search input { width: 100%; padding-left: 28px }
+.kinds { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none }
+.kinds::-webkit-scrollbar { display: none }
+.filters { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap }
+.filters .sel select { max-width: 180px }
+.kinds button { border: 0; box-shadow: none; background: none; height: 28px; padding: 0 10px; border-radius: var(--radius); color: var(--muted); white-space: nowrap; font-weight: 500 }
+.kinds button:hover { background: var(--hover); color: var(--fg) }
+.kinds button.on { background: var(--selected); color: var(--fg) }
+.kinds button .n { margin-left: 6px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums }
+.kinds button.on .n { color: var(--muted) }
+
+/* ---------- front page ---------- */
+.home { padding: 24px 0 48px }
+.hero { padding: 8px 24px 24px; max-width: 760px }
+.hero h1 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 8px }
+.hero p { font-size: 13px; line-height: 20px; color: var(--muted); margin: 0 0 12px }
+.hero .acts { display: flex; gap: 8px; flex-wrap: wrap }
+.hero code { font: 12px/1 var(--mono); padding: 6px 8px; border-radius: var(--radius); background: var(--field); color: var(--fg); display: inline-flex; align-items: center }
+
+.featured { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 24px; height: min(56vh, 520px); min-height: 360px }
+.featured .sample { min-height: 0 }
+.featured .sample:first-child { grid-row: span 2 }
+.featured .sample .img { aspect-ratio: auto; flex: 1; min-height: 0 }
+.featured .sample:first-child .t { font-size: 15px }
+
+.row { margin-top: 32px }
+.row-h { display: flex; align-items: baseline; gap: 12px; padding: 0 24px 12px }
+.row-h h2 { font-size: 14px; font-weight: 600; margin: 0 }
+.row-h p { margin: 0; color: var(--muted); font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.row-h a { font-size: 12px; white-space: nowrap; cursor: pointer }
+/* a row of the front page: one row of cards that fits the width (the rest is behind See all); no sideways scrolling on
+   a desktop, where a trackpad's slight sideways drag would lock it and fight the page's own scroll. Phones swipe (below) */
+.strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); grid-template-rows: auto; grid-auto-rows: 0; column-gap: 12px; row-gap: 0; overflow: hidden; padding: 0 24px }
+
+/* ---------- cards ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: 16px 12px; padding: 16px 24px }
+.sample, .sample:hover { text-decoration: none }
+.sample { display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; border-radius: 10px; min-width: 0; cursor: pointer }
+.sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.sample .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--canvas) }
+.sample .img img, .sample .img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .25s ease }
+.sample.k-hdri .img img, .sample.k-scene .img img, .sample.k-material .img img { object-fit: cover }
+.sample .img video { opacity: 0 }
+.sample .img video.on { opacity: 1 }
+/* the turntable has alpha: the still under it hides while it plays, or the model shows twice */
+.sample .img.playing img { opacity: 0 }
+.sample:hover .img img { transform: scale(1.03) }
+/* a material's render is a sphere with a wide margin: shown larger, so the surface reads */
+.sample.k-material .img img { transform: scale(1.7) }
+.sample.k-material:hover .img img { transform: scale(1.76) }
+.stage.k-material > img { transform: scale(1.5) }
+/* the selection ring inside the card: a ring outside it is cut off by the row around it */
+.sample.on .img::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none }
+.sample .img .none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 11px }
+.sample .img .badge { position: absolute; left: 8px; top: 8px; font-size: 10.5px; font-weight: 500; padding: 2px 6px; border-radius: 4px;
+    background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--fg); backdrop-filter: blur(6px) }
+.sample .t { font-size: 12.5px; font-weight: 500; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px }
+.sample .s { font-size: 11px; line-height: 14px; color: var(--muted); display: flex; gap: 8px; padding: 0 2px; min-width: 0 }
+.sample .s .meta { flex: none }
+.sample .s .lic { margin-left: auto; font-family: var(--mono); font-size: 10.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.skeleton .img { background: linear-gradient(90deg, var(--canvas), var(--hover), var(--canvas)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear }
+.skeleton .t, .skeleton .s { height: 12px; border-radius: 4px; background: var(--canvas); width: 70% }
+@keyframes shimmer { to { background-position: -200% 0 } }
+.results-h { display: flex; align-items: baseline; gap: 8px; padding: 16px 24px 0; color: var(--muted); font-size: 12px }
+.results-h b { color: var(--fg); font-size: 13px; font-weight: 600 }
+.results-h .clear { margin-left: auto; cursor: pointer }
+.chip { height: 22px; padding: 0 6px 0 8px; gap: 4px; border-radius: 11px; font-size: 11px; background: var(--field); box-shadow: none; border: 0 }
+.chip .i { width: 12px; height: 12px; color: var(--muted) }
+.chip:hover { background: var(--field-hover) }
+.sentinel { height: 1px }
+/* the placeholder row while the next page loads: the grid's own width, not the centred .more of ui.css */
+#more { display: block; padding: 0 }
+.about { font-size: 12px; line-height: 1.5; color: var(--fg) }
+
+/* ---------- the asset panel ---------- */
+.stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden }
+.stage > img, .stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.stage.k-hdri > img, .stage.k-scene > img, .stage.k-material > img { object-fit: cover }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
+.stage .over { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 80%, transparent)) }
+.stage .over .note { font-size: 11px; color: var(--muted); margin-left: auto; text-align: right }
+.stage .progress { position: absolute; left: 0; top: 0; height: 2px; background: var(--accent); width: 0; transition: width .2s }
+.stage-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); min-height: 44px; flex-wrap: wrap }
+.stage-bar .grow { flex: 1 }
+.stage-bar input[type=range] { width: 120px; padding: 0; height: auto; background: none; accent-color: var(--accent) }
+/* a generator's parameters: one row each, label | control | value */
+.gen .sb { display: grid; gap: 4px }
+.gp { display: grid; grid-template-columns: 112px 1fr 56px; gap: 8px; align-items: center; min-height: 28px }
+.gp span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.gp input[type=range] { width: 100%; padding: 0; height: auto; background: none; accent-color: var(--accent) }
+.gp output { font-variant-numeric: tabular-nums; text-align: right; font-size: 12px }
+.gp input[type=checkbox] { justify-self: start }
+.gp select, .gp input[type=number], .gp input[type=text] { min-width: 0 }
+.gp button { justify-self: end }
+.gp-acts { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px }
+.gp-group { color: var(--muted); font-size: 12px; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 4px }
+.gp input[type=color] { width: 100%; height: 24px; padding: 0; border: 0; background: none }
+.stage-bar .muted { font-size: 11px }
+.stage-bar .exposure { display: inline-flex; align-items: center; gap: 8px }
+.acts-bar { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap }
+.acts-bar .btn, .acts-bar button { gap: 6px }
+.file { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; font-size: 11.5px; min-height: 28px }
+.file .f { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.file .f small { color: var(--muted); margin-left: 6px }
+.file .z { color: var(--muted); font-variant-numeric: tabular-nums }
+.code { position: relative }
+.code pre { margin: 0; padding: 10px 36px 10px 10px; border-radius: var(--radius); background: var(--field); font: 11px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all }
+.code button { position: absolute; top: 4px; right: 4px }
+.tags, .sb.tags { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px }
+.tags a { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--field); color: var(--fg); text-decoration: none; cursor: pointer }
+.tags a:hover { background: var(--field-hover) }
+.credit { font-size: 11.5px; line-height: 1.5 }
+.credit .lic { font-weight: 500 }
+.warn { color: var(--warning) }
+
+/* ---------- resizable side bar and panel (desktop): widths in --side-w and --panel-w, set by the drag handles ---------- */
+@media (min-width: 761px) {
+    .frame { position: relative; grid-template-columns: var(--side-w, 240px) minmax(0, 1fr) auto }
+    #panel.wide { width: var(--panel-w, min(420px, 40vw)) }
+}
+.resizer { position: absolute; top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: col-resize; z-index: 6; touch-action: none }
+.resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; transition: background .12s }
+.resizer:hover::after, .resizer.on::after { background: var(--accent) }
+.resizer.side { left: var(--side-w, 240px) }
+.resizer.panel { right: var(--panel-w, min(420px, 40vw)); margin-left: 0; margin-right: -5px }
+.frame:has(#panel:empty) .resizer.panel { display: none }
+@media (max-width: 760px) { .resizer { display: none } }
+
+/* ---------- narrow screens ---------- */
+/* a laptop or tablet: the asset panel slides over the list instead of squeezing it to one column */
+@media (max-width: 1200px) and (min-width: 761px) {
+    #panel.wide { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel-w, min(440px, 60vw)); z-index: 5; box-shadow: var(--shadow-pop) }
+}
+@media (max-width: 1100px) {
+    .featured { grid-template-columns: 1fr 1fr; grid-template-rows: none; height: auto; min-height: 0 }
+    .featured .sample:first-child { grid-row: auto; grid-column: span 2 }
+    .featured .sample .img { aspect-ratio: 3 / 2; flex: none }
+}
+@media (max-width: 760px) {
+    .sm-toolbar { gap: 6px; padding: 8px 12px }
+    .search { flex: 0 0 100% }
+    .kinds { flex: 0 0 100% }
+    .filters { flex: 0 0 100%; margin: 0; flex-wrap: nowrap; gap: 6px }
+    .filters .sel { flex: 1 1 0; min-width: 0 }
+    .filters .sel select { width: 100%; max-width: none }
+    .hero, .row-h, .strip, .featured, .grid, .results-h { padding-left: 12px; padding-right: 12px }
+    .strip { scroll-padding: 0 12px }
+    .hero h1 { font-size: 18px; line-height: 24px }
+    .featured { grid-template-columns: 1fr; gap: 12px }
+    .featured .sample:first-child { grid-column: auto }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px }
+    /* phones swipe a row sideways, as app stores do */
+    .strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42vw; grid-auto-rows: auto; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none }
+    .strip .sample { scroll-snap-align: start }
+    .stage, .stage.k-hdri, .stage.k-scene { aspect-ratio: 1 }
+}
