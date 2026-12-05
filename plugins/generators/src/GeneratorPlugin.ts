@@ -80,8 +80,9 @@ export interface GeneratorImportOptions extends ImportAddOptions {
 interface Live {
     module: GeneratorModule
     result?: GenerateResult
-    /** the build that is running, so changes made meanwhile wait for it */
+    /** the build that is running; changes made meanwhile give one more build after it, with the latest values */
     running?: Promise<void>
+    again?: boolean
 }
 
 /**
@@ -238,30 +239,44 @@ export class GeneratorPlugin extends AViewerPluginSync {
         await this._build(object, live)
     }
 
-    private async _build(root: IObject3D, live: Live) {
-        // one build at a time per object; the last change wins
-        const before = live.running
+    private _build(root: IObject3D, live: Live): Promise<void> {
+        // one build at a time per object. Changes while it runs (a dragged slider sends many) are folded into one more
+        // build with the latest values, so a slow generator follows the slider instead of queueing a build per event
+        if (live.running) {
+            live.again = true
+            return live.running
+        }
         const run = (async() => {
-            await before?.catch(() => undefined)
-            if (!this._viewer) return
-            const recipe = root.userData.generator as GeneratorRecipe
-            const result = await live.module.generate({params: {...recipe.params}, seed: recipe.seed, viewer: this._viewer})
-            if (this._live.get(root) !== live) { result.dispose(); return } // released meanwhile
-            if (live.result) {
-                live.result.object.removeFromParent()
-                live.result.dispose()
-            } else {
-                // a saved object: its stored geometry gives way to the live one
-                for (const c of [...root.children]) { c.removeFromParent(); (c as IObject3D).dispose?.() }
+            try {
+                do {
+                    live.again = false
+                    await this._buildOnce(root, live)
+                } while (live.again && this._live.get(root) === live)
+            } finally {
+                live.running = undefined
             }
-            live.result = result
-            root.add(result.object)
-            root.setDirty?.({refreshScene: true})
-            // the panel shows the values, also after a change made in code
-            this._folders.get(root)?.uiRefresh?.(true, 'postFrame')
         })()
         live.running = run
-        await run
+        return run
+    }
+
+    private async _buildOnce(root: IObject3D, live: Live) {
+        if (!this._viewer) return
+        const recipe = root.userData.generator as GeneratorRecipe
+        const result = await live.module.generate({params: {...recipe.params}, seed: recipe.seed, viewer: this._viewer})
+        if (this._live.get(root) !== live) { result.dispose(); return } // released meanwhile
+        if (live.result) {
+            live.result.object.removeFromParent()
+            live.result.dispose()
+        } else {
+            // a saved object: its stored geometry gives way to the live one
+            for (const c of [...root.children]) { c.removeFromParent(); (c as IObject3D).dispose?.() }
+        }
+        live.result = result
+        root.add(result.object)
+        root.setDirty?.({refreshScene: true})
+        // the panel shows the values, also after a change made in code
+        this._folders.get(root)?.uiRefresh?.(true, 'postFrame')
     }
 
     private _release(o: IObject3D) {
@@ -291,7 +306,7 @@ export class GeneratorPlugin extends AViewerPluginSync {
         const params: UiObjectConfig[] = Object.keys(recipe.params).map(key => {
             const s = () => info()?.params[key]
             const spec = s()
-            const base = {label: key, tooltip: spec?.doc, property: [recipe.params, key] as [any, string], onChange: (ev: any) => { if (ev?.last !== false) change({[key]: recipe.params[key]}) }}
+            const base = {label: key, tooltip: spec?.doc, property: [recipe.params, key] as [any, string], onChange: () => change({[key]: recipe.params[key]})}
             if (spec?.type === 'boolean') return {...base, type: 'checkbox'}
             if (spec?.options) return {...base, type: 'dropdown', children: spec.options.map(v => ({label: v, value: v}))}
             if (spec?.type === 'number' && spec.min !== undefined && spec.max !== undefined) return {...base, type: 'slider', bounds: [spec.min, spec.max], stepSize: spec.step}
