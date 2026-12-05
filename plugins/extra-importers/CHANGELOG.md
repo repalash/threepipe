@@ -6,7 +6,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [0.3.0-r177.1] - 2026-11-07
 
-Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, for threepipe 0.7.0-r177.1: the changes listed under [Unreleased] below.
+Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, for threepipe 0.8.0-r177.1: the changes listed under [Unreleased] below.
 
 ## [Unreleased]
 

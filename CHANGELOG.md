@@ -4,7 +4,9 @@ All notable changes to this project will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
-## [0.7.0-r177.1] - 2026-11-07
+## [0.8.0-r177.1] - 2026-12-05
+
+Replaces 0.7.0-r177.1 (published 2026-11-07), whose version sorts below the released 0.7.0.
 
 Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, with `three-modded` and `three-types-modded` 0.177.10001-rc.1: the changes listed under [Unreleased] below, the r172 upgrade among them.
 
@@ -12,7 +14,7 @@ An app that installs the release candidate pins `three` and `@types/three` to th
 
 ```json
 "dependencies": {
-    "threepipe": "0.7.0-r177.1",
+    "threepipe": "0.8.0-r177.1",
     "three": "npm:three-modded@0.177.10001-rc.1",
     "@types/three": "npm:three-types-modded@0.177.10001-rc.1"
 },
