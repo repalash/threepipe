@@ -20,7 +20,6 @@ import {IMaterialEventMap, IMaterialUserData} from '../IMaterial'
 export class ExtendedShaderMaterial<TE extends IMaterialEventMap = IMaterialEventMap> extends ShaderMaterial2<TE & IMaterialEventMap> {
     declare ['constructor']: (typeof ExtendedShaderMaterial) & (typeof ShaderMaterial2)
 
-    /** The texture uniforms, each decoded to linear by its texture's color space (`<id>TexelToLinear`); `isVideoTexture`: a video, which three.js uploads linear, so sRGB is decoded in the shader */
     textures: {colorSpace: ColorSpace, id: string, isVideoTexture?: boolean}[] = []
 
     declare userData: IMaterialUserData

@@ -1,7 +1,4 @@
-/**
- * Unit test for getTexelDecoding and ExtendedShaderMaterial's texture decodes: an sRGB video texture is decoded in the
- * shader (three.js uploads videos linear), an 8-bit sRGB image is not (the GPU decodes SRGB8_ALPHA8).
- */
+// getTexelDecoding: an sRGB video is decoded in the shader, an sRGB image (SRGB8_ALPHA8) is not
 import {describe, expect, it} from 'vitest'
 import {LinearSRGBColorSpace, SRGBColorSpace, Texture, Vector2} from 'three'
 import {getTexelDecoding} from '../../src/three/utils/encoding'
