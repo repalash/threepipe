@@ -109,6 +109,7 @@ export {ArchWallGeometryGenerator, type ArchWallGeometryGeneratorParams} from '.
 export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/ShapePresets'
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
+export {PathToolPlugin, type PathToolOptions, type PathToolPluginEventMap} from './geometry/PathToolPlugin'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'
