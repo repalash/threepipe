@@ -90,6 +90,16 @@
 .stage-bar { display: flex; gap: 8px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); min-height: 44px; flex-wrap: wrap }
 .stage-bar .grow { flex: 1 }
 .stage-bar input[type=range] { width: 120px; padding: 0; height: auto; background: none; accent-color: var(--accent) }
+/* a generator's parameters: one row each, label | control | value */
+.gen .sb { display: grid; gap: 4px }
+.gp { display: grid; grid-template-columns: 112px 1fr 56px; gap: 8px; align-items: center; min-height: 28px }
+.gp span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.gp input[type=range] { width: 100%; padding: 0; height: auto; background: none; accent-color: var(--accent) }
+.gp output { font-variant-numeric: tabular-nums; text-align: right; font-size: 12px }
+.gp input[type=checkbox] { justify-self: start }
+.gp select, .gp input[type=number], .gp input[type=text] { min-width: 0 }
+.gp button { justify-self: end }
+.gp-acts { display: flex; gap: 8px; justify-content: flex-end; padding-top: 4px }
 .stage-bar .muted { font-size: 11px }
 .stage-bar .exposure { display: inline-flex; align-items: center; gap: 8px }
 .acts-bar { display: flex; gap: 8px; padding: 12px 16px; flex-wrap: wrap }
