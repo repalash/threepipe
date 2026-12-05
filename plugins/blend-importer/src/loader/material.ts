@@ -19,27 +19,27 @@ const MA_BM_CLIP = 3
 // textures are sRGB, all other maps (roughness/metallic/normal) are linear.
 
 // ── Node-tree helpers ───────────────────────────────────────────────
-function listBaseToArray(lb: any): any[] {
+export function listBaseToArray(lb: any): any[] {
     const out: any[] = []
     if (!lb) return out
     let n = lb.first, guard = 0
     while (n && guard++ < 8192) { out.push(n); n = n.next }
     return out
 }
-const idnameOf = (n: any): string => (n && typeof n.idname === 'string' ? n.idname : '')
+export const idnameOf = (n: any): string => (n && typeof n.idname === 'string' ? n.idname : '')
 const nameOf = (s: any): string => (s && typeof s.name === 'string' ? s.name : '')
 
-function socketByName(sockets: any[], ...names: string[]): any {
+export function socketByName(sockets: any[], ...names: string[]): any {
     for (const name of names) {
         const s = sockets.find(x => nameOf(x) === name)
         if (s) return s
     }
     return null
 }
-function inputsOf(node: any): any[] { return node ? listBaseToArray(node.inputs) : [] }
+export function inputsOf(node: any): any[] { return node ? listBaseToArray(node.inputs) : [] }
 
 // A socket's constant value (bNodeSocketValueRGBA/Float/Vector expose default_value.value).
-function socketConst(sock: any): any {
+export function socketConst(sock: any): any {
     const dv = sock && sock.default_value
     if (!dv) return undefined
     return dv.value !== undefined ? dv.value : rawSocketValue(dv, sock.type)

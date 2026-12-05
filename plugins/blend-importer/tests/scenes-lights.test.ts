@@ -21,6 +21,7 @@ import {createObjects} from '../src/loader'
 import {createCtx} from '../src/loader/ctx'
 import {blendScenes, blendViewSettings} from '../src/loader/scene'
 import {jpegComponents} from '../src/loader/material'
+import {legacyEmission, lightPower, unnormalizedArea} from '../src/loader/light'
 
 const FILE = fixturePath('scenes-lights-5.3.blend')
 
@@ -88,6 +89,12 @@ describe.skipIf(!FILE)('lights, Blender 5.3', () => {
         expect(byName.get('SunUnnorm').intensity).toBeCloseTo(3 * Math.PI * Math.sin(5 * Math.PI / 180) ** 2, 5)
     })
 
+    it('scale an unnormalized area light by its size, mirrored or not', () => {
+        const ldata = {type: 4, area_shape: 1, area_size: 2, area_sizey: 0.5}
+        expect(unnormalizedArea(ldata, {x: -2, y: 3})).toBeCloseTo(6)
+        expect(unnormalizedArea(ldata, {x: 2, y: 3})).toBeCloseTo(6)
+    })
+
     it('are x 683 with lightUnits: photometric', async() => {
         const {byName} = await load(FILE!, {lightUnits: 'photometric', scene: 'Other'})
         expect(byName.get('OtherPoint').intensity).toBeCloseTo(50 / (4 * Math.PI) * 683, 2)
@@ -136,5 +143,38 @@ describe.skipIf(!ELEPHANT)('lights, Blender 2.93 (Mr Elephant)', () => {
             "frost.jpg",
           ]
         `)
+    })
+})
+
+// Blender's Classroom demo (2.79, Cycles): lights from before 2.80, their power and colour in emission nodes.
+const CLASSROOM = fixturePath('classroom-2.79.blend')
+
+describe.skipIf(!CLASSROOM)('lights, Blender 2.79 (Classroom)', () => {
+    it('have the power and colour Blender 5.3 opens them with', async() => {
+        // bpy in Blender 5.3: bpy.data.lights[name].energy and .color, after its versioning
+        const expected: Record<string, [number, number[]]> = {
+            'Area': [1963.49536, [1, 0.92246, 0.81105]], // an Emission node of strength 2500, x π/4 (area lights before 4.0)
+            'Area.003': [0.7854, [1, 1, 1]],
+            'pointLight': [60, [1, 0.88878, 0.75525]],
+            'Spot': [100, [1, 1, 1]],
+            'sun': [1, [1, 1, 1]],
+        }
+        const blend: any = await loadBlend(CLASSROOM!)
+        const engine = blend.objects.Scene[0].r.engine
+        expect(engine).toBe('CYCLES')
+        const lights = new Map<string, any>((blend.objects.Lamp ?? []).map((l: any) => [l.aname, l]))
+        for (const [name, [power, color]] of Object.entries(expected)) {
+            const l = lights.get(name)
+            expect(lightPower(l, engine)).toBeCloseTo(power, 3)
+            const c = legacyEmission(l, engine).color ?? [l.r, l.g, l.b]
+            c.forEach((x: number, i: number) => expect(x).toBeCloseTo(color[i], 4))
+        }
+    })
+
+    it('import with that colour', async() => {
+        const {byName} = await load(CLASSROOM!)
+        const point = [...byName.values()].find(o => o.isPointLight && Math.abs(o.intensity - 60 / (4 * Math.PI)) < 1e-4)
+        expect(point).toBeTruthy()
+        expect(point.color.g).toBeCloseTo(0.88878, 4)
     })
 })
