@@ -13,6 +13,21 @@ export interface CannonJoint {
     spring: CANNON.Spring | null
     /** Called before each step (limits switched on near them, position motors, springs). */
     update: ((dt: number) => void) | null
+    /** A spring's force in the last step (it has no constraint equations to read a break from). */
+    springForce?: number
+}
+
+/** The force a cannon-es Spring applies (its own formula: stiffness on the stretch, damping on the anchors' approach). */
+function springForce(C: CannonModule, spring: CANNON.Spring) {
+    const a = spring.bodyA, b = spring.bodyB
+    const wa = new C.Vec3(), wb = new C.Vec3()
+    spring.getWorldAnchorA(wa)
+    spring.getWorldAnchorB(wb)
+    const r = wb.vsub(wa), len = r.length()
+    if (len > 0) r.scale(1 / len, r)
+    const ra = wa.vsub(a.position), rb = wb.vsub(b.position)
+    const u = b.velocity.vsub(a.velocity).vadd(b.angularVelocity.cross(rb)).vsub(a.angularVelocity.cross(ra))
+    return Math.abs(-spring.stiffness * (len - spring.restLength) - spring.damping * u.dot(r))
 }
 
 const _q = new Quaternion(), _q2 = new Quaternion(), _v = new Vector3()
@@ -263,7 +278,10 @@ export function createCannonJoint(C: CannonModule, classes: CannonConstraintClas
             const k = springCoefficients(c.springHertz, c.springDampingRatio, mass || 1)
             const spring = new C.Spring(bodyA, bodyB, {localAnchorA: pa, localAnchorB: pb, restLength: length, stiffness: k.stiffness, damping: k.damping})
             joint.spring = spring
-            joint.update = () => spring.applyForce()
+            joint.update = () => {
+                joint.springForce = springForce(C, spring)
+                spring.applyForce()
+            }
             // the spring's bodies don't collide unless asked (as every other joint): an empty constraint says so
             if (!collideConnected) joint.constraint = new classes.NoCollisionConstraint(bodyA, bodyB)
         } else joint.constraint = new classes.RopeConstraint(bodyA, pa, bodyB, pb, length, maxForce)

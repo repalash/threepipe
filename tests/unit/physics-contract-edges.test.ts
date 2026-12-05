@@ -743,6 +743,30 @@ describe('contract edges on cannon', () => {
         expect([...ctx.plugin._materials.values()].every(m => used.has(m))).toBe(true)
     })
 
+    test('a spring distance joint breaks when its force passes the break force, not below it', () => {
+        const ctx = setup(engines[1])
+        const make = (x: number, breakForce: number) => {
+            const ball = ctx.ball(0.2, x, 5)
+            const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+            j.type = 'distance'
+            j.springHertz = 2
+            j.breakForce = breakForce
+            return {ball, j}
+        }
+        const weak = make(0, 10), strong = make(20, 1000)
+        ctx.frames(30)
+        expect(weak.j.broken).toBe(false)
+        // pulled 5 away: k = m (2 pi 2)^2, about 4.7 N/m for this 0.03 kg ball: about 23 N
+        for (const {ball} of [weak, strong]) ctx.plugin.setPose(ball, {x: ball.position.x + 5, y: 5, z: 0})
+        ctx.frames(2)
+        expect(weak.j.broken).toBe(true)
+        expect(strong.j.broken).toBe(false)
+        ctx.frames(60)
+        // the broken one falls, the other is pulled back
+        expect(weak.ball.position.y).toBeLessThan(3)
+        expect(strong.ball.position.x).toBeLessThan(24)
+    })
+
     test('overlap with a margin reuses its cannon shapes (grown once, not every call)', () => {
         const ctx = setup(engines[1])
         const cap = {type: 'capsule' as const, radius: 0.3, halfHeight: 0.6}

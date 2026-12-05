@@ -1730,8 +1730,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             jr.joint = joint
             jr.bodyA = ra.body
             jr.bodyB = bodyB
-            if (joint?.constraint) {
-                w.addConstraint(joint.constraint)
+            if (joint?.constraint) w.addConstraint(joint.constraint)
+            if (joint?.constraint || joint?.spring) {
                 ra.body.wakeUp()
                 bodyB.wakeUp()
                 if (c.breakForce > 0) this._breakable.set(c, jr)
@@ -1739,15 +1739,18 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
-    /** Joints whose equations pushed harder than their break force in the step are removed (until the next play). */
+    /**
+     * Joints whose equations (a spring: its force) pushed harder than their break force in the step are removed (until
+     * the next play).
+     */
     private _checkBreaks() {
         for (const [c, jr] of this._breakable) {
-            const con = jr.joint?.constraint
-            if (!con) continue
-            let max = 0
-            for (const eq of con.equations) max = Math.max(max, Math.abs(eq.multiplier))
+            const joint = jr.joint
+            if (!joint) continue
+            let max = joint.spring ? joint.springForce ?? 0 : 0
+            if (!joint.spring && joint.constraint) for (const eq of joint.constraint.equations) max = Math.max(max, Math.abs(eq.multiplier))
             if (max > c.breakForce) {
-                this.world?.removeConstraint(con)
+                if (joint.constraint) this.world?.removeConstraint(joint.constraint)
                 jr.joint = null
                 c.broken = true
                 this._breakable.delete(c)
