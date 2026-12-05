@@ -14,9 +14,11 @@ beforeAll(async() => {
     vo = await import('../../src/plugins/rendering/ViewOverrideMaterials')
 }, 60_000)
 
-const renderer = (pixelRatio = 2, height = 600) => ({
+const renderer = (pixelRatio = 2, height = 600, glHeight = height) => ({
     getPixelRatio: () => pixelRatio,
     getCurrentViewport: (v: any) => v.set(0, 0, 800, height),
+    // the viewport in the GL state: the shadow pass sets a point light's faces there, not in the renderer
+    getContext: () => ({VIEWPORT: 0x0BA2, getParameter: () => new Int32Array([0, 0, 800, glHeight])}),
 }) as any
 const shader = () => ({
     vertexShader: 'uniform float x;\nvoid main() {\n#include <project_vertex>\n}',
@@ -98,9 +100,10 @@ describe('shadow materials of a Points object', () => {
         expect(cloud.customDistanceMaterial.isMeshDistanceMaterial).toBe(true)
         expect(cloud.customDepthMaterial).toBe(depth) // made once
         const version = depth.version
-        cloud.onBeforeShadow(renderer(1, 2048), cloud, null, null, cloud.geometry, depth, null)
+        // a face of a point light's atlas (two faces tall): the GL viewport, not the renderer's
+        cloud.onBeforeShadow(renderer(1, 2048, 1024), cloud, null, null, cloud.geometry, depth, null)
         expect(depth.pointsState.key).toContain('"POINTS_SIZE_MODE":1')
-        expect(depth.pointsState.uniforms.pointsHalfHeight.value).toBe(1024)
+        expect(depth.pointsState.uniforms.pointsHalfHeight.value).toBe(512)
         expect(depth.version).toBe(version + 1) // needsUpdate: a new program with the points code
     })
 

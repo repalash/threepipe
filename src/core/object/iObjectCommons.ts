@@ -380,7 +380,12 @@ export const iObjectCommons = {
                 this.onBeforeShadow = function(this: IObject3D, renderer, object, camera, shadowCamera, geometry, depthMaterial, group) {
                     onBeforeShadow.call(this, renderer, object, camera, shadowCamera, geometry, depthMaterial, group)
                     const state = (depthMaterial as any).pointsState
-                    if (state?.update(this, renderer)) depthMaterial.needsUpdate = true
+                    if (!state) return
+                    // the viewport three.js set for this shadow (a face of a point light's atlas is set in the GL state
+                    // directly, so renderer.getCurrentViewport() has the whole atlas, twice as tall)
+                    const gl = renderer.getContext()
+                    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array | null
+                    if (state.update(this, renderer, viewport ? viewport[3] : undefined)) depthMaterial.needsUpdate = true
                 }
             }
             // picking: three.js uses one threshold for all points, in world units (1 by default); each threepipe Points

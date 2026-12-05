@@ -188,8 +188,13 @@ export class PointsDrawState {
      */
     constructor(readonly facingNormal = false) {}
 
-    /** Sets the defines and uniforms for this object. Returns true when the key (the program) changed. */
-    update(object: Object3D, renderer: WebGLRenderer): boolean {
+    /**
+     * Sets the defines and uniforms for this object. Returns true when the key (the program) changed.
+     * @param viewportHeight - the height of the viewport being drawn into, in its pixels; by default
+     * `renderer.getCurrentViewport()` (the shadow pass sets the faces of a point light's shadow atlas directly in the GL
+     * state, see onBeforeShadow)
+     */
+    update(object: Object3D, renderer: WebGLRenderer, viewportHeight?: number): boolean {
         const m = (object as Points).isPoints ? ownPointsMaterial(object) as PointsMaterial2 | undefined : undefined
         const last = this.key
         if (!m) {
@@ -204,7 +209,7 @@ export class PointsDrawState {
         const u = this.uniforms
         u.size.value = (m as any).size * pixelRatio
         u.pointsPixelRatio.value = pixelRatio
-        u.pointsHalfHeight.value = renderer.getCurrentViewport(_viewport).w / 2
+        u.pointsHalfHeight.value = (viewportHeight ?? renderer.getCurrentViewport(_viewport).w) / 2
         u.pointsMinPixelSize.value = m.pointsUniforms?.pointsMinPixelSize.value ?? 0
         u.pointsMaxPixelSize.value = m.pointsUniforms?.pointsMaxPixelSize.value ?? 1e6
         return this.key !== last
