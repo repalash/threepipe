@@ -1,4 +1,4 @@
-import {ClampToEdgeWrapping, DoubleSide, FrontSide, MirroredRepeatWrapping, RepeatWrapping, SRGBColorSpace, Texture} from 'threepipe'
+import type {Texture} from 'threepipe'
 import {Ctx} from './ctx'
 
 // Material.blend_flag bit for the "Backface Culling" toggle (DNA_material_types.h: MA_BL_CULL_BACKFACE).
@@ -40,7 +40,36 @@ function inputsOf(node: any): any[] { return node ? listBaseToArray(node.inputs)
 // A socket's constant value (bNodeSocketValueRGBA/Float/Vector expose default_value.value).
 function socketConst(sock: any): any {
     const dv = sock && sock.default_value
-    return dv ? dv.value : undefined
+    if (!dv) return undefined
+    return dv.value !== undefined ? dv.value : rawSocketValue(dv, sock.type)
+}
+
+// Blender 2.80 and older write a socket's default value as raw bytes (`writedata`, no struct type), so the
+// parser can't give it fields, and every unlinked color and factor read as missing: a plain red Principled
+// BSDF came out white. Read it by the socket's type instead, with the bNodeSocketValue* layouts of
+// DNA_node_types.h (the same from 2.6x to 5.x): Float/Int `{int subtype; value; min, max}`, Vector
+// `{int subtype; float value[3]; ...}`, RGBA `{float value[4]}`, Boolean `{char value; ...}`.
+const SOCK_FLOAT = 0, SOCK_VECTOR = 1, SOCK_RGBA = 2, SOCK_BOOLEAN = 4, SOCK_INT = 6 // eNodeSocketDatatype
+function rawSocketValue(dv: any, type: unknown): number | number[] | undefined {
+    const bf = dv.__blender_file__
+    const at = dv.__data_address__
+    const size = dv.__byte_length__
+    if (!bf?.dv || typeof at !== 'number' || typeof size !== 'number') return undefined
+    const le = bf.template?.endianess
+    const floats = (offset: number, n: number) => {
+        if (offset + n * 4 > size) return undefined
+        const out: number[] = []
+        for (let i = 0; i < n; i++) out.push(bf.dv.getFloat32(at + offset + i * 4, le))
+        return out
+    }
+    switch (type) {
+    case SOCK_FLOAT: return floats(4, 1)?.[0]
+    case SOCK_VECTOR: return floats(4, 3)
+    case SOCK_RGBA: return floats(0, 4)
+    case SOCK_INT: return size >= 8 ? bf.dv.getInt32(at + 4, le) : undefined
+    case SOCK_BOOLEAN: return size >= 1 ? bf.dv.getInt8(at) : undefined
+    default: return undefined
+    }
 }
 const num = (v: any): number | undefined => (typeof v === 'number' ? v : undefined)
 const clamp01 = (c: number) => Math.max(0, Math.min(1, c))
@@ -66,7 +95,7 @@ function imageMime(b: Uint8Array): string | null {
     return null
 }
 // Load the packed image of an Image Texture node. `srgb` for color maps (base/emissive); false for data maps.
-function packedTexture(imageNode: any, srgb: boolean): Texture | null {
+function packedTexture(imageNode: any, srgb: boolean, ctx: Ctx): Texture | null {
     const img = imageNode && imageNode.id
     if (!img) return null
     const pf = img.packedfile || (img.packedfiles && img.packedfiles.first && img.packedfiles.first.packedfile)
@@ -83,8 +112,8 @@ function packedTexture(imageNode: any, srgb: boolean): Texture | null {
     if (!mime || typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof Image === 'undefined') return null
     const url = URL.createObjectURL(new Blob([bytes], {type: mime}))
     const el = new Image()
-    const texture = new Texture(el)
-    if (srgb) texture.colorSpace = SRGBColorSpace
+    const texture = new ctx.Texture(el)
+    if (srgb) ctx.setSRGB(texture)
     texture.name = (typeof img.aname === 'string' ? img.aname : '') || 'blendTexture'
     el.onload = () => { texture.needsUpdate = true; URL.revokeObjectURL(url) }
     el.onerror = () => { URL.revokeObjectURL(url) }
@@ -103,20 +132,20 @@ const IMA_SRC_GENERATED = 4, IMA_SRC_VIEWER = 5
 // [0,1] (very common: tiled materials, the Poly Haven preview sphere whose unwrap spans U[-0.5,1.5]) clamps
 // to the edge texel and smears it into stripes instead of tiling. SHD_IMAGE_EXTENSION_*: 0 Repeat, 1 Extend,
 // 2 Clip, 3 Mirror.
-function applyWrap(tex: Texture | null, imageNode: any): Texture | null {
+function applyWrap(tex: Texture | null, imageNode: any, ctx: Ctx): Texture | null {
     if (!tex) return tex
     const ext = imageNode?.storage?.extension
-    tex.wrapS = tex.wrapT = ext === 1 || ext === 2 ? ClampToEdgeWrapping : ext === 3 ? MirroredRepeatWrapping : RepeatWrapping
+    tex.wrapS = tex.wrapT = ext === 1 || ext === 2 ? ctx.ClampToEdgeWrapping : ext === 3 ? ctx.MirroredRepeatWrapping : ctx.RepeatWrapping
     tex.needsUpdate = true
     return tex
 }
 function imageNodeTexture(imageNode: any, srgb: boolean, ctx: Ctx): Texture | null {
-    const packed = packedTexture(imageNode, srgb)
-    if (packed) return applyWrap(packed, imageNode)
+    const packed = packedTexture(imageNode, srgb, ctx)
+    if (packed) return applyWrap(packed, imageNode, ctx)
     const img = imageNode && imageNode.id
     if (img && img.source !== IMA_SRC_GENERATED && img.source !== IMA_SRC_VIEWER
         && typeof img.name === 'string' && img.name && ctx.loadExternalTexture) {
-        return applyWrap(ctx.loadExternalTexture(img.name, srgb), imageNode)
+        return applyWrap(ctx.loadExternalTexture(img.name, srgb), imageNode, ctx)
     }
     return null
 }
@@ -135,12 +164,13 @@ function textureFromSocket(links: any[], socket: any, srgb: boolean, ctx: Ctx): 
 // ── Surface shader resolution ───────────────────────────────────────
 // Prefer the Principled BSDF feeding the active Material Output (matches the exporter's
 // check_if_is_linked_to_active_output); fall back to any Principled in the tree.
-function resolveShaders(nodes: any[], links: any[]): {principled: any, emission: any} {
+function resolveShaders(nodes: any[], links: any[]): {principled: any, emission: any, surface: any} {
     const outputs = nodes.filter(n => idnameOf(n).includes('OutputMaterial'))
     const activeOut = outputs.find(n => n.is_active_output) || outputs[0]
-    let principled: any = null, emission: any = null
+    let principled: any = null, emission: any = null, surface: any = null
     if (activeOut) {
         let surf = nodeFeeding(links, socketByName(inputsOf(activeOut), 'Surface'))
+        surface = surf
         // hop through a single Mix/Add Shader to find a Principled, best-effort
         let guard = 0
         while (surf && !idnameOf(surf).includes('BsdfPrincipled') && guard++ < 4) {
@@ -151,9 +181,30 @@ function resolveShaders(nodes: any[], links: any[]): {principled: any, emission:
         }
         if (surf && idnameOf(surf).includes('BsdfPrincipled')) principled = surf
     }
-    if (!principled) principled = nodes.find(n => idnameOf(n).includes('BsdfPrincipled'))
+    // Fall back to any Principled in the tree, unless the output is driven by a different shader we map
+    // ourselves (Emission/Background/Diffuse) — a stray Principled elsewhere would be the wrong surface.
+    if (!principled && !(surface && SELF_MAPPED.test(idnameOf(surface)))) principled = nodes.find(n => idnameOf(n).includes('BsdfPrincipled'))
     if (!emission) emission = nodes.find(n => idnameOf(n) === 'ShaderNodeEmission')
-    return {principled, emission}
+    return {principled, emission, surface}
+}
+const SELF_MAPPED = /^ShaderNode(Emission|Background|BsdfDiffuse)$/
+
+/**
+ * Emission or Background straight into the output: the surface shows exactly Color x Strength with no
+ * lighting. Like Blender's glTF exporter (KHR_materials_unlit for "shadeless" materials), use an unlit
+ * material, with the colour texture as its map.
+ */
+function createUnlitMaterial(mat: any, surface: any, links: any[], ctx: Ctx) {
+    const material = new ctx.MeshBasicMaterial()
+    material.side = typeof mat.blend_flag === 'number' && mat.blend_flag & MA_BL_CULL_BACKFACE ? ctx.FrontSide : ctx.DoubleSide
+    const inp = inputsOf(surface)
+    const colSock = socketByName(inp, 'Color')
+    const tex = textureFromSocket(links, colSock, true, ctx)
+    const strength = num(socketConst(socketByName(inp, 'Strength'))) ?? 1
+    const c = tex ? [1, 1, 1] : socketConst(colSock) || [1, 1, 1]
+    material.color.setRGB(c[0] * strength, c[1] * strength, c[2] * strength)
+    if (tex) material.map = tex
+    return material
 }
 
 /**
@@ -166,11 +217,16 @@ export function createMaterial(mat: any, ctx: Ctx) {
     // maps this directly: doubleSided = not use_backface_culling (materials.py:289). three.js defaults to
     // FrontSide, so without this most thin/open geometry (planes, leaves, interiors) is invisible from
     // behind. Only the explicit "Backface Culling" toggle (MA_BL_CULL_BACKFACE) forces single-sided.
-    material.side = (typeof mat.blend_flag === 'number' && (mat.blend_flag & MA_BL_CULL_BACKFACE)) ? FrontSide : DoubleSide
+    material.side = (typeof mat.blend_flag === 'number' && (mat.blend_flag & MA_BL_CULL_BACKFACE)) ? ctx.FrontSide : ctx.DoubleSide
 
     const nodes = mat.nodetree ? listBaseToArray(mat.nodetree.nodes) : []
     const links = mat.nodetree ? listBaseToArray(mat.nodetree.links) : []
-    const {principled, emission} = resolveShaders(nodes, links)
+    const {principled, emission, surface} = resolveShaders(nodes, links)
+    const surfaceType = idnameOf(surface)
+    if (!principled && (surfaceType === 'ShaderNodeEmission' || surfaceType === 'ShaderNodeBackground')) {
+        material.dispose()
+        return createUnlitMaterial(mat, surface, links, ctx)
+    }
 
     let applied = false
     if (principled) {
@@ -258,7 +314,7 @@ export function createMaterial(mat: any, ctx: Ctx) {
 
         // Sheen (extensions/sheen.py — "Sheen Weight"/"Sheen" gates; color + roughness).
         const sheen = num(socketConst(socketByName(inp, 'Sheen Weight', 'Sheen')))
-        if (sheen !== undefined && sheen > 0 && (material as any).sheen !== undefined) {
+        if (sheen !== undefined && sheen > 0 && typeof (material as any).sheen === 'number') {
             (material as any).sheen = sheen
             const stint = socketConst(socketByName(inp, 'Sheen Tint'))
             if (stint && stint.length >= 3 && (material as any).sheenColor) (material as any).sheenColor.setRGB(stint[0], stint[1], stint[2])
@@ -319,6 +375,20 @@ export function createMaterial(mat: any, ctx: Ctx) {
         const peak = Math.max(f[0], f[1], f[2])
         if (peak > 1) { material.emissiveIntensity = peak; material.emissive.setRGB(f[0] / peak, f[1] / peak, f[2] / peak) }
         else material.emissive.setRGB(f[0], f[1], f[2])
+    }
+
+    if (!applied && surfaceType === 'ShaderNodeBsdfDiffuse') {
+        // Diffuse BSDF: a fully rough dielectric with no specular highlight.
+        applied = true
+        const colSock = socketByName(inputsOf(surface), 'Color')
+        const tex = textureFromSocket(links, colSock, true, ctx)
+        if (tex) { material.map = tex; material.color.setRGB(1, 1, 1) } else {
+            const c = socketConst(colSock)
+            if (c && c.length >= 3) material.color.setRGB(clamp01(c[0]), clamp01(c[1]), clamp01(c[2]))
+        }
+        material.roughness = 1
+        material.metalness = 0
+        if ((material as any).specularIntensity !== undefined) (material as any).specularIntensity = 0
     }
 
     if (!applied) {
