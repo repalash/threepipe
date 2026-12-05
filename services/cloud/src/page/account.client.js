@@ -40,19 +40,21 @@ function render() {
 
 async function newLink() {
     // the dialog stays open, its button busy, until the link exists (it closed at once before, and the link showed up
-    // seconds later with nothing on the screen in between); an error shows in it
+    // seconds later with nothing on the screen in between); an error shows in it. Cancel and Escape wait meanwhile: a
+    // link created after a cancel could not be shown again (only its hash is stored)
     const link = await UI.dialog({title: 'New access link', input: true, value: '', placeholder: 'Name: laptop, CI, …', ok: 'Create',
         text: 'Anyone with the link can act as you; give it only to your own agents.', body: '<p class="err" data-err hidden></p>',
         result: (d, finish) => {
             const name = d.querySelector('input[name="v"]').value.trim()
             if (!name) return finish(null) // as before: no name, no link
-            const button = d.querySelector('button.primary'), err = d.querySelector('[data-err]')
-            button.disabled = true
+            const button = d.querySelector('button.primary'), cancel = d.querySelector('[data-cancel]'), err = d.querySelector('[data-err]')
+            const wait = on => { d.toggleAttribute('data-busy', on); button.disabled = cancel.disabled = on }
+            wait(true)
             button.textContent = 'Creating…'
             err.hidden = true
             UI.send('POST', '/api/v1/access-links', {name}, signedOut).then(finish, e => {
+                wait(false)
                 if (e.message === 'signed out') return finish(null)
-                button.disabled = false
                 button.textContent = 'Create'
                 err.textContent = 'Could not create the link: ' + e.message
                 err.hidden = false
