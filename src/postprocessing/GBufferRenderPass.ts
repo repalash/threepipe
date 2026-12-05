@@ -45,12 +45,17 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
      * Set by {@link setMaterialSource} in preprocessObject.
      */
     private _sources = new WeakMap<IMaterial, IMaterial>()
+    /** The materials given a source in this render: a material shared by two objects takes the first one only */
+    private _sourced = new Set<IMaterial>()
 
     /**
      * Makes {@link preprocessMaterial} decide for `material` (drawn in place of `source` in this pass) from `source`, and
-     * gives it the `transparent` of `source` to start from.
+     * gives it the `transparent` of `source` to start from. Once for each material in a render: preprocessMaterial runs
+     * once for it, so a second object sharing the material must not reset what the decision changed.
      */
     setMaterialSource(material: IMaterial, source: IMaterial) {
+        if (this._sourced.has(material)) return
+        this._sourced.add(material)
         this._sources.set(material, source)
         material.transparent = source.transparent
     }
@@ -208,6 +213,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
 
         this._transparentMats.forEach(m => m.transparent = !m.transparent)
         this._transparentMats.clear()
+        this._sourced.clear()
 
         this._transmissiveMats.forEach(([m, tr]: [PhysicalMaterial, number]) => m.transmission = tr)
         this._transmissiveMats.clear()
