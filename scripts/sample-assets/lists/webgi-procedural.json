@@ -1,5 +1,5 @@
 {
- "about": "Procedural assets made with threepipe-webgi's worlds kit (PR #12), published by their manifests. Licence and credit for all of them: CC BY 4.0, threepipe (Palash, 2026-12-03). The manifests name their sets webgi-props and webgi-worlds; the catalog's are props and worlds (Palash, 2026-12-04: \"no need to map to webgi name, its just threepipe catalog assets\").",
+ "about": "Procedural assets made with threepipe-webgi's worlds kit (PR #12), published by their manifests. Licence and credit for all of them: CC BY 4.0, threepipe (Palash, 2026-12-03). The manifests name their sets webgi-props and webgi-worlds; the catalog's are props and worlds (Palash, 2026-12-04: \"no need to map to webgi name, its just threepipe catalog assets\"). The props have generator modules (generators: {base, prefix}): p/generators/v1/prop-<name>.js (Palash, 2026-12-05).",
  "tag": "procedural",
  "assets": [
   {
@@ -7,7 +7,11 @@
    "license": "CC-BY-4.0",
    "authors": [
     "threepipe"
-   ]
+   ],
+   "generators": {
+    "base": "https://files.threepipe.org/p/generators/v1/",
+    "prefix": "prop-"
+   }
   },
   {
    "manifest": "https://files.threepipe.org/p/ssgi-worlds/scenes/manifest.json",

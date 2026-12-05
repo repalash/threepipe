@@ -36,6 +36,7 @@ import {MeshoptDecoder, MeshoptEncoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import {ambientcgPreviewFiles} from './ambientcg.mjs'
 import {aiTags, toAuthors} from './authors.mjs'
+import {generatorFile, generatorOf} from './generators.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
@@ -553,11 +554,14 @@ async function* manifestRows(a, list) {
         const {recipe, ...metadata} = p.metadata ?? {}
         // a port of someone else's work keeps their credit, as the original (amiens: a port of mrdoob's Codevember 2026 / 18)
         const authors = toAuthors(common.authors, {original: metadata.port_of})
+        // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's GeneratorPlugin
+        const generator = a.generators ? generatorOf(a.generators, p.name, recipe?.seed) : undefined
+        if (generator) files.push(generatorFile(generator))
         yield {
             ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: setOf(p.set_name), name: p.name, label: p.label ?? p.name,
-            tags: [...new Set([...p.tags ?? [], ...files.length > 1 ? ['lods'] : [], ...tag])], url: p.url,
+            tags: [...new Set([...p.tags ?? [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
-            extra: Object.fromEntries(Object.entries({...metadata, recipe, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
+            extra: Object.fromEntries(Object.entries({...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
                 anchors: p.anchors && Object.keys(p.anchors).length ? p.anchors : undefined, moving: p.moving?.length ? p.moving : undefined,
                 lodDistances: p.lodDistances}).filter(([, v]) => v !== undefined)),
         }
