@@ -186,7 +186,7 @@ export class TransmissionGlassTracer {
         const local = renderer?.localClippingEnabled === true
         const rows: {planes: Plane[], alone: number}[] = []
         for (const [mat, i] of this.materialIndex) {
-            const own = local ? (mat.clippingPlanes ?? []) : []
+            const own = local && mat.clippingPlanes ? mat.clippingPlanes : []
             const intersection = mat.clipIntersection && own.length > 0
             rows[i] = {planes: [...global, ...own], alone: global.length + (intersection ? 0 : own.length)}
         }
@@ -210,7 +210,8 @@ export class TransmissionGlassTracer {
             this.clipping.dispose()
             this.clipping = clippingTexture(width, height)
         }
-        ;(this.clipping.image.data as unknown as Float32Array).set(data)
+        const texels = this.clipping.image.data as unknown as Float32Array
+        texels.set(data)
         this.clipping.needsUpdate = true
     }
 
