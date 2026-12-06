@@ -36,7 +36,8 @@ export const TRANSMISSION_BACKFACE_LAYER = 30
  * with their own materials when it is null. The target is cleared to (`clearColor`, `clearAlpha`) with its depth
  * (unless `clear` is false: drawn over what is there); the
  * objects are rendered on {@link TRANSMISSION_BACKFACE_LAYER}, enabled on them only for this render, so the camera's
- * layers are respected. The renderer's render target, mip level, cube face, clear colour and alpha, autoClear, the
+ * layers are respected; the other visible meshes of `scene` already on that layer leave it for this render, so only
+ * `objects` are drawn. The renderer's render target, mip level, cube face, clear colour and alpha, autoClear, the
  * scene's override material, `blurTransmissionTarget`, the objects' and the camera's layers are restored.
  * Used by TransmissionBackfacePass (back faces) and TransmissionDenoisePass (glass surfaces and the raw transmission).
  */
@@ -44,6 +45,14 @@ export function renderTransmissiveObjects(renderer: WebGLRenderer, scene: Scene,
     target: WebGLRenderTarget, overrideMaterial: Material | null, clearAlpha: number, clearColor = 0x000000, clear = true): void {
     // their own masks, restored after: an object can be on this layer already
     const objectMasks = objects.map(o => o.layers.mask)
+    // the drawables of the scene on this layer that are not in the list (an object the camera's layers exclude): off it
+    const listed = new Set(objects)
+    const others: Object3D[] = []
+    scene.traverseVisible(o => {
+        const d = o as Object3D & {isMesh?: boolean, isLine?: boolean, isPoints?: boolean, isSprite?: boolean}
+        if ((d.isMesh || d.isLine || d.isPoints || d.isSprite) && !listed.has(o) && o.layers.isEnabled(TRANSMISSION_BACKFACE_LAYER)) others.push(o)
+    })
+    others.forEach(o => o.layers.disable(TRANSMISSION_BACKFACE_LAYER))
     objects.forEach(o => o.layers.enable(TRANSMISSION_BACKFACE_LAYER))
     const cameraMask = camera.layers.mask
     camera.layers.set(TRANSMISSION_BACKFACE_LAYER)
@@ -81,6 +90,7 @@ export function renderTransmissiveObjects(renderer: WebGLRenderer, scene: Scene,
     renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
     camera.layers.mask = cameraMask
     objects.forEach((o, i) => o.layers.mask = objectMasks[i])
+    others.forEach(o => o.layers.enable(TRANSMISSION_BACKFACE_LAYER))
 }
 const tempClearColor = new Color()
 
