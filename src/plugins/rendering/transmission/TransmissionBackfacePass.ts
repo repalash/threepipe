@@ -23,8 +23,8 @@ import {
 } from 'three'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
-import {compileDisplacement, copyDisplacement, displacementUniforms} from './TransmissionDisplacement'
 import {IWebGLRenderer} from '../../../core'
+import {compileDisplacement, copyDisplacement, displacementUniforms} from './TransmissionDisplacement'
 
 /**
  * The layer TransmissionBackfacePass renders on. It is enabled on the objects it renders only for that render, and
