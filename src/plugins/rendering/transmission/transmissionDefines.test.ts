@@ -14,7 +14,7 @@ beforeAll(async() => {
 test.each(['PerspectiveCamera2', 'OrthographicCamera2'])('the defines stay the same between draws, with the updaters of a %s', (cameraType) => {
     const camera = new tp[cameraType]()
     const plugin = new tp.TransmissionPlugin()
-    plugin._viewer = {scene: {mainCamera: camera}, getPlugin: () => undefined, setDirty: () => undefined}
+    plugin._viewer = {scene: {mainCamera: camera, renderCamera: camera}, getPlugin: () => undefined, setDirty: () => undefined}
     const material = new tp.PhysicalMaterial({transmission: 1, thickness: 1})
     const object = new tp.Mesh(new tp.BoxGeometry(), material)
     const renderer = {userData: {}}
@@ -28,4 +28,19 @@ test.each(['PerspectiveCamera2', 'OrthographicCamera2'])('the defines stay the s
     draw()
     draw()
     expect(material.version).toBe(version)
+})
+
+test('the depth uniforms and the camera type are of the camera of this render (a virtual camera), not the main one', () => {
+    const main = new tp.PerspectiveCamera2()
+    const virtual = new tp.OrthographicCamera2()
+    virtual.near = 0.5
+    virtual.far = 50
+    virtual.updateProjectionMatrix()
+    const plugin = new tp.TransmissionPlugin()
+    plugin._viewer = {scene: {mainCamera: main, renderCamera: virtual}, getPlugin: () => undefined, setDirty: () => undefined}
+    expect(plugin.perspectiveCamera).toBe(false)
+    const uniforms = {tNormalDepth: {value: null}, cameraNearFar: {value: new tp.Vector2()}, projection: {value: new tp.Matrix4()}}
+    plugin.updateDepthUniforms(uniforms)
+    expect(uniforms.cameraNearFar.value.toArray()).toEqual([0.5, 50])
+    expect(uniforms.projection.value.equals(virtual.projectionMatrix)).toBe(true)
 })

@@ -436,7 +436,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         backfacePass?.render(renderer, scene, camera, source.width, source.height, sorted ? o => this._sorter.layerOf(o) : undefined)
         if (sorted && this.sortedGlassDepth !== 'off') {
             // the opaque depth, then the glass of the layers ('layers'), or at each refresh ('refresh')
-            const renderCamera = viewer.scene.mainCamera
+            const renderCamera = viewer.scene.renderCamera
             const glassDepth = this._glassDepthPass ??= new TransmissionGlassDepthPass(viewer.renderManager)
             if (glassDepth.start(renderer, source.width, source.height, this.depthAvailable ? viewer.getPlugin(GBufferPlugin)?.normalDepthTexture : undefined, renderCamera.near, renderCamera.far, this.sortedGlassDepth === 'layers') &&
                 this.sortedGlassDepth === 'layers')
@@ -447,7 +447,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const denoisePass = this._denoisePass?.enabled ? this._denoisePass : undefined
         if (chain && denoisePass && !this._sortedFrame) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
-            denoisePass.render(renderer, scene, camera, viewer.scene.mainCamera, chain, viewer.renderManager.frameCount > 0)
+            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
         }
         return chain
     }
@@ -567,10 +567,11 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     }
 
     /**
-     * @internal for the refraction extension: whether the main camera (of the G-buffer) is a perspective camera
+     * @internal for the refraction extension: whether the camera of this render (scene.renderCamera, which the G-buffer
+     * is rendered with: the main camera, or a virtual one of VirtualCamerasPlugin) is a perspective camera
      */
     get perspectiveCamera(): boolean {
-        return (this._viewer?.scene.mainCamera as any)?.isPerspectiveCamera === true
+        return (this._viewer?.scene.renderCamera as any)?.isPerspectiveCamera === true
     }
 
     /**
@@ -583,7 +584,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const viewer = this._viewer
         if (!viewer) return
         uniforms.tNormalDepth.value = viewer.getPlugin(GBufferPlugin)?.normalDepthTexture ?? null
-        const camera = viewer.scene.mainCamera
+        const camera = viewer.scene.renderCamera
         uniforms.cameraNearFar.value.set(camera.near, camera.far)
         uniforms.projection.value.copy(camera.projectionMatrix)
     }
