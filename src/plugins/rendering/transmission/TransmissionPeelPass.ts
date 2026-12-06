@@ -26,7 +26,7 @@ import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
 import {IWebGLRenderer} from '../../../core'
-import {renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
 import {TransmissionMediaTable} from './TransmissionMediaTable'
 
 /**
@@ -371,9 +371,10 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
     }
 
     // Called by three for each object (and group) drawn with this override material.
-    onBeforeRender(_renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
+    onBeforeRender(renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
+        copyLocalClipping(this, groupMaterial, renderer)
         const drawn = this._pass.drawsMaterial(groupMaterial)
         this.uniforms.peelMaterial.value = drawn ? this._pass.media.index.get(groupMaterial!) ?? 0 : 0
         this.uniforms.peelEnabled.value = drawn ? 1 : 0

@@ -68,6 +68,16 @@ test('the medium around an object is the smallest volume that contains it, air (
     expect(fresh.outerIorOf(liquid)).toBeCloseTo(1.5)
 })
 
+test('the containers are found again when the vertices of a mesh move (geometry.translate), with no move of the mesh', () => {
+    const {scene, camera, liquid} = makeScene()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    liquid.geometry.translate(0, 0, -3) // out of the glass, behind it: the uuid and matrixWorld stay
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+})
+
 test('an instanced mesh covers the screen and the distance of all its instances, and contains nothing', () => {
     const {scene, camera, liquid, ball} = makeScene()
     // instances at x = -3 and x = 3: the base box at the origin covers neither the ball (x = 3) nor the left side

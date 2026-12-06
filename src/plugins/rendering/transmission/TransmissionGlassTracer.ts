@@ -1,6 +1,7 @@
-import {BufferAttribute, BufferGeometry, DataTexture, InterleavedBuffer, InterleavedBufferAttribute, Material, Matrix3, Mesh, Object3D} from 'three'
+import {BufferAttribute, BufferGeometry, DataTexture, Material, Matrix3, Mesh, Object3D} from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {TransmissionMediaTable, transmissionMediumKey} from './TransmissionMediaTable'
+import {transmissionGeometryKey} from './TransmissionGeometryKey'
 
 /**
  * The parts of three-mesh-bvh (0.9.5 or newer) that {@link TransmissionGlassTracer} uses. The module itself
@@ -77,9 +78,6 @@ export class TransmissionGlassTracer {
     needsLib = false
 
     private _key = ''
-    // an id for each buffer attribute seen: a replaced index, position or normal buffer changes the key
-    private readonly _attributeIds = new WeakMap<BufferAttribute | InterleavedBuffer, number>()
-    private _nextAttributeId = 0
     private _meshes: Mesh[] = []
     private readonly _meshSet = new Set<Object3D>()
 
@@ -118,21 +116,6 @@ export class TransmissionGlassTracer {
         return this.ready && this._meshSet.has(object)
     }
 
-    // what the BVH reads of a geometry: its buffers (which and their versions), groups and draw range
-    private _geometryKey(geometry: BufferGeometry): string {
-        const attribute = (a: BufferAttribute | InterleavedBufferAttribute | null | undefined) => {
-            if (!a) return '-'
-            const data = (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as InterleavedBufferAttribute).data : a as BufferAttribute
-            let id = this._attributeIds.get(data)
-            if (id === undefined) this._attributeIds.set(data, id = this._nextAttributeId++)
-            return id + '.' + data.version
-        }
-        const range = geometry.drawRange
-        return geometry.uuid + ':' + attribute(geometry.index) + ',' + attribute(geometry.attributes.position) + ',' +
-            attribute(geometry.attributes.normal) + ':' + geometry.groups.map(g => g.start + '+' + g.count + '>' + (g.materialIndex ?? 0)).join(',') +
-            ':' + range.start + '+' + range.count
-    }
-
     /**
      * Rebuilds the BVH when the traced meshes of `scene` (visible, with a traced material), their geometry, their world
      * transforms or their materials changed. Returns whether there is any traced glass.
@@ -155,7 +138,7 @@ export class TransmissionGlassTracer {
         const key = this._meshes.map(m => {
             const mats = Array.isArray(m.material) ? m.material : [m.material]
             // which materials are traced too: on a mesh with several, another one can start or stop being traced
-            return m.uuid + ':' + this._geometryKey(m.geometry) + ':' +
+            return m.uuid + ':' + transmissionGeometryKey(m.geometry) + ':' +
                 m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' +
                 mats.map(mat => mat ? (this.tracesMaterial(mat) ? 't' : '-') + transmissionMediumKey(mat) : '').join('/')
         }).join('|')
