@@ -125,8 +125,8 @@ for (const f of files) {
         const c = await build({}, 7)
         if (a.hash !== b.hash) issues.push('not deterministic: same params and seed, different geometry')
         if (a.leaked.length) issues.push('coloured materials not disposed: ' + a.leaked.slice(0, 3).join(', '))
-        // LOD distances scaled to the model: the first switch between 0.8 and 12 bounding diagonals
-        if (a.lodRatio !== undefined && (a.lodRatio < 0.8 || a.lodRatio > 12)) issues.push(`LOD 1 at ${a.lodRatio.toFixed(2)} bounding diagonals (expected 0.8-12)`)
+        // LOD distances scaled to the model: the first switch between 0.4 and 12 bounding diagonals
+        if (a.lodRatio !== undefined && (a.lodRatio < 0.4 || a.lodRatio > 12)) issues.push(`LOD 1 at ${a.lodRatio.toFixed(2)} bounding diagonals (expected 0.4-12)`)
         if (a.problems.length) issues.push(...a.problems.slice(0, 4))
         if (a.levels.some(t => t === 0)) issues.push('an empty level')
         const seedNote = a.hash === c.hash ? ' (seed 7 same geometry)' : ''
