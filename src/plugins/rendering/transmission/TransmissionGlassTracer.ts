@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, Camera, DataTexture, Material, Matrix3, Mesh, Object3D} from 'three'
+import {BufferAttribute, BufferGeometry, Camera, DataTexture, FloatType, Material, Matrix3, Mesh, NearestFilter, Object3D, Plane, RGBAFormat} from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {TransmissionMediaTable, transmissionMediumKey} from './TransmissionMediaTable'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
@@ -19,6 +19,14 @@ export interface TransmissionTracerBVHLib {
 }
 
 /**
+ * The clipping of the renderer that {@link TransmissionGlassTracer.update} takes (a WebGLRenderer fits this type).
+ */
+export interface TransmissionTracerClipping {
+    clippingPlanes: Plane[]
+    localClippingEnabled: boolean
+}
+
+/**
  * Glass-only ray tracing for the 'traced' refraction model (TransmissionPlugin): one BVH of every glass
  * mesh with that model, in world space, read by the transmission shader (three-mesh-bvh's shader BVH,
  * transmissionRefraction.glsl `transmissionExitTraced`). A pixel of glass refracts at its surface and the shader
@@ -29,7 +37,9 @@ export interface TransmissionTracerBVHLib {
  * Per vertex, a texture holds the world normal (the face normal for a flat-shaded material) and the material index
  * ({@link normals}); per material, two texels hold
  * the index of refraction and the absorption ({@link media}). Rebuilt only when the glass set, a geometry, a transform
- * or a material changes ({@link update}); a static scene builds once.
+ * or a material changes ({@link update}); a static scene builds once. The clipping planes of the traced materials are
+ * in a texture of their own ({@link clipping}), updated on every {@link update}: the shader skips the hits they clip, as
+ * the render discards those surfaces.
  *
  * Needs three-mesh-bvh ({@link lib}): given to the constructor or to {@link setLib}. Without it, {@link update} only
  * finds the traced meshes ({@link needsLib}), and the shader cannot trace ({@link ready}).
@@ -64,6 +74,18 @@ export class TransmissionGlassTracer {
         return this.media.index
     }
     /**
+     * Per traced material (a row, at its index in {@link materials}): texel 0 (plane count, the count of the first planes
+     * that each clip alone, 0, 0), then the planes in world space (normal, constant); a point is clipped by a plane where
+     * its signed distance is negative. As three's clipping: the renderer's global planes and the material's own (with
+     * `renderer.localClippingEnabled`) each clip alone, except the material's own with `clipIntersection`, which clip
+     * only together. Set by {@link update} when given the renderer.
+     */
+    clipping = clippingTexture(1, 1)
+    /**
+     * Whether a traced material has a clipping plane ({@link clipping}): the shader tests its hits then.
+     */
+    clipped = false
+    /**
      * The glass meshes of the current BVH and their triangle count.
      */
     meshCount = 0
@@ -79,6 +101,7 @@ export class TransmissionGlassTracer {
     needsLib = false
 
     private _key = ''
+    private _clippingKey = ''
     private _meshes: Mesh[] = []
     private readonly _meshSet = new Set<Object3D>()
 
@@ -119,10 +142,11 @@ export class TransmissionGlassTracer {
 
     /**
      * Rebuilds the BVH when the traced meshes of `scene` (visible, on the layers of `camera`, the camera of the render, with a
-     * traced material), their geometry, their world transforms or their materials changed. Returns whether there is any
-     * traced glass.
+     * traced material), their geometry, their world transforms or their materials changed, and sets {@link clipping} from
+     * the clipping of `renderer` (the renderer of the render, without it: none) and of the materials. Returns whether
+     * there is any traced glass.
      */
-    update(scene: Object3D, camera: Camera): boolean {
+    update(scene: Object3D, camera: Camera, renderer?: TransmissionTracerClipping): boolean {
         this._meshes.length = 0
         scene.traverseVisible(o => {
             const m = o as Mesh
@@ -147,10 +171,47 @@ export class TransmissionGlassTracer {
         }).join('|')
         this.needsLib = !this.lib && this._meshes.length > 0
         if (!this.lib) return false
-        if (key === this._key) return this._meshes.length > 0
-        this._key = key
-        this._build()
+        if (key !== this._key) {
+            this._key = key
+            this._build()
+        }
+        this._updateClipping(renderer)
         return this._meshes.length > 0
+    }
+
+    // the planes of each traced material in world space, as three clips (WebGLClipping): the global planes and the
+    // material's own each clip alone, or the material's own only together with clipIntersection
+    private _updateClipping(renderer?: TransmissionTracerClipping) {
+        const global = renderer?.clippingPlanes ?? []
+        const local = renderer?.localClippingEnabled === true
+        const rows: {planes: Plane[], alone: number}[] = []
+        for (const [mat, i] of this.materialIndex) {
+            const own = local ? (mat.clippingPlanes ?? []) : []
+            const intersection = mat.clipIntersection && own.length > 0
+            rows[i] = {planes: [...global, ...own], alone: global.length + (intersection ? 0 : own.length)}
+        }
+        const width = 1 + Math.max(0, ...rows.map(r => r?.planes.length ?? 0))
+        const height = Math.max(1, rows.length)
+        const data = new Float32Array(width * height * 4)
+        rows.forEach((r, i) => {
+            if (!r) return
+            data[i * width * 4] = r.planes.length
+            data[i * width * 4 + 1] = r.alone
+            r.planes.forEach((p, k) => {
+                const o = (i * width + 1 + k) * 4
+                data[o] = p.normal.x; data[o + 1] = p.normal.y; data[o + 2] = p.normal.z; data[o + 3] = p.constant
+            })
+        })
+        this.clipped = width > 1
+        const key = width + ':' + data.join(',')
+        if (key === this._clippingKey) return
+        this._clippingKey = key
+        if (this.clipping.image.width !== width || this.clipping.image.height !== height) {
+            this.clipping.dispose()
+            this.clipping = clippingTexture(width, height)
+        }
+        ;(this.clipping.image.data as unknown as Float32Array).set(data)
+        this.clipping.needsUpdate = true
     }
 
     private _build() {
@@ -246,6 +307,15 @@ export class TransmissionGlassTracer {
     dispose(): void {
         this._clearBVH()
         this.media.dispose()
+        this.clipping.dispose()
+        this.clipped = false
         this._key = ''
+        this._clippingKey = ''
     }
+}
+
+function clippingTexture(width: number, height: number) {
+    const texture = new DataTexture(new Float32Array(width * height * 4), width, height, RGBAFormat, FloatType)
+    texture.minFilter = texture.magFilter = NearestFilter
+    return texture
 }

@@ -3,7 +3,7 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, SphereGeometry, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib} from './TransmissionGlassTracer'
 
@@ -282,4 +282,42 @@ test('without traced triangles after a build, the BVH is released: not ready, no
     a.visible = true
     expect(tracer.update(scene, camera)).toBe(true)
     expect(tracer.ready).toBe(true)
+})
+
+test('the clipping table has the planes of each traced material as three clips them', () => {
+    const {scene, traced, other} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced || m === other
+    const global = new Plane(new Vector3(0, 1, 0), 0.5)
+    const own = [new Plane(new Vector3(1, 0, 0), 0), new Plane(new Vector3(0, 0, 1), -0.25)]
+    traced.clippingPlanes = own
+    const renderer = {clippingPlanes: [] as Plane[], localClippingEnabled: false}
+    const row = (material: MeshPhysicalMaterial) => {
+        const t = tracer.clipping, w = t.image.width, i = tracer.materialIndex.get(material)!
+        return Array.from((t.image.data as unknown as Float32Array).slice(i * w * 4, (i + 1) * w * 4))
+    }
+    // the material's own planes only with localClippingEnabled, as three
+    tracer.update(scene, camera, renderer)
+    expect(tracer.clipped).toBe(false)
+    tracer.update(scene, camera)
+    expect(tracer.clipped).toBe(false)
+    renderer.localClippingEnabled = true
+    tracer.update(scene, camera, renderer)
+    expect(tracer.clipped).toBe(true)
+    expect(row(traced)).toEqual([2, 2, 0, 0, 1, 0, 0, 0, 0, 0, 1, -0.25])
+    expect(row(other)).toEqual(Array(12).fill(0))
+    // clipIntersection: the own planes clip only together; the global planes clip alone, for every material
+    traced.clipIntersection = true
+    renderer.clippingPlanes = [global]
+    tracer.update(scene, camera, renderer)
+    expect(row(traced)).toEqual([3, 1, 0, 0, 0, 1, 0, 0.5, 1, 0, 0, 0, 0, 0, 1, -0.25])
+    expect(row(other).slice(0, 8)).toEqual([1, 1, 0, 0, 0, 1, 0, 0.5])
+    // unchanged: not uploaded again
+    const same = tracer.clipping.version
+    tracer.update(scene, camera, renderer)
+    expect(tracer.clipping.version).toBe(same)
+    traced.clippingPlanes = null as any
+    renderer.clippingPlanes = []
+    tracer.update(scene, camera, renderer)
+    expect(tracer.clipped).toBe(false)
 })
