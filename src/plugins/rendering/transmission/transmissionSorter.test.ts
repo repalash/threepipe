@@ -254,3 +254,16 @@ test('the bounds of a displaced object are grown by the reach of its displacemen
     expect(sorter.rectOf(ball).max.x - sorter.rectOf(ball).min.x).toBeGreaterThan(width * 1.8)
     expect(sorter.nearDistanceOf(ball)).toBeCloseTo(near - 0.3)
 })
+
+test('a mesh with a material array and no groups draws nothing (as three), and contains nothing', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    outer.geometry.clearGroups()
+    outer.material = [glass(1.5)] as any
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    outer.geometry.addGroup(0, Infinity, 0) // drawn: its walls again
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+

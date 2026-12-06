@@ -386,3 +386,26 @@ test('a material with a displacement is not traced; the BVH is rebuilt without i
     traced.displacementScale = 0
     expect(tracer.update(scene, camera)).toBe(true)
 })
+
+test('a mesh with a material array traces its groups only: none, no triangles (as three draws nothing)', () => {
+    const scene = new Scene()
+    const traced = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
+    const sphere = new SphereGeometry(1, 8, 4) // no groups
+    const mesh = new Mesh(sphere, [traced])
+    scene.add(mesh)
+    scene.updateMatrixWorld()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    tracer.update(scene, camera)
+    expect(tracer.triangleCount).toBe(0)
+    expect(tracer.ready).toBe(false)
+    sphere.addGroup(0, Infinity, 0)
+    tracer.update(scene, camera)
+    expect(tracer.triangleCount).toBe(sphere.index!.count / 3)
+    // a single material: the whole geometry, groups or not
+    mesh.material = traced
+    sphere.clearGroups()
+    tracer.update(scene, camera)
+    expect(tracer.triangleCount).toBe(sphere.index!.count / 3)
+})
+

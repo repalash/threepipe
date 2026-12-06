@@ -260,7 +260,8 @@ export class TransmissionGlassTracer {
         for (const mesh of this._meshes) {
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
             const src = mesh.geometry
-            const groups = src.groups.length && Array.isArray(mesh.material) ? src.groups : [{start: 0, count: src.index ? src.index.count : src.attributes.position.count, materialIndex: 0}]
+            // as WebGLRenderer: a material array draws the groups only (none: nothing), a single material the whole geometry
+            const groups = Array.isArray(mesh.material) ? src.groups : [{start: 0, count: src.index ? src.index.count : src.attributes.position.count, materialIndex: 0}]
             normalMatrix.getNormalMatrix(mesh.matrixWorld)
             // a mirrored transform (negative determinant) turns the triangles inside out in world space: their winding
             // is reversed again, as the shader tells entering from leaving by the side of the hit face

@@ -334,7 +334,8 @@ function isInsideMesh(object: Object3D, point: Vector3, isVolume: (material: Mat
     const count = index ? index.count : position.count
     const material = (object as any).material as Material | Material[] | undefined
     const materials = Array.isArray(material) ? material : [material]
-    const groups = geometry.groups.length && Array.isArray(material) ? geometry.groups : [{start: 0, count, materialIndex: 0}]
+    // a material array draws the groups only (none: nothing), a single material the whole geometry
+    const groups = Array.isArray(material) ? geometry.groups : [{start: 0, count, materialIndex: 0}]
     tempInverse.copy(object.matrixWorld).invert()
     const origin = tempOrigin.copy(point).applyMatrix4(tempInverse)
     // one pass over the triangles for the three rays
