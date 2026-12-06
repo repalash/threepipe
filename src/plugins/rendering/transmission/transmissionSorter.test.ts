@@ -78,6 +78,27 @@ test('the containers are found again when the vertices of a mesh move (geometry.
     expect(sorter.outerIorOf(liquid)).toBe(1)
 })
 
+test('only the drawn triangles of a volume contain: its draw range, and the groups of its volume materials', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    outer.geometry.setDrawRange(0, 0) // nothing drawn
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    outer.geometry.setDrawRange(0, Infinity)
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    // a box with two of its six faces (groups of BoxGeometry) in a material that is no volume: open, it contains nothing
+    const wall = glass(1.5), open = glass(1.5, 0)
+    outer.material = [wall, wall, open, open, wall, wall]
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    outer.material = [wall, wall, wall, wall, wall, wall]
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+
 test('an instanced mesh covers the screen and the distance of all its instances, and contains nothing', () => {
     const {scene, camera, liquid, ball} = makeScene()
     // instances at x = -3 and x = 3: the base box at the origin covers neither the ball (x = 3) nor the left side

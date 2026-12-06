@@ -153,7 +153,9 @@ export class TransmissionSorter {
         this._isVolume = isVolume
         const key = objects.map(o => {
             const mesh = o as any
-            return o.uuid + transmissionGeometryKey(mesh.geometry) + (volumeMaterialOf(o, isVolume) ? 'v' : '') +
+            // which materials are volumes: with several, the surfaces of the groups of the others are not walls
+            const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material | undefined)[]
+            return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && m.visible && isVolume(m) ? 'v' : '-').join('') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') + o.matrixWorld.elements.join(',')
         }).join(';')
         if (key === this._containersKey) return
@@ -172,7 +174,7 @@ export class TransmissionSorter {
                 const s = this._worldSphere(volume)
                 if (!s || s.radius <= radius || s.radius >= bestRadius || !s.containsPoint(center)) continue
                 const r = s.radius
-                if (isInsideMesh(volume, center)) {
+                if (isInsideMesh(volume, center, isVolume)) {
                     best = volume
                     bestRadius = r
                 }
@@ -301,24 +303,35 @@ function volumeMaterialOf(object: Object3D, isVolume: (material: Material) => bo
 const insideRays = [new Vector3(0.48, 0.71, 0.52), new Vector3(-0.63, 0.29, -0.72), new Vector3(0.21, -0.86, 0.47)].map(v => v.normalize())
 
 // Whether `point` (world space) is inside the closed mesh `object`: at least two of the three rays from it cross its
-// triangles an odd number of times (the base geometry: morph targets and skinning are not applied).
-function isInsideMesh(object: Object3D, point: Vector3): boolean {
+// triangles an odd number of times (the base geometry: morph targets and skinning are not applied). Only the triangles
+// the renderer draws with a volume material (`isVolume`, visible): the groups of those materials within the draw range,
+// as WebGLRenderer.renderBufferDirect.
+function isInsideMesh(object: Object3D, point: Vector3, isVolume: (material: Material) => boolean): boolean {
     const geometry = (object as any).geometry as BufferGeometry
     const position = geometry.getAttribute('position')
     if (!position) return false
     const index = geometry.getIndex()
     const count = index ? index.count : position.count
+    const material = (object as any).material as Material | Material[] | undefined
+    const materials = Array.isArray(material) ? material : [material]
+    const groups = geometry.groups.length && Array.isArray(material) ? geometry.groups : [{start: 0, count, materialIndex: 0}]
     tempInverse.copy(object.matrixWorld).invert()
     const origin = tempOrigin.copy(point).applyMatrix4(tempInverse)
     // one pass over the triangles for the three rays
     const crossings = [0, 0, 0]
-    for (let i = 0; i + 2 < count; i += 3) {
-        tempA.fromBufferAttribute(position, index ? index.getX(i) : i)
-        tempB.fromBufferAttribute(position, index ? index.getX(i + 1) : i + 1)
-        tempC.fromBufferAttribute(position, index ? index.getX(i + 2) : i + 2)
-        for (let r = 0; r < 3; r++) {
-            tempRay.set(origin, insideRays[r])
-            if (tempRay.intersectTriangle(tempA, tempB, tempC, false, tempHit)) crossings[r]++
+    for (const group of groups) {
+        const m = materials[group.materialIndex ?? 0]
+        if (!m || !m.visible || !isVolume(m)) continue
+        const start = Math.max(group.start, geometry.drawRange.start, 0)
+        const end = Math.min(group.start + group.count, geometry.drawRange.start + geometry.drawRange.count, count)
+        for (let i = start; i + 2 < end; i += 3) {
+            tempA.fromBufferAttribute(position, index ? index.getX(i) : i)
+            tempB.fromBufferAttribute(position, index ? index.getX(i + 1) : i + 1)
+            tempC.fromBufferAttribute(position, index ? index.getX(i + 2) : i + 2)
+            for (let r = 0; r < 3; r++) {
+                tempRay.set(origin, insideRays[r])
+                if (tempRay.intersectTriangle(tempA, tempB, tempC, false, tempHit)) crossings[r]++
+            }
         }
     }
     const votes = crossings.filter(c => c % 2 === 1).length
