@@ -24,7 +24,7 @@ import {
 } from 'three'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
-import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
 import {IWebGLRenderer} from '../../../core'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {shaderUtils} from '../../../utils'
@@ -230,8 +230,8 @@ function isSupported(renderer: WebGLRenderer) {
 
 /**
  * The override material of {@link TransmissionGlassDepthPass}: front faces only, the nearness (-1 / view z) in the
- * channels the object writes, MAX blended. Skinning, morph targets, batching and clipping planes as TransmissionBackfaceMaterial;
- * a group whose material is not transmissive is collapsed.
+ * channels the object writes, MAX blended. Skinning, morph targets, batching, clipping planes and the alpha cut of the
+ * material as TransmissionBackfaceMaterial; a group whose material is not transmissive is collapsed.
  */
 export class TransmissionGlassDepthMaterial extends ShaderMaterial {
     constructor(private readonly _pass: TransmissionGlassDepthPass) {
@@ -239,10 +239,12 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
             uniforms: {
                 glassDepthChannel: {value: new Vector4(0, 0, 0, 0)},
                 glassDepthEnabled: {value: 1},
+                ...alphaCutUniforms(),
             },
             vertexShader: glsl`
                 #include <common>
                 #include <batching_pars_vertex>
+                #include <uv_pars_vertex>
                 #include <morphtarget_pars_vertex>
                 #include <skinning_pars_vertex>
                 #include <logdepthbuf_pars_vertex>
@@ -250,6 +252,7 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
                 uniform float glassDepthEnabled;
                 varying float vGlassViewZ;
                 void main() {
+                    #include <uv_vertex>
                     #include <batching_vertex>
                     #include <begin_vertex>
                     #include <morphinstance_vertex>
@@ -267,10 +270,12 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
                 #include <common>
                 #include <logdepthbuf_pars_fragment>
                 #include <clipping_planes_pars_fragment>
+                ${alphaCutParsFragment}
                 uniform vec4 glassDepthChannel;
                 varying float vGlassViewZ;
                 void main() {
                     #include <clipping_planes_fragment>
+                    ${alphaCutFragment}
                     #include <logdepthbuf_fragment>
                     gl_FragColor = glassDepthChannel * (-1. / min(vGlassViewZ, -1e-6));
                 }
@@ -291,6 +296,7 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
         copyLocalClipping(this, groupMaterial, renderer)
+        copyAlphaCut(this, groupMaterial)
         const channel = this._pass.writesOf(object)
         this.uniforms.glassDepthChannel.value.copy(channel ?? zeroVector)
         this.uniforms.glassDepthEnabled.value = channel && groupMaterial?.visible && (groupMaterial as any).transmission > 0 ? 1 : 0
