@@ -3,7 +3,7 @@
     "description": "Path tracing plugin interfaces for Threepipe",
     "version": "0.3.0",
     "devDependencies": {
-        "three-gpu-pathtracer": "^0.0.23",
+        "three-gpu-pathtracer": "^0.0.28",
         "three-mesh-bvh": "^0.9.18"
     },
     "dependencies": {
@@ -11,7 +11,7 @@
     },
     "peerDependencies": {
         "threepipe": ">=0.4.0",
-        "three-gpu-pathtracer": "^0.0.23"
+        "three-gpu-pathtracer": "^0.0.28"
     },
     "peerDependenciesMeta": {
         "three-gpu-pathtracer": {
