@@ -278,9 +278,22 @@ export class TransmissionBackfacePass {
 }
 
 /**
+ * Gives a shared override `material` the local clipping planes of `source` (the material of the object for this draw),
+ * as the per-mesh override materials do (ViewOverrideMaterials): call it in the override's onBeforeRender. three
+ * projects the planes of a material only when the material of the draw changed (WebGLRenderer.setProgram), so the
+ * renderer's current material is reset; a change of the number of planes changes the program there.
+ */
+export function copyLocalClipping(material: Material, source: Material | undefined, renderer: WebGLRenderer): void {
+    material.clippingPlanes = source?.clippingPlanes ?? null
+    material.clipIntersection = source?.clipIntersection ?? false
+    ;(renderer as WebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
+}
+
+/**
  * The override material of {@link TransmissionBackfacePass}: back faces only, the outward view normal (octahedral),
  * the view z and the object's id. Skinning, morph targets, batching, clipping planes and the displacement map of the
- * object's material as three's MeshNormalMaterial (meshnormal.glsl.js); a group of a multi-material mesh whose material
+ * object's material as three's MeshNormalMaterial (meshnormal.glsl.js), and the local clipping planes of the object's
+ * material ({@link copyLocalClipping}); a group of a multi-material mesh whose material
  * is not drawn in the pass is collapsed.
  */
 export class TransmissionBackfaceMaterial extends ShaderMaterial {
@@ -385,9 +398,10 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
     }
 
     // Called by three for each object (and group) drawn with this override material.
-    onBeforeRender(_renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
+    onBeforeRender(renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
+        copyLocalClipping(this, groupMaterial, renderer)
         const id = this._pass.idOf(object)
         this.uniforms.backfaceId.value = id
         // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers

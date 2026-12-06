@@ -123,3 +123,29 @@ test('the back-face material displaces as the material of each object, and compi
     expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeUndefined()
     expect(pass.material.version).toBeGreaterThan(version)
 })
+
+test('the back-face material clips each object with the local clipping planes of its material', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const planes = [new tp.Plane(new tp.Vector3(0, -1, 0), 0)]
+    const clipped = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, clippingPlanes: planes, clipIntersection: true}))
+    const plain = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1}))
+    scene.add(clipped, plain)
+    const pass = new tp.TransmissionBackfacePass({createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}})})
+    pass.isBackfaceMaterial = () => true
+    const drawn = new Map<any, any>()
+    let resets = 0
+    const renderer: any = fakeRenderer(() => {
+        for (const object of [clipped, plain]) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            drawn.set(object, {planes: pass.material.clippingPlanes, intersection: pass.material.clipIntersection})
+        }
+    })
+    renderer.extensions = {has: () => true}
+    renderer.resetCurrentMaterial = () => resets++
+    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
+    expect(drawn.get(clipped)).toEqual({planes, intersection: true})
+    expect(drawn.get(plain)).toEqual({planes: null, intersection: false})
+    expect(resets).toBe(2) // the planes are projected again for each draw
+})
