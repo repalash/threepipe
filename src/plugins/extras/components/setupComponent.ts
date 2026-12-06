@@ -21,11 +21,17 @@ export function getComponentTypes(comp: typeof Object3DComponent) {
     const types = new Set<string>()
     let base = comp
     while (base && base !== Object3DComponent && base !== Function.prototype) {
-        if (base.ComponentType) types.add(base.ComponentType)
+        // its own type only: an abstract base without one inherits Object3DComponent's, and every component would match it
+        if (Object.prototype.hasOwnProperty.call(base, 'ComponentType') && base.ComponentType) types.add(base.ComponentType)
         base = Object.getPrototypeOf(base)
     }
     // compType.set(comp, types)
     return types
+}
+
+/** A component class's own `ComponentType` (not one it inherits: an abstract base without its own has none). */
+export function ownComponentType(comp: typeof Object3DComponent): string | undefined {
+    return Object.prototype.hasOwnProperty.call(comp, 'ComponentType') && comp.ComponentType ? comp.ComponentType : undefined
 }
 
 export function setupComponent(comp: Object3DComponent, ctx: ComponentCtx) {
