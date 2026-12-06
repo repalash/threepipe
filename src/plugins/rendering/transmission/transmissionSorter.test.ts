@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry} from 'three'
+import {BatchedMesh, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
 
 function glass(ior: number, thickness = 1) {
@@ -122,6 +122,30 @@ test('an instanced mesh covers the screen and the distance of all its instances,
     sorter.begin(camera, scene, isVolume)
     expect(sorter.rectOf(instanced).intersectsBox(sorter.rectOf(ball))).toBe(false)
     expect(sorter.outerIorOf(ball)).toBe(1)
+})
+
+test('a batched mesh covers the screen and the distance of all its instances, and contains nothing', () => {
+    const {scene, camera, liquid, ball} = makeScene()
+    // instances at x = -3 and x = 3, as the instanced mesh above: its geometry's box is at the origin
+    const batched = new BatchedMesh(2, 64, 64, glass(1.5))
+    const box = batched.addGeometry(new BoxGeometry(0.5, 0.5, 0.5))
+    batched.setMatrixAt(batched.addInstance(box), new Matrix4().makeTranslation(-3, 0, 0))
+    const front = batched.addInstance(box)
+    batched.setMatrixAt(front, new Matrix4().makeTranslation(3, 0, 1))
+    scene.remove(scene.getObjectByName('outer')!)
+    scene.add(batched)
+    scene.updateMatrixWorld()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    const rect = sorter.rectOf(batched)
+    expect(rect.min.x).toBeLessThan(sorter.rectOf(liquid).min.x)
+    expect(rect.intersectsBox(sorter.rectOf(ball))).toBe(true)
+    expect(sorter.nearDistanceOf(batched)).toBeLessThan(sorter.nearDistanceOf(liquid))
+    expect(sorter.outerIorOf(ball)).toBe(1) // not a container
+    // a moved instance: found again
+    batched.setMatrixAt(front, new Matrix4().makeTranslation(-2, 0, 0))
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.rectOf(batched).intersectsBox(sorter.rectOf(ball))).toBe(false)
 })
 
 test('the sort draws by layer, then the farthest first; renderOrder and the group order come before', () => {
