@@ -26,7 +26,7 @@ import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
 import {IWebGLRenderer} from '../../../core'
-import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyFlatShading, copyLocalClipping, flatFaceNormal, renderTransmissiveObjects} from './TransmissionBackfacePass'
 import {TransmissionMediaTable} from './TransmissionMediaTable'
 
 /**
@@ -283,8 +283,8 @@ export class TransmissionPeelPass {
  * The override material of {@link TransmissionPeelPass}: front and back faces, the outward view normal (octahedral),
  * the view z and the material index + 1; from layer 1 on, a fragment not behind the previous layer at its pixel is
  * discarded (`if (viewPosition.z >= previous.x - eps) discard`). Skinning, morph
- * targets, batching, clipping planes and the alpha cut of the material as TransmissionBackfaceMaterial; a group of a
- * multi-material mesh whose material is not peeled is collapsed.
+ * targets, batching, clipping planes, the alpha cut and the flat shading of the material as TransmissionBackfaceMaterial;
+ * a group of a multi-material mesh whose material is not peeled is collapsed.
  */
 export class TransmissionPeelMaterial extends ShaderMaterial {
     constructor(private readonly _pass: TransmissionPeelPass) {
@@ -308,6 +308,9 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 uniform float peelEnabled;
                 varying vec3 vPeelNormal;
                 varying float vPeelViewZ;
+                #ifdef FLAT_SHADED
+                varying vec3 vPeelViewPosition;
+                #endif
                 void main() {
                     #include <uv_vertex>
                     #include <batching_vertex>
@@ -325,6 +328,9 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                     #include <clipping_planes_vertex>
                     vPeelNormal = transformedNormal; // DoubleSide: not flipped (no FLIP_SIDED), the outward normal
                     vPeelViewZ = mvPosition.z;
+                    #ifdef FLAT_SHADED
+                    vPeelViewPosition = mvPosition.xyz;
+                    #endif
                     if (peelEnabled < 0.5) gl_Position = vec4(0., 0., 2., 1.); // outside the clip volume
                 }
             `,
@@ -339,6 +345,10 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 uniform vec4 peelPreviousTile; // the tile of the previous layer in tPeelPrevious, in texels
                 varying vec3 vPeelNormal;
                 varying float vPeelViewZ;
+                #ifdef FLAT_SHADED
+                varying vec3 vPeelViewPosition;
+                ${flatFaceNormal}
+                #endif
                 // Octahedral encoding (Cigolle et al. 2014, JCGT 3(2), listing 1), as TransmissionBackfaceMaterial
                 vec2 peelOctEncode(const in vec3 v) {
                     vec2 p = v.xy / (abs(v.x) + abs(v.y) + abs(v.z));
@@ -355,7 +365,12 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                         if (previous.a < 0.5 || vPeelViewZ >= previous.b - max(1e-6, abs(previous.b) * 1e-6)) discard;
                     }
                     #include <logdepthbuf_fragment>
-                    gl_FragColor = vec4(peelOctEncode(normalize(vPeelNormal)), vPeelViewZ, peelMaterial + 1.);
+                    #ifdef FLAT_SHADED
+                    vec3 peelNormal = transmissionFlatNormal(vPeelViewPosition); // the face, as the material shades it
+                    #else
+                    vec3 peelNormal = normalize(vPeelNormal);
+                    #endif
+                    gl_FragColor = vec4(peelOctEncode(peelNormal), vPeelViewZ, peelMaterial + 1.);
                 }
             `,
             side: DoubleSide,
@@ -381,6 +396,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
         copyLocalClipping(this, groupMaterial, renderer)
         copyAlphaCut(this, groupMaterial)
+        copyFlatShading(this, groupMaterial)
         const drawn = this._pass.drawsMaterial(groupMaterial)
         this.uniforms.peelMaterial.value = drawn ? this._pass.media.index.get(groupMaterial!) ?? 0 : 0
         this.uniforms.peelEnabled.value = drawn ? 1 : 0
