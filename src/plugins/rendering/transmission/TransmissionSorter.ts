@@ -196,10 +196,13 @@ export class TransmissionSorter {
      * The part of the screen to refresh before `object` is drawn, in uv (0 to 1), or undefined: when its rectangle
      * overlaps one of the objects drawn since the last refresh (but those of its group, {@link groupOf}), the union of
      * those (the only pixels that changed). Then records `object` as drawn (after the refresh, when there is one).
+     * Undefined for the next material groups of an object drawn since the last refresh (each group is a draw).
      */
     refreshRect(object: Object3D): Box2 | undefined {
         const rect = this.rectOf(object)
         let dirty: Box2 | undefined
+        // another material group of an object drawn since the last refresh (one draw per group): nothing new to add
+        if (this._drawnObjects.includes(object)) return undefined
         // glass of the same group is met by the ray of `object` itself ({@link groupOf})
         if (this._drawn.some((r, i) => !this._sameGroup(object, this._drawnObjects[i]) && r.intersectsBox(rect))) {
             dirty = this._dirty.makeEmpty()
