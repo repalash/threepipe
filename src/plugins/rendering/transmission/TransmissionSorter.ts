@@ -50,10 +50,11 @@ export class TransmissionSorter {
             const group = groupOf(o)
             if (group !== undefined) this._groups.set(o, group)
         }
-        // an instanced mesh is drawn where its instances are: the bounds of all of them (in the mesh's space), once a frame
+        // an instanced or batched mesh is drawn where its instances are: the bounds of all of them (in the mesh's space),
+        // once a frame
         for (const o of objects) {
             const mesh = o as any
-            if (!mesh.isInstancedMesh) continue
+            if (!hasOwnBounds(mesh)) continue
             mesh.computeBoundingBox()
             mesh.computeBoundingSphere()
         }
@@ -147,8 +148,8 @@ export class TransmissionSorter {
 
     // The containment only changes with the objects, their geometry (its buffers and topology: transmissionGeometryKey),
     // their transforms (and instances) and which ones are volumes (not the camera): it is found again only then. A centre
-    // is inside a closed mesh when the rays from it cross the mesh an odd number of times. An instanced mesh is not a
-    // container (the test is of the base geometry).
+    // is inside a closed mesh when the rays from it cross the mesh an odd number of times. An instanced or batched mesh is
+    // not a container (the test is of the base geometry).
     private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean) {
         this._isVolume = isVolume
         const key = objects.map(o => {
@@ -156,12 +157,13 @@ export class TransmissionSorter {
             // which materials are volumes: with several, the surfaces of the groups of the others are not walls
             const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material | undefined)[]
             return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && m.visible && isVolume(m) ? 'v' : '-').join('') +
-                (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') + o.matrixWorld.elements.join(',')
+                (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') +
+                (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + o.matrixWorld.elements.join(',')
         }).join(';')
         if (key === this._containersKey) return
         this._containersKey = key
         this._containers.clear()
-        const volumes = objects.filter(o => !(o as any).isInstancedMesh && volumeMaterialOf(o, isVolume))
+        const volumes = objects.filter(o => !hasOwnBounds(o) && volumeMaterialOf(o, isVolume))
         for (const object of objects) {
             const sphere = this._worldSphere(object)
             if (!sphere) continue
@@ -241,7 +243,7 @@ export class TransmissionSorter {
 
     /**
      * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the bounding box of its geometry (of
-     * all its instances for an instanced mesh), the whole screen when the box crosses the camera plane, or with skinning
+     * all its instances for an instanced or batched mesh), the whole screen when the box crosses the camera plane, or with skinning
      * or morph targets.
      */
     rectOf(object: Object3D): Box2 {
@@ -251,7 +253,7 @@ export class TransmissionSorter {
             const geometry = (object as any).geometry as BufferGeometry | undefined
             if (geometry && !geometry.boundingBox) geometry.computeBoundingBox()
             const o = object as any
-            const box: Box3 | null | undefined = o.isInstancedMesh ? o.boundingBox : geometry?.boundingBox
+            const box: Box3 | null | undefined = hasOwnBounds(o) ? o.boundingBox : geometry?.boundingBox
             // skinning and morph targets move the vertices out of the box of the geometry: the whole screen
             if (!box || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
             else {
@@ -271,16 +273,30 @@ export class TransmissionSorter {
         return rect
     }
 
-    // the bounding sphere of `object` in world space: of all its instances for an instanced mesh (begin computes it)
+    // the bounding sphere of `object` in world space: of all its instances for an instanced or batched mesh (begin
+    // computes it)
     private _worldSphere(object: Object3D): Sphere | undefined {
         const o = object as any
         const geometry = o.geometry
         if (!geometry) return undefined
-        if (!o.isInstancedMesh && !geometry.boundingSphere) geometry.computeBoundingSphere()
-        const sphere: Sphere | null | undefined = o.isInstancedMesh ? o.boundingSphere : geometry.boundingSphere
+        const own = hasOwnBounds(o)
+        if (!own && !geometry.boundingSphere) geometry.computeBoundingSphere()
+        const sphere: Sphere | null | undefined = own ? o.boundingSphere : geometry.boundingSphere
         if (!sphere) return undefined
         return tempSphere.copy(sphere).applyMatrix4(object.matrixWorld)
     }
+}
+
+// An instanced or batched mesh: its own bounds (computeBoundingBox, computeBoundingSphere) are of all its instances, the
+// bounds of its geometry are of one instance (instanced) or of the untransformed geometries (batched).
+function hasOwnBounds(object: Object3D): boolean {
+    const o = object as Object3D & {isInstancedMesh?: boolean, isBatchedMesh?: boolean}
+    return !!o.isInstancedMesh || !!o.isBatchedMesh
+}
+
+// the bounds of the instances of a batched mesh in the key of the containers: they change with the instances
+function sphereKey(sphere: Sphere | null | undefined): string {
+    return sphere ? sphere.center.toArray().join(',') + ',' + sphere.radius : ''
 }
 
 // The visible transmissive meshes (visibility and layers as three, not the frustum: a container can be out of view).

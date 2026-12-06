@@ -167,9 +167,10 @@ export class TransmissionGlassTracer {
             const m = o as Mesh
             // as the render: a mesh on no layer of the camera is not drawn, and its glass is not met
             if (!m.isMesh || !m.geometry?.attributes.position || !m.layers.test(camera.layers)) return
-            // the BVH is of the static geometry: instances, skinning and morphs are not traced (their rays leave the
-            // glass at the first surface, as 'thin' after one refraction)
-            if ((m as any).isInstancedMesh || (m as any).isSkinnedMesh || m.geometry.morphAttributes.position) return
+            // the BVH is of the static geometry: instances, batches, skinning and morphs are not traced (their rays leave
+            // the glass at the first surface, as 'thin' after one refraction)
+            const d = m as Mesh & {isInstancedMesh?: boolean, isBatchedMesh?: boolean, isSkinnedMesh?: boolean}
+            if (d.isInstancedMesh || d.isBatchedMesh || d.isSkinnedMesh || m.geometry.morphAttributes.position) return
             const mats = Array.isArray(m.material) ? m.material : [m.material]
             if (mats.some(mat => this.tracesMaterial(mat))) this._meshes.push(m)
         })

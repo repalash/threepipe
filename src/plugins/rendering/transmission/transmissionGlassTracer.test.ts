@@ -3,7 +3,7 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, SphereGeometry, Texture, Vector3} from 'three'
+import {BatchedMesh, BoxGeometry, BufferGeometry, InstancedMesh, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib, transmissionAlphaCutDiscards} from './TransmissionGlassTracer'
 
@@ -229,6 +229,25 @@ test('a mesh on no layer of the camera is not traced, and a change of the layers
     onLayer.layers.enable(3)
     expect(tracer.update(scene, onLayer)).toBe(true)
     expect(tracer.traces(a)).toBe(true) // built again
+})
+
+test('instanced, batched and skinned meshes are not traced (the BVH is of the static geometry)', () => {
+    const {scene, traced, a} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    const instanced = new InstancedMesh(new BoxGeometry(), traced, 2)
+    const batched = new BatchedMesh(2, 64, 64, traced)
+    batched.addInstance(batched.addGeometry(new BoxGeometry()))
+    const skinned = new SkinnedMesh(new BoxGeometry(), traced)
+    skinned.bind(new Skeleton([]))
+    scene.add(instanced, batched, skinned)
+    scene.updateMatrixWorld()
+    expect(batched.geometry.attributes.position).toBeDefined()
+    expect(tracer.update(scene, camera)).toBe(true)
+    expect(tracer.traces(a)).toBe(true)
+    expect(tracer.traces(instanced)).toBe(false)
+    expect(tracer.traces(batched)).toBe(false)
+    expect(tracer.traces(skinned)).toBe(false)
 })
 
 test('a flat-shaded material is traced with its face normals, and a change of flatShading rebuilds', () => {

@@ -161,9 +161,9 @@ export class TransmissionPeelPass {
             const m = (o as any).material as Material | Material[]
             for (const mat of Array.isArray(m) ? m : [m]) if (this.drawsMaterial(mat)) materials.push(mat)
             // the object's own geometry (setFromObject would add its children)
-            // (skinned and instanced meshes have a box of their own, of the pose and of all instances)
+            // (skinned, instanced and batched meshes have a box of their own, of the pose and of all instances)
             const mesh = o as any
-            const own = (mesh.isSkinnedMesh || mesh.isInstancedMesh) && typeof mesh.computeBoundingBox === 'function'
+            const own = (mesh.isSkinnedMesh || mesh.isInstancedMesh || mesh.isBatchedMesh) && typeof mesh.computeBoundingBox === 'function'
             if (own) mesh.computeBoundingBox()
             const geometry = mesh.geometry as BufferGeometry
             if (!own && !geometry.boundingBox) geometry.computeBoundingBox()
