@@ -780,9 +780,30 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     vec2 uvExit = transmissionViewToScreen(exitView, projMatrix);
     transmissionDebugExit = length((uvExit - uvEntry) * transmissionSamplerSize);
 
+#if TRANSMISSION_HAS_DEPTH == 1 && TRANSMISSION_MODEL != 5 && TRANSMISSION_MODEL != 6
+    // An opaque object inside the glass (a mosquito in amber, the stems in a vase): the path inside, from the entry
+    // point along t1 to the exit, is traced first; a hit there is what the ray meets, before the exit (the
+    // two-surface models otherwise start at the back face and skip it), and ends the path the attenuation uses (also
+    // for the denoised light below). 16 steps: the path is short.
+    bool hitsInside = false;
+    vec3 hitIn = vec3(0.);
+    if (!straight && !entryTir && e.inside > 0.) {
+        vec3 t1View = normalize((viewMatrix * vec4(t1, 0.)).xyz);
+        float tIn;
+        hitIn = transmissionTraceRay(entryView, t1View * e.inside, transmissionRayThickness * e.inside / 16., traceJitter, 16, tIn);
+        if (tIn <= 1.) {
+            hitsInside = true;
+            transmissionDebugGap = distance(transmissionScreenToView(hitIn.xy, hitIn.z, projMatrix), entryView);
+            transmissionPathLength = transmissionDebugGap;
+            transmissionDebugInside = transmissionDebugGap;
+        }
+    }
+#endif
+
 #if TRANSMISSION_DENOISED == 1
     // the denoised sampled light of this pixel (TransmissionDenoisePass); the path inside the glass above is this
-    // pixel's own (the attenuation uses it). Smooth pixels (a roughness map with zeros) keep their own ray below.
+    // pixel's own (the attenuation uses it), up to an opaque object inside it. Smooth pixels (a roughness map with
+    // zeros) keep their own ray below.
     if (roughness > 0.) return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
 #endif
 
@@ -825,20 +846,12 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 #endif
         }
 #else
-        // An opaque object inside the glass (a mosquito in amber, the stems in a vase): the path inside, from the entry
-        // point along t1 to the exit, is traced first; a hit there is what the ray meets, before the exit (the
-        // two-surface models otherwise start at the back face and skip it). 16 steps: the path is short.
-        vec3 t1View = normalize((viewMatrix * vec4(t1, 0.)).xyz);
-        float tIn;
-        vec3 hitIn = transmissionTraceRay(entryView, t1View * e.inside, transmissionRayThickness * e.inside / 16., traceJitter, 16, tIn);
-        if (e.inside > 0. && tIn <= 1.) {
+        // an opaque object inside the glass (traced above)
+        if (hitsInside) {
             uv = hitIn.xy;
             hitView = transmissionScreenToView(uv, hitIn.z, projMatrix);
             background = false;
             transmissionDebugHit = 2.;
-            transmissionDebugGap = distance(hitView, entryView);
-            transmissionPathLength = transmissionDebugGap;
-            transmissionDebugInside = transmissionDebugGap;
 #if TRANSMISSION_DEPTH_AWARE == 1
             // blurred by the first (rough) interface over the distance to it; no second interface
             return transmissionSampleDepthAwareAt(uv, roughness, ior, false, transmissionDebugGap, hitView.z, projMatrix);
