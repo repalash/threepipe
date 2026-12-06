@@ -294,3 +294,27 @@ test('a volume does not contain an object where its clipping cuts it away', () =
     expect(sorter.outerIorOf(liquid)).toBe(1)
 })
 
+
+test('a volume wholly cut away by its alpha cut contains nothing', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    const sorter = new TransmissionSorter()
+    outer.material.alphaTest = 0.5
+    outer.material.opacity = 0.4 // under the cut: discarded everywhere
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    outer.material.opacity = 1 // kept
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    outer.material.alphaTest = 0
+    outer.material.alphaHash = true
+    outer.material.opacity = 0
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    // a cut by the map's alpha is per pixel: the walls are kept
+    outer.material.alphaHash = false
+    outer.material.alphaTest = 0.5
+    outer.material.opacity = 1
+    outer.material.map = new Texture()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})

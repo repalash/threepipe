@@ -164,7 +164,7 @@ export class TransmissionSorter {
             const mesh = o as any
             // which materials are volumes: with several, the surfaces of the groups of the others are not walls
             const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material | undefined)[]
-            return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && m.visible && isVolume(m) ?
+            return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && wallOf(m, isVolume) ?
                 'v' + (local && m.clippingPlanes?.length ? (m.clipIntersection ? 'i' : 'u') + planesKey(m.clippingPlanes) : '') : '-').join('') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') +
                 (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + o.matrixWorld.elements.join(',')
@@ -324,7 +324,16 @@ function collectTransmissive(object: Object3D, camera: Camera, out: Object3D[]) 
 
 function volumeMaterialOf(object: Object3D, isVolume: (material: Material) => boolean): Material | undefined {
     const material = (object as any).material as Material | Material[] | undefined
-    return (Array.isArray(material) ? material : material ? [material] : []).find(m => m.visible && isVolume(m))
+    return (Array.isArray(material) ? material : material ? [material] : []).find(m => wallOf(m, isVolume))
+}
+
+// Whether the surfaces of `material` are walls of a volume (`isVolume`) that can contain another object: visible, and
+// not wholly cut away by its alpha cut (alphaTest above its opacity, which the map's alpha only lowers, or alphaHash
+// at opacity 0), as the renderer discards them. A cut by the map's alpha is per pixel: the walls are kept.
+function wallOf(material: Material, isVolume: (material: Material) => boolean): boolean {
+    if (!material.visible || !isVolume(material)) return false
+    if (material.alphaTest > 0 && material.opacity < material.alphaTest) return false
+    return !(material.alphaHash && material.opacity <= 0)
 }
 
 // the planes (normal and constant) in the key of the containers: a plane edited in place changes it
@@ -339,7 +348,7 @@ function keptAt(object: Object3D, point: Vector3, isVolume: (material: Material)
     if (global.some(p => p.distanceToPoint(point) < 0)) return false
     const material = (object as any).material as Material | Material[] | undefined
     return (Array.isArray(material) ? material : material ? [material] : []).some(m => {
-        if (!m.visible || !isVolume(m)) return false
+        if (!wallOf(m, isVolume)) return false
         const own = local ? m.clippingPlanes ?? [] : []
         if (!own.length) return true
         return m.clipIntersection ? !own.every(p => p.distanceToPoint(point) < 0) : !own.some(p => p.distanceToPoint(point) < 0)
@@ -369,7 +378,7 @@ function isInsideMesh(object: Object3D, point: Vector3, isVolume: (material: Mat
     const crossings = [0, 0, 0]
     for (const group of groups) {
         const m = materials[group.materialIndex ?? 0]
-        if (!m || !m.visible || !isVolume(m)) continue
+        if (!m || !wallOf(m, isVolume)) continue
         const start = Math.max(group.start, geometry.drawRange.start, 0)
         const end = Math.min(group.start + group.count, geometry.drawRange.start + geometry.drawRange.count, count)
         for (let i = start; i + 2 < end; i += 3) {
