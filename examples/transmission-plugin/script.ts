@@ -4,6 +4,7 @@ import {
     Box3,
     CanvasTexture,
     CylinderGeometry,
+    DirectionalLight2,
     GBufferPlugin,
     glsl,
     Group,
@@ -46,13 +47,24 @@ interface SceneEntry {
     credit: string
     backdrop: boolean // a striped backdrop behind by default (the Backdrop toggle), to see the refraction
     view: [number, number, number] // direction of the camera from the centre of the model
+    fit?: number // camera distance multiplier, default 1
 }
 
 const khronos = (name: string) => `https://samples.threepipe.org/khronos/${name}.glb`
 
+// Glass test scenes, made with three.js (closed lathe glassware with real wall and bottom thickness, liquids, Cornell
+// boxes), CC0
+function glassScene(id: string, label: string, backdrop: boolean, view: [number, number, number], fit?: number): SceneEntry {
+    return {id, label, url: `https://files.threepipe.org/p/glass-scenes/${id}.glb`, backdrop, view, fit, credit: label + ': glass test scene, CC0.'}
+}
+
 const SCENES: SceneEntry[] = [
     {
-        id: 'balls', label: 'Glass balls', create: createBallsScene, backdrop: true, view: [0, 0.25, 1],
+        id: 'spheres', label: 'Spheres over checker', create: createSpheresScene, backdrop: false, view: [0, 0, 1], fit: 0.5,
+        credit: 'Made in this example. Roughness 0.1, 0.3, 0.6, 1 from the left, over stripes, a checker and a red bar.',
+    },
+    {
+        id: 'balls', label: 'Glass balls, ring and pillars', create: createBallsScene, backdrop: true, view: [0, 0.25, 1],
         credit: 'Made in this example. Roughness 0, 0.15, 0.35, 0.6 from the left, a gold ring inside the clear ball; the pillars are close behind the second and the fourth ball, far behind the others.',
     },
     {
@@ -75,6 +87,15 @@ const SCENES: SceneEntry[] = [
         id: 'TransmissionRoughnessTest', label: 'Transmission roughness test', url: khronos('TransmissionRoughnessTest'), backdrop: false, view: [0, 0.1, 1],
         credit: 'Transmission Roughness Test, Khronos glTF sample assets, CC-BY 4.0, © 2021 Analytical Graphics, Inc.',
     },
+    glassScene('cornell-solids', 'Cornell box: glass sphere, cube, flint prism', false, [0, 0.05, 1], 0.9),
+    glassScene('cornell-glassware', 'Cornell box: water glass with ice, red wine, soda bottle', false, [0, 0.05, 1], 0.9),
+    glassScene('table-glassware', 'Glassware on a table (real size)', false, [0, 0.15, 1], 0.55),
+    glassScene('glass-behind-glass', 'Glass behind glass: tumblers in a row, two panes, a sphere', false, [0, 0.18, 1], 0.6),
+    glassScene('tumbler', 'Tumbler with a thick bottom', true, [0, 0.15, 1]),
+    glassScene('rough-block', 'Rough glass block, spheres inside near the front and the back', true, [0, 0.1, 1]),
+    glassScene('glass-of-water', 'Glass of water with ice', true, [0, 0.15, 1]),
+    glassScene('wine-glass', 'Wine glass with red wine', true, [0, 0.1, 1]),
+    glassScene('soda-bottle', 'Soda bottle with cola (green glass)', true, [0, 0.1, 1]),
 ]
 
 function glass(roughness: number) {
@@ -113,27 +134,53 @@ function createBallsScene(): Object3D {
     return group
 }
 
-/** Stripes of 16 px on the left, a checker of 32 px on the right and a red bar across: fine detail to see the blur */
-function stripesTexture() {
+function createSpheresScene(): Object3D {
+    const group = new Group()
+    const background = new Mesh(new PlaneGeometry(8, 4), new UnlitMaterial({map: makeBackdropTexture(1)}))
+    background.position.set(0, 0, -1.5)
+    group.add(background)
+    const roughness = [0.1, 0.3, 0.6, 1]
+    roughness.forEach((r, i) => {
+        const sphere = new Mesh(new SphereGeometry(0.42, 64, 32), new PhysicalMaterial({
+            color: 0xffffff,
+            metalness: 0,
+            roughness: r,
+            transmission: 1,
+            ior: 1.5,
+            thickness: 0.84, // the diameter: thick glass for the refraction models (0 would be thin-walled)
+        }))
+        sphere.name = 'glass-roughness-' + r
+        sphere.position.set((i - 1.5) * 0.95, 0, 0)
+        group.add(sphere)
+    })
+    const light = new DirectionalLight2(0xffffff, 1)
+    light.position.set(2, 3, 4)
+    group.add(light)
+    return group
+}
+
+/**
+ * Stripes of 16 px on the left, a checker of 32 px on the right and a red bar across: fine detail to see the blur.
+ */
+function makeBackdropTexture(repeat: number) {
     const canvas = document.createElement('canvas')
     canvas.width = 1024
     canvas.height = 512
     const ctx = canvas.getContext('2d')!
     for (let x = 0; x < 512; x += 16) {
-        ctx.fillStyle = x / 16 % 2 ? '#15161c' : '#ece8de'
+        ctx.fillStyle = x / 16 % 2 ? '#111111' : '#f0f0f0'
         ctx.fillRect(x, 0, 16, 512)
     }
     for (let y = 0; y < 512; y += 32) for (let x = 512; x < 1024; x += 32) {
-        ctx.fillStyle = (x + y) / 32 % 2 ? '#15161c' : '#ece8de'
+        ctx.fillStyle = (x + y) / 32 % 2 ? '#111111' : '#f0f0f0'
         ctx.fillRect(x, y, 32, 32)
     }
-    ctx.fillStyle = '#e4572e'
+    ctx.fillStyle = '#ff2020'
     ctx.fillRect(0, 240, 1024, 32)
     const texture = new CanvasTexture(canvas)
     texture.colorSpace = SRGBColorSpace
     texture.wrapS = texture.wrapT = RepeatWrapping
-    texture.repeat.set(2, 2)
-    texture.anisotropy = 8
+    texture.repeat.set(repeat, repeat)
     return texture
 }
 
@@ -176,7 +223,7 @@ const refractionIf = '#if defined(TRANSMISSION_MODEL) && TRANSMISSION_MODEL > 0'
 const distanceIf = '#if defined(TRANSMISSION_MODEL) && (TRANSMISSION_DEPTH_AWARE == 1 || TRANSMISSION_MODEL > 0 && TRANSMISSION_HAS_DEPTH == 1)'
 
 const state = {
-    scene: 'balls',
+    scene: 'spheres',
     view: 'final',
     sourceLod: 3,
     gapRange: 2,
@@ -416,7 +463,7 @@ async function init() {
         const camera = viewer.scene.mainCamera
         const vFov = MathUtils.degToRad(camera.fov ?? 45)
         const fov = Math.min(vFov, 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect))
-        const distance = radius / Math.sin(fov / 2)
+        const distance = radius / Math.sin(fov / 2) * (entry.fit ?? 1)
         camera.position.copy(new Vector3(...entry.view).normalize().multiplyScalar(distance).add(center))
         camera.target.copy(center)
         camera.setDirty()
@@ -434,7 +481,7 @@ async function init() {
         backdrop = undefined
         if (!state.backdrop || !bounds) return
         const {box, center, radius} = bounds
-        const plane = new Mesh(new PlaneGeometry(radius * 8, radius * 4), new UnlitMaterial({map: stripesTexture()}))
+        const plane = new Mesh(new PlaneGeometry(radius * 6, radius * 3), new UnlitMaterial({map: makeBackdropTexture(2)}))
         plane.name = 'backdrop'
         plane.position.set(center.x, center.y, box.min.z - radius * 0.6)
         backdrop = viewer.scene.addObject(plane, {autoScale: false, autoCenter: false})
