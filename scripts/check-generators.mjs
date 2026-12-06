@@ -93,18 +93,40 @@ for (const f of files) {
             if (s.type === 'number' && (s.default < s.min || s.default > s.max)) issues.push(`param ${k}: default out of range`)
         }
         for (const [pn, pv] of Object.entries(info.presets ?? {})) for (const k of Object.keys(pv)) if (!(k in info.params)) issues.push(`preset ${pn}: unknown param ${k}`)
+        // conventions (threepipe-webgi props/README.md): docs, angles in degrees, counts as integers, colour names
+        if (info.doc && !/^(A|An) .*\.$/.test(info.doc.trim())) issues.push('doc: one sentence "A ..." ending with a full stop')
+        for (const [k, s] of Object.entries(info.params)) {
+            if (s.doc && !/^[A-Z0-9].*\.$/.test(s.doc.trim())) issues.push(`param ${k}: doc should start with a capital and end with a full stop`)
+            if (s.type === 'number' && /(angle|pitch|lean|tilt|yaw|open|phase|twist)$/i.test(k) && s.max !== undefined && s.max <= 6.3 && !/\(0\.\.1\)|share|fraction/i.test(s.doc ?? '')) issues.push(`param ${k}: an angle in degrees? (max ${s.max})`)
+            if (s.type === 'color' && !/Color$/.test(k)) issues.push(`param ${k}: a colour parameter's name ends in Color`)
+            if (/storey/i.test(k)) issues.push(`param ${k}: floors, not storeys`)
+        }
         const build = async(params, seed = 1) => {
             const t = performance.now()
             const r = await mod.generate({params: {...defaults, ...params}, seed})
             const ms = performance.now() - t
             const res = {hash: hashObject(r.object), ms, ...inspect(r.object)}
+            // a coloured material instance (name with '#') is the result's own: dispose must release it
+            const coloured = new Set()
+            r.object.traverse(o => { if (o.material?.name?.includes('#')) coloured.add(o.material) })
+            const disposed = new Set()
+            for (const m of coloured) m.addEventListener('dispose', () => disposed.add(m))
             r.dispose()
+            res.leaked = [...coloured].filter(m => !disposed.has(m)).map(m => m.name)
+            const pr = r.object.userData?.prop
+            if (pr?.lodDistances?.length && pr.bounds) {
+                const d = Math.hypot(...pr.bounds.max.map((v, i) => v - pr.bounds.min[i]))
+                if (d > 0) res.lodRatio = pr.lodDistances[0] / d
+            }
             return res
         }
         const a = await build({})
         const b = await build({})
         const c = await build({}, 7)
         if (a.hash !== b.hash) issues.push('not deterministic: same params and seed, different geometry')
+        if (a.leaked.length) issues.push('coloured materials not disposed: ' + a.leaked.slice(0, 3).join(', '))
+        // LOD distances scaled to the model: the first switch between 0.8 and 12 bounding diagonals
+        if (a.lodRatio !== undefined && (a.lodRatio < 0.8 || a.lodRatio > 12)) issues.push(`LOD 1 at ${a.lodRatio.toFixed(2)} bounding diagonals (expected 0.8-12)`)
         if (a.problems.length) issues.push(...a.problems.slice(0, 4))
         if (a.levels.some(t => t === 0)) issues.push('an empty level')
         const seedNote = a.hash === c.hash ? ' (seed 7 same geometry)' : ''
