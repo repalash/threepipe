@@ -37,7 +37,8 @@ async function init() {
         msaa: true,
         plugins: [LoadingScreenPlugin, GBufferPlugin],
     })
-    const transmission = viewer.addPluginSync(TransmissionPlugin)
+    // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
+    const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr', {setBackground: false})
 
