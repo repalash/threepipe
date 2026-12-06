@@ -552,8 +552,9 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         bool leaving = hit && leavingFace;
 #else
         bool hit = transmissionNextSurface(ro, rd, eps, viewMatrix, projMatrix, dist, normal, materialIndex);
-        // the layers have no side: the ray leaves a material where it meets a surface of the medium it is in
-        bool leaving = hit && depth > 0 && matStack[depth] == int(materialIndex + 0.5);
+        // the ray leaves a material where it meets a surface of the medium it is in that faces away from it (the
+        // layers keep the outward normal): the front of another object of the same material inside is entered
+        bool leaving = hit && depth > 0 && matStack[depth] == int(materialIndex + 0.5) && dot(normal, rd) > 0.;
 #endif
         vec4 m0 = vec4(1.5, -1., 0., 0.);
         if (hit) m0 = texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 2, 0), 0);

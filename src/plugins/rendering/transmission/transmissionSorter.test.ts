@@ -156,6 +156,18 @@ test('groups: glass of a group is not layered or refreshed over its own group, g
     expect(sorter.groupOf(outer)).toBeUndefined()
 })
 
+test('refreshRect: the next material groups of an object (one draw each) do not refresh over the object itself', () => {
+    const {scene, camera, outer, liquid, ball} = makeScene()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.refreshRect(ball)).toBeUndefined()
+    expect(sorter.refreshRect(ball)).toBeUndefined() // its second group
+    expect(sorter.refreshRect(liquid)).toBeUndefined()
+    expect(sorter.refreshRect(outer)).toBeDefined() // over the liquid
+    expect(sorter.refreshRect(outer)).toBeUndefined()
+    expect(sorter.refreshedObjects.map(o => o.name)).toEqual(['ball', 'liquid']) // each once
+})
+
 test('an object behind the camera plane covers the whole screen', () => {
     const {scene, camera, outer} = makeScene()
     camera.position.set(0, 0, 0.2) // inside the glass
