@@ -3,7 +3,7 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, BoxGeometry, BufferGeometry, InstancedMesh, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Vector3} from 'three'
+import {BatchedMesh, BoxGeometry, BufferGeometry, InstancedMesh, DataTexture, Material, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib, transmissionAlphaCutDiscards, transmissionDisplaces} from './TransmissionGlassTracer'
 
@@ -391,7 +391,7 @@ test('a mesh with a material array traces its groups only: none, no triangles (a
     const scene = new Scene()
     const traced = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
     const sphere = new SphereGeometry(1, 8, 4) // no groups
-    const mesh = new Mesh(sphere, [traced])
+    const mesh = new Mesh<SphereGeometry, Material | Material[]>(sphere, [traced])
     scene.add(mesh)
     scene.updateMatrixWorld()
     const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
