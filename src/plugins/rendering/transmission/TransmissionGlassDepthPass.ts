@@ -25,6 +25,7 @@ import {
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
 import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {compileDisplacement, copyDisplacement, displacementUniforms} from './TransmissionDisplacement'
 import {IWebGLRenderer} from '../../../core'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {shaderUtils} from '../../../utils'
@@ -230,8 +231,8 @@ function isSupported(renderer: WebGLRenderer) {
 
 /**
  * The override material of {@link TransmissionGlassDepthPass}: front faces only, the nearness (-1 / view z) in the
- * channels the object writes, MAX blended. Skinning, morph targets, batching, clipping planes and the alpha cut of the
- * material as TransmissionBackfaceMaterial; a group whose material is not transmissive is collapsed.
+ * channels the object writes, MAX blended. Skinning, morph targets, batching, clipping planes, the displacement map and
+ * the alpha cut of the material as TransmissionBackfaceMaterial (the vertex chunks as three's depth.glsl.js); a group whose material is not transmissive is collapsed.
  */
 export class TransmissionGlassDepthMaterial extends ShaderMaterial {
     constructor(private readonly _pass: TransmissionGlassDepthPass) {
@@ -239,12 +240,14 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
             uniforms: {
                 glassDepthChannel: {value: new Vector4(0, 0, 0, 0)},
                 glassDepthEnabled: {value: 1},
+                ...displacementUniforms(),
                 ...alphaCutUniforms(),
             },
             vertexShader: glsl`
                 #include <common>
                 #include <batching_pars_vertex>
                 #include <uv_pars_vertex>
+                #include <displacementmap_pars_vertex>
                 #include <morphtarget_pars_vertex>
                 #include <skinning_pars_vertex>
                 #include <logdepthbuf_pars_vertex>
@@ -254,11 +257,17 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
                 void main() {
                     #include <uv_vertex>
                     #include <batching_vertex>
-                    #include <begin_vertex>
-                    #include <morphinstance_vertex>
-                    #include <morphtarget_vertex>
                     #include <skinbase_vertex>
+                    #include <morphinstance_vertex>
+                    #ifdef USE_DISPLACEMENTMAP
+                    #include <beginnormal_vertex>
+                    #include <morphnormal_vertex>
+                    #include <skinnormal_vertex>
+                    #endif
+                    #include <begin_vertex>
+                    #include <morphtarget_vertex>
                     #include <skinning_vertex>
+                    #include <displacementmap_vertex>
                     #include <project_vertex>
                     #include <logdepthbuf_vertex>
                     #include <clipping_planes_vertex>
@@ -291,12 +300,21 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
         })
     }
 
+    /**
+     * Before the renders of a frame: compiles the displacement in when a transmissive material of `objects` (all the
+     * objects the pass may draw in the frame) has a displacement map ({@link compileDisplacement}).
+     */
+    updateDisplacement(objects: Iterable<Object3D>): void {
+        compileDisplacement(this, objects, m => !!m && m.visible && (m as any).transmission > 0)
+    }
+
     // Called by three for each object (and group) drawn with this override material.
     onBeforeRender(renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
         copyLocalClipping(this, groupMaterial, renderer)
         copyAlphaCut(this, groupMaterial)
+        copyDisplacement(this, groupMaterial)
         const channel = this._pass.writesOf(object)
         this.uniforms.glassDepthChannel.value.copy(channel ?? zeroVector)
         this.uniforms.glassDepthEnabled.value = channel && groupMaterial?.visible && (groupMaterial as any).transmission > 0 ? 1 : 0

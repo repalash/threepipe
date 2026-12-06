@@ -26,7 +26,8 @@ import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
 import {IWebGLRenderer} from '../../../core'
-import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, compileDisplacement, copyAlphaCut, copyDisplacement, copyFlatShading, copyLocalClipping, displacementUniforms, flatFaceNormal, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyFlatShading, copyLocalClipping, flatFaceNormal, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {compileDisplacement, copyDisplacement, displacementReach, displacementUniforms} from './TransmissionDisplacement'
 import {TransmissionMediaTable} from './TransmissionMediaTable'
 
 /**
@@ -169,7 +170,8 @@ export class TransmissionPeelPass {
             const geometry = mesh.geometry as BufferGeometry
             if (!own && !geometry.boundingBox) geometry.computeBoundingBox()
             const local = own ? mesh.boundingBox : geometry.boundingBox
-            if (local) this._box.union(this._objectBox.copy(local).applyMatrix4(o.matrixWorld))
+            // grown by the reach of its displacement: the displaced surface is drawn
+            if (local) this._box.union(this._objectBox.copy(local).expandByScalar(displacementReach(o)).applyMatrix4(o.matrixWorld))
         }
         this.media.update(materials)
         this._box.getBoundingSphere(this.bounds)

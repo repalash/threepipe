@@ -3,8 +3,9 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry} from 'three'
+import {BatchedMesh, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry, Texture} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
+import {displacementReach} from './TransmissionDisplacement'
 
 function glass(ior: number, thickness = 1) {
     return new MeshPhysicalMaterial({transmission: 1, thickness, ior})
@@ -233,4 +234,23 @@ test('an object behind the camera plane covers the whole screen', () => {
     expect(rect.min.toArray()).toEqual([-1, -1])
     expect(rect.max.toArray()).toEqual([1, 1])
     expect(sorter.nearDistanceOf(outer)).toBe(0)
+})
+
+test('the bounds of a displaced object are grown by the reach of its displacement', () => {
+    const disp = (p: Partial<MeshPhysicalMaterial>) => new Mesh(new SphereGeometry(0.3), Object.assign(glass(1.5), p))
+    expect(displacementReach(disp({displacementScale: 2}))).toBe(0) // no map: not displaced
+    expect(displacementReach(disp({displacementMap: new Texture()}))).toBe(1) // scale 1, bias 0
+    expect(displacementReach(disp({displacementMap: new Texture(), displacementScale: 0.2, displacementBias: -0.5}))).toBe(0.5)
+    expect(displacementReach(disp({displacementMap: new Texture(), displacementScale: -0.4, displacementBias: 0.1}))).toBeCloseTo(0.3)
+
+    const {scene, camera, ball} = makeScene()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    const width = sorter.rectOf(ball).max.x - sorter.rectOf(ball).min.x
+    const near = sorter.nearDistanceOf(ball)
+    ball.material.displacementMap = new Texture()
+    ball.material.displacementScale = 0.3 // radius 0.3 to up to 0.6
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.rectOf(ball).max.x - sorter.rectOf(ball).min.x).toBeGreaterThan(width * 1.8)
+    expect(sorter.nearDistanceOf(ball)).toBeCloseTo(near - 0.3)
 })
