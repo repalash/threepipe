@@ -17,6 +17,7 @@
 //   TRANSMISSION_HAS_DEPTH    1 when the G-buffer depth of this view is bound (tNormalDepth): the exit ray is traced
 //   TRANSMISSION_DEPTH_AWARE  1 for the depth-aware blur level
 //   TRANSMISSION_MARCH_STEPS  the steps of the screen-space trace of the exit ray (transmissionTraceRay)
+//   TRANSMISSION_TRACE_CLIPPING 1 when a traced material has clipping planes ('traced': the hits they clip are skipped)
 // The TypeScript twin of the maths (for the unit tests) is TransmissionRefraction.ts.
 
 uniform sampler2D tTransmissionBackface; // TransmissionBackfacePass: rg octahedral outward view normal, b view z, a object id
@@ -349,6 +350,38 @@ float transmissionDebugSurfaces = 0.; // the number of glass surfaces the ray me
 uniform BVH transmissionBVH;
 uniform sampler2D tTransmissionTraceNormals; // per vertex: world normal, material index (w)
 
+#ifndef TRANSMISSION_TRACE_CLIPPING
+#define TRANSMISSION_TRACE_CLIPPING 0
+#endif
+#if TRANSMISSION_TRACE_CLIPPING == 1
+// TransmissionGlassTracer.clipping: per material (row), texel 0 (plane count, the count of the first planes that each
+// clip alone), then the world planes (normal, constant)
+uniform sampler2D tTransmissionTraceClipping;
+// the hits clipped away that the search of the next surface skips, as the render discards them
+#ifndef TRANSMISSION_TRACE_CLIP_SKIPS
+#define TRANSMISSION_TRACE_CLIP_SKIPS 8
+#endif
+
+// Whether the clipping planes of material `materialIndex` clip the world point p (as three: a negative signed distance
+// to a plane; the first planes each clip alone, the others only all together, clipIntersection).
+bool transmissionTraceClipped(const in float materialIndex, const in vec3 p) {
+    int row = int(materialIndex + 0.5);
+    vec4 head = texelFetch(tTransmissionTraceClipping, ivec2(0, row), 0);
+    int count = int(head.x + 0.5), alone = int(head.y + 0.5);
+    bool all = count > alone;
+    for (int i = 0; i < count; i++) {
+        vec4 plane = texelFetch(tTransmissionTraceClipping, ivec2(i + 1, row), 0);
+        bool outside = dot(plane.xyz, p) + plane.w < 0.;
+        if (i < alone) {
+            if (outside) return true;
+        } else all = all && outside;
+    }
+    return all;
+}
+#else
+#define TRANSMISSION_TRACE_CLIP_SKIPS 1
+#endif
+
 // The next glass surface along the ray from ro (world) in rd: its distance, its shading normal (world), the index of its
 // material, and whether the ray leaves the material there (the side of the face). False: no glass ahead.
 bool transmissionNextSurface(const in vec3 ro, const in vec3 rd, const in float eps, const in mat4 viewMatrix, const in mat4 projMatrix,
@@ -361,13 +394,24 @@ bool transmissionNextSurface(const in vec3 ro, const in vec3 rd, const in float 
     normal = vec3(0., 1., 0.);
     materialIndex = 0.;
     leavingFace = false;
-    bool hit = bvhIntersectFirstHit(transmissionBVH, ro + rd * eps, rd, face, faceNormal, bary, side, dist);
-    if (!hit) return false;
-    dist += eps;
-    materialIndex = texelFetch1D(tTransmissionTraceNormals, face.x).w;
-    normal = normalize(textureSampleBarycoord(tTransmissionTraceNormals, bary, face.xyz).xyz);
-    leavingFace = side < 0.;
-    return true;
+    float start = eps;
+    for (int k = 0; k < TRANSMISSION_TRACE_CLIP_SKIPS; k++) {
+        bool hit = bvhIntersectFirstHit(transmissionBVH, ro + rd * start, rd, face, faceNormal, bary, side, dist);
+        if (!hit) return false;
+        dist += start;
+        materialIndex = texelFetch1D(tTransmissionTraceNormals, face.x).w;
+#if TRANSMISSION_TRACE_CLIPPING == 1
+        // clipped away: not drawn, so not met; the search goes on behind it
+        if (transmissionTraceClipped(materialIndex, ro + rd * dist)) {
+            start = dist + eps;
+            continue;
+        }
+#endif
+        normal = normalize(textureSampleBarycoord(tTransmissionTraceNormals, bary, face.xyz).xyz);
+        leavingFace = side < 0.;
+        return true;
+    }
+    return false; // more clipped hits than TRANSMISSION_TRACE_CLIP_SKIPS: no glass ahead
 }
 #endif
 

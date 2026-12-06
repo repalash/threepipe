@@ -363,10 +363,10 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     // the glass BVH of the 'traced' model follows the scene and the camera of this render (its layers), all of the
     // scene as it is drawn (objects added to its root too); rebuilt only when the glass changed. three-mesh-bvh is
     // loaded the first time traced glass is in a render
-    private _updateTracer(scene: Object3D, camera: Camera) {
+    private _updateTracer(scene: Object3D, camera: Camera, renderer: WebGLRenderer) {
         const viewer = this._viewer
         if (!viewer) return
-        this.tracer.update(scene, camera)
+        this.tracer.update(scene, camera, renderer)
         if (this.tracer.needsLib && !this._libLoading) {
             this._libLoading = true
             this._loadLib().then(lib => {
@@ -422,7 +422,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._glassDepthPass?.reset()
         if (!hasVisibleTransmissive(scene, camera)) return undefined
         // per render, not per viewer frame: a frame can render several cameras (VirtualCamerasPlugin), each with its layers
-        this._updateTracer(scene, camera)
+        this._updateTracer(scene, camera, renderer)
         // before the sorter: the peeled objects of this frame are its groups (groupOf)
         peelPass?.render(renderer, scene, camera, source.width, source.height)
         let sorted = this.sortedTransmission && !!blurPass
@@ -651,6 +651,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         transmissionBVH: {value: null as TransmissionGlassTracer['bvh'] | null},
         tTransmissionTraceNormals: {value: null as Texture | null},
         tTransmissionTraceMaterials: {value: null as Texture | null},
+        tTransmissionTraceClipping: {value: null as Texture | null},
         transmissionTraceSelf: {value: 0},
         // the 'peeled' model (TransmissionPeelPass)
         tTransmissionPeel: {value: null as Texture | null},
@@ -738,10 +739,12 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             const d = material.defines ?? (material.defines = {})
             const denoisePass = plugin.denoisePass
             const raw = model > 0 && denoisePass?.rawActive ? 1 : 0
+            // 'traced' with clipping planes: the shader skips the clipped hits
+            const clipping = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') && plugin.tracer.clipped ? 1 : 0
             const denoised = model > 0 && !raw && denoisePass?.outputReady && denoisePass.isDenoisedMaterial(material) ? 1 : 0
             if (d.TRANSMISSION_DEPTH_AWARE !== depthAware || d.TRANSMISSION_MODEL !== model || d.TRANSMISSION_HAS_DEPTH !== depth ||
                 d.TRANSMISSION_MARCH_STEPS !== steps || d.TRANSMISSION_OUTPUT_RAW !== raw || d.TRANSMISSION_DENOISED !== denoised ||
-                d.PERSPECTIVE_CAMERA !== perspective) {
+                d.PERSPECTIVE_CAMERA !== perspective || d.TRANSMISSION_TRACE_CLIPPING !== clipping) {
                 d.TRANSMISSION_DEPTH_AWARE = depthAware
                 d.TRANSMISSION_MODEL = model
                 d.TRANSMISSION_HAS_DEPTH = depth
@@ -749,6 +752,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 d.TRANSMISSION_OUTPUT_RAW = raw
                 d.TRANSMISSION_DENOISED = denoised
                 d.PERSPECTIVE_CAMERA = perspective
+                d.TRANSMISSION_TRACE_CLIPPING = clipping
                 material.needsUpdate = true
             }
             if (denoised) uniforms.tTransmissionDenoised.value = denoisePass!.output ?? null
@@ -787,6 +791,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                     uniforms.transmissionBVH.value = tracer.bvh ?? null
                     uniforms.tTransmissionTraceNormals.value = tracer.normals ?? null
                     uniforms.tTransmissionTraceMaterials.value = tracer.materials
+                    uniforms.tTransmissionTraceClipping.value = tracer.clipping
                     uniforms.transmissionTraceSelf.value = tracer.materialIndex.get(material) ?? -1
                 }
                 // the id is per object, the material can be shared: three uploads the material uniforms only when the
@@ -796,7 +801,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         },
         computeCacheKey: (material) => {
             const d = defines(material)
-            return isOn(material) ? `tr${d.TRANSMISSION_DEPTH_AWARE}${d.TRANSMISSION_MODEL}${d.TRANSMISSION_HAS_DEPTH}${d.TRANSMISSION_MARCH_STEPS}${d.TRANSMISSION_OUTPUT_RAW}${d.TRANSMISSION_DENOISED}${d.PERSPECTIVE_CAMERA}` : 'tr0'
+            return isOn(material) ? `tr${d.TRANSMISSION_DEPTH_AWARE}${d.TRANSMISSION_MODEL}${d.TRANSMISSION_HAS_DEPTH}${d.TRANSMISSION_MARCH_STEPS}${d.TRANSMISSION_OUTPUT_RAW}${d.TRANSMISSION_DENOISED}${d.PERSPECTIVE_CAMERA}${d.TRANSMISSION_TRACE_CLIPPING}` : 'tr0'
         },
     }
 }
