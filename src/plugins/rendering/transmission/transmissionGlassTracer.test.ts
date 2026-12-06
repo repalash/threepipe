@@ -221,15 +221,14 @@ test('a mesh on no layer of the camera is not traced, and a change of the layers
     tracer.isTracedMaterial = m => m === traced
     expect(tracer.update(scene, camera)).toBe(true)
     expect(tracer.traces(a)).toBe(true)
-    const bvh = tracer.bvh
     a.layers.set(3)
     expect(tracer.update(scene, camera)).toBe(false)
     expect(tracer.traces(a)).toBe(false)
+    expect(tracer.ready).toBe(false) // no traced triangles left: released
     const onLayer = new PerspectiveCamera()
     onLayer.layers.enable(3)
     expect(tracer.update(scene, onLayer)).toBe(true)
-    expect(tracer.traces(a)).toBe(true)
-    expect(tracer.bvh).toBe(bvh) // the same struct, built again
+    expect(tracer.traces(a)).toBe(true) // built again
 })
 
 test('a flat-shaded material is traced with its face normals, and a change of flatShading rebuilds', () => {
@@ -267,4 +266,20 @@ test('a flat-shaded material is traced with its face normals, and a change of fl
             expect(flat[t * 3].length()).toBeCloseTo(1)
         }
     }
+})
+
+test('without traced triangles after a build, the BVH is released: not ready, nothing stale to trace', () => {
+    const {scene, traced, a} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    expect(tracer.update(scene, camera)).toBe(true)
+    expect(tracer.ready).toBe(true)
+    a.visible = false
+    expect(tracer.update(scene, camera)).toBe(false)
+    expect(tracer.ready).toBe(false)
+    expect(tracer.bvh).toBeUndefined()
+    expect(tracer.triangleCount).toBe(0)
+    a.visible = true
+    expect(tracer.update(scene, camera)).toBe(true)
+    expect(tracer.ready).toBe(true)
 })
