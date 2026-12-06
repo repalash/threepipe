@@ -1,6 +1,8 @@
 import {
+    BufferGeometry,
     Camera,
     FrontSide,
+    Group,
     HalfFloatType,
     LinearSRGBColorSpace,
     Material,
@@ -18,7 +20,26 @@ import {RenderManager} from '../../../rendering'
 import {ICamera} from '../../../core'
 import {GBufferMaterial} from '../../pipeline/GBufferMaterial'
 import {SpatioTemporalDenoiser} from './SpatioTemporalDenoiser'
-import {renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
+
+/**
+ * The G-buffer's depth-normal material for the glass surfaces of {@link TransmissionDenoisePass}, with the local
+ * clipping planes of each draw's material ({@link copyLocalClipping}), so the surfaces clipped away in the render are
+ * not in the surfaces the denoiser filters on. The G-buffer's material leaves out local clipping (`clipping` false).
+ */
+class TransmissionNormalDepthMaterial extends GBufferMaterial {
+    constructor() {
+        super(false)
+        this.side = FrontSide
+        this.clipping = true
+    }
+
+    onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
+        super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+        const material = (object as any).material as Material | Material[] | undefined
+        copyLocalClipping(this, Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material, renderer)
+    }
+}
 
 /**
  * Sampled rough glass in real time (as the trace pass of screen-space reflections):
@@ -26,8 +47,9 @@ import {renderTransmissiveObjects} from './TransmissionBackfacePass'
  * denoised over time and space by {@link SpatioTemporalDenoiser}, following the glass surfaces.
  *
  * Per frame, before the transmission render of ExtendedRenderPass (after the Gaussian chain, which the glass samples):
- * 1. the front faces of the glass objects, with the G-buffer's depth-normal material (its packing), into
- *    {@link normalDepth}: the surfaces the denoiser reprojects and filters on (the G-buffer has only opaque objects);
+ * 1. the front faces of the glass objects, with the G-buffer's depth-normal material (its packing) and the local
+ *    clipping planes of their materials, into {@link normalDepth}: the surfaces the denoiser reprojects and filters on
+ *    (the G-buffer has only opaque objects);
  * 2. the raw transmission: the glass objects with their own materials, in the variant of TransmissionPlugin's
  *    material extension that writes only the sampled transmitted light ({@link rawActive}), into {@link raw};
  * 3. the denoiser, into {@link output}, which the transmission render of the glass then reads at its pixel.
@@ -56,7 +78,7 @@ export class TransmissionDenoisePass {
     outputReady = false
 
     readonly denoiser: SpatioTemporalDenoiser
-    private readonly _normalDepthMaterial: GBufferMaterial
+    private readonly _normalDepthMaterial: TransmissionNormalDepthMaterial
     private _normalDepth?: WebGLRenderTarget
     private _raw?: WebGLRenderTarget
     private _output?: WebGLRenderTarget
@@ -64,8 +86,7 @@ export class TransmissionDenoisePass {
 
     constructor(private readonly _renderer: RenderManager) {
         this.denoiser = new SpatioTemporalDenoiser(_renderer)
-        this._normalDepthMaterial = new GBufferMaterial(false)
-        this._normalDepthMaterial.side = FrontSide
+        this._normalDepthMaterial = new TransmissionNormalDepthMaterial()
     }
 
     get normalDepth(): Texture | undefined {
