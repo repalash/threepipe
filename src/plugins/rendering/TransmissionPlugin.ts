@@ -364,16 +364,21 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this.setDirty()
     }
 
-    // The denoiser accumulates the samples of the glass over frames, but a still scene renders only one frame: while its
-    // history of a still view fills (SpatioTemporalDenoiser.maxHistoryStill), the next frame is asked for, without a
-    // reset (renderManager.setDirty(), as the dirty pass of ProgressivePlugin). After the render, which clears the flag.
+    // The denoiser accumulates the samples of the glass over frames, but without ProgressivePlugin a still scene renders
+    // only one frame: then, while its history of a still view fills (SpatioTemporalDenoiser.maxHistoryStill), the next
+    // frame is asked for, without a reset (renderManager.setDirty(), as the dirty pass of ProgressivePlugin). With
+    // ProgressivePlugin, its frames (maxFrameCount) are the frames of the still view. After the render, which clears
+    // the flag.
     private _postRender() {
         const denoised = this._denoisedFrame
         this._denoisedFrame = false
-        const renderManager = this._viewer?.renderManager
+        const viewer = this._viewer
         const denoisePass = this._denoisePass
-        if (denoised && renderManager && denoisePass && renderManager.frameCount < denoisePass.denoiser.maxHistoryStill)
-            renderManager.setDirty()
+        if (!denoised || !viewer || !denoisePass) return
+        const progressive = viewer.getPlugin(ProgressivePlugin)
+        if (progressive && !progressive.isDisabled()) return
+        const renderManager = viewer.renderManager
+        if (renderManager.frameCount < denoisePass.denoiser.maxHistoryStill) renderManager.setDirty()
     }
 
     // the glass BVH of the 'traced' model follows the scene and the camera of this render (its layers), all of the
