@@ -24,7 +24,7 @@ import {
 } from 'three'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
-import {renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
 import {IWebGLRenderer} from '../../../core'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {shaderUtils} from '../../../utils'
@@ -287,9 +287,10 @@ export class TransmissionGlassDepthMaterial extends ShaderMaterial {
     }
 
     // Called by three for each object (and group) drawn with this override material.
-    onBeforeRender(_renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
+    onBeforeRender(renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
+        copyLocalClipping(this, groupMaterial, renderer)
         const channel = this._pass.writesOf(object)
         this.uniforms.glassDepthChannel.value.copy(channel ?? zeroVector)
         this.uniforms.glassDepthEnabled.value = channel && groupMaterial?.visible && (groupMaterial as any).transmission > 0 ? 1 : 0

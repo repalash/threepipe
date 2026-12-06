@@ -1,4 +1,5 @@
 import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
+import {transmissionGeometryKey} from './TransmissionGeometryKey'
 
 /**
  * The order and the screen rectangles of the transmissive objects for the sorted transmission render of ExtendedRenderPass
@@ -144,14 +145,15 @@ export class TransmissionSorter {
 
     private _isVolume: (material: Material) => boolean = () => false
 
-    // The containment only changes with the objects, their geometry, their transforms (and instances) and which ones are
-    // volumes (not the camera): it is found again only then. A centre is inside a closed mesh when the rays from it cross
-    // the mesh an odd number of times. An instanced mesh is not a container (the test is of the base geometry).
+    // The containment only changes with the objects, their geometry (its buffers and topology: transmissionGeometryKey),
+    // their transforms (and instances) and which ones are volumes (not the camera): it is found again only then. A centre
+    // is inside a closed mesh when the rays from it cross the mesh an odd number of times. An instanced mesh is not a
+    // container (the test is of the base geometry).
     private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean) {
         this._isVolume = isVolume
         const key = objects.map(o => {
             const mesh = o as any
-            return o.uuid + mesh.geometry.uuid + (volumeMaterialOf(o, isVolume) ? 'v' : '') +
+            return o.uuid + transmissionGeometryKey(mesh.geometry) + (volumeMaterialOf(o, isVolume) ? 'v' : '') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') + o.matrixWorld.elements.join(',')
         }).join(';')
         if (key === this._containersKey) return
