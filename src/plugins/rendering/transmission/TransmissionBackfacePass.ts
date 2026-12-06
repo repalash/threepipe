@@ -23,6 +23,7 @@ import {
 } from 'three'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
+import {compileDisplacement, copyDisplacement, displacementUniforms} from './TransmissionDisplacement'
 import {IWebGLRenderer} from '../../../core'
 
 /**
@@ -383,63 +384,6 @@ export function copyAlphaCut(material: ShaderMaterial, source: Material | undefi
         ['USE_UV2']: uses(2),
         ['USE_UV3']: uses(3),
     })
-}
-
-/**
- * The uniforms of the displacement of a shared override material ({@link compileDisplacement}, {@link copyDisplacement}).
- */
-export function displacementUniforms() {
-    return {
-        displacementMap: {value: null as Texture | null},
-        displacementScale: {value: 1},
-        displacementBias: {value: 0},
-        displacementMapTransform: {value: new Matrix3()},
-    }
-}
-
-/**
- * Compiles the displacement map into a shared override `material` when a material drawn (`draws`) in the render of
- * `objects` has one (the objects without one are drawn with a scale of 0, {@link copyDisplacement}), so the program is
- * not switched per object. Its uv is `uv` (texture channel 0), as in the G-buffer's material. `material` needs
- * {@link displacementUniforms}, and displacementmap_pars_vertex, uv_pars_vertex, uv_vertex and displacementmap_vertex
- * (after skinning_vertex) in its vertex shader. Call it before the render.
- */
-export function compileDisplacement(material: ShaderMaterial, objects: Iterable<Object3D>, draws: (material: Material | undefined) => boolean): void {
-    let displaced = false
-    for (const object of objects) {
-        const m = (object as any).material as Material | Material[] | undefined
-        if ((Array.isArray(m) ? m : [m]).some(mat => draws(mat) && (mat as any).displacementMap)) {
-            displaced = true
-            break
-        }
-    }
-    if (displaced === (material.defines.USE_DISPLACEMENTMAP !== undefined)) return
-    if (displaced) {
-        material.defines.USE_DISPLACEMENTMAP = ''
-        material.defines.DISPLACEMENTMAP_UV = 'uv'
-    } else {
-        delete material.defines.USE_DISPLACEMENTMAP
-        delete material.defines.DISPLACEMENTMAP_UV
-    }
-    material.needsUpdate = true
-}
-
-/**
- * Gives a shared override `material` the displacement map of `source` (the material of the object for this draw), or
- * a scale of 0 without one ({@link compileDisplacement}). Call it in the override's onBeforeRender.
- */
-export function copyDisplacement(material: ShaderMaterial, source: Material | undefined): void {
-    const s = source as (Material & {displacementMap?: Texture | null, displacementScale?: number, displacementBias?: number}) | undefined
-    const map = s?.displacementMap ?? null
-    const u = material.uniforms
-    u.displacementMap.value = map
-    u.displacementScale.value = map ? s!.displacementScale ?? 1 : 0
-    u.displacementBias.value = map ? s!.displacementBias ?? 0 : 0
-    if (map) {
-        // as three's refreshTransformUniform (WebGLMaterials)
-        if (map.matrixAutoUpdate) map.updateMatrix()
-        ;(u.displacementMapTransform.value as Matrix3).copy(map.matrix)
-    }
 }
 
 /**

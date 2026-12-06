@@ -1,5 +1,6 @@
 import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
+import {displacementReach} from './TransmissionDisplacement'
 
 /**
  * The order and the screen rectangles of the transmissive objects for the sorted transmission render of ExtendedRenderPass
@@ -243,7 +244,7 @@ export class TransmissionSorter {
 
     /**
      * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the bounding box of its geometry (of
-     * all its instances for an instanced or batched mesh), the whole screen when the box crosses the camera plane, or with skinning
+     * all its instances for an instanced or batched mesh, grown by the reach of its displacement), the whole screen when the box crosses the camera plane, or with skinning
      * or morph targets.
      */
     rectOf(object: Object3D): Box2 {
@@ -253,10 +254,11 @@ export class TransmissionSorter {
             const geometry = (object as any).geometry as BufferGeometry | undefined
             if (geometry && !geometry.boundingBox) geometry.computeBoundingBox()
             const o = object as any
-            const box: Box3 | null | undefined = hasOwnBounds(o) ? o.boundingBox : geometry?.boundingBox
+            const ownBox: Box3 | null | undefined = hasOwnBounds(o) ? o.boundingBox : geometry?.boundingBox
             // skinning and morph targets move the vertices out of the box of the geometry: the whole screen
-            if (!box || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
+            if (!ownBox || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
             else {
+                const box = tempBox.copy(ownBox).expandByScalar(displacementReach(object))
                 tempMatrix.multiplyMatrices(this._projScreen, object.matrixWorld)
                 for (let i = 0; i < 8; i++) {
                     tempVec4.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1)
@@ -274,7 +276,7 @@ export class TransmissionSorter {
     }
 
     // the bounding sphere of `object` in world space: of all its instances for an instanced or batched mesh (begin
-    // computes it)
+    // computes it), grown by the reach of its displacement
     private _worldSphere(object: Object3D): Sphere | undefined {
         const o = object as any
         const geometry = o.geometry
@@ -283,7 +285,9 @@ export class TransmissionSorter {
         if (!own && !geometry.boundingSphere) geometry.computeBoundingSphere()
         const sphere: Sphere | null | undefined = own ? o.boundingSphere : geometry.boundingSphere
         if (!sphere) return undefined
-        return tempSphere.copy(sphere).applyMatrix4(object.matrixWorld)
+        tempSphere.copy(sphere)
+        tempSphere.radius += displacementReach(object)
+        return tempSphere.applyMatrix4(object.matrixWorld)
     }
 }
 
@@ -372,6 +376,7 @@ interface RenderItem {
 }
 
 const tempSphere = new Sphere()
+const tempBox = new Box3()
 const tempMatrix = new Matrix4()
 const tempVec4 = new Vector4()
 const tempVec2 = new Vector2()

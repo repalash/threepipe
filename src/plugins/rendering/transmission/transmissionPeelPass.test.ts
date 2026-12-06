@@ -72,9 +72,13 @@ test('the peel material displaces as the material of each object, and compiles i
     pass.render(renderer, scene, camera, 64, 64)
     expect(pass.material.version).toBe(version) // the same objects: no recompile
 
+    // the bounds (the sphere of the box) hold the displaced surface: radius 1, displaced by up to 0.6
+    expect(pass.bounds.radius).toBeCloseTo(1.6 * Math.sqrt(3))
+
     displaced.visible = false
     pass.render(renderer, scene, camera, 64, 64)
     expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeUndefined() // no displaced object: compiled out
+    expect(pass.bounds.radius).toBeCloseTo(Math.sqrt(3))
     expect(pass.material.version).toBeGreaterThan(version)
 })
 

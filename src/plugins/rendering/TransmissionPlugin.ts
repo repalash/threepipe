@@ -461,9 +461,11 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
             // the opaque depth, then the glass of the layers ('layers'), or at each refresh ('refresh')
             const renderCamera = viewer.scene.renderCamera
             const glassDepth = this._glassDepthPass ??= new TransmissionGlassDepthPass(viewer.renderManager)
-            if (glassDepth.start(renderer, source.width, source.height, this.depthAvailable ? viewer.getPlugin(GBufferPlugin)?.normalDepthTexture : undefined, renderCamera.near, renderCamera.far, this.sortedGlassDepth === 'layers') &&
-                this.sortedGlassDepth === 'layers')
-                glassDepth.renderLayers(renderer, scene, camera, [...this._sorter.objects], o => this._sorter.layerOf(o))
+            if (glassDepth.start(renderer, source.width, source.height, this.depthAvailable ? viewer.getPlugin(GBufferPlugin)?.normalDepthTexture : undefined, renderCamera.near, renderCamera.far, this.sortedGlassDepth === 'layers')) {
+                glassDepth.material.updateDisplacement(this._sorter.objects)
+                if (this.sortedGlassDepth === 'layers')
+                    glassDepth.renderLayers(renderer, scene, camera, [...this._sorter.objects], o => this._sorter.layerOf(o))
+            }
         }
         const chain = blurPass?.render(renderer, source)
         this._sortedFrame = sorted && !!chain
