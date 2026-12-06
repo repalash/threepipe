@@ -375,6 +375,30 @@ export function copyAlphaCut(material: ShaderMaterial, source: Material | undefi
     })
 }
 
+/**
+ * Gives a shared override `material` the `flatShading` of `source` (the material of the object for this draw): three
+ * compiles FLAT_SHADED for it, and the override's fragment shader takes the face normal then, as three's
+ * normal_fragment_begin ({@link flatFaceNormal}). Call it in the override's onBeforeRender.
+ */
+export function copyFlatShading(material: Material, source: Material | undefined): void {
+    const flat = (source as Material & {flatShading?: boolean} | undefined)?.flatShading === true
+    if ((material as Material & {flatShading?: boolean}).flatShading === flat) return
+    ;(material as Material & {flatShading?: boolean}).flatShading = flat
+    material.needsUpdate = true
+}
+
+/**
+ * GLSL: the outward face normal (view space) of the fragment from its view position, with FLAT_SHADED
+ * ({@link copyFlatShading}). As three's normal_fragment_begin, the cross product of the derivatives faces the camera:
+ * a back face faces away from it outward.
+ */
+export const flatFaceNormal = glsl`
+    vec3 transmissionFlatNormal(const in vec3 viewPosition) {
+        vec3 n = normalize(cross(dFdx(viewPosition), dFdy(viewPosition)));
+        return gl_FrontFacing ? n : -n;
+    }
+`
+
 // Sets the defines of `material` (undefined removes one) and recompiles it when one changed.
 function setDefines(material: ShaderMaterial, defines: Record<string, string | undefined>): void {
     let changed = false
@@ -390,8 +414,8 @@ function setDefines(material: ShaderMaterial, defines: Record<string, string | u
 /**
  * The override material of {@link TransmissionBackfacePass}: back faces only, the outward view normal (octahedral),
  * the view z and the object's id. Skinning, morph targets, batching, clipping planes and the displacement map of the
- * object's material as three's MeshNormalMaterial (meshnormal.glsl.js), and the local clipping planes and the alpha cut
- * of the object's material ({@link copyLocalClipping}, {@link copyAlphaCut}); a group of a multi-material mesh whose material
+ * object's material as three's MeshNormalMaterial (meshnormal.glsl.js), and the local clipping planes, the alpha cut and
+ * the flat shading of the object's material ({@link copyLocalClipping}, {@link copyAlphaCut}, {@link copyFlatShading}); a group of a multi-material mesh whose material
  * is not drawn in the pass is collapsed.
  */
 export class TransmissionBackfaceMaterial extends ShaderMaterial {
@@ -418,6 +442,9 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                 uniform float backfaceEnabled;
                 varying vec3 vBackfaceNormal;
                 varying float vBackfaceViewZ;
+                #ifdef FLAT_SHADED
+                varying vec3 vBackfaceViewPosition;
+                #endif
                 void main() {
                     #include <uv_vertex>
                     #include <batching_vertex>
@@ -441,6 +468,9 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                     vBackfaceNormal = transformedNormal;
                     #endif
                     vBackfaceViewZ = mvPosition.z;
+                    #ifdef FLAT_SHADED
+                    vBackfaceViewPosition = mvPosition.xyz;
+                    #endif
                     if (backfaceEnabled < 0.5) gl_Position = vec4(0., 0., 2., 1.); // outside the clip volume
                 }
             `,
@@ -452,6 +482,10 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                 uniform float backfaceId;
                 varying vec3 vBackfaceNormal;
                 varying float vBackfaceViewZ;
+                #ifdef FLAT_SHADED
+                varying vec3 vBackfaceViewPosition;
+                ${flatFaceNormal}
+                #endif
                 // Octahedral encoding (Cigolle et al. 2014, JCGT 3(2), listing 1)
                 vec2 backfaceOctEncode(const in vec3 v) {
                     vec2 p = v.xy / (abs(v.x) + abs(v.y) + abs(v.z));
@@ -461,7 +495,12 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                     #include <clipping_planes_fragment>
                     ${alphaCutFragment}
                     #include <logdepthbuf_fragment>
-                    gl_FragColor = vec4(backfaceOctEncode(normalize(vBackfaceNormal)), vBackfaceViewZ, backfaceId);
+                    #ifdef FLAT_SHADED
+                    vec3 backfaceNormal = transmissionFlatNormal(vBackfaceViewPosition); // the face, as the material shades it
+                    #else
+                    vec3 backfaceNormal = normalize(vBackfaceNormal);
+                    #endif
+                    gl_FragColor = vec4(backfaceOctEncode(backfaceNormal), vBackfaceViewZ, backfaceId);
                 }
             `,
             side: BackSide,
@@ -504,6 +543,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
         copyLocalClipping(this, groupMaterial, renderer)
         copyAlphaCut(this, groupMaterial)
+        copyFlatShading(this, groupMaterial)
         const id = this._pass.idOf(object)
         this.uniforms.backfaceId.value = id
         // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers

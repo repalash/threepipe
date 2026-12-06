@@ -3,7 +3,7 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib} from './TransmissionGlassTracer'
 
@@ -230,4 +230,41 @@ test('a mesh on no layer of the camera is not traced, and a change of the layers
     expect(tracer.update(scene, onLayer)).toBe(true)
     expect(tracer.traces(a)).toBe(true)
     expect(tracer.bvh).toBe(bvh) // the same struct, built again
+})
+
+test('a flat-shaded material is traced with its face normals, and a change of flatShading rebuilds', () => {
+    const {scene, traced} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    const sphere = new Mesh(new SphereGeometry(1, 8, 6), traced)
+    scene.remove(...scene.children)
+    scene.add(sphere)
+    scene.updateMatrixWorld()
+    const normals = () => {
+        const d = tracer.normals!.image.data as unknown as Float32Array
+        return Array.from({length: tracer.triangleCount * 3}, (_, i) => new Vector3(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]))
+    }
+    // the triangles of a triangle: the same normal at its three vertices only when flat
+    const sameInTriangles = (n: Vector3[]) => n.every((v, i) => v.distanceTo(n[i - i % 3]) < 1e-6)
+    tracer.update(scene, camera)
+    expect(sameInTriangles(normals())).toBe(false)
+    traced.flatShading = true
+    // outward (away from the centre of the sphere), also for a mirrored mesh
+    for (const scaleX of [1, -1]) {
+        sphere.scale.x = scaleX
+        scene.updateMatrixWorld()
+        tracer.update(scene, camera)
+        const flat = normals()
+        expect(sameInTriangles(flat)).toBe(true)
+        const pos = sphere.geometry.attributes.position, index = sphere.geometry.index!
+        const centre = new Vector3()
+        for (let t = 0; t < index.count / 3; t++) {
+            centre.set(0, 0, 0)
+            for (let k = 0; k < 3; k++) centre.add(new Vector3().fromBufferAttribute(pos, index.getX(t * 3 + k)))
+            centre.x *= scaleX
+            // the vertices of the merged geometry follow the source triangles (toNonIndexed): 3 per triangle
+            expect(flat[t * 3].dot(centre)).toBeGreaterThan(0)
+            expect(flat[t * 3].length()).toBeCloseTo(1)
+        }
+    }
 })

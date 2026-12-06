@@ -192,3 +192,30 @@ test('the back-face material cuts what the material of each object cuts (alphaTe
     pass.render(renderer, scene, camera, 64, 64)
     expect(pass.material.version).toBe(version)
 })
+
+test('the back-face material is flat shaded for a flat-shaded material, and recompiles only on a change', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const flat = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, flatShading: true}))
+    const smooth = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1}))
+    scene.add(flat, smooth)
+    const pass = new tp.TransmissionBackfacePass({createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}})})
+    pass.isBackfaceMaterial = () => true
+    const drawn = new Map<any, boolean>()
+    const renderer: any = fakeRenderer(() => {
+        for (const object of scene.children) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            drawn.set(object, pass.material.flatShading)
+        }
+    })
+    renderer.extensions = {has: () => true}
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(drawn.get(flat)).toBe(true)
+    expect(drawn.get(smooth)).toBe(false)
+    scene.remove(flat)
+    pass.render(renderer, scene, camera, 64, 64)
+    const version = pass.material.version
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.version).toBe(version)
+})

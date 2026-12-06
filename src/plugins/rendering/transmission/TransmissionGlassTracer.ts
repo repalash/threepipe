@@ -26,7 +26,8 @@ export interface TransmissionTracerBVHLib {
  * glass, the glass behind), with the index and the absorption of each material, until it leaves all glass; the screen
  * trace of the other models takes it from there.
  *
- * Per vertex, a texture holds the world normal and the material index ({@link normals}); per material, two texels hold
+ * Per vertex, a texture holds the world normal (the face normal for a flat-shaded material) and the material index
+ * ({@link normals}); per material, two texels hold
  * the index of refraction and the absorption ({@link media}). Rebuilt only when the glass set, a geometry, a transform
  * or a material changes ({@link update}); a static scene builds once.
  *
@@ -142,7 +143,7 @@ export class TransmissionGlassTracer {
             // which materials are traced too: on a mesh with several, another one can start or stop being traced
             return m.uuid + ':' + transmissionGeometryKey(m.geometry) + ':' +
                 m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' +
-                mats.map(mat => mat ? (this.tracesMaterial(mat) ? 't' : '-') + transmissionMediumKey(mat) : '').join('/')
+                mats.map(mat => mat ? (this.tracesMaterial(mat) ? 't' : '-') + ((mat as any).flatShading ? 'f' : '') + transmissionMediumKey(mat) : '').join('/')
         }).join('|')
         this.needsLib = !this.lib && this._meshes.length > 0
         if (!this.lib) return false
@@ -186,7 +187,7 @@ export class TransmissionGlassTracer {
             for (const group of groups) {
                 const mat = mats[group.materialIndex ?? 0]
                 if (!this.tracesMaterial(mat)) continue
-                const g = new BufferGeometry()
+                let g = new BufferGeometry()
                 g.setAttribute('position', src.attributes.position.clone())
                 g.setAttribute('normal', normal.clone())
                 // the triangles the renderer draws: the group within the draw range (WebGLRenderer.renderBufferDirect)
@@ -199,6 +200,15 @@ export class TransmissionGlassTracer {
                 if (mirrored) for (let i = 0; i + 2 < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]]
                 g.setIndex(indices)
                 g.applyMatrix4(mesh.matrixWorld) // positions and normals to world space
+                if ((mat as any).flatShading) {
+                    // flat shaded: the face normals, as the material shades it (FLAT_SHADED), from the world winding
+                    // (outward: a mirrored mesh's is reversed above)
+                    const faces = g.toNonIndexed()
+                    g.dispose()
+                    faces.computeVertexNormals()
+                    faces.setIndex(Array.from({length: faces.attributes.position.count}, (_, i) => i))
+                    g = faces
+                }
                 const n = g.attributes.normal, count = n.count
                 const data = new Float32Array(count * 4), index = this.materialIndex.get(mat)!
                 for (let i = 0; i < count; i++) {
