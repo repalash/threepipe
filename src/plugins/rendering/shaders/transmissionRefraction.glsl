@@ -596,10 +596,15 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         bool leaving = hit && leavingFace;
 #else
         bool hit = transmissionNextSurface(ro, rd, eps, viewMatrix, projMatrix, dist, normal, materialIndex);
-        // the ray leaves a material where it meets a surface of the medium it is in that faces away from it (the
+        // the ray leaves a material where it meets a surface of a medium it is in that faces away from it (the
         // layers keep the outward normal): the front of another object of the same material inside is entered
-        bool leaving = hit && depth > 0 && matStack[depth] == int(materialIndex + 0.5) && dot(normal, rd) > 0.;
+        bool leaving = false;
+        if (hit && dot(normal, rd) > 0.) for (int j = 1; j < 5; j++) if (j <= depth && matStack[j] == int(materialIndex + 0.5)) leaving = true;
 #endif
+        // the level of the medium left: the innermost one of this material in the stack, else the innermost (a
+        // medium below it is left where volumes overlap: enter A, enter B, leave A)
+        int exited = depth;
+        if (leaving) for (int j = 1; j < 5; j++) if (j <= depth && matStack[j] == int(materialIndex + 0.5)) exited = j;
         vec4 m0 = vec4(1.5, -1., 0., 0.);
         if (hit) m0 = texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 2, 0), 0);
         // the medium travelled through on this segment (absorption): the innermost
@@ -642,10 +647,12 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
             if (c0.y > 0.) transmissionTracedTransmittance *= exp(log(max(c1.rgb, vec3(1e-4))) / c0.y * dist);
             e.inside += dist;
         }
-        // the index ratio: the medium left over the medium entered
+        // the index ratio: the medium the ray is in over the one it goes into. Leaving a medium below the innermost
+        // (overlapping volumes), the ray stays in the innermost: no refraction there (nested dielectrics, the most
+        // recently entered medium wins; Schmidt and Budge 2002)
         float n1 = iorStack[depth];
         float n2;
-        if (leaving) n2 = depth > 0 ? iorStack[depth - 1] : 1.;
+        if (leaving) n2 = exited < depth ? n1 : depth > 0 ? iorStack[depth - 1] : 1.;
         else n2 = mIor;
         vec3 next = refract(rd, against, n1 / n2);
         ro += rd * dist;
@@ -663,8 +670,14 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 #endif
             transmissionTracedWeight *= 1. - fresnel;
             rd = normalize(next);
-            if (leaving) depth = max(0, depth - 1);
-            else if (depth < 4) {
+            if (leaving) {
+                // the medium left is removed, the ones above it move down
+                for (int j = 1; j < 4; j++) if (j >= exited && j < depth) {
+                    iorStack[j] = iorStack[j + 1];
+                    matStack[j] = matStack[j + 1];
+                }
+                depth = max(0, depth - 1);
+            } else if (depth < 4) {
                 depth++;
                 iorStack[depth] = mIor;
                 matStack[depth] = int(materialIndex + 0.5);

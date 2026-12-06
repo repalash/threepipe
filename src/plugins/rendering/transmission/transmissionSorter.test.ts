@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, SphereGeometry, Texture} from 'three'
+import {BatchedMesh, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, SphereGeometry, Texture, Vector3} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
@@ -265,5 +265,32 @@ test('a mesh with a material array and no groups draws nothing (as three), and c
     outer.geometry.addGroup(0, Infinity, 0) // drawn: its walls again
     sorter.begin(camera, scene, isVolume)
     expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+
+test('a volume does not contain an object where its clipping cuts it away', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    const sorter = new TransmissionSorter()
+    const all = new Plane(new Vector3(0, 0, 1), -10) // cuts away everything near the origin (z < 10)
+    const back = new Plane(new Vector3(0, 0, 1), 0.4) // cuts away z < -0.4 only: the centre is kept
+    outer.material.clippingPlanes = [all]
+    sorter.begin(camera, scene, isVolume, undefined, {clippingPlanes: [], localClippingEnabled: false})
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5) // local clipping off: not clipped
+    sorter.begin(camera, scene, isVolume, undefined, {clippingPlanes: [], localClippingEnabled: true})
+    expect(sorter.outerIorOf(liquid)).toBe(1) // the container is cut away where the liquid is
+    outer.material.clippingPlanes = [back]
+    sorter.begin(camera, scene, isVolume, undefined, {clippingPlanes: [], localClippingEnabled: true})
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5) // cut open behind, kept at the liquid
+    back.constant = -0.4 // edited in place: cuts away z < 0.4, the centre too
+    sorter.begin(camera, scene, isVolume, undefined, {clippingPlanes: [], localClippingEnabled: true})
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    // clipIntersection: cut away only where all the planes cut
+    outer.material.clippingPlanes = [all, new Plane(new Vector3(0, 0, -1), 10)]
+    outer.material.clipIntersection = true
+    sorter.begin(camera, scene, isVolume, undefined, {clippingPlanes: [], localClippingEnabled: true})
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    // the renderer's planes cut every material
+    outer.material.clippingPlanes = null
+    sorter.begin(camera, scene, isVolume, undefined, {clippingPlanes: [all], localClippingEnabled: false})
+    expect(sorter.outerIorOf(liquid)).toBe(1)
 })
 

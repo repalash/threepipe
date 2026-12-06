@@ -1,6 +1,7 @@
-import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
+import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Plane, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
 import {displacementReach} from './TransmissionDisplacement'
+import type {TransmissionTracerClipping} from './TransmissionGlassTracer'
 
 /**
  * The order and the screen rectangles of the transmissive objects for the sorted transmission render of ExtendedRenderPass
@@ -34,8 +35,11 @@ export class TransmissionSorter {
      * another one ({@link outerIorOf}) when the transmissive objects or their transforms changed.
      * `isVolume`: whether a material is a transmissive volume that can contain another object (thickness > 0).
      * `groupOf`: the objects whose rays pass through each other share a group ({@link groupOf}); undefined for none.
+     * `clipping`: the clipping of the renderer (a WebGLRenderer fits); a volume does not contain an object where its
+     * clipping cuts it away. Undefined: none.
      */
-    begin(camera: Camera, scene: Object3D, isVolume: (material: Material) => boolean, groupOf?: (object: Object3D) => string | undefined): void {
+    begin(camera: Camera, scene: Object3D, isVolume: (material: Material) => boolean, groupOf?: (object: Object3D) => string | undefined,
+        clipping?: TransmissionTracerClipping): void {
         this._near.clear()
         this._rects.clear()
         this._groups.clear()
@@ -59,7 +63,7 @@ export class TransmissionSorter {
             mesh.computeBoundingBox()
             mesh.computeBoundingSphere()
         }
-        this._updateContainers(objects, isVolume)
+        this._updateContainers(objects, isVolume, clipping)
         // the layers of the objects three draws (frustum culled as three)
         this._frustum.setFromProjectionMatrix(this._projScreen)
         this._objects = objects.filter(o => !o.frustumCulled || this._frustum.intersectsObject(o))
@@ -148,16 +152,20 @@ export class TransmissionSorter {
     private _isVolume: (material: Material) => boolean = () => false
 
     // The containment only changes with the objects, their geometry (its buffers and topology: transmissionGeometryKey),
-    // their transforms (and instances) and which ones are volumes (not the camera): it is found again only then. A centre
-    // is inside a closed mesh when the rays from it cross the mesh an odd number of times. An instanced or batched mesh is
-    // not a container (the test is of the base geometry).
-    private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean) {
+    // their transforms (and instances), which ones are volumes and the clipping (not the camera): it is found again only
+    // then. A centre is inside a closed mesh when the rays from it cross the mesh an odd number of times, and not cut away
+    // there by the clipping of the volume's material. An instanced or batched mesh is not a container (the test is of the
+    // base geometry).
+    private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean, clipping?: TransmissionTracerClipping) {
         this._isVolume = isVolume
-        const key = objects.map(o => {
+        const local = !!clipping?.localClippingEnabled
+        const global = clipping?.clippingPlanes ?? []
+        const key = planesKey(global) + (local ? 'l' : '') + '|' + objects.map(o => {
             const mesh = o as any
             // which materials are volumes: with several, the surfaces of the groups of the others are not walls
             const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material | undefined)[]
-            return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && m.visible && isVolume(m) ? 'v' : '-').join('') +
+            return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && m.visible && isVolume(m) ?
+                'v' + (local && m.clippingPlanes?.length ? (m.clipIntersection ? 'i' : 'u') + planesKey(m.clippingPlanes) : '') : '-').join('') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') +
                 (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + o.matrixWorld.elements.join(',')
         }).join(';')
@@ -177,7 +185,7 @@ export class TransmissionSorter {
                 const s = this._worldSphere(volume)
                 if (!s || s.radius <= radius || s.radius >= bestRadius || !s.containsPoint(center)) continue
                 const r = s.radius
-                if (isInsideMesh(volume, center, isVolume)) {
+                if (isInsideMesh(volume, center, isVolume) && keptAt(volume, center, isVolume, global, local)) {
                     best = volume
                     bestRadius = r
                 }
@@ -317,6 +325,25 @@ function collectTransmissive(object: Object3D, camera: Camera, out: Object3D[]) 
 function volumeMaterialOf(object: Object3D, isVolume: (material: Material) => boolean): Material | undefined {
     const material = (object as any).material as Material | Material[] | undefined
     return (Array.isArray(material) ? material : material ? [material] : []).find(m => m.visible && isVolume(m))
+}
+
+// the planes (normal and constant) in the key of the containers: a plane edited in place changes it
+function planesKey(planes: readonly Plane[]): string {
+    return planes.map(p => p.normal.toArray().join(',') + ',' + p.constant).join(';')
+}
+
+// Whether a volume material of `object` keeps `point` (world space): not cut away by the clipping planes of the
+// renderer (`global`, any of them) nor by its own (with `local`: any of them, or all with clipIntersection), as three
+// clips (a point is cut away where dot(normal, point) + constant < 0).
+function keptAt(object: Object3D, point: Vector3, isVolume: (material: Material) => boolean, global: readonly Plane[], local: boolean): boolean {
+    if (global.some(p => p.distanceToPoint(point) < 0)) return false
+    const material = (object as any).material as Material | Material[] | undefined
+    return (Array.isArray(material) ? material : material ? [material] : []).some(m => {
+        if (!m.visible || !isVolume(m)) return false
+        const own = local ? m.clippingPlanes ?? [] : []
+        if (!own.length) return true
+        return m.clipIntersection ? !own.every(p => p.distanceToPoint(point) < 0) : !own.some(p => p.distanceToPoint(point) < 0)
+    })
 }
 
 // Directions of the parity rays, not along the axes nor the diagonals (the edges and the vertices of modelled meshes).
