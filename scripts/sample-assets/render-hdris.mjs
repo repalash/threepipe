@@ -3,7 +3,7 @@
 // studio page, examples/_hdri-studio, with EnvShadowsPlugin), both tone mapped with AgX and Blender's Punchy look.
 //
 //   npm run assets:render-hdris -- --out <dir with catalog.json> --page <URL of the site serving examples/_hdri-studio>
-//       [--only A,B] [--limit N] [--force]
+//       [--only A,B] [--limit N] [--force] [--connect <ws URL> --connect-host <Host header>]
 //
 // Per HDRI row of <out>/catalog.json, into <out>/p/samples/<set>/<name>/ (then cloud:upload p/samples, assets:insert):
 //   thumb-512.webp, thumb-1024.webp      square: the panorama over the sphere strip (2:1 each), the catalog's cards
@@ -29,6 +29,10 @@ const {values: args} = parseArgs({options: {
     force: {type: 'boolean', default: false},
     pw: {type: 'string', default: '.'}, // where Playwright is installed
     timeout: {type: 'string', default: '240'},
+    // a remote Playwright browser server (ws URL) instead of a local Chromium, with the Host header it wants: a real GPU
+    // when this machine's renders with EXR lighting lose the WebGL context (the macOS VM's virtual GPU does)
+    connect: {type: 'string'},
+    'connect-host': {type: 'string'},
 }})
 if (!args.out || !args.page) throw new Error('--out and --page are needed')
 const FILES = 'https://files.threepipe.org'
@@ -57,7 +61,9 @@ function envUrl(row) {
     throw new Error('no .hdr file and no known preview EXR')
 }
 
-const browser = await chromium.launch({args: ['--use-angle=metal', '--enable-gpu']})
+const browser = args.connect
+    ? await chromium.connect(args.connect, args['connect-host'] ? {headers: {Host: args['connect-host']}} : {})
+    : await chromium.launch({args: ['--use-angle=metal', '--enable-gpu']})
 let done = 0
 const failed = []
 for (const row of rows) {
