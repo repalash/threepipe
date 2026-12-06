@@ -1,6 +1,5 @@
 import {
     LinearSRGBColorSpace,
-    MathUtils,
     Matrix4,
     Texture,
     TextureDataType,
@@ -20,7 +19,6 @@ import {
     IRenderManager,
     IScene,
     IWebGLRenderer,
-    PerspectiveCamera2,
     PhysicalMaterial,
 } from '../../core'
 import {getOrCall, glsl, onChange2, serialize, updateBit, ValOrFunc} from 'ts-browser-helpers'
@@ -457,10 +455,10 @@ export class SSAOPluginPass extends ExtendedShaderPass implements IPipelinePass 
     beforeRender(scene: IScene, camera: ICamera, renderManager: IRenderManager) {
         if (!this.enabled) return
         this.updateShaderProperties([camera, renderManager, scene])
-        const fov = Math.max(1, (scene.mainCamera as PerspectiveCamera2).fov ?? 1)
+        // pixels per world unit at clip w = 1: P[1][1] * h / 2, which is h / (2 tan(fov / 2)) for a perspective camera
+        // (with its zoom) and h / (top - bottom) for an orthographic one (no fov)
         const h = renderManager?.webglRenderer.domElement.height || 1
-        const w = 1 // renderManager?.webglRenderer.domElement.width || 1
-        this._projScale = h / (2 * w * Math.tan(0.5 * fov * MathUtils.DEG2RAD))
+        this._projScale = camera.projectionMatrix.elements[5] * h / 2
     }
 
     readonly materialExtension: MaterialExtension = {
