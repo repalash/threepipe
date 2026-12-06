@@ -1,4 +1,4 @@
-import {Box2, Material, Matrix4, Object3D, ShaderChunk, Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget} from 'three'
+import {Box2, Camera, Material, Matrix4, Object3D, ShaderChunk, Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget} from 'three'
 import {onChange, serialize} from 'ts-browser-helpers'
 import {uiDropdown, uiFolderContainer, uiMonitor, uiSlider, UiObjectConfig, uiToggle} from 'uiconfig.js'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -270,8 +270,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     }
 
     /**
-     * The BVH of the glass with the 'traced' model, kept up to date before each render ({@link _preRender});
-     * before the refraction extension, whose uniforms hold its BVH.
+     * The BVH of the glass with the 'traced' model, kept up to date in each render of the scene, with that render's camera
+     * ({@link beforeTransmission}); before the refraction extension, whose uniforms hold its BVH.
      */
     readonly tracer: TransmissionGlassTracer
     readonly materialExtension = makeTransmissionColorSpaceExtension()
@@ -309,7 +309,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this.enabled = enabled
         this.tracer = new TransmissionGlassTracer(options.lib)
         this._loadLib = options.load ?? loadThreeMeshBVH
-        this._preRender = this._preRender.bind(this)
     }
 
     /**
@@ -346,7 +345,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._pass = new TransmissionBlurPass(viewer.renderManager)
         this.tracer.isTracedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && (m as any).transmission > 0 &&
             (m as any).thickness > 0 && this.refractionModelOf(m) === 'traced'
-        viewer.addEventListener('preRender', this._preRender)
         this._backfacePass = new TransmissionBackfacePass(viewer.renderManager)
         // thickness 0 is thin-walled: the shader does not read the back faces then
         this._backfacePass.isBackfaceMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && (m as any).thickness > 0 &&
@@ -362,12 +360,13 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this.setDirty()
     }
 
-    // the glass BVH of the 'traced' model follows the scene (rebuilt only when the glass changed); three-mesh-bvh is
-    // loaded the first time traced glass is in the scene
-    private _preRender() {
+    // the glass BVH of the 'traced' model follows the scene and the camera of this render (its layers), all of the
+    // scene as it is drawn (objects added to its root too); rebuilt only when the glass changed. three-mesh-bvh is
+    // loaded the first time traced glass is in a render
+    private _updateTracer(scene: Object3D, camera: Camera) {
         const viewer = this._viewer
-        if (!viewer || this.isDisabled()) return
-        this.tracer.update(viewer.scene.modelRoot, viewer.scene.renderCamera)
+        if (!viewer) return
+        this.tracer.update(scene, camera)
         if (this.tracer.needsLib && !this._libLoading) {
             this._libLoading = true
             this._loadLib().then(lib => {
@@ -396,7 +395,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._backfacePass = undefined
         this._peelPass?.dispose()
         this._peelPass = undefined
-        viewer.removeEventListener('preRender', this._preRender)
         this.tracer.dispose()
         viewer.setDirty()
         super.onRemove(viewer)
@@ -423,6 +421,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         if (!viewer || !blurPass && !backfacePass && !peelPass || !scene || !camera) return undefined
         this._glassDepthPass?.reset()
         if (!hasVisibleTransmissive(scene, camera)) return undefined
+        // per render, not per viewer frame: a frame can render several cameras (VirtualCamerasPlugin), each with its layers
+        this._updateTracer(scene, camera)
         // before the sorter: the peeled objects of this frame are its groups (groupOf)
         peelPass?.render(renderer, scene, camera, source.width, source.height)
         let sorted = this.sortedTransmission && !!blurPass

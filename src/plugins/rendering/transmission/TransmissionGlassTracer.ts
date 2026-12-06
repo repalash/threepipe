@@ -118,7 +118,7 @@ export class TransmissionGlassTracer {
     }
 
     /**
-     * Rebuilds the BVH when the traced meshes of `scene` (visible, on the layers of `camera`, the render camera, with a
+     * Rebuilds the BVH when the traced meshes of `scene` (visible, on the layers of `camera`, the camera of the render, with a
      * traced material), their geometry, their world transforms or their materials changed. Returns whether there is any
      * traced glass.
      */
