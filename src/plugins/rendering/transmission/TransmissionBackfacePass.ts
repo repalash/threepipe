@@ -386,6 +386,63 @@ export function copyAlphaCut(material: ShaderMaterial, source: Material | undefi
 }
 
 /**
+ * The uniforms of the displacement of a shared override material ({@link compileDisplacement}, {@link copyDisplacement}).
+ */
+export function displacementUniforms() {
+    return {
+        displacementMap: {value: null as Texture | null},
+        displacementScale: {value: 1},
+        displacementBias: {value: 0},
+        displacementMapTransform: {value: new Matrix3()},
+    }
+}
+
+/**
+ * Compiles the displacement map into a shared override `material` when a material drawn (`draws`) in the render of
+ * `objects` has one (the objects without one are drawn with a scale of 0, {@link copyDisplacement}), so the program is
+ * not switched per object. Its uv is `uv` (texture channel 0), as in the G-buffer's material. `material` needs
+ * {@link displacementUniforms}, and displacementmap_pars_vertex, uv_pars_vertex, uv_vertex and displacementmap_vertex
+ * (after skinning_vertex) in its vertex shader. Call it before the render.
+ */
+export function compileDisplacement(material: ShaderMaterial, objects: Iterable<Object3D>, draws: (material: Material | undefined) => boolean): void {
+    let displaced = false
+    for (const object of objects) {
+        const m = (object as any).material as Material | Material[] | undefined
+        if ((Array.isArray(m) ? m : [m]).some(mat => draws(mat) && (mat as any).displacementMap)) {
+            displaced = true
+            break
+        }
+    }
+    if (displaced === (material.defines.USE_DISPLACEMENTMAP !== undefined)) return
+    if (displaced) {
+        material.defines.USE_DISPLACEMENTMAP = ''
+        material.defines.DISPLACEMENTMAP_UV = 'uv'
+    } else {
+        delete material.defines.USE_DISPLACEMENTMAP
+        delete material.defines.DISPLACEMENTMAP_UV
+    }
+    material.needsUpdate = true
+}
+
+/**
+ * Gives a shared override `material` the displacement map of `source` (the material of the object for this draw), or
+ * a scale of 0 without one ({@link compileDisplacement}). Call it in the override's onBeforeRender.
+ */
+export function copyDisplacement(material: ShaderMaterial, source: Material | undefined): void {
+    const s = source as (Material & {displacementMap?: Texture | null, displacementScale?: number, displacementBias?: number}) | undefined
+    const map = s?.displacementMap ?? null
+    const u = material.uniforms
+    u.displacementMap.value = map
+    u.displacementScale.value = map ? s!.displacementScale ?? 1 : 0
+    u.displacementBias.value = map ? s!.displacementBias ?? 0 : 0
+    if (map) {
+        // as three's refreshTransformUniform (WebGLMaterials)
+        if (map.matrixAutoUpdate) map.updateMatrix()
+        ;(u.displacementMapTransform.value as Matrix3).copy(map.matrix)
+    }
+}
+
+/**
  * Gives a shared override `material` the `flatShading` of `source` (the material of the object for this draw): three
  * compiles FLAT_SHADED for it, and the override's fragment shader takes the face normal then, as three's
  * normal_fragment_begin ({@link flatFaceNormal}). Call it in the override's onBeforeRender.
@@ -439,10 +496,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
             uniforms: {
                 backfaceId: {value: 0},
                 backfaceEnabled: {value: 1},
-                displacementMap: {value: null},
-                displacementScale: {value: 1},
-                displacementBias: {value: 0},
-                displacementMapTransform: {value: new Matrix3()},
+                ...displacementUniforms(),
                 ...alphaCutUniforms(),
             },
             vertexShader: glsl`
@@ -532,24 +586,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
      * not switched per object. Its uv is `uv` (texture channel 0), as in the G-buffer's depth-normal material.
      */
     updateDisplacement(objects: Iterable<Object3D>): void {
-        let displaced = false
-        for (const object of objects) {
-            const material = (object as any).material as Material | Material[] | undefined
-            const materials = Array.isArray(material) ? material : [material]
-            if (materials.some(m => this._pass.drawsMaterial(m) && (m as any).displacementMap)) {
-                displaced = true
-                break
-            }
-        }
-        if (displaced === (this.defines.USE_DISPLACEMENTMAP !== undefined)) return
-        if (displaced) {
-            this.defines.USE_DISPLACEMENTMAP = ''
-            this.defines.DISPLACEMENTMAP_UV = 'uv'
-        } else {
-            delete this.defines.USE_DISPLACEMENTMAP
-            delete this.defines.DISPLACEMENTMAP_UV
-        }
-        this.needsUpdate = true
+        compileDisplacement(this, objects, m => this._pass.drawsMaterial(m))
     }
 
     // Called by three for each object (and group) drawn with this override material.
@@ -564,15 +601,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers
         // exclude, is drawn too, and would hide their back faces
         this.uniforms.backfaceEnabled.value = id > 0 && this._pass.drawsMaterial(groupMaterial) ? 1 : 0
-        const map = (groupMaterial as any)?.displacementMap as Texture | null | undefined
-        this.uniforms.displacementMap.value = map ?? null
-        this.uniforms.displacementScale.value = map ? (groupMaterial as any).displacementScale : 0
-        this.uniforms.displacementBias.value = map ? (groupMaterial as any).displacementBias : 0
-        if (map) {
-            // as three's refreshTransformUniform (WebGLMaterials)
-            if (map.matrixAutoUpdate) map.updateMatrix()
-            ;(this.uniforms.displacementMapTransform.value as Matrix3).copy(map.matrix)
-        }
+        copyDisplacement(this, groupMaterial)
         this.uniformsNeedUpdate = true
     }
 }

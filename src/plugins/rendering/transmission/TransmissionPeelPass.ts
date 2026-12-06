@@ -26,7 +26,7 @@ import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
 import {IWebGLRenderer} from '../../../core'
-import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyFlatShading, copyLocalClipping, flatFaceNormal, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, compileDisplacement, copyAlphaCut, copyDisplacement, copyFlatShading, copyLocalClipping, displacementUniforms, flatFaceNormal, renderTransmissiveObjects} from './TransmissionBackfacePass'
 import {TransmissionMediaTable} from './TransmissionMediaTable'
 
 /**
@@ -154,6 +154,7 @@ export class TransmissionPeelPass {
         this._frustum.setFromProjectionMatrix(this._projScreen)
         this._collect(scene, camera)
         if (!this._objects.length) return false
+        this.material.updateDisplacement(this._objects)
 
         const materials: Material[] = []
         this._box.makeEmpty()
@@ -288,7 +289,8 @@ export class TransmissionPeelPass {
  * The override material of {@link TransmissionPeelPass}: front and back faces, the outward view normal (octahedral),
  * the view z and the material index + 1; from layer 1 on, a fragment not behind the previous layer at its pixel is
  * discarded (`if (viewPosition.z >= previous.x - eps) discard`). Skinning, morph
- * targets, batching, clipping planes, the alpha cut and the flat shading of the material as TransmissionBackfaceMaterial;
+ * targets, batching, clipping planes, the displacement map, the alpha cut and the flat shading of the material as
+ * TransmissionBackfaceMaterial;
  * a group of a multi-material mesh whose material is not peeled is collapsed.
  */
 export class TransmissionPeelMaterial extends ShaderMaterial {
@@ -300,12 +302,14 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 peelLayer: {value: 0},
                 tPeelPrevious: {value: null},
                 peelPreviousTile: {value: new Vector4()},
+                ...displacementUniforms(),
                 ...alphaCutUniforms(),
             },
             vertexShader: glsl`
                 #include <common>
                 #include <batching_pars_vertex>
                 #include <uv_pars_vertex>
+                #include <displacementmap_pars_vertex>
                 #include <morphtarget_pars_vertex>
                 #include <skinning_pars_vertex>
                 #include <logdepthbuf_pars_vertex>
@@ -328,6 +332,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                     #include <begin_vertex>
                     #include <morphtarget_vertex>
                     #include <skinning_vertex>
+                    #include <displacementmap_vertex>
                     #include <project_vertex>
                     #include <logdepthbuf_vertex>
                     #include <clipping_planes_vertex>
@@ -395,6 +400,14 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
         this.uniforms.peelPreviousTile.value.copy(previousTile)
     }
 
+    /**
+     * @internal for the pass, before a render: compiles the displacement in when a peeled material of `objects` has a
+     * displacement map ({@link compileDisplacement}).
+     */
+    updateDisplacement(objects: Iterable<Object3D>): void {
+        compileDisplacement(this, objects, m => this._pass.drawsMaterial(m))
+    }
+
     // Called by three for each object (and group) drawn with this override material.
     onBeforeRender(renderer: WebGLRenderer, _scene: Scene, _camera: Camera, _geometry: BufferGeometry, object: Object3D, group: Group) {
         const material = (object as any).material as Material | Material[] | undefined
@@ -402,6 +415,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
         copyLocalClipping(this, groupMaterial, renderer)
         copyAlphaCut(this, groupMaterial)
         copyFlatShading(this, groupMaterial)
+        copyDisplacement(this, groupMaterial)
         // only the objects the pass collected: another object on its layer, which the camera's own layers exclude, is
         // drawn too (as in TransmissionBackfaceMaterial)
         const drawn = this._pass.peels(object) && this._pass.drawsMaterial(groupMaterial)
