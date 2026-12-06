@@ -37,6 +37,7 @@ import sharp from 'sharp'
 import {ambientcgPreviewFiles} from './ambientcg.mjs'
 import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
+import {sizeFacet, unknownFacets} from './facets.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
@@ -557,9 +558,13 @@ async function* manifestRows(a, list) {
         // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's GeneratorPlugin
         const generator = a.generators ? generatorOf(a.generators, p.name, recipe?.seed) : undefined
         if (generator) files.push(generatorFile(generator))
+        // facets (facets.mjs): the manifest's own (style, setting, material...) and the size class from the bounds
+        const size = p.bounds?.min && p.bounds?.max ? sizeFacet(p.bounds.max.map((v, i) => v - p.bounds.min[i])) : undefined
+        const unknown = unknownFacets(p.tags ?? [])
+        if (unknown.length) throw new Error(`${p.name}: tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
         yield {
             ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: setOf(p.set_name), name: p.name, label: p.label ?? p.name,
-            tags: [...new Set([...p.tags ?? [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
+            tags: [...new Set([...p.tags ?? [], ...size ? [size] : [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
             extra: Object.fromEntries(Object.entries({...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
                 anchors: p.anchors && Object.keys(p.anchors).length ? p.anchors : undefined, moving: p.moving?.length ? p.moving : undefined,
