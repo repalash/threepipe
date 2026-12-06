@@ -6,6 +6,7 @@ import {
     GBufferPlugin,
     LatheGeometry,
     LoadingScreenPlugin,
+    MathUtils,
     Mesh,
     PhysicalMaterial,
     PlaneGeometry,
@@ -30,6 +31,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const CUP_X = [-0.13, 0, 0.13] // the three places on the table
 const CUP_HEIGHT = 0.11
 const BALL_RADIUS = 0.024
+const CUP_RIM = 0.046 // the radius of a cup at its rim, its widest
 
 const game = {
     frost: 0.35,
@@ -105,8 +107,14 @@ async function init() {
 
     const camera = viewer.scene.mainCamera
     camera.fov = 32
-    camera.position.set(0, 0.32, 0.62)
     camera.target.set(0, 0.04, 0)
+    // from the front and above, far enough that the three cups fit across the horizontal field of view (narrow on a
+    // portrait canvas, a phone)
+    const halfWidth = CUP_X[2] + CUP_RIM + 0.03 // the outer cups and a margin
+    const vFov = MathUtils.degToRad(camera.fov)
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect)
+    const distance = Math.max(0.68, halfWidth / Math.tan(hFov / 2))
+    camera.position.set(0, 0.28, 0.62).normalize().multiplyScalar(distance).add(camera.target)
     camera.setDirty()
     const controls = camera.controls as any
     if (controls) {
@@ -115,7 +123,7 @@ async function init() {
         controls.minAzimuthAngle = -0.7
         controls.maxAzimuthAngle = 0.7
         controls.minDistance = 0.35
-        controls.maxDistance = 1.2
+        controls.maxDistance = Math.max(1.2, distance * 1.5)
     }
 
     // region Animation
@@ -261,7 +269,7 @@ async function init() {
  * the cup) down to the rim, then the inner wall back up. Walls 6 mm, the top (the base) 10 mm.
  */
 function cupLathe() {
-    const wall = 0.006, base = 0.01, top = 0.034, rim = 0.046
+    const wall = 0.006, base = 0.01, top = 0.034, rim = CUP_RIM
     const points = [
         [0, CUP_HEIGHT], [top - 0.004, CUP_HEIGHT], [top, CUP_HEIGHT - 0.004], // the base, rounded at its edge
         [rim, 0.003], [rim - 0.001, 0], [rim - wall + 0.001, 0], [rim - wall, 0.003], // outer wall, round rim
