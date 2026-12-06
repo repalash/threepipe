@@ -26,7 +26,7 @@ import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
 import {glsl} from 'ts-browser-helpers'
 import {RenderTargetManager} from '../../../rendering'
 import {IWebGLRenderer} from '../../../core'
-import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
+import {alphaCutFragment, alphaCutParsFragment, alphaCutUniforms, copyAlphaCut, copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
 import {TransmissionMediaTable} from './TransmissionMediaTable'
 
 /**
@@ -283,8 +283,8 @@ export class TransmissionPeelPass {
  * The override material of {@link TransmissionPeelPass}: front and back faces, the outward view normal (octahedral),
  * the view z and the material index + 1; from layer 1 on, a fragment not behind the previous layer at its pixel is
  * discarded (`if (viewPosition.z >= previous.x - eps) discard`). Skinning, morph
- * targets, batching and clipping planes as TransmissionBackfaceMaterial; a group of a multi-material mesh whose
- * material is not peeled is collapsed.
+ * targets, batching, clipping planes and the alpha cut of the material as TransmissionBackfaceMaterial; a group of a
+ * multi-material mesh whose material is not peeled is collapsed.
  */
 export class TransmissionPeelMaterial extends ShaderMaterial {
     constructor(private readonly _pass: TransmissionPeelPass) {
@@ -295,10 +295,12 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 peelLayer: {value: 0},
                 tPeelPrevious: {value: null},
                 peelPreviousTile: {value: new Vector4()},
+                ...alphaCutUniforms(),
             },
             vertexShader: glsl`
                 #include <common>
                 #include <batching_pars_vertex>
+                #include <uv_pars_vertex>
                 #include <morphtarget_pars_vertex>
                 #include <skinning_pars_vertex>
                 #include <logdepthbuf_pars_vertex>
@@ -307,6 +309,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 varying vec3 vPeelNormal;
                 varying float vPeelViewZ;
                 void main() {
+                    #include <uv_vertex>
                     #include <batching_vertex>
                     #include <beginnormal_vertex>
                     #include <morphinstance_vertex>
@@ -329,6 +332,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 #include <common>
                 #include <logdepthbuf_pars_fragment>
                 #include <clipping_planes_pars_fragment>
+                ${alphaCutParsFragment}
                 uniform float peelMaterial;
                 uniform float peelLayer;
                 uniform sampler2D tPeelPrevious;
@@ -342,6 +346,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 }
                 void main() {
                     #include <clipping_planes_fragment>
+                    ${alphaCutFragment}
                     if (peelLayer > 0.5) {
                         vec4 previous = texelFetch(tPeelPrevious, ivec2(peelPreviousTile.xy) + ivec2(gl_FragCoord.xy), 0);
                         // nothing in the previous layer: nothing behind it either; else keep only what is behind it.
@@ -375,6 +380,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
         copyLocalClipping(this, groupMaterial, renderer)
+        copyAlphaCut(this, groupMaterial)
         const drawn = this._pass.drawsMaterial(groupMaterial)
         this.uniforms.peelMaterial.value = drawn ? this._pass.media.index.get(groupMaterial!) ?? 0 : 0
         this.uniforms.peelEnabled.value = drawn ? 1 : 0

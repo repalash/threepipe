@@ -3,9 +3,11 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, Scene, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Scene, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib} from './TransmissionGlassTracer'
+
+const camera = new PerspectiveCamera()
 
 function makeScene() {
     const scene = new Scene()
@@ -23,12 +25,12 @@ test('without three-mesh-bvh, update finds the traced glass and asks for the lib
     const {scene, traced} = makeScene()
     const tracer = new TransmissionGlassTracer()
     tracer.isTracedMaterial = m => m === traced
-    expect(tracer.update(scene)).toBe(false)
+    expect(tracer.update(scene, camera)).toBe(false)
     expect(tracer.needsLib).toBe(true)
     expect(tracer.ready).toBe(false)
     expect(tracer.bvh).toBeUndefined()
     tracer.isTracedMaterial = () => false
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(tracer.needsLib).toBe(false) // no traced glass: nothing to load
 })
 
@@ -46,24 +48,24 @@ test('with three-mesh-bvh, the BVH is built once for a static scene and again wh
     }
     const tracer = new TransmissionGlassTracer()
     tracer.isTracedMaterial = m => m === traced
-    tracer.update(scene)
+    tracer.update(scene, camera)
     tracer.setLib(lib)
-    expect(tracer.update(scene)).toBe(true)
+    expect(tracer.update(scene, camera)).toBe(true)
     expect(tracer.needsLib).toBe(false)
     expect(tracer.ready).toBe(true)
     expect(tracer.meshCount).toBe(1)
     expect(tracer.triangleCount).toBe(12)
     expect((tracer.normals as DataTexture).isDataTexture).toBe(true)
     expect(tracer.materialIndex.get(traced)).toBe(0)
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(builds).toBe(1)
     a.position.y = 1
     a.updateMatrixWorld()
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(builds).toBe(2)
     tracer.dispose()
     expect(tracer.ready).toBe(false)
-    expect(tracer.update(scene)).toBe(true) // built again with the same library
+    expect(tracer.update(scene, camera)).toBe(true) // built again with the same library
     expect(builds).toBe(3)
 })
 
@@ -88,9 +90,9 @@ test('the world matrices are updated before they are read: a moved mesh is trace
     const {lib, record} = recordingLib()
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = m => m === traced
-    tracer.update(scene)
+    tracer.update(scene, camera)
     a.position.y = 5 // an animation moved it, the render has not updated matrixWorld yet
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(2)
     record.geometry!.computeBoundingBox()
     expect(record.geometry!.boundingBox!.min.y).toBeCloseTo(4.5)
@@ -107,14 +109,14 @@ test('a material of a mesh with several that starts or stops being traced rebuil
     const {lib, record} = recordingLib()
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = m => traced.has(m as MeshPhysicalMaterial)
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(tracer.triangleCount).toBe(6)
     traced.add(second) // only which materials are traced changed
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(2)
     expect(tracer.triangleCount).toBe(12)
     traced.delete(second)
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(3)
     expect(tracer.triangleCount).toBe(6)
 })
@@ -126,7 +128,7 @@ test('a mirrored mesh keeps its faces outward in the BVH (the winding is reverse
     const {lib, record} = recordingLib()
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = m => m === traced
-    tracer.update(scene)
+    tracer.update(scene, camera)
     const g = record.geometry!
     const position = g.attributes.position, index = g.index!
     const p0 = new Vector3(), p1 = new Vector3(), p2 = new Vector3(), n = new Vector3(), c = new Vector3()
@@ -150,15 +152,15 @@ test('a hidden material (visible false) is not traced, and hiding or showing it 
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = () => true
     second.visible = false
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(tracer.triangleCount).toBe(6)
     expect(tracer.tracesMaterial(second)).toBe(false)
     second.visible = true
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(2)
     expect(tracer.triangleCount).toBe(12)
     first.visible = second.visible = false // no traced surface left: the mesh is not traced
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(tracer.traces(mesh)).toBe(false)
 })
 
@@ -168,7 +170,7 @@ test('an indexed mesh without normals gets them from its own triangles (the inde
     const {lib, record} = recordingLib()
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = m => m === traced
-    tracer.update(scene)
+    tracer.update(scene, camera)
     const g = record.geometry!
     const position = g.attributes.position, data = g.attributes.traceData
     const p = new Vector3(), n = new Vector3()
@@ -187,10 +189,10 @@ test('only the triangles of the draw range are traced, and a change of the range
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = m => m === traced
     a.geometry.setDrawRange(6, 12) // 2 faces of the box, 4 triangles
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(tracer.triangleCount).toBe(4)
     a.geometry.setDrawRange(0, Infinity)
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(2)
     expect(tracer.triangleCount).toBe(12)
 })
@@ -200,15 +202,32 @@ test('a new or edited index rebuilds the BVH', () => {
     const {lib, record} = recordingLib()
     const tracer = new TransmissionGlassTracer(lib)
     tracer.isTracedMaterial = m => m === traced
-    tracer.update(scene)
+    tracer.update(scene, camera)
     a.geometry.setIndex(Array.from(a.geometry.index!.array).slice(0, 18)) // a new index of 6 triangles
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(2)
     expect(tracer.triangleCount).toBe(6)
     a.geometry.index!.setX(0, 1) // edited in place
     a.geometry.index!.needsUpdate = true
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(3)
-    tracer.update(scene)
+    tracer.update(scene, camera)
     expect(record.builds).toBe(3) // unchanged: no rebuild
+})
+
+test('a mesh on no layer of the camera is not traced, and a change of the layers rebuilds', () => {
+    const {scene, traced, a} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    expect(tracer.update(scene, camera)).toBe(true)
+    expect(tracer.traces(a)).toBe(true)
+    const bvh = tracer.bvh
+    a.layers.set(3)
+    expect(tracer.update(scene, camera)).toBe(false)
+    expect(tracer.traces(a)).toBe(false)
+    const onLayer = new PerspectiveCamera()
+    onLayer.layers.enable(3)
+    expect(tracer.update(scene, onLayer)).toBe(true)
+    expect(tracer.traces(a)).toBe(true)
+    expect(tracer.bvh).toBe(bvh) // the same struct, built again
 })

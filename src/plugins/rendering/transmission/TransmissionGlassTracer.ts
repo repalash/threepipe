@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, DataTexture, Material, Matrix3, Mesh, Object3D} from 'three'
+import {BufferAttribute, BufferGeometry, Camera, DataTexture, Material, Matrix3, Mesh, Object3D} from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {TransmissionMediaTable, transmissionMediumKey} from './TransmissionMediaTable'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
@@ -117,14 +117,16 @@ export class TransmissionGlassTracer {
     }
 
     /**
-     * Rebuilds the BVH when the traced meshes of `scene` (visible, with a traced material), their geometry, their world
-     * transforms or their materials changed. Returns whether there is any traced glass.
+     * Rebuilds the BVH when the traced meshes of `scene` (visible, on the layers of `camera`, the render camera, with a
+     * traced material), their geometry, their world transforms or their materials changed. Returns whether there is any
+     * traced glass.
      */
-    update(scene: Object3D): boolean {
+    update(scene: Object3D, camera: Camera): boolean {
         this._meshes.length = 0
         scene.traverseVisible(o => {
             const m = o as Mesh
-            if (!m.isMesh || !m.geometry?.attributes.position) return
+            // as the render: a mesh on no layer of the camera is not drawn, and its glass is not met
+            if (!m.isMesh || !m.geometry?.attributes.position || !m.layers.test(camera.layers)) return
             // the BVH is of the static geometry: instances, skinning and morphs are not traced (their rays leave the
             // glass at the first surface, as 'thin' after one refraction)
             if ((m as any).isInstancedMesh || (m as any).isSkinnedMesh || m.geometry.morphAttributes.position) return

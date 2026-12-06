@@ -367,7 +367,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     private _preRender() {
         const viewer = this._viewer
         if (!viewer || this.isDisabled()) return
-        this.tracer.update(viewer.scene.modelRoot)
+        this.tracer.update(viewer.scene.modelRoot, viewer.scene.renderCamera)
         if (this.tracer.needsLib && !this._libLoading) {
             this._libLoading = true
             this._loadLib().then(lib => {

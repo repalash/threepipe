@@ -682,13 +682,19 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 
     TransmissionExit e;
     bool straight = true; // no offset and the view direction
+    // total internal reflection at the entry: glass of a lower index than the medium around it (ice in water, ior < 1
+    // here) seen beyond the critical angle; no light enters it (refract gives no direction)
+    bool entryTir = false;
+#if TRANSMISSION_MODEL != 1
+    entryTir = worldThickness > 0. && dot(t1, t1) < 1e-8;
+#endif
 #if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
-    if (worldThickness > 0.) {
+    if (worldThickness > 0. && !entryTir) {
         e = transmissionExitTraced(position, t1, ior, roughness, viewMatrix, projMatrix, traceJitter);
         straight = false;
     } else
 #elif TRANSMISSION_MODEL != 1
-    if (worldThickness > 0.) {
+    if (worldThickness > 0. && !entryTir) {
         e = transmissionExit(position, n, v, t1, ior, worldThickness, viewMatrix, projMatrix);
         straight = false;
     } else
@@ -701,6 +707,20 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         e.inside = length(rayExit - position);
         e.tir = false;
         transmissionDebugBackface = 0.;
+    }
+    if (entryTir) {
+        // the reflected ray, no path inside
+        e.direction = reflect(-v, nEntry);
+        e.inside = 0.;
+        e.tir = true;
+#if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
+        // no traced path (transmissionExitTraced resets these): the sample as it is
+        transmissionTracedTransmittance = vec3(1.);
+        transmissionTracedWeight = 1.;
+        transmissionTracedReflection = vec3(0.);
+        transmissionTracedOpaque = false;
+        transmissionDebugSurfaces = 0.;
+#endif
     }
     transmissionPathLength = e.inside;
 #if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
@@ -721,6 +741,17 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     // pixel's own (the attenuation uses it). Smooth pixels (a roughness map with zeros) keep their own ray below.
     if (roughness > 0.) return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
 #endif
+
+    if (entryTir) {
+        // all the light is reflected: three adds the share 1 - F of this sample to its own reflection (F), so this is
+        // the environment in the reflected direction, at the level of three's reflection (as the traced reflections)
+        transmissionDebugHit = -1.;
+#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
+        return vec4(textureCubeUV(envMap, envMapRotation * e.direction, roughness).rgb * envMapIntensity, 1.);
+#else
+        return vec4(0., 0., 0., 1.);
+#endif
+    }
 
 #if TRANSMISSION_HAS_DEPTH == 1
     vec2 uv;
