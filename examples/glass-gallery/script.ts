@@ -119,7 +119,8 @@ async function init() {
         camera.setDirty()
         if (controls) {
             controls.minDistance = radius * 0.6
-            controls.maxDistance = radius * 6
+            // past the fitted distance (a narrow portrait canvas fits from farther), with room to zoom out
+            controls.maxDistance = Math.max(radius * 6, distance * 1.5)
         }
         creditElement.textContent = entry.credit
     }
