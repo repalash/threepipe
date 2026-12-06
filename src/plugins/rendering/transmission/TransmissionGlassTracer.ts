@@ -19,6 +19,20 @@ export interface TransmissionTracerBVHLib {
 }
 
 /**
+ * Whether the alpha cut of `material` (`alphaTest`, `alphaHash`: three's alphatest and alphahash chunks) can discard a
+ * part of its surface: with a map or an alpha map (their alpha, read per pixel), or an opacity under the cut (all of it).
+ * Such a material is not traced ({@link TransmissionGlassTracer.tracesMaterial}): its glass is not met by the rays of the
+ * other traced glass, and its own rays leave it at the first surface, as for the meshes the BVH leaves out (instances,
+ * skinning, morphs).
+ */
+export function transmissionAlphaCutDiscards(material: Material): boolean {
+    const m = material as Material & {map?: unknown, alphaMap?: unknown}
+    const textured = !!m.map || !!m.alphaMap
+    if (m.alphaTest > 0 && (textured || m.opacity < m.alphaTest)) return true
+    return !!m.alphaHash && (textured || m.opacity < 1)
+}
+
+/**
  * The clipping of the renderer that {@link TransmissionGlassTracer.update} takes (a WebGLRenderer fits this type).
  */
 export interface TransmissionTracerClipping {
@@ -126,11 +140,12 @@ export class TransmissionGlassTracer {
     }
 
     /**
-     * Whether the BVH has the surfaces of `material`: visible (as the passes draw only visible materials) and
-     * {@link isTracedMaterial}.
+     * Whether the BVH has the surfaces of `material`: visible (as the passes draw only visible materials), with no alpha
+     * cut that discards a part of its surface ({@link transmissionAlphaCutDiscards}: the BVH has whole triangles, the
+     * shader does not read the material's alpha), and {@link isTracedMaterial}.
      */
     tracesMaterial(material: Material | undefined): boolean {
-        return !!material && material.visible && this.isTracedMaterial(material)
+        return !!material && material.visible && !transmissionAlphaCutDiscards(material) && this.isTracedMaterial(material)
     }
 
     /**
