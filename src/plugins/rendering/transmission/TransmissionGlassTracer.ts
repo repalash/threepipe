@@ -220,10 +220,10 @@ export class TransmissionGlassTracer {
             }
         }
         this.meshCount = this._meshes.length
-        if (!parts.length) { this.triangleCount = 0; return }
+        if (!parts.length) { this._clearBVH(); return }
         const merged = mergeGeometries(parts)
         parts.forEach(p => p.dispose())
-        if (!merged) { this.triangleCount = 0; return }
+        if (!merged) { this._clearBVH(); return }
         this.triangleCount = merged.index!.count / 3
         // SAH: the glass meshes are few and detailed; the tracer walks the tree up to TRANSMISSION_TRACE_BOUNCES times a pixel.
         // targetLeafSize is the name from 0.9.11 (maxLeafTris before, deprecated); older versions use their default
@@ -233,12 +233,18 @@ export class TransmissionGlassTracer {
         merged.dispose()
     }
 
-    dispose(): void {
+    // No traced triangles: the uploaded BVH and normals are released (not {@link ready}), so no shader traces the
+    // surfaces of a build before; made again by the next build.
+    private _clearBVH() {
         this.bvh?.dispose()
         this.normals?.dispose()
-        // made again by the next build
         this.bvh = undefined
         this.normals = undefined
+        this.triangleCount = 0
+    }
+
+    dispose(): void {
+        this._clearBVH()
         this.media.dispose()
         this._key = ''
     }

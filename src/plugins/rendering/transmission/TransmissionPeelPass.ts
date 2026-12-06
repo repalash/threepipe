@@ -102,12 +102,13 @@ export class TransmissionPeelPass {
      * Whether `object` was drawn in the last {@link render}: its surfaces are in the layers.
      */
     peels(object: Object3D): boolean {
-        return this._objects.includes(object)
+        return this._objectSet.has(object)
     }
 
     private _atlas?: WebGLRenderTarget
     private _layerTarget?: WebGLRenderTarget
     private readonly _objects: Object3D[] = []
+    private readonly _objectSet = new Set<Object3D>()
     private readonly _frustum = new Frustum()
     private readonly _projScreen = new Matrix4()
     private readonly _box = new Box3()
@@ -146,6 +147,7 @@ export class TransmissionPeelPass {
      */
     render(renderer: WebGLRenderer, scene: Scene, camera: Camera, width: number, height: number): boolean {
         this._objects.length = 0
+        this._objectSet.clear()
         if (!width || !height || !this._isSupported(renderer)) return false
         camera.updateMatrixWorld()
         this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -218,8 +220,10 @@ export class TransmissionPeelPass {
         if ((o.isMesh || o.isSkinnedMesh) && object.layers.test(camera.layers) &&
             (!object.frustumCulled || this._frustum.intersectsObject(object))) {
             const material = o.material as Material | Material[] | undefined
-            if (material && (Array.isArray(material) ? material.some(m => this.drawsMaterial(m)) : this.drawsMaterial(material)))
+            if (material && (Array.isArray(material) ? material.some(m => this.drawsMaterial(m)) : this.drawsMaterial(material))) {
                 this._objects.push(object)
+                this._objectSet.add(object)
+            }
         }
         for (const child of object.children) this._collect(child, camera)
     }
@@ -272,6 +276,7 @@ export class TransmissionPeelPass {
         this._atlas = undefined
         this._layerTarget = undefined
         this._objects.length = 0
+        this._objectSet.clear()
         this.media.dispose()
         this.material.dispose()
         this._copyMaterial.dispose()
@@ -397,7 +402,9 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
         copyLocalClipping(this, groupMaterial, renderer)
         copyAlphaCut(this, groupMaterial)
         copyFlatShading(this, groupMaterial)
-        const drawn = this._pass.drawsMaterial(groupMaterial)
+        // only the objects the pass collected: another object on its layer, which the camera's own layers exclude, is
+        // drawn too (as in TransmissionBackfaceMaterial)
+        const drawn = this._pass.peels(object) && this._pass.drawsMaterial(groupMaterial)
         this.uniforms.peelMaterial.value = drawn ? this._pass.media.index.get(groupMaterial!) ?? 0 : 0
         this.uniforms.peelEnabled.value = drawn ? 1 : 0
         this.uniformsNeedUpdate = true
