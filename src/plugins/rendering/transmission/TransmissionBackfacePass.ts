@@ -230,10 +230,108 @@ export function copyLocalClipping(material: Material, source: Material | undefin
 }
 
 /**
+ * The uniforms of the alpha cut of a shared override material ({@link copyAlphaCut}).
+ */
+export function alphaCutUniforms() {
+    return {
+        map: {value: null as Texture | null},
+        mapTransform: {value: new Matrix3()},
+        alphaMap: {value: null as Texture | null},
+        alphaMapTransform: {value: new Matrix3()},
+        alphaTest: {value: 0},
+        opacity: {value: 1},
+    }
+}
+
+/**
+ * The declarations of the alpha cut ({@link copyAlphaCut}) in the fragment shader (with `common`).
+ */
+export const alphaCutParsFragment = glsl`
+    #include <uv_pars_fragment>
+    #include <map_pars_fragment>
+    #include <alphamap_pars_fragment>
+    #include <alphatest_pars_fragment>
+    #include <alphahash_pars_fragment>
+    uniform float opacity;
+`
+
+/**
+ * The alpha cut ({@link copyAlphaCut}) in the main of the fragment shader: discards the pixels the render cuts away.
+ */
+export const alphaCutFragment = glsl`
+    vec4 diffuseColor = vec4(1., 1., 1., opacity);
+    #include <map_fragment>
+    #include <alphamap_fragment>
+    #include <alphatest_fragment>
+    #include <alphahash_fragment>
+`
+
+/**
+ * Gives a shared override `material` the alpha cut of `source` (the material of the object for this draw), so it
+ * leaves out the pixels that the render cuts away: the alpha of the `map` and `alphaMap` of `source` and its `opacity`,
+ * under its `alphaTest`, or its `alphaHash`, as GBufferMaterial. The textures are compiled in only while `source` has a
+ * cut, so the program of a glass without one stays. `material` needs {@link alphaCutUniforms},
+ * {@link alphaCutParsFragment} and {@link alphaCutFragment} in its fragment shader, and uv_pars_vertex and uv_vertex in
+ * its vertex shader. Call it in the override's onBeforeRender.
+ */
+export function copyAlphaCut(material: ShaderMaterial, source: Material | undefined): void {
+    const s = source as (Material & {map?: Texture | null, alphaMap?: Texture | null}) | undefined
+    const alphaTest = s?.alphaTest ?? 0
+    const alphaHash = !!s?.alphaHash
+    const cut = alphaTest > 0 || alphaHash
+    const map = cut && s?.map || null
+    const alphaMap = cut && s?.alphaMap || null
+    material.alphaTest = alphaTest // a change of alphaTest > 0 changes the program (Material.alphaTest)
+    if (material.alphaHash !== alphaHash) {
+        material.alphaHash = alphaHash
+        material.needsUpdate = true
+    }
+    const u = material.uniforms
+    u.alphaTest.value = alphaTest // three sets it only for its own materials
+    u.opacity.value = s?.opacity ?? 1
+    u.map.value = map
+    u.alphaMap.value = alphaMap
+    // as three's refreshTransformUniform (WebGLMaterials)
+    for (const [texture, transform] of [[map, u.mapTransform], [alphaMap, u.alphaMapTransform]] as const) {
+        if (!texture) continue
+        if (texture.matrixAutoUpdate) texture.updateMatrix()
+        ;(transform.value as Matrix3).copy(texture.matrix)
+    }
+    // three compiles the map chunks only for a material with its own map and alphaMap, so they are defined here, with
+    // the uv set of each texture (Texture.channel, as getChannel in WebGLPrograms)
+    const channel = (t: Texture | null) => t ? t.channel || 0 : -1
+    const uv = (t: Texture | null) => t ? channel(t) > 0 ? 'uv' + channel(t) : 'uv' : undefined
+    const uses = (c: number) => channel(map) === c || channel(alphaMap) === c ? '' : undefined
+    setDefines(material, {
+        ['USE_MAP']: map ? '' : undefined,
+        ['MAP_UV']: uv(map),
+        ['USE_ALPHAMAP']: alphaMap ? '' : undefined,
+        ['ALPHAMAP_UV']: uv(alphaMap),
+        // an inverted alpha map (userData.inverseAlphaMap, as PhysicalMaterial) cuts the same pixels
+        ['INVERSE_ALPHAMAP']: alphaMap && s?.userData.inverseAlphaMap ? '1' : undefined,
+        ['USE_UV1']: uses(1),
+        ['USE_UV2']: uses(2),
+        ['USE_UV3']: uses(3),
+    })
+}
+
+// Sets the defines of `material` (undefined removes one) and recompiles it when one changed.
+function setDefines(material: ShaderMaterial, defines: Record<string, string | undefined>): void {
+    let changed = false
+    for (const [key, value] of Object.entries(defines)) {
+        if (material.defines[key] === value) continue
+        if (value === undefined) delete material.defines[key]
+        else material.defines[key] = value
+        changed = true
+    }
+    if (changed) material.needsUpdate = true
+}
+
+/**
  * The override material of {@link TransmissionBackfacePass}: back faces only, the outward view normal (octahedral),
  * the view z and the object's id. Skinning, morph targets, batching, clipping planes and the displacement map of the
- * object's material as three's MeshNormalMaterial (meshnormal.glsl.js), and the local clipping planes of the object's
- * material ({@link copyLocalClipping}); a group of a multi-material mesh whose material
+ * object's material as three's MeshNormalMaterial (meshnormal.glsl.js), and the local clipping planes and the alpha cut
+ * of the object's material ({@link copyLocalClipping}, {@link copyAlphaCut}); a group of a multi-material mesh whose material
  * is not drawn in the pass is collapsed.
  */
 export class TransmissionBackfaceMaterial extends ShaderMaterial {
@@ -246,6 +344,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                 displacementScale: {value: 1},
                 displacementBias: {value: 0},
                 displacementMapTransform: {value: new Matrix3()},
+                ...alphaCutUniforms(),
             },
             vertexShader: glsl`
                 #include <common>
@@ -289,6 +388,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                 #include <common>
                 #include <logdepthbuf_pars_fragment>
                 #include <clipping_planes_pars_fragment>
+                ${alphaCutParsFragment}
                 uniform float backfaceId;
                 varying vec3 vBackfaceNormal;
                 varying float vBackfaceViewZ;
@@ -299,6 +399,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
                 }
                 void main() {
                     #include <clipping_planes_fragment>
+                    ${alphaCutFragment}
                     #include <logdepthbuf_fragment>
                     gl_FragColor = vec4(backfaceOctEncode(normalize(vBackfaceNormal)), vBackfaceViewZ, backfaceId);
                 }
@@ -342,6 +443,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         const material = (object as any).material as Material | Material[] | undefined
         const groupMaterial = Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material
         copyLocalClipping(this, groupMaterial, renderer)
+        copyAlphaCut(this, groupMaterial)
         const id = this._pass.idOf(object)
         this.uniforms.backfaceId.value = id
         // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers

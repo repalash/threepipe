@@ -149,3 +149,46 @@ test('the back-face material clips each object with the local clipping planes of
     expect(drawn.get(plain)).toEqual({planes: null, intersection: false})
     expect(resets).toBe(2) // the planes are projected again for each draw
 })
+
+test('the back-face material cuts what the material of each object cuts (alphaTest with map and alphaMap, alphaHash)', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const map = new tp.Texture()
+    map.repeat.set(2, 2)
+    const alphaMap = new tp.Texture()
+    alphaMap.channel = 1
+    const cut = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, map, alphaMap, alphaTest: 0.5, opacity: 0.8}))
+    const hashed = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, map, alphaHash: true}))
+    const plain = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, map}))
+    scene.add(cut, hashed, plain)
+    const pass = new tp.TransmissionBackfacePass({createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}})})
+    pass.isBackfaceMaterial = () => true
+    const drawn = new Map<any, any>()
+    const renderer: any = fakeRenderer(() => {
+        for (const object of scene.children) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            const m = pass.material, u = m.uniforms
+            drawn.set(object, {
+                alphaTest: m.alphaTest, alphaHash: m.alphaHash, uAlphaTest: u.alphaTest.value, opacity: u.opacity.value,
+                map: u.map.value, alphaMap: u.alphaMap.value, mapTransform: u.mapTransform.value.elements[0],
+                defines: {...m.defines}, version: m.version,
+            })
+        }
+    })
+    renderer.extensions = {has: () => true}
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(drawn.get(cut)).toMatchObject({alphaTest: 0.5, alphaHash: false, uAlphaTest: 0.5, opacity: 0.8, map, alphaMap, mapTransform: 2})
+    expect(drawn.get(cut).defines).toMatchObject({USE_MAP: '', MAP_UV: 'uv', USE_ALPHAMAP: '', ALPHAMAP_UV: 'uv1', USE_UV1: ''})
+    expect(drawn.get(hashed)).toMatchObject({alphaTest: 0, alphaHash: true, map, alphaMap: null})
+    expect(drawn.get(hashed).defines.USE_ALPHAMAP).toBeUndefined()
+    // no cut: no textures, and the program of the material without them
+    expect(drawn.get(plain)).toMatchObject({alphaTest: 0, alphaHash: false, map: null, alphaMap: null})
+    expect(drawn.get(plain).defines.USE_MAP).toBeUndefined()
+    // only plain glass: the program stays from draw to draw
+    scene.remove(cut, hashed)
+    pass.render(renderer, scene, camera, 64, 64)
+    const version = pass.material.version
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.version).toBe(version)
+})
