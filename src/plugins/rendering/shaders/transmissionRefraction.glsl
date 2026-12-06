@@ -883,8 +883,7 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 #endif
 }
 
-// getTransmissionSampleRefraction0, keeping the sample for the raw pass of TransmissionDenoisePass (with dispersion the
-// last of the three calls is kept: the raw pass is not per channel).
+// getTransmissionSampleRefraction0, keeping the sample for the raw pass of TransmissionDenoisePass.
 vec4 getTransmissionSampleRefraction(const in vec2 fragCoord, const in float roughness, const in float ior,
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
@@ -896,5 +895,17 @@ vec4 getTransmissionSampleRefraction(const in vec2 fragCoord, const in float rou
     // the refracted branch with its absorption and share, and the reflected shares of the surfaces it crossed
     c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
 #endif
+    return c;
+}
+
+// getTransmissionSampleRefraction in three's dispersion loop (one call per channel, with its ior): the raw sample keeps
+// the channel of each call, so the denoiser gets the path of each ior.
+vec4 getTransmissionSampleRefractionChannel(const in int channel, const in vec2 fragCoord, const in float roughness, const in float ior,
+        const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
+        const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
+    vec3 raw = transmissionRawSample;
+    vec4 c = getTransmissionSampleRefraction(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
+    raw[channel] = transmissionRawSample[channel];
+    transmissionRawSample = raw;
     return c;
 }
