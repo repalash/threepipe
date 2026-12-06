@@ -287,6 +287,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     private _sceneSoFar?: (rect: Box2) => WebGLRenderTarget // set only during the sorted transmission render
     private readonly _loadLib: () => Promise<TransmissionTracerBVHLib>
     private _libLoading = false
+    // the denoiser ran in the main render of this frame
+    private _denoisedFrame = false
 
     get peelPass(): TransmissionPeelPass | undefined {
         return this._peelPass
@@ -309,6 +311,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this.enabled = enabled
         this.tracer = new TransmissionGlassTracer(options.lib)
         this._loadLib = options.load ?? loadThreeMeshBVH
+        this._postRender = this._postRender.bind(this)
     }
 
     /**
@@ -357,7 +360,20 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._denoisePass.isDenoisedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && this.refractionModelOf(m) !== 'fixed' &&
             (m as any).roughness > 0
         viewer.renderManager.renderPass.transmissionHook = this
+        viewer.addEventListener('postRender', this._postRender)
         this.setDirty()
+    }
+
+    // The denoiser accumulates the samples of the glass over frames, but a still scene renders only one frame: while its
+    // history of a still view fills (SpatioTemporalDenoiser.maxHistoryStill), the next frame is asked for, without a
+    // reset (renderManager.setDirty(), as the dirty pass of ProgressivePlugin). After the render, which clears the flag.
+    private _postRender() {
+        const denoised = this._denoisedFrame
+        this._denoisedFrame = false
+        const renderManager = this._viewer?.renderManager
+        const denoisePass = this._denoisePass
+        if (denoised && renderManager && denoisePass && renderManager.frameCount < denoisePass.denoiser.maxHistoryStill)
+            renderManager.setDirty()
     }
 
     // the glass BVH of the 'traced' model follows the scene and the camera of this render (its layers), all of the
@@ -387,6 +403,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._sceneSoFar = undefined
         this._glassDepthPass?.dispose()
         this._glassDepthPass = undefined
+        viewer.removeEventListener('postRender', this._postRender)
+        this._denoisedFrame = false
         this._denoisePass?.dispose()
         this._denoisePass = undefined
         this._pass?.dispose()
@@ -447,7 +465,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const denoisePass = this._denoisePass?.enabled ? this._denoisePass : undefined
         if (chain && denoisePass && !this._sortedFrame) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
-            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
+            if (denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0))
+                this._denoisedFrame = true
         }
         return chain
     }
