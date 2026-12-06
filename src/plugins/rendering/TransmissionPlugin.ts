@@ -451,7 +451,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         let sorted = this.sortedTransmission && !!blurPass
         if (sorted) {
             // a volume (thickness > 0, not thin-walled) can contain another object: ice in water
-            this._sorter.begin(camera, scene, m => (m as any).transmission > 0 && (m as any).thickness > 0, o => this._groupOf(o))
+            this._sorter.begin(camera, scene, m => (m as any).transmission > 0 && (m as any).thickness > 0, o => this._groupOf(o), renderer)
             // one layer: no glass overlaps another on the screen, so the plain render draws the same (and keeps the
             // denoiser of rough glass), without the layer targets and the glass depth
             sorted = this._sorter.layerCount > 1
