@@ -34,8 +34,8 @@ class TransmissionNormalDepthMaterial extends GBufferMaterial {
         this.clipping = true
     }
 
-    onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
-        super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+    onBeforeRender(renderer: WebGLRenderer, s: Scene, c: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
+        super.onBeforeRender(renderer, s, c, geometry, object, group)
         const material = (object as any).material as Material | Material[] | undefined
         copyLocalClipping(this, Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material, renderer)
     }
