@@ -60,7 +60,7 @@ import {
 import {IViewerPlugin, IViewerPluginSync} from './IViewerPlugin'
 import {uiConfig, UiObjectConfig, uiPanelContainer, uiToggle} from 'uiconfig.js'
 import {UiTags} from '../ui/uiconfig'
-import {IRenderTarget} from '../rendering'
+import {IRenderTarget, WebGPURenderManager} from '../rendering'
 import type {
     AssetExporterPlugin,
     CanvasSnapshotPlugin,
@@ -140,6 +140,15 @@ export interface ThreeViewerOptions {
      * The fragment shader snippet to render on screen.
      */
     screenShader?: TViewerScreenShader,
+    /**
+     * The renderer.
+     * - `'webgl'`: three.js WebGLRenderer with threepipe's render pipeline ({@link ViewerRenderManager}).
+     * - `'webgpu'`: three.js WebGPURenderer ({@link WebGPURenderManager}). Experimental: pipeline passes, screen pass
+     * extensions and material extensions are not rendered yet (each one is named in a console warning), and rendering
+     * starts once `renderManager.ready` resolves.
+     * @default 'webgl'
+     */
+    renderer?: 'webgl' | 'webgpu'
     /**
      * Use MSAA.
      * Renders objects in a multi-sampled buffer.
@@ -228,7 +237,8 @@ export interface ThreeViewerOptions {
 
     /**
      * TonemapPlugin is added to the viewer if this is true.
-     * @default true
+     * With `renderer: 'webgpu'` the renderer does the tone mapping (`renderManager.toneMapping`).
+     * @default true (false with `renderer: 'webgpu'`)
      */
     tonemap?: boolean
 
@@ -586,7 +596,9 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         if (options.isAntialiased !== undefined || options.useRgbm !== undefined || options.useGBufferDepth !== undefined) {
             this.console.warn('isAntialiased, useRgbm and useGBufferDepth are deprecated, use msaa, rgbm and zPrepass instead.')
         }
-        const rmClass: Class<ViewerRenderManager> = (options as any).rmClass ?? ViewerRenderManager
+        const webgpu = options.renderer === 'webgpu'
+        // WebGPURenderManager is not a ViewerRenderManager: what it lacks (the composer, the render pass) is undefined there
+        const rmClass: Class<ViewerRenderManager> = (options as any).rmClass ?? (webgpu ? WebGPURenderManager : ViewerRenderManager)
         this.renderManager = new rmClass({
             canvas: this._canvas,
             msaa: options.msaa ?? options.isAntialiased ?? false,
@@ -625,7 +637,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         if (options.dropzone) {
             this.addPluginSync(new DropzonePlugin(typeof options.dropzone === 'object' ? options.dropzone : undefined))
         }
-        if (options.tonemap !== false) {
+        if (options.tonemap ?? !webgpu) {
             this.addPluginSync(new TonemapPlugin())
         }
         for (const p of options.plugins ?? []) this.addPluginSync(p)
@@ -1034,6 +1046,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             this.console.error('ThreeViewer: PluginType is not defined for', p)
             return p
         }
+        if (this._skipWebGLOnly(p)) return p
 
         for (const d of p.dependencies || []) {
             await this.getOrAddPlugin(d)
@@ -1069,6 +1082,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             this.console.error('ThreeViewer: PluginType is not defined for', p)
             return p
         }
+        if (this._skipWebGLOnly(p)) return p
         for (const d of p.dependencies || []) {
             this.getOrAddPluginSync(d)
         }
@@ -1097,6 +1111,15 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         }
         this._onPluginAdd(p)
         return p
+    }
+
+    /**
+     * With `renderer: 'webgpu'`, a plugin that needs WebGL ({@link AViewerPlugin.WebGLOnly}) is not added.
+     */
+    private _skipWebGLOnly(p: IViewerPlugin): boolean {
+        if (!p.constructor.WebGLOnly || !(this.renderManager as {isWebGPURenderManager?: boolean}).isWebGPURenderManager) return false
+        this.console.warn(`ThreeViewer: ${p.constructor.PluginType} needs the WebGL renderer, it is not added with renderer: 'webgpu'.`)
+        return true
     }
 
     /**

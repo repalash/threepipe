@@ -25,7 +25,7 @@ function plugin(webgl2 = true) {
             zPrepass: false,
             createTarget: (o: any) => new tp.WebGLRenderTarget(1, 1, {count: o.textureCount}),
             disposeTarget: () => undefined,
-            screenPass: {material: {registerMaterialExtensions: () => undefined}},
+            screenPass: {registerExtension: () => undefined, unregisterExtension: () => undefined, material: {registerMaterialExtensions: () => undefined}},
         },
     }
     const pass = p._createPass()

@@ -8,6 +8,32 @@ import {ViewerRenderManager} from '../viewer'
 import {matDefineBool, threeConstMappings} from '../three'
 import ScreenPassShader from './ScreenPass.glsl'
 import {shaderReplaceString} from '../utils'
+import type {MaterialExtension} from '../materials'
+
+/**
+ * An extension of the screen pass, like tone mapping, vignette or film grain.
+ * The WebGL screen pass applies it as a material extension of its shader (`shaderExtender` adds GLSL at `#glMarker`).
+ */
+export type IScreenPassExtension = MaterialExtension
+
+/**
+ * The final pass of the viewer pipeline (`passId: 'screen'`), which writes the rendered scene to the screen.
+ * Plugins extend it with {@link registerExtension} instead of changing its material, so that the same plugin can work with
+ * other screen pass implementations.
+ */
+export interface IScreenPass extends IPipelinePass<'screen'> {
+    /**
+     * Color space of the output when rendering to the screen.
+     */
+    outputColorSpace: ColorSpace
+    /**
+     * Make the background transparent (needs depth, from GBufferPlugin or DepthBufferPlugin in WebGL).
+     */
+    clipBackground: boolean
+    registerExtension(extension: IScreenPassExtension): void
+    unregisterExtension(extension: IScreenPassExtension): void
+    setDirty(): void
+}
 
 export type TViewerScreenShaderFrag = string | [string, string] | {pars?: string, main: string}
 export type TViewerScreenShader = TViewerScreenShaderFrag | ShaderMaterialParameters | ShaderMaterial2
@@ -22,7 +48,7 @@ export type TViewerScreenShader = TViewerScreenShaderFrag | ShaderMaterialParame
  * A custom material/shader can be passed to the constructor to use a custom base fragment shader.
  */
 @uiFolderContainer('Screen Pass')
-export class ScreenPass extends ExtendedShaderPass implements IPipelinePass<'screen'> {
+export class ScreenPass extends ExtendedShaderPass implements IScreenPass {
     declare uiConfig: UiObjectConfig
     readonly passId = 'screen'
     after: IPassID[] = ['render']
@@ -44,6 +70,17 @@ export class ScreenPass extends ExtendedShaderPass implements IPipelinePass<'scr
         outputColorSpace: ColorSpace = SRGBColorSpace
 
     private _lastReadBuffer?: WebGLRenderTarget
+
+    /**
+     * Add an extension to the screen shader. Extensions are applied in order of their `priority`.
+     */
+    registerExtension(extension: IScreenPassExtension) {
+        this.material.registerMaterialExtensions([extension])
+    }
+
+    unregisterExtension(extension: IScreenPassExtension) {
+        this.material.unregisterMaterialExtensions([extension])
+    }
 
     render(renderer: IWebGLRenderer, writeBuffer?: WebGLRenderTarget | null, readBuffer?: WebGLRenderTarget, deltaTime?: number, maskActive?: boolean) {
         const colorSpace = renderer.outputColorSpace

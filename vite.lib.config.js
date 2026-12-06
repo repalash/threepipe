@@ -10,6 +10,8 @@ const { name, version, author } = packageJson
 const dist = 'lib'
 const globals = {
     'three': 'THREE',
+    'three/webgpu': 'THREE_WEBGPU',
+    'three/tsl': 'THREE_TSL',
     'ts-browser-helpers': 'ts-browser-helpers',
     'uiconfig.js': 'uiconfig.js',
     '@repalash/popmotion': 'popmotion',

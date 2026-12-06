@@ -47,6 +47,20 @@ export class LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> ext
 
     public readonly isLineMaterial2 = true
 
+    // WebGPURenderer draws this material with Line2NodeMaterial, whose shader reads these from the rendered material
+    get scale() { // the dash scale, under the name of LineDashedMaterial
+        return this.dashScale
+    }
+    get _useDash() {
+        return this.dashed
+    }
+    get _useWorldUnits() {
+        return this.worldUnits
+    }
+    get _useAlphaToCoverage() {
+        return this.alphaToCoverage
+    }
+
     readonly appliedMeshes: Set<IObject3D> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
     dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}

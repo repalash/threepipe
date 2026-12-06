@@ -8,6 +8,7 @@ import {uiFolderContainer, uiSlider, uiToggle, uiVector} from 'uiconfig.js'
 @uiFolderContainer('HDRi Ground')
 export class HDRiGroundPlugin extends AViewerPluginSync {
     static readonly PluginType = 'HDRiGroundPlugin'
+    static readonly WebGLOnly = true // changes the background box mesh of WebGLRenderer
 
     @serialize()
     @onChange(HDRiGroundPlugin.prototype.setDirty)

@@ -1,4 +1,3 @@
-import {HiddenPageClock} from './HiddenPageClock'
 import {
     AddEquation,
     BasicShadowMap,
@@ -16,26 +15,23 @@ import {
     OneMinusConstantAlphaFactor,
     PCFShadowMap,
     PCFSoftShadowMap,
-    RenderTargetOptions,
     ShaderChunk,
     ShaderLib,
     ShadowMapType,
     Timer,
-    Vector2,
     Vector4,
     VSMShadowMap,
     WebGLRenderer,
     WebGLRenderTarget,
     WebGLShadowMap,
 } from 'three'
-import {EffectComposer2, IPassID, IPipelinePass, sortPasses} from '../postprocessing'
+import {EffectComposer2} from '../postprocessing'
 import {IRenderTarget} from './RenderTarget'
-import {RenderTargetManager} from './RenderTargetManager'
+import {BaseRenderManager} from './BaseRenderManager'
 import {IShaderPropertiesUpdater} from '../materials'
 import {
     IRenderManager,
     type IRenderManagerOptions,
-    IRenderManagerUpdateEvent,
     ICamera,
     IScene,
     ITexture,
@@ -45,24 +41,16 @@ import {
 import {
     base64ToArrayBuffer,
     canvasFlipY,
-    Class,
-    getOrCall,
-    onChange2,
     serializable,
     serialize,
 } from 'ts-browser-helpers'
 import {
-    uiButton,
-    uiConfig,
     uiDropdown,
     uiFolderContainer,
-    uiMonitor,
-    UiObjectConfig,
-    uiSlider,
     uiToggle,
 } from 'uiconfig.js'
 import {UiTags} from '../ui/uiconfig'
-import {bindToValue, generateUUID, textureDataToImageData} from '../three'
+import {bindToValue, textureDataToImageData} from '../three'
 import {BlobExt, EXRExporter2} from '../assetmanager'
 import {IRenderManagerEventMap, RendererBlitOptions} from '../core/IRenderer'
 
@@ -71,24 +59,11 @@ const pcfSoftToPcf = (type: ShadowMapType) => type === PCFSoftShadowMap ? PCFSha
 
 @serializable('RenderManager')
 @uiFolderContainer('Render Manager')
-export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEventMap> extends RenderTargetManager<IRenderManagerEventMap&TE> implements IShaderPropertiesUpdater, IRenderManager<IRenderManagerEventMap&TE> {
+export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEventMap> extends BaseRenderManager<IRenderManagerEventMap&TE> implements IShaderPropertiesUpdater, IRenderManager<IRenderManagerEventMap&TE> {
     private readonly _isWebGL2: boolean
     private readonly _composer: EffectComposer2
     private readonly _context: WebGLRenderingContext
-    @uiMonitor('Render Size')
-    private readonly _renderSize = new Vector2(512, 512) // this is updated automatically.
     protected readonly _renderer: IWebGLRenderer<this>
-    private _renderScale = 1.
-    @uiSlider('Render Scale', [0.1, 8], 0.05) // keep here in code so its at the top in the UI
-    get renderScale(): number {
-        return this._renderScale
-    }
-    set renderScale(value: number) {
-        if (value !== this._renderScale) {
-            this._renderScale = value
-            this.setSize(undefined, undefined, true)
-        }
-    }
 
     @serialize()
     // PCFSoftShadowMap is deprecated in three.js r182 (PCFShadowMap is soft): three.js warns and uses PCFShadowMap. A
@@ -255,14 +230,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         }
     }
 
-    @uiConfig(undefined, {label: 'Passes', tags: [UiTags.Advanced], order: 1000})
-    private _passes: IPipelinePass[] = []
-    private _pipeline: IPassID[] = []
-    private _passesNeedsUpdate = true
-    private _frameCount = 0
-    private _lastTime = 0
-    private _totalFrameCount = 0
-
     public static readonly POWER_PREFERENCE: WebGLPowerPreference = 'high-performance'
 
     get renderer() {return this._renderer}
@@ -273,80 +240,9 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
      */
     @uiToggle() @serialize() stableNoise = false
 
-    public frameWaitTime = 0 // time to wait before next frame // used by canvas recorder //todo/
-
-    protected _dirty = true
-
-    /**
-     * Set autoBuildPipeline = false to be able to set the pipeline manually.
-     */
-    @onChange2(RenderManager.prototype.rebuildPipeline)
-    public autoBuildPipeline = true
-
-    @uiButton('Rebuild Pipeline', {sendArgs: false, tags: [UiTags.Advanced]})
-    rebuildPipeline(setDirty = true): void {
-        this._passesNeedsUpdate = true
-        if (setDirty) {
-            this._updated({change: 'rebuild'})
-            this.uiConfig?.uiRefresh?.(true, 'postFrame', 1)
-        }
-    }
-
-    /**
-     * Regenerates the render pipeline by resolving dependencies and sorting the passes.
-     * This is called automatically when the passes are changed.
-     */
-    private _refreshPipeline(): IPassID[] {
-        if (!this.autoBuildPipeline) return this._pipeline
-        const ps = this._passes
-        try {
-            this._pipeline = sortPasses(ps)
-        } catch (e) {
-            console.error('RenderManager: Unable to sort rendering passes', e)
-        }
-        return this._pipeline
-    }
-
-    animationLoop(time: number, frame?:XRFrame) {
-        // while the page is hidden two clocks can bring frames (the worker of keepRenderingWhenHidden, and a late
-        // requestAnimationFrame, whose time is when its frame began): a time older than the last frame does not step back
-        const deltaTime = Math.max(0, time - this._lastTime)
-        this._lastTime = Math.max(time, this._lastTime)
-        this.frameWaitTime -= deltaTime
-        if (this.frameWaitTime > 0) return
-        this.frameWaitTime = 0
-        this.dispatchEvent({type: 'animationLoop', deltaTime, time, renderer: this._renderer, xrFrame: frame})
-    }
-
-    /** Frames while the page is hidden, for {@link keepRenderingWhenHidden} */
-    private _hiddenClock: HiddenPageClock
-
-    /**
-     * Keeps rendering while the page is hidden, where the browser stops `requestAnimationFrame`: a clock in a worker drives
-     * the frames at about 60 a second until the page is visible again. For a task that must not pause, like a recording;
-     * it uses the CPU and GPU in the background. Each key holds it until {@link stopRenderingWhenHidden} with that key.
-     * Not in WebXR, whose session drives its own frames. As of November 2026, works in Chromium browsers;
-     * Safari pauses a hidden tab anyway.
-     * See {@link HiddenPageClock}.
-     */
-    keepRenderingWhenHidden(key: string): void {
-        this._hiddenClock.hold(key)
-    }
-
-    /** Stops what {@link keepRenderingWhenHidden} started for this key */
-    stopRenderingWhenHidden(key: string): void {
-        this._hiddenClock.release(key)
-    }
-
-    constructor({canvas, alpha = true, renderScale = 1, powerPreference, targetOptions}:IRenderManagerOptions) {
-        super()
-        this.animationLoop = this.animationLoop.bind(this)
-        this._hiddenClock = new HiddenPageClock(time => {
-            if (!this._renderer.xr.isPresenting) this.animationLoop(time)
-        })
-        // this._xrPreAnimationLoop = this._xrPreAnimationLoop.bind(this)
-        this._renderSize = new Vector2(canvas.clientWidth, canvas.clientHeight)
-        this._renderScale = renderScale
+    constructor(options: IRenderManagerOptions) {
+        super(options)
+        const {canvas, alpha = true, powerPreference, targetOptions} = options
         this._renderer = this._initWebGLRenderer(canvas, alpha, targetOptions?.stencilBuffer ?? false, powerPreference)
         this._context = this._renderer.getContext()
         this._isWebGL2 = this._renderer.capabilities.isWebGL2
@@ -397,30 +293,17 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         return upgradeWebGLRenderer.call(renderer, this)
     }
 
-    setSize(width?: number, height?: number, force = false) {
-        if (!force &&
-            (width ? Math.abs(width - this._renderSize.width) : 0) +
-            (height ? Math.abs(height - this._renderSize.height) : 0) < 0.1
-        ) return
-
-        if (width) this._renderSize.width = width
-        if (height) this._renderSize.height = height
+    protected _setRendererSize(width: number, height: number, pixelRatio: number) {
         if (!(this.webglRenderer.xr.enabled && this.webglRenderer.xr.isPresenting)) {
-            this._renderer.setSize(this._renderSize.width, this._renderSize.height, false)
-            this._renderer.setPixelRatio(this._renderScale)
+            this._renderer.setSize(width, height, false)
+            this._renderer.setPixelRatio(pixelRatio)
         }
-        this._composer.setPixelRatio(this._renderScale, false)
-        this._composer.setSize(this._renderSize.width, this._renderSize.height)
+        this._composer.setPixelRatio(pixelRatio, false)
+        this._composer.setSize(width, height)
+    }
 
-        this.resizeTrackedTargets()
-
-        // console.log('setSize', {...this._renderSize}, this._trackedTargets.length)
-
-        this.dispatchEvent({type: 'resize'})
-        this._updated({change: 'size', data: this._renderSize.toArray()})
-        this.reset()
-        this.uiConfig?.uiRefresh?.(true, 'postFrame', 0)
-
+    protected _isPresentingXR(): boolean {
+        return this._renderer.xr.isPresenting
     }
 
     // render(scene: RenderScene): void {
@@ -430,11 +313,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     //     this._renderer.render(scene.threeScene, camera)
     //     // todo gizmos
     // }
-
-    /**
-     * Default value for renderToScreen in {@link render}
-     */
-    defaultRenderToScreen = true
 
     render(scene: IScene, renderToScreen?: boolean): void {
         if (this._passesNeedsUpdate) {
@@ -468,36 +346,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._dirty = false
     }
 
-    // todo better name
-    incRenderToScreen() {
-        this._frameCount += 1
-        this._totalFrameCount += 1
-    }
-
-    onPostFrame = () => {
-        for (const pass of this._passes) {
-            if (pass.enabled && pass.onPostFrame) pass.onPostFrame?.(this)
-        }
-    }
-
-    get needsRender(): boolean {
-        if (this.renderSize.x < 1 || this.renderSize.y < 1) return false
-        this._dirty = this._dirty || this._passes.findIndex(value => getOrCall(value.dirty)) >= 0 // todo: check for enabled passes only.
-        return this._dirty
-    }
-
-    setDirty(reset = false): void {
-        this._dirty = true
-        if (reset) this.reset()
-        // do NOT call _updated from here.
-    }
-
-    reset(): void {
-        this._frameCount = 0
-        this._dirty = true
-        // do NOT call _updated from here.
-    }
-
     resetShadows(): void {
         this._renderer.shadowMap.needsUpdate = true
     }
@@ -521,7 +369,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     }
 
     dispose(clear = true): void {
-        this._hiddenClock.dispose()
         super.dispose(clear)
         this._renderer.dispose()
     }
@@ -538,60 +385,10 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         return this
     }
 
-    // region Passes
-
-    registerPass(pass: IPipelinePass, replaceId = true): void {
-        if (replaceId) {
-            for (const pass1 of [...this._passes]) {
-                if (pass.passId === pass1.passId) this.unregisterPass(pass1)
-            }
-        }
-        this._passes.push(pass)
-        pass.onRegister?.(this)
-        this.rebuildPipeline(false)
-        this._updated({change: 'registerPass', pass})
-        this.uiConfig?.uiRefresh?.(true, 'postFrame', 1)
-    }
-
-    unregisterPass(pass: IPipelinePass): void {
-        const i = this._passes.indexOf(pass)
-        if (i >= 0) {
-            pass.onUnregister?.(this)
-            this._passes.splice(i, 1)
-            this.rebuildPipeline(false)
-            this._updated({change: 'unregisterPass', pass})
-            this.uiConfig?.uiRefresh?.(true, 'postFrame', 1)
-        }
-    }
-
-    // endregion
-
     // region Getters and Setters
 
-    get frameCount(): number {
-        return this._frameCount
-    }
-    get totalFrameCount(): number {
-        return this._totalFrameCount
-    }
-    resetTotalFrameCount(): void {
-        this._totalFrameCount = 0
-    }
-    set pipeline(value: IPassID[]) {
-        this._pipeline = value
-        if (this.autoBuildPipeline) {
-            console.warn('RenderManager: pipeline changed, but autoBuildPipeline is true. This will not have any effect.')
-        }
-        this.rebuildPipeline()
-    }
-    get pipeline(): IPassID[] {
-        return this._pipeline
-    }
     get composer(): EffectComposer2 {
         return this._composer
-    }
-    get passes(): IPipelinePass[] {
-        return this._passes
     }
     get isWebGL2(): boolean {
         return this._isWebGL2
@@ -601,14 +398,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     }
     get composerTarget2(): IRenderTarget {
         return this._composer.renderTarget2
-    }
-
-    /**
-     * The size set in the three.js renderer.
-     * Final size is renderSize * renderScale
-     */
-    get renderSize(): Vector2 {
-        return this._renderSize
     }
 
     get context(): WebGLRenderingContext {
@@ -919,95 +708,6 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
 
     // endregion
 
-
-    // region Events Dispatch
-
-    uiConfig?: UiObjectConfig
-    private _updated(data?: IRenderManagerUpdateEvent) {
-        this.dispatchEvent({...data, type: 'update'})
-    }
-
-    // endregion
-
-    protected _createTargetClass(clazz: Class<WebGLRenderTarget>, size: number[], options: RenderTargetOptions): IRenderTarget {
-        const processNewTarget = this._processNewTarget
-        const disposeTarget = this.disposeTarget.bind(this)
-        return new class RenderTarget extends clazz implements IRenderTarget {
-            isTemporary?: boolean
-            sizeMultiplier?: number
-            uuid: string
-            readonly assetType = 'renderTarget'
-            name = 'RenderTarget'
-            // texture: ValOrArr<Texture&{_target: IRenderTarget}>
-            declare textures: ITexture[]
-            get texture(): ITexture {
-                return this.textures[0]
-            }
-            set texture(value: ITexture) {
-                this.textures[0] = value
-            }
-
-            constructor(public readonly renderManager: IRenderManager, ...ps: any[]) {
-                super(...ps)
-                this.uuid = generateUUID()
-                const ops = ps[ps.length - 1] as RenderTargetOptions
-                const colorSpace = ops?.colorSpace
-                this._initTexture(colorSpace)
-            }
-
-            private _initTexture(colorSpace?: string) {
-                const init = (t: ITexture)=>{
-                    if (colorSpace !== undefined) t.colorSpace = colorSpace
-                    if (!t.userData) t.userData = {}
-                    t._target = this
-                    ;(t as any).toJSON = () => ({ // todo use readRenderTargetPixels as data url or data buffer.
-                        isRenderTargetTexture: true,
-                    }) // so that it doesn't get serialized
-                }
-                if (Array.isArray(this.textures) && this.textures.length > 1) {
-                    this.textures.forEach(init)
-                } else {
-                    init(this.texture)
-                }
-            }
-
-            setSize(w: number, h: number, depth?: number) {
-                super.setSize(Math.floor(w), Math.floor(h), depth)
-                // console.log('setSize', w, h, depth)
-                return this
-            }
-
-            clone(trackTarget = true): any {
-                if (this.isTemporary) throw 'Cloning temporary render targets not supported' // todo why?
-                if (Array.isArray(this.texture)) throw 'Cloning multiple render targets not supported'
-                // Note: todo: webgl render target.clone messes up the texture, by not copying isRenderTargetTexture prop and maybe some other stuff. So its better to just create a new one
-                // const cloned = super.clone() as IRenderTarget
-                const cloned = new (this.constructor as Class<typeof this>)(this.renderManager)
-                cloned.copy(this as any)
-                cloned._initTexture((Array.isArray(this.texture) ? this.texture[0] : this.texture)?.colorSpace)
-                const tex = cloned.texture
-                if (Array.isArray(tex)) tex.forEach(t => t.isRenderTargetTexture = true)
-                else tex.isRenderTargetTexture = true
-                return processNewTarget(cloned, this.sizeMultiplier || 1, trackTarget)
-            }
-
-            // copy(source: IRenderTarget|RenderTarget): this {
-            //     super.copy(source as any)
-            //     return this
-            // }
-
-            // Note - by default unregister need to be false.
-            dispose(unregister = false) {
-                if (unregister === true) disposeTarget(this, true)
-                else super.dispose()
-            }
-
-            // required for uiconfig.js. see UiConfigMethods.getValue
-            // eslint-disable-next-line @typescript-eslint/naming-convention
-            _ui_isPrimitive = true
-
-        }(this, ...size, options)
-    }
 
     static ShaderChunk = ShaderChunk
     static ShaderLib = ShaderLib
