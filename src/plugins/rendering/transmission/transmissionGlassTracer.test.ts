@@ -3,9 +3,9 @@
  * in the scene).
  */
 import {expect, test} from 'vitest'
-import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, SphereGeometry, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, SphereGeometry, Texture, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
-import {TransmissionGlassTracer, TransmissionTracerBVHLib} from './TransmissionGlassTracer'
+import {TransmissionGlassTracer, TransmissionTracerBVHLib, transmissionAlphaCutDiscards} from './TransmissionGlassTracer'
 
 const camera = new PerspectiveCamera()
 
@@ -320,4 +320,31 @@ test('the clipping table has the planes of each traced material as three clips t
     renderer.clippingPlanes = []
     tracer.update(scene, camera, renderer)
     expect(tracer.clipped).toBe(false)
+})
+
+test('a material whose alpha cut discards a part of its surface is not traced; the BVH is rebuilt without it', () => {
+    const glass = (p: Partial<MeshPhysicalMaterial>) => Object.assign(new MeshPhysicalMaterial({transmission: 1, thickness: 1}), p)
+    // the cut keeps all of it: traced
+    expect(transmissionAlphaCutDiscards(glass({}))).toBe(false)
+    expect(transmissionAlphaCutDiscards(glass({alphaTest: 0.5, opacity: 1}))).toBe(false)
+    expect(transmissionAlphaCutDiscards(glass({alphaTest: 0.5, opacity: 0.5}))).toBe(false) // discard where alpha < 0.5
+    expect(transmissionAlphaCutDiscards(glass({alphaHash: true, opacity: 1}))).toBe(false)
+    expect(transmissionAlphaCutDiscards(glass({opacity: 0}))).toBe(false) // no cut: drawn, transparent
+    // it discards: all of it, or per pixel from a texture's alpha
+    expect(transmissionAlphaCutDiscards(glass({alphaTest: 0.5, opacity: 0}))).toBe(true)
+    expect(transmissionAlphaCutDiscards(glass({alphaTest: 0.5, map: new Texture()}))).toBe(true)
+    expect(transmissionAlphaCutDiscards(glass({alphaTest: 0.5, alphaMap: new Texture()}))).toBe(true)
+    expect(transmissionAlphaCutDiscards(glass({alphaHash: true, opacity: 0.5}))).toBe(true)
+
+    const {scene, traced} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    expect(tracer.update(scene, camera)).toBe(true)
+    traced.alphaTest = 0.5
+    traced.opacity = 0
+    expect(tracer.tracesMaterial(traced)).toBe(false)
+    expect(tracer.update(scene, camera)).toBe(false) // its only glass: nothing traced
+    expect(tracer.ready).toBe(false)
+    traced.opacity = 1
+    expect(tracer.update(scene, camera)).toBe(true)
 })
