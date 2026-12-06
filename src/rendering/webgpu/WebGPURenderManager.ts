@@ -4,6 +4,7 @@ import {
     CineonToneMapping,
     Light,
     LightShadow,
+    Material,
     LinearToneMapping,
     NeutralToneMapping,
     NoToneMapping,
@@ -13,6 +14,7 @@ import {
     ToneMapping,
 } from 'three'
 import type {WebGPURenderer} from 'three/webgpu'
+import type {LineMaterial} from 'three/examples/jsm/lines/LineMaterial.js'
 import {serializable, serialize} from 'ts-browser-helpers'
 import {uiDropdown, uiFolderContainer, uiMonitor, uiSlider} from 'uiconfig.js'
 import {BaseRenderManager} from '../BaseRenderManager'
@@ -94,6 +96,7 @@ export class WebGPURenderManager extends BaseRenderManager {
     protected async _initRenderer(parameters: WebGPURendererParameters) {
         const three = await import('three/webgpu')
         const renderer = new three.WebGPURenderer(parameters)
+        renderer.library = this._createNodeLibrary(three)
         await renderer.init()
         this._renderer = renderer
         this._backendName = (renderer.backend as any).isWebGPUBackend ? 'WebGPU' : 'WebGL 2 (fallback)'
@@ -111,6 +114,20 @@ export class WebGPURenderManager extends BaseRenderManager {
         this._dirty = true
         this._updated({change: 'rendererReady'})
         await renderer.setAnimationLoop(this.animationLoop)
+    }
+
+    /**
+     * The node library of WebGPURenderer picks the node material of a material by its `type`. A fat line material has
+     * the type `'ShaderMaterial'`, so it gets `Line2NodeMaterial` here. Its shader reads the color, width, dashes and
+     * flags from the rendered material, so this works for {@link LineMaterial2} (which has the flags it reads).
+     */
+    protected _createNodeLibrary(three: ThreeWebGPUModule) {
+        return new class extends three.StandardNodeLibrary {
+            fromMaterial(material: Material) {
+                if ((material as LineMaterial).isLineMaterial) return new three.Line2NodeMaterial()
+                return super.fromMaterial(material)
+            }
+        }()
     }
 
     get renderer(): WebGPURenderer | undefined {
