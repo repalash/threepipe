@@ -256,17 +256,18 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * which would also run for every other physical material.
      */
     /**
-     * @internal for the refraction extension: whether the main camera (of the G-buffer) is a perspective camera
+     * @internal for the refraction extension: whether the camera of this render (scene.renderCamera, which the G-buffer
+     * is rendered with: the main camera, or a virtual one of VirtualCamerasPlugin) is a perspective camera
      */
     get perspectiveCamera(): boolean {
-        return (this._viewer?.scene.mainCamera as any)?.isPerspectiveCamera === true
+        return (this._viewer?.scene.renderCamera as any)?.isPerspectiveCamera === true
     }
 
     updateDepthUniforms(uniforms:{tNormalDepth: {value: Texture | null}, cameraNearFar: {value: Vector2}, projection: {value: Matrix4}}): void {
         const viewer = this._viewer
         if (!viewer) return
         uniforms.tNormalDepth.value = viewer.getPlugin(GBufferPlugin)?.normalDepthTexture ?? null
-        const camera = viewer.scene.mainCamera
+        const camera = viewer.scene.renderCamera
         uniforms.cameraNearFar.value.set(camera.near, camera.far)
         uniforms.projection.value.copy(camera.projectionMatrix)
     }
