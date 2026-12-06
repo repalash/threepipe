@@ -695,7 +695,8 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             if (refraction) {
                 const args = 'position, n, v, thickness, modelMatrix, viewMatrix, projMatrix, refractedRayExit )'
                 chunk = shaderReplaceString(chunk, callSingle, 'getTransmissionSampleRefraction( refractionCoords, roughness, ior, ' + args)
-                chunk = shaderReplaceString(chunk, callDispersion, 'getTransmissionSampleRefraction( refractionCoords, roughness, iors[ i ], ' + args)
+                // dispersion: the raw sample of the denoiser per channel, from the call with its ior
+                chunk = shaderReplaceString(chunk, callDispersion, 'getTransmissionSampleRefractionChannel( i, refractionCoords, roughness, iors[ i ], ' + args)
                 // after the sample in both branches: the path of the model for Beer's law
                 chunk = shaderReplaceString(chunk, 'volumeAttenuation( length( transmissionRay ),', 'volumeAttenuation( transmissionPathLength,', {replaceAll: true})
             } else {
