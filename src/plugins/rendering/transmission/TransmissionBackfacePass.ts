@@ -330,12 +330,17 @@ export function copyFlatShading(material: Material, source: Material | undefined
 /**
  * GLSL: the outward face normal (view space) of the fragment from its view position, with FLAT_SHADED
  * ({@link copyFlatShading}). As three's normal_fragment_begin, the cross product of the derivatives faces the camera:
- * a back face faces away from it outward.
+ * a back face faces away from it outward. three draws a BackSide material with the front face flipped (FLIP_SIDED), so
+ * gl_FrontFacing is true on the back faces there.
  */
 export const flatFaceNormal = glsl`
     vec3 transmissionFlatNormal(const in vec3 viewPosition) {
         vec3 n = normalize(cross(dFdx(viewPosition), dFdy(viewPosition)));
+        #ifdef FLIP_SIDED
+        return gl_FrontFacing ? -n : n;
+        #else
         return gl_FrontFacing ? n : -n;
+        #endif
     }
 `
 
