@@ -33,6 +33,16 @@ export function transmissionAlphaCutDiscards(material: Material): boolean {
 }
 
 /**
+ * Whether `material` moves its vertices with a displacement map (three's displacementmap chunk: a map, and a scale or
+ * a bias). Such a material is not traced ({@link TransmissionGlassTracer.tracesMaterial}): the BVH has the positions of
+ * the geometry, the render draws the displaced ones.
+ */
+export function transmissionDisplaces(material: Material): boolean {
+    const m = material as Material & {displacementMap?: unknown, displacementScale?: number, displacementBias?: number}
+    return !!m.displacementMap && (m.displacementScale !== 0 || !!m.displacementBias)
+}
+
+/**
  * The clipping of the renderer that {@link TransmissionGlassTracer.update} takes (a WebGLRenderer fits this type).
  */
 export interface TransmissionTracerClipping {
@@ -142,10 +152,12 @@ export class TransmissionGlassTracer {
     /**
      * Whether the BVH has the surfaces of `material`: visible (as the passes draw only visible materials), with no alpha
      * cut that discards a part of its surface ({@link transmissionAlphaCutDiscards}: the BVH has whole triangles, the
-     * shader does not read the material's alpha), and {@link isTracedMaterial}.
+     * shader does not read the material's alpha), no displacement ({@link transmissionDisplaces}), and
+     * {@link isTracedMaterial}.
      */
     tracesMaterial(material: Material | undefined): boolean {
-        return !!material && material.visible && !transmissionAlphaCutDiscards(material) && this.isTracedMaterial(material)
+        return !!material && material.visible && !transmissionAlphaCutDiscards(material) && !transmissionDisplaces(material) &&
+            this.isTracedMaterial(material)
     }
 
     /**

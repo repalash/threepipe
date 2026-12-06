@@ -26,7 +26,61 @@ test('the peel material draws only the objects the pass collected, not another o
     })
     pass.isPeeledMaterial = () => true
     const enabled = new Map<any, number>()
-    const renderer: any = {
+    const renderer: any = fakeRenderer(scene, () => {
+        for (const object of [seen, hidden]) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            enabled.set(object, pass.material.uniforms.peelEnabled.value)
+        }
+    })
+    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
+    expect(pass.peels(seen)).toBe(true)
+    expect(pass.peels(hidden)).toBe(false)
+    expect(enabled.get(seen)).toBe(1)
+    expect(enabled.get(hidden)).toBe(0)
+})
+
+test('the peel material displaces as the material of each object, and compiles it in only while one has a map', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    camera.position.set(0, 0, 5)
+    const map = new tp.Texture()
+    map.repeat.set(2, 3)
+    const displaced = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1, displacementMap: map, displacementScale: 0.5, displacementBias: 0.1}))
+    const plain = new tp.Mesh(new tp.SphereGeometry(), new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1}))
+    scene.add(displaced, plain)
+    const pass = new tp.TransmissionPeelPass({
+        createTarget: (o: any) => ({width: o.size.width, height: o.size.height, texture: {}, viewport: new tp.Vector4(), setSize: () => undefined}),
+        disposeTarget: () => undefined,
+    })
+    pass.isPeeledMaterial = () => true
+    const drawn = new Map<any, any>()
+    const renderer: any = fakeRenderer(scene, () => {
+        for (const object of scene.children.filter((o: any) => o.visible)) {
+            pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
+            const u = pass.material.uniforms
+            drawn.set(object, {map: u.displacementMap.value, scale: u.displacementScale.value, bias: u.displacementBias.value, transform: u.displacementMapTransform.value.clone()})
+        }
+    })
+
+    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
+    expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeDefined()
+    expect(drawn.get(displaced)).toMatchObject({map, scale: 0.5, bias: 0.1})
+    expect(drawn.get(displaced).transform.elements).toEqual(map.matrix.elements)
+    expect(drawn.get(plain)).toMatchObject({map: null, scale: 0, bias: 0})
+
+    const version = pass.material.version
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.version).toBe(version) // the same objects: no recompile
+
+    displaced.visible = false
+    pass.render(renderer, scene, camera, 64, 64)
+    expect(pass.material.defines.USE_DISPLACEMENTMAP).toBeUndefined() // no displaced object: compiled out
+    expect(pass.material.version).toBeGreaterThan(version)
+})
+
+// a renderer with the parts the pass uses; `draw` runs for the render of the scene (not the copy into the atlas)
+function fakeRenderer(scene: any, draw: () => void): any {
+    return {
         userData: {},
         autoClear: true,
         extensions: {has: () => true},
@@ -40,17 +94,8 @@ test('the peel material draws only the objects the pass collected, not another o
         setClearColor: () => undefined,
         clear: () => undefined,
         renderWithModes: (_modes: any, fn: () => void) => fn(),
-        render: (_scene: any, _camera: any) => {
-            if (_scene !== scene) return // the copy into the atlas
-            for (const object of [seen, hidden]) {
-                pass.material.onBeforeRender(renderer, scene, camera, object.geometry, object, null)
-                enabled.set(object, pass.material.uniforms.peelEnabled.value)
-            }
+        render: (_scene: any) => {
+            if (_scene === scene) draw()
         },
     }
-    expect(pass.render(renderer, scene, camera, 64, 64)).toBe(true)
-    expect(pass.peels(seen)).toBe(true)
-    expect(pass.peels(hidden)).toBe(false)
-    expect(enabled.get(seen)).toBe(1)
-    expect(enabled.get(hidden)).toBe(0)
-})
+}

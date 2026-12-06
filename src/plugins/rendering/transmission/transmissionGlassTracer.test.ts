@@ -5,7 +5,7 @@
 import {expect, test} from 'vitest'
 import {BatchedMesh, BoxGeometry, BufferGeometry, InstancedMesh, DataTexture, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Vector3} from 'three'
 import * as bvhLib from 'three-mesh-bvh'
-import {TransmissionGlassTracer, TransmissionTracerBVHLib, transmissionAlphaCutDiscards} from './TransmissionGlassTracer'
+import {TransmissionGlassTracer, TransmissionTracerBVHLib, transmissionAlphaCutDiscards, transmissionDisplaces} from './TransmissionGlassTracer'
 
 const camera = new PerspectiveCamera()
 
@@ -365,5 +365,24 @@ test('a material whose alpha cut discards a part of its surface is not traced; t
     expect(tracer.update(scene, camera)).toBe(false) // its only glass: nothing traced
     expect(tracer.ready).toBe(false)
     traced.opacity = 1
+    expect(tracer.update(scene, camera)).toBe(true)
+})
+
+test('a material with a displacement is not traced; the BVH is rebuilt without it', () => {
+    const glass = (p: Partial<MeshPhysicalMaterial>) => Object.assign(new MeshPhysicalMaterial({transmission: 1, thickness: 1}), p)
+    expect(transmissionDisplaces(glass({}))).toBe(false)
+    expect(transmissionDisplaces(glass({displacementScale: 2}))).toBe(false) // no map: three does not displace
+    expect(transmissionDisplaces(glass({displacementMap: new Texture(), displacementScale: 0}))).toBe(false)
+    expect(transmissionDisplaces(glass({displacementMap: new Texture()}))).toBe(true) // scale 1
+    expect(transmissionDisplaces(glass({displacementMap: new Texture(), displacementScale: 0, displacementBias: 0.1}))).toBe(true)
+
+    const {scene, traced} = makeScene()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    expect(tracer.update(scene, camera)).toBe(true)
+    traced.displacementMap = new Texture()
+    expect(tracer.tracesMaterial(traced)).toBe(false)
+    expect(tracer.update(scene, camera)).toBe(false) // its only glass: nothing traced
+    traced.displacementScale = 0
     expect(tracer.update(scene, camera)).toBe(true)
 })
