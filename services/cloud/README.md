@@ -65,7 +65,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
   (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
-- Sample assets: browse them at `/samples` (public). The catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
+- Sample assets: browse them at `/samples` (public). Anyone reads the catalog through `/api/v1/catalog/…` (below, `src/catalog.ts`). Its tables (`threepipe_assets`, one row per asset; `threepipe_asset_files`; `threepipe_asset_tags`; `threepipe_asset_links`) are written only with the admin token, by `scripts/sample-assets` (its README has the steps) through `POST /api/v1/catalog/assets`; their teenybase table API is admin-only. Deploying the 2026-12-07 schema: the deploy adds the columns and tables, then `npm run assets:migrate-schema -- --apply --token-file <.prod.vars>` (repository root) fills them from the rows; until it has run, a list shows broken assets, an asset only its default file, and a list's next pages fail (rows without a `key` have no cursor). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
   `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
   logs still record the full URL.
@@ -102,7 +102,10 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
 | `/drive`, `/reports`, `/account` | browser | the drive, reports (with project settings) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
 | `/samples` | anyone | the sample asset catalog to browse, search and filter, with a live 3D view of an asset (`src/samples.ts`; threepipe from unpkg, so its own content-security policy) |
-| `GET /api/v1/samples/summary` | anyone | the catalog's counts per kind and set, without assets tagged `broken` (one query, cached at the edge for 5 minutes) |
+| `GET /api/v1/catalog/assets?kind&set&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count` | anyone | catalog cards (no metadata) → `{items, next, total?}`: `status` ok by default (or wip, broken, all), `tag` repeats (all of them), `not_tag` (none of them), `key` (`<set>/<name>`, up to 100), `q` in the label or name, `order` name, created, size, triangles (`-` for descending), `limit` up to 100 (50), `cursor` the `next` of the last page, `count=1` adds the number of matches |
+| `GET /api/v1/catalog/assets/<set>/<name>`, `…/files` | anyone | one asset with its metadata, files (the default first), tags and links (`uses`, `used_by`); or only its files |
+| `GET /api/v1/catalog/summary` | anyone | counts of the `ok` assets per kind and set, of all per status, and the sets' labels (the `/samples` tabs) |
+| `POST /api/v1/catalog/assets` `{assets: [...]}` | admin token | up to 100 assets with their files and tags, in one D1 batch: a new asset, or its row updated (id and created stay) and its files and tags replaced; derives `key`, `files_main` and the tag rows |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
 | `PUT /api/v1/buckets/<samples\|e2e>/<path>` + `x-content-sha256` | staff | write-once upload to the samples / e2e snapshot bucket (R2 serves them on `SAMPLES_URL` / `E2E_URL`); e2e paths are `blobs/<sha256><ext>` |
@@ -117,6 +120,27 @@ npm run deploy                   # the first one creates the D1 database: commit
 
 The first segment (`b`: `<repo>/<ref>`) belongs to whoever uploads there first; `d/<handle>` belongs to the user with
 that username (it can't be changed). Roles (`member`, `staff`, `admin`) are set by an admin on `users.role`.
+
+## The catalog's queries
+
+Each endpoint query reads an index of `threepipe_assets` (teenybase.ts), checked with `EXPLAIN QUERY PLAN` in local D1 on a copy
+of the production catalog (5,897 assets, 2026-12-07):
+
+| Query | Index |
+|---|---|
+| a list by name, with `kind` / `set` / neither (and each next page) | (`kind`, `status`, `name`, `key`) / (`set_name`, `status`, `name`, `key`) / (`status`, `name`, `key`), in order: a page stops after `limit` rows |
+| a list by created, with `kind` | (`kind`, `status`, `created`, `key`), in order |
+| by created with `set`, or by size or triangles | the index of the filters, then the matching rows sorted |
+| `tag`, `not_tag` | the list's index, each row checked against the tag's assets from (`tag`, `asset`) of `threepipe_asset_tags` |
+| `key` | the unique index on `key` |
+| `q` | the list's index; label and name compared on the rows it gives (no text index until teenybase has FTS) |
+| `count=1` | the same filters, a covering index for `kind` / `set` / `status` alone |
+| `status=all` | no index: the whole table, sorted (admin use) |
+| an asset, its files, tags, links | (`set_name`, `name`); files (`asset`) in the order written; tags (`asset`, `tag`); links both ways |
+| the summary | covering indexes read once each: (`kind`, `status`, …), (`set_name`, `status`, …), (`status`, …) |
+
+Responses are built by `catalogJson()` (`src/catalog.ts`): `public, max-age=60` and any origin. The edge cache (the `catalog`
+cache tag, purged after a write) and the anonymous read rate limit attach there.
 
 ## Projects and reports
 

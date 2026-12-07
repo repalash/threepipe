@@ -1,5 +1,5 @@
 <!-- The sample assets page of threepipe cloud (src/samples.ts): the public catalog (threepipe_assets) for everyone, from
-     teenybase's table API and /api/v1/samples/summary. Look: /ui.css and /samples/page.css. -->
+     its API (src/catalog.ts, /api/v1/catalog/...). Look: /ui.css and /samples/page.css. -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -27,9 +27,8 @@
       <span class="sel"><select id="set" aria-label="Source"><option value="">All sources</option></select></span>
       <span class="sel"><select id="license" aria-label="Licence">
         <option value="">Any licence</option>
-        <option value="cc0">CC0, no conditions</option>
+        <option value="free">No conditions (CC0)</option>
         <option value="commercial">Commercial use allowed</option>
-        <option value="known">Licence known</option>
       </select></span>
       <span class="sel"><select id="order" aria-label="Sort">
         <option value="">Sort: name</option>

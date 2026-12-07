@@ -13,6 +13,7 @@ import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
 import {samplesRoutes} from './samples'
+import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 
 /**
@@ -51,5 +52,6 @@ projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
 samplesRoutes(app)
+catalogRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>

@@ -1,21 +1,19 @@
-/* The sample assets page (src/samples.ts): the public catalog `threepipe_assets` through teenybase's table API (no sign-in),
-   the counts from /api/v1/samples/summary. Everything about the view is in the URL (?kind, q, set, license, order, tag, a),
+/* The sample assets page (src/samples.ts): the public catalog through its API (src/catalog.ts, /api/v1/catalog/..., no
+   sign-in), the counts from its summary. Everything about the view is in the URL (?kind, q, set, license, order, tag, a),
    so a search or an asset can be shared and the back button works. The asset panel loads threepipe from unpkg on demand
    for a live 3D view. Catalog strings go through esc(); events are bound by data attributes. Shared parts: ui.client.js. */
 'use strict'
 const {el, esc, icon, toast} = UI
 
-const TABLE = '/api/v1/table/threepipe_assets'
+const API = '/api/v1/catalog/'
 // threepipe and @threepipe/plugins-extra-importers come by the page's import map (samples.html): one version of each
 const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, the previews' light too
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
-const CARD = 'id,kind,set_name,name,label,license,size,triangles,thumb_url,video_url'
 const KINDS = [['', 'All'], ['model', 'Models'], ['scene', 'Scenes'], ['hdri', 'HDRIs'], ['material', 'Materials'], ['texture', 'Textures']]
 const KIND_ONE = {model: 'Model', scene: 'Scene', hdri: 'HDRI', material: 'Material', texture: 'Texture'}
-const SETS = {'khronos': 'Khronos glTF samples', 'gltf-research-scenes': 'glTF research scenes', 'poly-haven': 'Poly Haven',
-    'ambientcg': 'ambientCG', 'models': 'threepipe models', 'scenes': 'threepipe scenes', 'demos': 'threepipe demos',
-    'minimal': 'threepipe minimal', 'tests': 'threepipe tests', 'blender': 'Blender', 'threejs': 'three.js examples'}
+// a set's label: the summary has them (src/catalog.ts CATALOG_SETS)
+const setLabel = s => S.summary?.set_info?.[s]?.label || s
 // the front page's first picks (`<set>/<name>`); the rows below it come from the catalog
 const FEATURED = ['scenes/tile_harbour', 'khronos/DamagedHelmet', 'scenes/tile_volcano', 'khronos/SheenChair', 'scenes/riad']
 // what the bundle opens without another plugin (by the file's extension or load_as)
@@ -34,7 +32,7 @@ const phone = matchMedia('(max-width: 760px)')
 const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
 /* ---------- small helpers ---------- */
-const lit = JSON.stringify // a string in a where expression
+const lit = JSON.stringify // a string in a line of code
 /**
  * The authors of a row: {name, role, kind, url?, credit?} objects (the catalog since 2026-12-05) or plain names (before).
  * A link where the author has a page; the role in brackets when it isn't plain authorship ("mrdoob (original)",
@@ -59,40 +57,39 @@ const count = n => n == null ? '' : n < 1e3 ? String(n) : n < 1e6 ? (n / 1e3).to
 const ext = u => (String(u || '').split(/[?#]/)[0].split('.').pop() || '').toLowerCase()
 const assetId = r => r.set_name + '/' + r.name
 const validId = s => /^[\w.-]{1,80}\/[\w.()-]{1,160}$/.test(String(s || '')) ? String(s) : ''
-const parse = s => { try { return JSON.parse(s || 'null') } catch (e) { return null } }
-async function table(verb, params) {
-    const r = await fetch(TABLE + '/' + verb + '?' + new URLSearchParams(params))
+/** A GET of the catalog API; params: an object, an array value repeats the parameter (tag, key) */
+async function api(path, params) {
+    const q = new URLSearchParams()
+    for (const [k, v] of Object.entries(params || {})) for (const x of [v].flat()) if (x !== '' && x !== undefined && x !== null) q.append(k, x)
+    const r = await fetch(API + path + (q.toString() ? '?' + q : ''))
     if (!r.ok) throw new Error('HTTP ' + r.status)
     return r.json()
 }
+const assetPath = id => id.split('/').map(encodeURIComponent).join('/')
 
 /* ---------- the view, in the URL ---------- */
-const S = {kind: '', q: '', set: '', license: '', order: '', tag: '', a: '', summary: null}
+// tag: the tags chosen, all of them apply
+const S = {kind: '', q: '', set: '', license: '', order: '', tag: [], a: '', summary: null}
 const FILTERS = ['kind', 'q', 'set', 'license', 'order', 'tag']
 function readUrl() {
     const p = new URLSearchParams(location.search)
-    for (const k of FILTERS) S[k] = (p.get(k) || '').slice(0, 100)
+    for (const k of FILTERS) S[k] = k === 'tag' ? [...new Set(p.getAll('tag').map(t => t.slice(0, 100)).filter(Boolean))].slice(0, 8) : (p.get(k) || '').slice(0, 100)
+    if (!LICENCES[S.license]) S.license = ''
     if (!KINDS.some(([k]) => k === S.kind)) S.kind = ''
     S.a = validId(p.get('a'))
 }
 function writeUrl(push) {
     const p = new URLSearchParams()
-    for (const k of [...FILTERS, 'a']) if (S[k]) p.set(k, S[k])
+    for (const k of [...FILTERS, 'a']) for (const v of [S[k]].flat()) if (v) p.append(k, v)
     const url = location.pathname + (p.toString() ? '?' + p : '')
     if (url !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
-const browsing = () => !!(S.kind || S.q || S.set || S.license || S.tag || S.order)
-function where(extra) {
-    const s = {...S, ...extra}, w = ['!json_contains(tags, "broken")']
-    if (s.kind) w.push('kind == ' + lit(s.kind))
-    if (s.set) w.push('set_name == ' + lit(s.set))
-    if (s.tag) w.push('json_contains(tags, ' + lit(s.tag) + ')')
-    if (s.q) w.push('(label ~ ' + lit('%' + s.q + '%') + ' | name ~ ' + lit('%' + s.q + '%') + ')')
-    if (s.license === 'cc0') w.push('license == "CC0-1.0"')
-    // LicenseRef-CC-*: a Creative Commons licence its source gives without a version (commercial use unless NC)
-    if (s.license === 'commercial') w.push('license != null & !(license ~ "%NC%") & (!(license ~ "LicenseRef%") | license ~ "LicenseRef-CC-%")')
-    if (s.license === 'known') w.push('license != null')
-    return w.join(' & ')
+const browsing = () => !!(S.kind || S.q || S.set || S.license || S.tag.length || S.order)
+// the licence filter: the columns the catalog derives from each licence (commercial, attribution)
+const LICENCES = {free: {label: 'No conditions', params: {commercial: 1, attribution: 0}}, commercial: {label: 'Commercial use', params: {commercial: 1}}}
+/** The list's parameters for the view (status ok: the catalog's default) */
+function query() {
+    return {kind: S.kind, set: S.set, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params}
 }
 
 /* ---------- toolbar ---------- */
@@ -103,8 +100,8 @@ function drawToolbar() {
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
     const sets = S.summary ? Object.entries(S.summary.sets).sort((a, b) => b[1] - a[1]) : []
     el('set').innerHTML = '<option value="">All sources</option>' + sets.map(([s, n]) =>
-        '<option value="' + esc(s) + '"' + (S.set === s ? ' selected' : '') + '>' + esc(SETS[s] || s) + ' (' + esc(count(n)) + ')</option>').join('')
-    if (S.set && !sets.some(([s]) => s === S.set)) el('set').insertAdjacentHTML('beforeend', '<option selected value="' + esc(S.set) + '">' + esc(SETS[S.set] || S.set) + '</option>')
+        '<option value="' + esc(s) + '"' + (S.set === s ? ' selected' : '') + '>' + esc(setLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
+    if (S.set && !sets.some(([s]) => s === S.set)) el('set').insertAdjacentHTML('beforeend', '<option selected value="' + esc(S.set) + '">' + esc(setLabel(S.set)) + '</option>')
     el('license').value = S.license; el('order').value = S.order
     if (el('q') !== document.activeElement) el('q').value = S.q
 }
@@ -126,11 +123,12 @@ const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><spa
 
 /* ---------- the front page ---------- */
 const ROWS = [
-    {title: 'Procedural scenes', text: 'Dioramas and places built in code with threepipe, as GLB with their recipe', kind: 'scene', where: 'kind == "scene" & url ~ "%.glb"', order: 'name', wide: true},
-    {title: 'Models', text: 'glTF showcase models, with turntables', kind: 'model', where: 'kind == "model" & json_contains(tags, "showcase")', order: 'name'},
-    {title: 'HDRIs', text: 'Environment maps from Poly Haven and ambientCG', kind: 'hdri', where: 'kind == "hdri"', order: '-created', wide: true},
-    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', kind: 'material', where: 'kind == "material"', order: '-created'},
-    {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', set: 'models', where: 'set_name == "models"', order: 'name'},
+    // the scenes without their gallery pages (tag page): the ones that open in 3D
+    {title: 'Procedural scenes', text: 'Dioramas and places built in code with threepipe, as GLB with their recipe', kind: 'scene', query: {kind: 'scene', not_tag: 'page'}, wide: true},
+    {title: 'Models', text: 'glTF showcase models, with turntables', kind: 'model', query: {kind: 'model', tag: 'showcase'}},
+    {title: 'HDRIs', text: 'Environment maps from Poly Haven and ambientCG', kind: 'hdri', query: {kind: 'hdri', order: '-created'}, wide: true},
+    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', kind: 'material', query: {kind: 'material', order: '-created'}},
+    {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', set: 'models', query: {set: 'models'}},
 ]
 let homeToken = 0
 async function drawHome() {
@@ -143,11 +141,11 @@ async function drawHome() {
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
             + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span></div>'.repeat(8) + '</div></section>').join('')
         + '</div>'
-    const featured = table('select', {where: FEATURED.map(id => { const [s, n] = id.split('/'); return '(set_name == ' + lit(s) + ' & name == ' + lit(n) + ')' }).join(' | '), select: CARD, limit: 10})
-        .then(rows => FEATURED.map(id => rows.find(r => assetId(r) === id)).filter(Boolean))
+    const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
+        .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
     featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
         .catch(() => { if (el('featured')) el('featured').remove() })
-    ROWS.forEach((r, i) => table('list', {where: r.where + ' & !json_contains(tags, "broken")', select: CARD, order: r.order, limit: 16}).then(({items, total: n}) => {
+    ROWS.forEach((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
         el('row' + i).innerHTML = items.map(x => card(x)).join('')
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
@@ -155,15 +153,16 @@ async function drawHome() {
 }
 
 /* ---------- the results ---------- */
-let grid = {offset: 0, total: 0, loading: false, token: 0}
+// a page of results continues after the last one (the API's cursor); `started`: the first page asked for
+let grid = {next: null, started: false, total: 0, shown: 0, loading: false, token: 0}
 async function drawResults() {
     const token = ++grid.token
-    grid = {offset: 0, total: 0, loading: false, token}
-    // what narrows the list, each removable on its own
-    const LICENCES = {cc0: 'CC0', commercial: 'Commercial use', known: 'Licence known'}
-    const chips = [S.q && ['q', '“' + S.q + '”'], S.tag && ['tag', '#' + S.tag], S.set && ['set', SETS[S.set] || S.set], S.license && ['license', LICENCES[S.license] || S.license]].filter(Boolean)
+    grid = {next: null, started: false, total: 0, shown: 0, loading: false, token}
+    // what narrows the list, each removable on its own (a tag on its own: data-untag)
+    const chips = [S.q && ['data-unset="q"', '“' + S.q + '”'], ...S.tag.map(t => ['data-untag="' + esc(t) + '"', '#' + t]),
+        S.set && ['data-unset="set"', setLabel(S.set)], S.license && ['data-unset="license"', LICENCES[S.license].label]].filter(Boolean)
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
-        + chips.map(([k, label]) => '<button type="button" class="chip" data-unset="' + k + '" title="Remove this filter">' + esc(label) + icon('x') + '</button>').join('')
+        + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + esc(label) + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
         + '<div class="grid" id="grid"></div><div id="more"></div><div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
@@ -171,27 +170,30 @@ async function drawResults() {
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
 }
 async function more() {
-    if (grid.loading || grid.offset && grid.offset >= grid.total) return
+    if (grid.loading || grid.started && !grid.next) return
     const token = grid.token
     let landed = false
     grid.loading = true
     // placeholders only while a page loads
-    if (el('more')) el('more').innerHTML = skeletons(grid.offset ? (phone.matches ? 2 : 5) : (phone.matches ? 4 : 10))
+    if (el('more')) el('more').innerHTML = skeletons(grid.started ? (phone.matches ? 2 : 5) : (phone.matches ? 4 : 10))
     try {
-        const {items, total} = await table('list', {where: where(), select: CARD, order: S.order || 'name', limit: PAGE, offset: grid.offset})
+        // the first page also counts the matches
+        const first = !grid.started
+        const {items, next, total} = await api('assets', {...query(), limit: PAGE, cursor: grid.next, ...first ? {count: 1} : {}})
         if (token !== grid.token) return
-        grid.total = total; grid.offset += items.length
+        if (first) grid.total = total
+        grid.started = true; grid.next = next; grid.shown += items.length
         el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
-        el('found').textContent = total.toLocaleString() + (total === 1 ? ' asset' : ' assets')
+        el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
         el('more').innerHTML = ''
         landed = true
-        if (grid.offset >= total && !total) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
+        if (!grid.shown) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
         if (token === grid.token) el('more').innerHTML = '<div class="empty"><p class="err">Could not read the catalog (' + esc(e.message) + ').</p><button data-retry>Try again</button></div>'
     } finally { if (token === grid.token) grid.loading = false }
     // the end marker may still be in reach after a page lands (the observer only reports changes): load the next one now.
     // Not after a failure: that waits for Try again
-    if (landed && token === grid.token && grid.offset < grid.total && nearEnd()) requestAnimationFrame(() => more())
+    if (landed && token === grid.token && grid.next && nearEnd()) requestAnimationFrame(() => more())
 }
 const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
 // the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
@@ -214,14 +216,15 @@ async function drawPanel() {
     document.querySelectorAll('.sample[data-a="' + CSS.escape(S.a) + '"]').forEach(c => c.classList.add('on'))
     closeStage()
     // the asset this call shows: a later call (another asset, or the panel closed) changes `open`, and this one stops
-    const id = S.a, [set, name] = id.split('/')
+    const id = S.a
     el('panel').innerHTML = '<div class="ph"><h2>…</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="stage"></div>'
     let r
-    try { [r] = await table('select', {where: 'set_name == ' + lit(set) + ' & name == ' + lit(name), limit: 1}) } catch (e) { r = null }
+    try { r = await api('assets/' + assetPath(id)) } catch (e) { r = null }
     if (open !== id) return
     if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
-    const m = parse(r.metadata) || {}, tags = parse(r.tags) || [], authors = parse(r.authors) || []
-    const files = m.files && m.files.length ? m.files : [{url: r.url, size: r.size, format: ext(r.url), default: true}]
+    const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || []
+    // its files, the default first; an embedded texture has none (its url is its model's file)
+    const files = r.files && r.files.length ? r.files : [{url: r.url, size: r.size, format: ext(r.url), is_default: true}]
     const main = files[0], loadAs = main.load_as
     const format = (loadAs || ext(main.url))
     // an embedded texture's url is its model's file (the guide's Textures): it keeps its image, not the whole model in 3D
@@ -247,7 +250,7 @@ async function drawPanel() {
     ].filter(Boolean)
     const pageLink = location.origin + '/samples?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
-    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(KIND_ONE[r.kind] || r.kind) + ' · ' + esc(SETS[r.set_name] || r.set_name) + '</span></h2>'
+    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(KIND_ONE[r.kind] || r.kind) + ' · ' + esc(setLabel(r.set_name)) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
         + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : '')
@@ -278,11 +281,11 @@ async function drawPanel() {
         + (gen ? '<div class="muted">GeneratorPlugin builds it live (its parameters, seed, animation); the GLB under Files opens in any viewer.</div>' : '')
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
-        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f, files.length > 1)) + (f.default ? '<small>default</small>' : '') + '</span>'
+        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f, files.length > 1)) + (f.is_default ? '<small>default</small>' : '') + '</span>'
             + '<span class="z">' + esc([f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)].filter(Boolean).join(' · ')) + '</span>'
             + '<button class="icon ghost" data-copy="' + esc(f.url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
             + '<a class="btn icon ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>').join('')
-        + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more in metadata.files</div>' : '') + '</div></div>'
+        + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
         + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
     // small files open in 3D at once; large ones (a world of 60 MB) on a click
@@ -326,7 +329,7 @@ async function startStage() {
         }
         // threepipe 0.7.0's GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
         // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
-        if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + a.r.tags)) {
+        if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + JSON.stringify(a.r.tags || []))) {
             window.MeshoptDecoder = window.MeshoptDecoder || (await import(T.GLTFMeshOptDecodePlugin.DECODER_URL)).MeshoptDecoder
             await window.MeshoptDecoder.ready
             // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
@@ -582,22 +585,24 @@ document.addEventListener('click', e => {
         }
         return
     }
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
         UI.login(el('login'), {title: 'Sign in to threepipe cloud', text: 'Your drive, your reports and the keys of your apps. The samples stay open to everyone.', redirect: location.pathname + location.search})
         el('login').querySelector('.card')?.insertAdjacentHTML('beforeend', '<a class="btn ghost" href="' + esc(location.pathname + location.search) + '">Back to the samples</a>')
-    } else if (t.dataset.kind !== undefined) go({kind: t.dataset.kind, tag: ''}, true) // a tag belongs to its kind's assets
+    } else if (t.dataset.kind !== undefined) go({kind: t.dataset.kind, tag: []}, true) // a tag belongs to its kind's assets
     else if (t.dataset.unset) go({[t.dataset.unset]: ''}, true)
+    else if (t.dataset.untag !== undefined) go({tag: S.tag.filter(x => x !== t.dataset.untag)}, true)
     else if (t.dataset.a) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return // a new tab
         e.preventDefault(); go({a: t.dataset.a}, true)
     } else if (t.hasAttribute('data-close')) go({a: ''}, true)
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
-    else if (t.dataset.tag) go({tag: t.dataset.tag, kind: '', a: phone.matches ? '' : S.a}, true)
+    // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
+    else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: phone.matches ? '' : S.a}, true)
     else if (t.dataset.see !== undefined) { const r = ROWS[+t.dataset.see]; go(r.set ? {set: r.set} : {kind: r.kind}, true) }
-    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', set: '', license: '', order: '', tag: ''}, true)
+    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', set: '', license: '', order: '', tag: []}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))
@@ -688,8 +693,7 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 readUrl()
 UI.side('samples', '', false, true)
 draw(); drawPanel()
-fetch('/api/v1/samples/summary').then(r => r.ok ? r.json() : null).then(s => {
-    if (!s) return
+api('summary').then(s => {
     S.summary = s; drawToolbar()
     if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + ' free 3D models, procedural models and scenes, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.' }
 }).catch(() => undefined)
