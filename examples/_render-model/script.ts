@@ -248,8 +248,9 @@ async function render() {
     // a zip gives what was in it, a list
     const model = Array.isArray(loaded) ? loaded.length === 1 ? loaded[0] : viewer.scene.modelRoot : loaded
     if (!model || Array.isArray(loaded) && !loaded.length) throw new Error('nothing loaded')
+    let studioKey: any
     if (kind === 'material' && ball) {
-        setupMaterialStudio(viewer, model, {stageColor, stand: query.get('stand') ?? undefined})
+        studioKey = setupMaterialStudio(viewer, model, {stageColor, stand: query.get('stand') ?? undefined}).key
         const surface = model.userData.surfaceMeshes ?? [], material = surface[0]?.material
         applyRealScale(material, surface, materialSize)
         placeTilingView(viewer, model, material, materialSize, tilingView)
@@ -376,6 +377,28 @@ async function render() {
         const clips = query.get('play') ? JSON.parse(query.get('play')!) as string[] : undefined
         const clipSeconds = parseFloat(query.get('playSeconds') ?? '') || animation.animationDuration / 1000
         const seconds = animated ? Math.min(8, Math.max(videoSeconds, clipSeconds)) : videoSeconds
+        if (studioKey) {
+            // a material: the camera stays and the light turns around the ball (the HDRI and the key light together),
+            // so the highlights sweep over the maps (Palash, 2026-12-05: "light rotate is a good idea, we can render
+            // video with that instead of turntable for mats"). A swing (`lightTurn` degrees to each side and back, default
+            // 70) keeps the light in front, so the backdrop, lit by the same light, stays bright; 360 is a full turn.
+            // Both loop.
+            const arc = parseFloat(query.get('lightTurn') ?? '70') * Math.PI / 180
+            const angleAt = (v: number) => arc >= Math.PI * 2 - 1e-6 ? v * Math.PI * 2 : arc * Math.sin(v * Math.PI * 2)
+            const popmotion = viewer.getPlugin(PopmotionPlugin)!
+            const keyOffset = studioKey.position.clone().sub(studioKey.target.position)
+            const up = new Vector3(0, 1, 0), envStart = viewer.scene.environmentRotation.y
+            await recorder.record(async() => popmotion.animate({
+                from: 0, to: 1, duration: seconds * 1000,
+                onUpdate: (v: number) => {
+                    const a = angleAt(v)
+                    viewer.scene.environmentRotation.y = envStart + a
+                    studioKey.position.copy(keyOffset).applyAxisAngle(up, a).add(studioKey.target.position)
+                    studioKey.updateMatrixWorld()
+                    viewer.scene.setDirty()
+                },
+            }).promise)
+        } else
         // a full turn, or a small one inside a room, where a full turn would go through the walls
         await recorder.recordCamera360(seconds, false, view?.inside ? INSIDE_ARC : 360, undefined, animated ? () => void (clips ? animation.playClips(clips) : animation.playAnimation()) : undefined)
     }

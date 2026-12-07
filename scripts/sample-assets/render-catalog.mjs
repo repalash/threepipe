@@ -44,6 +44,8 @@ const {values: args} = parseArgs({options: {
     // with its sphere as the part `Surface`; the material is tiled at its real size and also lies on a round mat
     ball: {type: 'string'},
     stand: {type: 'string'}, // the stand's finish, a key of STAND_FINISHES (default studio white)
+    // a material's video: the light swings this many degrees to each side of the ball and back (360: a full turn)
+    'light-turn': {type: 'string'},
 }})
 const FILES = 'https://files.threepipe.org'
 const SAMPLES = 'https://samples.threepipe.org'
@@ -300,7 +302,7 @@ for (const row of catalog.rows) {
             const view = views?.[0]
             // a material on the studio's shader ball, at its real size (Poly Haven's dimensions, in mm)
             const {dimensions} = JSON.parse(row.metadata ?? '{}')
-            const ballQuery = kind === 'material' && args.ball ? `&ball=${encodeURIComponent(args.ball)}&ballSurface=Surface&ballHide=${encodeURIComponent('Shader Ball_Cloth')}${args.stand ? `&stand=${args.stand}` : ''}${Array.isArray(dimensions) && dimensions[0] > 0 ? `&realSize=${dimensions[0] / 1000},${dimensions[1] / 1000}` : ''}` : ''
+            const ballQuery = kind === 'material' && args.ball ? `&ball=${encodeURIComponent(args.ball)}&ballSurface=Surface&ballHide=${encodeURIComponent('Shader Ball_Cloth')}${args.stand ? `&stand=${args.stand}` : ''}${args['light-turn'] ? `&lightTurn=${args['light-turn']}` : ''}${Array.isArray(dimensions) && dimensions[0] > 0 ? `&realSize=${dimensions[0] / 1000},${dimensions[1] / 1000}` : ''}` : ''
             const clips = play?.length ? `&play=${encodeURIComponent(JSON.stringify(play))}&playSeconds=${Math.max(...animations.filter(a => play.includes(a.name)).map(a => a.seconds))}` : ''
             // the render has twice the pixels of the largest video, and 2048 px for the stills
             const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
