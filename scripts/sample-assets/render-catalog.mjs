@@ -44,7 +44,7 @@ const {values: args} = parseArgs({options: {
     // with its sphere as the part `Surface`; the material is tiled at its real size and also lies on a round mat
     ball: {type: 'string'},
     stand: {type: 'string'}, // the stand's finish, a key of STAND_FINISHES (default studio white)
-    // a material's video: the light swings this many degrees to each side of the ball and back (360: a full turn)
+    // a material's video: a full turn of the light by default; fewer degrees swing it that far to each side and back
     'light-turn': {type: 'string'},
     'light-swing': {type: 'string'}, // `sine` (default: slows at the ends) or `linear` (one speed)
     crf: {type: 'string', default: '18'}, // x264 quality of the MP4s: lower is better and bigger (18 is near transparent)

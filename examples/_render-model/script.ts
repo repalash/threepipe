@@ -381,12 +381,12 @@ async function render() {
         if (studioKey) {
             // a material: the camera stays and the light turns around the ball (the HDRI and the key light together),
             // so the highlights sweep over the maps (Palash, 2026-12-05: "light rotate is a good idea, we can render
-            // video with that instead of turntable for mats"). A swing (`lightTurn` degrees to each side and back, default
-            // 70) keeps the light in front, so the backdrop, lit by the same light, stays bright; 360 is a full turn.
-            // Both loop.
+            // video with that instead of turntable for mats"). A full turn by default (Palash, 2026-12-07: "Full turn");
+            // `lightTurn=<degrees>` below 360 swings the light that far to each side and back instead (the backdrop, lit
+            // by the same light, then stays bright). Both loop.
             // The swing slows at its ends like a pendulum (`lightSwing=sine`, default) or keeps one speed and turns back at
             // once (`linear`); a full turn keeps one speed. Time runs linearly (no easing of its own).
-            const arc = parseFloat(query.get('lightTurn') ?? '70') * Math.PI / 180
+            const arc = parseFloat(query.get('lightTurn') ?? '360') * Math.PI / 180
             const triangle = (v: number) => v < 0.25 ? 4 * v : v < 0.75 ? 2 - 4 * v : 4 * v - 4
             const angleAt = (v: number) => arc >= Math.PI * 2 - 1e-6 ? v * Math.PI * 2 :
                 arc * (query.get('lightSwing') === 'linear' ? triangle(v) : Math.sin(v * Math.PI * 2))
