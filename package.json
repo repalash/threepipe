@@ -77,6 +77,7 @@
     "assets:patch-ambientcg": "node scripts/sample-assets/patch-ambientcg-files.mjs",
     "assets:migrate-authors": "node scripts/sample-assets/migrate-authors.mjs",
     "assets:patch-generators": "node scripts/sample-assets/patch-generators.mjs",
+    "assets:migrate-schema": "node scripts/sample-assets/migrate-schema.mjs",
     "cloud:upload-preview": "node scripts/cloud-upload.mjs --preview",
     "test": "npm run test:unit && npm run test:e2e",
     "docs": "npx typedoc --skipErrorChecking --hostedBaseUrl https://threepipe.org/docs/ && npm run website:build",

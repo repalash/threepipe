@@ -1,6 +1,7 @@
 # Sample asset catalog scripts
 
-They fill threepipe cloud's asset catalog (`threepipe_assets` and `threepipe_asset_links` in `services/cloud/teenybase.ts`).
+They fill threepipe cloud's asset catalog (`threepipe_assets`, `threepipe_asset_files`, `threepipe_asset_tags` and
+`threepipe_asset_links` in `services/cloud/teenybase.ts`).
 How the catalog is queried and used: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html)
 (`website/guide/asset-catalog.md`). This file is for adding assets. Each script's header lists its options.
 
@@ -26,7 +27,8 @@ How the catalog is queried and used: [Sample Asset Catalog](https://threepipe.or
 - **HDRIs and materials** are linked to the source's files:
   - `url` is the default file: a 2k HDR (or 2K zip) for an HDRI; a 1k Poly Haven glTF or a 1K-JPG ambientCG zip for a
     material.
-  - Every other resolution and format is in `metadata.files`.
+  - Every other resolution and format is in `metadata.files` of `catalog.json` (rows of `threepipe_asset_files` once
+    written).
   - `load_as` gives the extension to load with: `phmatgltf` for a Poly Haven material, `acgzip` for an ambientCG zip
     (`PolyhavenMaterialLoadPlugin` and `AmbientCGLoadPlugin` of `@threepipe/plugins-extra-importers`).
   - ambientCG's own download link redirects without a CORS header, so the file URL it redirects to is stored instead.
@@ -77,8 +79,35 @@ with Blender and uploaded to `samples/blender/` by hand:
 4. **Upload:**
    - `npm run cloud:upload -- <out>/samples samples/`: models. This is write-once and needs the maintainer's OK.
    - `npm run cloud:upload -- <out>/p/samples p/samples/`: previews and screenshots. These can be redone.
-5. **Write the rows:** `npm run assets:insert -- --out <out> --token-file <.prod.vars> --apply`. Without `--apply` it
-   is a dry run. It checks the JSON columns, and that every file is in `<out>`. With `--remote`, it checks each URL on
-   the CDN instead, for a catalog whose previews were rendered and uploaded on another machine.
+5. **Write the rows:** `npm run assets:insert -- --out <out> --token-file <.prod.vars> --apply [--purge]`. Without
+   `--apply` it is a dry run. It checks the JSON columns, and that every file is in `<out>`. With `--remote`, it checks
+   each URL on the CDN instead, for a catalog whose previews were rendered and uploaded on another machine. Each asset
+   goes through `POST /api/v1/catalog/assets` (below); `--purge` purges the catalog's cached responses once at the end.
 6. **Old previews:** after a new render is uploaded and the rows are written, delete the files that no row uses with
    `DELETE /api/v1/uploads/<path>` and the cloud key. They then answer 410.
+
+## The tables
+
+`catalog.json` keeps the older shape of a row: JSON text columns, the files in `metadata.files`, the status as a tag
+(`broken`, `wip`). `catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes
+through `POST /api/v1/catalog/assets` with the admin token: an asset's row, its files and its tags in one D1 batch. A
+rewritten asset keeps its id and created; its files and tags are replaced. From the row it takes:
+
+- `status`: `broken` or `wip` from those tags, else `ok`; the tags keep the rest.
+- `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
+  from the SPDX expression: AND needs every part to allow it, OR any. CC0, the Unlicense: commercial, no credit. CC BY,
+  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD: commercial with credit. NC and the testing-only licences
+  (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`): not commercial. `LicenseRef-LegalMark-*` (a trademark
+  notice) decides neither. Any other licence: commercial not known.
+- the files out of `metadata.files`, the default first; a file's other fields (`zip`, `entry`, `count`, `version`) in its
+  `metadata`. The endpoint sets `key` (`<set_name>/<name>`), `files_main` and the tag rows.
+
+The catalog tables are admin-only to read too, so every script sends the token (`--token-file`). Other scripts:
+
+| Script | Does |
+|---|---|
+| `npm run assets:migrate-schema` | converts the rows written before 2026-12-07 (files in metadata, status tags) in place, after the worker with the new schema is deployed: dry run by default; `--apply` saves the rows to `--backup` first, writes, then reads every asset back and compares. `--from <dir>` copies an export (`assets.json`, `links.json`) into another worker, a local one |
+| `npm run assets:rename-set` | a set under a new name, with its files, tags and links |
+| `npm run assets:patch-generators` | adds the generator module to assets already in the tables |
+| `npm run assets:patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
+| `npm run assets:migrate-authors` | authors as objects (done in December 2026; kept for older exports) |

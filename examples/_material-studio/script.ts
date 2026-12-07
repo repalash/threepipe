@@ -27,7 +27,8 @@ import {applyRealScale, applyStandFinish, DEFAULT_STAND, findSweep, frameBall, p
 // Jesus Sandoval's shader ball with its parts named: Surface (the sphere), Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate
 const BALL = getUrlQueryParam('ball') || 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb'
 const STUDIO_HDRI = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr'
-const CATALOG = 'https://cloud.threepipe.org/api/v1/table/threepipe_assets/select'
+// the catalog's API: one asset with its metadata and files (the default first)
+const CATALOG = 'https://cloud.threepipe.org/api/v1/catalog/assets/'
 const SAMPLES = ['poly-haven/rusty_corrugated_iron', 'poly-haven/trident_maple_bark', 'poly-haven/rough_wood', 'ambientcg/Metal032',
     'ambientcg/AcousticFoam001', 'ambientcg/Fabric026', 'poly-haven/fabric_pattern_07', 'poly-haven/marble_01', 'ambientcg/Tiles074', 'ambientcg/Footsteps001']
 
@@ -108,19 +109,18 @@ async function init() {
         viewer.setDirty()
     }
     async function loadMaterial() {
-        const [set, name] = state.material.split('/')
         document.title = 'Loading ' + state.material + '…'
-        const rows = await fetch(CATALOG + '?' + new URLSearchParams({where: `set_name == ${JSON.stringify(set)} & name == ${JSON.stringify(name)}`, limit: '1'})).then(r => r.json())
-        const row = rows[0]
+        const res = await fetch(CATALOG + state.material.split('/').map(encodeURIComponent).join('/'))
+        const row = res.ok ? await res.json() : null
         if (!row) { document.title = 'Not in the catalog: ' + state.material; return }
-        const file = JSON.parse(row.metadata || '{}').files?.[0] ?? {url: row.url}
+        const file = row.files?.[0] ?? {url: row.url}
         const loaded = await viewer.load<any>(file.url, {fileExtension: file.load_as})
         const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
         if (!material?.isMaterial) { document.title = 'Could not load ' + state.material; return }
         current = material
         dress()
         // its real size from the catalog row (Poly Haven's dimensions, in mm)
-        realSize = realSizeOf(JSON.parse(row.metadata || '{}'))
+        realSize = realSizeOf(row.metadata || {})
         applyTiling()
         placeSwatch()
         materialUi.children = [current.uiConfig].filter(Boolean)

@@ -1,0 +1,228 @@
+// The catalog's tables in threepipe cloud (services/cloud/teenybase.ts, src/catalog.ts): reading them with the admin token,
+// and writing assets through POST /api/v1/catalog/assets, which writes an asset's row, its files and its tags in one D1
+// batch. Shared by insert-catalog.mjs, migrate-schema.mjs and the patch scripts.
+//
+// An asset as it is written (the endpoint derives `key`, `files_main` and the tag rows from it):
+//   {kind, set_name, name, label, tags: [...], license, authors: [...], source_url, url, thumb_url, video_url, size,
+//    triangles, poly, status, commercial, attribution, metadata: {...}, files: [{format, url, is_default, ...}]}
+// A row of catalog.json (build-catalog.mjs) and a row of the tables before 2026-12-07 have the older shape: JSON text
+// columns, the files in metadata.files and the status as a tag. toAsset() turns one into an asset.
+import fs from 'node:fs'
+
+/** Columns of an asset row that are copied as they are */
+const COPY = ['kind', 'set_name', 'name', 'label', 'license', 'source_url', 'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly']
+/** A file's own fields (threepipe_asset_files); anything else of a file goes into its metadata */
+const FILE_FIELDS = ['format', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls', 'normal_convention']
+/** Tags that are the status now (a column): `broken` wins over `wip` */
+export const STATUS_TAGS = ['broken', 'wip']
+
+/* ---------- licences ---------- */
+
+// what each licence allows: commercial 1 yes, 0 no, null not known; attribution 1 when it asks for credit.
+// `neutral` parts don't decide either (a legal mark: a trademark notice for a logo, not a licence of the asset)
+const TERMS = [
+    [/^(CC0-1\.0|Unlicense|0BSD|MIT-0|CC-PDDC)$/, {commercial: 1, attribution: 0}],
+    // LicenseRef-CC-BY, -SA, -ND: a Creative Commons licence its source gives without a version (the guide)
+    [/^(LicenseRef-)?CC-BY(-SA|-ND)?(-\d\.\d)?$/, {commercial: 1, attribution: 1}],
+    [/^(LicenseRef-)?CC-BY-NC(-SA|-ND)?(-\d\.\d)?$/, {commercial: 0, attribution: 1}],
+    [/^(MIT|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|ISC|Zlib)$/, {commercial: 1, attribution: 1}],
+    // limited to testing (the guide: the CRYENGINE and 3DRT models)
+    [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
+    [/^LicenseRef-LegalMark-/, 'neutral'],
+]
+const termsOf = id => TERMS.find(([re]) => re.test(id))?.[1] ?? {commercial: null, attribution: 1}
+
+/**
+ * {commercial, attribution} of an SPDX expression. AND: every part applies (commercial only when all allow it, credit
+ * when any asks); OR: the user picks (commercial when any allows it, no credit when any needs none). `;` is read as AND
+ * (a note like "CC0-1.0; environment map CC-BY-3.0"), and the licence id is the last word of a part. Not known (no
+ * licence, or one not in TERMS): commercial null, attribution 1.
+ */
+export function licenceTerms(license) {
+    if (!license || !String(license).trim()) return {commercial: null, attribution: 1}
+    const text = String(license).replace(/[()]/g, ' ').replace(/\s+WITH\s+\S+/g, '')
+    const alternatives = text.split(/\s+OR\s+/).map(alt => {
+        const parts = alt.split(/\s+AND\s+|;\s*/).map(p => p.trim().split(/\s+/).pop()).filter(Boolean).map(termsOf).filter(t => t !== 'neutral')
+        if (!parts.length) return {commercial: null, attribution: 1}
+        const c = parts.map(p => p.commercial)
+        return {commercial: c.includes(0) ? 0 : c.includes(null) ? null : 1, attribution: parts.some(p => p.attribution) ? 1 : 0}
+    })
+    const c = alternatives.map(a => a.commercial)
+    return {commercial: c.includes(1) ? 1 : c.includes(null) ? null : 0, attribution: alternatives.some(a => !a.attribution) ? 0 : 1}
+}
+
+/* ---------- the older shape → an asset ---------- */
+
+const parse = (v, fallback) => v === null || v === undefined || v === '' ? fallback : typeof v === 'string' ? JSON.parse(v) : v
+
+/** The status from the status tags: broken, wip or ok */
+export const statusOf = tags => tags.includes('broken') ? 'broken' : tags.includes('wip') ? 'wip' : 'ok'
+
+/** A metadata.files entry as a file of the files table: its own fields, the rest in its metadata */
+export function toFile(f) {
+    const out = {}
+    for (const k of FILE_FIELDS) if (f[k] !== undefined && f[k] !== null && f[k] !== '') out[k] = f[k]
+    const rest = Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'default' && !FILE_FIELDS.includes(k) && v !== undefined && v !== null))
+    if (Object.keys(rest).length) out.metadata = rest
+    out.is_default = !!f.default
+    return out
+}
+
+/**
+ * An asset to write from a row in the older shape (catalog.json, or the tables before 2026-12-07): the files out of
+ * metadata.files, the status out of the tags, commercial and attribution from the licence. `problems` lists what
+ * stops it (nothing is written for such a row); `created` is kept when `keepCreated`.
+ */
+export function toAsset(row, {keepCreated = false} = {}) {
+    const problems = []
+    const id = `${row.set_name}/${row.name}`
+    let tags = [], metadata = {}, authors = null
+    try { tags = parse(row.tags, []) } catch { problems.push('tags are not JSON') }
+    try { metadata = parse(row.metadata, {}) } catch { problems.push('metadata is not JSON') }
+    try { authors = parse(row.authors, null) } catch { problems.push('authors are not JSON') }
+    if (!Array.isArray(tags)) { problems.push('tags are not an array'); tags = [] }
+    if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) { problems.push('metadata is not an object'); metadata = {} }
+    const {files: entries = [], ...rest} = metadata
+    if (!Array.isArray(entries)) problems.push('metadata.files is not an array')
+    const files = (Array.isArray(entries) ? entries : []).map(toFile)
+    for (const [i, f] of files.entries()) {
+        if (!f.format) problems.push(`file ${i}: no format`)
+        if (!f.url && !f.map_urls) problems.push(`file ${i}: no url or map_urls`)
+    }
+    const defaults = files.filter(f => f.is_default)
+    if (files.length && defaults.length !== 1) problems.push(`${defaults.length} default files`)
+    if (defaults[0] && defaults[0].url !== row.url) problems.push(`the default file is not the url (${defaults[0].url})`)
+    const status = statusOf(tags)
+    const asset = {
+        ...Object.fromEntries(COPY.map(k => [k, row[k] ?? null])),
+        tags: [...new Set(tags.filter(t => !STATUS_TAGS.includes(t)))],
+        authors,
+        status,
+        ...licenceTerms(row.license),
+        metadata: rest,
+        files,
+        ...keepCreated && row.created ? {created: row.created} : {},
+    }
+    return {id, asset, problems}
+}
+
+/** An asset read from the tables (a row and its file rows, the newer shape), to write again after a change */
+export function fromTables(row, files) {
+    const asset = {...Object.fromEntries(COPY.map(k => [k, row[k] ?? null]))}
+    asset.tags = parse(row.tags, [])
+    asset.authors = parse(row.authors, null)
+    asset.metadata = parse(row.metadata, {})
+    asset.status = row.status
+    asset.commercial = row.commercial ?? null
+    asset.attribution = row.attribution
+    asset.files = files.map(f => {
+        const out = {}
+        for (const k of FILE_FIELDS) if (f[k] !== null && f[k] !== undefined) out[k] = k === 'map_urls' ? parse(f[k], null) : f[k]
+        const meta = parse(f.metadata, null)
+        if (meta) out.metadata = meta
+        out.is_default = !!f.is_default
+        return out
+    })
+    return asset
+}
+
+/* ---------- the API ---------- */
+
+/** The admin token: ADMIN_SERVICE_TOKEN from the environment or a .prod.vars / .dev.vars file. Never printed. */
+export function adminToken(tokenFile) {
+    if (process.env.ADMIN_SERVICE_TOKEN) return process.env.ADMIN_SERVICE_TOKEN
+    if (!tokenFile) return undefined
+    return /^ADMIN_SERVICE_TOKEN\s*=\s*(.+)$/m.exec(fs.readFileSync(tokenFile, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+}
+
+async function call(url, init, what) {
+    for (let attempt = 0; ; attempt++) {
+        const res = await fetch(url, init).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error', text: async() => String(e)}))
+        if (res.ok) return res.json()
+        // under load D1 or the network can refuse for a moment; a 4xx is an answer
+        if (attempt >= 3 || (typeof res.status === 'number' && res.status < 500 && res.status !== 429)) throw new Error(`${what}: ${res.status} ${(await res.text()).slice(0, 400)}`)
+        await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
+    }
+}
+
+/**
+ * Every row of a table that matches `where` (teenybase's table API, 500 at a time in id order). The catalog tables are
+ * admin-only to read: the token is needed, except on a database before 2026-12-07, where they were public.
+ */
+export async function selectAll(api, table, {where, token, select} = {}) {
+    const out = []
+    for (let offset = 0; ; offset += 500) {
+        const params = new URLSearchParams({limit: '500', offset: String(offset), order: 'id', ...where ? {where} : {}, ...select ? {select} : {}})
+        const page = await call(`${api}/api/v1/table/${table}/select?${params}`, {headers: token ? {authorization: `Bearer ${token}`} : {}}, `${table} select`)
+        out.push(...page)
+        if (page.length < 500) return out
+    }
+}
+
+/** The assets of a `where` on threepipe_assets with their files (fromTables), for a script that changes and writes them */
+export async function readAssets(api, token, where) {
+    const rows = await selectAll(api, 'threepipe_assets', {where, token})
+    if (rows.some(r => !r.key)) throw new Error(`${rows.filter(r => !r.key).length} rows have no key: run npm run assets:migrate-schema first`)
+    // the files in the order they were written (the default first): the catalog's own endpoint gives that order, the
+    // table API only orders by a column
+    const files = new Map()
+    const queue = [...rows]
+    await Promise.all(Array.from({length: 8}, async() => {
+        while (queue.length) {
+            const r = queue.shift()
+            const path = `${encodeURIComponent(r.set_name)}/${encodeURIComponent(r.name)}`
+            const res = await call(`${api}/api/v1/catalog/assets/${path}/files`, {headers: {authorization: `Bearer ${token}`}}, `${r.key} files`)
+            files.set(r.key, res.files)
+        }
+    }))
+    return rows.map(r => fromTables(r, files.get(r.key)))
+}
+
+/** Statements the endpoint runs for an asset (its row, two deletes, the inserts of its files and tags), to fill a request */
+const statementsOf = a => 3 + Math.ceil(a.files.length / 5) + Math.ceil(a.tags.length / 33)
+const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
+
+/** Requests of at most 100 assets and 800 statements each */
+export function writeBatches(assets) {
+    const out = []
+    let cur = [], n = 0
+    for (const a of assets) {
+        const s = statementsOf(a)
+        if (cur.length && (cur.length >= BATCH_ASSETS || n + s > BATCH_STATEMENTS)) { out.push(cur); cur = []; n = 0 }
+        cur.push(a); n += s
+    }
+    if (cur.length) out.push(cur)
+    return out
+}
+
+/** Writes assets (rows, files, tags) through POST /api/v1/catalog/assets, `atOnce` requests at a time; → failures */
+export async function writeAssets(api, token, assets, {atOnce = 4, log = console.log} = {}) {
+    const queue = writeBatches(assets)
+    const total = queue.length
+    const failures = []
+    let done = 0
+    await Promise.all(Array.from({length: atOnce}, async() => {
+        while (queue.length) {
+            const batch = queue.shift()
+            try {
+                await call(`${api}/api/v1/catalog/assets`, {method: 'POST', headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
+                    body: JSON.stringify({assets: batch})}, `write ${batch[0].set_name}/${batch[0].name} (+${batch.length - 1})`)
+            } catch (e) {
+                failures.push(e.message)
+            }
+            if (++done % 10 === 0 || done === total) log(`  ${done} of ${total} requests`)
+        }
+    }))
+    return failures
+}
+
+/**
+ * Purges the catalog's cached responses at the edge, once after a run (POST /api/v1/catalog/purge, admin). The endpoint
+ * comes with the edge cache (cloud plan PR 1); before it, the scripts' --purge reports that it isn't there.
+ */
+export async function purgeCatalog(api, token) {
+    const res = await fetch(`${api}/api/v1/catalog/purge`, {method: 'POST', headers: {authorization: `Bearer ${token}`}})
+    if (res.status === 404) return 'no purge endpoint on this worker (it comes with the edge cache)'
+    if (!res.ok) throw new Error(`purge: ${res.status} ${(await res.text()).slice(0, 200)}`)
+    return 'purged'
+}

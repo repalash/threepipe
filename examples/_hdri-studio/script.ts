@@ -11,7 +11,8 @@ import {setupCatalogEffects} from '../_render-model/studio.js'
 import {frameHdri, framePolyHaven, HdriGround, HdriLayout, HdriStudio, setupHdriStudio} from '../_render-model/hdri-studio.js'
 
 const BALL = 'https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb'
-const CATALOG = 'https://cloud.threepipe.org/api/v1/table/threepipe_assets/select'
+// the catalog's API: one asset with its metadata and files
+const CATALOG = 'https://cloud.threepipe.org/api/v1/catalog/assets/'
 // a sunny, an overcast, a sunset and an indoor studio HDRI (Poly Haven, CC0)
 const SAMPLES = ['poly-haven/rural_asphalt_road', 'poly-haven/overcast_soil', 'poly-haven/venice_sunset', 'poly-haven/brown_photostudio_02']
 const num = (k: string, d: number) => { const v = parseFloat(getUrlQueryParam(k) || ''); return Number.isFinite(v) ? v : d }
@@ -38,11 +39,11 @@ async function init() {
         ground: (getUrlQueryParam('ground') || 'projected') as HdriGround, res: getUrlQueryParam('res') || '1k',
         hero: getUrlQueryParam('hero') || 'https://samples.threepipe.org/khronos/SheenChair.glb'}
     const row = await catalogRow(state.hdri)
-    const metadata = JSON.parse(row?.metadata || '{}')
+    const metadata = row?.metadata || {}
     // the 1k HDR: the measurements and the floor read its pixels
     // ?env=<url>: a file of the HDRI the catalog doesn't list as hdr/exr (ambientCG's preview EXR: its files are zips)
     const file = getUrlQueryParam('env') ? {url: getUrlQueryParam('env')!} :
-        metadata.files?.find((f: any) => (f.resolution || '').toLowerCase() === state.res && f.format === 'hdr') ?? {url: row?.url}
+        row?.files?.find((f: any) => (f.resolution || '').toLowerCase() === state.res && f.format === 'hdr') ?? {url: row?.url}
     if (!file?.url) throw new Error('not in the catalog: ' + state.hdri)
     const env = await viewer.setEnvironmentMap(file.url, {setBackground: true})
     if (!env) throw new Error('the HDRI did not load')
@@ -86,9 +87,8 @@ async function init() {
 }
 
 async function catalogRow(id: string) {
-    const [set, name] = id.split('/')
-    const rows = await fetch(CATALOG + '?' + new URLSearchParams({where: `set_name == ${JSON.stringify(set)} & name == ${JSON.stringify(name)}`, limit: '1'})).then(r => r.json())
-    return rows[0]
+    const res = await fetch(CATALOG + id.split('/').map(encodeURIComponent).join('/'))
+    return res.ok ? res.json() : undefined
 }
 
 _testStart()
