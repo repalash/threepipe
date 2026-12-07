@@ -1,6 +1,7 @@
 // The thumbnail and video of a model, one setup for all (scripts/sample-assets/render-catalog.mjs). Set before the model
 // loads: no ground and a transparent background, so a model that has its own ground or background keeps it.
 import {
+    EasingFunctions,
     Box3,
     DataUtils,
     HalfFloatType,
@@ -383,13 +384,17 @@ async function render() {
             // video with that instead of turntable for mats"). A swing (`lightTurn` degrees to each side and back, default
             // 70) keeps the light in front, so the backdrop, lit by the same light, stays bright; 360 is a full turn.
             // Both loop.
+            // The swing slows at its ends like a pendulum (`lightSwing=sine`, default) or keeps one speed and turns back at
+            // once (`linear`); a full turn keeps one speed. Time runs linearly (no easing of its own).
             const arc = parseFloat(query.get('lightTurn') ?? '70') * Math.PI / 180
-            const angleAt = (v: number) => arc >= Math.PI * 2 - 1e-6 ? v * Math.PI * 2 : arc * Math.sin(v * Math.PI * 2)
+            const triangle = (v: number) => v < 0.25 ? 4 * v : v < 0.75 ? 2 - 4 * v : 4 * v - 4
+            const angleAt = (v: number) => arc >= Math.PI * 2 - 1e-6 ? v * Math.PI * 2 :
+                arc * (query.get('lightSwing') === 'linear' ? triangle(v) : Math.sin(v * Math.PI * 2))
             const popmotion = viewer.getPlugin(PopmotionPlugin)!
             const keyOffset = studioKey.position.clone().sub(studioKey.target.position)
             const up = new Vector3(0, 1, 0), envStart = viewer.scene.environmentRotation.y
             await recorder.record(async() => popmotion.animate({
-                from: 0, to: 1, duration: seconds * 1000,
+                from: 0, to: 1, duration: seconds * 1000, ease: EasingFunctions.linear,
                 onUpdate: (v: number) => {
                     const a = angleAt(v)
                     viewer.scene.environmentRotation.y = envStart + a

@@ -46,6 +46,8 @@ const {values: args} = parseArgs({options: {
     stand: {type: 'string'}, // the stand's finish, a key of STAND_FINISHES (default studio white)
     // a material's video: the light swings this many degrees to each side of the ball and back (360: a full turn)
     'light-turn': {type: 'string'},
+    'light-swing': {type: 'string'}, // `sine` (default: slows at the ends) or `linear` (one speed)
+    crf: {type: 'string', default: '18'}, // x264 quality of the MP4s: lower is better and bigger (18 is near transparent)
 }})
 const FILES = 'https://files.threepipe.org'
 const SAMPLES = 'https://samples.threepipe.org'
@@ -74,7 +76,7 @@ const FRAMES = ['-framerate', String(FRAME_RATE), '-start_number', '1', '-i']
 // the solid backgrounds of the turntables without alpha: the name in the file name, and the colour
 const BACKGROUNDS = [['dark', '000000'], ['light', 'ffffff']]
 // a keyframe every second and the index first: a browser can seek without the whole file
-const MP4 = ['-c:v', 'libx264', '-crf', '18', '-preset', 'veryslow', '-g', String(FRAME_RATE), '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
+const MP4 = ['-c:v', 'libx264', '-crf', args.crf, '-preset', 'veryslow', '-g', String(FRAME_RATE), '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
 
 /** The videos of one model, from its transparent frames: one encode per file. */
 function encodeVideos(frames, dir, sizes, hasBackground) {
@@ -302,7 +304,7 @@ for (const row of catalog.rows) {
             const view = views?.[0]
             // a material on the studio's shader ball, at its real size (Poly Haven's dimensions, in mm)
             const {dimensions} = JSON.parse(row.metadata ?? '{}')
-            const ballQuery = kind === 'material' && args.ball ? `&ball=${encodeURIComponent(args.ball)}&ballSurface=Surface&ballHide=${encodeURIComponent('Shader Ball_Cloth')}${args.stand ? `&stand=${args.stand}` : ''}${args['light-turn'] ? `&lightTurn=${args['light-turn']}` : ''}${Array.isArray(dimensions) && dimensions[0] > 0 ? `&realSize=${dimensions[0] / 1000},${dimensions[1] / 1000}` : ''}` : ''
+            const ballQuery = kind === 'material' && args.ball ? `&ball=${encodeURIComponent(args.ball)}&ballSurface=Surface&ballHide=${encodeURIComponent('Shader Ball_Cloth')}${args.stand ? `&stand=${args.stand}` : ''}${args['light-turn'] ? `&lightTurn=${args['light-turn']}` : ''}${args['light-swing'] ? `&lightSwing=${args['light-swing']}` : ''}${Array.isArray(dimensions) && dimensions[0] > 0 ? `&realSize=${dimensions[0] / 1000},${dimensions[1] / 1000}` : ''}` : ''
             const clips = play?.length ? `&play=${encodeURIComponent(JSON.stringify(play))}&playSeconds=${Math.max(...animations.filter(a => play.includes(a.name)).map(a => a.seconds))}` : ''
             // the render has twice the pixels of the largest video, and 2048 px for the stills
             const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
