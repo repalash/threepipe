@@ -678,6 +678,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
                     kept.state = rest.decodeState(c.savedDamage)
                 } catch (e) {
                     console.warn('VehicleDamageComponent: the saved damage does not fit this car\'s lattice; it starts undamaged', e)
+                    // not what savedDamage holds: the undamaged car is written over it once it settles
+                    kept.saved = false
                 }
             }
         }
@@ -758,6 +760,9 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             damage.addEventListener(type, (e: RapierDamageBodyEventMap[typeof type]) => this.dispatchEvent({...e, object: o, component: c} as never))
         }
         if (r.kept && r.kept.fingerprint === damage.damage.fingerprint) damage.restore(r.kept)
+        // a kept damage of another lattice (another fit or size) is dropped: the car starts undamaged, which is not what
+        // savedDamage holds (kept, the old damage came back with the old setting)
+        else if (r.kept) r.keptSaved = false
         r.kept = null
         this.roster.add(damage)
         r.damage = damage
