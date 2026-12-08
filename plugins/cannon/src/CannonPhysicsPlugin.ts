@@ -1277,16 +1277,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     refreshColliders(object: Object3D) {
         const r = this._byObject.get(object), s = r?.provided
         if (!r || !s) return
+        // what rested on it or under it wakes (cannon-es wakes nothing for a shape change): its bounds from before the
+        // provider's change (not updated yet), and its new ones below
+        this._wakeRegions.push(r.body.aabb.clone())
         const now = this._providerShapes(r, s.provider.colliders())
         this._takeShapes(r, s, now)
         s.shapes = now
         const mass = r.body.mass
         this._applyMass(r)
-        if (r.body.mass !== mass) {
-            // as a change of the component's mass: it wakes, its springs take the new mass
-            if (r.type === 'dynamic') r.body.wakeUp()
-            this._respringJointsOf(r.body)
-        }
+        this._wakeAround(r.body)
+        // as a change of the component's mass: its springs take the new mass
+        if (r.body.mass !== mass) this._respringJointsOf(r.body)
         this._debugDirty = true
         if (this._debugView) this._debugView.needsRebuild = true
         this._pairs.settle()
@@ -2164,7 +2165,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             if (info?.record && info.record !== r && info.record.colliders.has(c)) previous.add(info.record)
         }
         // a body rebuilt (not one just made): it and what rests on it wake, before and after (its new bounds)
-        const rebuilt = r.body.shapes.length > 0
+        const rebuilt = r.body.shapes.length > 0, mass = r.body.mass
         if (rebuilt) this._wakeAround(r.body)
         this._clearShapes(r)
         // the colliders' local transforms from the body's object, not from the body: while it moves, the objects are drawn
@@ -2194,7 +2195,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         r.volumeMass = volumeMass
         const attached = !r.provided && this._attachProvider(r)
         this._applyMass(r)
-        if (rebuilt) this._wakeAround(r.body)
+        if (rebuilt) {
+            this._wakeAround(r.body)
+            // its springs take the new mass (a collider resized, added or removed)
+            if (r.body.mass !== mass) this._respringJointsOf(r.body)
+        }
         this._debugDirty = true
         if (this._debugView) this._debugView.needsRebuild = true
         this._needsRedraw = true

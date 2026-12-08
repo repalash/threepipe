@@ -38,15 +38,15 @@ function touches(plugin: any) {
 /**
  * A provider of one box collider (`half` its half extent, density 1: 1 kg for 1 m) made through the engine's API, as a
  * package makes its own. `calls` records attach and detach with the body; `swap` replaces the collider with a new one
- * (the provider rebuilt its colliders itself, as a dented hull).
+ * (the provider rebuilt its colliders itself, as a dented hull), of another half extent if given.
  */
 function boxProvider(engine: PhysicsTestEngine, ctx: Ctx, half = 0.5) {
     const calls: {call: 'attach' | 'detach', body: any}[] = []
     let current: any[] = []
     let body: any = null
-    const make = (b: any) => {
-        if (engine.name === 'rapier') return ctx.plugin.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half, half, half).setDensity(1), b)
-        const s = new CANNON.Box(new CANNON.Vec3(half, half, half))
+    const make = (b: any, h = half) => {
+        if (engine.name === 'rapier') return ctx.plugin.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(h, h, h).setDensity(1), b)
+        const s = new CANNON.Box(new CANNON.Vec3(h, h, h))
         b.addShape(s)
         return s
     }
@@ -68,9 +68,9 @@ function boxProvider(engine: PhysicsTestEngine, ctx: Ctx, half = 0.5) {
         },
         colliders: () => current,
     }
-    const swap = () => {
+    const swap = (h = half) => {
         for (const c of current) remove(body, c)
-        current = [make(body)]
+        current = [make(body, h)]
     }
     return {provider, calls, swap, current: () => current}
 }
@@ -171,6 +171,18 @@ describe.each(engines)('collider providers on $name', engine => {
         ctx.plugin.setPose(object, {x: 0, y: 5, z: 0})
         ctx.frames(3)
         expect(events).toEqual(['touchEnd:car+ground'])
+    })
+
+    test('refreshColliders on a sleeping body after its collider shrank (no events asked): it wakes and settles lower', () => {
+        const ctx = setup(engine)
+        const {object, swap} = providedCar(engine, ctx, 0.5, {})
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(object)).toBe(true)
+        expect(object.position.y).toBeCloseTo(0.5, 1)
+        swap(0.25)
+        ctx.plugin.refreshColliders(object)
+        ctx.frames(60)
+        expect(object.position.y).toBeCloseTo(0.25, 1)
     })
 
     test('a setting that remakes the engine body: detach from the old body, then attach to the new one; no body-level end and begin with the ground', () => {
