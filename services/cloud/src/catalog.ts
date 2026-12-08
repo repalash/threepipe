@@ -130,24 +130,25 @@ function listFilter(q: (k: string) => string | undefined, all: (k: string) => st
     const tags = [...new Set(all('tag').filter(Boolean))]
     if (tags.length > TAGS_MAX) throw bad(`tag: at most ${TAGS_MAX}`)
     if (tags.some(t => t.length > 100)) throw bad('tag: at most 100 characters')
-    // the assets that have every tag: the (tag, asset) index gives each tag's assets
+    // the assets that have every tag: the (tag, asset) index gives each tag's assets. A list is one bound JSON value
+    // (json_each), so the statement stays under D1's 100 bound parameters however long the lists are
     if (tags.length === 1) {
         where.push('key IN (SELECT asset FROM threepipe_asset_tags WHERE tag = ?)'); params.push(tags[0])
     } else if (tags.length) {
-        where.push(`key IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (${tags.map(() => '?').join(', ')}) GROUP BY asset HAVING COUNT(*) = ?)`)
-        params.push(...tags, tags.length)
+        where.push('key IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (SELECT value FROM json_each(?)) GROUP BY asset HAVING COUNT(*) = ?)')
+        params.push(JSON.stringify(tags), tags.length)
     }
     const notTags = [...new Set(all('not_tag').filter(Boolean))]
     if (notTags.length > TAGS_MAX || notTags.some(t => t.length > 100)) throw bad(`not_tag: at most ${TAGS_MAX}, of at most 100 characters`)
     // none of these tags
     if (notTags.length) {
-        where.push(`key NOT IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (${notTags.map(() => '?').join(', ')}))`); params.push(...notTags)
+        where.push('key NOT IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (SELECT value FROM json_each(?)))'); params.push(JSON.stringify(notTags))
     }
     const keys = [...new Set(all('key').filter(Boolean))]
     if (keys.length > KEYS_MAX) throw bad(`key: at most ${KEYS_MAX}`)
     if (keys.length) {
         if (keys.some(k => k.length > 250)) throw bad('key: <set>/<name>')
-        where.push(`key IN (${keys.map(() => '?').join(', ')})`); params.push(...keys)
+        where.push('key IN (SELECT value FROM json_each(?))'); params.push(JSON.stringify(keys))
     }
     const text = q('q')?.trim()
     if (text) {
@@ -170,7 +171,10 @@ export function listQuery(q: (k: string) => string | undefined, all: (k: string)
     const limit = limitText === undefined ? LIST_DEFAULT : Number(limitText)
     if (!Number.isInteger(limit) || limit < 1 || limit > LIST_MAX) throw bad(`limit: 1 to ${LIST_MAX}`)
     const {where, params} = listFilter(q, all)
-    const countSql = `SELECT COUNT(*) AS n FROM threepipe_assets${where.length ? ' WHERE ' + where.join(' AND ') : ''}`
+    // a list of keys: one lookup each in the key index. The planner can't size a json_each list, and would scan every
+    // asset in name order instead (idx_threepipe_assets_key is teenybase's index of the unique `key` field)
+    const table = all('key').some(Boolean) ? 'threepipe_assets INDEXED BY idx_threepipe_assets_key' : 'threepipe_assets'
+    const countSql = `SELECT COUNT(*) AS n FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''}`
     const countParams = [...params]
     const cursor = q('cursor')
     if (cursor) {
@@ -178,7 +182,7 @@ export function listQuery(q: (k: string) => string | undefined, all: (k: string)
         where.push(`(${order.expr}, key) ${order.desc ? '<' : '>'} (?, ?)`); params.push(value, key)
     }
     const dir = order.desc ? 'DESC' : 'ASC'
-    const sql = `SELECT ${CARD.join(', ')}, ${order.expr} AS _o FROM threepipe_assets${where.length ? ' WHERE ' + where.join(' AND ') : ''}`
+    const sql = `SELECT ${CARD.join(', ')}, ${order.expr} AS _o FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''}`
         + ` ORDER BY ${order.expr} ${dir}, key ${dir} LIMIT ?`
     return {sql, params: [...params, limit + 1], limit, countSql, countParams}
 }

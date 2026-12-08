@@ -384,6 +384,10 @@ check "/api/v1/catalog/assets?set=$S&commercial=1&attribution=0" "[i['name'] for
 check "/api/v1/catalog/assets?set=$S&commercial=unknown" "[i['name'] for i in d['items']]==['external']" "list: commercial unknown"
 check "/api/v1/catalog/assets?set=$S&q=sky" "[i['name'] for i in d['items']]==['external']" "list: q searches the label"
 check "/api/v1/catalog/assets?key=$S/small&key=$S/external" "sorted(i['name'] for i in d['items'])==['external','small']" "list: by keys"
+# 100 keys with more filters: each list is one bound value, under D1's 100 bound parameters
+KEYS100="key=$S/small&key=$S/external$(for i in $(seq 1 98); do printf '&key=%s/none%s' "$S" "$i"; done)"
+check "/api/v1/catalog/assets?$KEYS100&status=ok&commercial=1&tag=a&tag=b&not_tag=c&q=s&limit=100" "isinstance(d.get('items'), list)" "list: 100 keys with tag, not_tag, q and licence filters"
+check "/api/v1/catalog/assets?$KEYS100" "sorted(i['name'] for i in d['items'])==['external','small']" "list: 100 keys"
 check "/api/v1/catalog/assets?set=$S&q=%25" "d['items']==[]" "list: q is literal (% matches only %)"
 # paging: one at a time, by name and by size from largest, every asset once
 for order in name -size; do

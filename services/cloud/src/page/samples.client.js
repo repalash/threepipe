@@ -609,7 +609,13 @@ document.addEventListener('click', e => {
     else if (t.dataset.light && mat && viewer) {
         const light = LIGHTS.find(([k]) => k === t.dataset.light)
         mat.light = light[0]
-        viewer.setEnvironmentMap(light[2]).then(() => stageFor && drawStageBar(stageFor))
+        // the lighting chosen last wins: an earlier choice still downloading is not applied when it arrives
+        const v = viewer, request = ++lightRequest
+        v.load(light[2]).then(env => {
+            if (request !== lightRequest || v !== viewer || !env) return
+            v.scene.environment = env
+            if (stageFor) drawStageBar(stageFor)
+        }, err => toast(String(err.message || err), true))
     }
     else if (t.hasAttribute('data-reset') && viewer && stageFor) {
         const a = stageFor
@@ -617,6 +623,7 @@ document.addEventListener('click', e => {
         else frameLikeStill(tp, a.r.kind === 'hdri' ? 'hdri' : 'model')
     }
 })
+let lightRequest = 0
 document.addEventListener('input', e => {
     const gp = e.target.closest?.('[data-gp]')
     if (gp && genState) {
