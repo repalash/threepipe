@@ -86,6 +86,29 @@ describe('EntityComponentPlugin frame loop', () => {
         expect(log).toEqual(['preFrame Early', 'update Early'])
     })
 
+    test('a component removed or added in preFrame gets no update or its update in the same frame', () => {
+        const log: string[] = []
+        const {Mid, Late} = loggingClasses(log)
+        const {ecp, add, frame} = setup(true)
+        const victimObject = add()
+        const victim = ecp.addComponent(victimObject as any, Late).component
+        const spawnAt = add()
+        class Changer extends tp.Object3DComponent {
+            static ComponentType = 'FrameTestChanger'
+            static UpdateOrder = -100
+            preFrame() {
+                ecp.removeComponent(victimObject as any, victim.uuid)
+                ecp.addComponent(spawnAt as any, Mid)
+            }
+        }
+        ecp.addComponent(add() as any, Changer)
+        log.length = 0
+        frame()
+        // the victim stopped and gets no hook after it (not even the rest of this preFrame pass); the new one updates
+        // this frame
+        expect(log).toEqual(['stop Late', 'start Mid', 'update Mid'])
+    })
+
     test('hooks a component does not override are passed over; a hook set on the instance runs', () => {
         const {ecp, viewer, add, frame} = setup(true)
         class Idle extends tp.Object3DComponent {static ComponentType = 'FrameTestIdle'}

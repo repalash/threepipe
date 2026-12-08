@@ -44,6 +44,8 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
         if (this._running) return
         this._running = true
         for (const comp of this._orderedComponents()) {
+            // removed by another's start: already stopped
+            if (!this._live.has(comp)) continue
             try {
                 comp.start()
             } catch (e) {
@@ -57,6 +59,8 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
         if (!this._running) return
         this._running = false
         for (const comp of this._orderedComponents()) {
+            // removed by another's stop: already stopped
+            if (!this._live.has(comp)) continue
             try {
                 comp.stop()
             } catch (e) {
@@ -76,6 +80,8 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     private readonly _components: Map<string, Object3DComponent> = new Map() // key = object.uuid + component.uuid
     /** The components in their run order (see `Object3DComponent.UpdateOrder`), made again after an add or a removal. */
     private _ordered: Object3DComponent[] | null = null
+    /** The registered components (a frame hook passes over one removed during the same pass, after its stop). */
+    private readonly _live = new Set<Object3DComponent>()
     private _orderedComponents(): readonly Object3DComponent[] {
         // sort is stable: the same UpdateOrder keeps the order the components were added (the map's)
         return this._ordered ??= [...this._components.values()].sort((a, b) =>
@@ -182,10 +188,10 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
 
     private _preFrame = (e: ViewerEventMap['preFrame'])=>{
         if (this.isDisabled() || !this._viewer?.renderEnabled || e.deltaTime <= 0) return
-        const comps = this._orderedComponents()
-        let dirty = this._runHook(comps, 'preFrame', e)
+        let dirty = this._runHook(this._orderedComponents(), 'preFrame', e)
         // todo might be better to subscribe to timeline update event directly for this
-        if (this._running && e.timeline.delta > 0) dirty = this._runHook(comps, 'update', e) || dirty
+        // the list again: preFrame may have added or removed components (a removed one gets no update after its stop)
+        if (this._running && e.timeline.delta > 0) dirty = this._runHook(this._orderedComponents(), 'update', e) || dirty
         if (dirty) this._viewer?.setDirty(this)
     }
 
@@ -199,7 +205,7 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
         let dirty = false
         for (const comp of comps) {
             const fn = comp[hook]
-            if (fn === empty || typeof fn !== 'function') continue
+            if (fn === empty || typeof fn !== 'function' || !this._live.has(comp)) continue
             try {
                 if (fn.call(comp, e)) dirty = true
             } catch (err) {
@@ -459,6 +465,7 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
             return null
         }
         this._components.set(obj.uuid + comp.uuid, comp)
+        this._live.add(comp)
         this._ordered = null
         EntityComponentPlugin.ObjectToComponents.set(obj, [...EntityComponentPlugin.ObjectToComponents.get(obj) || [], comp])
 
@@ -504,6 +511,7 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
             }
         }
         this._components.delete(obj.uuid + comp.uuid)
+        this._live.delete(comp)
         this._ordered = null
 
         const typeSet = this._typeToComponents.get(comp.constructor.ComponentType)
