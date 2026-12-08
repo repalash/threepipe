@@ -34,3 +34,4 @@ export type {
     RigidImpactsOptions,
 } from './impacts'
 export type {V3, Q4} from './math'
+export {hullCells, hullPolyhedron} from './hull'

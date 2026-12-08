@@ -12,7 +12,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {RapierPhysics} from '../../plugins/rapier/src'
 import {buildShellLattice, ShellLattice, standInBody} from '../../plugins/vehicle-damage/src'
 import {RapierDamageBody} from '../../plugins/vehicle-damage/src/rapier'
-import {erodedHull, hullPlanes} from '../../plugins/vehicle-damage/src/hull'
+import {erodedHull, hullCells, hullPlanes, hullPolyhedron} from '../../plugins/vehicle-damage/src/hull'
 
 let lattice: ShellLattice
 beforeAll(async() => {
@@ -239,5 +239,55 @@ describe('the eroded hull', () => {
         const desc = (car as unknown as {_cellDesc: (p: number[], r: number) => RAPIER.ColliderDesc})._cellDesc(CRUSHED_CELL, 0.02)
         expect(desc.shape).toBeInstanceOf(RAPIER.RoundConvexPolyhedron)
         physics.free()
+    })
+})
+
+describe('the hull as a polyhedron (cannon-es\'s ConvexPolyhedron)', () => {
+    /** Each face's Newell normal (its winding's) and its vertices' distance from the face's plane. */
+    function check(h: NonNullable<ReturnType<typeof hullPolyhedron>>, points: number[]) {
+        const v = h.vertices
+        h.faces.forEach((f, k) => {
+            const n = [h.normals[3 * k], h.normals[3 * k + 1], h.normals[3 * k + 2]]
+            let nx = 0, ny = 0, nz = 0
+            for (let i = 0; i < f.length; i++) {
+                const a = 3 * f[i], b = 3 * f[(i + 1) % f.length]
+                nx += (v[a + 1] - v[b + 1]) * (v[a + 2] + v[b + 2]); ny += (v[a + 2] - v[b + 2]) * (v[a] + v[b]); nz += (v[a] - v[b]) * (v[a + 1] + v[b + 1])
+            }
+            const l = Math.hypot(nx, ny, nz)
+            // counter-clockwise seen from outside: the winding's normal is the face's, outward
+            expect(l).toBeGreaterThan(0)
+            expect(nx / l * n[0] + ny / l * n[1] + nz / l * n[2]).toBeCloseTo(1, 9)
+            const d = n[0] * v[3 * f[0]] + n[1] * v[3 * f[0] + 1] + n[2] * v[3 * f[0] + 2]
+            // on the plane to the corners' merge distance (1e-6 m)
+            for (const i of f) expect(Math.abs(n[0] * v[3 * i] + n[1] * v[3 * i + 1] + n[2] * v[3 * i + 2] - d)).toBeLessThan(1e-6)
+            // every point inside the face's plane
+            for (let i = 0; i < points.length; i += 3) expect(n[0] * points[i] + n[1] * points[i + 1] + n[2] * points[i + 2]).toBeLessThanOrEqual(d + 1e-6)
+        })
+    }
+
+    test('a box with points on its faces and inside: its 8 corners, 6 faces of 4, outward and counter-clockwise', () => {
+        const p = boxPoints(1, 0.5, 0.25)
+        for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) p.push(s, i * 0.2, 0, i * 0.4, s * 0.5, 0, i * 0.4, 0, s * 0.25)
+        p.push(0, 0, 0)
+        const h = hullPolyhedron(p)!
+        expect(h.vertices.length).toBe(24)
+        expect(h.faces.length).toBe(6)
+        expect(h.faces.every(f => f.length === 4)).toBe(true)
+        check(h, p)
+        expect(hullPolyhedron([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0])).toBeNull()
+    })
+
+    test('a point cloud and the stand-in\'s hull cells: every point inside, each face on its plane, outward', () => {
+        let seed = 11
+        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+        const p: number[] = []
+        for (let i = 0; i < 200; i++) p.push(rand() * 1.2 - 0.6, rand() * 0.8 - 0.4, rand() * 1.6 - 0.8)
+        const h = hullPolyhedron(p)!
+        expect(h.faces.length).toBe(hullPlanes(p)!.length)
+        check(h, p)
+        for (const cell of hullCells(lattice, lattice.restPos, 5, 3, 0.12)) {
+            if (cell.length < 12) continue
+            check(hullPolyhedron(cell)!, cell)
+        }
     })
 })
