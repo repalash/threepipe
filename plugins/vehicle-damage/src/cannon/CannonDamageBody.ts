@@ -274,7 +274,9 @@ export class CannonDamageBody {
         const C = this.C, c = this.body.position
         let best: {p: V3, n: V3, d: number} | null = null
         this.world.raycastAll(new C.Vec3(c.x, c.y, c.z), new C.Vec3(c.x, c.y - 4, c.z), {skipBackfaces: true, collisionFilterMask: this._o.floorMask ?? -1}, r => {
-            if (r.body === this.body || best && r.distance >= best.d) return
+            // not a trigger (a checkpoint volume): cannon-es's rays skip shapes without collision response, not trigger
+            // bodies, and its surface would be the floor the lattice is held above
+            if (r.body === this.body || r.body?.isTrigger || best && r.distance >= best.d) return
             best = {p: v3(r.hitPointWorld), n: v3(r.hitNormalWorld), d: r.distance}
         })
         if (!best) { this.damage.floor = null; return }
