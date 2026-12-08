@@ -161,6 +161,16 @@ re-creating bodies does not reset. Each fresh viewer gives the same result every
   rapier.addEventListener('hit', e => { if (e.objectA === car || e.objectB === car) console.log('crash', e.speed) })
   rapier.applyImpulse(car, {x: 0, y: 0, z: 500})
   ```
+- **A package's colliders on a body component's body**: `rapier.setColliderProvider(object, provider, {contactEvents, hitEvents, hitThreshold})` puts colliders made with Rapier's API on the body of `object`'s `PhysicsBodyComponent` (a damage hull on the user's car: its body component, controllers, joints and damping stay). `provider.attach(body)` is called each time the component's body is made (the play starts, a reset, a setting that remakes the body), after the component's own colliders and before the mass and `colliderBuilt` / `bodyBuilt`; the colliders it returns take part as an adopted body's do (events by the options, the queries name `object`, `colliderBuilt` with `component` null) and the body gets no fallback collider. A rebuild of the component's colliders on the same body leaves them; `provider.detach(body)` comes before the body goes (removed, remade, the play stopped), and a remade body's new colliders carry its touches on. After the provider changed its colliders itself: `rapier.refreshColliders(object)` (it reads `provider.colliders()`; no body-level `touchEnd` / `touchBegin`). The colliders keep their own masses; the component's `mass` scales its collider components' colliders only. Set before the play it waits for the body, the play's stop keeps it, `setColliderProvider(object, null)` detaches it (its touches end) and the fallback comes back; removing the plugin forgets all. Not for a character (ignored, warned).
+
+  ```ts
+  let hull: RAPIER.Collider[] = []
+  rapier.setColliderProvider(car, {
+      attach: body => hull = cells.map(c => rapier.physics!.world.createCollider(c, body)),
+      detach: () => { for (const c of hull) rapier.physics!.world.removeCollider(c, true); hull = [] },
+      colliders: () => hull,
+  }, {contactEvents: true, hitEvents: true})
+  ```
 - **The clock** follows threepipe's converge-mode recording (`CanvasRecorderPlugin`): no time while a frame converges, one video frame after. Set `rapier.clock` to use your own.
 - **UI and serialization**: running, gravity, step rate, max steps per frame, budget, length units per metre, Rapier's character controller and the debug view are in the plugin's UI and saved with the viewer config.
 

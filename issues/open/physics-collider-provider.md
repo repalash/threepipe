@@ -77,3 +77,14 @@ cannon (`CannonPhysicsPlugin`): the same with `CANNON.Body` and `CANNON.Shape[]`
 ## Docs
 
 `website/guide/physics.md` (next to adoptBody), both engine READMEs and package pages.
+
+## Status
+
+- [x] Both engines, tests in tests/unit/physics-collider-provider.test.ts (each shown to fail without the code it
+  tests), docs. Decisions beyond the spec: `refreshColliders` sends no `colliderBuilt` (the provider made the new
+  colliders; only an attach to a new body sends them); the same provider set again only takes the new options; a
+  provider's `attach` / `detach` / `mass` that throws is reported once and the build goes on (as the build listeners);
+  a collider (shape) the provider returns that is not on the body is left out, warned; cannon's `refreshColliders`
+  wakes the body and re-springs its joints when the mass changed (as a change of the component's `mass`).
+- Known limit: cannon's CCD sweep reads the plugin-made shapes only (an adopted or provided shape has no shape
+  description), so a component body whose only shapes are a provider's gets no CCD on cannon.
