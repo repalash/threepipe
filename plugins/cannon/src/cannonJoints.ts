@@ -172,7 +172,26 @@ export function createConstraintClasses(C: CannonModule) {
         }
     }
 
-    return {PrismaticConstraint, RopeConstraint, NoCollisionConstraint}
+    /**
+     * cannon-es's ConeTwistConstraint with the twist measured between the joint frames' transverse axes (each frame's y,
+     * in its body). cannon-es takes each body's twist reference from its cone axis alone (Vec3.tangents of it): two
+     * bodies that start turned about the axis (a valid pose, the frames coincide) read as twisted past the limit, and
+     * the constraint turned them to another pose (90 degrees about the axis: 1.77 rad off). The tangents aren't unit
+     * length either, so the limit's cosine compared a shortened dot product.
+     */
+    class FramedConeTwistConstraint extends C.ConeTwistConstraint {
+        constructor(bodyA: CANNON.Body, bodyB: CANNON.Body, options: ConstructorParameters<typeof C.ConeTwistConstraint>[2], readonly twistRefA: CANNON.Vec3, readonly twistRefB: CANNON.Vec3) {
+            super(bodyA, bodyB, options)
+        }
+
+        update() {
+            super.update()
+            this.bodyA.vectorToWorldFrame(this.twistRefA, this.twistEquation.axisA)
+            this.bodyB.vectorToWorldFrame(this.twistRefB, this.twistEquation.axisB)
+        }
+    }
+
+    return {PrismaticConstraint, RopeConstraint, NoCollisionConstraint, FramedConeTwistConstraint}
 }
 
 export type CannonConstraintClasses = ReturnType<typeof createConstraintClasses>
@@ -266,10 +285,11 @@ export function createCannonJoint(C: CannonModule, classes: CannonConstraintClas
     case 'spherical':
         if (c.limitEnabled) {
             if (Math.abs(c.limitLower + c.limitUpper) > 1e-6) warn('twist', 'CannonPhysicsPlugin: cannon-es twist limits are symmetric; the larger of the two is used')
-            joint.constraint = new C.ConeTwistConstraint(bodyA, bodyB, {
+            // the twist from the frames' y axes (see FramedConeTwistConstraint)
+            joint.constraint = new classes.FramedConeTwistConstraint(bodyA, bodyB, {
                 pivotA: pa, pivotB: pb, axisA: xAxisOf(C, frameA.quaternion), axisB: xAxisOf(C, frameB.quaternion),
                 angle: c.swingLimit, twistAngle: Math.max(Math.abs(c.limitLower), Math.abs(c.limitUpper)), maxForce, collideConnected,
-            })
+            }, vec(C, new Vector3(0, 1, 0).applyQuaternion(frameA.quaternion)), vec(C, new Vector3(0, 1, 0).applyQuaternion(frameB.quaternion)))
         } else joint.constraint = new C.PointToPointConstraint(bodyA, pa, bodyB, pb, maxForce)
         if (c.motorMode !== 'off') warn('sphericalMotor', 'CannonPhysicsPlugin: spherical joint motors are not supported')
         break

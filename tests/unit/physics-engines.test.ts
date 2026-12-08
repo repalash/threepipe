@@ -6,7 +6,7 @@
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as CANNON from '@threepipe/cannon-es'
-import {Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Object3D, PlaneGeometry, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector3} from 'three'
+import {Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Object3D, PlaneGeometry, Quaternion, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector3} from 'three'
 import {PhysicsTestEngine, setupPhysicsViewer} from './physics-test-viewer'
 
 let tp: typeof import('threepipe')
@@ -457,6 +457,28 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
                 expect(x.closest).toBeLessThan(0.05 + x.radius + 0.05)
             }
         }
+    })
+
+    test('a limited spherical joint whose bodies start turned about its axis keeps that pose (it is the neutral one)', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const anchor = ctx.box(0.5, 0, 4, 0, {type: 'static'} as any)
+        const arm = ctx.box(0.5, 1, 4, 0, {angularDamping: 0, linearDamping: 0})
+        // the arm turned 90 degrees about x, the joint's axis (its frames coincide where it starts)
+        ctx.frame()
+        ctx.plugin.setPose(arm, {x: 1, y: 4, z: 0}, new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2))
+        ctx.frame()
+        const j = ctx.ecp.addComponent(arm as any, tp.PhysicsJointComponent).component
+        j.type = 'spherical'
+        j.targetObject = anchor
+        j.frameAPosition = [-0.5, 0, 0]
+        j.limitEnabled = true
+        j.swingLimit = 0.5
+        j.limitLower = -0.2
+        j.limitUpper = 0.2
+        const q0 = arm.quaternion.clone()
+        ctx.frames(90)
+        expect(arm.quaternion.angleTo(q0)).toBeLessThan(0.02)
     })
 
     test('a broken joint is whole again after reset and on the next play', () => {
