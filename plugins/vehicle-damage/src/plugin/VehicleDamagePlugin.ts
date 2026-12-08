@@ -217,6 +217,14 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     private readonly _comps = new Set<VehicleDamageComponent>()
     private readonly _records = new Map<VehicleDamageComponent, DamageRecord>()
     private readonly _pendingRemovals: {seq: number, damage: RapierDamageBody}[] = []
+    /**
+     * The most entries kept in each of the plugin's caches (the lattices, the shape fits, the lattices that failed),
+     * the least recently used dropped first: a car re-imported or edited between plays gives a new key each time, and
+     * kept for good they piled up over an editor session. A live car keeps its own lattice; a dropped entry is only
+     * fitted and built again when a car asks for it.
+     */
+    static CACHE_LIMIT = 32
+
     private readonly _lattices = new Map<string, ShellLattice>()
     /** Shape fits by the geometries and their placement (null: the fit failed); their lattices are in `_lattices`. */
     private readonly _fits = new Map<string, BodyFit | null>()
@@ -727,7 +735,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         const matrixKey = (t: Matrix4) => t.elements.map(v => (v * body.unit).toFixed(5)).join(',')
         const key = `shape unit ${body.unit} ` + parts.map(m => geometryKey(m.geometry as BufferGeometry) + ' ' + matrixKey(body.toLattice.get(m)!)).join(';') +
             ' wheels ' + body.wheels.map(w => [...w.min, ...w.max].map(v => v.toFixed(4)).join(',')).join(';')
-        let entry = this._fits.get(key)
+        let entry = lruGet(this._fits, key)
         if (entry === undefined) {
             try {
                 const meshes: FitMesh[] = parts.map(m => {
@@ -742,7 +750,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
                 console.warn('VehicleDamageComponent: the shape fit failed, the stand-in is fitted to the bounds instead', c.object, err)
                 entry = null
             }
-            this._fits.set(key, entry)
+            lruSet(this._fits, key, entry, VehicleDamagePlugin.CACHE_LIMIT)
         }
         if (!entry) return null
         const fit = entry
@@ -753,17 +761,17 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         } catch (err) {
             // a description that fits but builds no lattice (a twisted prism): the bounds fit, as for a failed fit
             console.warn('VehicleDamageComponent: the shape fit\'s lattice failed to build, the stand-in is fitted to the bounds instead', c.object, err)
-            this._failedLattices.add(latticeKey)
+            lruSet(this._failedLattices, latticeKey, true, VehicleDamagePlugin.CACHE_LIMIT)
             return null
         }
     }
 
     /** Shape fit lattices that failed to build (warned once, the bounds fit used). */
-    private readonly _failedLattices = new Set<string>()
+    private readonly _failedLattices = new Map<string, true>()
 
     private _cached(key: string, build: () => ShellLattice) {
-        let lattice = this._lattices.get(key)
-        if (!lattice) this._lattices.set(key, lattice = build())
+        let lattice = lruGet(this._lattices, key)
+        if (!lattice) lruSet(this._lattices, key, lattice = build(), VehicleDamagePlugin.CACHE_LIMIT)
         return lattice
     }
 
@@ -1275,3 +1283,18 @@ function overlapClusters(boxes: Box3[], margin: number) {
     return [...groups.values()]
 }
 
+/** A cache entry, now the most recently used (a Map keeps its insertion order: the oldest first). */
+function lruGet<K, V>(map: Map<K, V>, key: K): V | undefined {
+    if (!map.has(key)) return undefined
+    const v = map.get(key)!
+    map.delete(key)
+    map.set(key, v)
+    return v
+}
+
+/** Puts a cache entry, the most recently used, and drops the least recently used beyond `limit`. */
+function lruSet<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
+    map.delete(key)
+    map.set(key, value)
+    while (map.size > Math.max(1, limit)) map.delete(map.keys().next().value as K)
+}

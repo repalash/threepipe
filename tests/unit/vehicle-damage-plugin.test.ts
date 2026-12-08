@@ -981,6 +981,27 @@ describe('VehicleDamagePlugin fit', () => {
         ctx.ecp.stop()
     })
 
+    test('the fit and lattice caches stay bounded over many geometry versions; the newest are reused', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        const plugin = ctx.damage as any
+        for (let i = 0; i < 40; i++) {
+            // a new version of the geometry each play (edited in place: its version goes up)
+            body.geometry.scale(1, 1, 1.002)
+            ctx.ecp.start()
+            ctx.ecp.stop()
+        }
+        expect(plugin._fits.size).toBeLessThanOrEqual(sd.VehicleDamagePlugin.CACHE_LIMIT)
+        expect(plugin._lattices.size).toBeLessThanOrEqual(sd.VehicleDamagePlugin.CACHE_LIMIT)
+        // the last version again: its fit and lattice are the cached ones
+        ctx.ecp.start()
+        const lattice = comp.damage!.lattice
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.lattice).toBe(lattice)
+        ctx.ecp.stop()
+    })
+
     test('a container named like a wheel (Wheels over four wheel groups) gives four wheels, a wheel of several meshes one', () => {
         const ctx = setup()
         const {root, comp} = wheeledCar(ctx)
