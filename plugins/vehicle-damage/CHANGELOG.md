@@ -8,7 +8,7 @@ All notable changes to this package will be documented in this file.
 
 ### Changed
 
-- The crush is in the core, engine-neutral: `DamageCrush` runs it on any physics engine that implements `DamageEngine` (poses, velocities and mass properties, impulses, a shape cast, closest points, the contact manifold's normal, the colliders in a box, a per-pair contact filter); `RapierDamageEngine` (`./rapier`) is Rapier's, and `RapierDamageBody` uses it. The same results, bit for bit. The convex hull helpers (`hull.ts`) and the vector helpers moved to the core with it.
+- The crush is in the core, engine-neutral: `DamageCrush` runs it on any physics engine that implements `DamageEngine` (poses, velocities and mass properties, impulses, a shape cast, closest points, the contact manifold's normal, the colliders in a box, a per-pair contact filter); `RapierDamageEngine` (`./rapier`) is Rapier's, and `RapierDamageBody` uses it. The rigid impacts too: `RigidImpacts` adds up a step's contacts per obstacle and feeds them through `applyContact` on any `DamageBodyEngine` (the part of `DamageEngine` they need, with `pointDistance`). The same results, bit for bit. The hull cells' grid (`hullCells`), the convex hull helpers and the vector helpers moved to the core with them.
 
 ### Fixed
 

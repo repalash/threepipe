@@ -2,6 +2,8 @@ import type {DamageLattice, IntruderShape, ObstacleReaction} from './lattice'
 import type {CONTACT} from './contract'
 import {hullPlanes} from './hull'
 import {add3, conj, cross3, dot3, len3, norm, Q4, rotate, scale3, sub3, V3, v3} from './math'
+import {localShape, pointVelocity, shapeInFrame} from './impacts'
+import type {ColliderShape, DamageBodyEngine, FedImpact, Motion} from './impacts'
 
 /**
  * The crush, engine-neutral: a damage body moving on through its crush into an obstacle that stops it (the contract's
@@ -19,18 +21,8 @@ import {add3, conj, cross3, dot3, len3, norm, Q4, rotate, scale3, sub3, V3, v3} 
  * `C` is the engine's collider, `B` its rigid body.
  */
 
-/** A body's motion: linear and angular velocity, and its centre of mass (world). */
-export interface Motion {v: V3, w: V3, com: V3}
-
 /** A symmetric 3x3 matrix (a body's world inverse inertia). */
 export interface SymMat3 {m11: number, m12: number, m13: number, m22: number, m23: number, m33: number}
-
-/** A collider's shape when it has a closed form, in its own frame: a box (half extents), a cylinder along its local y,
- * or a ball. */
-export type DamagePrimitive =
-    | {kind: 'box', half: V3}
-    | {kind: 'cylinder', halfHeight: number, radius: number}
-    | {kind: 'ball', radius: number}
 
 /** A swept collider's first contact (see {@link DamageEngine.castCollider}): its time, and the other collider's outward
  * normal and its point there (world, the other collider at its pose before the sweep). */
@@ -47,24 +39,16 @@ export interface DamageClosestPoints {point1: V3, point2: V3, normal1: V3, dista
 export type DamagePairFilter = (collider1: number, collider2: number, body1: number | null, body2: number | null) => boolean
 
 /**
- * What the crush needs from a physics engine, for one damage body. `C` is the engine's collider, `B` its rigid body.
+ * What the crush needs from a physics engine, for one damage body (with what the rigid impacts need,
+ * {@link DamageBodyEngine}; the ids are the contact filter's). `C` is the engine's collider, `B` its rigid body.
  * Vectors and quaternions are plain objects, new on each call; the world frame is the engine's.
  */
-export interface DamageEngine<C, B> {
+export interface DamageEngine<C, B> extends DamageBodyEngine<C, B> {
     /** The fixed step (s). */
     readonly dt: number
-    /** The fixed steps done so far. */
-    readonly steps: number
-
-    /** A collider's id: unique among the world's colliders now (the contact filter's ids). */
-    colliderId(c: C): number
-    /** A body's id: unique among the world's bodies now. */
-    bodyId(b: B): number
 
     /** Whether a body is still in the world. */
     bodyValid(b: B): boolean
-    /** Whether a body moves under impulses (not fixed, not kinematic). */
-    isDynamic(b: B): boolean
     translation(b: B): V3
     rotation(b: B): Q4
     /** The body's velocities and centre of mass now. */
@@ -75,9 +59,6 @@ export interface DamageEngine<C, B> {
     /** The centre of mass in the body's frame, and in the world. */
     localCom(b: B): V3
     worldCom(b: B): V3
-    /** The velocity of the body's point at `p` (world). */
-    velocityAtPoint(b: B, p: V3): V3
-    mass(b: B): number
     invMass(b: B): number
     /** The world inverse inertia (zero where the body can't turn). */
     invInertia(b: B): SymMat3
@@ -86,15 +67,7 @@ export interface DamageEngine<C, B> {
     applyTorqueImpulse(b: B, impulse: V3): void
     applyImpulseAtPoint(b: B, impulse: V3, point: V3): void
 
-    /** Whether a collider is still in the world. */
-    colliderValid(c: C): boolean
-    /** The collider's body (null: a collider without one, part of the fixed world). */
-    parent(c: C): B | null
-    colliderTranslation(c: C): V3
-    colliderRotation(c: C): Q4
     friction(c: C): number
-    /** Its shape in its own frame, null when it has no closed form (a triangle mesh, a convex hull). */
-    primitive(c: C): DamagePrimitive | null
 
     /** The colliders (not sensors) that overlap a box (centre, rotation, half extents), in the hull's query groups,
      * without `exclude`'s. In the engine's order (the same each run). */
@@ -125,9 +98,6 @@ export interface DamageContacts<C> {
     hold(cell: C, other: C, hit?: {point: V3, normal: V3, speed: number}): void
     release(cell: C, other: C): void
 }
-
-/** Contact data per impact event or crush step fed to the lattice (a debug read-out, see RapierDamageBody.fed). */
-export interface FedImpact {step: number, points: number, impulse: number, accepted: number}
 
 /** The events a crush sends (see RapierDamageBody's events). */
 export type DamageCrushEvent<C> =
@@ -160,12 +130,8 @@ export interface DamageCrushOptions<C, B> {
     log(f: FedImpact): void
 }
 
-/** An obstacle's shape in its collider's frame (a box: a cuboid, or a slab for shapes without a closed form), or
- * another damage body's hull box ('car', posed with that body each step). */
-type ColliderShape =
-    | {kind: 'box', center: V3, axes: [V3, V3, V3], half: V3, slab?: boolean}
-    | {kind: 'cylinder', halfHeight: number, radius: number}
-    | {kind: 'ball', radius: number}
+/** An obstacle's shape in its collider's frame, or another damage body's hull box ('car', posed with that body each
+ * step). */
 type LocalShape = ColliderShape | {kind: 'car'}
 
 /** What stops the body in a crush: see {@link DamageCrush.classify}. */
@@ -296,9 +262,6 @@ const NORMAL_PRIOR = 100
 /** A resting crush contact whose cells are all clear of its obstacle ends once the lattice sleeps or the hull is this
  * far from it (m). */
 const CLEAR_DISTANCE = 0.25
-
-/** The velocity of the point at `p` (world) moving with the body: v + w x (p - com). */
-export const pointVelocity = (m: Motion, p: V3): V3 => add3(m.v, cross3(m.w, sub3(p, m.com)))
 
 /**
  * The crush of one damage body (see the module notes): the obstacles the lattice carries the contact with, found before
@@ -579,7 +542,7 @@ export class DamageCrush<C, B> {
         let c = this._crushOf(co, cls.car)
         const isNew = !c
         if (!c) {
-            c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : this.localShape(co, point, normal),
+            c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : localShape(E, co, point, normal),
                 shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
                 point: rotate(qi, sub3(point, v3(t))), friction: (this._s.friction + E.friction(co)) / 2, pushed: false,
                 held: null, hit: {point, normal, speed: closing}}
@@ -603,29 +566,13 @@ export class DamageCrush<C, B> {
             other._startCrush(this.cells[0], {body, car: this, dynamic: true}, point, scale3(normal, -1), closing)
     }
 
-    /** The obstacle's shape in its collider's frame. A shape without a closed form (a triangle mesh, a convex hull) is a
-     * slab 3 m wide and 1 m deep with its face at the contact `point`, across `normal` (world, towards it). */
-    localShape(co: C, point: V3, normal: V3): ColliderShape {
-        const E = this.engine, s = E.primitive(co)
-        if (s) switch (s.kind) {
-        case 'box': return {kind: 'box', center: {x: 0, y: 0, z: 0}, axes: [{x: 1, y: 0, z: 0}, {x: 0, y: 1, z: 0}, {x: 0, y: 0, z: 1}], half: v3(s.half)}
-        case 'cylinder': return {kind: 'cylinder', halfHeight: s.halfHeight, radius: s.radius}
-        case 'ball': return {kind: 'ball', radius: s.radius}
-        default: break
-        }
-        // an infinite plane is right for a flat floor but cut the full width of the car at a wall's corner
-        const nn = norm(normal), t1 = Math.abs(nn.y) < 0.9 ? norm(cross3(nn, {x: 0, y: 1, z: 0})) : norm(cross3(nn, {x: 1, y: 0, z: 0}))
-        const t2 = cross3(nn, t1), ot = E.colliderTranslation(co), oqi = conj(E.colliderRotation(co))
-        return {kind: 'box', center: rotate(oqi, sub3(add3(point, nn), v3(ot))), axes: [rotate(oqi, t1), rotate(oqi, t2), rotate(oqi, nn)], half: {x: 1.5, y: 1.5, z: 1}, slab: true}
-    }
-
     /**
      * A crush obstacle's shape in the body's frame now. Another damage body (see CrushPair): while either side crushes,
      * its box moved back along the crush's direction so that it is in by this body's share of the boxes' overlap; at
      * rest, its hull cut through this body's dented surface.
      */
     private _shapeNow(c: Crush<C, B>): IntruderShape {
-        if (c.local.kind !== 'car') return this.inBodyFrame(c.local, c.collider)
+        if (c.local.kind !== 'car') return this._inBodyFrame(c.local, c.collider)
         const E = this.engine, body = this.owner.body
         const t = v3(E.translation(body)), q = E.rotation(body), qi = conj(q)
         // the hulls the contact started with (see CrushPair)
@@ -752,15 +699,9 @@ export class DamageCrush<C, B> {
     }
 
     /** A shape in a collider's frame, posed with the collider, in the body's frame now. */
-    inBodyFrame(L: ColliderShape, co: C): IntruderShape {
+    private _inBodyFrame(L: ColliderShape, co: C): IntruderShape {
         const E = this.engine, body = this.owner.body
-        const t = v3(E.translation(body)), qi = conj(E.rotation(body)), ot = v3(E.colliderTranslation(co)), oq = E.colliderRotation(co)
-        const ax = (a: V3) => rotate(qi, rotate(oq, a))
-        switch (L.kind) {
-        case 'box': return {kind: 'box', center: rotate(qi, sub3(add3(ot, rotate(oq, L.center)), t)), axes: [ax(L.axes[0]), ax(L.axes[1]), ax(L.axes[2])], half: {...L.half}}
-        case 'cylinder': return {kind: 'cylinder', center: rotate(qi, sub3(ot, t)), axis: ax({x: 0, y: 1, z: 0}), halfHeight: L.halfHeight, radius: L.radius}
-        case 'ball': return {kind: 'ball', center: rotate(qi, sub3(ot, t)), radius: L.radius}
-        }
+        return shapeInFrame(E, v3(E.translation(body)), E.rotation(body), L, co)
     }
 
     /** Each step, before the lattice's: every crush obstacle pressed where it is now, swept from where it was. */
@@ -776,7 +717,7 @@ export class DamageCrush<C, B> {
     }
 
     /**
-     * A slab (a collider without a closed form, a triangle mesh: see localShape) moved along its face to where the hull
+     * A slab (a collider without a closed form, a triangle mesh: see localShape in impacts.ts) moved along its face to where the hull
      * touches the collider now, with its pose before the step moved alike (the collider itself has not moved: no slide).
      * Placed once where the crush started, the car slid off it (a rollover on the page's triangle-mesh ground, 4 m along
      * in a quarter of a second): the lattice was pressed by nothing while the hull cells it kept off the ground sank

@@ -23,9 +23,14 @@ export {matchShape, extractRotation} from './shapematch'
 export type {Quat} from './shapematch'
 export {applyContact, CONTACT, lightObstacleCap, damageReadouts, regionDisplacement, END_FACE} from './contract'
 export type {DamageContact, ContactResult, DamageReadouts} from './contract'
-export {DamageCrush, pointVelocity} from './crush'
+export {DamageCrush} from './crush'
 export type {
-    DamageEngine, DamageCrushOwner, DamageCrushOptions, DamageCrushEvent, DamageContacts, DamagePairFilter, DamagePrimitive,
-    DamageCastHit, DamageClosestPoints, Motion, SymMat3, ObstacleClass, FedImpact,
+    DamageEngine, DamageCrushOwner, DamageCrushOptions, DamageCrushEvent, DamageContacts, DamagePairFilter, DamageCastHit,
+    DamageClosestPoints, SymMat3, ObstacleClass,
 } from './crush'
+export {RigidImpacts, pointVelocity, localShape, shapeInFrame} from './impacts'
+export type {
+    DamageBodyEngine, DamagePrimitive, Motion, FedImpact, ColliderShape, ImpactPoint, RigidImpactEvent, RigidImpactsOwner,
+    RigidImpactsOptions,
+} from './impacts'
 export type {V3, Q4} from './math'

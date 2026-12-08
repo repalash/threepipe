@@ -1,12 +1,41 @@
 /**
- * Convex hull planes and the eroded hull of a point set, for the damage body's rounded hull cells (see
- * RapierDamageBody's `_rebuildHull`) and the crush's pair hulls (crush.ts). Pure TypeScript, no imports.
+ * A damage body's hull cells (the grid of the lattice's outer nodes), and the convex hull planes and the eroded hull of
+ * a point set: the Rapier adapter's rounded hull cells (see RapierDamageBody's `_rebuildHull`) and the crush's pair
+ * hulls (crush.ts). Pure TypeScript, no imports.
  *
  * The hull is the incremental algorithm of de Berg, Cheong, van Kreveld, Overmars, "Computational Geometry: Algorithms
  * and Applications" (3rd ed., 2008), section 11.2 (each point outside the hull so far removes the faces it sees and joins
  * the horizon), with the points in their given order (deterministic). The erosion clips a box with the hull's planes
  * moved in, as a convex polyhedron is clipped by a plane (Sutherland and Hodgman 1974, per face, plus the cap).
  */
+
+/**
+ * A damage body's hull cells: the outer lattice nodes in a grid of `slices` cells along the body (z) and `across` (x),
+ * overlapping by `overlap` (m), picked by their rest positions (so a cell follows its own nodes as they are crushed),
+ * each cell's points (xyz) at `positions`. By cell, along then across (`j * across + k`); a cell may be empty.
+ */
+export function hullCells(lattice: {restPos: ArrayLike<number>, numOuter: number}, positions: ArrayLike<number>, slices: number, across: number, overlap: number): number[][] {
+    const rp = lattice.restPos, n = lattice.numOuter
+    let zMin = Infinity, zMax = -Infinity, xMin = Infinity, xMax = -Infinity
+    for (let i = 0; i < n; i++) {
+        zMin = Math.min(zMin, rp[3 * i + 2]); zMax = Math.max(zMax, rp[3 * i + 2])
+        xMin = Math.min(xMin, rp[3 * i]); xMax = Math.max(xMax, rp[3 * i])
+    }
+    const kz = slices, kx = across
+    const wz = (zMax - zMin) / kz, wx = (xMax - xMin) / kx, ov = overlap
+    const cells: number[][] = Array.from({length: kz * kx}, () => [])
+    for (let i = 0; i < n; i++) {
+        const z = rp[3 * i + 2], x = rp[3 * i]
+        for (let j = 0; j < kz; j++) {
+            if (z < zMin + j * wz - ov || z > zMin + (j + 1) * wz + ov) continue
+            for (let k = 0; k < kx; k++) {
+                if (x < xMin + k * wx - ov || x > xMin + (k + 1) * wx + ov) continue
+                cells[j * kx + k].push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2])
+            }
+        }
+    }
+    return cells
+}
 
 /** A plane `n . x = d` (n a unit vector): the half-space `n . x <= d`. */
 export interface Plane {nx: number, ny: number, nz: number, d: number}

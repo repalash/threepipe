@@ -77,7 +77,10 @@ Then `damage.step(dt)` with the fixed step.
 the contact manifold's normal between two colliders, the colliders in a box, and a contact filter the engine asks per
 collider pair before its solver. The adapter builds the hull (convex cells, `crush.setHull`) and calls `crush.detect()`
 and `crush.reportContacts()` before each step, `crush.press()` before the lattice's step, `crush.react()` after it
-(true: a crush ended, rebuild the hull) and `crush.rest()` after that. `RapierDamageEngine` is Rapier's.
+(true: a crush ended, rebuild the hull) and `crush.rest()` after that. `RapierDamageEngine` is Rapier's. The rigid
+impacts are in the core too: `RigidImpacts` adds up a step's contacts per obstacle (`add`) and feeds them to the lattice
+through `applyContact` (`apply`), on any `DamageBodyEngine` (the bodies' masses and velocities, the colliders' poses,
+closed-form shapes and point distances).
 
 Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
 turns true after a hit, the lattice has settled, and the body's collider should be rebuilt from the dented nodes.

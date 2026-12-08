@@ -1,5 +1,6 @@
 import type {RAPIER, RapierPhysics} from '@threepipe/rapier'
-import type {DamageCastHit, DamageClosestPoints, DamageEngine, DamagePairFilter, DamagePrimitive, Motion, SymMat3} from '../crush'
+import type {DamageCastHit, DamageClosestPoints, DamageEngine, DamagePairFilter, SymMat3} from '../crush'
+import type {DamagePrimitive, Motion} from '../impacts'
 import {add3, conj, qmul, Q4, rotate, scale3, sub3, V3, v3} from '../math'
 import {DEFAULT_HULL_GROUPS} from './RapierDamageParts'
 
@@ -71,6 +72,12 @@ export class RapierDamageEngine implements DamageEngine<RAPIER.Collider, RAPIER.
         default: break
         }
         return null
+    }
+
+    pointDistance(c: RAPIER.Collider, p: V3): number | null {
+        const pr = c.projectPoint(p, true)
+        if (!pr) return null
+        return pr.isInside ? 0 : Math.hypot(pr.point.x - p.x, pr.point.y - p.y, pr.point.z - p.z)
     }
 
     collidersInBox(center: V3, rotation: Q4, half: V3, exclude: RAPIER.RigidBody): RAPIER.Collider[] {
