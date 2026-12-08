@@ -1,8 +1,8 @@
 /**
  * `@threepipe/vehicle-damage`: soft-body vehicle damage. This entry is the core, pure TypeScript with no imports: the
  * two-layer plastic shell lattice (dents, limits, tears, regions, sleeping), the read-outs, the binding of mesh points
- * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, and the contract the
- * physics adapters follow. The adapters are `@threepipe/vehicle-damage/rapier` (physics), `@threepipe/vehicle-damage/three`
+ * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, the contract the
+ * physics adapters follow, and the crush (`DamageCrush`) on any engine that implements `DamageEngine`. The adapters are `@threepipe/vehicle-damage/rapier` (physics), `@threepipe/vehicle-damage/three`
  * (meshes and the x-ray) and `@threepipe/vehicle-damage/plugin` (the threepipe plugin).
  * @module
  */
@@ -23,3 +23,9 @@ export {matchShape, extractRotation} from './shapematch'
 export type {Quat} from './shapematch'
 export {applyContact, CONTACT, lightObstacleCap, damageReadouts, regionDisplacement, END_FACE} from './contract'
 export type {DamageContact, ContactResult, DamageReadouts} from './contract'
+export {DamageCrush, pointVelocity} from './crush'
+export type {
+    DamageEngine, DamageCrushOwner, DamageCrushOptions, DamageCrushEvent, DamageContacts, DamagePairFilter, DamagePrimitive,
+    DamageCastHit, DamageClosestPoints, Motion, SymMat3, ObstacleClass, FedImpact,
+} from './crush'
+export type {V3, Q4} from './math'

@@ -19,8 +19,8 @@ Four entry points:
 
 | Import | What | Needs |
 |---|---|---|
-| `@threepipe/vehicle-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the adapter contract (`applyContact`, `damageReadouts`) | nothing (pure TypeScript, runs in Node and Workers) |
-| `@threepipe/vehicle-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
+| `@threepipe/vehicle-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the adapter contract (`applyContact`, `damageReadouts`), the crush on any physics engine (`DamageCrush`, through a `DamageEngine`) | nothing (pure TypeScript, runs in Node and Workers) |
+| `@threepipe/vehicle-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageEngine` (the crush's engine on Rapier), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
 | `@threepipe/vehicle-damage/three` | `DamageDeformer` (meshes bend with the lattice), `computeVertexNormalsFast`, the paint attributes, `DamageXray` (the lattice drawn with three/examples' fat lines) | three.js |
 | `@threepipe/vehicle-damage/plugin` | `VehicleDamagePlugin` with `VehicleDamageComponent` (threepipe's `EntityComponentPlugin`), the damage paint as a material extension, `ThreepipeDamageXray`, and everything of `.`, `./rapier` and `./three` except `DamageXray` | threepipe, `@threepipe/rapier/plugin`, your Rapier module |
 
@@ -71,6 +71,13 @@ momentum it can deliver (`lightObstacleCap`). `applyContact(damage, contact)` do
 footprint splat when the shape reaches no node.
 
 Then `damage.step(dt)` with the fixed step.
+
+**The crush on your engine**: the core's `DamageCrush` runs the crush above on any engine that implements
+`DamageEngine`: the bodies' poses, velocities and mass properties, impulses at points, a shape cast, closest points and
+the contact manifold's normal between two colliders, the colliders in a box, and a contact filter the engine asks per
+collider pair before its solver. The adapter builds the hull (convex cells, `crush.setHull`) and calls `crush.detect()`
+and `crush.reportContacts()` before each step, `crush.press()` before the lattice's step, `crush.react()` after it
+(true: a crush ended, rebuild the hull) and `crush.rest()` after that. `RapierDamageEngine` is Rapier's.
 
 Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
 turns true after a hit, the lattice has settled, and the body's collider should be rebuilt from the dented nodes.

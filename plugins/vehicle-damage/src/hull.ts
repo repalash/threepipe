@@ -1,6 +1,6 @@
 /**
  * Convex hull planes and the eroded hull of a point set, for the damage body's rounded hull cells (see
- * RapierDamageBody's `_rebuildHull`). Pure TypeScript: the Rapier adapter has no three.js.
+ * RapierDamageBody's `_rebuildHull`) and the crush's pair hulls (crush.ts). Pure TypeScript, no imports.
  *
  * The hull is the incremental algorithm of de Berg, Cheong, van Kreveld, Overmars, "Computational Geometry: Algorithms
  * and Applications" (3rd ed., 2008), section 11.2 (each point outside the hull so far removes the faces it sees and joins

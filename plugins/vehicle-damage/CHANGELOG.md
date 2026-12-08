@@ -6,6 +6,10 @@ All notable changes to this package will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- The crush is in the core, engine-neutral: `DamageCrush` runs it on any physics engine that implements `DamageEngine` (poses, velocities and mass properties, impulses, a shape cast, closest points, the contact manifold's normal, the colliders in a box, a per-pair contact filter); `RapierDamageEngine` (`./rapier`) is Rapier's, and `RapierDamageBody` uses it. The same results, bit for bit. The convex hull helpers (`hull.ts`) and the vector helpers moved to the core with it.
+
 ## [0.1.0] - unreleased
 
 ### Added

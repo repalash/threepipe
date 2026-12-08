@@ -611,9 +611,9 @@ interface PendingImpact {nodes: Uint32Array, weights: Float32Array, dir: Vec3, r
  * extents. Cylinder: centre, unit axis, half height and radius (Rapier's cylinder runs along its local y). Ball:
  * centre and radius. Plane: a point and the normal pointing out of the obstacle (towards the car). Hull: a convex
  * polyhedron posed as a box is (centre and three unit axes), its faces as planes in that frame, `planes` holding
- * `nx, ny, nz, d` per face (outward unit normal, the half-space `n . x <= d`; see hullPlanes in rapier/hull.ts), and its
+ * `nx, ny, nz, d` per face (outward unit normal, the half-space `n . x <= d`; see hullPlanes in hull.ts), and its
  * bounds in that frame (`lo`, `hi`): another car's shape as it rests on this one after a crush (cut flat where the
- * crush left it, see RapierDamageBody's crush pair).
+ * crush left it, see the crush pair in crush.ts).
  */
 export type IntruderShape =
     | {kind: 'box', center: XYZ, axes: [XYZ, XYZ, XYZ], half: XYZ}

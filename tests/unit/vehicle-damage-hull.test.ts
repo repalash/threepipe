@@ -12,7 +12,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {RapierPhysics} from '../../plugins/rapier/src'
 import {buildShellLattice, ShellLattice, standInBody} from '../../plugins/vehicle-damage/src'
 import {RapierDamageBody} from '../../plugins/vehicle-damage/src/rapier'
-import {erodedHull, hullPlanes} from '../../plugins/vehicle-damage/src/rapier/hull'
+import {erodedHull, hullPlanes} from '../../plugins/vehicle-damage/src/hull'
 
 let lattice: ShellLattice
 beforeAll(async() => {
