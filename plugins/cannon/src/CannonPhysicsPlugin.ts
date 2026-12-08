@@ -1639,8 +1639,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             // this shape's own filter (the union, for the sphere above, would stop it at what only another shape hits)
             this._sweepOptions.layer = s.collisionFilterGroup & 0xffff
             this._sweepOptions.mask = s.collisionFilterMask & 0xffff
-            const h = this.shapeCast(d.shape, pos, rot, delta, this._sweepOptions, this._sweepShapeHit)
-            if (h && !h.startedInside && h.fraction < fraction) fraction = h.fraction
+            // past the colliders it starts in (left to the solver), the first it meets
+            const h = this._cast(d.shape, pos, rot, delta, this._sweepOptions, this._sweepShapeHit, true)
+            if (h && h.fraction < fraction) fraction = h.fraction
         }
         if (!(fraction < 1)) return
         // a little into it: cannon-es makes contacts only for overlapping shapes, and one just short of the collider would
@@ -3067,6 +3068,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
                 depth: -g - margin, point: new Vector3(pt.x, pt.y, pt.z),
             }
             this._planeInfo.set(plane, info)
+            this._planeShape.set(plane, shape!)
             out.push(plane)
         }
         // the equations back to the pool (no allocation in the next query)
@@ -3108,6 +3110,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      * out of is let go (as Rapier's cast with stopAtPenetration off).
      */
     shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions, out?: PhysicsShapeHit): PhysicsShapeHit | null {
+        return this._cast(shape, position, quaternion, translation, options, out, false)
+    }
+
+    /**
+     * {@link shapeCast}, or with `pastStart` the first collider shape met that the shape isn't already in at the start (the
+     * CCD sweep: a body resting a little into the floor and moved deeper by gravity is the contact solver's, and stopping
+     * there skipped the sweep, the body went through a wall ahead in the same step).
+     */
+    private _cast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options: PhysicsQueryOptions | undefined, out: PhysicsShapeHit | undefined, pastStart: boolean): PhysicsShapeHit | null {
         const w = this.world, q = this._query, C = this.C
         if (!w || !q || !C) return null
         const len = Math.hypot(translation.x, translation.y, translation.z)
@@ -3129,22 +3140,32 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (!cands.length) return null
         const dir = _v2.set(translation.x, translation.y, translation.z)
         const planes: PhysicsContactPlane[] = []
-        /** Planes blocking the move at fraction t: overlapping and moving into them. */
+        const skip = this._castSkip
+        skip.clear()
+        /** Planes blocking the move at fraction t: overlapping and moving into them (not the shapes in `skip`). */
         const blocking = (t: number) => {
             planes.length = 0
             this._setQuery(shape, {x: position.x + translation.x * t, y: position.y + translation.y * t, z: position.z + translation.z * t}, quaternion, mask)
             this._contacts(cands, options, 0, planes)
             let best: PhysicsContactPlane | null = null
-            for (const p of planes) if (p.depth > 0 && p.normal.dot(dir) < 0 && (!best || p.depth > best.depth)) best = p
+            for (const p of planes) {
+                if (!(p.depth > 0 && p.normal.dot(dir) < 0) || skip.size && skip.has(this._planeShape.get(p)!)) continue
+                if (!best || p.depth > best.depth) best = p
+            }
             return best
         }
-        const start = blocking(0)
+        let start = blocking(0)
+        if (start && pastStart) {
+            // every shape it starts in and moves into, left to the solver
+            for (const p of planes) if (p.depth > 0 && p.normal.dot(dir) < 0) skip.add(this._planeShape.get(p)!)
+            start = null
+        }
         if (start) {
             const h = this._shapeHit(start, 0, 0, out)
             h.startedInside = true
             return h
         }
-        if (!(len > 0)) return null
+        if (!(len > 0)) { skip.clear(); return null }
         // sampled in steps of a quarter of the shape's width along the sweep (see widthAlong), only where its bounds meet a
         // candidate's: the shapes can't touch elsewhere, and a thin shape's fine steps cost nothing in the open (a 2 mm
         // disc swept 3 m: 6,000 overlaps, 13 ms a cast; a few now)
@@ -3177,14 +3198,20 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             lo = t
         }
         samples.length = 0
-        if (hi < 0) return null
+        if (hi < 0) { skip.clear(); return null }
         for (let k = 0; k < 12; k++) {
             const mid = (lo + hi) / 2
             const b = blocking(mid)
             if (b) { hi = mid; hit = b } else lo = mid
         }
+        skip.clear()
         return this._shapeHit(hit!, lo, lo * len, out)
     }
+
+    /** The collider shapes a CCD cast starts in (see {@link _cast}). */
+    private readonly _castSkip = new Set<CANNON.Shape>()
+    /** The collider shape of each plane the queries made. */
+    private readonly _planeShape = new WeakMap<PhysicsContactPlane, CANNON.Shape>()
 
     private readonly _sweepSpans: number[] = []
     private readonly _sweepSamples: number[] = []

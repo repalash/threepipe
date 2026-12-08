@@ -809,6 +809,27 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ball.position.z).toBeLessThan(1)
     })
 
+    test('ccd: a fast body already a little into the floor (gravity moves it deeper) still stops at a thin wall ahead', () => {
+        const ctx = setup(engine)
+        const floor = ctx.add(new Mesh(new BoxGeometry(20, 1, 20)))
+        floor.position.set(0, -0.5, 0)
+        floor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(floor as any, tp.PhysicsColliderComponent)
+        const wall = ctx.add(new Mesh(new BoxGeometry(0.05, 4, 4)))
+        wall.position.set(2, 2, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        // 5 mm into the floor, as a resting contact is, 1 m before the wall
+        const ball = ctx.ball(0.1, 1, 0.095, 0)
+        const bc = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        bc.ccd = true
+        bc.linearDamping = 0
+        // 150 m/s along the floor: 1.25 m in a 120 Hz step, the wall in the first step's sweep
+        ctx.plugin.setVelocity(ball, {x: 150, y: 0, z: 0})
+        ctx.frames(5)
+        expect(ball.position.x).toBeLessThan(2)
+    })
+
     test('a body asleep on a static triangle mesh (split into chunks on cannon) falls when the mesh\'s collider is removed', () => {
         const ctx = setup(engine)
         // 10 x 10 quads: 200 triangles, more than one chunk of prisms on cannon
