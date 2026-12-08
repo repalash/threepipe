@@ -113,7 +113,7 @@ export class VehicleDamageComponent extends Object3DComponent {
         this._plugin()?.removeComponent(this)
     }
 
-    /** A fresh, undamaged lattice and hull (the object keeps its pose). */
+    /** A fresh, undamaged lattice and hull (the object keeps its pose); the saved damage cleared. */
     repair() {
         this.ctx?.viewer.getPlugin<VehicleDamagePlugin>('VehicleDamagePlugin')?.repairComponent(this)
         this.savedDamage = ''

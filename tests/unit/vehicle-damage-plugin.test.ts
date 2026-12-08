@@ -697,6 +697,24 @@ describe('VehicleDamagePlugin with components', () => {
         expect(comp.damage!.readouts().dent).toBe(0)
     })
 
+    test('the plugin\'s Repair all while the PhysicsBodyComponent\'s body is not there: the saved damage goes too, the next play starts undamaged', () => {
+        const ctx = setup()
+        const {car, comp, bc} = bodyArena(ctx, 'body first', {}, {saveDamage: true})
+        ctx.ecp.start()
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 240; i++) ctx.frame()
+        expect(comp.savedDamage.length).toBeGreaterThan(0)
+        bc.enabled = false
+        ctx.damage.repairAll()
+        expect(comp.savedDamage).toBe('')
+        bc.enabled = true
+        expect(comp.damage!.readouts().dent).toBe(0)
+        for (let i = 0; i < 240; i++) ctx.frame()
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(0)
+    })
+
     test('the PhysicsBodyComponent\'s mass settings don\'t change the hull\'s mass (the damage component\'s)', () => {
         const ctx = setup()
         const {car, bc} = bodyArena(ctx, 'body first', {mass: 5000}, {mass: 1500})
