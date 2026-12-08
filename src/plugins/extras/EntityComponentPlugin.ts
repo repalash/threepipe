@@ -6,6 +6,7 @@ import {
     ComponentJSON,
     getComponentTypes,
     Object3DComponent,
+    ownComponentType,
     setupComponent,
     TObject3DComponent,
 } from './components'
@@ -36,6 +37,9 @@ export interface EntityComponentPluginEventMap extends AViewerPluginEventMap{
  *
  * This system is not documented at the moment.
  */
+/** The index keys of each component class (see `_typesOf`). */
+const indexKeys = /* @__PURE__ */ new WeakMap<TObject3DComponent, readonly string[]>()
+
 export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPluginEventMap> {
     public static readonly PluginType = 'EntityComponentPlugin'
 
@@ -48,7 +52,9 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     start() {
         if (this._running) return
         this._running = true
-        for (const comp of this._components.values()) {
+        for (const comp of this._orderedComponents()) {
+            // removed by another's start: already stopped
+            if (!this._live.has(comp)) continue
             try {
                 comp.start()
             } catch (e) {
@@ -61,7 +67,12 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     stop() {
         if (!this._running) return
         this._running = false
-        for (const comp of this._components.values()) {
+        // in reverse: a component stops before the ones it started after (teardown mirrors setup)
+        const comps = this._orderedComponents()
+        for (let i = comps.length - 1; i >= 0; i--) {
+            const comp = comps[i]
+            // removed by another's stop: already stopped
+            if (!this._live.has(comp)) continue
             try {
                 comp.stop()
             } catch (e) {
@@ -75,10 +86,19 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     componentsDispatch<T extends FunctionPropertyNames<Object3DComponent>>(
         type: T, ...args: Parameters<NonNullable<Object3DComponent[T]>>
     ) {
-        return EntityComponentPlugin.ComponentsDispatch([...this._components.values()], type as any, args)
+        return EntityComponentPlugin.ComponentsDispatch([...this._orderedComponents()], type as any, args)
     }
 
     private readonly _components: Map<string, Object3DComponent> = new Map() // key = object.uuid + component.uuid
+    /** The components in their run order (see `Object3DComponent.ExecutionOrder`), made again after an add or a removal. */
+    private _ordered: Object3DComponent[] | null = null
+    /** The registered components (a frame hook passes over one removed during the same pass, after its stop). */
+    private readonly _live = new Set<Object3DComponent>()
+    private _orderedComponents(): readonly Object3DComponent[] {
+        // sort is stable: the same ExecutionOrder keeps the order the components were added (the map's)
+        return this._ordered ??= [...this._components.values()].sort((a, b) =>
+            (a.constructor.ExecutionOrder ?? 0) - (b.constructor.ExecutionOrder ?? 0))
+    }
     private _typeToComponents: Map<string, Set<Object3DComponent>> = new Map() // key = component type
     readonly componentTypes: Map<string, TObject3DComponent> = new Map() // key = component type
 
@@ -189,17 +209,31 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
 
     private _preFrame = (e: ViewerEventMap['preFrame'])=>{
         if (this.isDisabled() || !this._viewer?.renderEnabled || e.deltaTime <= 0) return
-        const args = [e] as const
-        let dirty = false
-        // todo component exec sort order?
-        let res = this.componentsDispatch('preFrame', ...args)
-        if (!dirty && res.find(a=>!!a[1])) dirty = true
-        if (this._running && e.timeline.delta > 0) { // todo might be better to subscribe to timeline update event directly for this
-            // todo component exec sort order?
-            res = this.componentsDispatch('update', ...args)
-            if (!dirty && res.find(a=>!!a[1])) dirty = true
-        }
+        let dirty = this._runHook(this._orderedComponents(), 'preFrame', e)
+        // todo might be better to subscribe to timeline update event directly for this
+        // the list again: preFrame may have added or removed components (a removed one gets no update after its stop)
+        if (this._running && e.timeline.delta > 0) dirty = this._runHook(this._orderedComponents(), 'update', e) || dirty
         if (dirty) this._viewer?.setDirty(this)
+    }
+
+    /**
+     * Calls a frame hook on the components, in their run order; true when one returned true (asks for a render). A
+     * component that doesn't override the hook is passed over: the base's is empty, and calling it for every component
+     * every frame cost 128 us a frame for 2000 components that do nothing.
+     */
+    private _runHook(comps: readonly Object3DComponent[], hook: 'preFrame' | 'update', e: ViewerEventMap['preFrame']) {
+        const empty = Object3DComponent.prototype[hook]
+        let dirty = false
+        for (const comp of comps) {
+            const fn = comp[hook]
+            if (fn === empty || typeof fn !== 'function' || !this._live.has(comp)) continue
+            try {
+                if (fn.call(comp, e)) dirty = true
+            } catch (err) {
+                console.error(`EntityComponentPlugin: Error in component ${comp.constructor.ComponentType} handling ${hook}`, comp, err)
+            }
+        }
+        return dirty
     }
 
     onRemove(viewer: ThreeViewer) {
@@ -304,15 +338,29 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
         return action
     }
 
+    /**
+     * Whether a component is of `type`: an instance of that class or of a subclass (by class, or by its own
+     * `ComponentType` among the component's types: a class from another copy of threepipe), or for a type name, a
+     * component of that type or a subclass's. Not a component of one of the class's bases: asking for a subclass doesn't
+     * return its siblings. What `GetComponent`, `GetComponents` and the `InParent` variants match by.
+     */
+    static ComponentIs<T extends TObject3DComponent = TObject3DComponent>(comp: Object3DComponent, type: string|T): comp is InstanceType<T> {
+        const ctor = comp.constructor as TObject3DComponent
+        // every component is an Object3DComponent
+        if (typeof type === 'string') return type === Object3DComponent.ComponentType || ctor.ComponentType === type || getComponentTypes(ctor).has(type)
+        if (comp instanceof type) return true
+        const own = ownComponentType(type)
+        return !!own && getComponentTypes(ctor).has(own)
+    }
+
     static GetComponentData<T extends TObject3DComponent = TObject3DComponent>(obj: IObject3D, type: string|T) {
         if (!obj) return null
         const data = EntityComponentPlugin.GetObjectData(obj)
         if (!data) return null
-        const typeTarget = typeof type === 'string' ? [type] : [...getComponentTypes(type)]
-        for (const [k, v] of Object.entries(data)) {
-            for (const t of typeTarget) {
-                if (v.type === t) return {id: k, ...v} as {id: string} & ComponentJSON
-            }
+        // saved data only knows its own type: the requested one (a subclass's data is found once it is a component, below)
+        const typeTarget = typeof type === 'string' ? type : ownComponentType(type)
+        if (typeTarget) for (const [k, v] of Object.entries(data)) {
+            if (v.type === typeTarget) return {id: k, ...v} as {id: string} & ComponentJSON
         }
         const c = EntityComponentPlugin.GetComponent(obj, type)
         if (c) return {id: c.uuid, type: c.constructor.ComponentType, state: c.stateRef} as {id: string} & ComponentJSON
@@ -323,23 +371,13 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
         if (!obj) return []
         const comps = EntityComponentPlugin.ObjectToComponents.get(obj) || []
         if (!type) return comps as InstanceType<T>[]
-        const typeTarget = typeof type === 'string' ? [type] : [...getComponentTypes(type)]
-        return comps.filter(c=>{
-            const types = getComponentTypes(c.constructor)
-            return typeTarget.some(t=>types.has(t))
-        }) as InstanceType<T>[]
+        return comps.filter(c=>EntityComponentPlugin.ComponentIs(c, type)) as InstanceType<T>[]
     }
 
     static GetComponent<T extends TObject3DComponent = TObject3DComponent>(obj: IObject3D, type: string|T) {
         if (!obj) return null
         const comps = EntityComponentPlugin.ObjectToComponents.get(obj) || []
-        const typeTarget = typeof type === 'string' ? [type] : [...getComponentTypes(type)]
-        for (const c of comps) {
-            const types = getComponentTypes(c.constructor)
-            for (const t of typeTarget) {
-                if (types.has(t)) return c as InstanceType<T>
-            }
-        }
+        for (const c of comps) if (EntityComponentPlugin.ComponentIs(c, type)) return c as InstanceType<T>
         return null
     }
 
@@ -371,10 +409,26 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
      * @returns Array of components matching the specified type
      */
     getComponentsOfType<T extends TObject3DComponent = TObject3DComponent>(type: string|T): InstanceType<T>[] {
-        const typeStr = typeof type === 'string' ? type : type.ComponentType
+        const typeStr = typeof type === 'string' ? type : ownComponentType(type)
+        // a class without a type of its own (an abstract base): its instances
+        if (!typeStr) return this._allComponents().filter(c=>EntityComponentPlugin.ComponentIs(c, type)) as InstanceType<T>[]
         const compSet = this._typeToComponents.get(typeStr)
         if (!compSet) return []
         return [...compSet] as InstanceType<T>[]
+    }
+
+    /** A component's type, its bases' own types and Object3DComponent's (the keys it is found by in getComponentsOfType). */
+    private _typesOf(comp: Object3DComponent): readonly string[] {
+        const ctor = comp.constructor as TObject3DComponent
+        let keys = indexKeys.get(ctor)
+        if (!keys) indexKeys.set(ctor, keys = [...new Set([ctor.ComponentType, ...getComponentTypes(ctor), Object3DComponent.ComponentType])])
+        return keys
+    }
+
+    private _allComponents() {
+        const all = new Set<Object3DComponent>()
+        for (const set of this._typeToComponents.values()) for (const c of set) all.add(c)
+        return [...all]
     }
 
     /**
@@ -383,10 +437,7 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
      * @returns The first component matching the specified type, or null if not found
      */
     getComponentOfType<T extends TObject3DComponent = TObject3DComponent>(type: string|T): InstanceType<T> | null {
-        const typeStr = typeof type === 'string' ? type : type.ComponentType
-        const compSet = this._typeToComponents.get(typeStr)
-        if (!compSet || compSet.size === 0) return null
-        return compSet.values().next().value as InstanceType<T>
+        return this.getComponentsOfType(type)[0] ?? null
     }
 
     registerComponent(obj: IObject3D, state: ComponentJSON, id?: string) {
@@ -452,11 +503,16 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
             return null
         }
         this._components.set(obj.uuid + comp.uuid, comp)
+        this._live.add(comp)
+        this._ordered = null
         EntityComponentPlugin.ObjectToComponents.set(obj, [...EntityComponentPlugin.ObjectToComponents.get(obj) || [], comp])
 
-        const typeSet = this._typeToComponents.get(comp.constructor.ComponentType) || new Set()
-        typeSet.add(comp)
-        this._typeToComponents.set(comp.constructor.ComponentType, typeSet)
+        // under its type and its bases' (getComponentsOfType(Base) finds the subclasses, as GetComponent does)
+        for (const t of this._typesOf(comp)) {
+            const typeSet = this._typeToComponents.get(t) || new Set()
+            typeSet.add(comp)
+            this._typeToComponents.set(t, typeSet)
+        }
 
         try {
             comp.init(obj, state.state)
@@ -496,13 +552,14 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
             }
         }
         this._components.delete(obj.uuid + comp.uuid)
+        this._live.delete(comp)
+        this._ordered = null
 
-        const typeSet = this._typeToComponents.get(comp.constructor.ComponentType)
-        if (typeSet) {
+        for (const t of this._typesOf(comp)) {
+            const typeSet = this._typeToComponents.get(t)
+            if (!typeSet) continue
             typeSet.delete(comp)
-            if (typeSet.size === 0) {
-                this._typeToComponents.delete(comp.constructor.ComponentType)
-            }
+            if (typeSet.size === 0) this._typeToComponents.delete(t)
         }
 
         teardownComponent(comp)
