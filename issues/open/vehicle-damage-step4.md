@@ -81,8 +81,14 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   `RapierDamageEngine`), then the rigid impacts and the hull grid (`RigidImpacts`, `DamageBodyEngine`, `hullCells`), each
   a pure move (a probe of 17 Rapier scenarios gave the same JSON before and after); crush.ts tests on a hand-made engine;
   `@threepipe/vehicle-damage/cannon` (`CannonDamageBody`, rigid impacts only, Q4). Found on the way (Codex, #269): a
-  damage body disposed mid-crush on a kept body left the other's side on (fixed: `DamageCrush.endPeers`). Not done:
-  VehicleDamagePlugin on cannon (follow-up)
+  damage body disposed mid-crush on a kept body left the other's side on (fixed: `DamageCrush.endPeers`). Rapier
+  unchanged checked again independently (a wall, a pole and a head-on probe: the same output on #269 before the merge
+  and after). Follow-ups:
+  - VehicleDamagePlugin on cannon: `@threepipe/cannon` has the collider provider and holdContact, but no standalone world
+    wrapper with step hooks like `RapierPhysics`, and its `hit` events carry the speed, not the impulse.
+  - The light-crate test (vehicle-damage-rapier) doesn't exercise `lightObstacleCap`: its 30 kg crate's impulse is under
+    both the cap and the dent threshold (removing the cap doesn't fail it). Needs a light body fast enough to pass the
+    threshold.
 - [x] 6 events: the package's done (151a915f: typed events, heldBy policy; wreck-arena daade0f); core on #304:
   `holdContact` / `releaseHeldContact` on both engines (a held count in PhysicsPairTracker, counted with the engine's
   contacts; a hold ends with its release or its collider). The crush uses it: `RapierDamageBody.contacts` (one
