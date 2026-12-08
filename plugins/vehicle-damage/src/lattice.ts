@@ -3,10 +3,9 @@
  *
  * Pure TypeScript (no three.js, threepipe or Rapier imports), so it runs in Node tests, a Worker or the page.
  * Design: a two-layer shell, Small Steps XPBD (one iteration per substep), a once-per-step return mapping on rest
- * lengths and rest volumes, a Gaussian velocity splat, and a tet-barycentric embedding with cofactor normals. The
- * comments' references ("deformation.md section N", "risk N") are to the design notes of the wreck-arena game this
- * was ported from (examples/wreck-arena/research/deformation.md in threepipe-webgi); the measurements quoted in them
- * were taken on the stand-in body with the default solver.
+ * lengths and rest volumes, a Gaussian velocity splat, and a tet-barycentric embedding with cofactor normals. A solid
+ * tet lattice crushes like jelly, uniformly; a two-layer shell with beams folds like sheet metal. The measurements
+ * quoted in the comments were taken on the stand-in body with the default solver.
  * Plastic parameters follow BeamNG beam semantics: `yieldStrain` is the strain form of `beamDeform`,
  * `compressionLimit`/`expansionLimit` are `deformLimit`/`deformLimitExpansion` (as fractions of the original length),
  * and `breakStrain` is the strain form of `beamStrength`.
@@ -33,8 +32,9 @@
  *
  * Prism to tet split: Dompierre, Labbé, Vallet, Camarero, "How to Subdivide Pyramids, Prisms and Hexahedra into
  * Tetrahedra" (IMR 1999): every quad face is cut along the diagonal from its lowest-ranked vertex, which keeps the
- * diagonals of neighbouring prisms consistent. Ranks are a seeded shuffle, so diagonal directions are randomised
- * (deformation.md risk 1) and still deterministic.
+ * diagonals of neighbouring prisms consistent. Ranks are a seeded shuffle, so diagonal directions are randomised (a
+ * shell's folds follow its diagonals: in one direction everywhere, every dent would crease along the same lines) and
+ * still deterministic.
  */
 
 export type Vec3 = [number, number, number]
@@ -54,7 +54,10 @@ export interface ZoneMaterial {
     compressionLimit: number
     /** Rest length ceiling as a fraction of the original length (deformLimitExpansion). */
     expansionLimit: number
-    /** XPBD compliance of the edges in m/N (inverse stiffness); ~0 for steel, see deformation.md section 1. */
+    /** XPBD compliance of the edges in m/N (inverse stiffness); ~0 for steel. A lattice edge as a 0.8 mm sheet strip
+     * one spacing wide is about 1.6e8 N/m (compliance 6e-9), effectively rigid at these substeps: the stiffness reached
+     * is limited by convergence, not by this. So steel is rigid-plastic: softness comes from low yield strains in the
+     * crumple zones, compliance only from cosmetic panel flex (doors, bonnet: 1e-6 to 1e-5). */
     compliance: number
     /** Yield of the tet rest volumes, as a relative volume change. */
     volumeYield: number
@@ -106,10 +109,12 @@ export interface ShellLatticeOptions {
     surface: ShellSurface
     /** Rigid parts inside the body (see {@link RigidBlock}). */
     blocks?: RigidBlock[]
-    /** Inward offset of the inner layer in m (deformation.md: 6-10 cm). */
+    /** Inward offset of the inner layer in m (6-10 cm: thick enough for non-planar node neighbourhoods, thin enough for
+     * a panel's depth). */
     thickness: number
     zones: ZoneMaterial[]
-    /** Mass carried by the lattice nodes in kg (deformation.md 5: about 70 % of the car). */
+    /** Mass carried by the lattice nodes in kg (about 70 % of the car; the rest is the rigid core: engine,
+     * subframes). */
     totalMass: number
     beams?: BeamSpec[]
     keyPoints?: KeyPointSpec[]
@@ -580,8 +585,8 @@ export interface DamageSolverOptions {
     /** Fraction of the relative velocity along a yielding edge removed at the yield event (plastic dissipation). */
     yieldDamping: number
     /** Plastic window, s: rest lengths and volumes may only yield for this long after the latest impact momentum was
-     * delivered
-     * (deformation.md 5 step 3 "active timer", risk 3 "active-window cutoff"). Without it the 1-iteration solver's
+     * delivered (the impact's active window: elastic oscillation re-triggering yield, "plastic churn", was 116 k
+     * yield events in 600 steps at 8 substeps without one). Without it the 1-iteration solver's
      * residual strain keeps being accepted as plastic flow after the hit: the shape creeps and tets end up inverted
      * (measured: 16 m/s wall hit, inversions from 0.58 s on, never asleep). After the window the lattice settles
      * elastically onto its plastic rest state and sleeps. */
@@ -605,7 +610,8 @@ export interface DamageSolverOptions {
     maxDisplacement: number
     /** Enable edge tearing at the zones' breakStrain. */
     breakable: boolean
-    /** Share of the contact impulse that goes into the lattice (s in deformation.md 5), for an impact the body takes
+    /** Share of the contact impulse that goes into the lattice (the damage transfer share s, 0.3-0.8; the rigid body
+     * has already taken the whole impulse, so this is not counted twice), for an impact the body takes
      * rigidly ({@link DamageLattice.addIntruder}, {@link DamageLattice.applyImpactPatch}: a light obstacle knocked away).
      * A crush ({@link DamageLattice.pressObstacle}) has no transfer share: the obstacle pushes the nodes where it is. */
     impactTransfer: number
@@ -618,7 +624,7 @@ export interface DamageSolverOptions {
      * "reduced deform strength in minor impacts"); impulses below it do nothing. (A crush is gated by the adapter's
      * closing speed, `CONTACT.crushSpeed`.) */
     minImpulse: number
-    /** Region solve (deformation.md 6): an impact activates the nodes within this distance (m, at least 3 splat radii
+    /** Region solve: an impact activates the nodes within this distance (m, at least 3 splat radii
      * + 0.5 m); the other nodes act as part of the rigid frame (kinematic) until the lattice sleeps. Besides the cost,
      * this is what keeps a nose hit from yielding the tail: the lattice's wave speed is a few hundred m/s (spacing x
      * sqrt(k/m), or spacing / substep when convergence-limited), so a wave of a few m/s through the whole shell is a
@@ -1088,7 +1094,7 @@ export class DamageLattice {
     readonly velocities: Float64Array
     /** Accumulated compressive plastic strain per node, summed over its in-layer (membrane) edges, for crease shading.
      * Struts and layer-to-layer diagonals are left out: their compression is shell squash, not an in-surface crease
-     * (deformation.md 4: compression restricted to the surface tangent plane). */
+     * (a crease is compression in the surface's tangent plane). */
     readonly crush: Float32Array
     /** Per node symmetric tensor sum(dEp * d d^T) over compressive yields of its in-layer edges: xx, yy, zz, xy, xz, yz. */
     readonly compressionTensor: Float32Array
@@ -1600,10 +1606,11 @@ export class DamageLattice {
     }
 
     /**
-     * Gaussian velocity splat (deformation.md 5, step 4): nodes within 3 radius of `pointLocal` on the side the
-     * impulse comes from get dv_i = s J n w_i / sum_j(w_j m_j), w_i = exp(-d^2 / 2 r^2), so the momentum injected is
-     * exactly s J. If that would move the patch faster than maxSplatSpeed, the patch is set to that speed and the
-     * remaining momentum is delivered over the following steps. Returns false if the impulse is below the gate.
+     * Gaussian velocity splat (a pole gives a small radius, a wall a large one): nodes within 3 radius of
+     * `pointLocal` on the side the impulse comes from get dv_i = s J n w_i / sum_j(w_j m_j), w_i = exp(-d^2 / 2 r^2),
+     * so the momentum injected is exactly s J. If that would move the patch faster than maxSplatSpeed, the patch is
+     * set to that speed and the remaining momentum is delivered over the following steps. Returns false if the impulse
+     * is below the gate.
      */
     applyImpact(pointLocal: XYZ, impulseLocal: XYZ, radius: number): boolean {
         return this.applyImpactPatch([pointLocal], [1], impulseLocal, radius)
@@ -1789,7 +1796,7 @@ export class DamageLattice {
     }
 
     // Signed tet volume constraint C = 6V - 6V0 with the gradients of 6V (Jolt / TMP-consistent form; no abs(), so an
-    // inverted tet is pushed back to positive orientation, deformation.md section 1)
+    // inverted tet is pushed back to positive orientation; Jolt's abs() lets crushed tets settle mirrored)
     // Below the volume floor the constraint switches to a stiff (compliance 0) one-sided floor constraint: the soft
     // bilateral part carries volume plasticity without locking, the floor part does the anti-inversion.
     private _solveVolumes(sdt: number) {
@@ -1847,7 +1854,8 @@ export class DamageLattice {
 
     /**
      * Return mapping on edge rest lengths and tet rest volumes, once per step on end-of-step strain
-     * (deformation.md section 2, "Recommended plasticity rule").
+     * (per substep the force under one impact was noisy and not monotonic in the substep count: 9.4, 24.6 and 13.2 kN
+     * at 4, 8 and 16 substeps, so a yield based on it would depend on the substeps).
      */
     private _plasticity() {
         const o = this.options, p = this.positions, v = this.velocities, w = this._invMass
@@ -2192,7 +2200,8 @@ export class LatticeBinding {
     /**
      * Deformation gradient per point, column-major 3x3 (9 floats each).
      * mode 'tet': F = Ds Dm^-1 of the point's tet (exact for the linear embedding, constant per tet, faceted).
-     * mode 'smooth': F = sum_k w_k F_k of the per-node least-squares gradients (C0 across tets, deformation.md 4).
+     * mode 'smooth': F = sum_k w_k F_k of the per-node least-squares gradients (Müller 2005's A_pq A_qq^-1; C0 across
+     * tets, so normals don't facet).
      * `nodeGradients`: the lattice's per-node gradients if already computed for this state (shared by many bindings).
      */
     gradients(out = new Float32Array(9 * this.numPoints), mode: 'tet' | 'smooth' = 'tet', nodeGradients?: Float32Array) {
