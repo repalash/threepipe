@@ -651,6 +651,28 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test.each(['reset', 'restore'] as const)('a damage body %s mid-crush with another: the other ends its side too (no stale pair for the repaired car)', how => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: 3}, rotation: FACING_BACK}})
+        const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: -3}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        const fresh = a.snapshot()
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        b.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        while (!(a.crushing && b.crushing) && physics.steps < 120) physics.step()
+        for (let i = 0; i < 3; i++) physics.step()
+        expect(a.crushing && b.crushing).toBe(true)
+        const crushes = (d: RapierDamageBody) => (d as unknown as {_crush: {_crushes: {car: unknown}[]}})._crush._crushes
+        const crushOf = (d: RapierDamageBody) => (d as unknown as {_crush: unknown})._crush
+        if (how === 'reset') a.reset(); else a.restore(fresh)
+        expect(crushes(a)).toEqual([])
+        expect(crushes(b).filter(c => c.car === crushOf(a))).toEqual([])
+        physics.free()
+    })
+
     test('a damage body disposed mid-crush on a body that stays (a rebuilt adapter): the other ends its side, and a new damage body on that body starts a new pair', () => {
         // the plugin rebuilds a car on a PhysicsBodyComponent's body this way (a new damage body, the rigid body kept). No
         // gravity and no ground, as the momentum test

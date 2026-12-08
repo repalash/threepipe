@@ -1047,8 +1047,13 @@ export class DamageCrush<C, B> {
         }
     }
 
-    /** Ends every crush contact (a reset, a restore, a dispose). */
+    /**
+     * Ends every crush contact (a reset, a restore, a dispose), the other damage bodies' sides of them too: a contact
+     * between two is one, and kept on the other side its pair (the split, the hulls, the limits) would carry the old
+     * state into the next contact with this body.
+     */
     endAll() {
+        this.endPeers()
         while (this._crushes.length) this._endCrush(this._crushes[this._crushes.length - 1])
     }
 }
