@@ -1,4 +1,4 @@
-import {ComponentDefn, literalStrings, Object3DComponent} from 'threepipe'
+import {ComponentDefn, ComponentJSON, literalStrings, Object3DComponent} from 'threepipe'
 import type {RapierDamageBody} from '../rapier/RapierDamageBody'
 import type {DamageDeformer} from '../three/DamageDeformer'
 import type {BodyFit} from '../fit'
@@ -69,6 +69,16 @@ export class SoftDamageComponent extends Object3DComponent {
             this.onStateChange(key, () => this._plugin()?.refreshComponent(this))
         }
         this.onStateChange('intruders', v => { if (this.damage) this.damage.intruders = v })
+    }
+
+    /**
+     * Scenes saved before `fit` had modes stored a boolean: false (the stand-in at its own size) loads as 'none', true
+     * (the bounds fit) as 'bounds'. Every load (fromJSON, the entity plugin's state) goes through here.
+     */
+    setState(state: ComponentJSON['state']) {
+        const fit = state && typeof state === 'object' ? (state as {fit?: unknown}).fit : undefined
+        if (typeof fit === 'boolean') state = {...state, fit: fit ? 'bounds' : 'none'}
+        return super.setState(state)
     }
 
     protected _plugin() {

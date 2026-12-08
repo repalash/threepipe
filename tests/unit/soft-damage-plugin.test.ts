@@ -512,6 +512,20 @@ describe('SoftDamagePlugin fit', () => {
         expect(comp.damage!.lattice.restPos).toEqual(expected.restPos)
     })
 
+    test('a scene saved when fit was a boolean: false loads as \'none\' (the stand-in at its size), true as \'bounds\'', () => {
+        const ctx = setup()
+        const {root, comp: made} = wheeledCar(ctx)
+        ctx.ecp.removeComponent(root as any, made.uuid)
+        // the state as a saved scene carries it
+        const comp = ctx.ecp.addComponent(root as any, {type: sd.SoftDamageComponent.ComponentType, state: {fit: false}}).component as InstanceType<typeof sd.SoftDamageComponent>
+        expect(comp.fit).toBe('none')
+        ctx.ecp.start()
+        const d = sd.STAND_IN_BODY, cage = sd.bodyCage(d)
+        expect(comp.damage!.lattice.restPos).toEqual(sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice).restPos)
+        comp.setState({fit: true} as any)
+        expect(comp.fit).toBe('bounds')
+    })
+
     test('a shape fit whose lattice fails to build falls back to the bounds fit (warned once), not a failed start', () => {
         const ctx = setup()
         const {body, comp} = wheeledCar(ctx)
