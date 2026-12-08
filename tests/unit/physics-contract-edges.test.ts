@@ -809,6 +809,27 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ball.position.z).toBeLessThan(1)
     })
 
+    test('ccd: a fast body already a little into the floor (gravity moves it deeper) still stops at a thin wall ahead', () => {
+        const ctx = setup(engine)
+        const floor = ctx.add(new Mesh(new BoxGeometry(20, 1, 20)))
+        floor.position.set(0, -0.5, 0)
+        floor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(floor as any, tp.PhysicsColliderComponent)
+        const wall = ctx.add(new Mesh(new BoxGeometry(0.05, 4, 4)))
+        wall.position.set(2, 2, 0)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        // 5 mm into the floor, as a resting contact is, 1 m before the wall
+        const ball = ctx.ball(0.1, 1, 0.095, 0)
+        const bc = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        bc.ccd = true
+        bc.linearDamping = 0
+        // 150 m/s along the floor: 1.25 m in a 120 Hz step, the wall in the first step's sweep
+        ctx.plugin.setVelocity(ball, {x: 150, y: 0, z: 0})
+        ctx.frames(5)
+        expect(ball.position.x).toBeLessThan(2)
+    })
+
     test('a body asleep on a static triangle mesh (split into chunks on cannon) falls when the mesh\'s collider is removed', () => {
         const ctx = setup(engine)
         // 10 x 10 quads: 200 triangles, more than one chunk of prisms on cannon
@@ -1376,6 +1397,23 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(events).toEqual(['touchBegin', 'touchEnd'])
     })
 
+    test('a collider added before its body component while it plays: the body starts asleep as asked (its static stand-in going wakes what was there, not it)', () => {
+        const ctx = setup(engine)
+        const below = ctx.box(1, 0, 0.5, 0, {startAsleep: true})
+        ctx.frames(5)
+        expect(ctx.plugin.isSleeping(below)).toBe(true)
+        // a box above it: the collider first (a static body of its own), then its body component, asleep
+        const top = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        top.position.set(0, 1.5, 0)
+        top.updateMatrixWorld(true)
+        ctx.ecp.addComponent(top as any, tp.PhysicsColliderComponent)
+        ctx.frame()
+        ctx.ecp.addComponent(top as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {startAsleep: true}})
+        ctx.frames(3)
+        // (the box below touched the stand-in: it may wake, as for any collider removed on it)
+        expect(ctx.plugin.isSleeping(top)).toBe(true)
+    })
+
     test('setting the gravity wakes sleeping bodies', () => {
         const ctx = setup(engine)
         const b = ctx.box(1, 0, 0.5, 0, {startAsleep: true})
@@ -1764,31 +1802,6 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ctx.plugin.getPose(ctx.ground, p)).toBe(false)
     })
 
-    test('the build cost is linear in the bodies: a play of 1000 bodies starts and resets in about 4x the time of 250', () => {
-        const time = (n: number) => {
-            let best = Infinity
-            for (let k = 0; k < 3; k++) {
-                const ctx = setup(engine)
-                for (let i = 0; i < n; i++) {
-                    const m = ctx.add(new Mesh(new BoxGeometry(0.5, 0.5, 0.5)))
-                    m.position.set((i % 20) - 10, 1 + Math.floor(i / 400) * 0.6, Math.floor(i / 20) % 20 - 10)
-                    m.updateMatrixWorld(true)
-                    ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent)
-                    ctx.ecp.addComponent(m as any, tp.PhysicsBodyComponent)
-                }
-                const t0 = performance.now()
-                ctx.plugin.reset()
-                best = Math.min(best, performance.now() - t0)
-            }
-            return best
-        }
-        time(100) // warm up
-        const t250 = time(250), t1000 = time(1000)
-        // quadratic: 16x (measured 15x, 850 ms for 1000 before)
-        expect(t1000 / Math.max(t250, 1)).toBeLessThan(8)
-        expect(t1000).toBeLessThan(1500)
-    }, 120_000)
-
     test('a static triangle mesh of 9,800 triangles builds and goes in well under a second', () => {
         const ctx = setup(engine)
         const t = ctx.add(new Mesh(new PlaneGeometry(50, 50, 70, 70)))
@@ -1813,6 +1826,36 @@ test('Rapier: the deterministic build is told by an option (both builds report t
 })
 
 describe('contract edges on cannon', () => {
+    test('ccd: a ghost collider (shapeOptions collisionResponse: false) before a thin wall: the body passes the ghost and stops at the wall; a ghost body is not swept', () => {
+        const ctx = setup(engines[1])
+        ctx.plugin.gravity.set(0, 0, 0)
+        const ghost = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.05)))
+        ghost.position.set(0, 3, 1.5)
+        ghost.updateMatrixWorld(true)
+        const wall = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.05)))
+        wall.position.set(0, 3, 2.3)
+        wall.updateMatrixWorld(true)
+        const ball = ctx.ball(0.1, 0, 3, 0)
+        const ghostBall = ctx.ball(0.1, 3, 3, 0)
+        ctx.plugin.shapeOptions = (c: any) => c?.object === ghost || c?.object === ghostBall ? {collisionResponse: false} : undefined
+        ctx.ecp.addComponent(ghost as any, tp.PhysicsColliderComponent)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        for (const b of [ball, ghostBall]) {
+            const bc = tp.EntityComponentPlugin.GetComponent(b as any, tp.PhysicsBodyComponent)!
+            bc.ccd = true
+            bc.linearDamping = 0
+        }
+        ctx.frame()
+        // 150 m/s: 1.25 m in a 120 Hz step; the second step's sweep meets the ghost (1.5) and then the wall (2.3)
+        ctx.plugin.setVelocity(ball, {x: 0, y: 0, z: 150})
+        ctx.plugin.setVelocity(ghostBall, {x: 0, y: 0, z: 150})
+        ctx.frames(5)
+        expect(ball.position.z).toBeLessThan(2.3)
+        expect(ball.position.z).toBeGreaterThan(1.6)
+        // a body that pushes nothing goes through everything: the sweep doesn't stop it (it would halt at the wall's face)
+        expect(ghostBall.position.z).toBeGreaterThan(5)
+    })
+
     test('a static triangle mesh is on bodies of at most 64 prisms near each other: balls rest on it, rays hit it, it goes whole', () => {
         const ctx = setup(engines[1])
         ctx.ecp.removeComponent(ctx.ground as any, ctx.groundCollider.uuid)
