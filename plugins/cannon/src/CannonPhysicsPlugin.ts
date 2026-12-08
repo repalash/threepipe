@@ -9,9 +9,6 @@ import {
     createCoreCharacter,
     dispatchPhysicsEvent,
     PhysicsBodyPairs,
-    PhysicsWorldComponent,
-    PhysicsWorldSettings,
-    uiConfig,
     effectiveMass,
     EntityComponentPlugin,
     FixedStepClock,
@@ -57,7 +54,9 @@ import {
     uiFolderContainer,
     uiMonitor,
     uiNumber,
+    uiSlider,
     uiToggle,
+    uiVector,
     UnlitLineMaterial,
     V3Like,
     Vector3,
@@ -224,25 +223,25 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiToggle('Running')
         running = true
 
-    /**
-     * The scene's physics world settings ({@link PhysicsWorldComponent}, saved with the scene, read by any engine):
-     * `gravity`, `stepRate`, `maxStepsPerFrame`, `budget` and `lengthUnitsPerMeter` below read and write it.
-     */
-    @uiConfig()
-    readonly worldSettings = new PhysicsWorldSettings(() => this._viewer, () => this._applySettings())
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiVector('Gravity', undefined, 0.01, (t: CannonPhysicsPlugin) => ({onChange: () => t._applySettings()}))
+        gravity = new Vector3(0, -9.81, 0)
 
-    /** World units per second squared (the scene's world). A frozen vector: assign a new one to change it. */
-    get gravity(): Vector3 { return this.worldSettings.gravity }
-    set gravity(v: V3Like) { this.worldSettings.gravity = v }
-    /** Fixed steps per second (the scene's world). */
-    get stepRate() { return this.worldSettings.stepRate }
-    set stepRate(v: number) { this.worldSettings.stepRate = v }
-    /** The most steps in a frame (the scene's world). */
-    get maxStepsPerFrame() { return this.worldSettings.maxStepsPerFrame }
-    set maxStepsPerFrame(v: number) { this.worldSettings.maxStepsPerFrame = v }
-    /** Stop a frame's steps when they took longer than the frame (the scene's world). */
-    get budget() { return this.worldSettings.budget }
-    set budget(v: boolean) { this.worldSettings.budget = v }
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiSlider('Step rate (Hz)', [30, 480], 1)
+        stepRate = FixedStepClock.DEFAULT_STEP_RATE
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Max steps per frame')
+        maxStepsPerFrame = FixedStepClock.MAX_STEPS_PER_FRAME
+
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiToggle('Frame budget')
+        budget = false
 
     /** Solver iterations (cannon-es's default 10): more for stacks and chains. */
     @serialize()
@@ -250,9 +249,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiNumber('Solver iterations')
         solverIterations = 10
 
-    /** Scene units in a metre (the scene's world; scales the sleep speed and the thickness of static triangle meshes). */
-    get lengthUnitsPerMeter() { return this.worldSettings.lengthUnitsPerMeter }
-    set lengthUnitsPerMeter(v: number) { this.worldSettings.lengthUnitsPerMeter = v }
+    /** Scene units in a metre (scales the sleep speed and the thickness of static triangle meshes). */
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Length units per metre')
+        lengthUnitsPerMeter = 1
 
     @serialize()
     @onChange(CannonPhysicsPlugin.prototype._applySettings)
@@ -706,8 +707,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the core components, and the threepipe editor's old cannon components loaded as them (kept when removed: data)
         for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, ...legacyCannonComponents]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
         ecp?.addEventListener('unregisterComponent', this._onUnregister)
-        // world settings set before the plugin had a viewer go into the scene's world
-        this.worldSettings.flush()
         this._applySettings()
         for (const c of startedPhysicsComponents(viewer)) this.physicsComponentStarted(c)
     }
@@ -790,8 +789,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentStarted(c: APhysicsComponent) {
-        // the scene's world settings (read through worldSettings): applied again
-        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._addBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._addColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -803,8 +800,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
-        // the scene's world settings (read through worldSettings): applied again
-        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._removeBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._removeColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -815,8 +810,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
-        // the scene's world settings (read through worldSettings): applied again
-        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._refreshBody(c, key)
         else if (c instanceof PhysicsColliderComponent) {
             // a material, filter or event setting goes on the live shapes; a shape change rebuilds them (its touches carry

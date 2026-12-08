@@ -64,9 +64,11 @@ records; `dispatchPhysicsEvent` out of `types.ts` (the older ECS cycle: issues/o
 array state frozen (every component); `jointBreak`.
 
 Decisions (2026-12-08, owner):
-- World settings are scene data: a `PhysicsWorldComponent` on the scene's model root (gravity, step rate, length units,
-  max steps per frame, budget), saved with the scene; every engine reads it, so an engine switch keeps it; the plugins
-  keep only engine settings (solver iterations, debug, engine characters) and their `gravity` etc. forward to it.
+- World settings stay on the engine plugin (owner, revised the same day after a scene component was built): one place
+  for all of an engine's settings, saved with the viewer config (which exported scenes embed), engines add their own.
+  The shared ones have one name and type in `IPhysicsPlugin` (`gravity`, `stepRate`, `maxStepsPerFrame`, `budget`,
+  `lengthUnitsPerMeter`, `timeSource`, `stepOnce`, `simulate`); `copyPhysicsSettings(from, to)` carries them on an
+  engine switch. A scene saved with one engine doesn't carry them to another.
 - Events at body level and shape level, as Godot's `body_entered` / `body_shape_entered`: `touchBegin`/`touchEnd` and
   `sensorEnter`/`sensorExit` once per body pair (begin at its first touching collider pair, end at its last), `other`
   always the other body, the colliders in the event; collider-pair events as `colliderTouchBegin`/`End` (and the sensor
