@@ -32,6 +32,9 @@ export interface EntityComponentPluginEventMap extends AViewerPluginEventMap{
  *
  * This system is not documented at the moment.
  */
+/** The index keys of each component class (see `_typesOf`). */
+const indexKeys = /* @__PURE__ */ new WeakMap<TObject3DComponent, readonly string[]>()
+
 export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPluginEventMap> {
     public static readonly PluginType = 'EntityComponentPlugin'
 
@@ -371,9 +374,11 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     }
 
     /** A component's type, its bases' own types and Object3DComponent's (the keys it is found by in getComponentsOfType). */
-    private _typesOf(comp: Object3DComponent) {
+    private _typesOf(comp: Object3DComponent): readonly string[] {
         const ctor = comp.constructor as TObject3DComponent
-        return new Set([ctor.ComponentType, ...getComponentTypes(ctor), Object3DComponent.ComponentType])
+        let keys = indexKeys.get(ctor)
+        if (!keys) indexKeys.set(ctor, keys = [...new Set([ctor.ComponentType, ...getComponentTypes(ctor), Object3DComponent.ComponentType])])
+        return keys
     }
 
     private _allComponents() {
