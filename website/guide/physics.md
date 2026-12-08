@@ -126,10 +126,15 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   changed since the last step (a `setPose`, a new collider) at once. A query shape is a plain description: the plugins
   cache their engine shapes by its sizes, so changing a description between calls is fine (point, vertex and height
   arrays are compared by identity: pass a new array to change them).
-- Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components:
-  `touchBegin`/`touchEnd` (a pair id), `hit` (point, normal, the approach speed), `sensorEnter`/`sensorExit`,
-  `jointBreak` (a breakable joint went: its object, its target, the force). A component gets them as
-  `onTouchBegin(event, other)`, `onHit`, `onSensorEnter`, `onJointBreak`... Also `beforeStep` and `step` around each
+- Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components, at two
+  levels as Godot's `body_entered` and `body_shape_entered`. Body events: `touchBegin`/`touchEnd` once per pair of
+  bodies (at its first touching collider pair, after its last; a body with two colliders landing gets one), and
+  `sensorEnter`/`sensorExit` once per sensor and body; `other` is always the other body, the colliders are in the
+  event. Collider events: `colliderTouchBegin`/`colliderTouchEnd` and `colliderSensorEnter`/`colliderSensorExit` per
+  collider pair. Also `hit` (point, normal, the approach speed, per contact start) and `jointBreak` (a breakable joint
+  went: its object, its target, the force). Components get body events on the bodies' objects (`onTouchBegin(event,
+  otherBody)`, `onSensorEnter`; a sensor's object too), collider events on the colliders' objects
+  (`onColliderTouchBegin(event, otherCollider)`...), and `onHit`, `onJointBreak`. Also `beforeStep` and `step` around each
   step, and `error` when the engine fails (the simulation stops until `running` is set again). A listener that throws
   is reported and stops nothing. A removed collider ends its
   touches at once; removed by a listener while a step's events are dispatched, the events of its pairs still queued
@@ -152,6 +157,8 @@ A plugin uses them or not:
   are the constructor's), in a body's frame or world space; `shapeVolume`, `convexHull`.
 - `KinematicCharacter`, `DynamicCharacter`: the core characters, on `shapeCast`, `overlap` and `raycast`, with the plane
   solver ported from Box3D (`solvePlanes`, `clipVector`, `springDamper`).
+- `PhysicsBodyPairs`: the body events from the collider pairs' as a plugin dispatches them (a plugin queues collider
+  events only).
 - `dispatchPhysicsEvent`, `setObjectWorldPose`, `springCoefficients`, `effectiveMass`.
 
 ## Engines compared

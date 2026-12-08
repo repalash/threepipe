@@ -8,6 +8,7 @@ import {
     characterBodySpec,
     createCoreCharacter,
     dispatchPhysicsEvent,
+    PhysicsBodyPairs,
     effectiveMass,
     EntityComponentPlugin,
     FixedStepClock,
@@ -840,6 +841,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the touches end with the scene (reported, as for any removed collider)
         this._settle()
         this._activePairs.clear()
+        this._bodyPairs.clear()
         this._suspects.clear()
         this._shapePairs.clear()
         this._shapeKeys.clear()
@@ -1886,9 +1888,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _endEvent(pair: ActivePair) {
         if (pair.sensor) {
             const sn = pair.a.sensor ? pair.a : pair.b, o = pair.a.sensor ? pair.b : pair.a
-            return this._sensorEvent('sensorExit', sn, o, pair.id)
+            return this._sensorEvent('colliderSensorExit', sn, o, pair.id)
         }
-        return pair.touch ? this._touchEvent('touchEnd', pair.a, pair.b, pair.id) : null
+        return pair.touch ? this._touchEvent('colliderTouchEnd', pair.a, pair.b, pair.id) : null
     }
 
     private _processContacts() {
@@ -1942,10 +1944,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._activePairs.set(id, pair)
             if (sensor) {
                 const sn = a.sensor ? a : b, o = a.sensor ? b : a
-                this._queue(this._sensorEvent('sensorEnter', sn, o, id), id)
+                this._queue(this._sensorEvent('colliderSensorEnter', sn, o, id), id)
                 continue
             }
-            if (touch) this._queue(this._touchEvent('touchBegin', a, b, id), id)
+            if (touch) this._queue(this._touchEvent('colliderTouchBegin', a, b, id), id)
             if (a.hitEvents || b.hitEvents) {
                 const hit = this._hitEvent(sa!, sb!, a, b)
                 if (hit) this._queue(hit, id)
@@ -1965,12 +1967,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
-    private _touchEvent(type: 'touchBegin' | 'touchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
+    private _touchEvent(type: 'colliderTouchBegin' | 'colliderTouchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
         return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
     }
 
-    private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.object, otherBody: o.bodyObject, pairId}
+    private _sensorEvent(type: 'colliderSensorEnter' | 'colliderSensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
+        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.bodyObject, otherCollider: o.object, pairId}
     }
 
     /** A hit: the mean point and normal of the pair's contacts in this step, the speed from before the step. */
@@ -2011,6 +2013,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _dispatch(e: PhysicsEvent) {
         // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
         // queue uncleared (it was sent again every step)
+        this._bodyPairs.dispatch(e, this._emit)
+    }
+
+    /** Body-level touch and sensor events around the collider pairs' (see PhysicsBodyPairs). */
+    private readonly _bodyPairs = new PhysicsBodyPairs()
+    private readonly _emit = (e: PhysicsEvent) => {
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
     }
@@ -2085,7 +2093,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 for (let i = events.length - 1; i > this._dispatching; i--) {
                     if (pairs[i] !== id) continue
                     const t = events[i].type
-                    if (t === 'touchBegin' || t === 'sensorEnter' || t === 'hit') begunUnseen = true
+                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
                     events.splice(i, 1)
                     pairs.splice(i, 1)
                 }

@@ -22,3 +22,4 @@ export {
 export {setObjectWorldPose} from './helpers/objectPose'
 export {PhysicsShapeCache} from './helpers/shapeCache'
 export {dispatchPhysicsEvent} from './helpers/dispatchPhysicsEvent'
+export {PhysicsBodyPairs} from './helpers/PhysicsBodyPairs'

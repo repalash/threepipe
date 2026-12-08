@@ -176,6 +176,91 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(platform.position.x).toBeCloseTo(mover.x, 4)
     })
 
+    test('a body with two colliders: one touchBegin, a colliderTouchBegin each; its touchEnd after its last collider pair', () => {
+        const ctx = setup(engine)
+        const body = ctx.add(new Group())
+        body.name = 'body'
+        // just above the ground (a drop from higher bounces on cannon: both pairs end, and the body pair with them)
+        body.position.set(0, 0.26, 0)
+        body.updateMatrixWorld(true)
+        const parts = [-0.6, 0.6].map((x, i) => {
+            const m = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+            m.name = 'part' + i
+            m.position.set(x, 0, 0)
+            ctx.add(m, body)
+            m.updateMatrixWorld(true)
+            const c = ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent).component
+            c.contactEvents = true
+            return {m, c}
+        })
+        ctx.ecp.addComponent(body as any, tp.PhysicsBodyComponent)
+        const log: string[] = []
+        for (const t of ['touchBegin', 'touchEnd', 'colliderTouchBegin', 'colliderTouchEnd']) {
+            ctx.plugin.addEventListener(t, (e: any) => log.push(t + ':' + (t.startsWith('collider') ? (e.colliderA === ctx.ground ? e.colliderB : e.colliderA).name : (e.objectA === ctx.ground ? e.objectB : e.objectA).name)))
+        }
+        const hooks: string[] = []
+        class Hooks extends tp.Object3DComponent {
+            static ComponentType = 'TestTouchHooks'
+            onTouchBegin(_e: any, other: any) { hooks.push(this.object.name + '.onTouchBegin:' + other.name) }
+            onColliderTouchBegin(_e: any, other: any) { hooks.push(this.object.name + '.onColliderTouchBegin:' + other.name) }
+        }
+        ctx.ecp.addComponentType(Hooks)
+        ctx.ecp.addComponent(body as any, Hooks)
+        ctx.ecp.addComponent(parts[0].m as any, Hooks)
+        ctx.frames(120)
+        // the body pair began once, before its first collider pair; each collider began its own
+        expect(log.filter(l => l.startsWith('touchBegin'))).toEqual(['touchBegin:body'])
+        expect(log.filter(l => l.startsWith('colliderTouchBegin')).sort()).toEqual(['colliderTouchBegin:part0', 'colliderTouchBegin:part1'])
+        expect(log[0]).toBe('touchBegin:body')
+        expect(hooks.filter(h => h.startsWith('body.onTouchBegin'))).toEqual(['body.onTouchBegin:ground'])
+        expect(hooks.filter(h => h.startsWith('part0.onColliderTouchBegin'))).toEqual(['part0.onColliderTouchBegin:ground'])
+        // a part without onTouchBegin of its own body: the body event goes to the bodies' objects only
+        expect(hooks.some(h => h.startsWith('part0.onTouchBegin'))).toBe(false)
+        log.length = 0
+        ctx.ecp.removeComponent(parts[0].m as any, parts[0].c.uuid)
+        ctx.frames(2)
+        expect(log).toEqual(['colliderTouchEnd:part0'])
+        ctx.ecp.removeComponent(parts[1].m as any, parts[1].c.uuid)
+        ctx.frames(2)
+        expect(log).toEqual(['colliderTouchEnd:part0', 'colliderTouchEnd:part1', 'touchEnd:body'])
+    })
+
+    test('a body with two colliders through a sensor: one sensorEnter with the body as other, a colliderSensorEnter each', () => {
+        const ctx = setup(engine)
+        const sensor = ctx.add(new Mesh(new BoxGeometry(4, 1, 4)))
+        sensor.name = 'sensor'
+        sensor.position.set(0, 2, 0)
+        sensor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(sensor as any, {type: 'PhysicsColliderComponent', state: {sensor: true}})
+        const body = ctx.add(new Group())
+        body.name = 'body'
+        body.position.set(0, 4, 0)
+        body.updateMatrixWorld(true)
+        for (const x of [-0.6, 0.6]) {
+            const m = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+            m.name = 'part' + x
+            m.position.set(x, 0, 0)
+            ctx.add(m, body)
+            m.updateMatrixWorld(true)
+            ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent)
+        }
+        ctx.ecp.addComponent(body as any, tp.PhysicsBodyComponent)
+        const events: any[] = []
+        for (const t of ['sensorEnter', 'sensorExit', 'colliderSensorEnter', 'colliderSensorExit']) ctx.plugin.addEventListener(t, (e: any) => events.push(e))
+        ctx.frames(120)
+        const of = (t: string) => events.filter(e => e.type === t)
+        expect(of('sensorEnter').length).toBe(1)
+        expect(of('sensorEnter')[0].other).toBe(body)
+        expect(of('sensorEnter')[0].sensor).toBe(sensor)
+        expect(of('colliderSensorEnter').length).toBe(2)
+        expect(new Set(of('colliderSensorEnter').map(e => e.otherCollider.name))).toEqual(new Set(['part-0.6', 'part0.6']))
+        expect(of('colliderSensorEnter').every(e => e.other === body)).toBe(true)
+        // it fell through and out: one exit, after both collider exits
+        expect(of('sensorExit').length).toBe(1)
+        expect(of('colliderSensorExit').length).toBe(2)
+        expect(events[events.length - 1].type).toBe('sensorExit')
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)

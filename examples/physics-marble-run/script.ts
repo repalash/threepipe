@@ -95,7 +95,7 @@ async function init() {
         addMarble()
     })
     const onSensor = (e: PhysicsSensorEvent) => {
-        const m = e.otherBody
+        const m = e.other
         if (!marbles.includes(m)) return
         if (e.sensor === run.gate) {
             // a lap: the counter, and the fastest lap of a marble

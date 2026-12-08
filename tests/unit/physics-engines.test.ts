@@ -572,7 +572,7 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         coin.updateMatrixWorld(true)
         ctx.ecp.addComponent(coin as any, {type: 'PhysicsColliderComponent', state: {shape: 'sphere', fit: false, radius: 0.4, sensor: true}})
         const entered: Object3D[] = []
-        ctx.plugin.addEventListener('sensorEnter', (e: any) => { if (e.otherBody === hero) entered.push(e.sensor) })
+        ctx.plugin.addEventListener('sensorEnter', (e: any) => { if (e.other === hero) entered.push(e.sensor) })
         // the sensor's body's object gets the callback too (the platform, not only the coin)
         const heard: string[] = []
         ctx.ecp.addComponent(platform as any, {type: 'Object3DComponent'})

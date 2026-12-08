@@ -102,16 +102,21 @@ export interface PhysicsOverlapOptions extends PhysicsQueryOptions {
 
 // ---------- events ----------
 
-/** Two colliders started or stopped touching. */
+/**
+ * Two bodies started or stopped touching (`touchBegin`, `touchEnd`: once per body pair, at its first touching collider
+ * pair and after its last), or two colliders did (`colliderTouchBegin`, `colliderTouchEnd`). As Godot's `body_entered`
+ * and `body_shape_entered`: a body with two colliders landing on the ground gets one `touchBegin` and two
+ * `colliderTouchBegin`.
+ */
 export interface PhysicsTouchEvent {
-    type: 'touchBegin' | 'touchEnd'
+    type: 'touchBegin' | 'touchEnd' | 'colliderTouchBegin' | 'colliderTouchEnd'
     /** The bodies' objects (a collider's own object when it has no body). An end event can name a removed object. */
     objectA: IObject3D
     objectB: IObject3D
-    /** The colliders' objects. */
+    /** The colliders' objects (for a body event: the collider pair that began or ended it). */
     colliderA: IObject3D
     colliderB: IObject3D
-    /** The same for the begin and the end of one contact. */
+    /** The same for the begin and the end of one contact (a body pair's for the body events). */
     pairId: string
 }
 
@@ -130,17 +135,20 @@ export interface PhysicsHitEvent {
     speed: number
 }
 
-/** A collider entered or left a sensor. */
+/**
+ * A body entered or left a sensor (`sensorEnter`, `sensorExit`: once per sensor and body, at its first collider inside
+ * and after its last), or a collider did (`colliderSensorEnter`, `colliderSensorExit`).
+ */
 export interface PhysicsSensorEvent {
-    type: 'sensorEnter' | 'sensorExit'
+    type: 'sensorEnter' | 'sensorExit' | 'colliderSensorEnter' | 'colliderSensorExit'
     /** The sensor's object. */
     sensor: IObject3D
     /** The sensor's body's object (the sensor's own when it is a collider of its own). */
     sensorBody: IObject3D
-    /** The other collider's object. */
+    /** The other body's object (a collider's own object when it has no body). */
     other: IObject3D
-    /** The other collider's body's object. */
-    otherBody: IObject3D
+    /** The other collider's object (for a body event: the one that entered first or left last). */
+    otherCollider: IObject3D
     pairId: string
 }
 
@@ -164,9 +172,13 @@ export type PhysicsEvent = PhysicsTouchEvent | PhysicsHitEvent | PhysicsSensorEv
 export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
     touchBegin: PhysicsTouchEvent
     touchEnd: PhysicsTouchEvent
+    colliderTouchBegin: PhysicsTouchEvent
+    colliderTouchEnd: PhysicsTouchEvent
     hit: PhysicsHitEvent
     sensorEnter: PhysicsSensorEvent
     sensorExit: PhysicsSensorEvent
+    colliderSensorEnter: PhysicsSensorEvent
+    colliderSensorExit: PhysicsSensorEvent
     jointBreak: PhysicsJointBreakEvent
     /**
      * Before every fixed step (time step in seconds), before the components' `fixedUpdate` and the characters' moves:
@@ -186,16 +198,27 @@ export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
  * The physics event types of {@link PhysicsPluginEventMap}. A physics plugin calls their listeners guarded: one that
  * throws is reported and doesn't stop the others or the simulation (as DOM events).
  */
-export const physicsEventTypes = ['touchBegin', 'touchEnd', 'hit', 'sensorEnter', 'sensorExit', 'jointBreak', 'beforeStep', 'step', 'error'] as const
+export const physicsEventTypes = [
+    'touchBegin', 'touchEnd', 'colliderTouchBegin', 'colliderTouchEnd', 'hit', 'sensorEnter', 'sensorExit',
+    'colliderSensorEnter', 'colliderSensorExit', 'jointBreak', 'beforeStep', 'step', 'error',
+] as const
 
 declare module '../extras/components/Object3DComponent' {
     interface Object3DComponent {
-        /** Physics events of the object (its body or its collider), with the other object. Called after each fixed step. */
+        /**
+         * Physics events of the object, after each fixed step. Body events go to the bodies' objects with the other
+         * body (and a sensor's to the sensor's object): `onTouchBegin`, `onTouchEnd`, `onHit`, `onSensorEnter`,
+         * `onSensorExit`. Collider events go to the colliders' objects with the other collider.
+         */
         onTouchBegin?(event: PhysicsTouchEvent, other: IObject3D): void
         onTouchEnd?(event: PhysicsTouchEvent, other: IObject3D): void
+        onColliderTouchBegin?(event: PhysicsTouchEvent, other: IObject3D): void
+        onColliderTouchEnd?(event: PhysicsTouchEvent, other: IObject3D): void
         onHit?(event: PhysicsHitEvent, other: IObject3D): void
         onSensorEnter?(event: PhysicsSensorEvent, other: IObject3D): void
         onSensorExit?(event: PhysicsSensorEvent, other: IObject3D): void
+        onColliderSensorEnter?(event: PhysicsSensorEvent, other: IObject3D): void
+        onColliderSensorExit?(event: PhysicsSensorEvent, other: IObject3D): void
         /** A joint of the object broke (`other`: what it held to, null for the world). */
         onJointBreak?(event: PhysicsJointBreakEvent, other: IObject3D | null): void
     }

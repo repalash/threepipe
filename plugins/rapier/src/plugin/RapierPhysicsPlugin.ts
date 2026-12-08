@@ -21,6 +21,7 @@ import {
     PhysicsContactPlane,
     PhysicsEvent,
     dispatchPhysicsEvent,
+    PhysicsBodyPairs,
     PhysicsHitEvent,
     PhysicsJointComponent,
     PhysicsOverlapOptions,
@@ -626,6 +627,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the touches end with the scene (reported, as for any removed collider)
         this._settle()
         this._activePairs.clear()
+        this._bodyPairs.clear()
         this._suspects.clear()
         this._infos.clear()
         this._compsByObject.clear()
@@ -1479,7 +1481,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** The end event of a pair (null for a pair of a hit collider without contact events). */
     private _endEvent(pair: ActivePair) {
-        return pair.sensor ? this._sensorEvent('sensorExit', pair.a, pair.b, pair.id) : pair.touch ? this._touchEvent('touchEnd', pair.a, pair.b, pair.id) : null
+        return pair.sensor ? this._sensorEvent('colliderSensorExit', pair.a, pair.b, pair.id) : pair.touch ? this._touchEvent('colliderTouchEnd', pair.a, pair.b, pair.id) : null
     }
 
     private _onCollision = (e: CollisionEvent) => {
@@ -1511,26 +1513,26 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (e.sensor) {
             const s = a.sensor ? a : b, o = a.sensor ? b : a
             this._activePairs.set(id, {id, a: s, b: o, sensor: true, touch: false})
-            this._queue(this._sensorEvent('sensorEnter', s, o, id), id)
+            this._queue(this._sensorEvent('colliderSensorEnter', s, o, id), id)
             return
         }
         const touch = a.contactEvents || b.contactEvents
         const hits = a.hitEvents || b.hitEvents
         if (!touch && !hits) return
         this._activePairs.set(id, {id, a, b, sensor: false, touch})
-        if (touch) this._queue(this._touchEvent('touchBegin', a, b, id), id)
+        if (touch) this._queue(this._touchEvent('colliderTouchBegin', a, b, id), id)
         if (hits) {
             const hit = this._hitEvent(e.collider1, e.collider2, a, b)
             if (hit) this._queue(hit, id)
         }
     }
 
-    private _touchEvent(type: 'touchBegin' | 'touchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
+    private _touchEvent(type: 'colliderTouchBegin' | 'colliderTouchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
         return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
     }
 
-    private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.object, otherBody: o.bodyObject, pairId}
+    private _sensorEvent(type: 'colliderSensorEnter' | 'colliderSensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
+        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.bodyObject, otherCollider: o.object, pairId}
     }
 
     private _mp = new Vector3()
@@ -1619,6 +1621,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _dispatch(e: PhysicsEvent) {
         // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
         // queue uncleared (it was sent again every step)
+        this._bodyPairs.dispatch(e, this._emit)
+    }
+
+    /** Body-level touch and sensor events around the collider pairs' (see PhysicsBodyPairs). */
+    private readonly _bodyPairs = new PhysicsBodyPairs()
+    private readonly _emit = (e: PhysicsEvent) => {
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
     }
@@ -1693,7 +1701,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 for (let i = events.length - 1; i > this._dispatching; i--) {
                     if (pairs[i] !== id) continue
                     const t = events[i].type
-                    if (t === 'touchBegin' || t === 'sensorEnter' || t === 'hit') begunUnseen = true
+                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
                     events.splice(i, 1)
                     pairs.splice(i, 1)
                 }
