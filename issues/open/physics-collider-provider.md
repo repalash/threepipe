@@ -86,5 +86,6 @@ cannon (`CannonPhysicsPlugin`): the same with `CANNON.Body` and `CANNON.Shape[]`
   provider's `attach` / `detach` / `mass` that throws is reported once and the build goes on (as the build listeners);
   a collider (shape) the provider returns that is not on the body is left out, warned; cannon's `refreshColliders`
   wakes the body and re-springs its joints when the mass changed (as a change of the component's `mass`).
-- Known limit: cannon's CCD sweep reads the plugin-made shapes only (an adopted or provided shape has no shape
-  description), so a component body whose only shapes are a provider's gets no CCD on cannon.
+- ~~Known limit: cannon's CCD sweep reads the plugin-made shapes only.~~ Fixed: an adopted or provided cannon-es shape
+  (box, sphere, convex polyhedron, cylinder) is described from its own data for the sweep (see
+  physics-springs-and-ccd-after-collider-changes.md).
