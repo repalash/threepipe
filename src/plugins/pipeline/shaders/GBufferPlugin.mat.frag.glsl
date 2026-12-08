@@ -5,6 +5,7 @@
 #include <map_pars_fragment>
 #include <alphamap_pars_fragment>
 #include <alphatest_pars_fragment>
+#include <alphahash_pars_fragment>
 #include <bumpmap_pars_fragment>
 #include <normalmap_pars_fragment>
 #include <logdepthbuf_pars_fragment>
@@ -18,6 +19,10 @@
 uniform float opacity;
 
 varying vec3 vViewPosition;
+
+#ifdef USE_ALPHAHASH
+varying vec3 vPosition; // for alphahash_fragment (declared in common)
+#endif
 
 #ifdef USE_ALPHAMAP
 #include <packing> // unpackRGBAToDepth for ALPHA_I_RGBA_PACKING
@@ -90,6 +95,7 @@ void main() {
     #endif
 
     #include <alphatest_fragment>
+    #include <alphahash_fragment>
 
     #include <logdepthbuf_fragment>
     #include <normal_fragment_begin>

@@ -17,6 +17,10 @@
 
 varying vec3 vViewPosition;
 
+#ifdef USE_ALPHAHASH
+varying vec3 vPosition; // set in begin_vertex, for alphahash_fragment (declared in common)
+#endif
+
 void main() {
 
     #include <uv_vertex>
