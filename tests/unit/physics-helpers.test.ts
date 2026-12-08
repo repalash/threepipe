@@ -174,6 +174,18 @@ describe('PhysicsPairTracker', () => {
         return {t, out}
     }
 
+    test('a collider removed by a listener of a delivered begin, its hit still queued: the hit is dropped and the end comes', () => {
+        const a = info('a', {hitEvents: true}), b = info('b')
+        let t: any = null
+        const {t: tr, out} = tracker(undefined, e => { if (e.type === 'colliderTouchBegin') t.endInfo(a) })
+        t = tr
+        const pair = t.begin(a, b, false)!
+        t.queue({type: 'hit', colliderA: a.object, colliderB: b.object, objectA: a.object, objectB: b.object} as any, pair.id)
+        t.dispatchQueued()
+        // the begin was delivered: its end comes; the hit queued after it is dropped
+        expect(out).toEqual(['touchBegin ab', 'colliderTouchBegin ab', 'colliderTouchEnd ab', 'touchEnd ab'])
+    })
+
     test('a pair begins once, counts its contacts and ends with the last; the body events come around it', () => {
         const {t, out} = tracker()
         const a = info('a'), b = info('b')
