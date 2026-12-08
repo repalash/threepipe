@@ -41,7 +41,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 
 const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
 await RAPIER.init()
-viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
+const physics = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
 const damage = viewer.addPluginSync(VehicleDamagePlugin)
 const ecp = viewer.getPlugin(EntityComponentPlugin)!
 ecp.addComponent(ground, PhysicsColliderComponent)
@@ -49,7 +49,8 @@ ecp.addComponent(wall, PhysicsColliderComponent)
 
 const car = await viewer.load<IObject3D>(url) // then put it in the car frame
 const vehicle = ecp.addComponent(car, VehicleDamageComponent).component
-vehicle.damage?.body.setLinvel({x: 0, y: 0, z: 14}, true)
+ecp.start()
+physics.setVelocity(car, {x: 0, y: 0, z: 14}) // the car is a body of the physics plugin's while it plays
 console.log(vehicle.bodyFit?.notes) // what the fit assumed
 damage.xray = 'over' // see the lattice
 ```

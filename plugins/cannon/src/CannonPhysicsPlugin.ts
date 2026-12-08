@@ -976,7 +976,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      *
      * The body stays the caller's: {@link releaseBody} gives it back (it stays in the world); {@link reset} and the
      * play's stop leave it. Shapes added to or removed from the body later: call adoptBody again (it refreshes; the
-     * shapes still there carry their touches on); release it before removing the body from the world.
+     * shapes still there carry their touches on, those gone end theirs after the next step, after the new shapes'
+     * begins, so swapping a body's shapes sends no body-level end and begin); release it before removing the body from
+     * the world.
      *
      * Refused (warned) for a body not in the world, an object with a component body or character, or a body a component
      * or another object holds. Adopting another body for the same object releases the first. A component body or
@@ -1007,8 +1009,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         a.hitEvents = !!options.hitEvents
         a.hitThreshold = options.hitThreshold ?? 0
         this._typed(r)
-        // the shapes gone since the last adopt: their touches end; those still there keep their infos (their pairs carry on)
-        for (const [s] of a.infos) if (!body.shapes.includes(s)) this._dropAdoptedShape(r, s)
+        // the shapes gone since the last adopt: replaced by the new ones, their touches end after the next step unless
+        // carried on, behind the new shapes' begins (no body-level end and begin in between); those still there keep
+        // their infos (their pairs carry on)
+        for (const [s] of a.infos) if (!body.shapes.includes(s)) this._dropAdoptedShape(r, s, true)
         const fresh: CANNON.Shape[] = []
         for (const s of body.shapes) {
             let info = a.infos.get(s)
@@ -1107,10 +1111,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         }
     }
 
-    /** An adopted shape leaves the plugin: its touches wait (ended in settle unless it comes back). */
-    private _dropAdoptedShape(r: BodyRecord, s: CANNON.Shape) {
+    /**
+     * An adopted shape leaves the plugin: its touches wait (ended in settle unless it comes back; with `replaced`, after
+     * the next step, see PhysicsPairTracker.replaced).
+     */
+    private _dropAdoptedShape(r: BodyRecord, s: CANNON.Shape, replaced = false) {
+        const info = r.adopted!.infos.get(s)
         r.adopted!.infos.delete(s)
         this._unregisterShape(s)
+        if (replaced && info && info.live <= 0) this._pairs.replaced(info)
     }
 
     /** An adopted shape's info: the body's event options, its filter and sensor from the shape. */

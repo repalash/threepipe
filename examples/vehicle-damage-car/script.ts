@@ -109,7 +109,7 @@ async function init() {
     }
     const launch = () => {
         // the damage body is the car's rigid body while the component plays
-        vehicle.damage?.body.setLinvel({x: 0, y: 0, z: settings.speed / 3.6}, true)
+        rapier.setVelocity(car, {x: 0, y: 0, z: settings.speed / 3.6})
     }
     const crash = () => {
         // stop puts the car back undamaged (and the obstacles' colliders are made again where they are now)

@@ -8,7 +8,7 @@
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, EventDispatcher, Group, Mesh, Object3D, Scene} from 'three'
+import {BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, EventDispatcher, Group, Mesh, Object3D, Scene, Vector3} from 'three'
 
 let tp: typeof import('threepipe')
 let rp: typeof import('../../plugins/rapier/src/plugin')
@@ -79,7 +79,7 @@ function arena(ctx: ReturnType<typeof setup>) {
     const car = add(new Mesh(new BoxGeometry(1.7, 1.3, 4.2, 8, 6, 20).translate(0, 0.65, 0), material))
     car.position.set(0, -0.29, 0)
     const comp = ecp.addComponent(car as any, sd.VehicleDamageComponent).component
-    return {car, comp, material}
+    return {car, comp, material, ground, wall}
 }
 
 const maxDiff = (a: ArrayLike<number>, b: ArrayLike<number>) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m }
@@ -126,6 +126,41 @@ describe('VehicleDamagePlugin with components', () => {
         expect(ctx.viewer.renderManager.resetShadows).toHaveBeenCalled()
         // the car stopped at the wall (its face at z = 6): the nose short of it
         expect(car.position.z + 2.1 - nose).toBeLessThan(6.05)
+    })
+
+    test('the car is in the physics contract: body methods, queries and events name it, across hull rebuilds; released on stop', () => {
+        const ctx = setup()
+        const {car, comp, ground, wall} = arena(ctx)
+        comp.contactEvents = true
+        const physics = ctx.physics
+        const touches: string[] = []
+        const name = (o: unknown) => o === car ? 'car' : o === ground ? 'ground' : o === wall ? 'wall' : '?'
+        for (const t of ['touchBegin', 'touchEnd']) physics.addEventListener(t, (e: any) => touches.push(t + ':' + [name(e.objectA), name(e.objectB)].sort().join('+')))
+        ctx.ecp.start()
+        expect(physics.hasBody(car)).toBe(true)
+        expect(physics.bodyOf(car)).toBe(comp.damage!.body)
+        expect(physics.getMass(car)).toBeCloseTo(comp.mass, 0)
+        const down = {x: 0, y: -1, z: 0}
+        expect(physics.raycast({x: 0, y: 5, z: 0}, down, 10)?.object).toBe(car)
+        // driven through the contract
+        physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        const v = new Vector3()
+        ctx.frame()
+        expect(physics.getVelocity(car, v)).toBe(true)
+        expect(v.z).toBeGreaterThan(10)
+        for (let i = 0; i < 180; i++) ctx.frame()
+        // it rested on the ground the whole way (the hull rebuilt after the crush and when the lattice slept: no end and
+        // begin with the ground), and touched the wall
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        expect(touches.filter(t => t.endsWith('car+ground'))).toEqual(['touchBegin:car+ground'])
+        expect(touches).toContain('touchBegin:car+wall')
+        const impulse = comp.damage!.body.linvel().x
+        physics.applyImpulse(car, {x: 1200, y: 0, z: 0})
+        expect(comp.damage!.body.linvel().x).toBeCloseTo(impulse + 1, 1)
+        // stopped: the body is given back (and removed before the next step); the car is no body of the plugin's
+        ctx.ecp.stop()
+        expect(physics.hasBody(car)).toBe(false)
+        expect(touches.filter(t => t.startsWith('touchEnd') && t.includes('car'))).toContain('touchEnd:car+ground')
     })
 
     test('a model in centimetres: the lattice is scaled with it (the node count of a model twice the stand-in), with a warning', () => {

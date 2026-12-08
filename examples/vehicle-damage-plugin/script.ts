@@ -91,8 +91,8 @@ async function init() {
 
     const settings = {speed: 50, dent: '-', frontCrush: '-'}
     const launch = () => {
-        // the damage body is the car's rigid body while the component plays
-        vehicle.damage?.body.setLinvel({x: 0, y: 0, z: settings.speed / 3.6}, true)
+        // the damage body is the car's rigid body while the component plays, in the physics plugin like any body
+        rapier.setVelocity(car, {x: 0, y: 0, z: settings.speed / 3.6})
     }
     const crash = () => {
         ecp.stop()

@@ -251,14 +251,16 @@ import RAPIER from '@dimforge/rapier3d-compat'
 
 const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
 await RAPIER.init()
-viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
+const physics = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
 const damage = viewer.addPluginSync(VehicleDamagePlugin)
 const ecp = viewer.getPlugin(EntityComponentPlugin)!
 
 ecp.addComponent(ground, PhysicsColliderComponent) // fixed colliders: no body above them
 ecp.addComponent(wall, PhysicsColliderComponent)
 const vehicle = ecp.addComponent(carModel, VehicleDamageComponent).component // +z forward, origin on the ground
-vehicle.damage?.body.setLinvel({x: 0, y: 0, z: 14}, true)
+vehicle.contactEvents = true // touchBegin / touchEnd for the car, as for any collider
+ecp.start()
+physics.setVelocity(carModel, {x: 0, y: 0, z: 14}) // the car is a body of the physics plugin's while it plays
 
 damage.xray = 'over'
 ```
@@ -271,9 +273,13 @@ damage.xray = 'over'
     `fit` (`'shape'`: a description fitted to the object's meshes, the default; `'bounds'`: the stand-in scaled to
     their bounds; `'none'`: the stand-in at its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
-    `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
+    `impactThreshold`, `ccd`, `angularDamping`, and the physics events of the car's hull as a collider's:
+    `contactEvents`, `hitEvents`, `hitThreshold`. `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice. `component.bodyFit` is the shape fit (its description and notes).
-  - The damage body is the object's rigid body: the object must not also have a `PhysicsBodyComponent`.
+  - The damage body is the object's rigid body, in the physics plugin as any body is (`adoptBody`): `hasBody`,
+    `setVelocity`, `applyImpulse`, `getPose` and the rest work on the object, the queries name it, its touches and hits
+    come as the physics plugin's events, and a hull rebuild (after a crush, when the lattice settles) sends no touch end
+    and begin. The object must not also have a `PhysicsBodyComponent`.
   - Meshes with `userData.vehicleDamageIgnore` are left alone.
   - **Wheels** (`damage.isWheel`): an object named like a wheel (`wheelNames`: wheel, tyre, tire; not `notWheelNames`:
     steer, arch, well, house), or with `userData.vehicleDamageWheel = true`; `false` makes it, and all under it, body. A
