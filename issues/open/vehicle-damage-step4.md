@@ -45,7 +45,10 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   migration on #271 was reverted for the same reason.
 - Q2 attaching to a `PhysicsBodyComponent`'s body: core "external colliders" mode on `PhysicsBodyComponent` (no
   fallback collider; colliders another package adds are kept through rebuilds and registered for events and queries),
-  on both engines (user, 2026-12-08, approved core change).
+  on both engines (user, 2026-12-08, approved core change). Design (user, 2026-12-08): a collider provider per object,
+  `plugin.setColliderProvider(object, body => colliders)`, called on every build and rebuild of the component's body;
+  `plugin.refreshColliders(object)` when the package changed them itself (a hull rebuild). Spec:
+  [physics-collider-provider.md](physics-collider-provider.md).
 - Q3 the crush: in the package's engine-neutral entry (`crush.ts` + `DamageEngine`), not threepipe core (user,
   2026-12-08).
 - Q4 cannon: rigid (light) impacts dent the car on cannon; the crush stays Rapier's (cannon-es lacks a per-pair
