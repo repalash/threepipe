@@ -89,6 +89,48 @@ Decisions (2026-12-08, owner):
   `activeHooks`/solver groups in `ColliderOptions`, no built events); cannon has no body, shape, contact-material or joint
   hooks (`materialId` selects nothing, joint maxForce fixed 1e6, broadphase fixed).
 
+### Step 3 plan (2026-12-08, from a map of both engines' private members, spot-checked against the code)
+
+Both engine plugins repeat the same engine-neutral logic, line for line in most places. Optional core helpers in
+`src/plugins/physics/helpers/`, used by both engines; each engine keeps its world, stepping, records and engine object
+sync. In order, each its own commit with the engines moved onto it and the tests unchanged (they are the safety net):
+
+1. Small pure helpers (low risk):
+   - `PhysicsColliderComponent.InPlaceKeys` (the keys a live collider takes without a rebuild; both engines have the
+     same private list).
+   - `physicsBodyType(c)`, `physicsBodyMass(c)` and `classifyBodyChange(key, c, type)`: the dynamic/static/kinematic
+     rule with `userData.physicsMass`, the mass rule, and which state changes are ignored, live, a mass change or a
+     rebuild.
+   - `PhysicsJointResolver`: the target lookup (`targetObject` in the scene, else uuid or name), "missing, wait" with the
+     warn-once for a name that never matched, and frame A / auto frame B. Identical in both but for the warning prefix.
+   - `PhysicsPluginDiagnostics`: warn once, report each distinct error once, stop and send `error`, and the guarded
+     physics listeners (the three listener overrides become one line each).
+   - `passesPhysicsQueryFilter(info, options)`: sensors, layer and mask, exclude, predicate.
+2. `PhysicsComponentIndex`: the body, collider, joint and character component sets, the per-object map and start
+   order, `ownColliders`, `collidersAround`, `bodyComponentOf`, and the plan for re-homing colliders when a body
+   component goes (the engine carries it out).
+3. `PhysicsPairTracker`: active collider pairs, the "suspect" pairs of rebuilt colliders, the event queue with
+   `endPairsOf` (drops a removed collider's unseen events), `settle`, with `PhysicsBodyPairs` inside. Engines feed it
+   their begin and end and give hit points; the pair id, sensor ordering and drop rules live once.
+4. `runPhysicsStepHooks(plugin, dt)`: `beforeStep`, `fixedUpdate` and the in-hooks flag, the same in both.
+5. User bodies: a supported way to register a body made through an engine's own API (Rapier `bind` bodies, a vehicle
+   controller, the damage hull) so it gets the plugin's events, queries and contract methods (`hasBody`,
+   `setVelocity`...). Engine-specific signature (`plugin.adoptBody(object, engineBody)`), contract-visible result.
+   cannon has no `bind` yet: it gets the same.
+6. Extension hooks: `bodyBuilt` / `colliderBuilt` / `jointBuilt` events on both engines with the component, its object
+   and the engine object (tweaks survive a rebuild because they run on every build); Rapier hooks for the fallback
+   and character colliders and `activeHooks`/solver groups in `ColliderOptions`; cannon options for bodies, shapes,
+   contact materials (`materialId` selects one), joint max force and the broadphase.
+7. Optional `out` parameters for the queries (moved here from step 2).
+
+Divergences the map found, decided in the helpers:
+- [x] Rapier kept removed bodies in the world for the rest of a frame's steps (removals were flushed per frame):
+  fixed (3edacbf).
+- [ ] `enabled = false` on a body drops its collider components (both engines); a comment says they move to a body
+  above or become fixed. Decide which, fix the other.
+- [ ] A body whose type changes keeps its sleep state on Rapier, wakes on cannon.
+- [ ] cannon re-homes a removed body's colliders and then rebuilds some of them again (wasted, not wrong).
+
 ## Step 4: `@threepipe/vehicle-damage`
 
 - [ ] Rename `@threepipe/soft-damage` to `@threepipe/vehicle-damage` (classes, userData keys, docs).
