@@ -12,6 +12,7 @@ import {
     Object3D,
     onChange,
     PhysicalMaterial,
+    PhysicsBodyComponent,
     Quaternion,
     serialize,
     ThreeViewer,
@@ -24,8 +25,8 @@ import {
 } from 'threepipe'
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {RapierPhysics} from '@threepipe/rapier'
-import type {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
-import {buildShellLattice, DamageSolverOptions, ShellLattice} from '../lattice'
+import type {ExternalColliderOptions, RapierColliderProvider, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
+import {buildShellLattice, DamageLattice, DamageSolverOptions, DamageState, ShellLattice} from '../lattice'
 import {bodyCage, BodyLattice, bodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
 import type {RapierDamageBodyEventMap} from '../rapier/RapierDamageBody'
@@ -49,7 +50,22 @@ interface MeshRecord {
 
 interface DamageRecord {
     comp: VehicleDamageComponent
-    damage: RapierDamageBody
+    lattice: ShellLattice
+    /**
+     * The damage body: the car's own (adopted by the physics plugin), or the one on its PhysicsBodyComponent's body
+     * while the provider is attached (replaced when that body is remade); null while it is not.
+     */
+    damage: RapierDamageBody | null
+    /** The collider provider of a car with a PhysicsBodyComponent (null: the car has its own body). */
+    provider: RapierColliderProvider | null
+    /** Whether the provider is set on the physics plugin (the PhysicsBodyComponent is dynamic); null: not decided yet. */
+    provided: boolean | null
+    /** The damage the next damage body starts from (the saved damage, or the last one taken off a remade body). */
+    kept: DamageState | null
+    /** Whether {@link kept} (null: undamaged) is what the component's savedDamage holds (no need to write it again). */
+    keptSaved: boolean
+    /** Where the car's own body starts (the object's world pose, without its scale). */
+    start: {position: Vector3, quaternion: Quaternion}
     deformer: DamageDeformer
     meshes: MeshRecord[]
     xray: ThreepipeDamageXray
@@ -58,11 +74,14 @@ interface DamageRecord {
     xrayVersion: number
     pose: {position: Vector3, quaternion: Quaternion, scale: Vector3}
     seq: number
-    /** Stops registering the car again after each hull rebuild. */
-    offHull: () => void
+    /** Stops registering the car's colliders again after each hull rebuild (null: no damage body). */
+    offHull: (() => void) | null
     /** The damage version last written to the component's savedDamage (see VehicleDamageComponent.saveDamage). */
     savedVersion: number
 }
+
+/** The damage a car's next damage body starts from, and whether it is what the component's savedDamage holds. */
+interface Kept {state: DamageState | null, saved: boolean}
 
 /**
  * Soft-body vehicle damage for threepipe: {@link VehicleDamageComponent}s make Rapier damage bodies ({@link RapierDamageBody},
@@ -73,6 +92,10 @@ interface DamageRecord {
  * - The components are data, as `@threepipe/rapier`'s: they register when the EntityComponentPlugin starts (plays) and
  *   unregister when it stops, which restores the objects' poses, their meshes' geometries and materials. Removals go
  *   newest first, before the next creation or step (Rapier's results follow the order of its arenas).
+ * - The body: a car without a `PhysicsBodyComponent` gets a body of its own, adopted by the RapierPhysicsPlugin
+ *   (`adoptBody`). A car with one keeps that component's body: the plugin gives it the damage hull as its colliders
+ *   through the RapierPhysicsPlugin's collider provider (`setColliderProvider`), and when the physics plugin remakes
+ *   that body (a setting, a reset) the damage body is made again on the new one, with the damage it had.
  * - Impacts: every impact of the world goes to the damage bodies in turn (a {@link DamageRoster}), so two damaged cars
  *   dent each other.
  * - The paint: the damage paint extension ({@link vehicleDamagePaintExtension}) on the meshes' physical materials, with
@@ -137,6 +160,10 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     private _physics: RapierPhysics | null = null
     private _offImpact: (() => void) | null = null
     private _offPreFrame: (() => void)[] = []
+    /** The RapierPhysicsPlugin whose `bodyBuilt` events the plugin listens to. */
+    private _bodyEvents: RapierPhysicsPlugin | null = null
+    /** Each component's collider provider (one per component: setting it again only changes its options). */
+    private readonly _providers = new WeakMap<VehicleDamageComponent, RapierColliderProvider>()
     private _errorReported = false
 
     @serialize()
@@ -151,7 +178,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
 
     @uiButton('Repair all')
         repairAll = () => {
-            for (const r of this._records.values()) r.damage.reset()
+            for (const c of this._records.keys()) this.repairComponent(c)
         }
 
     /** Damage bodies playing. */
@@ -189,7 +216,11 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
-        if (!viewer.getPlugin('RapierPhysicsPlugin')) console.error('VehicleDamagePlugin: RapierPhysicsPlugin is required (add it first)')
+        const rp = this._rapier()
+        if (!rp) console.error('VehicleDamagePlugin: RapierPhysicsPlugin is required (add it first)')
+        // a PhysicsBodyComponent's body made or remade: the hull goes on it while it is dynamic (see _syncProvider)
+        rp?.addEventListener('bodyBuilt', this._onBodyBuilt)
+        this._bodyEvents = rp
         // removals and creations before the physics step (the RapierPhysicsPlugin steps at order -1), the meshes after it
         for (const [order, callback] of [[-2, this._beforeStep], [0, this._afterStep]] as const) {
             const off = viewer.on('preFrame', {order, callback})
@@ -207,6 +238,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         // stops the components: their bodies go, the objects get their poses and meshes back
         if (ecp?.hasComponentType(VehicleDamageComponent)) ecp.removeComponentType(VehicleDamageComponent)
         this._flushRemovals()
+        this._bodyEvents?.removeEventListener('bodyBuilt', this._onBodyBuilt)
+        this._bodyEvents = null
         this._offImpact?.()
         this._offImpact = null
         this._physics = null
@@ -242,6 +275,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         let changed = false
         for (const r of this._records.values()) {
             const d = r.damage
+            // (a car whose PhysicsBodyComponent has no body yet: its meshes stay at rest)
+            if (!d) continue
             if (r.deformer.update(d.damage, d.version)) changed = true
             // the settled damage kept with the component (its exact state: asleep, no elastic motion)
             if (r.comp.saveDamage && d.damage.asleep && r.savedVersion !== d.version) {
@@ -287,47 +322,77 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     }
 
     /**
-     * Rebuilds the damage body after a change of its component's state (the damage is lost). It goes on where it is,
-     * with its velocity: the object is not put back to its pose from before the play, which the stop still restores.
-     */
-    /**
      * Registers a playing component's car with the physics plugin again (its event options changed): the damage and the
      * body stay.
      */
     registerComponent(c: VehicleDamageComponent) {
         const r = this._records.get(c)
-        if (r) this._adopt(c, r.damage)
+        if (!r) return
+        // the same provider set again: the physics plugin takes the new options only
+        if (r.provider) {
+            if (r.provided) this._rapier()?.setColliderProvider(c.object, r.provider, this._colliderOptions(c))
+        } else if (r.damage) this._adopt(c, r.damage)
     }
 
-    /** The car in the physics contract: its damage body adopted by the RapierPhysicsPlugin with the component's options. */
+    /**
+     * Repairs a playing component's car ({@link VehicleDamageComponent.repair}): its damage body reset, and no damage
+     * kept for the next one (a PhysicsBodyComponent's body not made yet, or remade later).
+     */
+    repairComponent(c: VehicleDamageComponent) {
+        const r = this._records.get(c)
+        if (!r) return
+        r.kept = null
+        r.damage?.reset()
+    }
+
+    /** The physics plugin's event options for a component's hull. */
+    private _colliderOptions(c: VehicleDamageComponent): ExternalColliderOptions {
+        return {contactEvents: c.contactEvents, hitEvents: c.hitEvents, hitThreshold: c.hitThreshold}
+    }
+
+    /** The car in the physics contract: its own damage body adopted by the RapierPhysicsPlugin with the component's options. */
     private _adopt(c: VehicleDamageComponent, damage: RapierDamageBody) {
-        this._rapier()?.adoptBody(c.object, damage.body, {
-            contactEvents: c.contactEvents, hitEvents: c.hitEvents, hitThreshold: c.hitThreshold,
-        })
+        this._rapier()?.adoptBody(c.object, damage.body, this._colliderOptions(c))
     }
 
     /**
      * Makes a playing component's damage body again from its settings (a setting that changes the body changed), where
-     * the car is, with its velocity and its damage (unless the lattice changed: another fit or size).
+     * the car is, with its velocity and its damage (unless the lattice changed: another fit or size). On a
+     * PhysicsBodyComponent's body, the body stays: the damage body on it is made again, its colliders swapped in place
+     * (the body's touches carry on).
      */
     refreshComponent(c: VehicleDamageComponent) {
         const r = this._records.get(c)
         if (!r) return
-        const b = r.damage.body, v = b.linvel(), w = b.angvel()
+        const d = r.damage
+        // the damage kept, unless the lattice changed (another fit or size): then the car is new (see _newDamage)
+        const kept: Kept = d ? {state: d.snapshot(), saved: r.savedVersion === d.version} : {state: r.kept, saved: r.keptSaved}
+        if (r.provider) {
+            if (d) this._dropDamage(r, d).dispose()
+            this._teardown(r, false)
+            const now = this._setup(c, r.pose, kept, r.provider, r.provided)
+            if (d) {
+                this._attach(now, d.body)
+                this._rapier()?.refreshColliders(c.object)
+            }
+            return
+        }
+        if (!d) return
+        const v = d.body.linvel(), w = d.body.angvel()
         const linvel = {x: v.x, y: v.y, z: v.z}, angvel = {x: w.x, y: w.y, z: w.z}
-        const damage = r.damage.snapshot()
         this._remove(c, false)
         this._flushRemovals()
-        this._create(c, r.pose)
+        this._create(c, r.pose, kept)
         const now = this._records.get(c)?.damage
         if (!now) return
-        // the damage kept, unless the lattice changed (another fit or size): then the car is new
-        if (damage.fingerprint === now.damage.fingerprint) now.restore(damage)
         now.body.setLinvel(linvel, true)
         now.body.setAngvel(angvel, true)
     }
 
-    /** The damage body of a component's object, or of any object below it. */
+    /**
+     * The damage body of a component's object, or of any object below it (null: none, or the object's
+     * PhysicsBodyComponent has no body now).
+     */
     damageOf(object: Object3D) {
         for (const r of this._records.values()) {
             let o: Object3D | null = object
@@ -367,13 +432,37 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         return lattice
     }
 
-    /** @param pose - the pose the stop restores (default: the object's now, before the play) */
-    private _create(c: VehicleDamageComponent, pose?: DamageRecord['pose']) {
+    /**
+     * Starts a component's car: its record (the lattice, the meshes on the deformer, the x-ray), then its damage body.
+     * Without a PhysicsBodyComponent on the object: a body of its own, adopted by the physics plugin. With one: the
+     * component's collider provider, which puts a damage body on that component's body each time the physics plugin
+     * makes it (now if it plays, else when it starts), so the record does not depend on when the body appears.
+     * @param pose - the pose the stop restores (default: the object's now, before the play)
+     * @param kept - the damage to start from (default: the component's saved damage, see VehicleDamageComponent.saveDamage)
+     */
+    private _create(c: VehicleDamageComponent, pose?: DamageRecord['pose'], kept?: Kept) {
         const rp = this._rapier(), p = this._physicsNow()
         if (!rp || !p || this._records.has(c)) return
         this._flushRemovals()
+        if (EntityComponentPlugin.GetComponent(c.object as IObject3D, PhysicsBodyComponent)) {
+            this._syncProvider(this._setup(c, pose, kept, this._providerOf(c), null))
+            return
+        }
+        const r = this._setup(c, pose, kept, null, null)
+        const damage = this._newDamage(r, p)
+        // the car in the physics contract (body methods, queries, events name the object) and following its body;
+        // registered again after each hull rebuild, which swaps the hull's colliders (no touch end and begin across it)
+        this._adopt(c, damage)
+        r.offHull = damage.addHullListener(() => this._adopt(c, damage))
+    }
+
+    /**
+     * A component's record, without a damage body: the lattice fitted to its meshes' bounds in the body's frame (the
+     * object's world pose without its scale), the meshes bound to it on the deformer, the x-ray.
+     */
+    private _setup(c: VehicleDamageComponent, pose: DamageRecord['pose'] | undefined, kept: Kept | undefined,
+        provider: RapierColliderProvider | null, provided: boolean | null): DamageRecord {
         const o = c.object as IObject3D
-        if (EntityComponentPlugin.GetComponent(o, 'PhysicsBodyComponent')) console.warn('VehicleDamageComponent: the object also has a PhysicsBodyComponent: remove it, the damage body is the object\'s body', o)
         // the pose to restore at the stop, before the binding writes the body's (float32) pose to the object
         pose ??= {position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone()}
         // the ancestors too: a hierarchy started before its first render has stale parent matrices
@@ -396,32 +485,22 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             if (!g.boundingBox) g.computeBoundingBox()
             bounds.union(mb.copy(g.boundingBox!).applyMatrix4(t))
         }
-        const damage = new RapierDamageBody(p, {
-            lattice: this._lattice(c, bounds),
-            solver: this.solver,
-            bodyOptions: {ccd: c.ccd, angularDamping: c.angularDamping, position, rotation: quaternion},
-            mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
-            heldBy: this.heldBy ? collider => this.heldBy?.(collider) ?? null : undefined,
-        })
-        damage.intruders = c.intruders
-        // its events as the plugin's, for its car (listeners on the plugin last across rebuilds and repairs)
-        for (const type of damageEvents) {
-            damage.addEventListener(type, (e: RapierDamageBodyEventMap[typeof type]) => this.dispatchEvent({...e, object: o, component: c} as never))
-        }
+        const lattice = this._lattice(c, bounds)
+        // the meshes are bound to the lattice at rest (the binding depends on its rest shape only), and the deformer
+        // follows each damage body's lattice in turn (a PhysicsBodyComponent's body remade makes a new damage body)
+        const rest = new DamageLattice(lattice)
         // the damage kept with the scene (saveDamage): a lattice of another fit or size can't take it (a new car)
-        if (c.saveDamage && c.savedDamage) {
-            try {
-                damage.restore(damage.damage.decodeState(c.savedDamage))
-            } catch (e) {
-                console.warn('VehicleDamageComponent: the saved damage does not fit this car\'s lattice; it starts undamaged', e)
+        if (!kept) {
+            kept = {state: null, saved: true}
+            if (c.saveDamage && c.savedDamage) {
+                try {
+                    kept.state = rest.decodeState(c.savedDamage)
+                } catch (e) {
+                    console.warn('VehicleDamageComponent: the saved damage does not fit this car\'s lattice; it starts undamaged', e)
+                }
             }
         }
-        this.roster.add(damage)
-        // the car in the physics contract (body methods, queries, events name the object) and following its body;
-        // registered again after each hull rebuild, which swaps the hull's colliders (no touch end and begin across it)
-        this._adopt(c, damage)
-        const offHull = damage.addHullListener(() => this._adopt(c, damage))
-        const deformer = new DamageDeformer(damage.damage)
+        const deformer = new DamageDeformer(rest)
         const records: MeshRecord[] = []
         for (const m of meshes) {
             const t = toLattice.get(m)
@@ -462,28 +541,163 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             this._viewer?.setDirty(this)
         }
         xray.onChange = () => this._viewer?.setDirty(this)
-        const r: DamageRecord = {comp: c, damage, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1,
-            pose, seq: ++this._seq, offHull, savedVersion: damage.version}
+        const r: DamageRecord = {comp: c, lattice, damage: null, provider, provided, kept: kept.state, keptSaved: kept.saved,
+            start: {position, quaternion}, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1, pose, seq: ++this._seq,
+            offHull: null, savedVersion: -1}
         this._records.set(c, r)
-        c.damage = damage
         c.deformer = deformer
         xray.mode = this.xray
         this.count = this._records.size
         this._viewer?.setDirty(this)
+        return r
+    }
+
+    /**
+     * Makes the record's damage body with its component's settings: on `body` (a PhysicsBodyComponent's, which stays
+     * the physics plugin's, with its own settings: the component's `ccd` and `angularDamping` are for a body of its own)
+     * or on a body of its own at the record's start pose. It starts from the record's kept damage when that is of the
+     * same lattice (its fingerprint). Its events go out as the plugin's, for its car.
+     */
+    private _newDamage(r: DamageRecord, p: RapierPhysics, body?: RAPIER.RigidBody) {
+        const c = r.comp, o = c.object as IObject3D
+        const damage = new RapierDamageBody(p, {
+            lattice: r.lattice,
+            solver: this.solver,
+            ...body ? {body} : {bodyOptions: {ccd: c.ccd, angularDamping: c.angularDamping, position: r.start.position, rotation: r.start.quaternion}},
+            // the hull's colliders carry the mass on either body (a PhysicsBodyComponent's `mass` scales only its collider
+            // components' colliders)
+            mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
+            heldBy: this.heldBy ? collider => this.heldBy?.(collider) ?? null : undefined,
+        })
+        damage.intruders = c.intruders
+        // its events as the plugin's, for its car (listeners on the plugin last across rebuilds, repairs and new bodies)
+        for (const type of damageEvents) {
+            damage.addEventListener(type, (e: RapierDamageBodyEventMap[typeof type]) => this.dispatchEvent({...e, object: o, component: c} as never))
+        }
+        if (r.kept && r.kept.fingerprint === damage.damage.fingerprint) damage.restore(r.kept)
+        r.kept = null
+        this.roster.add(damage)
+        r.damage = damage
+        c.damage = damage
+        // written to savedDamage once it settles, unless what it starts from is what savedDamage holds
+        r.savedVersion = r.keptSaved ? damage.version : -1
+        r.xrayVersion = -1
+        return damage
+    }
+
+    /** Takes the record's damage body out of the plugin (its hull listener, the roster, the component); returns it. */
+    private _dropDamage(r: DamageRecord, d: RapierDamageBody) {
+        r.offHull?.()
+        r.offHull = null
+        this.roster.remove(d)
+        r.damage = null
+        r.comp.damage = null
+        return d
+    }
+
+    /**
+     * A component's collider provider (see RapierPhysicsPlugin.setColliderProvider), one per component: it acts on the
+     * component's record of the moment (a refresh makes a new record).
+     */
+    private _providerOf(c: VehicleDamageComponent) {
+        let provider = this._providers.get(c)
+        if (!provider) {
+            provider = {
+                attach: body => {
+                    const r = this._records.get(c)
+                    return r ? this._attach(r, body) : []
+                },
+                detach: body => {
+                    const r = this._records.get(c)
+                    if (r) this._detach(r, body)
+                },
+                colliders: () => this._records.get(c)?.damage?.colliders ?? [],
+            }
+            this._providers.set(c, provider)
+        }
+        return provider
+    }
+
+    /**
+     * The provider's attach: a damage body on the PhysicsBodyComponent's body just made (the play started, a setting
+     * remade it), with the damage the last one had; its hull's colliders are the body's. After each hull rebuild the
+     * physics plugin takes the new ones (refreshColliders). A body that is not dynamic gets none (see _syncProvider).
+     */
+    private _attach(r: DamageRecord, body: RAPIER.RigidBody): readonly RAPIER.Collider[] {
+        const p = this._physicsNow()
+        if (!p || !body.isDynamic()) return []
+        const o = r.comp.object
+        const damage = this._newDamage(r, p, body)
+        r.offHull = damage.addHullListener(() => this._rapier()?.refreshColliders(o))
+        return damage.colliders
+    }
+
+    /**
+     * The provider's detach (the body goes or is remade, or the provider is unset): the damage kept for the next body,
+     * the damage body disposed, which takes its hull off `body` and leaves the body to the physics plugin.
+     */
+    private _detach(r: DamageRecord, body: RAPIER.RigidBody) {
+        const d = r.damage
+        if (!d || d.body !== body) return
+        r.kept = d.snapshot()
+        r.keptSaved = r.savedVersion === d.version
+        this._dropDamage(r, d).dispose()
+    }
+
+    /**
+     * Sets or unsets a car's collider provider by its PhysicsBodyComponent's type: the damage hull goes only on a
+     * dynamic body (else warned, and the body keeps its own colliders: its fallback from the meshes). At the start, and
+     * each time the physics plugin makes the body (a type change remakes it).
+     */
+    private _syncProvider(r: DamageRecord) {
+        const o = r.comp.object as IObject3D
+        const bc = EntityComponentPlugin.GetComponent(o, PhysicsBodyComponent)
+        const dynamic = bc?.resolvedType() === 'dynamic'
+        if (dynamic === r.provided) return
+        if (!dynamic) console.warn('VehicleDamageComponent: the object\'s PhysicsBodyComponent is not dynamic: no damage hull on its body', o)
+        r.provided = dynamic
+        this._rapier()?.setColliderProvider(o, dynamic ? r.provider : null, this._colliderOptions(r.comp))
+    }
+
+    private _onBodyBuilt = (e: {object: Object3D}) => {
+        for (const r of this._records.values()) {
+            if (r.provider && r.comp.object === e.object) {
+                this._syncProvider(r)
+                return
+            }
+        }
     }
 
     /** @param restorePose - put the object back to its pose from before the play (false: a rebuild, it stays) */
     private _remove(c: VehicleDamageComponent, restorePose = true) {
         const r = this._records.get(c)
         if (!r) return
-        this._records.delete(c)
-        c.damage = null
-        c.deformer = null
         const o = c.object
+        if (r.provider) {
+            // the hull taken off the PhysicsBodyComponent's body (its fallback collider back if it still plays); the body
+            // and the object's pose stay the physics plugin's
+            if (r.provided) this._rapier()?.setColliderProvider(o, null)
+            // (still there: the physics plugin was removed first)
+            if (r.damage) this._dropDamage(r, r.damage).dispose()
+            this._teardown(r, false)
+            return
+        }
+        const d = r.damage
+        if (d) this._dropDamage(r, d)
         // the object is free at once (its pose is restored, its touches end); the body goes in _flushRemovals
-        r.offHull()
         this._rapier()?.releaseBody(o)
-        this.roster.remove(r.damage)
+        this._teardown(r, restorePose)
+        if (d) this._pendingRemovals.push({seq: r.seq, damage: d})
+    }
+
+    /**
+     * Takes a record down, its damage body already out: the meshes' geometry, layers and paint back, the x-ray gone,
+     * and with `restorePose` the object's pose from before the play.
+     */
+    private _teardown(r: DamageRecord, restorePose: boolean) {
+        const c = r.comp, o = c.object
+        this._records.delete(c)
+        c.deformer = null
         r.xray.dispose()
         r.xrayRoot.removeFromParent()
         for (const m of r.meshes) {
@@ -503,7 +717,6 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             o.updateMatrixWorld(true)
             o.setDirty?.({change: 'transform', source: VehicleDamagePlugin.PluginType})
         }
-        this._pendingRemovals.push({seq: r.seq, damage: r.damage})
         this.count = this._records.size
         this._viewer?.setDirty(this)
     }

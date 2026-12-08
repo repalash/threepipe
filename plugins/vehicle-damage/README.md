@@ -245,15 +245,25 @@ damage.xray = 'over'
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
     thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
-    `impactThreshold`, `ccd`, `angularDamping`, and the physics events of the car's hull as a collider's:
-    `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage with the scene (in
-    `savedDamage`, a compact string) and the next play starts from it. A settings change keeps the damage too (a new fit
-    or size starts it new). `component.damage` is the `RapierDamageBody` while it plays, and
+    `impactThreshold`, `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
+    the car's hull as a collider's: `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage
+    with the scene (in `savedDamage`, a compact string) and the next play starts from it. A settings change keeps the
+    damage too (a new fit or size starts it new). `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice.
-  - The damage body is the object's rigid body, in the physics plugin as any body is (`adoptBody`): `hasBody`,
-    `setVelocity`, `applyImpulse`, `getPose` and the rest work on the object, the queries name it, its touches and hits
-    come as the physics plugin's events, and a hull rebuild (after a crush, when the lattice settles) sends no touch end
-    and begin. The object must not also have a `PhysicsBodyComponent`.
+  - The damage body is the object's rigid body, in the physics plugin as any body is: `hasBody`, `setVelocity`,
+    `applyImpulse`, `getPose` and the rest work on the object, the queries name it, its touches and hits come as the
+    physics plugin's events, and a hull rebuild (after a crush, when the lattice settles) sends no touch end and begin.
+    Two ways:
+    - Without a `PhysicsBodyComponent` on the object, the plugin makes the body (with the component's `ccd` and
+      `angularDamping`) and registers it with `adoptBody`.
+    - With a (dynamic) `PhysicsBodyComponent`, the car keeps that component's body (its settings, joints and
+      controllers), and the damage hull is its colliders, in place of the fallback collider from the meshes (the
+      RapierPhysicsPlugin's `setColliderProvider`). The hull carries the damage component's `mass` (the body
+      component's `mass` scales only its collider components' colliders); the body component's own `ccd` and
+      `angularDamping` apply. The components can start in either order. When the physics plugin remakes the body (a
+      setting such as `canSleep` or the type, a reset), a new damage body goes on the new one with the damage, so
+      `component.damage` changes; the plugin's events go on. Stopping the damage component while the body plays gives
+      the body its fallback collider back. A body component that is not dynamic gets no hull (warned) until it is.
   - Meshes with `userData.vehicleDamageIgnore` are left alone.
 - **One system loop** on the viewer's `preFrame`, after the physics step: it bends the meshes and draws the x-ray, and
   calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.

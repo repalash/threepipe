@@ -74,7 +74,9 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
 - [x] 3 adoptBody (#269 0dda0ab4, core fix on #304 74f334df: a re-adopt after a collider swap keeps the body's
   touches, PhysicsPairTracker.replaced)
 - [ ] 4 external colliders: the core part done on #304 (collider providers, physics-collider-provider.md); the
-  package's attach to a PhysicsBodyComponent's body next
+  package's attach to a PhysicsBodyComponent's body done (feat/vd-attach: the hull through `setColliderProvider`, a
+  new damage body with the damage on each new engine body, the fallback back at the stop; a body component that is
+  not dynamic gets no hull, warned). Next: a code API for a body made by hand
 - [ ] 5 crush.ts + cannon rigid hits
 - [ ] 6 events: the package's done (151a915f: typed events, heldBy policy); the core raise method (#304) next
 - [x] 7 snapshot / restore / repairRegion, kept across a settings rebuild (479809ac); saveDamage with a compact encoded
