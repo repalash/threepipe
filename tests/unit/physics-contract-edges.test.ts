@@ -809,6 +809,25 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ball.position.z).toBeLessThan(1)
     })
 
+    test('a body asleep on a static triangle mesh (split into chunks on cannon) falls when the mesh\'s collider is removed', () => {
+        const ctx = setup(engine)
+        // 10 x 10 quads: 200 triangles, more than one chunk of prisms on cannon
+        const shelf = ctx.add(new Mesh(new PlaneGeometry(4, 4, 10, 10)))
+        shelf.rotation.x = -Math.PI / 2
+        shelf.position.set(0, 2, 0)
+        shelf.updateMatrixWorld(true)
+        const sc = ctx.ecp.addComponent(shelf as any, tp.PhysicsColliderComponent).component
+        sc.shape = 'trimesh'
+        const b = ctx.box(1, 0, 2.6)
+        ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent)
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        expect(b.position.y).toBeGreaterThan(2.3)
+        ctx.ecp.removeComponent(shelf as any, sc.uuid)
+        ctx.frames(60)
+        expect(b.position.y).toBeLessThan(1)
+    })
+
     test('a body asleep on a static body that setPose moves away wakes and falls (no events asked)', () => {
         const ctx = setup(engine)
         const shelf = ctx.add(new Mesh(new BoxGeometry(2, 0.2, 2)))
