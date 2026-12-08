@@ -76,6 +76,18 @@ function inspect(object) {
 }
 
 const files = fs.readdirSync(out).filter(f => f.endsWith('.js') && (!filter || new RegExp(filter).test(f))).sort()
+// ISOLATE=1: each module in its own process, so a model that uses another family's material keys without registering
+// them fails here (in one process an earlier model may have registered them)
+if (process.env.ISOLATE) {
+    const {spawnSync} = await import('node:child_process')
+    let bad = 0
+    for (const f of files) {
+        const r = spawnSync(process.execPath, [new URL(import.meta.url).pathname, out, '^' + f.replace(/[.]/g, '\\.') + '$'], {env: {...process.env, ISOLATE: ''}, encoding: 'utf8'})
+        process.stdout.write(r.stdout + r.stderr)
+        if (r.status !== 0 || /\n\s+! /.test(r.stdout)) bad++
+    }
+    process.exit(bad ? 1 : 0)
+}
 let failed = 0
 for (const f of files) {
     const name = f.replace(/\.js$/, '')
@@ -135,7 +147,9 @@ for (const f of files) {
             'detail 0.25': {detail: 0.25}, 'detail 2': {detail: 2}, 'lods 1': {lods: 1}}
         for (const [k, s] of Object.entries(info.params)) {
             if (s.type === 'color') variants[k] = {[k]: '#3366aa'}
-            if (s.options && s.options.length > 1) variants[k + ' ' + s.options.at(-1)] = {[k]: s.options.at(-1)}
+            // every material a slot offers (a key from another family must be registered by the model itself)
+            if (s.options && /Material$/.test(k)) for (const o of s.options) { if (o !== s.default) variants[k + ' ' + o] = {[k]: o} }
+            else if (s.options && s.options.length > 1) variants[k + ' ' + s.options.at(-1)] = {[k]: s.options.at(-1)}
         }
         const vs = []
         for (const [vn, vp] of Object.entries(variants)) {
