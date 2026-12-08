@@ -21,7 +21,8 @@
 //            variants: [..] (types or looks of one family, later the model's style presets), status
 //            ('idea' default, 'planned', 'wip', 'done'), models: [ids of procedural models that make it], procedural: {…}
 //            (the model's design, added later). ids are lowercase-dashed and unique across the whole tree.
-//   genres:  {id, name, group, about, camera, styles, games: [{name, developer, year}], pattern, needs: [node ids], signature: [leaf ids]}
+//   genres:  {id, name, group, about, camera, styles, games: [{name, developer, year, v1?, early_access?}], pattern, needs: [node ids],
+//            signature: [leaf ids]}. year: first release (early access counts); v1: the 1.0 year when later; early_access: still in it.
 //            needs names whole branches or single assets; signature lists the assets that make the genre recognisable.
 //   styles:  art styles genres use ({id, name, about, geometry, materials, games}); packs: reference asset packs.
 
@@ -216,7 +217,12 @@ export function check(doc) {
         for (const k of ['name', 'about', 'pattern']) if (!g[k]) errors.push(`${where}: ${k} missing`)
         for (const s of g.styles || []) if (!styleIds.has(s)) errors.push(`${where}: unknown style "${s}"`)
         if (!g.games?.length) errors.push(`${where}: no games`)
-        for (const game of g.games || []) if (!game.name || !game.developer || !Number.isInteger(game.year)) errors.push(`${where}: game ${JSON.stringify(game)} needs name, developer and year`)
+        for (const game of g.games || []) {
+            if (!game.name || !game.developer || !Number.isInteger(game.year)) errors.push(`${where}: game ${JSON.stringify(game)} needs name, developer and year`)
+            if (game.v1 !== undefined && !(Number.isInteger(game.v1) && game.v1 > game.year)) errors.push(`${where}: ${game.name}: v1 is the 1.0 year, after year`)
+            if (game.early_access !== undefined && (game.early_access !== true || game.v1 !== undefined)) errors.push(`${where}: ${game.name}: early_access is true or left out, and not with v1`)
+            for (const k of Object.keys(game)) if (!['name', 'developer', 'year', 'v1', 'early_access'].includes(k)) warnings.push(`${where}: ${game.name}: unknown field "${k}"`)
+        }
         if (!g.needs?.length) errors.push(`${where}: needs is empty`)
         for (const id of g.needs || []) if (!nodes.has(id)) errors.push(`${where}: needs unknown node "${id}"`)
         for (const id of g.signature || []) {
@@ -305,7 +311,7 @@ export function render(doc) {
         for (const id of [...needed]) for (const a of ancestry(id)) needed.add(a)
         pages[`genres/${g.id}.md`] = [`# ${g.name}\n`, head, `[All genres and the whole library](../index.md)\n`,
             g.about + '\n', `- **Camera:** ${g.camera}`, `- **Look:** ${(g.styles || []).map(s => styleName.get(s)).join(', ')}`,
-            `- **Games:** ${g.games.map(x => `${x.name} (${x.developer}, ${x.year})`).join('; ')}`,
+            `- **Games:** ${g.games.map(x => `${x.name} (${x.developer}, ${x.year}${x.v1 ? `, 1.0 in ${x.v1}` : x.early_access ? ', in early access' : ''})`).join('; ')}`,
             `- **How its assets stay consistent:** ${g.pattern}`,
             `- **Signature assets:** ${(g.signature || []).map(id => findName(doc, id)).join(', ')}`,
             g.note ? `- **Note:** ${g.note}` : '',
