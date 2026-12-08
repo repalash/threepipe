@@ -237,8 +237,35 @@ export function shapeFromGeometry(geometry: BufferGeometry, shape: 'auto' | Phys
         const halfHeight = shape === 'capsule' ? Math.max(h[axis] - radius, 0) : Math.max(h[axis], 1e-4)
         s = {type: shape, radius, halfHeight}
         axisRotation(axis, quaternion)
+        // a cone is not symmetric along its axis: its tip end from the vertices (turned over, or a negative scale along
+        // the axis, points it down: half extents and the axis alone kept it pointing up)
+        if (shape === 'cone' && coneTipNegative(geometry, axis, scale)) quaternion.setFromUnitVectors(Y, _v.copy(AXES[axis]).negate())
     }
     return {shape: s, position, quaternion}
+}
+
+/**
+ * Whether a cone geometry's tip is at the negative end of its axis once scaled (signed): the end whose vertices come
+ * nearest the axis (the tip) against the other's (the base ring), over the tenth of the length at each end.
+ */
+function coneTipNegative(geometry: BufferGeometry, axis: number, scale: V3Like) {
+    const pos = geometry.getAttribute('position')
+    const sc = [scale.x, scale.y, scale.z], a1 = (axis + 1) % 3, a2 = (axis + 2) % 3
+    const bb = geometry.boundingBox!
+    const lo = [bb.min.x, bb.min.y, bb.min.z], hi = [bb.max.x, bb.max.y, bb.max.z]
+    const c1 = (lo[a1] + hi[a1]) / 2, c2 = (lo[a2] + hi[a2]) / 2, band = (hi[axis] - lo[axis]) * 0.1
+    let rLow = 0, rHigh = 0
+    const p = [0, 0, 0]
+    for (let i = 0; i < pos.count; i++) {
+        p[0] = pos.getX(i); p[1] = pos.getY(i); p[2] = pos.getZ(i)
+        const r = Math.hypot((p[a1] - c1) * sc[a1], (p[a2] - c2) * sc[a2])
+        if (p[axis] <= lo[axis] + band) rLow = Math.max(rLow, r)
+        if (p[axis] >= hi[axis] - band) rHigh = Math.max(rHigh, r)
+    }
+    // in the geometry's own frame the tip is at the low end when that end is the narrow one; a negative scale along the
+    // axis swaps the ends
+    const tipLow = rLow < rHigh
+    return sc[axis] < 0 ? !tipLow : tipLow
 }
 
 /** `object`'s world pose and scale. */
