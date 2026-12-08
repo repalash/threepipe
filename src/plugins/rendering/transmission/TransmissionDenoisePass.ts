@@ -111,20 +111,27 @@ export class TransmissionDenoisePass {
         this._collect(scene, camera)
         if (!this._objects.length) return false
         this._createTargets()
+        // the other materials of a material array (opaque groups, glass that is not denoised) are hidden for these
+        // renders, as three skips a group whose material is not visible: neither a surface of the filter nor raw light
+        const hidden = this._hideOtherGroups()
 
-        // 1. glass surfaces
-        iCamera.updateShaderProperties(this._normalDepthMaterial as any)
-        // cleared to white, as the G-buffer: depth 1 (nothing) where there is no glass
-        renderTransmissiveObjects(renderer, scene, camera, this._objects, this._normalDepth!, this._normalDepthMaterial, 1, 0xffffff)
+        try {
+            // 1. glass surfaces
+            iCamera.updateShaderProperties(this._normalDepthMaterial as any)
+            // cleared to white, as the G-buffer: depth 1 (nothing) where there is no glass
+            renderTransmissiveObjects(renderer, scene, camera, this._objects, this._normalDepth!, this._normalDepthMaterial, 1, 0xffffff)
 
-        // 2. raw transmission (the glass samples the chain)
-        const ud = (renderer as any).userData
-        const lastTransmissionTarget = ud.transmissionRenderTarget
-        ud.transmissionRenderTarget = chain
-        this.rawActive = true
-        renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
-        this.rawActive = false
-        ud.transmissionRenderTarget = lastTransmissionTarget
+            // 2. raw transmission (the glass samples the chain)
+            const ud = (renderer as any).userData
+            const lastTransmissionTarget = ud.transmissionRenderTarget
+            ud.transmissionRenderTarget = chain
+            this.rawActive = true
+            renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
+            this.rawActive = false
+            ud.transmissionRenderTarget = lastTransmissionTarget
+        } finally {
+            for (const m of hidden) m.visible = true
+        }
 
         // 3. denoise
         this.denoiser.render(renderer, this._raw!, this._output!, this._normalDepth!.texture, iCamera, staticFrame)
@@ -142,6 +149,20 @@ export class TransmissionDenoisePass {
                 this._objects.push(object)
         }
         for (const child of object.children) this._collect(child, camera)
+    }
+
+    // Hides the visible materials of the collected objects' material arrays that are not denoised; returns them.
+    private _hideOtherGroups(): Material[] {
+        const hidden: Material[] = []
+        for (const o of this._objects) {
+            const material = (o as any).material as Material | Material[]
+            if (!Array.isArray(material)) continue
+            for (const m of material) if (m && m.visible && !this._denoises(m)) {
+                m.visible = false
+                hidden.push(m)
+            }
+        }
+        return hidden
     }
 
     private _denoises(material: Material) {
