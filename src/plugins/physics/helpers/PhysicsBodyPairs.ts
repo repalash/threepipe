@@ -13,9 +13,32 @@ import type {PhysicsEvent, PhysicsSensorEvent, PhysicsTouchEvent} from '../types
  */
 export class PhysicsBodyPairs {
     private readonly _counts = new Map<string, number>()
+    /** Events dispatched by a listener while one is delivered: sent after it, in order. */
+    private readonly _later: [PhysicsEvent, (e: PhysicsEvent) => void][] = []
+    private _delivering = false
 
-    /** Dispatches `e` through `emit`, with the body pair's begin before it or its end after it. */
+    /**
+     * Dispatches `e` through `emit`, with the body pair's begin before it or its end after it. Called again from a
+     * listener (a collider removed in a `sensorEnter` handler ends its pairs at once), the new event waits until the
+     * current one and its body event are delivered: a collider's listeners never get its begin after its end.
+     */
     dispatch(e: PhysicsEvent, emit: (e: PhysicsEvent) => void) {
+        if (this._delivering) {
+            this._later.push([e, emit])
+            return
+        }
+        this._delivering = true
+        try {
+            this._deliver(e, emit)
+            // an array iterator sees what a listener pushes while it runs
+            for (const [later, laterEmit] of this._later) this._deliver(later, laterEmit)
+        } finally {
+            this._later.length = 0
+            this._delivering = false
+        }
+    }
+
+    private _deliver(e: PhysicsEvent, emit: (e: PhysicsEvent) => void) {
         switch (e.type) {
         case 'colliderTouchBegin':
         case 'colliderSensorEnter': {
@@ -54,6 +77,7 @@ export class PhysicsBodyPairs {
     /** Forgets every body pair (the plugin cleared its collider pairs without ending them). */
     clear() {
         this._counts.clear()
+        this._later.length = 0
     }
 }
 

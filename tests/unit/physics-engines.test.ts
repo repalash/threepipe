@@ -799,6 +799,22 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(late.rise).toBeGreaterThan(0.8)
     })
 
+    test.each(['kinematic', 'dynamic'] as const)('a character on an object turned about z still stands along its up (%s)', mode => {
+        const ctx = setup(engine)
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.2, 0)
+        hero.quaternion.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        c.mode = mode
+        ctx.plugin.reset()
+        ctx.frames(60)
+        // an upright capsule (height 1.8) crosses a horizontal ray at 1.4 m; one lying down (rotated twice) did not
+        const hit = ctx.plugin.raycast({x: -3, y: 1.4, z: 0}, {x: 1, y: 0, z: 0}, 6)
+        expect(hit?.object).toBe(hero)
+        expect(c.grounded).toBe(true)
+    })
+
     test('a character switched from kinematic to dynamic mid-jump keeps its speed and its jump', () => {
         const ctx = setup(engine)
         const hero = ctx.add(new Group())

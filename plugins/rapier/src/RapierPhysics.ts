@@ -529,9 +529,13 @@ export class RapierPhysics {
         const p = (b.object as unknown as Object3D).parent
         if (!p) return false
         p.updateWorldMatrix(true, false)
-        const last = b._parentMatrix ??= new Matrix4().copy(p.matrixWorld)
-        if (last.equals(p.matrixWorld)) return false
-        last.copy(p.matrixWorld)
+        // not read before: moved, as far as anyone knows (a parent that moved before its first read was never seen)
+        if (!b._parentMatrix) {
+            b._parentMatrix = new Matrix4().copy(p.matrixWorld)
+            return true
+        }
+        if (b._parentMatrix.equals(p.matrixWorld)) return false
+        b._parentMatrix.copy(p.matrixWorld)
         return true
     }
 
@@ -570,7 +574,10 @@ export class RapierPhysics {
                     b._awake = false
                     b._rest = !b._fixed
                     // written again only when it just fell asleep or its parent moved: a resting scene stops redrawing
-                    if (settling || this._parentMoved(b)) this._write(b, b.prevPos, b.prevRot)
+                    // the parent read each time (also when settling: the cache would else start a frame late, and a
+                    // parent that moved once right after went unseen)
+                    const parentMoved = this._parentMoved(b)
+                    if (settling || parentMoved) this._write(b, b.prevPos, b.prevRot)
                     continue
                 }
                 if (!b._awake) continue
