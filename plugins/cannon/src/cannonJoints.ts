@@ -217,10 +217,11 @@ export function hingeAngle(bodyA: CANNON.Body, bodyB: CANNON.Body, frameA: Joint
  * A core joint component as a cannon-es constraint (or spring). Returns null for what cannon-es can't do at all (see the
  * plugin's capabilities); `warn` is told about what is approximated.
  * @param mass - the joint's effective mass (for a spring in hertz)
+ * @param maxForce - the largest force of the constraint's equations (cannon-es's default 1e6; not the motor's, which is
+ * the component's `motorMaxForce`, nor a spring's)
  */
 export function createCannonJoint(C: CannonModule, classes: CannonConstraintClasses, c: PhysicsJointComponent, bodyA: CANNON.Body, bodyB: CANNON.Body,
-    frameA: JointFrame, frameB: JointFrame, mass: number, warn: (key: string, msg: string) => void): CannonJoint | null {
-    const maxForce = 1e6
+    frameA: JointFrame, frameB: JointFrame, mass: number, warn: (key: string, msg: string) => void, maxForce = 1e6): CannonJoint | null {
     const pa = vec(C, frameA.position), pb = vec(C, frameB.position)
     const collideConnected = c.collideConnected
     const joint: CannonJoint = {constraint: null, spring: null, update: null}

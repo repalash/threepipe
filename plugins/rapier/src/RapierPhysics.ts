@@ -868,7 +868,13 @@ export class RapierPhysics {
     applyColliderOptions(desc: RAPIER.ColliderDesc, o: ColliderOptions = {}) {
         const R = this.R
         desc.setFriction(o.friction ?? 0.7).setRestitution(o.restitution ?? 0.05)
-        if (o.frictionMin) desc.setFrictionCombineRule(R.CoefficientCombineRule.Min)
+        if (o.frictionCombineRule !== undefined) desc.setFrictionCombineRule(o.frictionCombineRule)
+        else if (o.frictionMin) desc.setFrictionCombineRule(R.CoefficientCombineRule.Min)
+        if (o.restitutionCombineRule !== undefined) desc.setRestitutionCombineRule(o.restitutionCombineRule)
+        if (o.contactSkin !== undefined) desc.setContactSkin(o.contactSkin)
+        // the world passes its physics hooks to every step (see contactFilters), so a collider may ask for them
+        if (o.activeHooks !== undefined) desc.setActiveHooks(o.activeHooks)
+        if (o.solverGroups !== undefined) desc.setSolverGroups(o.solverGroups)
         if (o.mass !== undefined) desc.setMass(o.mass)
         else if (o.density !== undefined) desc.setDensity(o.density)
         // a sensor sees every body type: Rapier skips pairs of non-dynamic bodies unless one collider asks for them, so a

@@ -59,6 +59,7 @@ import {
     uiMonitor,
     uiNumber,
     uiSlider,
+    uiDropdown,
     uiToggle,
     uiVector,
     UnlitLineMaterial,
@@ -187,6 +188,84 @@ interface JointRecord {
     resolved: boolean
 }
 
+/**
+ * cannon-es body settings the core components don't have, for {@link CannonPhysicsPlugin.bodyOptions} (cannon-es's own
+ * values and conventions: its damping is `v (1 - d)^dt`, not the component's).
+ */
+export interface CannonBodyOptions {
+    linearDamping?: number
+    angularDamping?: number
+    allowSleep?: boolean
+    /** Speed under which the body may sleep (default 0.1 x the length units per metre). */
+    sleepSpeedLimit?: number
+    /** Seconds under the sleep speed before it sleeps (cannon-es's default 1). */
+    sleepTimeLimit?: number
+    /** Scales the body's linear motion per axis (0: locked on that axis). */
+    linearFactor?: V3Like
+    /** Scales the body's rotation per axis (the component's `lockRotation` sets 0 or 1). */
+    angularFactor?: V3Like
+    /** No rotation at all (an infinite inertia). */
+    fixedRotation?: boolean
+}
+
+/**
+ * cannon-es shape settings for {@link CannonPhysicsPlugin.shapeOptions} (and the fallback's and characters'). Friction and
+ * restitution win over the collider's (they choose the shapes' material, see {@link CannonPhysicsPlugin.contactMaterial}).
+ */
+export interface CannonColliderOptions {
+    /**
+     * The shapes push (default: not for a sensor). False: contacts are found and reported (touch events, a ghost the
+     * player walks through) but not solved.
+     */
+    collisionResponse?: boolean
+    friction?: number
+    restitution?: number
+}
+
+/** A cannon-es ContactMaterial's values, see {@link CannonPhysicsPlugin.contactMaterial}. */
+export interface CannonContactMaterialOptions {
+    friction: number
+    restitution: number
+    contactEquationStiffness: number
+    contactEquationRelaxation: number
+    frictionEquationStiffness: number
+    frictionEquationRelaxation: number
+}
+
+/**
+ * The events of {@link CannonPhysicsPlugin}: the physics contract's, and its build events with the cannon-es objects. A
+ * build event is sent synchronously each time the plugin makes an engine object from a component, the first time and
+ * every time it makes it again (a state change that rebuilds it, a reset, a new play): a tweak made in a listener is made
+ * again on each, so it survives the rebuilds that a tweak made once from code would not. Their listeners are guarded as
+ * the physics events' (one that throws is reported; the build goes on).
+ */
+export interface CannonPhysicsPluginEventMap extends PhysicsPluginEventMap {
+    /**
+     * A body of a body component or a character was made and added to the world, with its shapes (their `colliderBuilt`
+     * came first), mass and velocities set: a tweak here is the last word.
+     */
+    bodyBuilt: {component: PhysicsBodyComponent | CharacterControllerComponent, object: IObject3D, body: CANNON.Body}
+    /**
+     * The shapes of a collider were made: of a collider component (`component`), or a body's fallback from its meshes or
+     * a character's (`component` null). Several for one collider: a capsule is spheres and a cylinder, a static triangle
+     * mesh thin prisms. `body` is the body they are on: a fixed collider's own static body (cannon-es has no collider
+     * without a body); a big static triangle mesh's prisms are spread over more static bodies (each shape's `body`).
+     */
+    colliderBuilt: {component: PhysicsColliderComponent | null, object: IObject3D, body: CANNON.Body | null, shapes: CANNON.Shape[]}
+    /**
+     * A joint of a joint component was made: its constraint and/or spring (`joint.constraint`, `joint.spring`). A force
+     * cap of this joint alone: set its equations' `maxForce` (and `minForce` to minus it for two-sided ones) here (see
+     * {@link CannonPhysicsPlugin.jointMaxForce} for what cannon-es makes of it).
+     */
+    jointBuilt: {component: PhysicsJointComponent, joint: CannonJoint}
+}
+
+/** The build events' types, guarded as the physics events. */
+const buildEventTypes = ['bodyBuilt', 'colliderBuilt', 'jointBuilt'] as const
+
+/** A material the plugin made: the collider values it stands for (see CannonPhysicsPlugin._material). */
+type PluginMaterial = CANNON.Material & {_f: number, _r: number, _id: number}
+
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _s = new Vector3()
 const _vTeleport = new Vector3()
 /** The collider component properties live shapes take in place (no rebuild: their contacts carry on). */
@@ -226,7 +305,7 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  * ```
  */
 @uiFolderContainer('Cannon Physics')
-export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
+export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
     public static readonly PluginType = 'CannonPhysicsPlugin'
     readonly isPhysicsPlugin = true
     /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
@@ -274,6 +353,26 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiNumber('Length units per metre')
         lengthUnitsPerMeter = 1
 
+    /**
+     * The `maxForce` of each joint's constraint equations (cannon-es's default 1e6): a joint pulled harder gives, so
+     * weaker joints stretch under heavy loads. cannon-es's solver caps each step's impulse with it, so the force a joint
+     * holds is about this times the step rate (1e6 at 120 Hz: 1.2e8 N). Not the motors' (the components'
+     * `motorMaxForce`) nor the springs'. 0 or less: the default. One joint alone: the `jointBuilt` event.
+     */
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype._rebuildJoints)
+    @uiNumber('Joint max force')
+        jointMaxForce = 1e6
+
+    /**
+     * The broad phase: 'sap' (sweep and prune, default: piles of hundreds of bodies) or 'naive' (every pair: a few
+     * bodies spread far apart). {@link broadphaseFactory} wins when set.
+     */
+    @serialize()
+    @onChange(CannonPhysicsPlugin.prototype.updateBroadphase)
+    @uiDropdown('Broad phase', ['sap', 'naive'].map(label => ({label})))
+        broadphase: 'sap' | 'naive' = 'sap'
+
     @serialize()
     @onChange(CannonPhysicsPlugin.prototype._applySettings)
     @uiToggle('Debug view')
@@ -290,6 +389,41 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** The frame's time step (s) from the viewer's delta time (s); null: the delta time or the recording's. */
     timeSource: ((deltaTime: number) => number) | null = null
+
+    /**
+     * cannon-es-only settings added to each component body, from code (read at each build; they win over the
+     * component's values). A character's body: {@link characterOptions}. For what options can't say, the `bodyBuilt`
+     * event gives the body itself.
+     */
+    bodyOptions: ((component: PhysicsBodyComponent) => CannonBodyOptions | undefined) | null = null
+    /** cannon-es-only settings of each collider component's shapes, from code (read at each build and material change). */
+    shapeOptions: ((component: PhysicsColliderComponent) => CannonColliderOptions | undefined) | null = null
+    /** Settings of the fallback shapes of a body component without collider components (made from its meshes). */
+    fallbackShapeOptions: ((component: PhysicsBodyComponent) => CannonColliderOptions | undefined) | null = null
+    /**
+     * Settings of a character's body and shapes, from code (added to the plugin's: no sleep, no damping, no friction
+     * or restitution, as the movers expect).
+     */
+    characterOptions: ((component: CharacterControllerComponent) => {body?: CannonBodyOptions, shape?: CannonColliderOptions} | undefined) | null = null
+    /**
+     * The contact material of two colliders' materials, from their `materialId`s: what the plugin would use otherwise
+     * (`defaults`: the two frictions and restitutions averaged, cannon-es's equation stiffness 1e7 and relaxation 3)
+     * changed by the values returned (null: the defaults). Called once per pair of materials when the pair is first
+     * needed (in either order: a function of the two ids, symmetric). A fallback's and a character's material id is 0.
+     * Set it before the play starts, or call {@link updateContactMaterials} after changing it.
+     *
+     * ```ts
+     * // ice (id 2) slides on everything; rubber (id 3) bounces off the ground (id 0)
+     * cannon.contactMaterial = (a, b) => a === 2 || b === 2 ? {friction: 0.01} : a + b === 3 ? {restitution: 0.8} : null
+     * ```
+     */
+    contactMaterial: ((materialIdA: number, materialIdB: number, defaults: Readonly<CannonContactMaterialOptions>) => Partial<CannonContactMaterialOptions> | null | undefined) | null = null
+    /**
+     * Makes the world's broad phase, from code (wins over {@link broadphase}). It must implement `aabbQuery` (the queries,
+     * the CCD sweep and the contact seeding use it): cannon-es's SAPBroadphase and NaiveBroadphase do, its
+     * GridBroadphase does not. Read when the world is made: to change a live world's, call {@link updateBroadphase}.
+     */
+    broadphaseFactory: ((world: CANNON.World) => CANNON.Broadphase) | null = null
 
     readonly capabilities: PhysicsCapabilities = {
         engine: 'cannon-es',
@@ -340,8 +474,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // pair keys that don't overflow: cannon-es's stop its contact events once a page made 32,768 shapes (see WideOverlapKeeper)
         ;(world as unknown as {shapeOverlapKeeper: WideOverlapKeeper, bodyOverlapKeeper: WideOverlapKeeper}).shapeOverlapKeeper = new WideOverlapKeeper()
         ;(world as unknown as {shapeOverlapKeeper: WideOverlapKeeper, bodyOverlapKeeper: WideOverlapKeeper}).bodyOverlapKeeper = new WideOverlapKeeper()
-        // sweep and prune instead of the naive O(n^2) pairs: piles of hundreds of bodies
-        world.broadphase = new cannon.SAPBroadphase(world)
+        this.updateBroadphase()
         // friction and restitution come from the per-pair contact materials (the colliders' values averaged)
         world.defaultContactMaterial.friction = 0.5
         world.defaultContactMaterial.restitution = 0
@@ -401,11 +534,41 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return r
     }
 
+    /**
+     * Puts the broad phase of {@link broadphaseFactory}, else of {@link broadphase}, on the world (called when it is made
+     * and when `broadphase` changes). Sweep and prune by default instead of the naive O(n^2) pairs: piles of hundreds of
+     * bodies.
+     */
+    updateBroadphase() {
+        const w = this.world, C = this.C
+        if (!w || !C) return
+        const old = w.broadphase as CANNON.Broadphase & {_addBodyHandler?: unknown, _removeBodyHandler?: unknown}
+        const next = this.broadphaseFactory?.(w) ?? (this.broadphase === 'naive' ? new C.NaiveBroadphase() : new C.SAPBroadphase(w))
+        if (next === old) return
+        // a sweep and prune keeps its body list from the world's addBody / removeBody events: the old one's listeners go,
+        // or it would go on tracking the bodies for nothing
+        if (old && typeof old._addBodyHandler === 'function') {
+            w.removeEventListener('addBody', old._addBodyHandler as (e: unknown) => void)
+            w.removeEventListener('removeBody', old._removeBodyHandler as (e: unknown) => void)
+        }
+        // (the world's constructor does this for the first one: a new one learns the bodies already in the world)
+        next.setWorld(w)
+        w.broadphase = next
+    }
+
+    /** The joints made again (a joint setting changed, see {@link jointMaxForce}), keeping their frames. */
+    private _rebuildJoints() {
+        // the decorated settings call this while the fields are made
+        if (!this._joints) return
+        for (const c of [...this._joints.keys()]) this._removeJoint(c, true)
+        this._jointsDirty = true
+    }
+
     // ---------- the frame ----------
 
     private _needsRedraw = false
     /** Warnings and errors reported once, and the guarded physics listeners. */
-    private readonly _diag = new PhysicsPluginDiagnostics('CannonPhysicsPlugin', this)
+    private readonly _diag = new PhysicsPluginDiagnostics('CannonPhysicsPlugin', this, buildEventTypes)
     private _offPreFrame?: () => void
     frameTimeMs = 0
     /** Steps done since the world was made. */
@@ -1278,6 +1441,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         body.angularDamping = cannonDamping(c.angularDamping)
         body.allowSleep = c.canSleep && type === 'dynamic'
         if (c.lockRotation.some(Boolean)) body.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
+        this._applyBodyOptions(body, this.bodyOptions?.(c))
         const r: BodyRecord = {
             owner: c, adopted: null, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: ownInfo ?? null, chunks: null,
@@ -1286,7 +1450,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._byObject.set(o, r)
         this._setGravityScale(r, c.gravityScale)
         this._setCcd(r, c.ccd)
-        this._buildColliders(r)
+        this._buildColliders(r, false)
         w.addBody(body)
         if (type === 'dynamic') {
             const lv = live?.lin ?? {x: c.linearVelocity[0] ?? 0, y: c.linearVelocity[1] ?? 0, z: c.linearVelocity[2] ?? 0}
@@ -1300,6 +1464,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._driven.push(r)
             this._boundDirty = true
         } else this._bindRecord(r) // dynamic, and static (written again only under a moving parent)
+        // the body as the plugin leaves it, in the world: a listener's tweaks are not undone by the plugin's own setup
+        this._colliderBuiltEvents(r)
+        if (this._records.get(c) === r) this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
         for (const above of this._boundsUsersFrom(o.parent)) this._buildColliders(above)
         this._jointsDirty = true
         this._debugDirty = true
@@ -1389,8 +1556,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const shapes = r?.colliders.get(c)
         const info = this._infos.get(c)
         if (!r || !shapes?.length || !info) return false
-        if (key === 'friction' || key === 'restitution') {
-            const m = this._material(c.friction, c.restitution)
+        if (key === 'friction' || key === 'restitution' || key === 'materialId') {
+            // the material id chooses the contact materials too (see contactMaterial)
+            const m = this._shapeMaterial(c, this.shapeOptions?.(c))
             for (const s of shapes) s.material = m
         } else if (key === 'filterLayer' || key === 'filterMask') {
             for (const s of shapes) {
@@ -1437,7 +1605,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: null, chunks: null,
         }
         const desc = shapeFromCollider(c, c.object, pose, false, isPhysicsBodyObject)
-        const shapes = desc ? this._addShapes(r, desc, c, c.object) : []
+        const shapes = desc ? this._addShapes(r, desc, c, c.object, this.shapeOptions?.(c)) : []
         if (!shapes.length) {
             console.warn('PhysicsColliderComponent: no geometry to make a collider from', c.object)
             return
@@ -1449,6 +1617,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._debugDirty = true
         if (this._debugView) this._debugView.needsRebuild = true
         this._needsRedraw = true
+        this.dispatchEvent({type: 'colliderBuilt', component: c, object: c.object, body, shapes})
     }
 
     private _materials = new Map<string, CANNON.Material>()
@@ -1456,27 +1625,55 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _materialsLimit = 16
     private _reclaimDue = false
     /**
-     * A material per friction and restitution, with a contact material for every pair (their values averaged). The
-     * pairs grow with the square of the materials, so values no shape uses any more (a friction animated or dragged in
-     * the editor) are reclaimed once the cache doubles.
+     * A material per friction, restitution and material id, with a contact material for every pair (their values
+     * averaged, then {@link contactMaterial}'s). The pairs grow with the square of the materials, so values no shape uses
+     * any more (a friction animated or dragged in the editor) are reclaimed once the cache doubles.
      */
-    private _material(friction: number, restitution: number) {
-        const key = friction + ',' + restitution
-        let m = this._materials.get(key)
+    private _material(friction: number, restitution: number, materialId = 0) {
+        const key = friction + ',' + restitution + ',' + materialId
+        let m = this._materials.get(key) as PluginMaterial | undefined
         if (m) return m
         const C = this.C!, w = this.world!
         // not here: the shapes of a body being built are not in the world yet, and would lose their material
         if (this._materials.size >= this._materialsLimit) this._reclaimDue = true
         // -1: the contact materials decide (cannon multiplies the materials' own values otherwise)
-        m = new C.Material({friction: -1, restitution: -1})
-        ;(m as CANNON.Material & {_f: number, _r: number})._f = friction
-        ;(m as CANNON.Material & {_f: number, _r: number})._r = restitution
+        m = new C.Material({friction: -1, restitution: -1}) as PluginMaterial
+        m._f = friction
+        m._r = restitution
+        m._id = materialId
         this._materials.set(key, m)
-        for (const other of this._materials.values()) {
-            const o = other as CANNON.Material & {_f: number, _r: number}
-            w.addContactMaterial(new C.ContactMaterial(m, other, {friction: (friction + o._f) / 2, restitution: (restitution + o._r) / 2}))
-        }
+        for (const other of this._materials.values()) w.addContactMaterial(new C.ContactMaterial(m, other, this._contactOptions(m, other as PluginMaterial)))
         return m
+    }
+
+    /** A pair's contact material values: the colliders' averaged, cannon-es's equation defaults, then {@link contactMaterial}'s. */
+    private _contactOptions(a: PluginMaterial, b: PluginMaterial): CannonContactMaterialOptions {
+        // cannon-es's ContactMaterial defaults for the equations (the world's default contact material has the same)
+        const o: CannonContactMaterialOptions = {
+            friction: (a._f + b._f) / 2, restitution: (a._r + b._r) / 2,
+            contactEquationStiffness: 1e7, contactEquationRelaxation: 3, frictionEquationStiffness: 1e7, frictionEquationRelaxation: 3,
+        }
+        if (!this.contactMaterial) return o
+        try {
+            const x = this.contactMaterial(a._id, b._id, {...o})
+            // only the known keys, and numbers: anything else would end in cannon-es's solver
+            if (x) for (const k of Object.keys(o) as (keyof CannonContactMaterialOptions)[]) if (typeof x[k] === 'number') o[k] = x[k]!
+        } catch (err) {
+            // a contact material is made while a body is built: a throw must not leave it half made
+            this._diag.report('contactMaterial threw (the pair keeps the defaults)', err)
+        }
+        return o
+    }
+
+    /** Puts {@link contactMaterial}'s values on the contact materials made so far (after it changed). */
+    updateContactMaterials() {
+        const w = this.world
+        if (!w) return
+        const ours = new Set(this._materials.values())
+        for (const cm of w.contactmaterials) {
+            const [a, b] = cm.materials as [PluginMaterial, PluginMaterial]
+            if (ours.has(a) && ours.has(b)) Object.assign(cm, this._contactOptions(a, b))
+        }
     }
 
     /** Removes the materials no shape in the world uses, and their contact materials. Between steps (all shapes in the world). */
@@ -1517,7 +1714,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      * bounds are left to the caller ({@link _applyMass}, once for all its shapes: cannon-es's addShape updates them per
      * shape, which made a static triangle mesh of thousands of prisms quadratic to build).
      */
-    private _addShapes(r: BodyRecord, desc: PhysicsShapeDesc, c: PhysicsColliderComponent | null, object: IObject3D): CANNON.Shape[] {
+    /**
+     * The material of a collider's shapes: from its friction, restitution and material id (a fallback's: 0.5, 0, 0), the
+     * options' friction and restitution winning.
+     */
+    private _shapeMaterial(c: PhysicsColliderComponent | null, options?: CannonColliderOptions) {
+        return this._material(options?.friction ?? c?.friction ?? 0.5, options?.restitution ?? c?.restitution ?? 0, c?.materialId ?? 0)
+    }
+
+    private _addShapes(r: BodyRecord, desc: PhysicsShapeDesc, c: PhysicsColliderComponent | null, object: IObject3D, options?: CannonColliderOptions): CANNON.Shape[] {
         const C = this.C!
         const u = this.lengthUnitsPerMeter || 1
         if (desc.shape.type === 'trimesh' && r.type === 'dynamic') this._diag.warnOnce('dynamicTrimesh', 'CannonPhysicsPlugin: a triangle mesh on a dynamic body is its convex hull on cannon-es')
@@ -1540,7 +1745,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         info.live += parts.length
         this._readInfo(info, c)
         this._pairs.built(info)
-        const material = this._material(c?.friction ?? 0.5, c?.restitution ?? 0)
+        const material = this._shapeMaterial(c, options)
         const shapes: CANNON.Shape[] = []
         // a static triangle mesh's prisms on bodies of their own, in groups near each other: cannon-es tests every shape
         // pair of two bodies whose bounds meet, so thousands of prisms on one body cost each body near the mesh thousands
@@ -1548,8 +1753,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the groups under them
         const groups = r.type === 'static' && parts.length > CannonPhysicsPlugin.CHUNK_SHAPES ? chunkParts(parts, CannonPhysicsPlugin.CHUNK_SHAPES) : [parts]
         for (const group of groups) {
-            if (groups.length > 1) this._pushShapes(this._newChunk(r), group, c, info, material, shapes, true)
-            else this._pushShapes(r.body, group, c, info, material, shapes, false)
+            if (groups.length > 1) this._pushShapes(this._newChunk(r), group, c, info, material, shapes, true, options)
+            else this._pushShapes(r.body, group, c, info, material, shapes, false, options)
         }
         return shapes
     }
@@ -1565,7 +1770,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return b
     }
 
-    private _pushShapes(body: CANNON.Body, parts: CannonShapePart[], c: PhysicsColliderComponent | null, info: ColliderInfo, material: CANNON.Material, shapes: CANNON.Shape[], chunk: boolean) {
+    private _pushShapes(body: CANNON.Body, parts: CannonShapePart[], c: PhysicsColliderComponent | null, info: ColliderInfo, material: CANNON.Material, shapes: CANNON.Shape[], chunk: boolean, options?: CannonColliderOptions) {
         const C = this.C!
         for (const p of parts) {
             const s = p.shape
@@ -1573,7 +1778,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             s.collisionFilterGroup = c?.filterLayer ?? 1
             s.collisionFilterMask = c?.filterMask ?? 0xffff
             // the constructor's option is ignored for false (cannon-es 0.20)
-            s.collisionResponse = !c?.sensor
+            s.collisionResponse = options?.collisionResponse ?? !c?.sensor
             // cannon-es's Body.addShape without its per-shape mass and bounds update
             body.shapes.push(s)
             body.shapeOffsets.push(new C.Vec3(p.offset.x, p.offset.y, p.offset.z))
@@ -1645,8 +1850,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._pairs.emptied(info)
     }
 
-    /** (Re)creates a body's shapes: its collider components (on its object and below, down to another body) or a fallback. */
-    private _buildColliders(r: BodyRecord) {
+    /**
+     * (Re)creates a body's shapes: its collider components (on its object and below, down to another body) or a fallback.
+     * `events`: send their `colliderBuilt` now (a new body sends them once it is in the world, see _createBody).
+     */
+    private _buildColliders(r: BodyRecord, events = true) {
         if (!(r.owner instanceof PhysicsBodyComponent)) return
         const owner = r.owner
         const own = this._comps.ownColliders(owner)
@@ -1668,7 +1876,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         let volumeMass = 0
         for (const c of own) {
             const desc = shapeFromCollider(c, c.object, frame, dynamic, isPhysicsBodyObject)
-            const shapes = desc ? this._addShapes(r, desc, c, c.object) : []
+            const shapes = desc ? this._addShapes(r, desc, c, c.object, this.shapeOptions?.(c)) : []
             if (!shapes.length) {
                 console.warn('PhysicsColliderComponent: no geometry to make a collider from', c.object)
                 continue
@@ -1679,7 +1887,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         r.fallback = !r.colliders.size
         if (r.fallback) {
             const desc = shapeFromObject(r.object, {frame, dynamic, skip: isPhysicsBodyObject})
-            const shapes = desc ? this._addShapes(r, desc, null, r.object) : []
+            const shapes = desc ? this._addShapes(r, desc, null, r.object, this.fallbackShapeOptions?.(owner)) : []
             if (shapes.length) {
                 r.colliders.set(null, shapes)
                 volumeMass += shapeVolume(desc!.shape)
@@ -1690,7 +1898,31 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._debugDirty = true
         if (this._debugView) this._debugView.needsRebuild = true
         this._needsRedraw = true
+        if (events) this._colliderBuiltEvents(r)
         for (const other of previous) this._buildColliders(other)
+    }
+
+    /** `colliderBuilt` for each collider of a body just (re)built. */
+    private _colliderBuiltEvents(r: BodyRecord) {
+        for (const [comp, shapes] of [...r.colliders]) {
+            // a listener may have rebuilt or removed the body: only the shapes it still has
+            if (r.colliders.get(comp) !== shapes) continue
+            this.dispatchEvent({type: 'colliderBuilt', component: comp, object: comp?.object ?? r.object, body: r.body, shapes})
+        }
+    }
+
+    /** cannon-es body settings from {@link bodyOptions} or {@link characterOptions}, on a body being built. */
+    private _applyBodyOptions(b: CANNON.Body, o: CannonBodyOptions | undefined) {
+        if (!o) return
+        if (o.linearDamping !== undefined) b.linearDamping = o.linearDamping
+        if (o.angularDamping !== undefined) b.angularDamping = o.angularDamping
+        if (o.allowSleep !== undefined) b.allowSleep = o.allowSleep
+        if (o.sleepSpeedLimit !== undefined) b.sleepSpeedLimit = o.sleepSpeedLimit
+        if (o.sleepTimeLimit !== undefined) b.sleepTimeLimit = o.sleepTimeLimit
+        if (o.linearFactor) b.linearFactor.set(o.linearFactor.x, o.linearFactor.y, o.linearFactor.z)
+        if (o.angularFactor) b.angularFactor.set(o.angularFactor.x, o.angularFactor.y, o.angularFactor.z)
+        // its inertia follows in the mass update after the shapes (cannon-es's updateMassProperties reads it)
+        if (o.fixedRotation !== undefined) b.fixedRotation = o.fixedRotation
     }
 
     /** The body's mass (given, or from its colliders' density and volume), inertia and bounds, after its shapes changed. */
@@ -1728,16 +1960,16 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         body.linearDamping = 0
         body.angularDamping = 0
         if (spec.type === 'dynamic') body.angularFactor.set(0, 0, 0)
+        const extra = this.characterOptions?.(c)
+        this._applyBodyOptions(body, extra?.body)
         const r: BodyRecord = {
             owner: c, adopted: null, object: o, body, type: spec.type, mass: spec.mass, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: live?.ownInfo ?? null, chunks: null,
         }
         this._records.set(c, r)
         this._byObject.set(o, r)
-        const shapes = this._addShapes(r, spec.collider, null, o)
         // slides along walls (the movers own the friction)
-        const slick = this._material(0, 0)
-        for (const s of shapes) s.material = slick
+        const shapes = this._addShapes(r, spec.collider, null, o, {friction: 0, restitution: 0, ...extra?.shape})
         r.colliders.set(null, shapes)
         this._applyMass(r)
         this._setGravityScale(r, spec.gravityScale)
@@ -1754,6 +1986,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         if (this._debugView) this._debugView.needsRebuild = true
         this._needsRedraw = true
+        this.dispatchEvent({type: 'colliderBuilt', component: null, object: o, body, shapes})
+        // (a listener of the shapes may have removed the character)
+        if (this._records.get(c) === r) this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
     }
 
     /**
@@ -1880,7 +2115,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             const poseOf = (body: CANNON.Body) => ({position: body.position, quaternion: body.quaternion})
             const {frameA, frameB} = physicsJointFrames(c, jr, poseOf(ra.body), rb ? poseOf(rb.body) : null)
             const mass = effectiveMass(ra.type === 'dynamic' ? ra.body.mass : 0, rb?.type === 'dynamic' ? rb.body.mass : 0)
-            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, this._diag.warnOnce)
+            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, this._diag.warnOnce, this.jointMaxForce > 0 ? this.jointMaxForce : 1e6)
             jr.joint = joint
             jr.bodyA = ra.body
             jr.bodyB = bodyB
@@ -1890,6 +2125,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 bodyB.wakeUp()
                 if (c.breakForce > 0) this._breakable.set(c, jr)
             }
+            if (joint) this.dispatchEvent({type: 'jointBuilt', component: c, joint})
         }
     }
 
@@ -2098,15 +2334,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** Listeners of the physics events ({@link physicsEventTypes}) are called guarded: one that throws is reported once
      * per distinct error and doesn't stop the others, the events or the simulation (as DOM events). */
-    addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+    addEventListener<T extends Extract<keyof CannonPhysicsPluginEventMap, string>>(type: T, listener: EventListener<CannonPhysicsPluginEventMap[T], T, this>): void {
         super.addEventListener(type, this._diag.wrap(type, listener))
     }
 
-    removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+    removeEventListener<T extends Extract<keyof CannonPhysicsPluginEventMap, string>>(type: T, listener: EventListener<CannonPhysicsPluginEventMap[T], T, this>): void {
         super.removeEventListener(type, this._diag.added(listener))
     }
 
-    hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): boolean {
+    hasEventListener<T extends Extract<keyof CannonPhysicsPluginEventMap, string>>(type: T, listener: EventListener<CannonPhysicsPluginEventMap[T], T, this>): boolean {
         return super.hasEventListener(type, this._diag.added(listener))
     }
 

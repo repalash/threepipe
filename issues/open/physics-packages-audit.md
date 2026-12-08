@@ -124,10 +124,16 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    hitThreshold})` / `releaseBody(object)` on both; touches the body is in already begin with the next step. Found on
    the way: cannon events stop after 32,768 shapes, `cannon-shape-id-overflow-events.md`. soft-damage, on its own
    branch, calls `rp.bind(o, damage.body)`: to move to `adoptBody`.)
-6. Extension hooks: `bodyBuilt` / `colliderBuilt` / `jointBuilt` events on both engines with the component, its object
+6. [x] Extension hooks: `bodyBuilt` / `colliderBuilt` / `jointBuilt` events on both engines with the component, its object
    and the engine object (tweaks survive a rebuild because they run on every build); Rapier hooks for the fallback
    and character colliders and `activeHooks`/solver groups in `ColliderOptions`; cannon options for bodies, shapes,
-   contact materials (`materialId` selects one), joint max force and the broadphase.
+   contact materials (`materialId` selects one), joint max force and the broadphase. (Done: the build events, guarded
+   through `PhysicsPluginDiagnostics`' new `guardedTypes`; Rapier `fallbackColliderOptions`, `characterOptions`, and
+   `activeHooks`, `solverGroups`, the combine rules and `contactSkin` in `ColliderOptions`; cannon `bodyOptions`,
+   `shapeOptions`, `fallbackShapeOptions`, `characterOptions`, `contactMaterial` + `updateContactMaterials()`,
+   `jointMaxForce` and `broadphase` (serialized), `broadphaseFactory` + `updateBroadphase()`. Tests in
+   physics-extension-hooks.test.ts. Found on the way: cannon-es caps an impulse with a force,
+   `cannon-equation-bounds-per-step.md`.)
 7. Optional `out` parameters for the queries (moved here from step 2).
 
 Divergences the map found, decided in the helpers:
