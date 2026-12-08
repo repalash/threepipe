@@ -45,7 +45,10 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   migration on #271 was reverted for the same reason.
 - Q2 attaching to a `PhysicsBodyComponent`'s body: core "external colliders" mode on `PhysicsBodyComponent` (no
   fallback collider; colliders another package adds are kept through rebuilds and registered for events and queries),
-  on both engines (user, 2026-12-08, approved core change).
+  on both engines (user, 2026-12-08, approved core change). Design (user, 2026-12-08): a collider provider per object,
+  `plugin.setColliderProvider(object, body => colliders)`, called on every build and rebuild of the component's body;
+  `plugin.refreshColliders(object)` when the package changed them itself (a hull rebuild). Spec:
+  [physics-collider-provider.md](physics-collider-provider.md).
 - Q3 the crush: in the package's engine-neutral entry (`crush.ts` + `DamageEngine`), not threepipe core (user,
   2026-12-08).
 - Q4 cannon: rigid (light) impacts dent the car on cannon; the crush stays Rapier's (cannon-es lacks a per-pair
@@ -68,6 +71,13 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   issues/open/vehicle-damage-crush-game-regressions.md there).
 - [x] 2 notes and docs: 18 comments in the package and 9 in its tests say the reason instead of pointing at the
   game's notes; `./plugin` exports what its doc says (5fe08714, c90d9b6c).
-- [ ] 3 adoptBody  - [ ] 4 external colliders (core, #304) then attach  - [ ] 5 crush.ts + cannon rigid hits
-- [ ] 6 events (+ core raise method, #304)  - [ ] 7 snapshot / restore  - [ ] 8 options and scaling  - [ ] 9 surface
+- [x] 3 adoptBody (#269 0dda0ab4, core fix on #304 74f334df: a re-adopt after a collider swap keeps the body's
+  touches, PhysicsPairTracker.replaced)
+- [ ] 4 external colliders: the core part done on #304 (collider providers, physics-collider-provider.md); the
+  package's attach to a PhysicsBodyComponent's body next
+- [ ] 5 crush.ts + cannon rigid hits
+- [ ] 6 events: the package's done (151a915f: typed events, heldBy policy); the core raise method (#304) next
+- [x] 7 snapshot / restore / repairRegion, kept across a settings rebuild (479809ac); saveDamage with a compact encoded
+  state (382c5825). Not in a snapshot: loose panels (restore puts them back on).
+- [ ] 8 options and scaling  - [ ] 9 surface
 
