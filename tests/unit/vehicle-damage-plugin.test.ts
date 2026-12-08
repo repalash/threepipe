@@ -203,13 +203,13 @@ describe('VehicleDamagePlugin with components', () => {
         const dented = comp.savedDamage
         expect(dented.length).toBeGreaterThan(0)
         // the stand-in at its own size: another lattice, the damage dropped
-        comp.fit = false
+        comp.fit = 'none'
         expect(comp.damage!.readouts().dent).toBe(0)
         for (let i = 0; i < 240; i++) ctx.frame()
         expect(comp.savedDamage).not.toBe(dented)
         // the fit back, played again: not the damage dropped above
         ctx.ecp.stop()
-        comp.fit = true
+        comp.fit = 'shape'
         ctx.ecp.start()
         expect(comp.damage!.readouts().dent).toBe(0)
     })
