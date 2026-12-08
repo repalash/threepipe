@@ -335,14 +335,20 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     }
 
     /**
-     * Repairs a playing component's car ({@link VehicleDamageComponent.repair}): its damage body reset, and no damage
-     * kept for the next one (a PhysicsBodyComponent's body not made yet, or remade later).
+     * Repairs a component's car ({@link VehicleDamageComponent.repair}, Repair all): its saved damage cleared, and while it
+     * plays its damage body reset and no damage kept for the next one (a PhysicsBodyComponent's body not made yet, or
+     * remade later). The undamaged car is what the cleared savedDamage holds.
      */
     repairComponent(c: VehicleDamageComponent) {
+        c.savedDamage = ''
         const r = this._records.get(c)
         if (!r) return
         r.kept = null
-        r.damage?.reset()
+        r.keptSaved = true
+        if (r.damage) {
+            r.damage.reset()
+            r.savedVersion = r.damage.version
+        }
     }
 
     /** The crushes' contacts, counted with the engine's by the physics plugin (see RapierDamageContacts). */
