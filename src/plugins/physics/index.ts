@@ -16,7 +16,7 @@ export {
 } from './helpers/shapeFromObject'
 export {solvePlanes, clipVector, springDamper, springCoefficients, effectiveMass, LINEAR_SLOP, type MoverPlane, type PlaneSolverResult} from './helpers/mover'
 export {
-    ACharacterMover, KinematicCharacter, DynamicCharacter, createCoreCharacter, characterBodySpec, characterShape, characterUp,
+    ACharacterMover, KinematicCharacter, DynamicCharacter, createCoreCharacter, characterBodySpec, characterShape, characterUp, shapeInBodyFrame,
     CHARACTER_POGO_HERTZ, CHARACTER_POGO_DAMPING_RATIO, CHARACTER_MIN_SPEED, CHARACTER_STOP_SPEED, type CharacterBodySpec,
 } from './helpers/CharacterController'
 export {setObjectWorldPose} from './helpers/objectPose'

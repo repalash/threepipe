@@ -14,6 +14,7 @@ import {
     physicsJointTargetMissing,
     physicsJointFrames,
     effectiveMass,
+    springCoefficients,
     EntityComponentPlugin,
     FixedStepClock,
     ICharacterMover,
@@ -456,6 +457,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         } finally {
             this._inStepHooks = false
         }
+        // the joints the hooks changed (a joint change removes the joint: rebuilt only before the frame, one changed each
+        // step never stepped)
+        if (this._jointsDirty) this._buildJoints()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         // objects driving kinematic bodies: the velocity to the object's pose spread over the frame's steps
         if (this._driven.length) {
@@ -887,6 +891,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             r.mass = this._bodyMass(c)
             this._applyMass(r)
             if (r.type === 'dynamic') b.wakeUp()
+            this._respringJointsOf(b)
         } else {
             // the type changed: rebuilt where it is, moving on as it was
             const lin = b.velocity.clone(), ang = b.angularVelocity.clone()
@@ -968,6 +973,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             const pos = this._sweepPos.copy(d.position).applyQuaternion(rot)
             pos.x += b.position.x; pos.y += b.position.y; pos.z += b.position.z
             rot.multiply(d.quaternion)
+            // this shape's own filter (the union, for the sphere above, would stop it at what only another shape hits)
+            this._sweepOptions.layer = s.collisionFilterGroup & 0xffff
+            this._sweepOptions.mask = s.collisionFilterMask & 0xffff
             const h = this.shapeCast(d.shape, pos, rot, delta, this._sweepOptions)
             if (h && !h.startedInside && h.fraction < fraction) fraction = h.fraction
         }
@@ -1485,9 +1493,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!live) this._poses.save(c.object)
         const w = this.world
         if (!w) return
-        const spec = characterBodySpec(c)
         const o = c.object
         const pose = live ?? worldPose(o)
+        // the collider along `up` in the body's frame (the body has the object's rotation)
+        const spec = characterBodySpec(c, pose.quaternion)
         const body = this._newBody(spec.type, pose.position, pose.quaternion)
         body.allowSleep = false
         body.linearDamping = 0
@@ -1583,6 +1592,23 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (r) return r
         }
         return null
+    }
+
+    /**
+     * The springs on a body whose mass changed: their stiffness and damping from the bodies' effective mass now (they
+     * were set from it when made: four times the mass sagged four times as far at the same hertz). In place: a joint
+     * made again would take its rest length from where the bodies are now.
+     */
+    private _respringJointsOf(body: CANNON.Body) {
+        for (const [c, jr] of this._joints) {
+            const spring = jr.joint?.spring
+            if (!spring || jr.bodyA !== body && jr.bodyB !== body) continue
+            const ma = spring.bodyA.type === this.C!.Body.DYNAMIC ? spring.bodyA.mass : 0
+            const mb = spring.bodyB.type === this.C!.Body.DYNAMIC ? spring.bodyB.mass : 0
+            const k = springCoefficients(c.springHertz, c.springDampingRatio, effectiveMass(ma, mb) || 1)
+            spring.stiffness = k.stiffness
+            spring.damping = k.damping
+        }
     }
 
     private _removeJoint(c: PhysicsJointComponent, keepFrame = false) {
@@ -2254,7 +2280,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             const a = spans[s], b = spans[s + 1]
             // at a the bounds just touch: nothing overlaps yet
             if (a > lo) lo = a
-            for (let t = lo + dt; ; t += dt) {
+            // a quarter of the span at most: a small obstacle met diagonally overlaps for less than the shape's width
+            // along the sweep, and a step past the whole span sampled only its end, where they part again
+            const step = Math.min(dt, (b - lo) / 4)
+            if (!(step > 0)) continue
+            for (let t = lo + step; ; t += step) {
                 const tt = Math.min(t, b)
                 const bl = blocking(tt)
                 if (bl) { hi = tt; hit = bl; break outer }

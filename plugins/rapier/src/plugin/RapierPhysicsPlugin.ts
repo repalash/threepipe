@@ -5,6 +5,7 @@ import {
     BufferGeometry,
     CharacterControllerComponent,
     characterBodySpec,
+    shapeInBodyFrame,
     createCoreCharacter,
     EntityComponentPlugin,
     ICharacterMover,
@@ -1091,14 +1092,15 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const p = this.physics
         if (!p) return
         this._flushRemovals()
-        const spec = characterBodySpec(c)
-        const engine = spec.type === 'kinematic' && this.engineCharacters
         const o = c.object
         const pose = live ?? worldPose(o)
+        // the collider along `up` in the body's frame (the body has the object's rotation)
+        const spec = characterBodySpec(c, pose.quaternion)
+        const engine = spec.type === 'kinematic' && this.engineCharacters
         const body = p.createBody({type: spec.type, position: pose.position, rotation: pose.quaternion, canSleep: false, linearDamping: 0, angularDamping: 0, gravityScale: spec.gravityScale})
         if (spec.type === 'dynamic') body.lockRotations(true, false)
         // Rapier's controller moves a capsule down to the feet (it climbs steps itself); the core movers float it
-        const collider = engine ? RapierCharacterMover.colliderShape(c) : spec.collider
+        const collider = engine ? shapeInBodyFrame(RapierCharacterMover.colliderShape(c), pose.quaternion) : spec.collider
         const desc = rapierColliderDesc(p.R, collider)!
         const col = p.addCollider(desc, {friction: 0, restitution: 0, density: 1}, body)
         if (spec.mass > 0) col.setMass(spec.mass)
@@ -1318,8 +1320,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         } finally {
             this._inStepHooks = false
         }
-        // and what those hooks removed
+        // and what those hooks removed, and the joints they changed (a joint change removes the joint: rebuilt only
+        // before the frame, one changed each step never stepped)
         this._flushRemovals()
+        if (this._jointsDirty) this._buildJoints()
         this._pairs.settle()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         if (this._pairs.hitInfos.size > 0) {

@@ -37,6 +37,18 @@ describe('PhysicsBodyPairs', () => {
         expect(out).toEqual(['colliderTouchEnd:a', 'hit:a'])
     })
 
+    test('an end dispatched by a listener of the begin waits until the begin is delivered (the order stays begin, end)', () => {
+        const pairs = new tp.PhysicsBodyPairs(), out: string[] = []
+        const emit = (x: any) => {
+            out.push(x.type)
+            // the sensor removed by a listener of the body's enter: the plugin ends its pairs at once
+            if (x.type === 'sensorEnter') pairs.dispatch(inSensor('colliderSensorExit', a), emit)
+        }
+        pairs.dispatch(inSensor('colliderSensorEnter', a), emit)
+        expect(out).toEqual(['sensorEnter', 'colliderSensorEnter', 'colliderSensorExit', 'sensorExit'])
+        expect(pairs.size).toBe(0)
+    })
+
     test('the body pair key does not depend on which body is A', () => {
         const pairs = new tp.PhysicsBodyPairs(), out: string[] = []
         pairs.dispatch(touch('colliderTouchBegin', a), x => out.push(x.type))
