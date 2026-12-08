@@ -168,6 +168,28 @@ describe.each(engines)('build events on $name', engine => {
         ])
         err.mockRestore()
     })
+
+    test('a colliderBuilt listener that rebuilds the body (a body setting changed): the new body is set up and bound, once', () => {
+        const ctx = setup(engine)
+        const events = builds(ctx.plugin)
+        let changed = false
+        ctx.plugin.addEventListener('colliderBuilt', (e: any) => {
+            if (changed) return
+            changed = true
+            // a body setting: rebuilds the body from inside its own build
+            const body = tp.EntityComponentPlugin.GetComponent(e.object, tp.PhysicsBodyComponent) as any
+            if (body) body.canSleep = false
+        })
+        const b = ctx.box(1, 0, 3)
+        expect(changed).toBe(true)
+        expect(ctx.plugin.hasBody(b)).toBe(true)
+        // one bodyBuilt: the replacement's (the first body was removed before its own)
+        expect(events.filter(x => x.type === 'bodyBuilt').length).toBe(1)
+        ctx.frames(90)
+        // the replacement moves its object: fell onto the ground
+        expect(b.position.y).toBeLessThan(0.7)
+        expect(b.position.y).toBeGreaterThan(0.3)
+    })
 })
 
 describe('RapierPhysicsPlugin options', () => {
