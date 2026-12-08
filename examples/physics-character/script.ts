@@ -188,7 +188,7 @@ async function init() {
         for (const c of coins) if (c.visual.visible) c.visual.rotation.z += 2.5 * Math.min(0.1, (e.deltaTime || 0) / 1000)
     })
     const onSensor = (e: PhysicsSensorEvent) => {
-        if (e.otherBody !== hero) return
+        if (e.other !== hero) return
         const c = coins.find(x => x.object === e.sensor)
         if (!c || !c.visual.visible) return
         c.visual.visible = false

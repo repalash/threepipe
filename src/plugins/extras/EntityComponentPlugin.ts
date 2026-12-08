@@ -17,6 +17,7 @@ import {PhysicsColliderComponent} from '../physics/components/PhysicsColliderCom
 import {PhysicsJointComponent} from '../physics/components/PhysicsJointComponent'
 import {CharacterControllerComponent} from '../physics/components/CharacterControllerComponent'
 import {RagdollComponent} from '../physics/components/RagdollComponent'
+import {PhysicsWorldComponent} from '../physics/components/PhysicsWorldComponent'
 
 export type FunctionPropertyNames<T> = {
     [K in keyof T]: T[K] extends (((...args: any[]) => any)|undefined) ? K : never;
@@ -143,6 +144,7 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
      */
     static DefaultComponentTypes: TObject3DComponent[] = [
         PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, RagdollComponent,
+        PhysicsWorldComponent,
     ]
 
     constructor(running = true) {

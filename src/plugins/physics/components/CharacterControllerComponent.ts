@@ -33,7 +33,7 @@ export class CharacterControllerComponent extends APhysicsComponent {
         'skin', 'stepHeight',
         {key: 'maxSlope', label: 'Max slope (radians)'},
         'snapDistance',
-        'maxSpeed', 'acceleration', 'airControl', 'friction', 'jumpSpeed', 'gravityScale',
+        'maxSpeed', 'acceleration', 'airControl', 'friction', 'jumpSpeed', 'jumpBuffer', 'gravityScale',
         'pushBodies', 'mass',
     ]
 
@@ -69,6 +69,11 @@ export class CharacterControllerComponent extends APhysicsComponent {
     /** Ground friction (1/s): how fast it stops without input. */
     friction = 8
     jumpSpeed = 5
+    /**
+     * How long a jump asked for in the air waits for the ground (s): pressed just before landing it jumps on landing, held
+     * from longer before it is dropped (it would jump at a landing long after the press).
+     */
+    jumpBuffer = 0.15
     gravityScale = 1
     /** Pushes the dynamic bodies it walks into. */
     pushBodies = true
@@ -79,8 +84,31 @@ export class CharacterControllerComponent extends APhysicsComponent {
 
     /** The wanted horizontal velocity as a fraction of {@link maxSpeed} (length up to 1), in world space. */
     readonly move = new Vector3()
-    /** Jump at the next step when grounded (cleared when it jumps). */
+    /** Jump at the next step when grounded (cleared when it jumps, or after {@link jumpBuffer} in the air). */
     jump = false
+    private _jumpWait = 0
+
+    /**
+     * For the movers, once each step: whether to jump now. A {@link jump} while grounded is taken (and cleared); one
+     * waiting in the air longer than {@link jumpBuffer} is dropped.
+     */
+    takeJump(grounded: boolean, dt: number): boolean {
+        if (!this.jump) {
+            this._jumpWait = 0
+            return false
+        }
+        if (grounded) {
+            this.jump = false
+            this._jumpWait = 0
+            return true
+        }
+        this._jumpWait += dt
+        if (this._jumpWait > this.jumpBuffer) {
+            this.jump = false
+            this._jumpWait = 0
+        }
+        return false
+    }
 
     // ---------- read-outs (written by the controller every step) ----------
 

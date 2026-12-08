@@ -130,7 +130,7 @@ describe.each(engines)('contract edges on $name', engine => {
         }
         const speed = (fps: number) => {
             const ctx = setup(engine)
-            ctx.plugin.gravity.set(0, 0, 0)
+            ctx.plugin.gravity = {x: 0, y: 0, z: 0}
             ctx.ecp.addComponentType(Pusher)
             const b = ctx.box(1, 0, 5)
             const pusher = ctx.ecp.addComponent(b as any, Pusher).component as Pusher
@@ -174,6 +174,133 @@ describe.each(engines)('contract edges on $name', engine => {
         }
         expect(mover.x).toBeGreaterThan(0.2)
         expect(platform.position.x).toBeCloseTo(mover.x, 4)
+    })
+
+    test('a body with two colliders: one touchBegin, a colliderTouchBegin each; its touchEnd after its last collider pair', () => {
+        const ctx = setup(engine)
+        const body = ctx.add(new Group())
+        body.name = 'body'
+        // just above the ground (a drop from higher bounces on cannon: both pairs end, and the body pair with them)
+        body.position.set(0, 0.26, 0)
+        body.updateMatrixWorld(true)
+        const parts = [-0.6, 0.6].map((x, i) => {
+            const m = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+            m.name = 'part' + i
+            m.position.set(x, 0, 0)
+            ctx.add(m, body)
+            m.updateMatrixWorld(true)
+            const c = ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent).component
+            c.contactEvents = true
+            return {m, c}
+        })
+        ctx.ecp.addComponent(body as any, tp.PhysicsBodyComponent)
+        const log: string[] = []
+        for (const t of ['touchBegin', 'touchEnd', 'colliderTouchBegin', 'colliderTouchEnd']) {
+            ctx.plugin.addEventListener(t, (e: any) => log.push(t + ':' + (t.startsWith('collider') ? (e.colliderA === ctx.ground ? e.colliderB : e.colliderA).name : (e.objectA === ctx.ground ? e.objectB : e.objectA).name)))
+        }
+        const hooks: string[] = []
+        class Hooks extends tp.Object3DComponent {
+            static ComponentType = 'TestTouchHooks'
+            onTouchBegin(_e: any, other: any) { hooks.push(this.object.name + '.onTouchBegin:' + other.name) }
+            onColliderTouchBegin(_e: any, other: any) { hooks.push(this.object.name + '.onColliderTouchBegin:' + other.name) }
+        }
+        ctx.ecp.addComponentType(Hooks)
+        ctx.ecp.addComponent(body as any, Hooks)
+        ctx.ecp.addComponent(parts[0].m as any, Hooks)
+        ctx.frames(120)
+        // the body pair began once, before its first collider pair; each collider began its own
+        expect(log.filter(l => l.startsWith('touchBegin'))).toEqual(['touchBegin:body'])
+        expect(log.filter(l => l.startsWith('colliderTouchBegin')).sort()).toEqual(['colliderTouchBegin:part0', 'colliderTouchBegin:part1'])
+        expect(log[0]).toBe('touchBegin:body')
+        expect(hooks.filter(h => h.startsWith('body.onTouchBegin'))).toEqual(['body.onTouchBegin:ground'])
+        expect(hooks.filter(h => h.startsWith('part0.onColliderTouchBegin'))).toEqual(['part0.onColliderTouchBegin:ground'])
+        // a part without onTouchBegin of its own body: the body event goes to the bodies' objects only
+        expect(hooks.some(h => h.startsWith('part0.onTouchBegin'))).toBe(false)
+        log.length = 0
+        ctx.ecp.removeComponent(parts[0].m as any, parts[0].c.uuid)
+        ctx.frames(2)
+        expect(log).toEqual(['colliderTouchEnd:part0'])
+        ctx.ecp.removeComponent(parts[1].m as any, parts[1].c.uuid)
+        ctx.frames(2)
+        expect(log).toEqual(['colliderTouchEnd:part0', 'colliderTouchEnd:part1', 'touchEnd:body'])
+    })
+
+    test('a body with two colliders through a sensor: one sensorEnter with the body as other, a colliderSensorEnter each', () => {
+        const ctx = setup(engine)
+        const sensor = ctx.add(new Mesh(new BoxGeometry(4, 1, 4)))
+        sensor.name = 'sensor'
+        sensor.position.set(0, 2, 0)
+        sensor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(sensor as any, {type: 'PhysicsColliderComponent', state: {sensor: true}})
+        const body = ctx.add(new Group())
+        body.name = 'body'
+        body.position.set(0, 4, 0)
+        body.updateMatrixWorld(true)
+        for (const x of [-0.6, 0.6]) {
+            const m = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+            m.name = 'part' + x
+            m.position.set(x, 0, 0)
+            ctx.add(m, body)
+            m.updateMatrixWorld(true)
+            ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent)
+        }
+        ctx.ecp.addComponent(body as any, tp.PhysicsBodyComponent)
+        const events: any[] = []
+        for (const t of ['sensorEnter', 'sensorExit', 'colliderSensorEnter', 'colliderSensorExit']) ctx.plugin.addEventListener(t, (e: any) => events.push(e))
+        ctx.frames(120)
+        const of = (t: string) => events.filter(e => e.type === t)
+        expect(of('sensorEnter').length).toBe(1)
+        expect(of('sensorEnter')[0].other).toBe(body)
+        expect(of('sensorEnter')[0].sensor).toBe(sensor)
+        expect(of('colliderSensorEnter').length).toBe(2)
+        expect(new Set(of('colliderSensorEnter').map(e => e.otherCollider.name))).toEqual(new Set(['part-0.6', 'part0.6']))
+        expect(of('colliderSensorEnter').every(e => e.other === body)).toBe(true)
+        // it fell through and out: one exit, after both collider exits
+        expect(of('sensorExit').length).toBe(1)
+        expect(of('colliderSensorExit').length).toBe(2)
+        expect(events[events.length - 1].type).toBe('sensorExit')
+    })
+
+    test('world settings come from the scene\'s PhysicsWorldComponent, survive an engine switch and apply while playing', () => {
+        const ctx = setup(engine)
+        const holder = ctx.add(new Group())
+        holder.name = 'my world'
+        ctx.ecp.addComponent(holder as any, {type: 'PhysicsWorldComponent', state: {gravity: [0, -2, 0], stepRate: 60}})
+        ctx.plugin.reset()
+        expect(ctx.plugin.gravity.y).toBe(-2)
+        expect(ctx.plugin.stepRate).toBe(60)
+        let steps = 0
+        ctx.plugin.addEventListener('step', () => { steps++ })
+        const b = ctx.box(0.5, 0, 10)
+        ctx.frames(60)
+        expect(steps).toBeGreaterThanOrEqual(59)
+        expect(steps).toBeLessThanOrEqual(61)
+        // 1 s under -2: about 2 m/s down
+        const v = new Vector3()
+        ctx.plugin.getVelocity(b, v)
+        expect(v.y).toBeCloseTo(-2, 0)
+        // changed while playing: applied
+        const world = tp.getPhysicsWorld(ctx.viewer)!
+        expect(world.object).toBe(holder)
+        world.stepRate = 120
+        steps = 0
+        ctx.frames(60)
+        expect(steps).toBeGreaterThanOrEqual(119)
+        // the other engine reads the same scene data
+        const other = engines.find(e => e !== engine)!
+        ctx.removePlugin(ctx.plugin)
+        const next = ctx.addPlugin(other.create())
+        expect(next.gravity.y).toBe(-2)
+        expect(next.stepRate).toBe(120)
+        // no second world was made, and a second one is warned about (the first is used)
+        expect(ctx.ecp.getComponentsOfType('PhysicsWorldComponent').length).toBe(1)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const second = ctx.add(new Group())
+        ctx.ecp.addComponent(second as any, {type: 'PhysicsWorldComponent', state: {gravity: [0, -50, 0]}})
+        expect(next.gravity.y).toBe(-2)
+        expect(next.gravity.y).toBe(-2)
+        expect(warn).toHaveBeenCalledTimes(1)
+        warn.mockRestore()
     })
 
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
@@ -475,7 +602,7 @@ describe.each(engines)('contract edges on $name', engine => {
         ctx.plugin.setVelocity(bob, {x: 20, y: 0, z: 0})
         ctx.plugin.wake(bob)
         const g = ctx.plugin.gravity.clone()
-        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.gravity = {x: 0, y: 0, z: 0}
         ctx.frames(3)
         const sim = new Vector3()
         ctx.plugin.getPose(bob, sim)
@@ -484,7 +611,7 @@ describe.each(engines)('contract edges on $name', engine => {
         const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
         j.type = 'fixed'
         ctx.frames(30)
-        ctx.plugin.gravity.copy(g)
+        ctx.plugin.gravity = g
         expect(bob.position.x).toBeCloseTo(sim.x, 1)
         expect(Math.abs(bob.position.x - sim.x)).toBeLessThan(0.03)
     })
@@ -607,7 +734,7 @@ describe.each(engines)('contract edges on $name', engine => {
     test('a fast CCD ball grazing the floor moves no further in a step than its speed', () => {
         const ctx = setup(engine)
         const g = ctx.plugin.gravity.clone()
-        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.gravity = {x: 0, y: 0, z: 0}
         const ball = ctx.add(new Mesh(new SphereGeometry(0.1, 16, 8)))
         ball.position.set(0, 0.2, 0)
         ball.updateMatrixWorld(true)
@@ -622,7 +749,7 @@ describe.each(engines)('contract edges on $name', engine => {
             most = Math.max(most, p.distanceTo(prev))
             prev.copy(p)
         }
-        ctx.plugin.gravity.copy(g)
+        ctx.plugin.gravity = g
         expect(most).toBeLessThan(Math.hypot(60, 6) / 120 * 1.05)
         expect(p.y).toBeGreaterThan(0.05)
     })
@@ -929,10 +1056,26 @@ describe('contract edges on cannon', () => {
         expect(below).toBe(false)
     })
 
+    test('a second physics plugin in a viewer reports it and stays idle; the first one keeps the bodies', () => {
+        const ctx = setup(engines[0])
+        const b = ctx.box(1, 0, 3)
+        ctx.frames(2)
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const second = ctx.addPlugin(engines[1].create())
+        expect(error).toHaveBeenCalledTimes(1)
+        error.mockRestore()
+        expect(second.bodyCount).toBe(0)
+        const y = b.position.y
+        ctx.frames(30)
+        expect(b.position.y).toBeLessThan(y - 0.1)
+        expect(second.bodyCount).toBe(0)
+        expect(tp.getPhysicsPlugin(ctx.viewer)).toBe(ctx.plugin)
+    })
+
     test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
         const ctx = setup(engines[1])
         const g = ctx.plugin.gravity.clone()
-        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.gravity = {x: 0, y: 0, z: 0}
         const ball = ctx.add(new Mesh(new SphereGeometry(0.2, 16, 12)))
         ball.position.set(0, 5, 0)
         ball.updateMatrixWorld(true)
@@ -947,7 +1090,7 @@ describe('contract edges on cannon', () => {
         ctx.plugin.setPose(ball, {x: 1, y: 5, z: 0})
         let late = 0
         for (let i = 0; i < 240; i++) { ctx.frame(); if (i >= 180) late = Math.max(late, Math.abs(ball.position.x)) }
-        ctx.plugin.gravity.copy(g)
+        ctx.plugin.gravity = g
         expect(late).toBeGreaterThan(0.9)
     })
 

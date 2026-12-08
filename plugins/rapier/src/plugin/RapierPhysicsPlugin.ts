@@ -1,7 +1,6 @@
 import {
     type EventListener,
     physicsEventTypes,
-    ACharacterMover,
     APhysicsComponent,
     AViewerPluginSync,
     BufferGeometry,
@@ -12,6 +11,8 @@ import {
     ICharacterMover,
     IObject3D,
     IPhysicsPlugin,
+    getPhysicsPlugin,
+    IPhysicsComponentHost,
     ISerializedConfig,
     Object3D,
     onChange,
@@ -21,6 +22,10 @@ import {
     PhysicsContactPlane,
     PhysicsEvent,
     dispatchPhysicsEvent,
+    PhysicsBodyPairs,
+    PhysicsWorldComponent,
+    PhysicsWorldSettings,
+    uiConfig,
     PhysicsHitEvent,
     PhysicsJointComponent,
     PhysicsOverlapOptions,
@@ -48,10 +53,7 @@ import {
     uiButton,
     uiFolderContainer,
     uiMonitor,
-    uiNumber,
-    uiSlider,
     uiToggle,
-    uiVector,
     UnlitLineMaterial,
     V3Like,
     Vector3,
@@ -148,7 +150,7 @@ const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new V
 const _vTeleport = new Vector3()
 
 /** Options of {@link RapierPhysicsPlugin}: those of the world ({@link RapierPhysicsOptions}), and the build passed. */
-export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
+export interface RapierPhysicsPluginOptions extends Omit<RapierPhysicsOptions, 'gravity' | 'stepRate' | 'maxStepsPerFrame' | 'budget'> {
     /**
      * The module is Rapier's deterministic build (`@dimforge/rapier3d-deterministic-compat`): the capabilities report
      * cross-platform determinism. Both builds report the same `version()`, so this is said here.
@@ -185,7 +187,7 @@ export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
  * ```
  */
 @uiFolderContainer('Rapier Physics')
-export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
+export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
     public static readonly PluginType = 'RapierPhysicsPlugin'
     readonly isPhysicsPlugin = true
     /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
@@ -202,33 +204,28 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiToggle('Running')
         running = true
 
-    @serialize()
-    @onChange(RapierPhysicsPlugin.prototype._applySettings)
-    @uiVector('Gravity', undefined, 0.01, (t: RapierPhysicsPlugin) => ({onChange: () => t._applySettings()}))
-        gravity = new Vector3(0, -9.81, 0)
+    /**
+     * The scene's physics world settings ({@link PhysicsWorldComponent}, saved with the scene, read by any engine):
+     * `gravity`, `stepRate`, `maxStepsPerFrame`, `budget` and `lengthUnitsPerMeter` below read and write it.
+     */
+    @uiConfig()
+    readonly worldSettings = new PhysicsWorldSettings(() => this._viewer, () => this._applySettings())
 
-    /** Fixed steps per second. */
-    @serialize()
-    @onChange(RapierPhysicsPlugin.prototype._applySettings)
-    @uiSlider('Step rate (Hz)', [30, 480], 1)
-        stepRate = RapierPhysics.DEFAULT_STEP_RATE
-
-    @serialize()
-    @onChange(RapierPhysicsPlugin.prototype._applySettings)
-    @uiNumber('Max steps per frame')
-        maxStepsPerFrame = RapierPhysics.MAX_STEPS_PER_FRAME
-
-    /** See {@link RapierPhysics.budget}. */
-    @serialize()
-    @onChange(RapierPhysicsPlugin.prototype._applySettings)
-    @uiToggle('Frame budget')
-        budget = false
-
-    /** Scene units in a metre (Rapier's `lengthUnit`: its sleep thresholds and contact tolerances scale with it). */
-    @serialize()
-    @onChange(RapierPhysicsPlugin.prototype._applySettings)
-    @uiNumber('Length units per metre')
-        lengthUnitsPerMeter = 1
+    /** World units per second squared (the scene's world). A frozen vector: assign a new one to change it. */
+    get gravity(): Vector3 { return this.worldSettings.gravity }
+    set gravity(v: V3Like) { this.worldSettings.gravity = v }
+    /** Fixed steps per second (the scene's world). */
+    get stepRate() { return this.worldSettings.stepRate }
+    set stepRate(v: number) { this.worldSettings.stepRate = v }
+    /** The most steps in a frame (the scene's world). */
+    get maxStepsPerFrame() { return this.worldSettings.maxStepsPerFrame }
+    set maxStepsPerFrame(v: number) { this.worldSettings.maxStepsPerFrame = v }
+    /** Stop a frame's steps when they took longer than the frame (the scene's world). */
+    get budget() { return this.worldSettings.budget }
+    set budget(v: boolean) { this.worldSettings.budget = v }
+    /** Scene units in a metre (the scene's world; Rapier's `lengthUnit`: its sleep thresholds and contact tolerances scale with it). */
+    get lengthUnitsPerMeter() { return this.worldSettings.lengthUnitsPerMeter }
+    set lengthUnitsPerMeter(v: number) { this.worldSettings.lengthUnitsPerMeter = v }
 
     /** Characters in 'kinematic' mode run on Rapier's KinematicCharacterController (else on the core mover). */
     @serialize()
@@ -257,7 +254,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      * The frame's time step (s) from the viewer's delta time (s). Null (default): the delta time, or in a converge-mode
      * recording the recorder's frame time once a frame converged and 0 before.
      */
-    clock: ((deltaTime: number) => number) | null = null
+    timeSource: ((deltaTime: number) => number) | null = null
 
     /** Rapier-only options added to each component body (dominance, soft CCD...), from code. */
     bodyOptions: ((component: PhysicsBodyComponent) => BodyOptions | undefined) | null = null
@@ -297,16 +294,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      * nothing and {@link init} later. Any build works (standard or deterministic); there is no second copy. With the
      * deterministic build pass `deterministic: true`, so the capabilities report cross-platform determinism (both builds
      * report the same version: the module can't tell).
-     * @param options - for the world; gravity, step rate, the step cap and the budget are the plugin's (serialized)
-     * settings.
+     * @param options - for the world; gravity, the step rate, the step cap and the budget are the scene's
+     * ({@link PhysicsWorldComponent}).
      */
     constructor(rapier?: RapierModule, options: RapierPhysicsPluginOptions = {}) {
         super()
         this._options = options
-        if (options.gravity) this.gravity.set(options.gravity.x, options.gravity.y, options.gravity.z)
-        if (options.stepRate) this.stepRate = options.stepRate
-        if (options.maxStepsPerFrame) this.maxStepsPerFrame = options.maxStepsPerFrame
-        if (options.budget !== undefined) this.budget = options.budget
         if (rapier) this._create(rapier)
     }
 
@@ -335,7 +328,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _clock = (dt: number) => {
-        if (this.clock) return this.clock(dt)
+        if (this.timeSource) return this.timeSource(dt)
         const d = this._viewer?.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
         return d === undefined || d < 0 ? dt : d
     }
@@ -428,12 +421,21 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
+        // one physics plugin a viewer: the components talk to the first (getPhysicsComponentHost); a second would build
+        // the same bodies in its own world, out of sync. It stays idle until added again without the other
+        const other = getPhysicsPlugin(viewer)
+        if (other && other !== this) {
+            console.error(`RapierPhysicsPlugin: the viewer already has a physics plugin (${other.capabilities.engine}): remove it before adding this one; this one does nothing`)
+            return
+        }
         // before the components' update (EntityComponentPlugin runs at order 1): they see this frame's poses
         this._offPreFrame = viewer.on('preFrame', {order: -1, callback: this._preFrame})
         const ecp = viewer.getPlugin(EntityComponentPlugin)
         if (!ecp) console.error('RapierPhysicsPlugin: EntityComponentPlugin is required')
         for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
         ecp?.addEventListener('unregisterComponent', this._onUnregister)
+        // world settings set before the plugin had a viewer go into the scene's world
+        this.worldSettings.flush()
         this._applySettings()
         // components that play already (an engine switch: another physics plugin was removed, this one added)
         for (const c of startedPhysicsComponents(viewer)) this.physicsComponentStarted(c)
@@ -543,6 +545,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _colliderInfo = new Map<number, ColliderInfo>()
 
     physicsComponentStarted(c: APhysicsComponent) {
+        // the scene's world settings (read through worldSettings): applied again
+        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._addBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._addColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -554,6 +558,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
+        // the scene's world settings (read through worldSettings): applied again
+        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._removeBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._removeColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -567,6 +573,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
+        // the scene's world settings (read through worldSettings): applied again
+        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._refreshBody(c, key)
         else if (c instanceof PhysicsColliderComponent) {
             // a material, filter or event setting goes on the live collider; a shape change rebuilds it (its touches
@@ -626,6 +634,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the touches end with the scene (reported, as for any removed collider)
         this._settle()
         this._activePairs.clear()
+        this._bodyPairs.clear()
         this._suspects.clear()
         this._infos.clear()
         this._compsByObject.clear()
@@ -1199,7 +1208,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c)
         if (live) {
             if (spec.type === 'dynamic') body.setLinvel(live.linvel, true)
-            if (live.mover && mover instanceof ACharacterMover) mover.carryOver(live.mover)
+            if (live.mover) mover.carryOver?.(live.mover)
             mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
         }
         this._needsRedraw = true
@@ -1479,7 +1488,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** The end event of a pair (null for a pair of a hit collider without contact events). */
     private _endEvent(pair: ActivePair) {
-        return pair.sensor ? this._sensorEvent('sensorExit', pair.a, pair.b, pair.id) : pair.touch ? this._touchEvent('touchEnd', pair.a, pair.b, pair.id) : null
+        return pair.sensor ? this._sensorEvent('colliderSensorExit', pair.a, pair.b, pair.id) : pair.touch ? this._touchEvent('colliderTouchEnd', pair.a, pair.b, pair.id) : null
     }
 
     private _onCollision = (e: CollisionEvent) => {
@@ -1511,26 +1520,26 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (e.sensor) {
             const s = a.sensor ? a : b, o = a.sensor ? b : a
             this._activePairs.set(id, {id, a: s, b: o, sensor: true, touch: false})
-            this._queue(this._sensorEvent('sensorEnter', s, o, id), id)
+            this._queue(this._sensorEvent('colliderSensorEnter', s, o, id), id)
             return
         }
         const touch = a.contactEvents || b.contactEvents
         const hits = a.hitEvents || b.hitEvents
         if (!touch && !hits) return
         this._activePairs.set(id, {id, a, b, sensor: false, touch})
-        if (touch) this._queue(this._touchEvent('touchBegin', a, b, id), id)
+        if (touch) this._queue(this._touchEvent('colliderTouchBegin', a, b, id), id)
         if (hits) {
             const hit = this._hitEvent(e.collider1, e.collider2, a, b)
             if (hit) this._queue(hit, id)
         }
     }
 
-    private _touchEvent(type: 'touchBegin' | 'touchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
+    private _touchEvent(type: 'colliderTouchBegin' | 'colliderTouchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
         return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
     }
 
-    private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.object, otherBody: o.bodyObject, pairId}
+    private _sensorEvent(type: 'colliderSensorEnter' | 'colliderSensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
+        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.bodyObject, otherCollider: o.object, pairId}
     }
 
     private _mp = new Vector3()
@@ -1619,6 +1628,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _dispatch(e: PhysicsEvent) {
         // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
         // queue uncleared (it was sent again every step)
+        this._bodyPairs.dispatch(e, this._emit)
+    }
+
+    /** Body-level touch and sensor events around the collider pairs' (see PhysicsBodyPairs). */
+    private readonly _bodyPairs = new PhysicsBodyPairs()
+    private readonly _emit = (e: PhysicsEvent) => {
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
     }
@@ -1693,7 +1708,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 for (let i = events.length - 1; i > this._dispatching; i--) {
                     if (pairs[i] !== id) continue
                     const t = events[i].type
-                    if (t === 'touchBegin' || t === 'sensorEnter' || t === 'hit') begunUnseen = true
+                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
                     events.splice(i, 1)
                     pairs.splice(i, 1)
                 }

@@ -42,7 +42,7 @@ physics.reset()
   the viewer marked dirty and the shadows reset once, only when something moved, so a resting scene stops redrawing;
   the clock follows threepipe's converge-mode recording.
 - **`IPhysicsPlugin`**: bodies by object, queries (`raycast`, `raycastAll`, `shapeCast`, `overlap`), events
-  (`touchBegin`/`touchEnd`, `hit` with the approach speed, `sensorEnter`/`sensorExit`, dispatched after each step on the
+  (`touchBegin`/`touchEnd` per body pair and `colliderTouchBegin`/`colliderTouchEnd` per collider pair, `hit` with the approach speed, `sensorEnter`/`sensorExit` and their collider ones, dispatched after each step on the
   plugin and to the objects' components), joints, characters (the core controller), `reset()` (it replays: the same steps
   give the same result on the same JS engine), `capabilities`.
 - **Materials**: a cannon-es material per friction and restitution, with a contact material for each pair (the two

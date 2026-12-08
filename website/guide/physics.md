@@ -72,6 +72,11 @@ were. The EntityComponentPlugin knows them from the start, so a scene saved with
   and slide) or dynamic (a floating rigid body); `stepHeight`, `maxSlope`, `snapDistance`, speeds, `pushBodies`, `mass`.
   The game sets `move` and `jump`; it reads `grounded`, `groundNormal`, `groundObject` and `velocity`.
 
+- `PhysicsWorldComponent`: the scene's world settings, as Godot's WorldEnvironment node: `gravity`, `stepRate`
+  (120 Hz), `maxStepsPerFrame`, `budget`, `lengthUnitsPerMeter`. It sits on an ordinary object (a "Physics World"
+  empty), so it is saved and loaded with the scene, and every engine reads it: switching engines keeps it. The first one
+  in the scene is used (a second is warned about); without one, these defaults. Setting the plugin's `gravity` (a frozen
+  vector: assign a new one), `stepRate` and the others writes it, and makes the object when the scene has none.
 - `RagdollComponent`: any skinned character as a ragdoll from its own skeleton: a capsule body per bone segment (radii
   from the vertices skinned to each bone, masses by volume), spherical joints to the parent parts with a swing cone and a
   twist limit, the bones turned to the bodies every frame. `active` (at play, else `activate()`), `mass`,
@@ -107,11 +112,23 @@ class Thruster extends Object3DComponent {
 }
 ```
 
+## Units
+
+Everything is in scene units except masses (kg) and time (s). Engines are tuned for metres (sleep thresholds, contact
+slop), so a scene in other units sets the world's `lengthUnitsPerMeter` (100 for centimetres). That scales only the
+engines' tolerances, not the values you give:
+
+- Gravity is in scene units per second squared: -981 in a centimetre scene.
+- `density` is kg per cubic scene unit: a 1 m cube at density 1 is 1 kg in a metre scene; in a centimetre scene that cube
+  is 100 units wide and density 1 makes it 1,000,000 kg. Set densities per cubic unit, or a body's `mass`.
+- Speeds (a character's `maxSpeed`, `jumpSpeed`, velocities) are scene units per second; a character's `mass` is kg.
+
 ## The contract: IPhysicsPlugin
 
 What code outside a physics plugin can rely on (gameplay, the editor's play mode, the core character controller):
 
-- `running`, `gravity`, `lengthUnitsPerMeter`, `reset()` (the poses from the start of the play, the world rebuilt in
+- `running`; the world settings `gravity`, `stepRate`, `maxStepsPerFrame`, `budget`, `lengthUnitsPerMeter`, which read
+  and write the scene's `PhysicsWorldComponent` (below); `timeSource`, `stepOnce()`, `simulate(seconds)`; `reset()` (the poses from the start of the play, the world rebuilt in
   the order the components started; no engine state is restored, there is no rollback), `bodyCount`, `frameTimeMs`.
 - Bodies by object: `setVelocity`, `getVelocity`, `getPose` (the body's pose in the simulation: its object is drawn
   between the last two steps, so code that runs per step reads this), `applyImpulse(impulse, atPoint?)`, `applyForce`
@@ -126,10 +143,15 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   changed since the last step (a `setPose`, a new collider) at once. A query shape is a plain description: the plugins
   cache their engine shapes by its sizes, so changing a description between calls is fine (point, vertex and height
   arrays are compared by identity: pass a new array to change them).
-- Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components:
-  `touchBegin`/`touchEnd` (a pair id), `hit` (point, normal, the approach speed), `sensorEnter`/`sensorExit`,
-  `jointBreak` (a breakable joint went: its object, its target, the force). A component gets them as
-  `onTouchBegin(event, other)`, `onHit`, `onSensorEnter`, `onJointBreak`... Also `beforeStep` and `step` around each
+- Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components, at two
+  levels as Godot's `body_entered` and `body_shape_entered`. Body events: `touchBegin`/`touchEnd` once per pair of
+  bodies (at its first touching collider pair, after its last; a body with two colliders landing gets one), and
+  `sensorEnter`/`sensorExit` once per sensor and body; `other` is always the other body, the colliders are in the
+  event. Collider events: `colliderTouchBegin`/`colliderTouchEnd` and `colliderSensorEnter`/`colliderSensorExit` per
+  collider pair. Also `hit` (point, normal, the approach speed, per contact start) and `jointBreak` (a breakable joint
+  went: its object, its target, the force). Components get body events on the bodies' objects (`onTouchBegin(event,
+  otherBody)`, `onSensorEnter`; a sensor's object too), collider events on the colliders' objects
+  (`onColliderTouchBegin(event, otherCollider)`...), and `onHit`, `onJointBreak`. Also `beforeStep` and `step` around each
   step, and `error` when the engine fails (the simulation stops until `running` is set again). A listener that throws
   is reported and stops nothing. A removed collider ends its
   touches at once; removed by a listener while a step's events are dispatched, the events of its pairs still queued
@@ -140,7 +162,11 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   not supported (a type added to the contract later reads so for older plugins).
 - `contractVersion`: the `PHYSICS_CONTRACT_VERSION` the plugin implements. It goes up when the contract gets a member
   that callers may use; check it before calling a newer member on a plugin you did not ship with.
-- `createCharacter?(component)`: an engine's own character controller (Rapier's); otherwise the core one runs.
+- Characters: the plugin runs its `CharacterControllerComponent`s itself, on its engine's controller or the core movers
+  (`capabilities.characterController` says which); a mover (`ICharacterMover`) can carry on from the one it replaces.
+
+What the core components call on the plugin (`physicsComponentStarted`, `Stopped`, `Changed`) is a separate interface,
+`IPhysicsComponentHost`, which a plugin implements next to `IPhysicsPlugin` (`getPhysicsComponentHost(viewer)`).
 
 ## Helpers
 
@@ -152,6 +178,8 @@ A plugin uses them or not:
   are the constructor's), in a body's frame or world space; `shapeVolume`, `convexHull`.
 - `KinematicCharacter`, `DynamicCharacter`: the core characters, on `shapeCast`, `overlap` and `raycast`, with the plane
   solver ported from Box3D (`solvePlanes`, `clipVector`, `springDamper`).
+- `PhysicsBodyPairs`: the body events from the collider pairs' as a plugin dispatches them (a plugin queues collider
+  events only).
 - `dispatchPhysicsEvent`, `setObjectWorldPose`, `springCoefficients`, `effectiveMass`.
 
 ## Engines compared
