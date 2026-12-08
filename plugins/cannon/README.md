@@ -1,7 +1,9 @@
 # @threepipe/cannon
 
 [cannon-es](https://github.com/pmndrs/cannon-es) physics for [threepipe](https://threepipe.org/): `CannonPhysicsPlugin`
-builds threepipe's core physics components (bodies, colliders, joints, characters) in a cannon-es world.
+builds threepipe's core physics components (bodies, colliders, joints, characters) in a cannon-es world, on
+[`@threepipe/cannon-es`](https://www.npmjs.com/package/@threepipe/cannon-es), threepipe's fork of cannon-es 0.20 (forces
+in newtons, Coulomb friction, contact events that don't stop; [repo](https://github.com/repalash/cannon-es)).
 
 [Github](https://github.com/repalash/threepipe/tree/dev/plugins/cannon) &mdash;
 [Example](https://threepipe.org/examples/#rapier-physics-plugin) &mdash;
@@ -12,7 +14,7 @@ builds threepipe's core physics components (bodies, colliders, joints, character
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://opensource.org/license/apache-2-0/)
 
 ```bash
-npm install @threepipe/cannon cannon-es
+npm install @threepipe/cannon @threepipe/cannon-es
 ```
 
 The scene is the same data as for [`@threepipe/rapier`](https://threepipe.org/package/rapier): switch engines by removing
@@ -21,7 +23,7 @@ one plugin and adding the other. The package never imports cannon-es at runtime:
 ```ts
 import {EntityComponentPlugin, PhysicsBodyComponent, PhysicsColliderComponent, ThreeViewer} from 'threepipe'
 import {CannonPhysicsPlugin} from '@threepipe/cannon'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 
 const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
 const physics = viewer.addPluginSync(new CannonPhysicsPlugin(CANNON))
@@ -60,7 +62,7 @@ physics.reset()
   `cannon.shapeOptions = c => ({collisionResponse: false})` (touches reported, nothing pushed; friction and restitution
   too), `cannon.fallbackShapeOptions` for the shapes a body without collider components gets from its meshes,
   `cannon.characterOptions = c => ({body: {...}, shape: {...}})` for characters. Settings (saved with the viewer config):
-  `jointMaxForce` (the joints' equations' `maxForce`, cannon-es's default 1e6; not the motors') and `broadphase`
+  `jointMaxForce` (the joints' equations' `maxForce` in N, cannon-es's default 1e6; not the motors') and `broadphase`
   (`'sap'`, the default, or `'naive'`); `cannon.broadphaseFactory = world => new CANNON.NaiveBroadphase()` makes your
   own (it must implement `aabbQuery`: cannon-es's GridBroadphase does not), read when the world is made or by
   `cannon.updateBroadphase()`.
@@ -74,7 +76,7 @@ physics.reset()
   reported and the build goes on.
 
   ```ts
-  // one weaker joint: its equations' cap (two-sided equations have a minForce too)
+  // one weaker joint: its equations' cap in N (two-sided equations have a minForce too)
   cannon.addEventListener('jointBuilt', ({component, joint}) => {
       if (component.object.name !== 'gate') return
       for (const eq of joint.constraint?.equations ?? []) { eq.maxForce = 50; eq.minForce = -50 }
@@ -152,20 +154,26 @@ See `physics.capabilities` ('native', 'emulated' or false):
 | CCD | a fast CCD body's bounding sphere swept along its step's motion; on a hit it is moved to the hit, so the step finds a shallow contact there (motion clamping, as in Bullet) |
 | Revolute limits, prismatic and spherical motors | not supported (warned once) |
 
-cannon-es puts a body's centre of mass at its origin and takes its inertia from its bounding box; its friction is
-approximated from gravity, not the normal force, per contact point. Its solver caps each step's impulse with an
-equation's `maxForce` (a force), so frictions and joint force caps act about step-rate times stronger than their values
-(a friction of 0.001 stops a box sliding at 4 m/s within 2 m at 120 Hz). Contacts are soft (cannon-es's defaults): tall stacks sway more than on
-Rapier, and benefit from more `solverIterations`.
+cannon-es puts a body's centre of mass at its origin and takes its inertia from its bounding box. Friction is Coulomb's
+(mu times each contact's normal force, as on Rapier: a box sliding at 4 m/s on friction 0.5 stops in 1.6 m on both), and
+force caps are in N: `jointMaxForce`, a `jointBuilt` listener's `maxForce`, a revolute motor's `motorMaxForce` (N m).
+Contacts are soft (cannon-es's defaults) and its solver has no warm starting: in a tall stack the contact forces, and
+the friction they bound, converge over more iterations than the default 10, so tall stacks sway and creep more than on
+Rapier and stay awake longer. They benefit from more `solverIterations`.
 
 ## Notes
 
 - **Cost.** cannon-es is pure JavaScript, and box-against-box contacts are its expensive case. The demolition example's
-  tower (360 boxes on 24 rings) takes about 20 ms a step in Node while it is awake, and its stacked blocks jitter
-  enough that most stay awake (299 of 360 after 2 s); Rapier takes 4.3 ms a step while the same tower settles and has it
-  asleep within 2 s. For big stacks, use Rapier, fewer bodies, or start them asleep (`startAsleep`).
+  tower (360 boxes on 24 rings), awake, takes about 30 ms a step in Node at 10 solver iterations, and its stacked blocks
+  jitter enough that none falls asleep within 2 s (with 40 iterations: asleep within 6 s); Rapier takes about 5 ms a
+  step while the same tower settles and has it asleep within 2 s. For big stacks, use Rapier, fewer bodies, more
+  `solverIterations`, or start them asleep (`startAsleep`).
 
-- Tested with cannon-es 0.20.
+- Needs `@threepipe/cannon-es` 0.21 (the peer dependency). Upstream cannon-es 0.20 has the same API and runs, but is not
+  supported: its contact events stop once the page made 32,768 shapes (touch, hit and sensor events with them; a
+  9,800-triangle static mesh makes 9,800 shapes a play), and its solver capped each step's impulse with the force, so
+  friction, joint caps and motors act step-rate times stronger (at 120 Hz a friction of 0.01 tips a sliding box over, a
+  joint capped at 0.12 N holds a box of 1.2 N).
 - The plugin uses the sweep-and-prune broadphase by default (cannon-es's default is the naive O(n²) one): `broadphase`.
 - A body that falls asleep keeps its touches (cannon-es drops the contacts of sleeping bodies; the plugin does not
   report them as ended). Once it wakes, the next step makes the contact again or the touch ends then.

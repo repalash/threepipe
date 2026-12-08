@@ -1,7 +1,8 @@
 /**
- * `@threepipe/cannon`: cannon-es physics for threepipe. `CannonPhysicsPlugin` reads threepipe's core physics components
- * (PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent) and implements
- * `IPhysicsPlugin`, like `@threepipe/rapier`'s RapierPhysicsPlugin: switch engines by removing one and adding the other.
+ * `@threepipe/cannon`: cannon-es physics for threepipe, on `@threepipe/cannon-es` (threepipe's fork of cannon-es).
+ * `CannonPhysicsPlugin` reads threepipe's core physics components (PhysicsBodyComponent, PhysicsColliderComponent,
+ * PhysicsJointComponent, CharacterControllerComponent) and implements `IPhysicsPlugin`, like `@threepipe/rapier`'s
+ * RapierPhysicsPlugin: switch engines by removing one and adding the other.
  * @module
  */
 export {

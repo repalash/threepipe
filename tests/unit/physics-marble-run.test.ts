@@ -5,7 +5,7 @@
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 import {BoxGeometry, EventDispatcher, Mesh, MeshBasicMaterial, Object3D, Scene, SphereGeometry} from 'three'
 
 let tp: typeof import('threepipe')

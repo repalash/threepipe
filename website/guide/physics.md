@@ -14,7 +14,7 @@ few helpers. Each engine is an ordinary plugin that owns its world, its stepping
 | Package | Plugin | Engine |
 |---|---|---|
 | [`@threepipe/rapier`](../package/rapier) | `RapierPhysicsPlugin` | [Rapier](https://rapier.rs) (WebAssembly; native shape casts and CCD, a cross-platform deterministic build) |
-| [`@threepipe/cannon`](../package/cannon) | `CannonPhysicsPlugin` | [cannon-es](https://github.com/pmndrs/cannon-es) (pure JavaScript, small; the same results on the same JS engine) |
+| [`@threepipe/cannon`](../package/cannon) | `CannonPhysicsPlugin` | [cannon-es](https://github.com/pmndrs/cannon-es) as [`@threepipe/cannon-es`](https://www.npmjs.com/package/@threepipe/cannon-es), threepipe's fork (pure JavaScript, small; the same results on the same JS engine; forces in N, Coulomb friction) |
 
 Switching engines is removing one plugin and adding the other: the scene's components are the same data. A plugin of
 your own (another engine, a GPU solver) reads the same components and implements as much of the contract as it can.
@@ -24,7 +24,7 @@ import {EntityComponentPlugin, PhysicsBodyComponent, PhysicsColliderComponent, g
 import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {CannonPhysicsPlugin} from '@threepipe/cannon'
 import RAPIER from '@dimforge/rapier3d-compat'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 
 const ecp = viewer.getPlugin(EntityComponentPlugin)!
 ecp.addComponent(ground, PhysicsColliderComponent) // no body above it: a fixed collider
@@ -241,4 +241,5 @@ A plugin uses them or not:
 | Breakable joints | no (rapier.js does not expose joint impulses) | emulated (from the joint equations' forces after each step) |
 | Character | Rapier's KinematicCharacterController | the core one |
 | Determinism | same build; with the deterministic build (pass `deterministic: true`): cross-platform | same JS engine (cannon-es and the plugin use `Math.pow`, `exp` and `atan2`, which JS engines may round differently) |
-| Cost of a big awake stack | the demolition tower (360 boxes, Node): 4.3 ms a step while it settles, asleep within 2 s | about 20 ms a step (box against box in pure JavaScript); 299 of the 360 still awake after 2 s |
+| Friction, force caps | Coulomb; caps and motors in N | the same (the fork; cannon-es 0.20 had friction from gravity per contact point, and caps that acted step-rate times stronger) |
+| Cost of a big awake stack | the demolition tower (360 boxes, Node): about 5 ms a step while it settles, asleep within 2 s | about 30 ms a step (box against box in pure JavaScript); all 360 still awake after 2 s at 10 solver iterations (no warm starting: a tall stack's contacts converge slowly), asleep within 6 s at 40 |

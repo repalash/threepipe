@@ -5,7 +5,7 @@
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 import {Bone, BoxGeometry, BufferGeometry, Float32BufferAttribute, Group, Mesh, Object3D, PlaneGeometry, Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute, Vector3} from 'three'
 import {PhysicsTestEngine, setupPhysicsViewer} from './physics-test-viewer'
 
