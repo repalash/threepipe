@@ -477,6 +477,30 @@ describe('RapierPhysics bindings', () => {
         physics.free()
     })
 
+    test('a resting body under a driven parent that moves once, the frame after it settled, stays where its body is', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const parent = new Object3D()
+        const {body: kin} = physics.addBox({x: 1, y: 0.1, z: 1}, {type: 'kinematic', position: {x: 0, y: 0, z: 0}})
+        physics.drive(parent, kin)
+        const child = new Object3D()
+        child.position.set(0, 2, 0)
+        parent.add(child)
+        const {body} = physics.addBox({x: 0.2, y: 0.2, z: 0.2}, {type: 'fixed', position: {x: 0, y: 2, z: 0}})
+        physics.bind(child, body)
+        // the frame it settles
+        physics.update(1 / 60)
+        // the parent moves once, then stops: the child's local pose follows so its world pose stays the body's
+        parent.position.x = 3
+        parent.updateMatrixWorld(true)
+        physics.update(1 / 60)
+        physics.update(1 / 60)
+        const wp = new Vector3()
+        child.getWorldPosition(wp)
+        expect(wp.x).toBeCloseTo(0, 5)
+        expect(wp.y).toBeCloseTo(2, 5)
+        physics.free()
+    })
+
     test('drive: an object moves a kinematic body over the frame\'s steps, which lifts a box resting on it', () => {
         const physics = new RapierPhysics(RAPIER)
         const platform = new Object3D()
