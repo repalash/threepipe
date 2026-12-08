@@ -156,7 +156,18 @@ export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
     sensorExit: PhysicsSensorEvent
     /** After every fixed step (time step in seconds). */
     step: {dt: number}
+    /**
+     * The simulation failed outside any listener (in the engine or the plugin itself) and stopped: `running` is false
+     * until set again. A listener that throws is reported and does not stop it.
+     */
+    error: {error: unknown}
 }
+
+/**
+ * The physics event types of {@link PhysicsPluginEventMap}. A physics plugin calls their listeners guarded: one that
+ * throws is reported and doesn't stop the others or the simulation (as DOM events).
+ */
+export const physicsEventTypes = ['touchBegin', 'touchEnd', 'hit', 'sensorEnter', 'sensorExit', 'step', 'error'] as const
 
 declare module '../extras/components/Object3DComponent' {
     interface Object3DComponent {

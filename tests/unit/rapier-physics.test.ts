@@ -3,7 +3,7 @@
  * rest height, no tunnelling, a pile settles and sleeps, determinism, impacts, even drawn time) and the binding loop
  * (interpolation between steps, sleeping bodies not rewritten, a zero-time frame changes nothing, parents).
  */
-import {beforeAll, describe, expect, test} from 'vitest'
+import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {BoxGeometry, BufferGeometry, CapsuleGeometry, CylinderGeometry, Group, Mesh, Object3D, Quaternion, SphereGeometry, Vector3} from 'three'
 import {createFixedColliders, geometryColliderDesc, Impact, RapierDebugView, RapierPhysics, signedVolume, worldTriangles} from '../../plugins/rapier/src'
@@ -75,6 +75,36 @@ function pileRun(n: number, seconds: number) {
 }
 
 describe('RapierPhysics world', () => {
+    test('an untested Rapier version gets the public World.step and a warning, and still simulates', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const physics = new RapierPhysics({...RAPIER, version: () => '0.99.0'} as typeof RAPIER)
+        expect(warn).toHaveBeenCalledTimes(1)
+        warn.mockRestore()
+        expect((physics as any)._directStep).toBe(false)
+        const tested = new RapierPhysics(RAPIER)
+        expect((tested as any)._directStep).toBe(true)
+        tested.free()
+        addGroundAndRamp(physics)
+        const {body} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 5, z: 0}}, {density: 300})
+        for (let i = 0; i < 240; i++) physics.step()
+        expect(body.translation().y).toBeCloseTo(0.5, 1)
+        physics.free()
+    })
+
+    test('a throwing hook or listener does not stop the world or the others, and is reported once', () => {
+        const physics = new RapierPhysics(RAPIER)
+        let after = 0
+        physics.afterStep.push(() => { throw new Error('broken hook') })
+        physics.afterStep.push(() => { after++ })
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        for (let i = 0; i < 10; i++) physics.step()
+        expect(error).toHaveBeenCalledTimes(1)
+        error.mockRestore()
+        expect(after).toBe(10)
+        expect(physics.steps).toBe(10)
+        physics.free()
+    })
+
     test('a box lands, rests at its half height and sleeps', () => {
         const physics = new RapierPhysics(RAPIER)
         addGroundAndRamp(physics)

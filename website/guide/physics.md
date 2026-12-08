@@ -13,8 +13,8 @@ few helpers. Each engine is an ordinary plugin that owns its world, its stepping
 
 | Package | Plugin | Engine |
 |---|---|---|
-| [`@threepipe/rapier`](../package/rapier) | `RapierPhysicsPlugin` | [Rapier](https://rapier.rs) (WebAssembly; the reference: every feature, deterministic builds) |
-| [`@threepipe/cannon`](../package/cannon) | `CannonPhysicsPlugin` | [cannon-es](https://github.com/pmndrs/cannon-es) (pure JavaScript, small, deterministic) |
+| [`@threepipe/rapier`](../package/rapier) | `RapierPhysicsPlugin` | [Rapier](https://rapier.rs) (WebAssembly; native shape casts and CCD, a cross-platform deterministic build) |
+| [`@threepipe/cannon`](../package/cannon) | `CannonPhysicsPlugin` | [cannon-es](https://github.com/pmndrs/cannon-es) (pure JavaScript, small; the same results on the same JS engine) |
 
 Switching engines is removing one plugin and adding the other: the scene's components are the same data. A plugin of
 your own (another engine, a GPU solver) reads the same components and implements as much of the contract as it can.
@@ -136,7 +136,7 @@ A plugin uses them or not:
 | Shape cast, overlap | native | through cannon-es's narrowphase (a cast steps and bisects) |
 | Joint limits | revolute, prismatic, spherical (square swing cone), rope | spherical (symmetric twist), prismatic, rope; no revolute limits |
 | Motors | revolute, prismatic | revolute (a position motor as a velocity motor) |
-| Breakable joints | no (rapier.js does not expose joint impulses) | yes |
+| Breakable joints | no (rapier.js does not expose joint impulses) | emulated (from the joint equations' forces after each step) |
 | Character | Rapier's KinematicCharacterController | the core one |
-| Determinism | same build (the deterministic build: cross-platform) | yes (pure JavaScript) |
+| Determinism | same build; with the deterministic build (pass `deterministic: true`): cross-platform | same JS engine (cannon-es and the plugin use `Math.pow`, `exp` and `atan2`, which JS engines may round differently) |
 | Cost of a big awake stack | the demolition tower (360 boxes, Node): 4.3 ms a step while it settles, asleep within 2 s | about 20 ms a step (box against box in pure JavaScript); 299 of the 360 still awake after 2 s |

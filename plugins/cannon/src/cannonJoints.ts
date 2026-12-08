@@ -276,9 +276,26 @@ export function createCannonJoint(C: CannonModule, classes: CannonConstraintClas
         const length = c.limitEnabled ? Math.max(c.limitUpper, 0) : wa.distanceTo(wb)
         if (c.springHertz > 0) {
             const k = springCoefficients(c.springHertz, c.springDampingRatio, mass || 1)
-            const spring = new C.Spring(bodyA, bodyB, {localAnchorA: pa, localAnchorB: pb, restLength: length, stiffness: k.stiffness, damping: k.damping})
+            const spring = new C.Spring(bodyA, bodyB, {localAnchorA: pa, localAnchorB: pb, restLength: length})
+            // set after: cannon-es's constructor reads `options.damping || 1` (an undamped spring got damping 1)
+            spring.stiffness = k.stiffness
+            spring.damping = k.damping
             joint.spring = spring
+            // the anchors' offset at the last step: a sleeping end is woken when it changes (the other end moved, was
+            // teleported or swung round). The force alone can't tell: a hanging body always has its spring's
+            const wa0 = new C.Vec3(), wb0 = new C.Vec3(), last = new C.Vec3(), now = new C.Vec3()
+            let hasLast = false
             joint.update = () => {
+                spring.getWorldAnchorA(wa0)
+                spring.getWorldAnchorB(wb0)
+                wb0.vsub(wa0, now)
+                // cannon-es applies a spring's force without waking its bodies, and doesn't integrate a sleeping one
+                if (hasLast && now.distanceTo(last) > 1e-5) {
+                    if (bodyA.sleepState === C.Body.SLEEPING) bodyA.wakeUp()
+                    if (bodyB.sleepState === C.Body.SLEEPING) bodyB.wakeUp()
+                }
+                last.copy(now)
+                hasLast = true
                 joint.springForce = springForce(C, spring)
                 spring.applyForce()
             }

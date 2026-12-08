@@ -1,4 +1,6 @@
 import {
+    type EventListener,
+    physicsEventTypes,
     ACharacterMover,
     APhysicsComponent,
     AViewerPluginSync,
@@ -145,6 +147,15 @@ const inPlaceColliderKeys = ['friction', 'restitution', 'density', 'materialId',
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3(), _q1 = new Quaternion()
 const _vTeleport = new Vector3()
 
+/** Options of {@link RapierPhysicsPlugin}: those of the world ({@link RapierPhysicsOptions}), and the build passed. */
+export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
+    /**
+     * The module is Rapier's deterministic build (`@dimforge/rapier3d-deterministic-compat`): the capabilities report
+     * cross-platform determinism. Both builds report the same `version()`, so this is said here.
+     */
+    deterministic?: boolean
+}
+
 /**
  * Rapier physics for threepipe: owns a {@link RapierPhysics} world and runs its one loop on the viewer's `preFrame`.
  * Implements threepipe's `IPhysicsPlugin`: switching to another engine (`@threepipe/cannon`) is removing this plugin and
@@ -277,16 +288,17 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     /** The world. Null until a Rapier module is given (constructor or {@link init}). */
     physics: RapierPhysics | null = null
     private _debugView: RapierDebugView | null = null
-    private readonly _options: RapierPhysicsOptions
+    private readonly _options: RapierPhysicsPluginOptions
 
     /**
      * @param rapier - the Rapier module, already initialised (`await RAPIER.init()` for the `-compat` builds), or
      * nothing and {@link init} later. Any build works (standard or deterministic); there is no second copy. With the
-     * deterministic build the capabilities report cross-platform determinism.
+     * deterministic build pass `deterministic: true`, so the capabilities report cross-platform determinism (both builds
+     * report the same version: the module can't tell).
      * @param options - for the world; gravity, step rate, the step cap and the budget are the plugin's (serialized)
      * settings.
      */
-    constructor(rapier?: RapierModule, options: RapierPhysicsOptions = {}) {
+    constructor(rapier?: RapierModule, options: RapierPhysicsPluginOptions = {}) {
         super()
         this._options = options
         if (options.gravity) this.gravity.set(options.gravity.x, options.gravity.y, options.gravity.z)
@@ -310,7 +322,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this.physics.afterStep.push(this._afterStep)
         this.physics.onCollision(this._onCollision)
         this._ray = new rapier.Ray({x: 0, y: 0, z: 0}, {x: 0, y: -1, z: 0})
-        if ((rapier as {version?: () => string}).version?.().includes('deterministic')) this.capabilities.determinism = 'cross-platform'
+        if (this._options.deterministic) this.capabilities.determinism = 'cross-platform'
         this._applySettings()
         // components that started before the world existed
         for (const c of this._bodyComps) this._createBody(c)
@@ -363,7 +375,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     // ---------- the frame ----------
 
     private _needsRedraw = false
-    private _errorReported = false
+    private readonly _errorsReported = new Set<string>()
     private _offPreFrame?: () => void
     /** Wall time of the physics in the last frame (ms): flushing, steps, events and the sync. */
     frameTimeMs = 0
@@ -391,10 +403,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 viewer.setDirty(this)
             }
         } catch (err) {
-            if (!this._errorReported) {
-                this._errorReported = true
-                console.error('RapierPhysicsPlugin: the physics frame failed', err)
-            }
+            this._failed(err)
         }
     }
 
@@ -1594,9 +1603,64 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
 
     private _dispatch(e: PhysicsEvent) {
+        // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
+        // queue uncleared (it was sent again every step)
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
     }
+
+    /** Logs an error once per distinct message (a later, different error is still seen). */
+    private _report(what: string, err: unknown) {
+        const key = what + ':' + (err instanceof Error ? err.message : String(err))
+        if (this._errorsReported.has(key)) return
+        this._errorsReported.add(key)
+        console.error(`RapierPhysicsPlugin: ${what}`, err)
+    }
+
+    /**
+     * The frame failed outside any listener (the engine or this plugin): the simulation stops (`running` false: a broken
+     * world doesn't go on as if running) and an `error` event says why. Set `running` to try again.
+     */
+    private _failed(err: unknown) {
+        this._report('the physics frame failed; stopped (set running to go on)', err)
+        this.running = false
+        this.dispatchEvent({type: 'error', error: err})
+    }
+
+    // ---------- guarded listeners ----------
+
+    private readonly _guardedListeners = new WeakMap<object, (event: any) => void>()
+
+    /** Listeners of the physics events ({@link physicsEventTypes}) are called guarded: one that throws is reported once
+     * per distinct error and doesn't stop the others, the events or the simulation (as DOM events). */
+    addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+        super.addEventListener(type, (physicsEventTypes as readonly string[]).includes(type) ? this._guarded(listener) as typeof listener : listener)
+    }
+
+    removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+        super.removeEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
+    }
+
+    hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): boolean {
+        return super.hasEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
+    }
+
+    private _guarded(listener: object) {
+        let g = this._guardedListeners.get(listener)
+        if (!g) {
+            // three calls a listener with the dispatcher, this plugin, as `this`: the same here
+            g = (event: {type: string}) => {
+                try {
+                    (listener as (e: unknown) => void).call(this, event)
+                } catch (err) {
+                    this._report(`a ${event.type} listener threw`, err)
+                }
+            }
+            this._guardedListeners.set(listener, g)
+        }
+        return g
+    }
+
 
     /**
      * Reports the end of a removed collider's touches and overlaps at once (no step will). A pair whose begin is still
