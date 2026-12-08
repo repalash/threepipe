@@ -1067,6 +1067,33 @@ describe('VehicleDamagePlugin body options', () => {
         return {ctx, car, comp, mesh, changes}
     }
 
+    test('a panel coming loose mid-frame keeps its shape at the step it came off (not the last frame\'s)', () => {
+        let diff = -1, moved = 0
+        crash((ctx, c) => {
+            c.body = {parts: [bumper]}
+            ctx.damage.addEventListener('partChanged', e => {
+                if (e.state !== 'detached') return
+                const comp = e.component, d = comp.damage!, def = comp.deformer!
+                const part = def.parts.find(p => p.mesh.name === 'bumper')!
+                const attr = part.mesh.geometry.getAttribute('position')
+                const frozen = Float32Array.from(attr.array as Float32Array)
+                // the shape the lattice gives it now, at this step
+                part.loose = false
+                def.version = -1
+                def.update(d.damage, d.version)
+                const now = Float32Array.from(attr.array as Float32Array)
+                diff = maxDiff(frozen, now)
+                moved = maxDiff(now, part.rest as ArrayLike<number>)
+                // put back as the plugin left it
+                ;(attr.array as Float32Array).set(frozen)
+                attr.needsUpdate = true
+                part.loose = true
+            })
+        })
+        expect(moved).toBeGreaterThan(0.01)
+        expect(diff).toBeLessThan(1e-6)
+    })
+
     test('the component\'s body: a rigid block and a loose part reach the damage body (the nose folds up to the block, the bumper comes off and its mesh goes with it)', () => {
         const plain = crash(() => undefined)
         const {ctx, car, comp, mesh, changes} = crash((_, c) => { c.body = {blocks: [engine], parts: [bumper]} })
