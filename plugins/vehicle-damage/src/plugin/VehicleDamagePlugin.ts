@@ -69,6 +69,8 @@ interface DamageRecord {
     seq: number
     /** Stops registering the car again after each hull rebuild. */
     offHull: () => void
+    /** The damage version last written to the component's savedDamage (see VehicleDamageComponent.saveDamage). */
+    savedVersion: number
 }
 
 /**
@@ -269,6 +271,11 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         for (const r of this._records.values()) {
             const d = r.damage
             if (r.deformer.update(d.damage, d.version)) changed = true
+            // the settled damage kept with the component (its exact state: asleep, no elastic motion)
+            if (r.comp.saveDamage && d.damage.asleep && r.savedVersion !== d.version) {
+                r.comp.savedDamage = d.damage.encodeState()
+                r.savedVersion = d.version
+            }
             if (this.xray !== 'off' && r.xrayVersion !== d.version) {
                 if (r.xray.lattice !== d.lattice) r.xray.attach(r.xrayRoot, d.lattice)
                 r.xray.update(d.damage)
@@ -327,16 +334,25 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         })
     }
 
+    /**
+     * Makes a playing component's damage body again from its settings (a setting that changes the body changed), where
+     * the car is, with its velocity and its damage (unless the lattice changed: another fit or size).
+     */
     refreshComponent(c: VehicleDamageComponent) {
         const r = this._records.get(c)
         if (!r) return
         const b = r.damage.body, v = b.linvel(), w = b.angvel()
         const linvel = {x: v.x, y: v.y, z: v.z}, angvel = {x: w.x, y: w.y, z: w.z}
+        const damage = r.damage.snapshot()
         this._remove(c, false)
         this._flushRemovals()
         this._create(c, r.pose)
-        const body = this._records.get(c)?.damage.body
-        if (body) { body.setLinvel(linvel, true); body.setAngvel(angvel, true) }
+        const now = this._records.get(c)?.damage
+        if (!now) return
+        // the damage kept, unless the lattice changed (another fit or size): then the car is new
+        if (damage.fingerprint === now.damage.fingerprint) now.restore(damage)
+        now.body.setLinvel(linvel, true)
+        now.body.setAngvel(angvel, true)
     }
 
     /** The damage body of a component's object, or of any object below it. */
@@ -488,6 +504,14 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
             mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
         })
         damage.intruders = c.intruders
+        // the damage kept with the scene (saveDamage): a lattice of another fit or size can't take it (a new car)
+        if (c.saveDamage && c.savedDamage) {
+            try {
+                damage.restore(damage.damage.decodeState(c.savedDamage))
+            } catch (e) {
+                console.warn('VehicleDamageComponent: the saved damage does not fit this car\'s lattice; it starts undamaged', e)
+            }
+        }
         this.roster.add(damage)
         // the car in the physics contract (body methods, queries, events name the object) and following its body;
         // registered again after each hull rebuild, which swaps the hull's colliders (no touch end and begin across it)
@@ -535,7 +559,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         }
         xray.onChange = () => this._viewer?.setDirty(this)
         const r: DamageRecord = {comp: c, damage, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1,
-            pose, seq: ++this._seq, offHull}
+            pose, seq: ++this._seq, offHull, savedVersion: damage.version}
         this._records.set(c, r)
         c.damage = damage
         c.deformer = deformer

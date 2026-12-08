@@ -32,7 +32,8 @@ export class VehicleDamageComponent extends Object3DComponent {
     static ComponentType = 'VehicleDamageComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
         'mass', {key: 'fit', type: literalStrings(vehicleDamageFits)}, 'paint', 'intruders', 'friction', 'restitution',
-        'impactThreshold', 'ccd', 'angularDamping', 'contactEvents', 'hitEvents', 'hitThreshold',
+        'impactThreshold', 'ccd', 'angularDamping', 'contactEvents', 'hitEvents', 'hitThreshold', 'saveDamage',
+        {key: 'savedDamage', uiConfig: {hidden: true}},
     ]
 
     /** The body's mass (kg): the hull's colliders, and the damage lattice's {@link VehicleDamagePlugin.LATTICE_MASS_SHARE}. */
@@ -60,6 +61,13 @@ export class VehicleDamageComponent extends Object3DComponent {
     hitEvents = false
     /** Approach speed (m/s) above which a contact is a `hit`. */
     hitThreshold = 0
+    /**
+     * Keep the damage with the scene: when the lattice settles, its state is written to {@link savedDamage} (saved with
+     * the component), and the next play starts from it. Off: every play starts undamaged.
+     */
+    saveDamage = false
+    /** The damage kept by {@link saveDamage}: `DamageLattice.encodeState`'s string ('' undamaged). Written by the plugin. */
+    savedDamage = ''
 
     /** The damage body while the component plays (set by the plugin): its lattice, read-outs and Rapier body. */
     damage: RapierDamageBody | null = null
@@ -98,5 +106,6 @@ export class VehicleDamageComponent extends Object3DComponent {
     /** A fresh, undamaged lattice and hull (the object keeps its pose). */
     repair() {
         this.damage?.reset()
+        this.savedDamage = ''
     }
 }

@@ -1,5 +1,5 @@
 import type {BodyOptions, RAPIER, RapierPhysics} from '@threepipe/rapier'
-import {buildShellLattice, DamageLattice, DamageSolverOptions, IntruderShape, ObstacleReaction, ShellLattice, ShellLatticeOptions} from '../lattice'
+import {buildShellLattice, DamageLattice, DamageSolverOptions, DamageState, IntruderShape, ObstacleReaction, ShellLattice, ShellLatticeOptions} from '../lattice'
 import type {PartSpec} from '../body'
 import {applyContact, CONTACT, damageReadouts, END_FACE, lightObstacleCap} from '../contract'
 import {cross3, norm, Q4, qmul, rotate, V3} from './math'
@@ -562,6 +562,40 @@ export class RapierDamageBody {
         this._rebuildHull(this.lattice.restPos) // the undamaged shape again
         this.version++
         this.fed.length = 0
+    }
+
+    /**
+     * The damage now ({@link DamageLattice.snapshot}): the lattice's state. Loose panels are not in it: {@link restore}
+     * puts them back on. Take it with the lattice asleep for the exact state.
+     */
+    snapshot(): DamageState {
+        return this.damage.snapshot()
+    }
+
+    /**
+     * Puts the damage of a {@link snapshot} back (the same lattice: throws for another's): the lattice asleep in that
+     * state, the hull rebuilt from it, loose panels back on, crush contacts ended. The body is not moved.
+     */
+    restore(state: DamageState) {
+        this.damage.restore(state)
+        this.parts.reset()
+        this._endCrushes()
+        this._impacts.clear()
+        this._rebuildHull(this.damage.positions)
+        this.version++
+    }
+
+    /**
+     * Repairs the damage within `radius` (m) of `center` (the body's frame) by `amount`
+     * ({@link DamageLattice.repairRegion}); the hull takes the repaired shape. Returns the number of nodes moved.
+     */
+    repairRegion(center: V3, radius: number, amount = 1): number {
+        const n = this.damage.repairRegion(center, radius, amount)
+        if (n) {
+            this._rebuildHull(this.damage.positions)
+            this.version++
+        }
+        return n
     }
 
     /**

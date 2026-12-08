@@ -374,6 +374,129 @@ describe('vehicle-damage lattice (stand-in body)', () => {
 
 })
 
+describe('DamageLattice snapshot, restore and regional repair', () => {
+    const dented = () => {
+        const L = new DamageLattice(lattice)
+        wall(CAR_MASS * 16)(L)
+        settle(L)
+        return L
+    }
+    const arrays = (L: DamageLattice) => {
+        const s = L.snapshot()
+        return [s.positions, s.restLength, s.plasticStrain, s.edgeActive, s.restVolume6, s.yieldCompression, s.yieldTension,
+            s.crush, s.compressionTensor, s.tetCompacted].map(a => Array.from(a))
+    }
+
+    test('a snapshot restored into a fresh lattice is the same state, bit for bit', () => {
+        const L = dented()
+        expect(L.asleep).toBe(true)
+        expect(maxDisplacement(L)).toBeGreaterThan(0.05)
+        const s = L.snapshot()
+        const F = new DamageLattice(lattice)
+        F.restore(s)
+        expect(F.asleep).toBe(true)
+        expect(arrays(F)).toEqual(arrays(L))
+        expect(F.brokenEdges).toBe(L.brokenEdges)
+        // a structured clone (a save) restores the same
+        const G = new DamageLattice(lattice)
+        G.restore(structuredClone(s))
+        expect(arrays(G)).toEqual(arrays(L))
+    })
+
+    test('crash, snapshot, restore, crash again: the same as without the restore', () => {
+        const a = dented(), b = dented()
+        const c = new DamageLattice(lattice)
+        c.restore(b.snapshot())
+        side(CAR_MASS * 10)(a); settle(a)
+        side(CAR_MASS * 10)(c); settle(c)
+        expect(hashPositions(c.positions)).toBe(hashPositions(a.positions))
+    })
+
+    test('restore refuses the state of another lattice (the same counts, another shape)', () => {
+        const s = dented().snapshot()
+        // one rest coordinate 1 cm off
+        const moved = {...lattice, restPos: Float32Array.from(lattice.restPos, (v, i) => i === 0 ? v + 0.01 : v)}
+        expect(() => new DamageLattice(moved).restore(s)).toThrow(/another lattice/)
+    })
+
+    test('repairRegion: the nose undented, the rest untouched, and it stays as repaired when woken', () => {
+        const L = dented()
+        side(CAR_MASS * 10)(L); settle(L)
+        const before = L.snapshot()
+        const nose = isNose(lattice)
+        const sideDent = maxDisplacement(L, i => lattice.restPos[3 * i] < -0.6 && Math.abs(lattice.restPos[3 * i + 2] - 0.1) < 0.3)
+        expect(maxDisplacement(L, nose)).toBeGreaterThan(0.05)
+        expect(sideDent).toBeGreaterThan(0.02)
+        // a sphere around the nose, clear of the side hit
+        const n = L.repairRegion({x: 0, y: 0.6, z: 2.1}, 0.9)
+        expect(n).toBeGreaterThan(0)
+        const inside = (i: number) => Math.hypot(lattice.restPos[3 * i], lattice.restPos[3 * i + 1] - 0.6, lattice.restPos[3 * i + 2] - 2.1) <= 0.9
+        expect(maxDisplacement(L, inside)).toBeLessThan(1e-9)
+        // outside the sphere: as before
+        for (let i = 0; i < L.numNodes; i++) if (!inside(i)) expect(L.positions[3 * i + 1]).toBe(before.positions[3 * i + 1])
+        expect(maxDisplacement(L, i => lattice.restPos[3 * i] < -0.6 && Math.abs(lattice.restPos[3 * i + 2] - 0.1) < 0.3)).toBe(sideDent)
+        // woken, it doesn't spring back (the seam carries no strain): it moves no more than the same lattice woken
+        // without the repair (the solver's residual strain), and the repaired nodes stay at rest
+        const moves = (M: DamageLattice) => {
+            const at = Float64Array.from(M.positions)
+            M.wake()
+            settle(M)
+            let m = 0
+            for (let i = 0; i < at.length; i++) m = Math.max(m, Math.abs(M.positions[i] - at[i]))
+            return m
+        }
+        const control = new DamageLattice(lattice)
+        control.restore(before)
+        const residual = moves(control), moved = moves(L)
+        info('repair', `woken after: ${cm(moved)}, without the repair: ${cm(residual)} (the side dent's residual strain)`)
+        expect(moved).toBeLessThan(residual + 1e-3)
+        // the repaired nose holds its shape: no spring back toward the dent (it was over 5 cm), elastic strain only
+        // (the settling side pulls the seam a few mm)
+        expect(maxDisplacement(L, inside)).toBeLessThan(0.01)
+        let strain = 0
+        const ed = lattice.edges
+        for (let e = 0; e < L.numEdges; e++) {
+            const a = ed[2 * e], b = ed[2 * e + 1]
+            if (!inside(a) || !inside(b)) continue
+            const P = L.positions, len = Math.hypot(P[3 * a] - P[3 * b], P[3 * a + 1] - P[3 * b + 1], P[3 * a + 2] - P[3 * b + 2])
+            strain = Math.max(strain, Math.abs(len / L.restLength[e] - 1))
+        }
+        expect(strain).toBeLessThan(0.01)
+    })
+
+    test('encodeState / decodeState: a compact string, the same state back bit for bit; \'\' undamaged', () => {
+        const L = dented()
+        const text = L.encodeState()
+        const full = L.snapshot()
+        let bytes = 0
+        for (const a of [full.positions, full.restLength, full.plasticStrain, full.edgeActive, full.restVolume6, full.yieldCompression,
+            full.yieldTension, full.crush, full.compressionTensor, full.tetCompacted]) bytes += a.byteLength
+        info('encoded', `${text.length} characters, the full state ${bytes} bytes`)
+        // only what the dent changed: well under the full arrays
+        expect(text.length).toBeLessThan(bytes / 2)
+        const F = new DamageLattice(lattice)
+        F.restore(F.decodeState(text))
+        expect(arrays(F)).toEqual(arrays(L))
+        expect(F.brokenEdges).toBe(L.brokenEdges)
+        expect(new DamageLattice(lattice).encodeState()).toBe('')
+        // '' decodes to the undamaged state
+        const U = new DamageLattice(lattice)
+        U.restore(U.decodeState(''))
+        expect(maxDisplacement(U)).toBe(0)
+        const moved = {...lattice, restPos: Float32Array.from(lattice.restPos, (v, i) => i === 0 ? v + 0.01 : v)}
+        expect(() => new DamageLattice(moved).decodeState(text)).toThrow(/another lattice/)
+        expect(() => F.decodeState('not a state')).toThrow(/not an encoded/)
+    })
+
+    test('repairRegion with an amount: halfway back', () => {
+        const L = dented()
+        const nose = isNose(lattice)
+        const d0 = maxDisplacement(L, nose)
+        L.repairRegion({x: 0, y: 0.6, z: 2.1}, 3, 0.5)
+        expect(maxDisplacement(L, nose)).toBeCloseTo(d0 / 2, 6)
+    })
+})
+
 describe('SpatialHash', () => {
     test('a query returns every object in the cells of its box, each once, also when cells share buckets', () => {
         const r = seededRandom(7)
