@@ -289,6 +289,106 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(v.y).toBeCloseTo(-2, 0)
     })
 
+    test('a wall removed in fixedUpdate is gone for the next step of the same frame', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(0.2, 4, 4)))
+        wall.position.set(1, 2, 0)
+        wall.updateMatrixWorld(true)
+        const wc = ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent).component
+        class Remover extends tp.Object3DComponent {
+            static ComponentType = 'TestWallRemover'
+            done = false
+            fixedUpdate() {
+                const p = new Vector3()
+                tp.getPhysicsPlugin(this.ctx!.viewer)!.getPose(this.object, p)
+                // a step before the ball reaches the wall's face (0.9): remove the wall
+                if (!this.done && p.x > 0.5) { this.done = true; ctx.ecp.removeComponent(wall as any, wc.uuid) }
+            }
+        }
+        ctx.ecp.addComponentType(Remover)
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.25, 16, 12)))
+        ball.position.set(0, 2, 0)
+        ball.updateMatrixWorld(true)
+        ctx.ecp.addComponent(ball as any, {type: 'PhysicsBodyComponent', state: {linearVelocity: [12, 0, 0], gravityScale: 0, linearDamping: 0}})
+        const remover = ctx.ecp.addComponent(ball as any, Remover).component as Remover
+        // long frames (8 steps): the removal and the hit fall in one frame
+        for (let i = 0; i < 4; i++) ctx.frame(1000 / 15)
+        expect(remover.done).toBe(true)
+        const v = new Vector3()
+        ctx.plugin.getVelocity(ball, v)
+        expect(v.x).toBeGreaterThan(11)
+        expect(ball.position.x).toBeGreaterThan(1.5)
+    })
+
+    test('a sensor removed in its sensorEnter listener: the collider events still come enter, then exit', () => {
+        const ctx = setup(engine)
+        const sensor = ctx.add(new Mesh(new BoxGeometry(4, 1, 4)))
+        sensor.position.set(0, 2, 0)
+        sensor.updateMatrixWorld(true)
+        const sc = ctx.ecp.addComponent(sensor as any, {type: 'PhysicsColliderComponent', state: {sensor: true}}).component
+        ctx.box(0.5, 0, 4)
+        const order: string[] = []
+        for (const t of ['sensorEnter', 'sensorExit', 'colliderSensorEnter', 'colliderSensorExit']) ctx.plugin.addEventListener(t, () => order.push(t))
+        ctx.plugin.addEventListener('sensorEnter', () => ctx.ecp.removeComponent(sensor as any, sc.uuid))
+        ctx.frames(90)
+        expect(order).toEqual(['sensorEnter', 'colliderSensorEnter', 'colliderSensorExit', 'sensorExit'])
+    })
+
+    test('a joint whose motor target changes every fixedUpdate keeps holding (it is rebuilt before each step)', () => {
+        class Spinner extends tp.Object3DComponent {
+            static ComponentType = 'TestMotorSpinner'
+            t = 0
+            fixedUpdate(dt: number) {
+                this.t += dt
+                const j = tp.EntityComponentPlugin.GetComponent(this.object, tp.PhysicsJointComponent)!
+                j.motorTarget = 1 + this.t
+            }
+        }
+        const ctx = setup(engine)
+        ctx.ecp.addComponentType(Spinner)
+        const b = ctx.box(0.5, 0, 4)
+        const j = ctx.ecp.addComponent(b as any, tp.PhysicsJointComponent).component
+        j.type = 'revolute'
+        j.motorMode = 'velocity'
+        ctx.ecp.addComponent(b as any, Spinner)
+        // long frames (8 steps): a joint rebuilt only before a frame's steps was removed again before each
+        for (let i = 0; i < 30; i++) ctx.frame(1000 / 15)
+        // held at its anchor (4 m up), not fallen
+        expect(b.position.y).toBeGreaterThan(3.8)
+    })
+
+    test('a spring joint keeps its hertz when its body\'s mass changes (the sag of a hanging ball stays g / (2 pi f)^2)', () => {
+        const ctx = setup(engine)
+        const ball = ctx.ball(0.2, 0, 5)
+        const body = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        body.mass = 1
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.springDampingRatio = 1
+        const p = new Vector3()
+        const sag = () => { ctx.frames(240); ctx.plugin.getPose(ball, p); return 5 - p.y }
+        const light = sag()
+        body.mass = 4
+        const heavy = sag()
+        expect(light).toBeGreaterThan(0.03)
+        expect(heavy / light).toBeCloseTo(1, 1)
+    })
+
+    test('a shape cast grazing a small obstacle diagonally hits it (its overlap is shorter than the cast\'s step)', () => {
+        const ctx = setup(engine)
+        const small = ctx.add(new Mesh(new BoxGeometry(0.0625, 0.0625, 0.0625)))
+        small.position.set(1.125, 4.125, 0)
+        small.updateMatrixWorld(true)
+        ctx.ecp.addComponent(small as any, tp.PhysicsColliderComponent)
+        ctx.frames(2)
+        // a 2 m box from (0, 5, 0) along (1, 1, 0): its corner region crosses the small box over about 6 % of the sweep
+        const hit = ctx.plugin.shapeCast({type: 'box', halfExtents: {x: 1, y: 1, z: 1}}, {x: 0, y: 5, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 1, y: 1, z: 0})
+        expect(hit?.object).toBe(small)
+        expect(hit!.fraction).toBeGreaterThan(0.05)
+        expect(hit!.fraction).toBeLessThan(0.16)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)

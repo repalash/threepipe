@@ -7,7 +7,7 @@
  * block ({@link findRigidBlock}) and its split into the block's pieces and the rest ({@link splitByBlock}).
  * @module
  */
-export {computeVertexNormalsFast} from './normals'
+export {computeTangentsFast, computeVertexNormalsFast} from './normals'
 export {initDamageAttributes, updateDamageAttributes} from './attributes'
 export {DamageDeformer, plainPositions} from './DamageDeformer'
 export type {DeformedPart, DeformedPartOptions, RigidGroup} from './DamageDeformer'

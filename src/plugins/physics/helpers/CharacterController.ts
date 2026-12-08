@@ -1,6 +1,6 @@
 import {Object3D, Quaternion, Vector3} from 'three'
 import type {CharacterControllerComponent} from '../components/CharacterControllerComponent'
-import type {ICharacterMover, IPhysicsPlugin, PhysicsContactPlane, PhysicsOverlapOptions, PhysicsQueryOptions, PhysicsRayHit, PhysicsShape, PhysicsShapeDesc} from '../types'
+import type {ICharacterMover, IPhysicsPlugin, PhysicsContactPlane, PhysicsOverlapOptions, PhysicsQueryOptions, PhysicsRayHit, PhysicsShape, PhysicsShapeDesc, Q4Like} from '../types'
 import {clipVector, LINEAR_SLOP, MoverPlane, solvePlanes, springDamper} from './mover'
 
 // The movement follows Box3D's geometric and dynamic mover samples (samples/geometric_mover.cpp,
@@ -56,11 +56,24 @@ export function characterShape(c: CharacterControllerComponent): PhysicsShapeDes
     return {shape, position: center, quaternion}
 }
 
-/** The body a plugin makes for a character component (see {@link CharacterBodySpec}). */
-export function characterBodySpec(c: CharacterControllerComponent): CharacterBodySpec {
+/**
+ * A shape desc in world axes (around a body's origin) in the frame of a body turned by `bodyQuaternion`: what goes on the
+ * body so the shape keeps its world orientation (a character's capsule along `up` on an object turned about another axis).
+ */
+export function shapeInBodyFrame(desc: PhysicsShapeDesc, bodyQuaternion: Q4Like): PhysicsShapeDesc {
+    const inv = new Quaternion(bodyQuaternion.x, bodyQuaternion.y, bodyQuaternion.z, bodyQuaternion.w).invert()
+    return {shape: desc.shape, position: desc.position.clone().applyQuaternion(inv), quaternion: inv.multiply(desc.quaternion)}
+}
+
+/**
+ * The body a plugin makes for a character component (see {@link CharacterBodySpec}). Its collider is along the
+ * component's `up` in world axes: pass the body's rotation (its object's) to get it in the body's frame.
+ */
+export function characterBodySpec(c: CharacterControllerComponent, bodyQuaternion?: Q4Like): CharacterBodySpec {
+    const collider = characterShape(c)
     return {
         type: c.mode === 'dynamic' ? 'dynamic' : 'kinematic',
-        collider: characterShape(c),
+        collider: bodyQuaternion ? shapeInBodyFrame(collider, bodyQuaternion) : collider,
         mass: c.mode === 'dynamic' ? Math.max(c.mass, 1e-3) : 0,
         gravityScale: c.gravityScale,
     }

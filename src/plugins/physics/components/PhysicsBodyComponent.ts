@@ -58,4 +58,22 @@ export class PhysicsBodyComponent extends APhysicsComponent {
     angularVelocity: number[] = [0, 0, 0]
     /** A disabled body is left out of the world, with its colliders. */
     enabled = true
+
+    /** The state keys read only when the body is made (the next play or reset): a live body ignores their change. */
+    static readonly NextPlayKeys: readonly string[] = ['startAsleep', 'linearVelocity', 'angularVelocity']
+
+    /**
+     * The body's type for the engine: {@link type}, except a 'dynamic' body with `mass` 0 on an object whose
+     * `userData.physicsMass` is 0 (threepipe's ground plane) is 'static'.
+     */
+    resolvedType(): PhysicsBodyType {
+        if (this.type === 'dynamic' && this.object?.userData?.physicsMass === 0 && this.mass <= 0) return 'static'
+        return this.type
+    }
+
+    /** The body's total mass (kg): {@link mass}, else the object's `userData.physicsMass` above 0, else 0 (from the colliders). */
+    resolvedMass(): number {
+        const userMass = this.object?.userData?.physicsMass
+        return this.mass > 0 ? this.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
+    }
 }

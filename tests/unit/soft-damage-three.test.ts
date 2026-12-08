@@ -7,7 +7,7 @@
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import {BoxGeometry, BufferAttribute, BufferGeometry, EventDispatcher, Group, Intersection, Object3D, Raycaster, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Quaternion, SphereGeometry, Vector3} from 'three'
 import {buildShellLattice, DamageLattice, EDGE_BEAM, EDGE_INNER, EDGE_OUTER, ShellLattice, standInBody} from '../../plugins/soft-damage/src'
-import {computeVertexNormalsFast, DamageDeformer, DamageXray, findRigidBlock, initDamageAttributes, splitByBlock, updateDamageAttributes} from '../../plugins/soft-damage/src/three'
+import {computeTangentsFast, computeVertexNormalsFast, DamageDeformer, DamageXray, findRigidBlock, initDamageAttributes, splitByBlock, updateDamageAttributes} from '../../plugins/soft-damage/src/three'
 
 const DT = 1 / 120
 const maxDiff = (a: ArrayLike<number>, b: ArrayLike<number>) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m }
@@ -250,6 +250,41 @@ describe('DamageDeformer', () => {
         for (let i = 0; i < 6; i++) expect(r[i]).toBeCloseTo(q.getAttribute('position').getComponent(Math.floor(i / 3), i % 3), 6)
         expect(r[0]).toBeCloseTo(1, 6)
         expect(r[2]).toBeCloseTo(-1, 6)
+    })
+
+    test('a painted part gets its damage attributes without initDamageAttributes; its tangents follow the dent', () => {
+        const g = surfaceGeometry(0.1)
+        // planar uvs (z, y) and the tangents a normal-mapped model has
+        const pos = g.getAttribute('position')
+        const uv = new Float32Array(pos.count * 2)
+        for (let i = 0; i < pos.count; i++) { uv[2 * i] = pos.getZ(i); uv[2 * i + 1] = pos.getY(i) }
+        g.setAttribute('uv', new BufferAttribute(uv, 2))
+        g.computeTangents()
+        const restTangents = Float32Array.from(g.getAttribute('tangent').array as Float32Array)
+        const d = new DamageDeformer(new DamageLattice(lattice))
+        d.addMesh(new Mesh(g, new MeshBasicMaterial()), {paint: true})
+        expect(g.getAttribute('damage')).toBeTruthy()
+        expect(() => d.update(dented(), 1)).not.toThrow()
+        // the tangents moved with the surface, and are three.js's for the deformed geometry
+        expect(maxDiff(g.getAttribute('tangent').array, restTangents)).toBeGreaterThan(0.05)
+        const ref = g.clone()
+        ref.computeTangents()
+        expect(maxDiff(g.getAttribute('tangent').array, ref.getAttribute('tangent').array)).toBeLessThan(1e-4)
+    })
+
+    test('computeTangentsFast gives three.js computeTangents\' tangents (indexed and not), and skips a geometry without uvs', () => {
+        for (const g of [new SphereGeometry(1, 24, 16), new SphereGeometry(1, 12, 8).toNonIndexed()]) {
+            const ref = g.clone()
+            if (!ref.index) ref.setIndex([...Array(ref.getAttribute('position').count).keys()])
+            ref.computeTangents()
+            g.setAttribute('tangent', new BufferAttribute(new Float32Array(4 * g.getAttribute('position').count), 4))
+            computeTangentsFast(g)
+            expect(maxDiff(g.getAttribute('tangent').array, ref.getAttribute('tangent').array)).toBeLessThan(1e-5)
+        }
+        const bare = surfaceGeometry(0.2)
+        bare.setAttribute('tangent', new BufferAttribute(new Float32Array(4 * bare.getAttribute('position').count), 4))
+        computeTangentsFast(bare)
+        expect((bare.getAttribute('tangent').array as Float32Array).every(x => x === 0)).toBe(true)
     })
 
     test('damage attributes: zero at rest, crush and distortion after a hit', () => {

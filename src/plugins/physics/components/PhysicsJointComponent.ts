@@ -60,6 +60,26 @@ export class PhysicsJointComponent extends APhysicsComponent {
         if (this.started) this._plugin()?.physicsComponentChanged(this, 'targetObject')
     }
 
+    /** Whether it names a target ({@link targetObject} or {@link target}); none: a joint to the world. */
+    get namesTarget() {
+        return !!this._targetObject || !!this.target
+    }
+
+    /**
+     * The object its target names in `scene` now: {@link targetObject} while it is in the scene, else the object with
+     * {@link target} as its uuid, else as its name; null when none is (or none is named).
+     */
+    findTarget(scene: Object3D): Object3D | null {
+        if (this._targetObject) {
+            let o: Object3D | null = this._targetObject
+            while (o && o !== scene) o = o.parent
+            return o ? this._targetObject : null
+        }
+        const t = this.target
+        if (!t) return null
+        return scene.getObjectByProperty('uuid', t) ?? scene.getObjectByName(t) ?? null
+    }
+
     frameAPosition: number[] = [0, 0, 0]
     frameARotation: number[] = [0, 0, 0, 1]
     frameBPosition: number[] = [0, 0, 0]
