@@ -153,6 +153,24 @@ describe.each(engines)('collider providers on $name', engine => {
         expect(events).toEqual([])
     })
 
+    test('refreshColliders after the provider made its body heavier: a spring joint on it keeps its hertz (the sag stays g / (2 pi f)^2)', () => {
+        const ctx = setup(engine)
+        const {object, swap} = providedCar(engine, ctx, 5)
+        const j = ctx.ecp.addComponent(object as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.springDampingRatio = 1
+        const p = new Vector3()
+        const sag = () => { ctx.frames(240); ctx.plugin.getPose(object, p); return 5 - p.y }
+        const light = sag()
+        // a box 1.6 m wide for 1 m: 4.1 times the mass
+        swap(0.8)
+        ctx.plugin.refreshColliders(object)
+        const heavy = sag()
+        expect(light).toBeGreaterThan(0.03)
+        expect(heavy / light).toBeCloseTo(1, 1)
+    })
+
     test('refreshColliders after the provider swapped its collider: no body-level touchEnd / touchBegin, the new collider begins before the old one ends; lifted: one touchEnd', () => {
         const ctx = setup(engine)
         const {object, swap, current} = providedCar(engine, ctx)
