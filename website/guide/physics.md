@@ -137,7 +137,8 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   that starts inside a collider hits it at distance 0, at its origin, the normal against the ray. Queries see what
   changed since the last step (a `setPose`, a new collider) at once. A query shape is a plain description: the plugins
   cache their engine shapes by its sizes, so changing a description between calls is fine (point, vertex and height
-  arrays are compared by identity: pass a new array to change them).
+  arrays are compared by identity: pass a new array to change them). `raycast` and `shapeCast` take an `out` hit (`createPhysicsRayHit()`,
+  `createPhysicsShapeHit()`) to write into: code that queries every step reuses one, nothing allocated for the result.
 - Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components, at two
   levels as Godot's `body_entered` and `body_shape_entered`. Body events: `touchBegin`/`touchEnd` once per pair of
   bodies (at its first touching collider pair, after its last; a body with two colliders landing gets one), and

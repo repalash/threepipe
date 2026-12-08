@@ -27,6 +27,8 @@ import {
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
     PhysicsStepHooks,
+    writePhysicsRayHit,
+    createPhysicsShapeHit,
     physicsJointTargetMissing,
     physicsJointFrames,
     PhysicsHitEvent,
@@ -1916,21 +1918,21 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     }
 
     /** A hit. A ray from inside a collider hits it at distance 0, the normal against the ray (the contract's). */
-    private _hitOf(collider: RAPIER.Collider, point: V3Like, normal: V3Like, distance: number, dir?: V3Like): PhysicsRayHit | null {
+    private _hitOf<T extends PhysicsRayHit = PhysicsRayHit>(collider: RAPIER.Collider, point: V3Like, normal: V3Like, distance: number, dir?: V3Like, out?: T): T | null {
         const info = this._colliderInfo.get(collider.handle)
         if (!info) return null
-        const velocity = new Vector3()
+        const velocity = this._hitVel.set(0, 0, 0)
         const body = collider.parent()
         if (body && !body.isFixed()) body.velocityAtPoint(point, velocity)
-        const n = new Vector3(normal.x, normal.y, normal.z)
+        const n = this._hitNormal.set(normal.x, normal.y, normal.z)
         if (dir && distance <= 0) n.set(-dir.x, -dir.y, -dir.z)
-        return {
-            object: info.bodyObject, collider: info.object, point: new Vector3(point.x, point.y, point.z),
-            normal: n, distance, materialId: info.materialId, velocity,
-        }
+        return writePhysicsRayHit(out, info.bodyObject, info.object, point, n, distance, info.materialId, velocity)
     }
 
-    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit | null {
+    private readonly _hitVel = new Vector3()
+    private readonly _hitNormal = new Vector3()
+
+    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions, out?: PhysicsRayHit): PhysicsRayHit | null {
         const p = this.physics
         if (!p || !this._ray) return null
         this._prepareQuery()
@@ -1953,7 +1955,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         }
         this._qOptions = undefined
         if (!col) return null
-        return this._hitOf(col, {x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t}, n, t, dir)
+        return this._hitOf(col, {x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t}, n, t, dir, out)
     }
 
     raycastAll(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit[] {
@@ -1992,7 +1994,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
 
     private readonly _zero = {x: 0, y: 0, z: 0}
 
-    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions): PhysicsShapeHit | null {
+    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions, out?: PhysicsShapeHit): PhysicsShapeHit | null {
         const p = this.physics
         const s = p && this._rapierShape(shape)
         if (!p || !s) return null
@@ -2017,9 +2019,11 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         this._qOptions = undefined
         if (!col) return null
         const len = Math.hypot(translation.x, translation.y, translation.z)
-        const h = this._hitOf(col, witness!, normal!, f * len)
+        const h = this._hitOf(col, witness!, normal!, f * len, undefined, out ?? createPhysicsShapeHit())
         if (!h) return null
-        return {...h, fraction: f, startedInside: f <= 1e-7}
+        h.fraction = f
+        h.startedInside = f <= 1e-7
+        return h
     }
 
     overlap(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, options?: PhysicsOverlapOptions): PhysicsContactPlane[] {
