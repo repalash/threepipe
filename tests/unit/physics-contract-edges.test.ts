@@ -644,6 +644,24 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(Math.abs(p1.y - p0.y)).toBeLessThan(1e-3)
     })
 
+    test('a hanging spring joint keeps its rest length when a setting rebuilds it (it does not take the sagged length)', () => {
+        const ctx = setup(engine)
+        const ball = ctx.ball(0.2, 0, 5)
+        tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!.mass = 1
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        const p = new Vector3()
+        ctx.frames(240)
+        ctx.plugin.getPose(ball, p)
+        const sag = 5 - p.y
+        // settings that rebuild the joint, again and again: the sag stays (it grew by one sag each before)
+        for (const ratio of [0.9, 1, 0.8]) { j.springDampingRatio = ratio; ctx.frames(240) }
+        ctx.plugin.getPose(ball, p)
+        expect(sag).toBeGreaterThan(0.03)
+        expect((5 - p.y) / sag).toBeCloseTo(1, 1)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)

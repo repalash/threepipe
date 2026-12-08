@@ -45,8 +45,41 @@ physics.reset()
   (`touchBegin`/`touchEnd` per body pair and `colliderTouchBegin`/`colliderTouchEnd` per collider pair, `hit` with the approach speed, `sensorEnter`/`sensorExit` and their collider ones, dispatched after each step on the
   plugin and to the objects' components), joints, characters (the core controller), `reset()` (it replays: the same steps
   give the same result on the same JS engine), `capabilities`.
-- **Materials**: a cannon-es material per friction and restitution, with a contact material for each pair (the two
-  values averaged, as Rapier does by default).
+- **Materials**: a cannon-es material per friction, restitution and `materialId`, with a contact material for each pair
+  (the two values averaged, as Rapier does by default). `cannon.contactMaterial = (idA, idB, defaults) => ...` changes a
+  pair's values by the colliders' `materialId`s (friction, restitution, the contact and friction equations' stiffness
+  and relaxation; null keeps the defaults); a fallback's and a character's id is 0. Set it before the play, or call
+  `cannon.updateContactMaterials()` after changing it.
+
+  ```ts
+  // ice (materialId 2) slides on everything, rubber (3) bounces off the ground (0)
+  cannon.contactMaterial = (a, b) => a === 2 || b === 2 ? {friction: 0} : a + b === 3 ? {restitution: 0.8} : null
+  ```
+- **cannon-es options** from code, read at each build: `cannon.bodyOptions = c => ({linearFactor: {x: 1, y: 1, z: 0}})`
+  (damping, sleep limits, linear and angular factors, `fixedRotation`, in cannon-es's own units),
+  `cannon.shapeOptions = c => ({collisionResponse: false})` (touches reported, nothing pushed; friction and restitution
+  too), `cannon.fallbackShapeOptions` for the shapes a body without collider components gets from its meshes,
+  `cannon.characterOptions = c => ({body: {...}, shape: {...}})` for characters. Settings (saved with the viewer config):
+  `jointMaxForce` (the joints' equations' `maxForce`, cannon-es's default 1e6; not the motors') and `broadphase`
+  (`'sap'`, the default, or `'naive'`); `cannon.broadphaseFactory = world => new CANNON.NaiveBroadphase()` makes your
+  own (it must implement `aabbQuery`: cannon-es's GridBroadphase does not), read when the world is made or by
+  `cannon.updateBroadphase()`.
+- **Build events** with the cannon-es objects, so you never patch the plugin: `bodyBuilt` `{component, object, body}` (a
+  body component's or a character's body, in the world with its shapes, mass and velocities), `colliderBuilt`
+  `{component, object, body, shapes}` (the shapes of one collider: a capsule is three; `component` null for a body's
+  fallback or a character's shapes; a fixed collider's `body` is its own static body) and `jointBuilt`
+  `{component, joint}` (`joint.constraint`, `joint.spring`). Each is sent synchronously when the plugin makes the object,
+  and again every time it makes it again (a state change that rebuilds it, `reset()`, the next play): a tweak made in a
+  listener is made again on each, where one made once from code is lost at the next rebuild. A listener that throws is
+  reported and the build goes on.
+
+  ```ts
+  // one weaker joint: its equations' cap (two-sided equations have a minForce too)
+  cannon.addEventListener('jointBuilt', ({component, joint}) => {
+      if (component.object.name !== 'gate') return
+      for (const eq of joint.constraint?.equations ?? []) { eq.maxForce = 50; eq.minForce = -50 }
+  })
+  ```
 - **Mass from density**: cannon-es takes a mass; the plugin sums the colliders' volumes x densities.
 - **`bodyOf(object)`, `shapesOf(component)`, `constraintOf(component)`, `world`** for cannon-es code.
 - **Bodies made with cannon-es in the contract**: `cannon.adoptBody(object, body, {contactEvents, hitEvents, hitThreshold,
@@ -89,7 +122,9 @@ See `physics.capabilities` ('native', 'emulated' or false):
 | Revolute limits, prismatic and spherical motors | not supported (warned once) |
 
 cannon-es puts a body's centre of mass at its origin and takes its inertia from its bounding box; its friction is
-approximated from gravity, not the normal force. Contacts are soft (cannon-es's defaults): tall stacks sway more than on
+approximated from gravity, not the normal force, per contact point. Its solver caps each step's impulse with an
+equation's `maxForce` (a force), so frictions and joint force caps act about step-rate times stronger than their values
+(a friction of 0.001 stops a box sliding at 4 m/s within 2 m at 120 Hz). Contacts are soft (cannon-es's defaults): tall stacks sway more than on
 Rapier, and benefit from more `solverIterations`.
 
 ## Notes
@@ -100,6 +135,6 @@ Rapier, and benefit from more `solverIterations`.
   asleep within 2 s. For big stacks, use Rapier, fewer bodies, or start them asleep (`startAsleep`).
 
 - Tested with cannon-es 0.20.
-- The plugin uses the sweep-and-prune broadphase (cannon-es's default is the naive O(n²) one).
+- The plugin uses the sweep-and-prune broadphase by default (cannon-es's default is the naive O(n²) one): `broadphase`.
 - A body that falls asleep keeps its touches (cannon-es drops the contacts of sleeping bodies; the plugin does not
   report them as ended). Once it wakes, the next step makes the contact again or the touch ends then.

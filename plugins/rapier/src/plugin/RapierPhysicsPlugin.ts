@@ -161,6 +161,11 @@ interface JointRecord {
     bodyB: RAPIER.RigidBody | null
     /** Frame B as computed at the first build of the play (autoFrameB), kept for rebuilds. */
     frameB: {position: Vector3, quaternion: Quaternion} | null
+    /**
+     * A distance joint's rest length (no limit: the distance at its first build), kept with frame B: a joint rebuilt
+     * for a setting (hertz, damping, break force) took the loaded, stretched distance as its new rest length.
+     */
+    restLength?: number | null
     /** Its target was found once (a name that never matched is warned about). */
     resolved: boolean
 }
@@ -169,6 +174,32 @@ interface JointRecord {
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3(), _q1 = new Quaternion()
 const _vTeleport = new Vector3()
+
+/**
+ * The events of {@link RapierPhysicsPlugin}: the physics contract's, and its build events with the Rapier objects. A build
+ * event is sent synchronously each time the plugin makes an engine object from a component, the first time and every
+ * time it makes it again (a state change that rebuilds it, a reset, a new play): a tweak made in a listener is made
+ * again on each, so it survives the rebuilds that a tweak made once from code would not. Their listeners are guarded as
+ * the physics events' (one that throws is reported; the build goes on).
+ */
+export interface RapierPhysicsPluginEventMap extends PhysicsPluginEventMap {
+    /**
+     * A body of a body component or a character was made, with its colliders (their `colliderBuilt` came first) and its
+     * mass, pose and velocities set: a tweak here is the last word.
+     */
+    bodyBuilt: {component: PhysicsBodyComponent | CharacterControllerComponent, object: IObject3D, body: RAPIER.RigidBody}
+    /**
+     * A collider was made: of a collider component (`component`), or a body's fallback from its meshes or a character's
+     * (`component` null). `body` is null for a collider fixed in the world. Sent after the body's total mass was spread
+     * over its colliders: a collider mass set here is kept (the body's mass is computed again after the listeners).
+     */
+    colliderBuilt: {component: PhysicsColliderComponent | null, object: IObject3D, body: RAPIER.RigidBody | null, collider: RAPIER.Collider}
+    /** A joint of a joint component was made (its limits and motor set): `joint` is also {@link RapierPhysicsPlugin.jointOf}. */
+    jointBuilt: {component: PhysicsJointComponent, joint: RAPIER.ImpulseJoint}
+}
+
+/** The build events' types, guarded as the physics events. */
+const buildEventTypes = ['bodyBuilt', 'colliderBuilt', 'jointBuilt'] as const
 
 /** Options of {@link RapierPhysicsPlugin}: those of the world ({@link RapierPhysicsOptions}), and the build passed. */
 export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
@@ -209,7 +240,7 @@ export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
  * ```
  */
 @uiFolderContainer('Rapier Physics')
-export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
+export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
     public static readonly PluginType = 'RapierPhysicsPlugin'
     readonly isPhysicsPlugin = true
     /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
@@ -283,13 +314,29 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      */
     timeSource: ((deltaTime: number) => number) | null = null
 
-    /** Rapier-only options added to each component body (dominance, soft CCD...), from code. */
+    /**
+     * Rapier-only options added to each component body (dominance, soft CCD...), from code. Read at each build (they
+     * win over the component's values); a character's body: {@link characterOptions}. For what options can't say, the
+     * `bodyBuilt` event gives the body itself.
+     */
     bodyOptions: ((component: PhysicsBodyComponent) => BodyOptions | undefined) | null = null
     /**
      * Rapier-only options added to each component collider, from code: `impactThreshold` (contact force events for
-     * {@link RapierPhysics.onImpact}), `frictionMin`, `mass`...
+     * {@link RapierPhysics.onImpact}), `frictionMin`, `mass`, `activeHooks`, `solverGroups`... Read at each build (they
+     * win over the component's values) and when a material or filter changes in place.
      */
     colliderOptions: ((component: PhysicsColliderComponent) => ColliderOptions | undefined) | null = null
+    /**
+     * Options of the fallback collider of a body component without collider components (made from its meshes), from
+     * code. Without it the fallback has {@link RapierPhysics.applyColliderOptions}' defaults (friction 0.7, restitution
+     * 0.05, density 1).
+     */
+    fallbackColliderOptions: ((component: PhysicsBodyComponent) => ColliderOptions | undefined) | null = null
+    /**
+     * Options of a character's body and collider, from code (added to the plugin's: no sleep, no damping, its gravity
+     * scale; a collider without friction or restitution, as the movers expect).
+     */
+    characterOptions: ((component: CharacterControllerComponent) => {body?: BodyOptions, collider?: ColliderOptions} | undefined) | null = null
 
     readonly capabilities: PhysicsCapabilities = {
         engine: 'rapier',
@@ -402,7 +449,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private _needsRedraw = false
     /** Warnings and errors reported once, and the guarded physics listeners. */
-    private readonly _diag = new PhysicsPluginDiagnostics('RapierPhysicsPlugin', this)
+    private readonly _diag = new PhysicsPluginDiagnostics('RapierPhysicsPlugin', this, buildEventTypes)
     private _offPreFrame?: () => void
     /** Wall time of the physics in the last frame (ms): flushing, steps, events and the sync. */
     frameTimeMs = 0
@@ -1051,6 +1098,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._fixedSeq.set(col, ++this._seq)
         this._registerCollider(col, c.object, null, c)
         this._needsRedraw = true
+        this.dispatchEvent({type: 'colliderBuilt', component: c, object: c.object, body: null, collider: col})
     }
 
     private _removeCollider(c: PhysicsColliderComponent) {
@@ -1140,6 +1188,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // a kinematic body follows its object (moved by code, an animation or a gizmo); the others move their object
         if (type === 'kinematic') p.drive(o, body)
         else p.bind(o, body)
+        // the body as the plugin leaves it: a listener's tweaks are not undone by the plugin's own setup (not when a
+        // colliderBuilt listener removed it)
+        if (this._records.get(c) === r) this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
         // the bounds colliders and fallback above, up to the nearest body: the meshes under this body are its own now
         for (const above of this._boundsUsersFrom(o.parent)) this._buildColliders(above)
         this._jointsDirty = true
@@ -1247,7 +1298,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             const sd = shapeFromObject(o, {frame, dynamic, skip: isPhysicsBodyObject})
             const desc = sd && this._rapierDesc(sd, o)
             if (desc) {
-                const col = p.addCollider(desc, {}, r.body)
+                const col = p.addCollider(desc, this.fallbackColliderOptions?.(owner) ?? {}, r.body)
                 r.colliders.push(col)
                 r.comps.push(null)
                 this._registerCollider(col, o, r, null)
@@ -1255,14 +1306,31 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         this._applyMass(r)
         this._needsRedraw = true
+        this._colliderBuiltEvents(r)
         for (const other of previous) this._buildColliders(other)
+    }
+
+    /**
+     * `colliderBuilt` for each collider of a body just (re)built, after its total mass was spread over them (a mass a
+     * listener sets is kept), then the body's mass from them again.
+     */
+    private _colliderBuiltEvents(r: BodyRecord) {
+        const cols = r.colliders.slice(), comps = r.comps.slice()
+        for (let i = 0; i < cols.length; i++) {
+            // a listener may have rebuilt or removed the body: only the colliders it still has
+            if (!r.colliders.includes(cols[i])) continue
+            const comp = comps[i]
+            this.dispatchEvent({type: 'colliderBuilt', component: comp, object: comp?.object ?? r.object, body: r.body, collider: cols[i]})
+        }
+        if (cols.length && r.body.isValid()) r.body.recomputeMassPropertiesFromColliders()
     }
 
     /** The colliders' masses from their densities again, then the body's total (a changed density or mass). */
     private _remass(r: BodyRecord) {
         for (let i = 0; i < r.colliders.length; i++) {
             const comp = r.comps[i]
-            const o = comp ? this._colliderOptions(comp) : null
+            // a fallback's options (only body components are remassed: a character's mass is set on its collider)
+            const o = comp ? this._colliderOptions(comp) : r.owner instanceof PhysicsBodyComponent ? this.fallbackColliderOptions?.(r.owner) : null
             if (o?.mass !== undefined) r.colliders[i].setMass(o.mass)
             else r.colliders[i].setDensity(o?.density ?? 1)
         }
@@ -1304,12 +1372,13 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the collider along `up` in the body's frame (the body has the object's rotation)
         const spec = characterBodySpec(c, pose.quaternion)
         const engine = spec.type === 'kinematic' && this.engineCharacters
-        const body = p.createBody({type: spec.type, position: pose.position, rotation: pose.quaternion, canSleep: false, linearDamping: 0, angularDamping: 0, gravityScale: spec.gravityScale})
+        const extra = this.characterOptions?.(c)
+        const body = p.createBody({type: spec.type, position: pose.position, rotation: pose.quaternion, canSleep: false, linearDamping: 0, angularDamping: 0, gravityScale: spec.gravityScale, ...extra?.body})
         if (spec.type === 'dynamic') body.lockRotations(true, false)
         // Rapier's controller moves a capsule down to the feet (it climbs steps itself); the core movers float it
         const collider = engine ? shapeInBodyFrame(RapierCharacterMover.colliderShape(c), pose.quaternion) : spec.collider
         const desc = rapierColliderDesc(p.R, collider)!
-        const col = p.addCollider(desc, {friction: 0, restitution: 0, density: 1}, body)
+        const col = p.addCollider(desc, {friction: 0, restitution: 0, density: 1, ...extra?.collider}, body)
         if (spec.mass > 0) col.setMass(spec.mass)
         body.recomputeMassPropertiesFromColliders()
         const r: BodyRecord = {owner: c, adopted: null, object: o, body, type: spec.type, mass: spec.mass, colliders: [col], comps: [null], ownInfo: live?.ownInfo ?? null, seq: ++this._seq, fallback: false, driven: false, preLin: null, preAng: null}
@@ -1326,6 +1395,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
         }
         this._needsRedraw = true
+        this.dispatchEvent({type: 'colliderBuilt', component: null, object: o, body, collider: col})
+        // (a listener of the collider may have removed the character)
+        if (this._records.get(c) === r) {
+            body.recomputeMassPropertiesFromColliders()
+            this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
+        }
     }
 
     /**
@@ -1434,6 +1509,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             jr.joint = this._createJoint(c, jr, ra, rb, bodyB)
             jr.bodyA = ra.body
             jr.bodyB = bodyB
+            if (jr.joint) this.dispatchEvent({type: 'jointBuilt', component: c, joint: jr.joint})
         }
     }
 
@@ -1463,7 +1539,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             // a rope of the limit's upper distance (or the distance at the start); with a spring, a spring of that rest length
             const wa = aPos.clone().applyQuaternion(ra.body.rotation() as Quaternion).add(ra.body.translation() as Vector3)
             const wb = bPos.clone().applyQuaternion(bodyB.rotation() as Quaternion).add(bodyB.translation() as Vector3)
-            const length = c.limitEnabled ? Math.max(c.limitUpper, 0) : wa.distanceTo(wb)
+            const length = c.limitEnabled ? Math.max(c.limitUpper, 0) : (jr.restLength ??= wa.distanceTo(wb))
             if (c.springHertz > 0) {
                 const k = springCoefficients(c.springHertz, c.springDampingRatio, mass || 1)
                 data = R.JointData.spring(length, k.stiffness, k.damping, a2, a1)
@@ -1657,15 +1733,15 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** Listeners of the physics events ({@link physicsEventTypes}) are called guarded: one that throws is reported once
      * per distinct error and doesn't stop the others, the events or the simulation (as DOM events). */
-    addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+    addEventListener<T extends Extract<keyof RapierPhysicsPluginEventMap, string>>(type: T, listener: EventListener<RapierPhysicsPluginEventMap[T], T, this>): void {
         super.addEventListener(type, this._diag.wrap(type, listener))
     }
 
-    removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+    removeEventListener<T extends Extract<keyof RapierPhysicsPluginEventMap, string>>(type: T, listener: EventListener<RapierPhysicsPluginEventMap[T], T, this>): void {
         super.removeEventListener(type, this._diag.added(listener))
     }
 
-    hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): boolean {
+    hasEventListener<T extends Extract<keyof RapierPhysicsPluginEventMap, string>>(type: T, listener: EventListener<RapierPhysicsPluginEventMap[T], T, this>): boolean {
         return super.hasEventListener(type, this._diag.added(listener))
     }
 
