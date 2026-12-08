@@ -1,7 +1,7 @@
 import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Plane, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
 import {displacementReach} from './TransmissionDisplacement'
-import type {TransmissionTracerClipping} from './TransmissionGlassTracer'
+import {transmissionDisplaces, type TransmissionTracerClipping} from './TransmissionGlassTracer'
 
 /**
  * The order and the screen rectangles of the transmissive objects for the sorted transmission render of ExtendedRenderPass
@@ -165,16 +165,16 @@ export class TransmissionSorter {
             // which materials are volumes: with several, the surfaces of the groups of the others are not walls
             const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material | undefined)[]
             return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && wallOf(m, isVolume) ?
-                'v' + (local && m.clippingPlanes?.length ? (m.clipIntersection ? 'i' : 'u') + planesKey(m.clippingPlanes) : '') : '-').join('') +
+                'v' + (transmissionDisplaces(m) ? 'd' : '') + (local && m.clippingPlanes?.length ? (m.clipIntersection ? 'i' : 'u') + planesKey(m.clippingPlanes) : '') : '-').join('') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') +
                 (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + o.matrixWorld.elements.join(',')
         }).join(';')
         if (key === this._containersKey) return
         this._containersKey = key
         this._containers.clear()
-        // a mesh of instances, and one the GPU deforms (skinned, morphed), as the tracer: its position buffer is not
-        // its shape, so it contains nothing
-        const volumes = objects.filter(o => !hasOwnBounds(o) && !deformed(o) && volumeMaterialOf(o, isVolume))
+        // a mesh of instances, and one the GPU deforms (skinned, morphed, walls with a displacement map), as the tracer:
+        // its position buffer is not its shape, so it contains nothing
+        const volumes = objects.filter(o => !hasOwnBounds(o) && !deformed(o, isVolume) && volumeMaterialOf(o, isVolume))
         for (const object of objects) {
             const sphere = this._worldSphere(object)
             if (!sphere) continue
@@ -303,9 +303,11 @@ export class TransmissionSorter {
 
 // An instanced or batched mesh: its own bounds (computeBoundingBox, computeBoundingSphere) are of all its instances, the
 // bounds of its geometry are of one instance (instanced) or of the untransformed geometries (batched).
-function deformed(object: Object3D): boolean {
-    const o = object as Object3D & {isSkinnedMesh?: boolean, geometry?: BufferGeometry}
-    return !!o.isSkinnedMesh || !!o.geometry?.morphAttributes.position
+function deformed(object: Object3D, isVolume: (material: Material) => boolean): boolean {
+    const o = object as Object3D & {isSkinnedMesh?: boolean, geometry?: BufferGeometry, material?: Material | Material[]}
+    if (o.isSkinnedMesh || o.geometry?.morphAttributes.position) return true
+    const material = o.material
+    return (Array.isArray(material) ? material : material ? [material] : []).some(m => wallOf(m, isVolume) && transmissionDisplaces(m))
 }
 
 function hasOwnBounds(object: Object3D): boolean {

@@ -342,3 +342,17 @@ test('a volume the GPU deforms (skinned, morphed) contains nothing: its position
     sorter.begin(camera, scene, isVolume)
     expect(sorter.outerIorOf(liquid)).toBe(1)
 })
+
+test('a volume with a displacement map contains nothing: its position buffer is not its shape', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    outer.material.displacementMap = new Texture()
+    outer.material.displacementScale = -0.4 // shrinks the glass
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    outer.material.displacementScale = 0 // displaces nothing: a container again
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
