@@ -291,14 +291,16 @@ export class RapierDamageBody {
         }, {
             contact,
             get friction() { return o.friction ?? 0.5 },
-            get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * (o.mass ?? 1200) },
+            // the body's speed change (its whole mass: a ballast, or the other colliders of a body it was given, count)
+            get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * me().body.mass() },
             crushOf: b => this.carOf?.(b)?._crush ?? null,
             emit: e => this._emit(this._inWorld(e)),
             log: f => this._logFed(f),
         })
         this._impacts = new RigidImpacts(engine, this, {
             contact,
-            get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * (o.mass ?? 1200) },
+            // the body's speed change (its whole mass: a ballast, or the other colliders of a body it was given, count)
+            get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * me().body.mass() },
             frame: () => ({t: engine.translation(this.body), q: engine.rotation(this.body)}),
             motionBefore: () => this._crush.motionBefore,
             velocityBefore: (b, p) => {
