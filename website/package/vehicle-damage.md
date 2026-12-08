@@ -222,14 +222,16 @@ import RAPIER from '@dimforge/rapier3d-compat'
 
 const viewer = new ThreeViewer({canvas, plugins: [EntityComponentPlugin]})
 await RAPIER.init()
-viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
+const physics = viewer.addPluginSync(new RapierPhysicsPlugin(RAPIER))
 const damage = viewer.addPluginSync(VehicleDamagePlugin)
 const ecp = viewer.getPlugin(EntityComponentPlugin)!
 
 ecp.addComponent(ground, PhysicsColliderComponent) // fixed colliders: no body above them
 ecp.addComponent(wall, PhysicsColliderComponent)
 const vehicle = ecp.addComponent(carModel, VehicleDamageComponent).component // +z forward, origin on the ground
-vehicle.damage?.body.setLinvel({x: 0, y: 0, z: 14}, true)
+vehicle.contactEvents = true // touchBegin / touchEnd for the car, as for any collider
+ecp.start()
+physics.setVelocity(carModel, {x: 0, y: 0, z: 14}) // the car is a body of the physics plugin's while it plays
 
 damage.xray = 'over'
 ```
@@ -240,9 +242,13 @@ damage.xray = 'over'
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
     thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
-    `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
+    `impactThreshold`, `ccd`, `angularDamping`, and the physics events of the car's hull as a collider's:
+    `contactEvents`, `hitEvents`, `hitThreshold`. `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice.
-  - The damage body is the object's rigid body: the object must not also have a `PhysicsBodyComponent`.
+  - The damage body is the object's rigid body, in the physics plugin as any body is (`adoptBody`): `hasBody`,
+    `setVelocity`, `applyImpulse`, `getPose` and the rest work on the object, the queries name it, its touches and hits
+    come as the physics plugin's events, and a hull rebuild (after a crush, when the lattice settles) sends no touch end
+    and begin. The object must not also have a `PhysicsBodyComponent`.
   - Meshes with `userData.vehicleDamageIgnore` are left alone.
 - **One system loop** on the viewer's `preFrame`, after the physics step: it bends the meshes and draws the x-ray, and
   calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.

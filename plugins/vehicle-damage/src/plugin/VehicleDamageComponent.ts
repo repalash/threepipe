@@ -20,6 +20,7 @@ export class VehicleDamageComponent extends Object3DComponent {
     static ComponentType = 'VehicleDamageComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
         'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping',
+        'contactEvents', 'hitEvents', 'hitThreshold',
     ]
 
     /** The body's mass (kg): the hull's colliders, and the damage lattice's {@link VehicleDamagePlugin.LATTICE_MASS_SHARE}. */
@@ -37,6 +38,12 @@ export class VehicleDamageComponent extends Object3DComponent {
     /** Continuous collision detection for the body (a fast car against thin dynamic bodies). */
     ccd = true
     angularDamping = 0.05
+    /** The physics plugin's touch events (`touchBegin`, `touchEnd`) for the car's hull, as a collider's. */
+    contactEvents = false
+    /** The physics plugin's `hit` events for the car's hull, above {@link hitThreshold}, as a collider's. */
+    hitEvents = false
+    /** Approach speed (m/s) above which a contact is a `hit`. */
+    hitThreshold = 0
 
     /** The damage body while the component plays (set by the plugin): its lattice, read-outs and Rapier body. */
     damage: RapierDamageBody | null = null
@@ -49,6 +56,10 @@ export class VehicleDamageComponent extends Object3DComponent {
             this.onStateChange(key, () => this._plugin()?.refreshComponent(this))
         }
         this.onStateChange('intruders', v => { if (this.damage) this.damage.intruders = v })
+        // the car registered again with the physics plugin, the damage kept
+        for (const key of ['contactEvents', 'hitEvents', 'hitThreshold'] as const) {
+            this.onStateChange(key, () => this._plugin()?.registerComponent(this))
+        }
     }
 
     protected _plugin() {

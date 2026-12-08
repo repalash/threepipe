@@ -55,6 +55,8 @@ interface DamageRecord {
     xrayVersion: number
     pose: {position: Vector3, quaternion: Quaternion, scale: Vector3}
     seq: number
+    /** Stops registering the car again after each hull rebuild. */
+    offHull: () => void
 }
 
 /**
@@ -255,6 +257,22 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
      * Rebuilds the damage body after a change of its component's state (the damage is lost). It goes on where it is,
      * with its velocity: the object is not put back to its pose from before the play, which the stop still restores.
      */
+    /**
+     * Registers a playing component's car with the physics plugin again (its event options changed): the damage and the
+     * body stay.
+     */
+    registerComponent(c: VehicleDamageComponent) {
+        const r = this._records.get(c)
+        if (r) this._adopt(c, r.damage)
+    }
+
+    /** The car in the physics contract: its damage body adopted by the RapierPhysicsPlugin with the component's options. */
+    private _adopt(c: VehicleDamageComponent, damage: RapierDamageBody) {
+        this._rapier()?.adoptBody(c.object, damage.body, {
+            contactEvents: c.contactEvents, hitEvents: c.hitEvents, hitThreshold: c.hitThreshold,
+        })
+    }
+
     refreshComponent(c: VehicleDamageComponent) {
         const r = this._records.get(c)
         if (!r) return
@@ -344,7 +362,10 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         })
         damage.intruders = c.intruders
         this.roster.add(damage)
-        rp.bind(o, damage.body)
+        // the car in the physics contract (body methods, queries, events name the object) and following its body;
+        // registered again after each hull rebuild, which swaps the hull's colliders (no touch end and begin across it)
+        this._adopt(c, damage)
+        const offHull = damage.addHullListener(() => this._adopt(c, damage))
         const deformer = new DamageDeformer(damage.damage)
         const records: MeshRecord[] = []
         for (const m of meshes) {
@@ -387,7 +408,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         }
         xray.onChange = () => this._viewer?.setDirty(this)
         const r: DamageRecord = {comp: c, damage, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1,
-            pose, seq: ++this._seq}
+            pose, seq: ++this._seq, offHull}
         this._records.set(c, r)
         c.damage = damage
         c.deformer = deformer
@@ -404,8 +425,9 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         c.damage = null
         c.deformer = null
         const o = c.object
-        // the object is free at once (its pose is restored); the body goes in _flushRemovals
-        this._rapier()?.unbind(o)
+        // the object is free at once (its pose is restored, its touches end); the body goes in _flushRemovals
+        r.offHull()
+        this._rapier()?.releaseBody(o)
         this.roster.remove(r.damage)
         r.xray.dispose()
         r.xrayRoot.removeFromParent()

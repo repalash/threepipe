@@ -315,6 +315,16 @@ export class RapierDamageBody {
     private _hullBox: {center: V3, half: V3} = {center: {x: 0, y: 0, z: 0}, half: {x: 0, y: 0, z: 0}}
     /** Each hull cell's collider (null: too few points or no volume) and the points it was built from (see _rebuildHull). */
     private _cellColliders: (RAPIER.Collider | null)[] = []
+    private readonly _hullListeners = new Set<(body: RapierDamageBody) => void>()
+
+    /**
+     * Calls `listener` after each hull rebuild (after `onHull`), until the returned function is called. The hull's
+     * colliders are new then: code that registered them (the physics plugin's `adoptBody`) registers them again here.
+     */
+    addHullListener(listener: (body: RapierDamageBody) => void): () => void {
+        this._hullListeners.add(listener)
+        return () => { this._hullListeners.delete(listener) }
+    }
     private _cellPoints: (number[] | null)[] = []
     private _lastImpactStep = -100
     private readonly _tracked: RAPIER.RigidBody[] = []
@@ -514,6 +524,7 @@ export class RapierDamageBody {
         this.body.recomputeMassPropertiesFromColliders()
         for (const c of this._crushes) this._setOff(c)
         o.onHull?.(this)
+        for (const l of this._hullListeners) l(this)
     }
 
     /**
