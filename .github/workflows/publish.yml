@@ -32,8 +32,12 @@ jobs:
   # - next: a prerelease with publishConfig.tag `next`
   # - lane/rNNN: a prerelease with publishConfig.tag `three-rNNN`
   # Any other branch (a manual run on dev) publishes nothing.
+  # A lane whose pinned three-modded or three-types-modded release candidate is not on npm yet cannot install, so its
+  # release is skipped (a notice, no failure, no approval or review) until that rc is published.
   channel-guard:
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.three.outputs.ready }}
     steps:
       - uses: actions/checkout@v4
       - name: Versions and dist-tags of the branch's channel only
@@ -64,9 +68,28 @@ jobs:
             if (wrong.length) { console.log('::error::' + p.name + '@' + p.version + ' needs ' + wrong.join(' and ')); bad++ }
           }
           process.exit(bad ? 1 : 0)"
+      - name: The lane's three.js packages are on npm
+        id: three
+        run: |
+          node --input-type=module -e "
+          import {readFileSync, appendFileSync} from 'node:fs'
+          import {execFileSync} from 'node:child_process'
+          const p = JSON.parse(readFileSync('package.json', 'utf8'))
+          const missing = []
+          for (const dep of ['three', '@types/three']) {
+            const spec = p.dependencies?.[dep] ?? p.peerDependencies?.[dep] ?? ''
+            const m = /^npm:(.+)@([^@]+)$/.exec(spec) // a lane pins an exact rc of the fork, e.g. npm:three-modded@0.182.10001-rc.1
+            if (!m) continue
+            let published = false
+            try { published = execFileSync('npm', ['view', m[1] + '@' + m[2], 'version'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim() === m[2] } catch {}
+            if (!published) missing.push(m[1] + '@' + m[2])
+          }
+          if (missing.length) console.log('::notice::Release skipped: ' + missing.join(', ') + ' not on npm yet. It runs again on the next push after they are published.')
+          appendFileSync(process.env.GITHUB_OUTPUT, 'ready=' + (missing.length ? 'false' : 'true') + '\\n')"
 
   release:
     needs: channel-guard
+    if: needs.channel-guard.outputs.ready == 'true'
     permissions:
       contents: write # tags
       id-token: write # npm trusted publishing

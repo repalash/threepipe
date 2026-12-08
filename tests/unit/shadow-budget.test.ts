@@ -8,7 +8,8 @@ beforeAll(async() => {
 // RenderManager needs a WebGL context; these call its budget and error checks on a stand-in with the fields they use
 function standIn(maxTextures: number, maxShadowMaps: number | 'auto' = 'auto') {
     return {maxShadowMaps, _renderer: {capabilities: {maxTextures}, info: {programs: [] as any[]}}, _shadowBudgetOff: [], _shadowBudgetHidden: [],
-        _shadowBudgetLimit: -1, _shadowBudgetDirty: true, _reportedPrograms: new WeakSet(), dispatchEvent: vi.fn(), resetShadows: vi.fn()} as any
+        _shadowBudgetLimit: -1, _shadowBudgetDirty: true, _shadowBudgets: new Map(), _shadowBudgetsWarned: new Map(),
+        _computeShadowBudget: (tp.RenderManager.prototype as any)._computeShadowBudget, _reportedPrograms: new WeakSet(), dispatchEvent: vi.fn(), resetShadows: vi.fn()} as any
 }
 
 function sceneWithLights(n: number) {
@@ -59,6 +60,48 @@ describe('RenderManager.maxShadowMaps', () => {
         const rm = standIn(16)
         refresh(rm, scene) // sun + 4 visible points = 5, within 6
         expect(rm._shadowBudgetOff).toHaveLength(0)
+    })
+
+    it('counts only lights in the layers of the render camera', () => {
+        const {scene, points} = sceneWithLights(16)
+        points.slice(0, 12).forEach(p => p.layers.set(5)) // like the baked-shadow light of AdvancedGroundPlugin
+        ;(scene as any).renderCamera = new tp.PerspectiveCamera2()
+        const rm = standIn(16)
+        refresh(rm, scene) // sun + 4 points in layer 0 = 5, within 6
+        expect(rm._shadowBudgetOff).toHaveLength(0)
+    })
+
+    it('gives each layers mask of the render camera its own budget, without recomputing or warning again', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const {scene, points} = sceneWithLights(16)
+        points.slice(0, 12).forEach(p => p.layers.set(5))
+        const main = new tp.PerspectiveCamera2()
+        const all = new tp.PerspectiveCamera2()
+        all.layers.enableAll() // like a virtual camera that sees layer 5
+        const rm = standIn(16)
+        const traverse = vi.spyOn(scene, 'traverseVisible')
+        ;(scene as any).renderCamera = main
+        refresh(rm, scene)
+        refresh(rm, scene) // render() calls it on every render: the same layers mask is a lookup
+        expect(traverse).toHaveBeenCalledOnce()
+        expect(rm._shadowBudgetOff).toHaveLength(0)
+        ;(scene as any).renderCamera = all
+        refresh(rm, scene) // 17 lights for 6 slots
+        expect(rm._shadowBudgetOff).toHaveLength(11)
+        ;(scene as any).renderCamera = main
+        refresh(rm, scene)
+        expect(rm._shadowBudgetOff).toHaveLength(0)
+        main.layers.enable(5) // the camera's layers change, no shadowBudgetNeedsUpdate
+        refresh(rm, scene)
+        expect(rm._shadowBudgetOff).toHaveLength(11)
+        expect(warn).toHaveBeenCalledTimes(2) // one warning for each layers mask that drops lights
+        ;(scene as any).renderCamera = all
+        refresh(rm, scene) // cached: no new warning
+        expect(warn).toHaveBeenCalledTimes(2)
+        rm._shadowBudgetDirty = true // the scene changed, same result: no new warning
+        refresh(rm, scene)
+        expect(warn).toHaveBeenCalledTimes(2)
+        warn.mockRestore()
     })
 
     it('changing maxShadowMaps recomputes the budget before the next render', () => {
@@ -121,6 +164,7 @@ describe('RenderManager.maxShadowMaps', () => {
         refresh(rm, scene)
         expect(rm.resetShadows).toHaveBeenCalledOnce()
         points[3].visible = false // a light that was off gets its shadow back
+        rm._shadowBudgetDirty = true // as shadowBudgetNeedsUpdate (the viewer calls it on sceneUpdate)
         refresh(rm, scene)
         expect(rm.resetShadows).toHaveBeenCalledTimes(2)
         warn.mockRestore()
