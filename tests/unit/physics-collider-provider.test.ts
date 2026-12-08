@@ -328,6 +328,22 @@ describe.each(engines)('collider providers on $name', engine => {
         expect(spring.stiffness / stiffness).toBeCloseTo(5 / 3, 5)
     })
 
+    test('ccd on a body whose only collider is a provider\'s: a fast body stops at a thin wall (not through it)', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const wall = ctx.add(new Mesh(new BoxGeometry(6, 6, 0.05)))
+        wall.name = 'wall'
+        wall.position.set(0, 3, 6)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        const {object} = providedCar(engine, ctx, 3, {}, {ccd: true})
+        ctx.frame()
+        // 150 m/s: 1.25 m in a 120 Hz step, past the 5 cm wall in one
+        ctx.plugin.setVelocity(object, {x: 0, y: 0, z: 150})
+        ctx.frames(30)
+        expect(object.position.z).toBeLessThan(6)
+    })
+
     test('a provider on a character: warned, ignored (its collider is its own)', () => {
         const ctx = setup(engine)
         const object = ctx.add(new Mesh(new BoxGeometry(0.5, 1.8, 0.5)))

@@ -1171,8 +1171,33 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (replaced && info && info.live <= 0) this._pairs.replaced(info)
     }
 
+    /**
+     * A cannon-es shape the plugin didn't make (an adopted body's, a provider's) as a shape description in its body's
+     * frame, for the CCD sweep: a box, a sphere, a convex polyhedron (a cylinder too) as the hull of its vertices. Null for
+     * the other kinds (a trimesh, a heightfield, a plane: static ground, not swept) and a shape not on a body.
+     */
+    private _describeShape(s: CANNON.Shape): PhysicsShapeDesc | null {
+        const b = s.body, T = this.C!.Shape.types
+        const i = b ? b.shapes.indexOf(s) : -1
+        if (!b || i < 0) return null
+        let shape: PhysicsShape
+        if (s.type === T.BOX) {
+            const h = (s as CANNON.Box).halfExtents
+            shape = {type: 'box', halfExtents: {x: h.x, y: h.y, z: h.z}}
+        } else if (s.type === T.SPHERE) shape = {type: 'sphere', radius: (s as CANNON.Sphere).radius}
+        else if (s.type === T.CONVEXPOLYHEDRON || s.type === T.CYLINDER) {
+            const v = (s as CANNON.ConvexPolyhedron).vertices, points = new Float32Array(v.length * 3)
+            for (let k = 0; k < v.length; k++) { points[k * 3] = v[k].x; points[k * 3 + 1] = v[k].y; points[k * 3 + 2] = v[k].z }
+            shape = {type: 'hull', points}
+        } else return null
+        const o = b.shapeOffsets[i], q = b.shapeOrientations[i]
+        return {shape, position: new Vector3(o.x, o.y, o.z), quaternion: new Quaternion(q.x, q.y, q.z, q.w)}
+    }
+
     /** An adopted body's or provider's shape's info: the event options, its filter and sensor from the shape. */
     private _readExternalInfo(info: ColliderInfo, a: ExternalShapes, s: CANNON.Shape) {
+        // its shape for the CCD sweep (made from cannon-es's own shape data; none for a kind the sweep can't cast)
+        info.desc = this._describeShape(s)
         info.contactEvents = a.contactEvents
         info.hitEvents = a.hitEvents
         info.hitThreshold = a.hitThreshold

@@ -1560,6 +1560,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     }
 
     private _applyMass(r: BodyRecord) {
+        const before = r.body.mass()
         if (r.mass > 0 && r.type === 'dynamic') {
             // scale the colliders' masses (from density and volume) to the total
             let total = 0
@@ -1569,6 +1570,20 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         }
         // Rapier updates a body's mass from changed colliders in the next step; now, so `body.mass()` is right at once
         r.body.recomputeMassPropertiesFromColliders()
+        if (r.body.mass() !== before) this._respringJointsOf(r.body)
+    }
+
+    /**
+     * A body's mass changed (its colliders, their density, its `mass`): its spring joints are made again before the next
+     * step, with their frames and rest length, for the stiffness of their hertz at the new mass (Rapier's spring is set
+     * in force per metre: kept, a body four times as heavy sagged four times as far).
+     */
+    private _respringJointsOf(body: RAPIER.RigidBody) {
+        for (const [c, jr] of this._joints) {
+            if (c.type !== 'distance' || !(c.springHertz > 0) || !jr.joint || jr.bodyA !== body && jr.bodyB !== body) continue
+            this._removeJoint(c, true)
+            this._jointsDirty = true
+        }
     }
 
     /** Started body components. */
