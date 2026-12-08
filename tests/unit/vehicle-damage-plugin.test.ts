@@ -6,7 +6,7 @@
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {BoxGeometry, EventDispatcher, Mesh, Object3D, Scene, Vector3} from 'three'
+import {BoxGeometry, EventDispatcher, Mesh, Object3D, Quaternion, Scene, Vector3} from 'three'
 
 let tp: typeof import('threepipe')
 let rp: typeof import('../../plugins/rapier/src/plugin')
@@ -836,3 +836,138 @@ describe('VehicleDamagePlugin with components', () => {
     })
 })
 
+
+describe('VehicleDamagePlugin body options', () => {
+    /** An engine block 25 cm behind the nose (as the Rapier suite's), and a bumper on two mounts at the nose's corners. */
+    const engine = {name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}
+    const bumper = {id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
+        mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}
+    /** Lattice nodes more than 5 mm inside the block. */
+    const insideBlock = (d: NonNullable<InstanceType<typeof sd.VehicleDamageComponent>['damage']>) => {
+        const p = d.damage.positions
+        let n = 0
+        for (let i = 0; i < d.lattice.numNodes; i++) {
+            const dx = Math.abs(p[3 * i] - engine.center.x) - engine.half.x, dy = Math.abs(p[3 * i + 1] - engine.center.y) - engine.half.y, dz = Math.abs(p[3 * i + 2] - engine.center.z) - engine.half.z
+            if (dx < -0.005 && dy < -0.005 && dz < -0.005) n++
+        }
+        return n
+    }
+    /** The arena's car with a bumper mesh (a child named as the part), at 50 km/h into the wall. */
+    function crash(setBody: (ctx: ReturnType<typeof setup>, comp: InstanceType<typeof sd.VehicleDamageComponent>) => void, frames = 240) {
+        const ctx = setup()
+        const {car, comp} = arena(ctx)
+        const mesh = ctx.add(new Mesh(new BoxGeometry(1.5, 0.2, 0.16), new tp.PhysicalMaterial()), car)
+        mesh.name = 'bumper'
+        mesh.position.set(0, 0.45, 2.02)
+        setBody(ctx, comp)
+        const changes: string[] = []
+        ctx.damage.addEventListener('partChanged', e => { expect(e.object).toBe(car); changes.push(`${e.id} ${e.state}`) })
+        drive(ctx, comp, frames)
+        return {ctx, car, comp, mesh, changes}
+    }
+
+    test('the component\'s body: a rigid block and a loose part reach the damage body (the nose folds up to the block, the bumper comes off and its mesh goes with it)', () => {
+        const plain = crash(() => undefined)
+        const {ctx, car, comp, mesh, changes} = crash((_, c) => { c.body = {blocks: [engine], parts: [bumper]} })
+        const d = comp.damage!
+        expect(d.lattice.blocks).toEqual([engine])
+        expect(insideBlock(d)).toBe(0)
+        // without the block the nose crushes past where it is
+        expect(plain.comp.damage!.readouts().frontCrush).toBeGreaterThan(d.readouts().frontCrush + 0.05)
+        expect(plain.comp.damage!.parts.parts.length).toBe(0)
+        // both mounts crushed: off, and the plugin says so for the car
+        expect(d.parts.states()).toEqual({bumper: 'detached'})
+        expect(changes).toEqual(['bumper detached'])
+        // the bumper's mesh follows the part's body (it started at the car's pose: the mesh's place in the car's frame,
+        // moved with that body), not the car
+        const b = d.parts.parts[0].body!
+        const t = b.translation(), q = b.rotation()
+        const expected = new Vector3(0, 0.45, 2.02).applyQuaternion(new Quaternion(q.x, q.y, q.z, q.w)).add(new Vector3(t.x, t.y, t.z))
+        car.updateMatrixWorld(true)
+        const at = mesh.getWorldPosition(new Vector3())
+        expect(at.distanceTo(expected)).toBeLessThan(1e-4)
+        expect(at.distanceTo(car.localToWorld(new Vector3(0, 0.45, 2.02)))).toBeGreaterThan(0.05)
+        // and it is not bent with the lattice any more (frozen in its dented shape)
+        expect(comp.deformer!.parts.find(p => p.mesh === mesh)!.loose).toBe(true)
+        // a repair puts it back on: the mesh in its place on the car again
+        comp.repair()
+        expect(changes.at(-1)).toBe('bumper attached')
+        car.updateMatrixWorld(true)
+        expect(mesh.getWorldPosition(new Vector3()).distanceTo(car.localToWorld(new Vector3(0, 0.45, 2.02)))).toBeLessThan(1e-6)
+        expect(comp.deformer!.parts.find(p => p.mesh === mesh)!.loose).toBe(false)
+        // stopped: the mesh's own transform back
+        ctx.ecp.stop()
+        expect(mesh.matrixAutoUpdate).toBe(true)
+        expect(mesh.position.toArray()).toEqual([0, 0.45, 2.02])
+    })
+
+    test('the component\'s body: zones and a description (the stand-in\'s profile with its own size when fit is off)', () => {
+        const soft = crash(() => undefined, 180).comp.damage!.readouts().frontCrush
+        // a nose three times as hard to yield crushes less
+        const zones = sd.standInZones()
+        zones[0] = {...zones[0], yieldStrain: 0.03}
+        const hard = crash((_, c) => { c.body = {zones} }, 180)
+        expect(hard.comp.damage!.lattice.zones[0].yieldStrain).toBe(0.03)
+        expect(hard.comp.damage!.readouts().frontCrush).toBeLessThan(soft - 0.03)
+        // a description of its own size (not fitted): a 5 m car's lattice is 5 m long, with the cage and key points made
+        // for it (bodyCage)
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        comp.fit = false
+        comp.body = {description: sd.fitBody(sd.STAND_IN_BODY, {length: 5, width: 1.8, height: 1.4})}
+        ctx.ecp.start()
+        const rest = comp.damage!.lattice.restPos
+        let lo = Infinity, hi = -Infinity
+        for (let i = 0; i < comp.damage!.lattice.numOuter; i++) { lo = Math.min(lo, rest[3 * i + 2]); hi = Math.max(hi, rest[3 * i + 2]) }
+        expect(hi - lo).toBeCloseTo(5, 1)
+        expect(comp.damage!.lattice.keyPoints.map(k => k.name)).toContain('engine')
+    })
+
+    test('the component\'s body is data: saved with the component (an unbreakable zone too) and a loaded car gets it', () => {
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        comp.body = {blocks: [engine], parts: [bumper], zones: sd.standInZones()}
+        // JSON has no Infinity (the cabin's breakStrain): it is saved as null, and read back as Infinity
+        const json = {state: JSON.parse(JSON.stringify(comp.stateRef))}
+        expect(json.state.body.zones[1].breakStrain).toBe(null)
+        const ctx2 = setup()
+        const {car: car2, comp: made} = arena(ctx2)
+        ctx2.ecp.removeComponent(car2 as any, made.uuid)
+        const loaded = ctx2.ecp.addComponent(car2 as any, {type: sd.VehicleDamageComponent.ComponentType, state: json.state}).component as InstanceType<typeof sd.VehicleDamageComponent>
+        ctx2.ecp.start()
+        expect(loaded.damage!.lattice.blocks).toEqual([engine])
+        expect(loaded.damage!.parts.parts.map(p => p.spec)).toEqual([bumper])
+        expect(loaded.damage!.lattice.zones[1].breakStrain).toBe(Infinity)
+        // a change of body while it plays makes the damage body again with it
+        loaded.body = null
+        expect(loaded.damage!.lattice.blocks).toEqual([])
+        expect(loaded.damage!.parts.parts.length).toBe(0)
+    })
+
+    test('a body provider: the plugin asks it for each car with the car\'s fitted size and lattice mass; its lattice and parts are the damage body\'s', () => {
+        const asked: unknown[] = []
+        const {comp, changes} = crash(ctx => {
+            ctx.damage.bodyProvider = (c, context) => {
+                asked.push({c, ...context})
+                const d = sd.fitBody(sd.STAND_IN_BODY, context.size!)
+                const cage = sd.bodyCage(d)
+                const b = sd.bodyLattice(d, cage.beams, cage.keyPoints, {totalMass: context.totalMass})
+                return {lattice: {...b.lattice, blocks: [engine]}, parts: [bumper]}
+            }
+        })
+        expect(asked.length).toBe(1)
+        const a = asked[0] as {c: unknown, size: {length: number, width: number, height: number}, totalMass: number}
+        expect(a.c).toBe(comp)
+        expect(a.size.length).toBeCloseTo(4.2, 4)
+        expect(a.size.width).toBeCloseTo(1.7, 4)
+        expect(a.size.height).toBeCloseTo(1.3, 4)
+        expect(a.totalMass).toBeCloseTo(800, 6)
+        const d = comp.damage!
+        expect(d.lattice.blocks).toEqual([engine])
+        expect(insideBlock(d)).toBe(0)
+        expect(changes).toEqual(['bumper detached'])
+        // the component's own body settings are not used with a provider's body (it gives the whole body)
+        comp.body = {parts: []}
+        expect(comp.damage!.parts.parts.length).toBe(1)
+    })
+})

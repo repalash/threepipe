@@ -318,7 +318,7 @@ damage.xray = 'over'
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
-    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size),
+    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size), `body` (see The body below),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
     the car's hull as a collider's: `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage
@@ -346,8 +346,33 @@ damage.xray = 'over'
   calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.
 - **Impacts**: every impact of the world goes to the damage bodies through one `DamageRoster` (`damage.roster`), so two
   damaged cars dent each other.
-- **Another body shape**: `damage.bodyFor = component => bodyLattice(...)`. The default is the stand-in body, fitted to
-  the object's bounds.
+- **The body**: the stand-in (an 80s three-box car), fitted to the object's bounds (`fit`). A truck or a van whose shape a
+  three-box profile follows sets the component's `body` (data, saved with the component; what it leaves out is the
+  stand-in's): `description` (a `BodyDescription`, fitted with `fit`), `zones` (the four zones' materials, by `ZONE_NOSE`,
+  `ZONE_CABIN`, `ZONE_TAIL`, `ZONE_DOOR`), the cage's `beams` and the `keyPoints` (default `bodyCage` of the description),
+  rigid `blocks` (an engine block: the lattice folds around it, a crush stops at it) and loose `parts` (a hood on a
+  hinge, a bumper on mounts). Points and boxes are in the lattice's frame, as the model is (not fitted). A loose part's
+  meshes are those under the car's child named as its `id`: once it comes loose they stop bending and follow its body,
+  and go back on with a repair.
+
+  ```ts
+  vehicle.body = {
+      blocks: [{name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}],
+      parts: [{id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
+          mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}],
+  }
+  ```
+
+  For a body of any other shape (a bike), a body provider gives each car its lattice and parts, with the car's fitted
+  size and lattice mass; it replaces the component's `body`, and is asked each time a car's damage body is made (call
+  `damage.refreshComponent(component)` for a playing car after changing it):
+
+  ```ts
+  damage.bodyProvider = (component, {size, totalMass}) => {
+      const d = fitBody(MY_TRUCK, size!), cage = bodyCage(d)
+      return {lattice: {...bodyLattice(d, cage.beams, cage.keyPoints, {totalMass}).lattice, blocks}, parts}
+  }
+  ```
 - **Units**: the physics is in metres (the lattice's 0.25 m spacing, the masses, the dents). A model up to twice the
   stand-in's size keeps that spacing; a larger one gets a coarser lattice, so a car modelled in centimetres still
   builds quickly, and a warning says to scale it to metres.

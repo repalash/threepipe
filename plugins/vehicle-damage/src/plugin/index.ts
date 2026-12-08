@@ -18,6 +18,10 @@ export type {XrayMode, XrayClasses} from '../three/DamageXrayBase'
 export {findRigidBlock, geometryPieces, splitByBlock} from '../three/blocks'
 export type {GeometryPiece} from '../three/blocks'
 export {VehicleDamagePlugin} from './VehicleDamagePlugin'
+export type {
+    VehicleDamageBody, VehicleDamageBodyContext, VehicleDamageBodyProvider,
+} from './VehicleDamagePlugin'
 export {VehicleDamageComponent} from './VehicleDamageComponent'
+export type {VehicleDamageBodyOptions} from './VehicleDamageComponent'
 export {ThreepipeDamageXray} from './ThreepipeDamageXray'
 export {vehicleDamagePaintExtension, setVehicleDamageTextures, loadVehicleDamageTextures} from './paint'
