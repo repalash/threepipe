@@ -29,6 +29,11 @@ All notable changes to this package will be documented in this file.
 
 ### Fixed
 
+- A crush against a moving obstacle (another damage body, a tracked or heavy body) scaled its reaction with the
+  obstacle's inverse inertia in place of the car's: rapier.js returns a body's world inverse inertia over one scratch
+  buffer, and the obstacle's, read second, overwrote the car's. `RapierDamageEngine.invInertia` copies it now. The
+  probe's sled into a parked car's side: the door dented 11.07 cm instead of 10.84; two cars head-on: 35.94 / 35.92 cm
+  instead of 35.95 / 35.92.
 - `fitBody` gave `endLift: undefined` for a description without one: not data (threepipe's component state refuses an
   object with an undefined key). It is left out now.
 - A damage body disposed in a crush with another damage body, its rigid body kept (the plugin rebuilds a car on a `PhysicsBodyComponent`'s body so), left the other's crush against it on: the other went on pressing the disposed one's hull, and the new damage body on that body took up the stale pair. The other's side now ends with it (`crushEnd` 'removed', its contact released), and the new one starts a new pair.

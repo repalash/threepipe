@@ -12,7 +12,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {Quaternion, Vector3} from 'three'
 import {RapierPhysics} from '../../plugins/rapier/src'
 import {buildShellLattice, PartSpec, ShellLattice, standInBody} from '../../plugins/vehicle-damage/src'
-import {DamageRoster, DEFAULT_HULL_GROUPS, interactionGroups, RapierDamageBody, RapierDamageBodyOptions} from '../../plugins/vehicle-damage/src/rapier'
+import {DamageRoster, DEFAULT_HULL_GROUPS, interactionGroups, RapierDamageBody, RapierDamageBodyOptions, RapierDamageEngine} from '../../plugins/vehicle-damage/src/rapier'
 
 let lattice: ShellLattice
 beforeAll(async() => {
@@ -472,6 +472,21 @@ function crash(kind: 'wall' | 'pole' | 'offpole', speed: number, steps = 240) {
     }
     return {physics, car, v, yaw, gaps, crushing}
 }
+
+describe('RapierDamageEngine', () => {
+    test('a body\'s inverse inertia stays its own after another body\'s is read (rapier.js gives its scratch buffer)', () => {
+        // the crush's reaction on a moving obstacle reads the car's and the obstacle's in turn (DamageCrush._applyReaction)
+        const physics = world()
+        const {body: a} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 2, z: 0}}, {mass: 10})
+        const {body: b} = physics.addBox({x: 2, y: 0.5, z: 0.5}, {position: {x: 6, y: 2, z: 0}}, {mass: 1000})
+        const engine = new RapierDamageEngine(physics)
+        const ia = engine.invInertia(a), ofA = [ia.m11, ia.m22, ia.m33]
+        const ib = engine.invInertia(b)
+        expect([ia.m11, ia.m22, ia.m33]).toEqual(ofA)
+        expect(ib.m11).not.toBe(ia.m11)
+        physics.free()
+    })
+})
 
 describe('the crush (the body moves on through its crush)', () => {
     test('a 50 km/h wall: the speed falls over many steps, not in one, through about half a metre of crush', () => {

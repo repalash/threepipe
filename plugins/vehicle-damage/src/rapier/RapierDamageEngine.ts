@@ -48,7 +48,12 @@ export class RapierDamageEngine implements DamageEngine<RAPIER.Collider, RAPIER.
     velocityAtPoint(b: RAPIER.RigidBody, p: V3): V3 { return v3(b.velocityAtPoint(p)) }
     mass(b: RAPIER.RigidBody) { return b.mass() }
     invMass(b: RAPIER.RigidBody) { return b.invMass() }
-    invInertia(b: RAPIER.RigidBody): SymMat3 { return b.effectiveWorldInvInertia() }
+    invInertia(b: RAPIER.RigidBody): SymMat3 {
+        // copied: rapier.js returns a matrix over its one scratch buffer, which the next body's call overwrites (the
+        // crush's reaction reads the car's and a moving obstacle's together)
+        const I = b.effectiveWorldInvInertia()
+        return {m11: I.m11, m12: I.m12, m13: I.m13, m22: I.m22, m23: I.m23, m33: I.m33}
+    }
     applyImpulse(b: RAPIER.RigidBody, impulse: V3) { b.applyImpulse(impulse, true) }
     applyTorqueImpulse(b: RAPIER.RigidBody, impulse: V3) { b.applyTorqueImpulse(impulse, true) }
     applyImpulseAtPoint(b: RAPIER.RigidBody, impulse: V3, point: V3) { b.applyImpulseAtPoint(impulse, point, true) }
