@@ -307,8 +307,8 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
 
     /**
      * A removed collider: its touches and overlaps end at once (no step will), dispatched now. A pair whose begin is
-     * still queued (a listener removed the collider while the step's events were dispatched) did not begin for anyone:
-     * its queued events are dropped and no end is sent.
+     * still queued (a listener removed the collider while the step's events were dispatched, or a hold's begin waits for
+     * the next step's) did not begin for anyone: its queued events are dropped and no end is sent.
      */
     endInfo(info: Info) {
         this._pendingEnd.delete(info)
@@ -319,17 +319,17 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
             this._pairs.delete(id)
             this._suspects.delete(pair)
             let begunUnseen = false
-            if (this._dispatching >= 0) {
-                const events = this._events, pairs = this._eventPairs
-                for (let i = events.length - 1; i > this._dispatching; i--) {
-                    if (pairs[i] !== id) continue
-                    const t = events[i].type
-                    // only an undelivered begin means nobody saw the pair begin: a hit is queued after its begin, and a
-                    // pending hit with the begin already out (a begin listener removed the collider) still gets the end
-                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter') begunUnseen = true
-                    events.splice(i, 1)
-                    pairs.splice(i, 1)
-                }
+            // the events not dispatched yet: after the one being dispatched, or all of them between steps (a hold's begin
+            // queued for the next step's events)
+            const events = this._events, pairs = this._eventPairs
+            for (let i = events.length - 1; i > this._dispatching; i--) {
+                if (pairs[i] !== id) continue
+                const t = events[i].type
+                // only an undelivered begin means nobody saw the pair begin: a hit is queued after its begin, and a
+                // pending hit with the begin already out (a begin listener removed the collider) still gets the end
+                if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter') begunUnseen = true
+                events.splice(i, 1)
+                pairs.splice(i, 1)
             }
             if (begunUnseen) continue
             const end = this._endEvent(pair)

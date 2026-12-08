@@ -1749,6 +1749,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // its joints go with it (rebuilt when it comes back)
         for (const [jc, jr] of this._joints) if (jr.bodyA === r.body || jr.bodyB === r.body) this._removeJoint(jc, true)
         this._removeChunks(r)
+        // what rested on it falls (cannon-es wakes nothing when a body goes)
+        this._wakeAround(r.body)
         this.world?.removeBody(r.body)
         this._jointsDirty = true
         this._debugDirty = true
@@ -1834,7 +1836,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (r && r.owner !== c) this._buildColliders(r)
         else {
             if (r) this._removeRecord(r)
-            if (!this._comps.bodyOf(c)) this._createFixedCollider(c)
+            if (!this._comps.bodyOf(c)) {
+                this._createFixedCollider(c)
+                // the sleeping bodies its new shape meets (the old one's woke as it went)
+                const now = this._records.get(c)
+                if (now) this._wakeAround(now.body)
+            }
         }
     }
 
@@ -2129,6 +2136,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             const info = this._infos.get(c)
             if (info?.record && info.record !== r && info.record.colliders.has(c)) previous.add(info.record)
         }
+        // a body rebuilt (not one just made): it and what rests on it wake, before and after (its new bounds)
+        const rebuilt = r.body.shapes.length > 0
+        if (rebuilt) this._wakeAround(r.body)
         this._clearShapes(r)
         // the colliders' local transforms from the body's object, not from the body: while it moves, the objects are drawn
         // at the interpolated pose, up to a step behind the body, and that gap would be built into the shapes for good
@@ -2157,6 +2167,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         r.volumeMass = volumeMass
         const attached = !r.provided && this._attachProvider(r)
         this._applyMass(r)
+        if (rebuilt) this._wakeAround(r.body)
         this._debugDirty = true
         if (this._debugView) this._debugView.needsRebuild = true
         this._needsRedraw = true
@@ -2460,18 +2471,27 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
 
     /** Wakes the shapes' dynamic bodies and every dynamic body whose bounds meet theirs (a filter change, see _updateCollider). */
     private _wakeOverlapping(shapes: readonly CANNON.Shape[]) {
-        const w = this.world
-        if (!w) return
         const own = new Set<CANNON.Body>()
         for (const s of shapes) if (s.body) own.add(s.body)
-        for (const b of own) {
-            this._wakeDynamic(b)
-            if (b.aabbNeedsUpdate) b.updateAABB()
-            for (const o of w.bodies) {
-                if (o === b || o.type !== this.C!.Body.DYNAMIC) continue
-                if (o.aabbNeedsUpdate) o.updateAABB()
-                if (o.aabb.overlaps(b.aabb)) o.wakeUp()
-            }
+        for (const b of own) this._wakeAround(b)
+    }
+
+    /**
+     * Wakes a body (dynamic) and the sleeping dynamic bodies whose bounds meet its: its shapes change or it goes, and
+     * cannon-es wakes nothing then (a body asleep on it would hang where it rested). Before a change or a removal, and
+     * after a change (the new bounds).
+     */
+    private _wakeAround(b: CANNON.Body) {
+        const w = this.world
+        if (!w) return
+        this._wakeDynamic(b)
+        if (!b.shapes.length) return
+        if (b.aabbNeedsUpdate) b.updateAABB()
+        const C = this.C!
+        for (const o of w.bodies) {
+            if (o === b || o.type !== C.Body.DYNAMIC || o.sleepState !== C.Body.SLEEPING) continue
+            if (o.aabbNeedsUpdate) o.updateAABB()
+            if (o.aabb.overlaps(b.aabb)) o.wakeUp()
         }
     }
 

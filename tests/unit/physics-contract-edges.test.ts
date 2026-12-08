@@ -654,6 +654,40 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(b.position.y).toBeLessThan(2.5)
     })
 
+    test('a sleeping body whose collider is rebuilt smaller wakes and settles (no events asked)', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 0.5)
+        const c = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        c.shape = 'box'
+        c.fit = false
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        expect(b.position.y).toBeCloseTo(0.5, 1)
+        c.halfExtents = [0.25, 0.25, 0.25]
+        ctx.frames(60)
+        expect(b.position.y).toBeCloseTo(0.25, 1)
+    })
+
+    test('a body asleep on a fixed collider that is rebuilt elsewhere wakes and falls (no events asked)', () => {
+        const ctx = setup(engine)
+        const shelf = ctx.add(new Mesh(new BoxGeometry(2, 0.2, 2)))
+        shelf.position.set(0, 2, 0)
+        shelf.updateMatrixWorld(true)
+        const sc = ctx.ecp.addComponent(shelf as any, tp.PhysicsColliderComponent).component
+        sc.shape = 'box'
+        sc.fit = false
+        sc.halfExtents = [1, 0.1, 1]
+        const b = ctx.box(1, 0, 2.6)
+        ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent)
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        expect(b.position.y).toBeCloseTo(2.6, 1)
+        // the shelf's collider moved 10 m aside
+        sc.offsetPosition = [10, 0, 0]
+        ctx.frames(60)
+        expect(b.position.y).toBeLessThan(1)
+    })
+
     test('a shape cast grazing a small obstacle diagonally hits it (its overlap is shorter than the cast\'s step)', () => {
         const ctx = setup(engine)
         const small = ctx.add(new Mesh(new BoxGeometry(0.0625, 0.0625, 0.0625)))
@@ -1004,6 +1038,24 @@ describe.each(engines)('contract edges on $name', engine => {
         ctx.plugin.releaseHeldContact(col(bc), col(ctx.groundCollider))
         ctx.frames(5)
         expect(events).toEqual(['touchBegin:box+ground'])
+    })
+
+    test('holdContact then the collider removed before the next step: its queued begin is dropped, no end and no late begin', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const col = (c: any) => engine.name === 'rapier' ? ctx.plugin.colliderOf(c) : ctx.plugin.shapesOf(c)[0]
+        const b = ctx.box(1, 0, 3)
+        b.name = 'box'
+        const bc = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        bc.contactEvents = true
+        bc.hitEvents = true
+        ctx.frame()
+        const events: string[] = []
+        for (const t of ['touchBegin', 'touchEnd', 'colliderTouchBegin', 'colliderTouchEnd', 'hit']) ctx.plugin.addEventListener(t, () => events.push(t))
+        expect(ctx.plugin.holdContact(col(bc), col(ctx.groundCollider), {point: {x: 0, y: 0, z: 0}, normal: {x: 0, y: -1, z: 0}, speed: 5})).toBe(true)
+        ctx.ecp.removeComponent(b as any, bc.uuid)
+        ctx.frames(3)
+        expect(events).toEqual([])
     })
 
     test('holdContact on a collider that is rebuilt: the hold goes with the old collider; held again on the new one, the touch goes on', () => {
