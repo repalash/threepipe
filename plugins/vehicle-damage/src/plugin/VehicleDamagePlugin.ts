@@ -32,7 +32,7 @@ import {buildShellLattice, DamageLattice, DamageSolverOptions, DamageState, Shel
 import {BodyLattice, type BodyLatticeOptions, buildBodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
 import {BodyFit, FitMesh, FitWheel, fitBodyToMesh} from '../fit'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
-import type {RapierDamageBodyEventMap} from '../rapier/RapierDamageBody'
+import type {RapierDamageBodyEventMap, RapierDamageContacts} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
 import {DamageDeformer, plainPositions} from '../three/DamageDeformer'
 import {initDamageAttributes} from '../three/attributes'
@@ -399,6 +399,12 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         r.damage?.reset()
     }
 
+    /** The crushes' contacts, counted with the engine's by the physics plugin (see RapierDamageContacts). */
+    private readonly _contacts: RapierDamageContacts = {
+        hold: (cell, other, hit) => { this._rapier()?.holdContact(cell, other, hit) },
+        release: (cell, other) => this._rapier()?.releaseHeldContact(cell, other),
+    }
+
     /** The physics plugin's event options for a component's hull. */
     private _colliderOptions(c: VehicleDamageComponent): ExternalColliderOptions {
         return {contactEvents: c.contactEvents, hitEvents: c.hitEvents, hitThreshold: c.hitThreshold}
@@ -695,6 +701,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             // components' colliders)
             mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
             heldBy: this.heldBy ? collider => this.heldBy?.(collider) ?? null : undefined,
+            // the contact a crush turns off still touches (and hits) in the physics plugin's events
+            contacts: this._contacts,
         })
         damage.intruders = c.intruders
         // its events as the plugin's, for its car (listeners on the plugin last across rebuilds, repairs and new bodies)

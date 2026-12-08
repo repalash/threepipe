@@ -78,6 +78,23 @@ export interface RapierDamageBodyOptions {
     contact?: Partial<typeof CONTACT>
     /** {@link RapierDamageBody.heldBy} from the start. */
     heldBy?: (collider: RAPIER.Collider) => number | null
+    /** {@link RapierDamageBody.contacts} from the start. */
+    contacts?: RapierDamageContacts | null
+}
+
+/**
+ * Where a crush reports the contact it turns off ({@link RapierDamageBody.contacts}): the hull's contact with the
+ * obstacle is off while the lattice carries it, so the physics engine sees no touch there. One collider pair per crush
+ * stands for it: a hull cell whose contact is off (the one nearest the crush's point when it is picked) and the obstacle's
+ * collider (another damage body: its cell nearest that point). `hold` when the crush starts (with the hit: the contact's
+ * point, the normal out of the hull towards the obstacle, the closing speed) or its pair changes (a hull rebuilt on
+ * either side), before the step; `release` the pair it replaced, and when the crush ends. The RapierPhysicsPlugin's
+ * `holdContact` / `releaseHeldContact` take these (VehicleDamagePlugin sets them), so the car's touch and hit events go on
+ * through a crush.
+ */
+export interface RapierDamageContacts {
+    hold(cell: RAPIER.Collider, other: RAPIER.Collider, hit?: {point: V3, normal: V3, speed: number}): void
+    release(cell: RAPIER.Collider, other: RAPIER.Collider): void
 }
 
 /** The events of a {@link RapierDamageBody} ({@link RapierDamageBody.addEventListener}). */
@@ -158,6 +175,10 @@ interface Crush extends ObstacleClass {
      * surface (see _shapeNow). */
     cut?: number[]
     restCut?: number[] | null
+    /** The collider pair that stands for its contact (see RapierDamageContacts), null: none reported. */
+    held: {cell: RAPIER.Collider, other: RAPIER.Collider} | null
+    /** The hit reported with its first pair (null once reported, or when it started again after a rest). */
+    hit: {point: V3, normal: V3, speed: number} | null
 }
 
 /**
@@ -313,6 +334,11 @@ export class RapierDamageBody {
      */
     heldBy: ((collider: RAPIER.Collider) => number | null) | null = null
     /**
+     * Where the crushes report the contacts they turn off (see {@link RapierDamageContacts}); null: not reported (the
+     * physics engine sees no touch between the hull and an obstacle it crushes). Set it before the first crush.
+     */
+    contacts: RapierDamageContacts | null = null
+    /**
      * The other damage body a rigid body is, if any (a {@link DamageRoster} sets it). Two damage bodies crush each other:
      * each presses the other's hull box into its lattice (each to the middle of their overlap), and they share the
      * reactions so that momentum is conserved.
@@ -324,7 +350,10 @@ export class RapierDamageBody {
     readonly contact: typeof CONTACT
 
     private readonly _stepHook: () => void
-    private readonly _detectHook = () => this._detect()
+    private readonly _detectHook = () => {
+        this._detect()
+        this._reportCrushes()
+    }
     private readonly _ownsBody: boolean
     private readonly _o: RapierDamageBodyOptions
     /** The body's velocity before the current step (recorded by the contact search, before the step). */
@@ -412,6 +441,7 @@ export class RapierDamageBody {
         this._rebuildHull(this.lattice.restPos)
         this.parts = new RapierDamageParts(this, options.parts ?? [], (id, state, body) => this._emit({type: 'partChanged', id, state, body}))
         if (options.heldBy) this.heldBy = options.heldBy
+        if (options.contacts) this.contacts = options.contacts
         // after each fixed step, after its impact events (the rigid impacts were fed then): the lattice follows the step
         // just done, so its nodes match the body's pose as it is drawn, and the reactions act in the next step
         this._stepHook = () => {
@@ -812,7 +842,7 @@ export class RapierDamageBody {
                 if (this._onFloor(rotate(conj(q), n))) continue
                 if (!best || closing > best.closing) best = {point, normal: n, closing}
             }
-            if (best) this._startCrush(co, cls, best.point, best.normal)
+            if (best) this._startCrush(co, cls, best.point, best.normal, best.closing)
         }
     }
 
@@ -868,14 +898,15 @@ export class RapierDamageBody {
      * with every hull cell is off from this step. `point` and `normal` (world, out of the body towards the obstacle) are
      * the contact's. Another damage body starts its side of it too.
      */
-    private _startCrush(co: RAPIER.Collider, cls: ObstacleClass, point: V3, normal: V3) {
+    private _startCrush(co: RAPIER.Collider, cls: ObstacleClass, point: V3, normal: V3, closing: number) {
         const t = this.body.translation(), qi = conj(this.body.rotation())
         let c = this._crushOf(co, cls.car)
         const isNew = !c
         if (!c) {
             c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : this._localShape(co, point, normal),
                 shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
-                point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2, pushed: false}
+                point: rotate(qi, sub3(point, v3(t))), friction: (this._friction + co.friction()) / 2, pushed: false,
+                held: null, hit: {point, normal, speed: closing}}
             // the other body's side of the contact holds the split already, if it has started its crush
             if (cls.car) c.pair = cls.car._byBody.get(this.body.handle)?.pair ?? {sides: [this, cls.car], hulls: null, step: -1, overlap: 0,
                 depth: [0, 0], w: [0.5, 0.5], reaction: [-1, -1], limited: [false, false]}
@@ -891,7 +922,7 @@ export class RapierDamageBody {
         // the other damage body crushes too (it may not have found the contact itself: its search is its own)
         const other = cls.car
         if (other && other._crushOf(this.colliders[0], this)?.phase !== 'crush' && this.colliders.length)
-            other._startCrush(this.colliders[0], {body: this.body, car: this, dynamic: true}, point, scale3(normal, -1))
+            other._startCrush(this.colliders[0], {body: this.body, car: this, dynamic: true}, point, scale3(normal, -1), closing)
     }
 
     /** The obstacle's shape in its collider's frame. A shape without a closed form (a triangle mesh, a convex hull) is a
@@ -1298,6 +1329,57 @@ export class RapierDamageBody {
         return c.car ? c.car.colliders : c.collider.isValid() ? [c.collider] : []
     }
 
+    /**
+     * Before each step (after the search, which may start crushes): each crush's contact reported by one collider pair
+     * (see RapierDamageContacts) while any hull cell's contact with it is off. A pair is kept while its two colliders
+     * are there and the cell's contact is still off (a crush's point moves each step: picked again each step, the pair
+     * would end and begin as it moves), else picked again: the hull rebuilt on either side (the old cells are gone).
+     */
+    private _reportCrushes() {
+        if (!this.contacts) return
+        for (const c of this._crushes) {
+            const h = c.held
+            const keep = h && this._cells.has(h.cell.handle) && c.off.has(h.cell.handle) && h.cell.isValid() && h.other.isValid() &&
+                (c.car ? c.car._cells.has(h.other.handle) : h.other === c.collider)
+            if (!keep) this._report(c, this._crushPair(c))
+        }
+    }
+
+    /** Reports a crush's pair (null: none): the new one held, then the old one released. */
+    private _report(c: Crush, pair: Crush['held']) {
+        const h = c.held, r = this.contacts
+        if (h === pair) return
+        c.held = pair
+        if (!r) return
+        if (pair) {
+            try { r.hold(pair.cell, pair.other, c.hit ?? undefined) } catch (e) { console.error('RapierDamageBody: contacts.hold failed', e) }
+            c.hit = null
+        }
+        if (h) try { r.release(h.cell, h.other) } catch (e) { console.error('RapierDamageBody: contacts.release failed', e) }
+    }
+
+    /** The pair that stands for a crush's contact: the cell (contact off) nearest its point and the obstacle's collider. */
+    private _crushPair(c: Crush): Crush['held'] {
+        let cell: RAPIER.Collider | null = null, best = Infinity
+        this.colliders.forEach((co, k) => {
+            if (!c.off.has(co.handle)) return
+            const d = len3(sub3(this._cellCenters[k], c.point))
+            if (d < best) { best = d; cell = co }
+        })
+        if (!cell) return null
+        if (!c.car) return c.collider.isValid() ? {cell, other: c.collider} : null
+        // the other's cell nearest the point (in its body's frame)
+        const t = this.body.translation(), q = this.body.rotation(), ob = c.car.body
+        const pw = add3(v3(t), rotate(q, c.point)), po = rotate(conj(ob.rotation()), sub3(pw, v3(ob.translation())))
+        let other: RAPIER.Collider | null = null
+        best = Infinity
+        c.car.colliders.forEach((co, k) => {
+            const d = len3(sub3(c.car!._cellCenters[k], po))
+            if (d < best) { best = d; other = co }
+        })
+        return other ? {cell, other} : null
+    }
+
     /** Whether a hull cell is inside a crush's obstacle deeper than `restSlop`. */
     private _overlaps(cell: RAPIER.Collider, c: Crush) {
         for (const oc of this._obstacleColliders(c)) {
@@ -1315,6 +1397,7 @@ export class RapierDamageBody {
 
     private _endCrush(c: Crush) {
         if (c.phase === 'crush') this._emit({type: 'crushEnd', other: c.car?.colliders[0] ?? c.collider, reason: 'removed'})
+        this._report(c, null)
         this.damage.releaseObstacle(c.key)
         this._crushes.splice(this._crushes.indexOf(c), 1)
         if (this._byCollider.get(c.collider.handle) === c) this._byCollider.delete(c.collider.handle)

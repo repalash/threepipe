@@ -163,6 +163,37 @@ describe('VehicleDamagePlugin with components', () => {
         expect(touches.filter(t => t.startsWith('touchEnd') && t.includes('car'))).toContain('touchEnd:car+ground')
     })
 
+    test('a crush (the engine\'s contact off) still touches the wall in the physics events: begun with a hit at the crush\'s start, no end while it lasts', () => {
+        const ctx = setup()
+        const {car, comp, ground, wall} = arena(ctx)
+        comp.contactEvents = true
+        comp.hitEvents = true
+        const physics = ctx.physics
+        const name = (o: unknown) => o === car ? 'car' : o === ground ? 'ground' : o === wall ? 'wall' : '?'
+        // each event with the frame it came in
+        const log: string[] = []
+        const clock = {frame: 0}
+        for (const t of ['touchBegin', 'touchEnd', 'hit']) physics.addEventListener(t as any, (e: any) => { if (name(e.objectA) === 'wall' || name(e.objectB) === 'wall') log.push(clock.frame + ' ' + t) })
+        for (const t of ['crushStart', 'crushEnd'] as const) ctx.damage.addEventListener(t, () => log.push(clock.frame + ' ' + t))
+        ctx.ecp.start()
+        comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+        for (clock.frame = 1; clock.frame <= 240; clock.frame++) ctx.frame()
+        const at = (t: string) => log.filter(l => l.endsWith(' ' + t)).map(l => +l.split(' ')[0])
+        const [start] = at('crushStart'), [end] = at('crushEnd')
+        expect(start).toBeGreaterThan(0)
+        expect(end).toBeGreaterThan(start)
+        // the touch begins with the crush (the frame after its start: the hold is reported before the next step), with
+        // its hit (the closing speed about the car's), and goes on through it
+        expect(at('touchBegin')[0]).toBeLessThanOrEqual(start + 1)
+        expect(at('hit')[0]).toBeLessThanOrEqual(start + 1)
+        expect(at('touchEnd').filter(f => f <= end)).toEqual([])
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        // stopped: the touch ends (the crush's pair released with it)
+        ctx.ecp.stop()
+        expect(at('touchEnd').length).toBeGreaterThan(0)
+        expect(at('touchBegin').length).toBe(at('touchEnd').length)
+    })
+
     test('saveDamage: the settled damage is kept with the component and the next play (or a loaded scene) starts from it', () => {
         const ctx = setup()
         const {car, comp} = arena(ctx)
