@@ -7,7 +7,7 @@
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as CANNON from '@threepipe/cannon-es'
-import {Group, Vector3} from 'three'
+import {BoxGeometry, Group, Mesh, Vector3} from 'three'
 import {PhysicsTestEngine, setupPhysicsViewer} from './physics-test-viewer'
 
 let tp: typeof import('threepipe')
@@ -213,6 +213,23 @@ describe('RapierPhysicsPlugin options', () => {
         const g = ctx.plugin.colliderOf(ctx.groundCollider)
         expect(g.activeHooks()).toBe(RAPIER.ActiveHooks.NONE)
         expect(g.solverGroups() >>> 0).toBe(0xffffffff)
+    })
+
+    test('a collider made a sensor by colliderOptions is the sensor in sensorEnter / sensorExit (not the body passing through it)', () => {
+        const ctx = setup(rapier)
+        const gate = ctx.add(new Mesh(new BoxGeometry(2, 0.2, 2)))
+        gate.position.set(0, 2, 0)
+        gate.updateMatrixWorld(true)
+        ctx.plugin.colliderOptions = (c: any) => c.object === gate ? {sensor: true} : undefined
+        const gc = ctx.ecp.addComponent(gate as any, tp.PhysicsColliderComponent).component
+        expect(gc.sensor).toBe(false)
+        expect(ctx.plugin.colliderOf(gc).isSensor()).toBe(true)
+        const ball = ctx.ball(0.2, 0, 3.5)
+        const events: [string, any, any][] = []
+        for (const t of ['sensorEnter', 'sensorExit']) ctx.plugin.addEventListener(t, (e: any) => events.push([t, e.sensor, e.other]))
+        ctx.frames(90)
+        expect(events.map(e => e[0])).toEqual(['sensorEnter', 'sensorExit'])
+        for (const [, sensor, other] of events) { expect(sensor).toBe(gate); expect(other).toBe(ball) }
     })
 
     test('a collider with the FILTER_CONTACT_PAIRS hook goes through the contact filters; solver groups that do not match push nothing', () => {
