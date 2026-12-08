@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, SphereGeometry, Texture, Vector3} from 'three'
+import {BatchedMesh, Bone, BoxGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
@@ -317,4 +317,28 @@ test('a volume wholly cut away by its alpha cut contains nothing', () => {
     outer.material.map = new Texture()
     sorter.begin(camera, scene, isVolume)
     expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+
+test('a volume the GPU deforms (skinned, morphed) contains nothing: its position buffer is not its shape', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    const sorter = new TransmissionSorter()
+    outer.geometry.morphAttributes.position = [outer.geometry.attributes.position.clone()]
+    outer.updateMorphTargets()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    delete outer.geometry.morphAttributes.position
+    // a skinned glass with the same box, its bone at the origin
+    const geometry = outer.geometry.clone()
+    const count = geometry.attributes.position.count
+    geometry.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(count * 4), 4))
+    geometry.setAttribute('skinWeight', new Float32BufferAttribute(new Float32Array(count * 4).map((_, i) => i % 4 === 0 ? 1 : 0), 4))
+    const skinned = new SkinnedMesh(geometry, outer.material)
+    const bone = new Bone()
+    skinned.add(bone)
+    skinned.bind(new Skeleton([bone]))
+    outer.removeFromParent()
+    scene.add(skinned)
+    scene.updateMatrixWorld()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
 })

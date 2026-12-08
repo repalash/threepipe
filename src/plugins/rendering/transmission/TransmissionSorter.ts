@@ -172,7 +172,9 @@ export class TransmissionSorter {
         if (key === this._containersKey) return
         this._containersKey = key
         this._containers.clear()
-        const volumes = objects.filter(o => !hasOwnBounds(o) && volumeMaterialOf(o, isVolume))
+        // a mesh of instances, and one the GPU deforms (skinned, morphed), as the tracer: its position buffer is not
+        // its shape, so it contains nothing
+        const volumes = objects.filter(o => !hasOwnBounds(o) && !deformed(o) && volumeMaterialOf(o, isVolume))
         for (const object of objects) {
             const sphere = this._worldSphere(object)
             if (!sphere) continue
@@ -301,6 +303,11 @@ export class TransmissionSorter {
 
 // An instanced or batched mesh: its own bounds (computeBoundingBox, computeBoundingSphere) are of all its instances, the
 // bounds of its geometry are of one instance (instanced) or of the untransformed geometries (batched).
+function deformed(object: Object3D): boolean {
+    const o = object as Object3D & {isSkinnedMesh?: boolean, geometry?: BufferGeometry}
+    return !!o.isSkinnedMesh || !!o.geometry?.morphAttributes.position
+}
+
 function hasOwnBounds(object: Object3D): boolean {
     const o = object as Object3D & {isInstancedMesh?: boolean, isBatchedMesh?: boolean}
     return !!o.isInstancedMesh || !!o.isBatchedMesh
