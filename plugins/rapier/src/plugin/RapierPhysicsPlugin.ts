@@ -1,7 +1,6 @@
 import {
     type EventListener,
     physicsEventTypes,
-    ACharacterMover,
     APhysicsComponent,
     AViewerPluginSync,
     BufferGeometry,
@@ -12,6 +11,7 @@ import {
     ICharacterMover,
     IObject3D,
     IPhysicsPlugin,
+    IPhysicsComponentHost,
     ISerializedConfig,
     Object3D,
     onChange,
@@ -186,7 +186,7 @@ export interface RapierPhysicsPluginOptions extends Omit<RapierPhysicsOptions, '
  * ```
  */
 @uiFolderContainer('Rapier Physics')
-export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
+export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
     public static readonly PluginType = 'RapierPhysicsPlugin'
     readonly isPhysicsPlugin = true
     /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
@@ -1200,7 +1200,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c)
         if (live) {
             if (spec.type === 'dynamic') body.setLinvel(live.linvel, true)
-            if (live.mover && mover instanceof ACharacterMover) mover.carryOver(live.mover)
+            if (live.mover) mover.carryOver?.(live.mover)
             mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
         }
         this._needsRedraw = true

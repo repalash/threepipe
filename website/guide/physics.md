@@ -151,7 +151,11 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   not supported (a type added to the contract later reads so for older plugins).
 - `contractVersion`: the `PHYSICS_CONTRACT_VERSION` the plugin implements. It goes up when the contract gets a member
   that callers may use; check it before calling a newer member on a plugin you did not ship with.
-- `createCharacter?(component)`: an engine's own character controller (Rapier's); otherwise the core one runs.
+- Characters: the plugin runs its `CharacterControllerComponent`s itself, on its engine's controller or the core movers
+  (`capabilities.characterController` says which); a mover (`ICharacterMover`) can carry on from the one it replaces.
+
+What the core components call on the plugin (`physicsComponentStarted`, `Stopped`, `Changed`) is a separate interface,
+`IPhysicsComponentHost`, which a plugin implements next to `IPhysicsPlugin` (`getPhysicsComponentHost(viewer)`).
 
 ## Helpers
 

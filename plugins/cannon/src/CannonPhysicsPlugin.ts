@@ -18,6 +18,7 @@ import {
     ICharacterMover,
     IObject3D,
     IPhysicsPlugin,
+    IPhysicsComponentHost,
     ISerializedConfig,
     Matrix4,
     Object3D,
@@ -206,7 +207,7 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  * ```
  */
 @uiFolderContainer('Cannon Physics')
-export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
+export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
     public static readonly PluginType = 'CannonPhysicsPlugin'
     readonly isPhysicsPlugin = true
     /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
@@ -1619,7 +1620,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // cannon-es has no character controller: the core one, on this plugin's queries
         const mover = cr.mover = createCoreCharacter(this, c)
         if (live) {
-            if (live.mover) mover.carryOver(live.mover)
+            if (live.mover) mover.carryOver?.(live.mover)
             mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
         }
         if (this._debugView) this._debugView.needsRebuild = true

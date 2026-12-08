@@ -3,7 +3,6 @@ import type {IObject3D} from '../../core'
 import type {ThreeViewer} from '../../viewer'
 import type {AViewerPluginEventMap} from '../../viewer/AViewerPlugin'
 import type {APhysicsComponent} from './components/APhysicsComponent'
-import type {CharacterControllerComponent} from './components/CharacterControllerComponent'
 
 export interface V3Like {x: number, y: number, z: number}
 export interface Q4Like {x: number, y: number, z: number, w: number}
@@ -262,18 +261,29 @@ export interface PhysicsCapabilities {
     breakableJoints: PhysicsSupport
     /** The same steps from the same state give the same result: on any machine, with the same build, or not. */
     determinism: 'cross-platform' | 'same-build' | false
-    /** Characters run on the engine's own controller ({@link IPhysicsPlugin.createCharacter}) or on the core one. */
+    /**
+     * Who moves the characters of `CharacterControllerComponent`s: the engine's own controller, or the core movers
+     * (`createCoreCharacter`). The plugin runs them either way.
+     */
     characterController: 'engine' | 'core'
 }
 
 // ---------- the contract ----------
 
-/** A character controller run by a physics plugin each fixed step, see {@link IPhysicsPlugin.createCharacter}. */
+/**
+ * A character's controller, run by its physics plugin before each fixed step: the core movers (`KinematicCharacter`,
+ * `DynamicCharacter`) or an engine's own.
+ */
 export interface ICharacterMover {
     /** Before each fixed step: read the component's input, move, write its read-outs. */
     step(dt: number): void
     /** The plugin teleported the character's body ({@link IPhysicsPlugin.setPose}): carry on from `position` (its feet). */
     teleported(position: Vector3): void
+    /**
+     * Carries on from the mover this one replaces (the character's body was made again after a change of its shape or
+     * mode): its velocity, whether it is grounded or jumping, what it stands on, as far as it knows the other's kind.
+     */
+    carryOver?(previous: ICharacterMover): void
     dispose(): void
 }
 
@@ -376,16 +386,15 @@ export interface IPhysicsPlugin {
     /** The contact planes of a shape (at a world pose) with the colliders it overlaps (or is within `margin` of). */
     overlap(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, options?: PhysicsOverlapOptions): PhysicsContactPlane[]
 
-    /**
-     * Runs a character on the engine's own controller. Optional: without it, or when it returns null, the core
-     * controller runs (on {@link shapeCast}, {@link overlap} and {@link raycast}).
-     */
-    createCharacter?(component: CharacterControllerComponent): ICharacterMover | null
+}
 
-    /**
-     * Called by the core physics components when they start (the scene plays), stop, or a state property changes. A
-     * plugin added while components play collects them with {@link startedPhysicsComponents}.
-     */
+/**
+ * What the core physics components call on the viewer's physics plugin when they start (the scene plays), stop, or a
+ * state property changes. A physics plugin implements it next to {@link IPhysicsPlugin}; code outside a plugin has no use
+ * for it. A plugin added while components play collects them with `startedPhysicsComponents`.
+ */
+export interface IPhysicsComponentHost {
+    readonly isPhysicsPlugin: true
     physicsComponentStarted(component: APhysicsComponent): void
     physicsComponentStopped(component: APhysicsComponent): void
     physicsComponentChanged(component: APhysicsComponent, key: string): void
@@ -396,11 +405,20 @@ export interface IPhysicsPlugin {
  * engines is removing one plugin and adding the other.
  */
 export function getPhysicsPlugin(viewer: ThreeViewer | undefined | null): IPhysicsPlugin | undefined {
+    return findPhysicsPlugin(viewer) as IPhysicsPlugin | undefined
+}
+
+/** The viewer's physics plugin as its components' host (see {@link IPhysicsComponentHost}), or undefined. */
+export function getPhysicsComponentHost(viewer: ThreeViewer | undefined | null): IPhysicsComponentHost | undefined {
+    return findPhysicsPlugin(viewer) as IPhysicsComponentHost | undefined
+}
+
+function findPhysicsPlugin(viewer: ThreeViewer | undefined | null): {isPhysicsPlugin: true} | undefined {
     const plugins = viewer?.plugins as Record<string, unknown> | undefined
     if (!plugins) return undefined
     for (const k in plugins) {
-        const p = plugins[k] as IPhysicsPlugin | undefined
-        if (p?.isPhysicsPlugin) return p
+        const p = plugins[k] as {isPhysicsPlugin?: true} | undefined
+        if (p?.isPhysicsPlugin) return p as {isPhysicsPlugin: true}
     }
     return undefined
 }
