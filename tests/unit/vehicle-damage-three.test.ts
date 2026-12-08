@@ -304,6 +304,17 @@ describe('DamageDeformer', () => {
 })
 
 describe('DamageXray (three/examples fat lines)', () => {
+    test('disposed in x-ray mode, the body it hid is shown again', () => {
+        const x = new DamageXray()
+        let bodyVisible = true
+        x.onBodyVisible = v => { bodyVisible = v }
+        x.attach(new Group(), lattice)
+        x.mode = 'xray'
+        expect(bodyVisible).toBe(false)
+        x.dispose()
+        expect(bodyVisible).toBe(true)
+    })
+
     test('draws the skin, inner skin and beams, and the outer nodes, at the lattice\'s positions', () => {
         const L = dented()
         const x = new DamageXray()
