@@ -88,7 +88,7 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     /** A fitted object larger than the stand-in by more than this factor is reported (a model in centimetres). */
     static LARGE_SCALE = 4
     /** The damage lattice's share of the component's `mass` (the stand-in's tuned 800 of 1200 kg), so the lattice's
-     * inertia follows the body's: at the same speed, twice the mass (twice the energy) crushes about sqrt 2 deeper. A
+     * inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with. A
      * `bodyFor` lattice keeps its own `totalMass`. */
     static LATTICE_MASS_SHARE = 2 / 3
     dependencies = [EntityComponentPlugin]

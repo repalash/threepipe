@@ -334,7 +334,7 @@ describe('SoftDamagePlugin with components', () => {
         expect(ctx.physics.physics!.dynamicCount()).toBe(0)
     })
 
-    test('the lattice takes LATTICE_MASS_SHARE of the component mass: twice the mass crushes about sqrt 2 deeper', () => {
+    test('the lattice takes LATTICE_MASS_SHARE of the component mass: twice the mass crushes deeper, as twice the energy can', () => {
         const run = (mass: number) => {
             const ctx = setup()
             const {comp} = arena(ctx)
@@ -349,10 +349,11 @@ describe('SoftDamagePlugin with components', () => {
         expect(heavy.lattice).toBeCloseTo(1600, 3)
         expect(heavy.body).toBeCloseTo(2 * light.body, 1)
         expect(light.front).toBeGreaterThan(0.05)
-        // the same structure at the same speed: twice the energy, so a crush about sqrt 2 deeper (1.51 measured; 1.76
-        // with the lattice at 800 kg whatever the body's mass)
-        expect(heavy.front / light.front / Math.SQRT2).toBeGreaterThan(0.9)
-        expect(heavy.front / light.front / Math.SQRT2).toBeLessThan(1.12)
+        // the same structure at the same speed: twice the energy, so a crush between sqrt 2 (a spring) and 2 (a constant
+        // crush force) times deeper. Measured: 1.51 here, 1.73 with the shape fit; with the lattice at 800 kg whatever
+        // the body's mass, 1.76 and 2.02
+        expect(heavy.front / light.front).toBeGreaterThan(Math.SQRT2 * 0.95)
+        expect(heavy.front / light.front).toBeLessThan(1.9)
     })
 
     test('the impacts log keeps the last FED_LOG entries', () => {

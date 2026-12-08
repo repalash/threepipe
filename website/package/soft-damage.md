@@ -238,7 +238,7 @@ damage.xray = 'over'
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
   - `SoftDamageComponent`: `mass` (kg; the damage lattice gets `SoftDamagePlugin.LATTICE_MASS_SHARE` of it, two
-    thirds, so its inertia follows the body's: at the same speed, twice the mass crushes about √2 deeper), `fit` (fit the stand-in lattice to the object's bounds, else its own size),
+    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice.
