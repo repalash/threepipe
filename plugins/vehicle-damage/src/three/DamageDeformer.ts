@@ -87,12 +87,13 @@ export class DamageDeformer {
     /** The lattice the parts are bound to. */
     get damage() { return this._boundTo }
 
-    /** Binds a mesh (its geometry at rest, in the lattice's frame) to the lattice. A position attribute that is not a
-     * plain Float32 xyz one (interleaved, normalized, another type) is replaced by one (see {@link plainPositions}). */
+    /** Binds a mesh (its geometry at rest, in the lattice's frame) to the lattice. Its positions, normals, uvs and tangents
+     * become plain Float32 attributes where they are not (interleaved, normalized, another type; see
+     * {@link plainDeformAttributes}): give it a geometry of its own (a clone) when the original must stay as it is. */
     addMesh(mesh: Mesh, options: DeformedPartOptions = {}): DeformedPart {
         // the positions are written in place as the lattice moves: as a plain attribute of their own (an interleaved one
         // shares its array with the other attributes)
-        const g = plainPositions(mesh.geometry as BufferGeometry)
+        const g = plainDeformAttributes(mesh.geometry as BufferGeometry)
         // the attributes the damage paint reads, unless the geometry has them already
         if (options.paint && !g.getAttribute('damage')) initDamageAttributes(g)
         const rest = Float32Array.from((g.getAttribute('position') as BufferAttribute).array as ArrayLike<number>)
@@ -242,11 +243,30 @@ function partMoved(part: DeformedPart, positions: ArrayLike<number>) {
 /** The geometry with its positions as a plain Float32 xyz attribute (the deformer writes them in place): an interleaved,
  * normalized or other typed one is replaced by a copy of its values. Returns the geometry. */
 export function plainPositions(g: BufferGeometry) {
-    const a = g.getAttribute('position')
-    if (!(a as BufferAttribute).isBufferAttribute || (a as BufferAttribute).normalized || !(a.array instanceof Float32Array) || a.itemSize !== 3) {
-        const out = new Float32Array(a.count * 3)
-        for (let i = 0; i < a.count; i++) { out[3 * i] = a.getX(i); out[3 * i + 1] = a.getY(i); out[3 * i + 2] = a.getZ(i) }
-        g.setAttribute('position', new BufferAttribute(out, 3))
-    }
+    plainAttribute(g, 'position', 3)
     return g
+}
+
+/**
+ * The geometry with the attributes the deformer writes and reads each frame as plain Float32 ones of their own: the
+ * positions, and the normals, uvs and tangents it has (an interleaved, normalized or other typed one is replaced by a
+ * copy of its values: the fast normal and tangent updates, see normals.ts, index the arrays directly, and skipped a
+ * quantized glTF's normalized uvs or interleaved normals, its tangents left at rest under a dented surface). For the
+ * deformer's own copy of a mesh's geometry. Returns the geometry.
+ */
+export function plainDeformAttributes(g: BufferGeometry) {
+    plainAttribute(g, 'position', 3)
+    if (g.getAttribute('normal')) plainAttribute(g, 'normal', 3)
+    if (g.getAttribute('uv')) plainAttribute(g, 'uv', 2)
+    if (g.getAttribute('tangent')) plainAttribute(g, 'tangent', 4)
+    return g
+}
+
+/** One attribute as a plain Float32 one of `size` components (its values denormalized), unless it is one already. */
+function plainAttribute(g: BufferGeometry, name: string, size: number) {
+    const a = g.getAttribute(name)
+    if ((a as BufferAttribute).isBufferAttribute && !(a as BufferAttribute).normalized && a.array instanceof Float32Array && a.itemSize === size) return
+    const out = new Float32Array(a.count * size), n = Math.min(size, a.itemSize)
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < n; k++) out[size * i + k] = a.getComponent(i, k)
+    g.setAttribute(name, new BufferAttribute(out, size))
 }

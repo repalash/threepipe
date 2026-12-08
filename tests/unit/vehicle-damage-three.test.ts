@@ -272,6 +272,42 @@ describe('DamageDeformer', () => {
         expect(maxDiff(g.getAttribute('tangent').array, ref.getAttribute('tangent').array)).toBeLessThan(1e-4)
     })
 
+    test('tangents follow the dent also when the uvs are normalized integers and the normals and tangents interleaved', () => {
+        const g = surfaceGeometry(0.1)
+        const pos = g.getAttribute('position')
+        // planar uvs, as normalized uint16 (a quantized glTF), from the surface's z and y spans
+        let z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity
+        for (let i = 0; i < pos.count; i++) { z0 = Math.min(z0, pos.getZ(i)); z1 = Math.max(z1, pos.getZ(i)); y0 = Math.min(y0, pos.getY(i)); y1 = Math.max(y1, pos.getY(i)) }
+        const uv = new Uint16Array(pos.count * 2)
+        for (let i = 0; i < pos.count; i++) { uv[2 * i] = Math.round((pos.getZ(i) - z0) / (z1 - z0) * 65535); uv[2 * i + 1] = Math.round((pos.getY(i) - y0) / (y1 - y0) * 65535) }
+        g.setAttribute('uv', new BufferAttribute(uv, 2, true))
+        // the normals and tangents three.js computes, then interleaved in one buffer (7 floats a vertex)
+        const plain = g.clone()
+        plain.setAttribute('uv', new BufferAttribute(Float32Array.from({length: uv.length}, (_, k) => uv[k] / 65535), 2))
+        plain.computeVertexNormals()
+        plain.computeTangents()
+        const inter = new Float32Array(pos.count * 7)
+        for (let i = 0; i < pos.count; i++) {
+            for (let k = 0; k < 3; k++) inter[7 * i + k] = plain.getAttribute('normal').getComponent(i, k)
+            for (let k = 0; k < 4; k++) inter[7 * i + 3 + k] = plain.getAttribute('tangent').getComponent(i, k)
+        }
+        const buf = new InterleavedBuffer(inter, 7)
+        g.setAttribute('normal', new InterleavedBufferAttribute(buf, 3, 0))
+        g.setAttribute('tangent', new InterleavedBufferAttribute(buf, 4, 3))
+        const restTangents = Float32Array.from({length: pos.count * 4}, (_, k) => g.getAttribute('tangent').getComponent(Math.floor(k / 4), k % 4))
+        const d = new DamageDeformer(new DamageLattice(lattice))
+        d.addMesh(new Mesh(g, new MeshBasicMaterial()))
+        d.update(dented(), 1)
+        const t = g.getAttribute('tangent')
+        const now = Float32Array.from({length: pos.count * 4}, (_, k) => t.getComponent(Math.floor(k / 4), k % 4))
+        expect(maxDiff(now, restTangents)).toBeGreaterThan(0.05)
+        // three.js's tangents for the deformed surface, from the same (denormalized) uvs
+        const ref = g.clone()
+        ref.setAttribute('uv', new BufferAttribute(Float32Array.from({length: uv.length}, (_, k) => uv[k] / 65535), 2))
+        ref.computeTangents()
+        expect(maxDiff(now, ref.getAttribute('tangent').array)).toBeLessThan(1e-4)
+    })
+
     test('computeTangentsFast gives three.js computeTangents\' tangents (indexed and not), and skips a geometry without uvs', () => {
         for (const g of [new SphereGeometry(1, 24, 16), new SphereGeometry(1, 12, 8).toNonIndexed()]) {
             const ref = g.clone()
