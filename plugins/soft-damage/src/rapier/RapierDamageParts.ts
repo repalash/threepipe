@@ -247,7 +247,8 @@ export class RapierDamageParts {
                 const sc = col.contactCollider(o, 0)
                 if (sc && -sc.distance > depth) { depth = -sc.distance; n = {x: sc.normal1.x, y: sc.normal1.y, z: sc.normal1.z} }
                 return true
-            }, undefined, this._groups)
+            // a sensor (a checkpoint trigger) pushes nothing: no reason to shrink the box away from it
+            }, this.car.physics.R.QueryFilterFlags.EXCLUDE_SENSORS, this._groups)
             if (!n) return
             // the box's face toward it: the body-frame axis most along the normal (the normal points out of the box)
             const q = b.rotation(), nl = rotate({x: -q.x, y: -q.y, z: -q.z, w: q.w}, n)

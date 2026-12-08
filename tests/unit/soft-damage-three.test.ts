@@ -375,6 +375,25 @@ describe('rigid block of a model part', () => {
         expect(rest!.boundingBox!.max.z).toBeCloseTo(1.715, 5)
     })
 
+    test('the split takes a piece of hundreds of thousands of triangles (no argument-count limit)', () => {
+        // one connected strip of 400,000 triangles inside the block's box (zigzag in z: bounds with a volume)
+        const n = 200_000, pos = new Float32Array(6 * (n + 1)), index = new Uint32Array(6 * n)
+        for (let i = 0; i <= n; i++) {
+            const x = -0.1 + 0.2 * i / n
+            pos.set([x, 0, 0, x, 0.05, (i % 2) * 0.05], 6 * i)
+        }
+        for (let i = 0; i < n; i++) {
+            const a = 2 * i
+            index.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], 6 * i)
+        }
+        const g = new BufferGeometry()
+        g.setAttribute('position', new BufferAttribute(pos, 3))
+        g.setIndex(new BufferAttribute(index, 1))
+        const {block, rest} = splitByBlock(g, {name: 'engine', center: {x: 0, y: 0, z: 0}, half: {x: 0.2, y: 0.2, z: 0.2}})
+        expect(block!.index!.count).toBe(6 * n)
+        expect(rest).toBeNull()
+    })
+
     test('the split keeps each attribute\'s stored values: normalized colours and interleaved data', () => {
         const g = engineGroup()
         const n = g.getAttribute('position').count
