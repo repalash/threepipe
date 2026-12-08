@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `EntityComponentPlugin.GetComponent(obj, Type)` (and `GetComponents`, `GetComponentData`, `GetComponentInParent`, `GetComponentsInParent`) matches instances of `Type` and of its subclasses only (the new `EntityComponentPlugin.ComponentIs`): a component that is only an instance of one of `Type`'s bases no longer matches, so asking for a subclass doesn't return its sibling. A base class without a `ComponentType` of its own (an abstract one) no longer counts as `Object3DComponent`, which every component is (`getComponentTypes`, the new `ownComponentType`). `getComponentsOfType(Base)` finds the subclasses too, as `GetComponents` does
 - `EntityComponentPlugin`'s frame loop no longer calls the empty `preFrame` and `update` of components that don't override them, and doesn't allocate each frame: 2000 components with 1 in 10 updating took 173 us a frame, 32 now (Node)
 - sRGB video textures in `ExtendedShaderMaterial` (shader passes, `ExtendedCopyPass`) are decoded in the shader, as three.js does for a `map` (`DECODE_VIDEO_TEXTURE`): three.js uploads videos linear, so they looked too light
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
