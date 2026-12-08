@@ -17,6 +17,8 @@ import {
     onChange,
     PhysicalMaterial,
     PhysicsBodyComponent,
+    Q4Like,
+    setObjectWorldPose,
     Quaternion,
     serialize,
     ThreeViewer,
@@ -25,6 +27,7 @@ import {
     uiFolderContainer,
     uiMonitor,
     uiToggle,
+    V3Like,
     Vector3,
 } from 'threepipe'
 import type RAPIER from '@dimforge/rapier3d-compat'
@@ -91,6 +94,9 @@ interface DamageRecord {
     keptSaved: boolean
     /** Where the car's own body starts (the object's world pose, without its scale). */
     start: {position: Vector3, quaternion: Quaternion}
+    /** The PhysicsBodyComponent's body as it went (its world pose and velocities), for the car's own body that takes
+     * over when that component is removed mid-play (see _switchBody); null: none. */
+    handoff: {position: V3Like, quaternion: Q4Like, lin: V3Like, ang: V3Like} | null
     deformer: DamageDeformer
     meshes: MeshRecord[]
     xray: ThreepipeDamageXray
@@ -465,14 +471,19 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         const d = r.damage
         const kept: Kept = d ? {state: d.snapshot(), saved: r.savedVersion === d.version} : {state: r.kept, saved: r.keptSaved}
         const b = d?.body.isValid() ? d.body : null
-        const lin = b ? {...b.linvel()} : null, ang = b ? {...b.angvel()} : null
+        // the motion to carry on: the body now, or the PhysicsBodyComponent's as it went (its provider detached before
+        // this, and the physics plugin put the object back at its pose from before the play: the car's own body,
+        // made there at rest, teleported and stopped the car)
+        const live = b ? {position: {...b.translation()}, quaternion: {...b.rotation()}, lin: {...b.linvel()}, ang: {...b.angvel()}} : r.handoff
+        r.handoff = null
         this._remove(c, false)
         this._flushRemovals()
+        if (live && !b) setObjectWorldPose(c.object, live.position, live.quaternion)
         this._create(c, r.pose, kept)
         const now = this._records.get(c)?.damage?.body
-        if (!now || !lin || !ang) return
-        now.setLinvel(lin, true)
-        now.setAngvel(ang, true)
+        if (!now || !live) return
+        now.setLinvel(live.lin, true)
+        now.setAngvel(live.ang, true)
     }
 
     private _afterStep = () => this._guard(() => {
@@ -959,7 +970,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         }
         xray.onChange = () => this._viewer?.setDirty(this)
         const r: DamageRecord = {comp: c, lattice, damage: null, provider, provided, kept: kept.state, keptSaved: kept.saved,
-            start: {position, quaternion}, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1, pose, seq: ++this._seq,
+            start: {position, quaternion}, handoff: null, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1, pose, seq: ++this._seq,
             offHull: null, savedVersion: -1, latticeRotation: turn, parts, partMeshes, loose: new Map()}
         this._records.set(c, r)
         c.deformer = deformer
@@ -1052,6 +1063,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     private _attach(r: DamageRecord, body: RAPIER.RigidBody): readonly RAPIER.Collider[] {
         const p = this._physicsNow()
         if (!p || !body.isDynamic()) return []
+        // a body of the component's again (remade): nothing to hand over
+        r.handoff = null
         const o = r.comp.object
         const damage = this._newDamage(r, p, body)
         r.offHull = damage.addHullListener(() => this._rapier()?.refreshColliders(o))
@@ -1065,6 +1078,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     private _detach(r: DamageRecord, body: RAPIER.RigidBody) {
         const d = r.damage
         if (!d || d.body !== body) return
+        // where it is and how it moves, for a body of the car's own taking over (see _switchBody)
+        if (body.isValid()) r.handoff = {position: {...body.translation()}, quaternion: {...body.rotation()}, lin: {...body.linvel()}, ang: {...body.angvel()}}
         r.kept = d.snapshot()
         r.keptSaved = r.savedVersion === d.version
         this._dropDamage(r, d).dispose()
