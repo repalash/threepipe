@@ -1445,6 +1445,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _beforeStep = () => {
         const p = this.physics!
         const dt = p.dt
+        // removed by the last step's event listeners: out of the world before this step (removals are deferred, see
+        // _flushRemovals; flushed only per frame, a removed body stayed solid for the rest of the frame's steps)
+        this._flushRemovals()
         // a change between the frames left colliders without their touches: those end before the step
         this._settle()
         // forces and inputs for this step, before the characters read theirs
@@ -1456,6 +1459,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         } finally {
             this._inStepHooks = false
         }
+        // and what those hooks removed
+        this._flushRemovals()
+        this._settle()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         if (this._hitInfos.size > 0) {
             // the velocities before the step: a hit's approach speed (after the step the contact has stopped it)

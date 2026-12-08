@@ -289,6 +289,37 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(v.y).toBeCloseTo(-2, 0)
     })
 
+    test('a wall removed in fixedUpdate is gone for the next step of the same frame', () => {
+        const ctx = setup(engine)
+        const wall = ctx.add(new Mesh(new BoxGeometry(0.2, 4, 4)))
+        wall.position.set(1, 2, 0)
+        wall.updateMatrixWorld(true)
+        const wc = ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent).component
+        class Remover extends tp.Object3DComponent {
+            static ComponentType = 'TestWallRemover'
+            done = false
+            fixedUpdate() {
+                const p = new Vector3()
+                tp.getPhysicsPlugin(this.ctx!.viewer)!.getPose(this.object, p)
+                // a step before the ball reaches the wall's face (0.9): remove the wall
+                if (!this.done && p.x > 0.5) { this.done = true; ctx.ecp.removeComponent(wall as any, wc.uuid) }
+            }
+        }
+        ctx.ecp.addComponentType(Remover)
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.25, 16, 12)))
+        ball.position.set(0, 2, 0)
+        ball.updateMatrixWorld(true)
+        ctx.ecp.addComponent(ball as any, {type: 'PhysicsBodyComponent', state: {linearVelocity: [12, 0, 0], gravityScale: 0, linearDamping: 0}})
+        const remover = ctx.ecp.addComponent(ball as any, Remover).component as Remover
+        // long frames (8 steps): the removal and the hit fall in one frame
+        for (let i = 0; i < 4; i++) ctx.frame(1000 / 15)
+        expect(remover.done).toBe(true)
+        const v = new Vector3()
+        ctx.plugin.getVelocity(ball, v)
+        expect(v.x).toBeGreaterThan(11)
+        expect(ball.position.x).toBeGreaterThan(1.5)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)
