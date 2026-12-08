@@ -52,7 +52,7 @@ In a threepipe project import everything from `@threepipe/rapier/plugin`: it use
 The package never imports Rapier at runtime: you pass your module in, so there is one copy of its WebAssembly and any build works:
 
 - `@dimforge/rapier3d-compat`: the standard build (WebAssembly inlined, loaded by `init()`);
-- `@dimforge/rapier3d-deterministic-compat`: bit-identical results across platforms (same API; the types come from the standard build, so it may need `as any as RapierModule`).
+- `@dimforge/rapier3d-deterministic-compat`: bit-identical results across platforms; tell the plugin (`new RapierPhysicsPlugin(RAPIER, {deterministic: true})`) so its `capabilities` say so, since both builds report the same version (same API; the types come from the standard build, so it may need `as any as RapierModule`).
 
 Tested with Rapier 0.21 (the peer range is `~0.21.0`): `RapierPhysics.step` uses rapier.js internals on 0.21 only, and another version gets the public `World.step` and a console warning.
 

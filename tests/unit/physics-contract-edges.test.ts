@@ -56,6 +56,67 @@ function restingBoxInSensor(engine: PhysicsTestEngine) {
 }
 
 describe.each(engines)('contract edges on $name', engine => {
+    test('a throwing event listener does not stop the other listeners, the events or the stepping; reported once', () => {
+        const ctx = setup(engine)
+        for (const x of [-2, 2]) {
+            const b = ctx.box(1, x, 2)
+            ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component.contactEvents = true
+        }
+        const begins: string[] = []
+        let steps = 0
+        ctx.plugin.addEventListener('touchBegin', () => { throw new Error('broken listener') })
+        ctx.plugin.addEventListener('touchBegin', (e: any) => begins.push(e.pairId))
+        ctx.plugin.addEventListener('step', () => { steps++ })
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        ctx.frames(180)
+        const reported = error.mock.calls.length
+        error.mockRestore()
+        // the listener after the throwing one got the begins of both boxes
+        expect(new Set(begins).size).toBeGreaterThanOrEqual(2)
+        expect(steps).toBeGreaterThan(300)
+        expect(ctx.plugin.running).toBe(true)
+        // the same error each time: reported once
+        expect(reported).toBe(1)
+    })
+
+    test('a physics listener can be checked and removed as added (it is wrapped to be guarded)', () => {
+        const ctx = setup(engine)
+        let steps = 0
+        const listener = () => { steps++ }
+        ctx.plugin.addEventListener('step', listener)
+        expect(ctx.plugin.hasEventListener('step', listener)).toBe(true)
+        ctx.frames(2)
+        expect(steps).toBeGreaterThan(0)
+        ctx.plugin.removeEventListener('step', listener)
+        expect(ctx.plugin.hasEventListener('step', listener)).toBe(false)
+        const n = steps
+        ctx.frames(5)
+        expect(steps).toBe(n)
+    })
+
+    test('a failure inside the engine stops the simulation and dispatches an error event', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 5)
+        ctx.frames(2)
+        const errors: unknown[] = []
+        ctx.plugin.addEventListener('error', (e: any) => errors.push(e.error))
+        const target = engine.name === 'rapier' ? ctx.plugin.physics : ctx.plugin.world
+        const key = engine.name === 'rapier' ? 'update' : 'step'
+        const original = target[key]
+        target[key] = () => { throw new Error('engine broke') }
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        ctx.frame()
+        error.mockRestore()
+        expect(ctx.plugin.running).toBe(false)
+        expect((errors[0] as Error)?.message).toBe('engine broke')
+        // set running again: it goes on
+        target[key] = original
+        ctx.plugin.running = true
+        const y = b.position.y
+        ctx.frames(30)
+        expect(b.position.y).toBeLessThan(y - 0.1)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)
@@ -686,6 +747,11 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(t1 - t0).toBeLessThan(1000)
         expect(t2 - t1).toBeLessThan(1000)
     }, 60_000)
+})
+
+test('Rapier: the deterministic build is told by an option (both builds report the same version)', () => {
+    expect(new rp.RapierPhysicsPlugin(RAPIER).capabilities.determinism).toBe('same-build')
+    expect(new rp.RapierPhysicsPlugin(RAPIER, {deterministic: true}).capabilities.determinism).toBe('cross-platform')
 })
 
 describe('contract edges on cannon', () => {

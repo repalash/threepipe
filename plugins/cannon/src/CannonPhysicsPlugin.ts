@@ -1,4 +1,6 @@
 import {
+    type EventListener,
+    physicsEventTypes,
     APhysicsComponent,
     AViewerPluginSync,
     BufferGeometry,
@@ -272,15 +274,21 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         shapeCast: 'emulated',
         overlap: 'emulated',
         dynamicTrimesh: 'emulated',
-        shapes: {box: 'native', sphere: 'native', capsule: 'emulated', cylinder: 'native', cone: 'emulated', hull: 'emulated', trimesh: 'emulated', heightfield: 'native'},
+        // heightfield: cannon-es's needs square cells (others are prisms) and a dynamic one is its hull
+        shapes: {box: 'native', sphere: 'native', capsule: 'emulated', cylinder: 'native', cone: 'emulated', hull: 'emulated', trimesh: 'emulated', heightfield: 'emulated'},
         gravityScale: 'emulated',
         lockRotation: 'native',
         joints: {fixed: 'native', revolute: 'native', prismatic: 'emulated', spherical: 'native', distance: 'emulated'},
-        jointLimits: {fixed: false, revolute: false, prismatic: 'emulated', spherical: 'native', distance: 'emulated'},
-        jointMotors: {fixed: false, revolute: 'native', prismatic: false, spherical: false, distance: false},
+        // spherical: the twist limit is symmetric (the larger of lower and upper)
+        jointLimits: {fixed: false, revolute: false, prismatic: 'emulated', spherical: 'emulated', distance: 'emulated'},
+        // revolute: a velocity motor; the position mode is a velocity towards the target angle
+        jointMotors: {fixed: false, revolute: 'emulated', prismatic: false, spherical: false, distance: false},
         jointSprings: {fixed: false, revolute: false, prismatic: false, spherical: false, distance: 'native'},
-        breakableJoints: 'native',
-        determinism: 'cross-platform',
+        // cannon-es can't break joints: the plugin reads the equations' forces after each step
+        breakableJoints: 'emulated',
+        // the same JS engine gives the same results; cannon-es and the plugin use Math.pow, exp and atan2, which JS
+        // engines may round differently, so not across browsers
+        determinism: 'same-build',
         characterController: 'core',
     }
 
@@ -369,7 +377,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     // ---------- the frame ----------
 
     private _needsRedraw = false
-    private _errorReported = false
+    private readonly _errorsReported = new Set<string>()
     private _offPreFrame?: () => void
     frameTimeMs = 0
     /** Steps done since the world was made. */
@@ -395,10 +403,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 viewer.setDirty(this)
             }
         } catch (err) {
-            if (!this._errorReported) {
-                this._errorReported = true
-                console.error('CannonPhysicsPlugin: the physics frame failed', err)
-            }
+            this._failed(err)
         }
     }
 
@@ -1971,9 +1976,64 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _dispatch(e: PhysicsEvent) {
+        // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
+        // queue uncleared (it was sent again every step)
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
     }
+
+    /** Logs an error once per distinct message (a later, different error is still seen). */
+    private _report(what: string, err: unknown) {
+        const key = what + ':' + (err instanceof Error ? err.message : String(err))
+        if (this._errorsReported.has(key)) return
+        this._errorsReported.add(key)
+        console.error(`CannonPhysicsPlugin: ${what}`, err)
+    }
+
+    /**
+     * The frame failed outside any listener (the engine or this plugin): the simulation stops (`running` false: a broken
+     * world doesn't go on as if running) and an `error` event says why. Set `running` to try again.
+     */
+    private _failed(err: unknown) {
+        this._report('the physics frame failed; stopped (set running to go on)', err)
+        this.running = false
+        this.dispatchEvent({type: 'error', error: err})
+    }
+
+    // ---------- guarded listeners ----------
+
+    private readonly _guardedListeners = new WeakMap<object, (event: any) => void>()
+
+    /** Listeners of the physics events ({@link physicsEventTypes}) are called guarded: one that throws is reported once
+     * per distinct error and doesn't stop the others, the events or the simulation (as DOM events). */
+    addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+        super.addEventListener(type, (physicsEventTypes as readonly string[]).includes(type) ? this._guarded(listener) as typeof listener : listener)
+    }
+
+    removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
+        super.removeEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
+    }
+
+    hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): boolean {
+        return super.hasEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
+    }
+
+    private _guarded(listener: object) {
+        let g = this._guardedListeners.get(listener)
+        if (!g) {
+            // three calls a listener with the dispatcher, this plugin, as `this`: the same here
+            g = (event: {type: string}) => {
+                try {
+                    (listener as (e: unknown) => void).call(this, event)
+                } catch (err) {
+                    this._report(`a ${event.type} listener threw`, err)
+                }
+            }
+            this._guardedListeners.set(listener, g)
+        }
+        return g
+    }
+
 
     /**
      * Reports the end of a removed collider's touches and overlaps at once (no step will). A pair whose begin is still

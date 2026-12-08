@@ -10,21 +10,21 @@ engines need belongs in core as optional helpers (no adapter layer); approved 20
 
 ## Step 1: correctness and packaging
 
-- [ ] `@threepipe/rapier/plugin` bundles a second three.js: `plugins/rapier/vite.config.js` keeps `three` external on
+- [x] `@threepipe/rapier/plugin` bundles a second three.js: `plugins/rapier/vite.config.js` keeps `three` external on
   the belief that threepipe does too, but threepipe's build inlines three (`vite.config.js` `globals = {}`). Rewrite
   `three` to `threepipe` for the `./plugin` entry (the `.` entry stays plain three.js), as
   `plugins/gaussian-splatting/vite.config.js` does; check the packed tarball.
-- [ ] Peer ranges: `threepipe >=0.7.0` in both engine packages accepts the published 0.7.0 (2026-12-01), which has no
+- [x] Peer ranges: `threepipe >=0.7.0` in both engine packages accepts the published 0.7.0 (2026-12-01), which has no
   physics core. Require the first release that ships `src/plugins/physics`. `cannon-es >=0.20.0` (optional) and
   `@dimforge/rapier3d-compat >=0.21.0` are open while the code uses their internals (cannon: shape arrays, 7-argument
   `getContacts`, `eq.multiplier`, Spring defaults; Rapier: `physicsPipeline.step`, `rawSet.jointSetLimits`): pin to the
   tested minor, and say how to use the deterministic Rapier build.
-- [ ] Capabilities that overstate: cannon `determinism: 'cross-platform'` (cannon-es and the plugin use `Math.pow`,
+- [x] Capabilities that overstate: cannon `determinism: 'cross-platform'` (cannon-es and the plugin use `Math.pow`,
   `exp`, `atan2`, three's slerp, which JS engines may round differently) and `breakableJoints: 'native'` (emulated from
   equation multipliers); cannon revolute position motor, symmetric spherical twist limit and non-square heightfield are
   emulations. Rapier's deterministic detection (`version().includes('deterministic')`) never matches: both 0.21.0
   builds report `"0.21.0"` (run 2026-12-08); take an option instead. Guide table (`website/guide/physics.md`) to match.
-- [ ] A throwing event listener freezes physics silently, in both engines: the event loop has no try/finally (the queue
+- [x] A throwing event listener freezes physics silently, in both engines: the event loop has no try/finally (the queue
   is never cleared and is re-sent every step), and `_preFrame` logs only the first error ever. Catch per listener, clear
   the queue in `finally`, log each distinct error; on an engine (wasm) error stop and dispatch an `error` event.
 - [ ] soft-damage: `RapierDamageBody.fed` grows by an entry per crush step and rigid impact, cleared only by `reset()`:
