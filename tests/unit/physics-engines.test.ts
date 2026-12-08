@@ -325,6 +325,15 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         ctx.plugin.getVelocity(wheel, undefined, w)
         expect(w.x).toBeCloseTo(3, 0)
         expect(wheel.position.y).toBeCloseTo(5, 1)
+        // motorMaxForce is the motor's torque in N m on both engines: 0.1 spins the 1 kg box (1/6 kg m^2) up at about
+        // 0.6 rad/s^2, 0.54 rad/s after 1 s on both (cannon-es 0.20 reached 3 rad/s: its cap acted step-rate times)
+        j.motorMaxForce = 0.1
+        ctx.plugin.reset()
+        ctx.frames(60)
+        ctx.plugin.getVelocity(wheel, undefined, w)
+        expect(w.x).toBeGreaterThan(0.45)
+        expect(w.x).toBeLessThan(0.65)
+        j.motorMaxForce = 100
         if (!ctx.plugin.capabilities.jointLimits.revolute) return
         // limited to +-0.5 rad: the motor turns it to the limit and no further
         j.limitEnabled = true

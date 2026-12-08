@@ -1854,7 +1854,8 @@ describe('contract edges on cannon', () => {
     })
 
     test('touch events go on after the page made 40,000 cannon-es shapes (their ids overflowed cannon-es\'s pair keys)', () => {
-        // cannon-es ids come from a global counter: past 32,767 its contact events carried null shapes
+        // cannon-es ids come from a global counter: past 32,767 cannon-es 0.20's contact events carried null shapes (its
+        // pair keys were i << 16 | j); @threepipe/cannon-es's own keeper has wide keys
         for (let i = 0; i < 40000; i++) new CANNON.Sphere(1)
         const ctx = setup(engines[1])
         const b = ctx.box(1, 0, 2)
@@ -1867,6 +1868,11 @@ describe('contract edges on cannon', () => {
         for (const t of ['touchBegin', 'sensorEnter']) ctx.plugin.addEventListener(t, () => events.push(t))
         ctx.frames(120)
         expect((ctx.plugin.world.bodies[0].shapes[0] as any).id).toBeGreaterThanOrEqual(32768)
+        // the world's own keepers (the plugin replaces none), with wide keys
+        for (const keeper of [ctx.plugin.world.shapeOverlapKeeper, ctx.plugin.world.bodyOverlapKeeper]) {
+            expect(keeper.constructor.name).toBe('OverlapKeeper')
+            expect(keeper.getKey(40001, 40000)).toBe(40000 * 2 ** 26 + 40001)
+        }
         expect(events).toContain('touchBegin')
         expect(events).toContain('sensorEnter')
     })

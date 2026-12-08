@@ -273,7 +273,7 @@ describe('RapierPhysicsPlugin options', () => {
 describe('CannonPhysicsPlugin options', () => {
     const cannon = engines[1]
 
-    /** Two boxes sliding on the ground at 4 m/s, one with materialId 1; returns where each is after 1.5 s. */
+    /** Two boxes sliding on the ground at 4 m/s, one with materialId 1: where each is after 1.5 s, and the rock's up (y). */
     function slide(contactMaterial: ((a: number, b: number, d: any) => any) | null) {
         const ctx = setup(cannon)
         ctx.plugin.contactMaterial = contactMaterial
@@ -283,10 +283,11 @@ describe('CannonPhysicsPlugin options', () => {
         iceCollider.materialId = 1
         ctx.ecp.addComponent(rock as any, tp.PhysicsColliderComponent)
         ctx.frames(90)
-        return {ice: ice.position.x, rock: rock.position.x, ctx, iceCollider}
+        const up = new Vector3(0, 1, 0).applyQuaternion(rock.quaternion)
+        return {ice: ice.position.x, rock: rock.position.x, rockUp: up.y, ctx, iceCollider}
     }
 
-    test('contactMaterial: a materialId selects the pair\'s friction (a frictionless box slides on); without it both stop the same', () => {
+    test('contactMaterial: a materialId selects the pair\'s friction (a box on friction 0.001 slides on); without it both stop the same (Coulomb)', () => {
         const same = slide(null)
         expect(same.ice).toBeCloseTo(same.rock, 3)
         const calls: number[][] = []
@@ -294,20 +295,24 @@ describe('CannonPhysicsPlugin options', () => {
             calls.push([a, b])
             // the plugin's defaults are given: the averaged friction of the two colliders, cannon-es's equation values
             expect(d.contactEquationStiffness).toBe(1e7)
-            // (0, not a small friction: cannon-es caps a friction equation's impulse per step with its force, so a
-            // friction acts about step-rate times stronger than it says; 0.001 still stops a box at 120 Hz)
-            return a === 1 || b === 1 ? {friction: 0} : null
+            // a small friction acts as small (Coulomb: mu times the normal force). On cannon-es 0.20 0.001 stopped the box
+            // within 1.7 m, and 0.01 tipped it over: its solver capped each step's friction impulse with a force
+            return a === 1 || b === 1 ? {friction: 0.001} : null
         })
         expect(calls.some(([a, b]) => a + b === 1)).toBe(true)
-        expect(same.rock).toBeLessThan(2)
+        // the rock (friction 0.5) stops where Coulomb's friction stops it, v^2 / (2 mu g) = 1.63 m (less the damping's
+        // share; Rapier 1.585), sliding, not tipped over (cannon-es 0.20: tipped over at 1.0 m)
+        expect(same.rock).toBeGreaterThan(1.4)
+        expect(same.rock).toBeLessThan(1.7)
+        expect(same.rockUp).toBeGreaterThan(0.99)
         expect(icy.rock).toBeCloseTo(same.rock, 3)
-        // only the damping slows it
-        expect(icy.ice).toBeGreaterThan(5)
+        // the damping and 0.001 g slow it: 5.75 m with no friction, 0.01 m less with it
+        expect(icy.ice).toBeGreaterThan(5.6)
         // the contact material of the ground's material with the icy box's
         const w = icy.ctx.plugin.world as CANNON.World
         const iceShape = icy.ctx.plugin.shapesOf(icy.iceCollider)[0]
         const groundShape = icy.ctx.plugin.shapesOf(icy.ctx.groundCollider)[0]
-        expect(w.getContactMaterial(iceShape.material!, groundShape.material!)!.friction).toBe(0)
+        expect(w.getContactMaterial(iceShape.material!, groundShape.material!)!.friction).toBe(0.001)
     })
 
     test('a materialId changed in place takes the other contact material; updateContactMaterials applies a changed callback', () => {
@@ -344,7 +349,7 @@ describe('CannonPhysicsPlugin options', () => {
         err.mockRestore()
     })
 
-    test('jointMaxForce reaches the constraint equations (1e6 by default), rebuilding live joints; jointBuilt can cap one joint', () => {
+    test('jointMaxForce reaches the constraint equations (1e6 N by default), rebuilding live joints; jointBuilt can cap one joint, in N', () => {
         const ctx = setup(cannon)
         const b = ctx.box(0.5, 0, 4)
         const j = ctx.ecp.addComponent(b as any, tp.PhysicsJointComponent).component
@@ -360,18 +365,28 @@ describe('CannonPhysicsPlugin options', () => {
         expect(forces(j).length).toBeGreaterThan(0)
         expect(forces(j).every((f: number) => f === 500)).toBe(true)
         expect(forces(j2).every((f: number) => f === 500)).toBe(true)
-        // a weaker joint gives under its load. cannon-es caps each step's impulse with an equation's maxForce, so the force
-        // it holds is about maxForce x the step rate: 0.001 at 120 Hz holds 0.12 N, less than the 0.125 kg box's 1.2 N
+        // a weaker joint gives under its load, by the force: the 0.125 kg box weighs 1.23 N. Held by 1 N it falls at
+        // g - 1 / 0.125 = 1.8 m/s^2 (0.9 m in 1 s); 1.5 N holds it. (cannon-es 0.20 capped each step's impulse with the
+        // force: 0.12 N held it at 120 Hz.)
+        const weight = ctx.plugin.getMass(b) * 9.81
+        expect(weight).toBeCloseTo(1.23, 2)
+        let cap = 1
         ctx.plugin.addEventListener('jointBuilt', (e: any) => {
             if (e.component !== j) return
-            for (const eq of e.joint.constraint.equations) { eq.maxForce = 0.001; eq.minForce = -0.001 }
+            for (const eq of e.joint.constraint.equations) { eq.maxForce = cap; eq.minForce = -cap }
         })
         j.collideConnected = true // rebuilds it
         ctx.frames(60)
-        expect(forces(j).every((f: number) => f === 0.001)).toBe(true)
+        expect(forces(j).every((f: number) => f === 1)).toBe(true)
         expect(forces(j2).every((f: number) => f === 500)).toBe(true)
-        expect(b.position.y).toBeLessThan(3)
+        expect(b.position.y).toBeGreaterThan(2.9)
+        expect(b.position.y).toBeLessThan(3.3)
         expect(b2.position.y).toBeGreaterThan(3.9)
+        cap = 1.5
+        ctx.plugin.reset()
+        ctx.frames(60)
+        expect(forces(j).every((f: number) => f === 1.5)).toBe(true)
+        expect(b.position.y).toBeGreaterThan(3.95)
     })
 
     test('the broadphase setting: SAP by default, naive on demand (live, the SAP\'s world listeners gone), a factory wins; queries go on', () => {
