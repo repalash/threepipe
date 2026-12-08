@@ -20,6 +20,8 @@ const DENT_MIN = 0.02
 /** How far a new part's box ends clear of what its dented panel rests on (m). */
 const DENT_CLEARANCE = 0.01
 
+const scale = (v: V3, k: number): V3 => ({x: v.x * k, y: v.y * k, z: v.z * k})
+
 export type PartState = 'attached' | 'hinged' | 'hanging' | 'detached'
 
 export interface PartRuntime {
@@ -34,9 +36,9 @@ export interface PartRuntime {
     /** Joint load (see `_jointLoad`): the part's velocity after the previous step (none right after a change of
      * state). */
     vPrev: V3 | null
-    /** Hinged parts: the opening sense (+1 / -1 about the hinge axis) and the direction from the hinge line to the
-     * part's centre (part frame, perpendicular to the line). */
-    hingeFrame: {sign: number, edgeDir: V3} | null
+    /** Hinged parts: the opening sense (+1 / -1 about the hinge axis), the direction from the hinge line to the part's
+     * centre (part frame, perpendicular to the line) and the hinge axis (body frame; the part's frame at rest). */
+    hingeFrame: {sign: number, edgeDir: V3, axis: V3} | null
     /** Contact impulses on the part from the last step's force events, by the other collider (for pairs whose
      * manifolds read no impulse: triangle meshes, see `RapierDamageBody.handleImpact`). */
     events: Map<number, V3>
@@ -60,6 +62,9 @@ export interface PartRuntime {
  * A part body starts at the body's pose, so its geometry stays in the body's frame (a view freezes the mesh in its
  * dented shape and lets it follow the part's body). Part bodies don't collide with the hull while they may be inside it
  * (`partGroups`), only once a detached part is clear of it (`partGroupsClear`).
+ *
+ * The specs are in the lattice's frame (metres); the bodies, colliders and joints are put in the body's frame and the
+ * world's units (`RapierDamageBody.latticeToBody`), and the loads read back in newtons.
  */
 export class RapierDamageParts {
     readonly parts: PartRuntime[]
@@ -89,7 +94,7 @@ export class RapierDamageParts {
      * Coulomb friction mu N against the slip, and a sticking one none (a lower bound).
      */
     private _jointLoad(p: PartRuntime) {
-        const b = p.body!, v = b.linvel(), m = b.mass(), w = this._world, g = w.gravity, dt = this.car.physics.dt
+        const b = p.body!, v = b.linvel(), m = b.mass(), w = this._world, g = w.gravity, dt = this.car.physics.dt, u = this.car.lengthUnit
         const prev = p.vPrev
         p.vPrev = {x: v.x, y: v.y, z: v.z}
         let jx = m * (v.x - (prev?.x ?? 0) - g.x * dt), jy = m * (v.y - (prev?.y ?? 0) - g.y * dt), jz = m * (v.z - (prev?.z ?? 0) - g.z * dt)
@@ -122,7 +127,7 @@ export class RapierDamageParts {
             sx -= sn * ux; sy -= sn * uy; sz -= sn * uz
             const sl = Math.hypot(sx, sy, sz)
             // sliding: Coulomb friction against the slip
-            if (sl > SLIDING) { const jt = mu * jn / sl; jx += sx * jt; jy += sy * jt; jz += sz * jt }
+            if (sl > SLIDING * u) { const jt = mu * jn / sl; jx += sx * jt; jy += sy * jt; jz += sz * jt }
         })
         p.events.clear()
         // a hinged part at its closed limit rests on the body (a hood on the fenders, a door in its frame), which the
@@ -133,15 +138,16 @@ export class RapierDamageParts {
         if (hf && h) {
             const qc = this.car.body.rotation(), qp = b.rotation()
             const rel = qmul({x: -qc.x, y: -qc.y, z: -qc.z, w: qc.w}, qp)
-            p.angle = 2 * Math.atan2(rel.x * h.axis.x + rel.y * h.axis.y + rel.z * h.axis.z, rel.w) * hf.sign
+            p.angle = 2 * Math.atan2(rel.x * hf.axis.x + rel.y * hf.axis.y + rel.z * hf.axis.z, rel.w) * hf.sign
             if (p.angle < CLOSED_ANGLE) {
-                const ax = rotate(qc, h.axis), e = rotate(qp, hf.edgeDir)
+                const ax = rotate(qc, hf.axis), e = rotate(qp, hf.edgeDir)
                 const nx = hf.sign * (ax.y * e.z - ax.z * e.y), ny = hf.sign * (ax.z * e.x - ax.x * e.z), nz = hf.sign * (ax.x * e.y - ax.y * e.x)
                 const push = jx * nx + jy * ny + jz * nz
                 if (push > 0) { jx -= push * nx; jy -= push * ny; jz -= push * nz }
             }
         }
-        return Math.hypot(jx, jy, jz) / dt
+        // (the world's impulses are kg times its lengths per second: in newtons, divided by its length unit)
+        return Math.hypot(jx, jy, jz) / dt / u
     }
 
     /** Every step: joint loads of loose parts; detached parts start colliding with the body once they had time to
@@ -239,7 +245,7 @@ export class RapierDamageParts {
      * it would fight its joint. Inside it, Rapier pushed it out in one step (7.6 kN on a hood's hinge, torn off).
      */
     private _clearOfObstacles(col: RAPIER.Collider, b: RAPIER.RigidBody, center: V3, half: V3) {
-        const w = this._world, car = this.car
+        const w = this._world, car = this.car, u = car.lengthUnit
         for (let pass = 0; pass < 3; pass++) {
             let n: V3 | null = null, depth = 0
             w.intersectionsWithShape(col.translation(), col.rotation(), col.shape, o => {
@@ -247,13 +253,14 @@ export class RapierDamageParts {
                 const ob = o.parent()
                 if (ob && (ob.handle === b.handle || ob.handle === car.body.handle)) return true
                 const sc = col.contactCollider(o, 0)
-                if (sc && -sc.distance > depth) { depth = -sc.distance; n = {x: sc.normal1.x, y: sc.normal1.y, z: sc.normal1.z} }
+                if (sc && -sc.distance / u > depth) { depth = -sc.distance / u; n = {x: sc.normal1.x, y: sc.normal1.y, z: sc.normal1.z} }
                 return true
             // a sensor (a checkpoint trigger) pushes nothing: no reason to shrink the box away from it
             }, this.car.physics.R.QueryFilterFlags.EXCLUDE_SENSORS, this._groups)
             if (!n) return
-            // the box's face toward it: the body-frame axis most along the normal (the normal points out of the box)
-            const q = b.rotation(), nl = rotate({x: -q.x, y: -q.y, z: -q.z, w: q.w}, n)
+            // the box's face toward it: the lattice-frame axis most along the normal (the normal points out of the box; the
+            // part's body starts at the car body's pose, the box turned as the lattice is in it)
+            const q = this._boxRotation(b), nl = rotate({x: -q.x, y: -q.y, z: -q.z, w: q.w}, n)
             const a = [nl.x, nl.y, nl.z], hk = [half.x, half.y, half.z], ck = [center.x, center.y, center.z]
             let k = 0
             for (let i = 1; i < 3; i++) if (Math.abs(a[i]) > Math.abs(a[k])) k = i
@@ -262,9 +269,15 @@ export class RapierDamageParts {
             hk[k] -= shrink / 2
             ck[k] -= Math.sign(a[k]) * shrink / 2
             half = {x: hk[0], y: hk[1], z: hk[2]}; center = {x: ck[0], y: ck[1], z: ck[2]}
-            col.setHalfExtents(half)
-            col.setTranslationWrtParent(center)
+            col.setHalfExtents(scale(half, u))
+            col.setTranslationWrtParent(car.latticeToBody(center))
         }
+    }
+
+    /** The rotation of a part's box (world): its body's, turned as the lattice is in the car's body. */
+    private _boxRotation(b: RAPIER.RigidBody) {
+        const q = b.rotation(), turn = this.car.options.latticeRotation
+        return turn ? qmul(q, turn) : q
     }
 
     private _body(p: PartRuntime) {
@@ -272,9 +285,13 @@ export class RapierDamageParts {
         const b = this._world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(t.x, t.y, t.z).setRotation(q)
             .setLinvel(v.x, v.y, v.z).setAngvel(w).setLinearDamping(0.05).setAngularDamping(0.3).setCcdEnabled(true))
         const {half: h, center: c} = this._dentedBox(p)
+        // in the body's frame and the world's units, turned as the lattice is in the body
+        const hb = scale(h, this.car.lengthUnit), cb = this.car.latticeToBody(c), turn = this.car.options.latticeRotation
         // force events at any force: the joint load estimate needs the contact impulses of pairs whose manifolds don't
         // carry them (see _jointLoad)
-        const col = this._world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(c.x, c.y, c.z).setMass(p.spec.mass)
+        const desc = R.ColliderDesc.cuboid(hb.x, hb.y, hb.z).setTranslation(cb.x, cb.y, cb.z)
+        if (turn) desc.setRotation(turn)
+        const col = this._world.createCollider(desc.setMass(p.spec.mass)
             .setFriction(0.5).setRestitution(0.1).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0)
             .setCollisionGroups(this._groups), b)
         this._clearOfObstacles(col, b, {...c}, {...h})
@@ -288,20 +305,23 @@ export class RapierDamageParts {
     private _hinge(p: PartRuntime) {
         const R = this.car.physics.R, h = p.spec.hinge!
         p.body = this._body(p)
-        const joint = this._world.createImpulseJoint(R.JointData.revolute(h.point, h.point, h.axis), this.car.body, p.body, true) as RAPIER.RevoluteImpulseJoint
+        // in the body's frame (the part's body starts at its pose: the same frame for both)
+        const point = this.car.latticeToBody(h.point), axis = this.car.latticeToBody(h.axis, true)
+        const joint = this._world.createImpulseJoint(R.JointData.revolute(point, point, axis), this.car.body, p.body, true) as RAPIER.RevoluteImpulseJoint
         joint.setContactsEnabled(false)
         // the opening sense: the part's centre must move along `open` for a positive angle about the axis
         const c = p.spec.box.center, r = {x: c.x - h.point.x, y: c.y - h.point.y, z: c.z - h.point.z}
         const t = {x: h.axis.y * r.z - h.axis.z * r.y, y: h.axis.z * r.x - h.axis.x * r.z, z: h.axis.x * r.y - h.axis.y * r.x}
         const sign = t.x * h.open.x + t.y * h.open.y + t.z * h.open.z >= 0 ? 1 : -1
         joint.setLimits(sign > 0 ? 0 : -h.maxAngle, sign > 0 ? h.maxAngle : 0)
-        p.hingeFrame = hingeFrame(p.spec, sign)
+        const f = hingeFrame(p.spec, sign)
+        p.hingeFrame = {sign, edgeDir: this.car.latticeToBody(f.edgeDir, true), axis}
         // hinge friction: a velocity motor towards 0 (the flapping settles)
         joint.configureMotorVelocity(0, 2)
         // the latch springs it open a little: a spin about the hinge line (the centre of mass moves on its circle, else
         // the joint would have to correct the linear velocity, a load that isn't there)
         const q = this.car.body.rotation(), kick = 1.5 * sign, t0 = this.car.body.translation()
-        const ax = rotate(q, h.axis), w = p.body.angvel(), v = p.body.linvel(), com = p.body.worldCom(), hp = rotate(q, h.point)
+        const ax = rotate(q, axis), w = p.body.angvel(), v = p.body.linvel(), com = p.body.worldCom(), hp = rotate(q, point)
         const r0 = {x: com.x - t0.x - hp.x, y: com.y - t0.y - hp.y, z: com.z - t0.z - hp.z}
         p.body.setAngvel({x: w.x + ax.x * kick, y: w.y + ax.y * kick, z: w.z + ax.z * kick}, true)
         p.body.setLinvel({x: v.x + kick * (ax.y * r0.z - ax.z * r0.y), y: v.y + kick * (ax.z * r0.x - ax.x * r0.z), z: v.z + kick * (ax.x * r0.y - ax.y * r0.x)}, true)
@@ -313,7 +333,7 @@ export class RapierDamageParts {
 
     private _hang(p: PartRuntime) {
         const R = this.car.physics.R
-        const i = p.mounts.findIndex(Boolean), m = p.spec.mounts![i]
+        const i = p.mounts.findIndex(Boolean), m = this.car.latticeToBody(p.spec.mounts![i])
         p.body = this._body(p)
         p.joint = this._world.createImpulseJoint(R.JointData.spherical(m, m), this.car.body, p.body, true)
         p.joint.setContactsEnabled(false)
@@ -331,8 +351,9 @@ export class RapierDamageParts {
         // torn off in a hit, the panel keeps part of the body's speed from before the impact (the body has already
         // stopped against the obstacle) and pops up as it lets go; it collides with the body once out of the hull
         if (pop || !wasLoose) {
-            const v0 = this.car.preImpactVelocity, v = p.body.linvel()
-            p.body.setLinvel({x: v.x + v0.x * 0.4, y: v.y + 2.5 + Math.max(0, v0.y) * 0.4, z: v.z + v0.z * 0.4}, true)
+            // (the velocity before the impact is the lattice's, m/s: in the world's units here, the pop 2.5 m/s up)
+            const u = this.car.lengthUnit, v0 = scale(this.car.preImpactVelocity, u), v = p.body.linvel()
+            p.body.setLinvel({x: v.x + v0.x * 0.4, y: v.y + 2.5 * u + Math.max(0, v0.y) * 0.4, z: v.z + v0.z * 0.4}, true)
         }
         p.carContactIn = Math.round(CLEAR_DELAY / this.car.physics.dt)
         p.state = 'detached'

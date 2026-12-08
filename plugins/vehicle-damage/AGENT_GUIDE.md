@@ -11,12 +11,15 @@ Contents: [The car frame](#the-car-frame) · [threepipe](#threepipe) · [three.j
 
 ## The car frame
 
-Everything is in the car's own frame: **+z forward, +y up, +x left, the origin on the ground under the middle of the
-body, in metres**. Before anything else, put the model in that frame:
+Everything is in the car's own frame (the lattice's): **+z forward, +y up, +x left, the origin on the ground under the
+middle of the body, in metres**. Before anything else, put the model in that frame:
 
-- Turn it so the nose points to +z (a glTF car usually faces +z or -z; check where the hood is).
-- Scale it to metres (a car is about 4 to 5 m long). A model in centimetres still works but gets a coarse lattice and a
-  warning.
+- Turn it so the nose points to +z (a glTF car usually faces +z or -z; check where the hood is). With the threepipe
+  plugin you can instead set the component's `forward` and `up` to the model's axes (`forward: [1, 0, 0]` for a model
+  facing +x): the meshes are turned into the car frame before the fit, so it fits as the model turned to +z.
+- Scale it to metres (a car is about 4 to 5 m long). With the threepipe plugin a scene in other units sets the
+  RapierPhysicsPlugin's `lengthUnitsPerMeter` (100 for centimetres) instead: the meshes are converted to metres before
+  the fit. A model in centimetres in a scene that says metres still works but gets a coarse lattice and a warning.
 - Move it so the wheels stand on y = 0 and the body's middle (between its front and rear ends, not between the axles)
   is at z = 0. The lattice is always centred on z = 0; a body off centre is noted by the fit.
 - Keep the wheels as separate meshes (a node per wheel). A car whose wheels are merged into the body mesh fits badly:
@@ -55,10 +58,13 @@ console.log(vehicle.bodyFit?.notes) // what the fit assumed
 damage.xray = 'over' // see the lattice
 ```
 
-- **The lattice** (`component.fit`): `'shape'` (the default) fits a body description to the car's meshes
-  ([Auto-fit](#auto-fit)); `'bounds'` scales the package's stand-in body (an 80s three-box car) to their bounds;
-  `'none'` uses the stand-in as it is. `damage.bodyFor = component => bodyLattice(...)` overrides all three with your
-  own body (a hand-written description).
+- **The lattice**, from the first that gives one: the plugin's `damage.bodyProvider = (component, {size, totalMass}) =>
+  ({lattice, parts})` (any body, the rest not used); the component's `body` (data saved with it: `description`, `zones`,
+  `beams`, `keyPoints`, `blocks`, `parts`), each field it gives replacing the fit's; the component's `fit`: `'shape'`
+  (the default) fits a body description to the car's meshes ([Auto-fit](#auto-fit)), `'bounds'` scales the package's
+  stand-in body (an 80s three-box car) to their bounds, `'none'` uses the stand-in as it is. So `vehicle.body =
+  {blocks: [engine]}` puts an engine block in the shape-fitted lattice, and `vehicle.body = {description}` replaces the
+  fitted description with yours (scaled to the bounds). Points and boxes in `body` are in the car frame, metres.
 - **The wheels** are found by name (`wheel`, `tyre`, `tire`, but not `steer`, `arch`, `well`, `house`: see
   `damage.wheelNames` and `notWheelNames`) or by `userData.vehicleDamageWheel = true`; `false` makes a wheel-named object
   (and all under it) body. The wheels are left out of the fit and of the bending, and their bounds give the axles.
@@ -298,7 +304,7 @@ at each height) and derives each field by a rule (`FIT_RULES`, see `bodyFromProf
 - **Without wheels** the axles are found at the wheel arches (the underside near the sides rising above the sills), or
   put 31 % of the length either side of the middle, and the fit says so in `notes`.
 - **Overrides**: `fitBodyToMesh(meshes, {wheels, overrides: {firewallZ: 0.8}})` keeps a hand-measured field. A whole
-  hand-written description replaces the fit (`bodyFor` in the plugin).
+  hand-written description replaces the fit (the component's `body.description` in the plugin).
 - **Units**: `unit` is the model's units per metre (100 for centimetres); the description comes back in the model's
   units.
 

@@ -41,7 +41,9 @@ export type DamagePairFilter = (collider1: number, collider2: number, body1: num
 /**
  * What the crush needs from a physics engine, for one damage body (with what the rigid impacts need,
  * {@link DamageBodyEngine}; the ids are the contact filter's). `C` is the engine's collider, `B` its rigid body.
- * Vectors and quaternions are plain objects, new on each call; the world frame is the engine's.
+ * Vectors and quaternions are plain objects, new on each call; the world frame is the engine's, in metres (an engine in
+ * other units converts: the crush's speeds, distances and impulses are SI). The damage body's own body is posed as its
+ * lattice's frame (`translation`, `rotation`, `localCom`); another damage body's pose is asked of its own engine.
  */
 export interface DamageEngine<C, B> extends DamageBodyEngine<C, B> {
     /** The fixed step (s). */
@@ -122,7 +124,8 @@ export interface DamageCrushOptions<C, B> {
     readonly contact: typeof CONTACT
     /** The hull's friction (a crush's is the mean of it and the obstacle's). */
     readonly friction: number
-    /** A crush's impulse in a step is reported (`impact`) from this (N s). */
+    /** A crush's impulse in a step is reported (`impact`) from this (N s; the adapter's from its setting relative to the
+     * body's mass). */
     readonly impactThreshold: number
     /** The crush of the other damage body a rigid body is, if any (two damage bodies crush each other). */
     readonly crushOf: (body: B) => DamageCrush<C, B> | null
@@ -257,8 +260,10 @@ const DETECT_MARGIN = 0.005
 const DETECT_TOUCH = 0.001
 /** The share of a crush's summed reactions kept per step, for its normal: the last few steps count. */
 const NORMAL_DECAY = 0.8
-/** The summed reactions a crush starts with, along the contact's normal (N s): the first pushes don't turn it alone. */
-const NORMAL_PRIOR = 100
+/** The summed reactions a crush starts with, along the contact's normal, as a speed change of the lattice's mass (m/s:
+ * 100 N s on the stand-in's 800 kg): the first pushes don't turn it alone, whatever the body weighs (the pushes scale
+ * with its mass). */
+const NORMAL_PRIOR = 0.125
 /** A resting crush contact whose cells are all clear of its obstacle ends once the lattice sleeps or the hull is this
  * far from it (m). */
 const CLEAR_DISTANCE = 0.25
@@ -543,7 +548,7 @@ export class DamageCrush<C, B> {
         const isNew = !c
         if (!c) {
             c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : localShape(E, co, point, normal),
-                shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
+                shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR * this.owner.damage.lattice.totalMass)),
                 point: rotate(qi, sub3(point, v3(t))), friction: (this._s.friction + E.friction(co)) / 2, pushed: false,
                 held: null, hit: {point, normal, speed: closing}}
             // the other body's side of the contact holds the split already, if it has started its crush
@@ -578,7 +583,8 @@ export class DamageCrush<C, B> {
         // the hulls the contact started with (see CrushPair)
         const p = c.pair!, i = p.sides[0] === this ? 0 : 1
         const hulls = p.hulls ??= [p.sides[0]._pairHull(), p.sides[1]._pairHull()]
-        const car = c.car!, ot = v3(E.translation(car.owner.body)), oq = E.rotation(car.owner.body), other = hulls[1 - i], mine = hulls[i]
+        // the other's pose from its own engine: its lattice's frame (which may be turned in its body)
+        const car = c.car!, ot = v3(car.engine.translation(car.owner.body)), oq = car.engine.rotation(car.owner.body), other = hulls[1 - i], mine = hulls[i]
         const ax = (a: V3) => rotate(qi, rotate(oq, a))
         const axes: [V3, V3, V3] = [ax({x: 1, y: 0, z: 0}), ax({x: 0, y: 1, z: 0}), ax({x: 0, y: 0, z: 1})]
         const center = rotate(qi, sub3(ot, t))
@@ -751,7 +757,7 @@ export class DamageCrush<C, B> {
      */
     react() {
         let ended = false
-        const dt = this.engine.dt, damage = this.owner.damage, max = damage.options.maxDisplacement
+        const dt = this.engine.dt, damage = this.owner.damage, max = damage.maxDisplacement
         for (const c of this._crushes) {
             const r = damage.obstacleReaction(c.key)
             if (!r) continue
@@ -990,9 +996,9 @@ export class DamageCrush<C, B> {
         })
         if (!cell) return null
         if (!c.car) return E.colliderValid(c.collider) ? {cell, other: c.collider} : null
-        // the other's cell nearest the point (in its body's frame)
-        const body = this.owner.body, t = E.translation(body), q = E.rotation(body), ob = c.car.owner.body
-        const pw = add3(v3(t), rotate(q, c.point)), po = rotate(conj(E.rotation(ob)), sub3(pw, v3(E.translation(ob))))
+        // the other's cell nearest the point (in its lattice's frame: its pose from its own engine)
+        const body = this.owner.body, t = E.translation(body), q = E.rotation(body), ob = c.car.owner.body, OE = c.car.engine
+        const pw = add3(v3(t), rotate(q, c.point)), po = rotate(conj(OE.rotation(ob)), sub3(pw, v3(OE.translation(ob))))
         let other: C | null = null
         best = Infinity
         c.car.cells.forEach((co, k) => {

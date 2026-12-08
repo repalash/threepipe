@@ -33,9 +33,10 @@ export interface CannonDamageBodyOptions {
     collisionFilterGroup?: number
     collisionFilterMask?: number
     material?: CANNON.Material
-    /** Report hull impacts above this impulse per step (N s, default 200): an obstacle's contacts with the hull in the
-     * step together. */
-    impactThreshold?: number
+    /** Report hull impacts that change the body's speed by more than this (m/s, default
+     * {@link CannonDamageBody.IMPACT_SPEED_CHANGE}): an impulse per step over this times the body's mass, an obstacle's
+     * contacts with the hull in the step together. */
+    impactSpeedChange?: number
     /** The hull's grid: cells along the body (default 5) and across it (default 3), overlapping by `overlap` (m). Each
      * cell is the convex hull of its outer nodes (a ConvexPolyhedron). */
     hull?: {slices?: number, across?: number, overlap?: number}
@@ -51,7 +52,7 @@ export interface CannonDamageBodyOptions {
 
 /** The events of a {@link CannonDamageBody} ({@link CannonDamageBody.addEventListener}). */
 export interface CannonDamageBodyEventMap {
-    /** A rigid impact on the hull with an impulse over `impactThreshold`, whether it dents or not (hit feedback,
+    /** A rigid impact on the hull over `impactSpeedChange` (in the body's speed), whether it dents or not (hit feedback,
      * sounds): once per obstacle and step (its contacts with the hull's shapes together). */
     impact: RigidImpactEvent<CANNON.Shape>
     /** The lattice settled (asleep) after moving: the damage is final until the next hit. */
@@ -104,6 +105,8 @@ export class CannonDamageBody {
     heldBy: ((shape: CANNON.Shape) => number | null) | null = null
     /** Where the contact parameters come from (the core's defaults, with the options' overrides). */
     readonly contact: typeof CONTACT
+    /** Default `impactSpeedChange` (m/s): 200 N s on the stand-in's 1200 kg. */
+    static readonly IMPACT_SPEED_CHANGE = 200 / 1200
     /** The hull's grid. */
     static readonly SLICES = 5
     static readonly ACROSS = 3
@@ -143,10 +146,11 @@ export class CannonDamageBody {
             this.offset = {x: -(lo[0] + hi[0]) / 2, y: -(lo[1] + hi[1]) / 2, z: -(lo[2] + hi[2]) / 2}
         }
         this._engine = new CannonDamageEngine(C, world)
-        const o = options, contact = this.contact
+        // the body's mass when read (the body is made below)
+        const o = options, contact = this.contact, mass = () => this.body.mass
         this._impacts = new RigidImpacts(this._engine, this, {
             contact,
-            get impactThreshold() { return o.impactThreshold ?? 200 },
+            get impactThreshold() { return (o.impactSpeedChange ?? CannonDamageBody.IMPACT_SPEED_CHANGE) * mass() },
             frame: () => this.frame(),
             motionBefore: () => this._mCar,
             velocityBefore: (b, p) => {

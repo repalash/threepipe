@@ -96,6 +96,18 @@ closed-form shapes and point distances).
 Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
 turns true after a hit, the lattice has settled, and the body's collider should be rebuilt from the dented nodes.
 
+**Settings relative to the body**, so a 1.2 t car, a 20 t truck and a 200 kg bike behave alike with the same defaults:
+
+- The rigid impact's deadband is a speed change of the lattice's mass: the solver option `minSpeedChange` (0.75 m/s:
+  600 N s on the stand-in's 800 kg lattice); `damage.minImpulse` is it in N s for that body.
+- The backstop is a share of the body's length (the outer nodes' extent along z at rest, `lattice.length`): the solver
+  option `maxDisplacementShare` (0.85 / 4.2: 0.85 m on the 4.2 m stand-in); `damage.maxDisplacement` is it in metres. A
+  crush is at its limit near it.
+- The adapters report an impact from a speed change of the body: `impactSpeedChange` (1/6 m/s: 200 N s on 1200 kg).
+- Speeds stay speeds (`CONTACT.crushSpeed`, `crushEnd`, `minClosing`: a closing speed means the same for any mass), and
+  the lattice's contact lengths stay metres (`footprintReach`, `splatRadius`, `limitMargin`, `restSlop`, the solver's
+  `activationRadius`): they follow its spacing, not the body's size.
+
 ### Pitfalls
 
 - **A fixed timestep.** Step the lattice with the physics step it was fed in (`RapierPhysics` steps at 120 Hz). A
@@ -216,9 +228,14 @@ car.damage.positions // the deformed nodes, in the body's frame
   dented nodes when a crush ends and when the lattice settles. While it crushes, the hull's contact with the obstacle is
   off (`RapierPhysics.contactFilters`) and the lattice carries it; `car.crushing` tells. Pass `body` to use your own (a
   vehicle's chassis): the hull's colliders go on it, and it stays yours.
+- **Frame and units**: the lattice is in metres, +z forward and +y up. `latticeRotation` turns it in the body (a model
+  facing +x: the rotation taking +z to +x); the world's lengths are converted by its `lengthUnit` (Rapier's, scene units
+  in a metre; `body.lengthUnit`), so the hull, the loose parts and the events' points are in the world's units while
+  the lattice, the crush, the read-outs and the events' impulses (N s) and closing speeds (m/s) stay SI.
+  `latticeToBody` / `bodyToLattice` convert a point.
 - **Options**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
-  `friction`, `restitution`, `impactThreshold` (N s per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
+  `friction`, `restitution`, `impactSpeedChange` (m/s of the body's speed per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
   and the rest), `solver` (the lattice's options), `parts` (loose
   panels), `onHull` (called after each hull build: set extra mass properties there, such as a ballast for a lower
   centre of mass than the hull's own).
@@ -282,7 +299,7 @@ car.readouts() // the dent, the crush, the key points
   outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when the lattice settles. cannon-es puts a
   body's centre of mass at its origin, so the lattice's origin is at `offset` in the body's frame (by default, for a body
   made, minus the middle of the lattice at rest; 0 for a given body). `collisionFilterGroup` / `Mask` and `material` go on
-  the hull's shapes; `impactThreshold`, `contact`, `heldBy`, `floor` as on Rapier.
+  the hull's shapes; `impactSpeedChange`, `contact`, `heldBy`, `floor` as on Rapier.
 - **The step**: a fixed step (`world.step(dt)`, or its accumulator: the hooks run on each internal step). Before the
   step's collision detection (a world subsystem, which cannon-es updates first in its step) the motions of the bodies
   near the hull are taken for the closing speeds; after it (`postStep`) the contact equations with the hull's shapes give the impulses (the solver's
@@ -335,7 +352,7 @@ const ecp = viewer.getPlugin(EntityComponentPlugin)!
 
 ecp.addComponent(ground, PhysicsColliderComponent) // fixed colliders: no body above them
 ecp.addComponent(wall, PhysicsColliderComponent)
-const vehicle = ecp.addComponent(carModel, VehicleDamageComponent).component // +z forward, origin on the ground
+const vehicle = ecp.addComponent(carModel, VehicleDamageComponent).component // +z forward, origin on the ground (see forward, up)
 vehicle.contactEvents = true // touchBegin / touchEnd for the car, as for any collider
 ecp.start()
 physics.setVelocity(carModel, {x: 0, y: 0, z: 14}) // the car is a body of the physics plugin's while it plays
@@ -349,9 +366,10 @@ damage.xray = 'over'
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
     thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with),
     `fit` (`'shape'`: a description fitted to the object's meshes, the default; `'bounds'`: the stand-in scaled to
-    their bounds; `'none'`: the stand-in at its own size),
+    their bounds; `'none'`: the stand-in at its own size), `forward` and `up` (the car's axes in the object, default +z
+    and +y: a model facing +x sets `forward` to `[1, 0, 0]`), `body` (see The body below),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
-    `impactThreshold`, `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
+    `impactSpeedChange` (the `impact` events, relative to the body's speed), `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
     the car's hull as a collider's: `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage
     with the scene (in `savedDamage`, a compact string) and the next play starts from it. A settings change keeps the
     damage too (a new fit or size starts it new). `component.damage` is the `RapierDamageBody` while it plays, and
@@ -381,11 +399,51 @@ damage.xray = 'over'
   calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.
 - **Impacts**: every impact of the world goes to the damage bodies through one `DamageRoster` (`damage.roster`), so two
   damaged cars dent each other.
-- **Another body shape**: `damage.bodyFor = component => bodyLattice(...)` (a hand-written description) overrides the
-  component's `fit`. The default is the shape fit; a failed fit warns and falls back to the bounds.
-- **Units**: the physics is in metres (the lattice's 0.25 m spacing, the masses, the dents). A model up to twice the
-  stand-in's size keeps that spacing; a larger one gets a coarser lattice (and the shape fit works at that scale), so a
-  car modelled in centimetres still builds quickly, and a warning says to scale it to metres.
+- **The body**, from the first that gives one:
+  1. the plugin's `bodyProvider` (below): the whole body, the component's `body` and `fit` not used;
+  2. the component's `body` (data, saved with the component), field by field: each field it gives replaces the one the
+     `fit` gives, the rest come from the fit;
+  3. the component's `fit`: `'shape'` (the default) fits a description to the object's meshes (`fitBodyToMesh`; a
+     failed fit warns and falls back to the bounds), `'bounds'` scales the stand-in (an 80s three-box car) to the
+     meshes' bounds, `'none'` uses the stand-in at its own size. The cage is `bodyCage` of the description (the
+     stand-in's own at its own size).
+
+  The component's `body`: `description` (a `BodyDescription` in place of the shape fit's and the stand-in's: scaled to
+  the bounds with `'shape'` or `'bounds'`, it is not measured from the meshes; at its own size with `'none'`), `zones`
+  (the four zones' materials, by `ZONE_NOSE`, `ZONE_CABIN`, `ZONE_TAIL`, `ZONE_DOOR`), the cage's `beams` and the
+  `keyPoints`, rigid `blocks` (an engine block: the lattice folds around it, a crush stops at it) and loose `parts` (a
+  hood on a hinge, a bumper on mounts). So the shape fit with an engine block is the fitted description with the block
+  in it. Points and boxes are in the lattice's frame (metres, +z forward), as the model is (not fitted). A loose part's
+  meshes are those under the car's child named as its `id`: once it comes loose they stop bending and follow its body,
+  and go back on with a repair.
+
+  ```ts
+  vehicle.body = {
+      blocks: [{name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}],
+      parts: [{id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
+          mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}],
+  }
+  ```
+
+  For a body of any other shape (a bike), a body provider gives each car its lattice and parts, with the car's fitted
+  size (its body meshes' bounds, the wheels left out, in the lattice's frame and metres) and lattice mass; it replaces
+  the component's `body` and the fit, and is asked each time a car's damage body is made (call
+  `damage.refreshComponent(component)` for a playing car after changing it):
+
+  ```ts
+  damage.bodyProvider = (component, {size, totalMass}) => {
+      const d = fitBody(MY_TRUCK, size!), cage = bodyCage(d)
+      return {lattice: {...bodyLattice(d, cage.beams, cage.keyPoints, {totalMass}).lattice, blocks}, parts}
+  }
+  ```
+- **Units**: lengths come from the RapierPhysicsPlugin's `lengthUnitsPerMeter` only (100 for a scene in centimetres:
+  a car modelled in centimetres there dents as one in metres). The lattice is in metres inside (its 0.25 m spacing, the
+  dents, the read-outs, the body's points), and the shape fit reads the meshes in that frame (turned onto `forward` and
+  `up`, in metres): a car facing +x, or in centimetres, gets the fit of the metre car facing +z. The component's speeds
+  (`impactSpeedChange`, `hitThreshold`) are m/s. A change of `lengthUnitsPerMeter` applies to the cars started after
+  it. A model up to twice the stand-in's size (in metres) keeps that spacing; a larger one gets a coarser lattice (and
+  the shape fit works at that scale), so a car in centimetres in a scene in metres still builds quickly, and a warning
+  says to set the units.
 - **The x-ray** (`damage.xray`): 'over' draws the lattice over the body; 'xray' hides the body's meshes by their layers (not
   `visible`, which would hide the x-ray under the object and the meshes left out of the damage, such as the wheels).
 - **The paint**: `vehicleDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and

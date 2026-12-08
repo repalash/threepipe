@@ -287,17 +287,20 @@ export function standInBody(opts: {spacing?: number, thickness?: number, seed?: 
  */
 export function fitBody(d: BodyDescription, size: {length: number, width: number, height: number}): BodyDescription {
     const sx = size.width / d.width, sz = size.length / d.length, sy = size.height / roofY(d)
-    return {
+    const fitted: BodyDescription = {
         ...d,
         length: size.length, width: size.width, floorY: d.floorY * sy,
         sections: d.sections.map(s => ({name: s.name, zMin: s.zMin * sz, zMax: s.zMax * sz, top: s.top * sy})),
         beltY: d.beltY * sy, roofHalfWidth: d.roofHalfWidth * sx,
-        endTaper: d.endTaper * sz, endDrop: d.endDrop * sy, endLift: d.endLift === undefined ? undefined : d.endLift * sy,
+        endTaper: d.endTaper * sz, endDrop: d.endDrop * sy,
         crown: d.crown * sy, edgeRadius: d.edgeRadius * Math.min(sx, sy, sz),
         firewallZ: d.firewallZ * sz, bulkheadZ: d.bulkheadZ * sz,
         beads: d.beads.map(b => ({...b, z: b.z * sz})),
         axles: d.axles.map(z => z * sz), mountHalfWidth: d.mountHalfWidth * sx,
     }
+    // only when it has one: a key set to undefined is not data (threepipe's component state refuses an object with one)
+    if (d.endLift !== undefined) fitted.endLift = d.endLift * sy
+    return fitted
 }
 
 /**

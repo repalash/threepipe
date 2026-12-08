@@ -12,7 +12,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import {Quaternion, Vector3} from 'three'
 import {RapierPhysics} from '../../plugins/rapier/src'
 import {buildShellLattice, PartSpec, ShellLattice, standInBody} from '../../plugins/vehicle-damage/src'
-import {DamageRoster, DEFAULT_HULL_GROUPS, interactionGroups, RapierDamageBody, RapierDamageBodyOptions} from '../../plugins/vehicle-damage/src/rapier'
+import {DamageRoster, DEFAULT_HULL_GROUPS, interactionGroups, RapierDamageBody, RapierDamageBodyOptions, RapierDamageEngine} from '../../plugins/vehicle-damage/src/rapier'
 
 let lattice: ShellLattice
 beforeAll(async() => {
@@ -339,7 +339,7 @@ describe('RapierDamageBody', () => {
         const blockLattice = buildShellLattice({...standInBody().lattice, blocks: [engine]})
         let nose = -Infinity
         for (let i = 0; i < blockLattice.numNodes; i++) nose = Math.max(nose, blockLattice.restPos[3 * i + 2])
-        const car = new RapierDamageBody(physics, {lattice: blockLattice, impactThreshold: 0,
+        const car = new RapierDamageBody(physics, {lattice: blockLattice, impactSpeedChange: 0,
             bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
         physics.onImpact(e => car.handleImpact(e))
         let stepReported = 0
@@ -472,6 +472,21 @@ function crash(kind: 'wall' | 'pole' | 'offpole', speed: number, steps = 240) {
     }
     return {physics, car, v, yaw, gaps, crushing}
 }
+
+describe('RapierDamageEngine', () => {
+    test('a body\'s inverse inertia stays its own after another body\'s is read (rapier.js gives its scratch buffer)', () => {
+        // the crush's reaction on a moving obstacle reads the car's and the obstacle's in turn (DamageCrush._applyReaction)
+        const physics = world()
+        const {body: a} = physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {position: {x: 0, y: 2, z: 0}}, {mass: 10})
+        const {body: b} = physics.addBox({x: 2, y: 0.5, z: 0.5}, {position: {x: 6, y: 2, z: 0}}, {mass: 1000})
+        const engine = new RapierDamageEngine(physics)
+        const ia = engine.invInertia(a), ofA = [ia.m11, ia.m22, ia.m33]
+        const ib = engine.invInertia(b)
+        expect([ia.m11, ia.m22, ia.m33]).toEqual(ofA)
+        expect(ib.m11).not.toBe(ia.m11)
+        physics.free()
+    })
+})
 
 describe('the crush (the body moves on through its crush)', () => {
     test('a 50 km/h wall: the speed falls over many steps, not in one, through about half a metre of crush', () => {
@@ -751,7 +766,7 @@ describe('the crush (the body moves on through its crush)', () => {
             // the slab stayed where the crush started: the car slid off it, the hull cells kept off the ground sank into
             // it with nothing pressing the lattice (2.3 m at 5 m/s), and a slab met again deep in the nodes threw them out
             // (the lattice's kinetic energy 7.6e5 J at 10 m/s): within the crush's depth, and no blow-up
-            expect(deepest).toBeGreaterThan(-(car.damage.options.maxDisplacement + 0.1))
+            expect(deepest).toBeGreaterThan(-(car.damage.maxDisplacement + 0.1))
             expect(ke).toBeLessThan(1e5)
             physics.free()
         }
@@ -891,9 +906,10 @@ describe('the crush (the body moves on through its crush)', () => {
 
     test('a long light plank into the side: its small shares on several cells add up before the reporting threshold', () => {
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
-        // the reporting threshold between one cell's share (about 200 N s: the plank meets two cells' bulges) and their
-        // sum (about 400; at the default 200, a share of 207 or 197 decided the test by how the two split it)
-        const car = new RapierDamageBody(physics, {lattice, impactThreshold: 250, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        // the reporting threshold (250 N s on 1200 kg) between one cell's share (about 200 N s: the plank meets two cells'
+        // bulges) and their sum (about 400; at the default 200, a share of 207 or 197 decided the test by how the two split
+        // it)
+        const car = new RapierDamageBody(physics, {lattice, impactSpeedChange: 250 / 1200, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
         const events: number[] = [], eventSteps: number[] = []
         physics.onImpact(e => {
             if (car.isHullCollider(e.collider1.handle) || car.isHullCollider(e.collider2.handle)) { events.push(e.impulse); eventSteps.push(physics.steps) }
@@ -920,7 +936,7 @@ describe('the crush (the body moves on through its crush)', () => {
 
     test('a plank of two colliders (one body) into the side: its colliders\' shares add up as one obstacle\'s', () => {
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
-        const car = new RapierDamageBody(physics, {lattice, impactThreshold: 250, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
+        const car = new RapierDamageBody(physics, {lattice, impactSpeedChange: 250 / 1200, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
         const colliders = new Set<number>()
         let eventMax = 0
         physics.onImpact(e => {
@@ -1018,6 +1034,36 @@ describe('the crush (the body moves on through its crush)', () => {
 })
 
 describe('RapierDamageBody events', () => {
+    test('impacts are reported by the body\'s speed change: at rest on the ground none, at 1.2 t or 12 t; a 0.8 m/s bump into a wall one for both', () => {
+        const run = (k: number, speed: number) => {
+            const physics = world()
+            physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -2.11 - 0.5 - 0.01})
+            const heavy = k === 1 ? lattice : buildShellLattice(standInBody({totalMass: 800 * k}).lattice)
+            const car = new RapierDamageBody(physics, {lattice: heavy, mass: 1200 * k, bodyOptions: {position: {x: 0, y: ON_FLOOR, z: 0}, rotation: FACING_BACK}})
+            physics.onImpact(e => car.handleImpact(e))
+            // settled on its floor first (it starts 1.5 cm above it, on its beads' ridges)
+            for (let i = 0; i < 60; i++) physics.step()
+            let impacts = 0
+            car.addEventListener('impact', () => { impacts++ })
+            // resting: the ground's contact holds its weight, 98 N s a step at 1.2 t, 981 at 12 t
+            for (let i = 0; i < 60; i++) physics.step()
+            const resting = impacts
+            car.body.setLinvel({x: 0, y: 0, z: -speed}, true)
+            for (let i = 0; i < 30; i++) physics.step()
+            const dent = car.readouts().dent
+            physics.free()
+            return {resting, bumped: impacts - resting, dent}
+        }
+        for (const k of [1, 10]) {
+            const r = run(k, 0.8)
+            // (with the old absolute 200 N s, the 12 t car at rest reported its weight as an impact every step)
+            expect(r.resting, `${k}x at rest`).toBe(0)
+            expect(r.bumped, `${k}x bumped`).toBeGreaterThan(0)
+            // under the crush speed: the rigid contact, no dent
+            expect(r.dent, `${k}x dent`).toBe(0)
+        }
+    })
+
     test('a 50 km/h wall crash: crushStart, crush impacts, crushEnd, then settled; repaired after reset; a throwing listener is isolated', () => {
         const physics = world()
         physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -6})

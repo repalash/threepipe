@@ -95,5 +95,19 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   collider pair per crush, re-held after a hull rebuild on either side), the plugin passes it on.
 - [x] 7 snapshot / restore / repairRegion, kept across a settings rebuild (479809ac); saveDamage with a compact encoded
   state (382c5825). Not in a snapshot: loose panels (restore puts them back on).
-- [ ] 8 options and scaling  - [ ] 9 surface
+- [x] 8 options and scaling (feat/vd-options): (a) the component's `body` (description, zones, beams, key points,
+  blocks, parts; data) and the plugin's `bodyProvider` (was `bodyFor`), loose parts' meshes follow their bodies
+  (443feff8; fitBody's `endLift: undefined` fixed first, 581d7857); (b) Q8: `minSpeedChange`, `maxDisplacementShare`,
+  `impactSpeedChange` replace `minImpulse`, `maxDisplacement`, `impactThreshold` (0d20fc67); (c) Q7: the component's
+  `forward` / `up`, lengths from `lengthUnitsPerMeter`, the lattice in metres inside (the commit after). The stand-in's
+  results the same bit for bit across all three (a probe of 19 scenario groups). Found on the way: rapier.js's
+  `effectiveWorldInvInertia` aliases one scratch buffer, so a crush against a moving obstacle used its inverse inertia
+  for the car (fixed, 6a057a21). Follow-ups:
+  - Small bodies: the plugin keeps the lattice spacing at 0.25 m for a model smaller than the stand-in, and the stand-in
+    fitted to 3 m dents about 1/80 as deep at the same speed change (1.5 mm against 12.7 cm), 3.6 m about a quarter; a
+    2 m fit fails to build (twisted prism). With spacing and thickness scaled with the size they dent alike (14-21 cm).
+    For step 5's bikes: scale the spacing down too (a fixed node count), or a bike body of its own.
+  - `CannonDamageBody` has no frame or units options (the plugin does not run on cannon yet).
+  - A change of the physics plugin's `lengthUnitsPerMeter` reaches only the cars started after it.
+- [ ] 9 surface
 
