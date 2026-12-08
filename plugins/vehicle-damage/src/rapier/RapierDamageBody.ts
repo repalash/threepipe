@@ -519,6 +519,9 @@ export class RapierDamageBody {
         if (d >= 0) this.physics.beforeStep.splice(d, 1)
         this._crush.detach()
         this.parts.dispose()
+        // the other damage bodies' crushes against this one end too: its rigid body may stay (given in the options), and a
+        // new damage body on it starts a new contact
+        this._crush.endPeers()
         this._crush.endAll()
         this._impacts.clear()
         this._crush.tracked.length = 0

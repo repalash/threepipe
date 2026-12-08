@@ -330,6 +330,8 @@ export class DamageCrush<C, B> {
     private readonly _byCollider = new Map<number, Crush<C, B>>()
     private readonly _byBody = new Map<number, Crush<C, B>>()
     private _crushKey = 0
+    /** The other damage bodies' crushes that hold a crush against this one (see {@link endPeers}). */
+    private readonly _against = new Set<DamageCrush<C, B>>()
     /** The hull's collider ids, the centre of each cell's points (body frame) and the points, by `cells`' order, and
      * the hull's bounds (body frame). */
     private _cellIds = new Set<number>()
@@ -585,8 +587,10 @@ export class DamageCrush<C, B> {
             if (cls.car) c.pair = cls.car._byBody.get(E.bodyId(body))?.pair ?? {sides: [this, cls.car], hulls: null, step: -1, overlap: 0,
                 depth: [0, 0], w: [0.5, 0.5], reaction: [-1, -1], limited: [false, false]}
             this._crushes.push(c)
-            if (cls.car) this._byBody.set(E.bodyId(cls.car.owner.body), c)
-            else this._byCollider.set(E.colliderId(co), c)
+            if (cls.car) {
+                this._byBody.set(E.bodyId(cls.car.owner.body), c)
+                cls.car._against.add(this)
+            } else this._byCollider.set(E.colliderId(co), c)
             c.shape = this._shapeNow(c)
         }
         if (c.phase !== 'crush' || isNew) this._s.emit({type: 'crushStart', other: cls.car?.cells[0] ?? co, point})
@@ -1079,7 +1083,21 @@ export class DamageCrush<C, B> {
         this.owner.damage.releaseObstacle(c.key)
         this._crushes.splice(this._crushes.indexOf(c), 1)
         if (this._byCollider.get(E.colliderId(c.collider)) === c) this._byCollider.delete(E.colliderId(c.collider))
-        if (c.car && this._byBody.get(E.bodyId(c.car.owner.body)) === c) this._byBody.delete(E.bodyId(c.car.owner.body))
+        if (c.car && this._byBody.get(E.bodyId(c.car.owner.body)) === c) { this._byBody.delete(E.bodyId(c.car.owner.body)); c.car._against.delete(this) }
+    }
+
+    /**
+     * Ends the other damage bodies' crushes against this one (their crushEnd 'removed', their contacts released): this
+     * crush goes (its adapter disposed) while its rigid body may stay (an adapter rebuilt on the same body). Left on,
+     * their crush kept this one, and a new crush on that body took up their pair with it.
+     */
+    endPeers() {
+        const id = this.engine.bodyId(this.owner.body)
+        for (const peer of [...this._against]) {
+            const c = peer._byBody.get(id)
+            if (c && c.car === this) peer._endCrush(c)
+            else this._against.delete(peer)
+        }
     }
 
     /** Ends every crush contact (a reset, a restore, a dispose). */

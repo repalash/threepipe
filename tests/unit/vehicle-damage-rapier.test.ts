@@ -636,6 +636,52 @@ describe('the crush (the body moves on through its crush)', () => {
         physics.free()
     })
 
+    test('a damage body disposed mid-crush on a body that stays (a rebuilt adapter): the other ends its side, and a new damage body on that body starts a new pair', () => {
+        // the plugin rebuilds a car on a PhysicsBodyComponent's body this way (a new damage body, the rigid body kept). No
+        // gravity and no ground, as the momentum test
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const released: string[] = [], held: string[] = []
+        const contacts = {hold: (c: RAPIER.Collider, o: RAPIER.Collider) => { held.push(c.handle + '/' + o.handle) }, release: (c: RAPIER.Collider, o: RAPIER.Collider) => { released.push(c.handle + '/' + o.handle) }}
+        const body = physics.createBody({ccd: true, position: {x: 0, y: 0, z: 3}, rotation: FACING_BACK})
+        const a = new RapierDamageBody(physics, {lattice, body})
+        const b = new RapierDamageBody(physics, {lattice, contacts, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: -3}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        const ends: string[] = []
+        b.addEventListener('crushEnd', e => ends.push(e.reason))
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        b.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        while (!(a.crushing && b.crushing) && physics.steps < 120) physics.step()
+        for (let i = 0; i < 3; i++) physics.step()
+        expect(a.crushing && b.crushing).toBe(true)
+        interface Pair {sides: unknown[]}
+        const crushes = (d: RapierDamageBody) => (d as unknown as {_crush: {_crushes: {car: unknown, pair?: Pair}[]}})._crush._crushes
+        const crushOf = (d: RapierDamageBody) => (d as unknown as {_crush: unknown})._crush
+        roster.remove(a)
+        a.dispose()
+        // the other's side of the contact ended with it (its crushEnd, its contact released)
+        expect(crushes(b).filter(c => c.car === crushOf(a))).toEqual([])
+        expect(ends).toContain('removed')
+        expect(released.length).toBe(held.length)
+        // a new damage body on the same rigid body, still moving into b
+        const a2 = new RapierDamageBody(physics, {lattice, body})
+        roster.add(a2)
+        let pairs = 0
+        for (let i = 0; i < 30; i++) {
+            physics.step()
+            expect(crushes(b).filter(c => c.car === crushOf(a))).toEqual([])
+            for (const c of [...crushes(b), ...crushes(a2)]) {
+                if (!c.pair) continue
+                pairs++
+                expect(new Set(c.pair.sides)).toEqual(new Set([crushOf(b), crushOf(a2)]))
+            }
+        }
+        expect(pairs).toBeGreaterThan(0)
+        physics.free()
+    })
+
     test('a car that ends a step a fraction of a millimetre short of a wall crushes into it in the next', () => {
         // no gravity and no ground: nothing slows the car, so where it ends each step is known
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
