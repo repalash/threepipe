@@ -274,7 +274,7 @@ export class RapierDamageBody {
                 const rec = this._crush.motionsBefore.get(b.handle)
                 return this.carOf?.(b)?.velocityBeforeAt(p) ?? (rec ? pointVelocity(rec, p) : null)
             },
-            crushes: co => this._crush.classify(co) !== null,
+            reportOnly: co => this._crush.classify(co) !== null,
             emit: e => this._emit(e),
             log: f => this._logFed(f),
             impacted: step => { this._crush.lastImpactStep = step },

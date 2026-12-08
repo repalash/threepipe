@@ -101,6 +101,25 @@ describe('CannonDamageBody', () => {
         expect(crate.readouts.dent).toBeLessThan(0.5 * fast.readouts.dent)
     })
 
+    test('a landing on the ground is reported but dents nothing (CONTACT.floorCone, as the crush skips the floor); on a heavy crate below, the crate dents it', () => {
+        const drop = (onCrate: boolean) => {
+            const w = world()
+            if (onCrate) w.addBody(new CANNON.Body({mass: 1000, shape: new CANNON.Box(new CANNON.Vec3(0.4, 0.3, 0.4)), position: new CANNON.Vec3(0, 0.3, 0)}))
+            // 3 m above the ground (or the crate): 7.7 m/s at the landing
+            const c = car(w, 0, 0)
+            c.body.position.y += 3 + (onCrate ? 0.6 : 0)
+            c.body.position.z = -c.offset.z
+            const impacts: number[] = []
+            c.addEventListener('impact', e => impacts.push(e.impulse))
+            for (let i = 0; i < 240; i++) w.step(DT)
+            return {dent: c.readouts().dent, impacts}
+        }
+        const ground = drop(false)
+        expect(ground.impacts.length).toBeGreaterThan(0)
+        expect(ground.dent).toBeLessThan(0.005)
+        expect(drop(true).dent).toBeGreaterThan(0.02)
+    })
+
     test('determinism: the same crash twice gives the same lattice and pose, bit for bit', () => {
         const a = crash(50, {seconds: 1}), b = crash(50, {seconds: 1})
         expect(b.hash).toBe(a.hash)

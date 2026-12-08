@@ -119,8 +119,13 @@ export interface RigidImpactsOptions<C, B> {
     motionBefore(): Motion
     /** Another body's velocity at `p` (world) before the step; null: not recorded (its velocity now is taken). */
     velocityBefore(body: B, p: V3): V3 | null
-    /** An obstacle the body's crush takes (only reported here); none on an engine without a crush. */
-    crushes(collider: C): boolean
+    /**
+     * An impact only reported (`impact`), not fed to the lattice: an obstacle the body's crush takes (its crush starts
+     * before the step), or on an engine without a crush the ground under the body (a non-dynamic obstacle within
+     * CONTACT.floorCone of straight down: a landing, as the crush skips the floor). `dir`: the impulse's direction into
+     * the body, in the lattice's frame.
+     */
+    reportOnly(collider: C, dir: V3): boolean
     emit(e: RigidImpactEvent<C>): void
     log(f: FedImpact): void
     /** The body took an impact in this step (over the threshold). */
@@ -170,9 +175,13 @@ export class RigidImpacts<C, B> {
             let total = points.reduce((s, p) => s + p.j, 0)
             if (!(total > 0)) continue
             const ob = E.parent(other)
+            // the impulse on the body pushes into it: minus the outward normal, in the lattice's frame
+            const nl = rotate(qi, n), nlen = Math.hypot(nl.x, nl.y, nl.z) || 1
+            const dir = {x: -nl.x / nlen, y: -nl.y / nlen, z: -nl.z / nlen}
             // an obstacle that crushes: its crushes start before the step (a contact that reaches the solver closes under
-            // crushSpeed, rests against the dented body, or is on the floor: CONTACT.floorCone), so this is only reported
-            const crushes = this._s.crushes(other)
+            // crushSpeed, rests against the dented body, or is on the floor: CONTACT.floorCone), so this is only reported;
+            // so is the ground under a body on an engine without a crush (see RigidImpactsOptions.reportOnly)
+            const crushes = this._s.reportOnly(other, dir)
             // impulse-weighted contact centre (lattice frame) and in the world
             const c = points.reduce((a, p) => ({x: a.x + p.p.x * p.j / total, y: a.y + p.p.y * p.j / total, z: a.z + p.p.z * p.j / total}), {x: 0, y: 0, z: 0})
             const pw = add3(v3(frame.t), rotate(q, c))
@@ -192,9 +201,6 @@ export class RigidImpacts<C, B> {
                 // nothing closing at the contact: nothing delivered
                 if (!(total > 0)) continue
             }
-            // the impulse on the body pushes into it: minus the outward normal, in the lattice's frame
-            const nl = rotate(qi, n), nlen = Math.hypot(nl.x, nl.y, nl.z) || 1
-            const dir = {x: -nl.x / nlen, y: -nl.y / nlen, z: -nl.z / nlen}
             const vRel = rotate(qi, vRelW)
             // the obstacle moves into the body at minus the body's relative velocity, along dir
             const closing = -(vRel.x * dir.x + vRel.y * dir.y + vRel.z * dir.z)

@@ -237,8 +237,10 @@ car.readouts() // the dent, the crush, the key points
   obstacle (a wall, a pole, another car) does not crush the car deep over many steps while it decelerates: the solver
   stops the car against it as a rigid contact in a step or two (and bounces it off by cannon-es's restitution), and the
   nose dents by that step's impulse. The stand-in at 50 km/h into a wall: 30 cm of front crush (37 cm through Rapier's
-  crush). A light body (a crate) is knocked away and dents by its impulse, capped by its momentum, as on Rapier. No
-  `crushStart` / `crushEnd`, no `contacts`, no loose panels, no `DamageRoster`.
+  crush). A light body (a crate) is knocked away and dents by its impulse, capped by its momentum, as on Rapier.
+  The ground under the car (a static or kinematic body within `CONTACT.floorCone` of straight down: a landing, the
+  car resting on it) is reported but dents nothing, as the crush skips the floor; a dynamic body under it (a crate)
+  dents it. No `crushStart` / `crushEnd`, no `contacts`, no loose panels, no `DamageRoster`.
 - **The body**: a dynamic cannon-es body (made with `mass` and `bodyOptions`, or given in `body`: its shapes, mass and
   settings stay yours, and dispose takes only the hull off it). Its hull is a convex polyhedron per cell of the lattice's
   outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when the lattice settles. cannon-es puts a
