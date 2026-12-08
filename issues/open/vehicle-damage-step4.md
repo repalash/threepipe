@@ -73,10 +73,10 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   game's notes; `./plugin` exports what its doc says (5fe08714, c90d9b6c).
 - [x] 3 adoptBody (#269 0dda0ab4, core fix on #304 74f334df: a re-adopt after a collider swap keeps the body's
   touches, PhysicsPairTracker.replaced)
-- [ ] 4 external colliders: the core part done on #304 (collider providers, physics-collider-provider.md); the
-  package's attach to a PhysicsBodyComponent's body done (feat/vd-attach: the hull through `setColliderProvider`, a
+- [x] 4 external colliders: the core part on #304 (collider providers, physics-collider-provider.md); the
+  package's attach to a PhysicsBodyComponent's body (6a5677b5: the hull through `setColliderProvider`, a
   new damage body with the damage on each new engine body, the fallback back at the stop; a body component that is
-  not dynamic gets no hull, warned). Next: a code API for a body made by hand
+  not dynamic gets no hull, warned). A body made by hand: item 8's body provider
 - [ ] 5 crush.ts + cannon rigid hits
 - [ ] 6 events: the package's done (151a915f: typed events, heldBy policy; wreck-arena daade0f); core on #304:
   `holdContact` / `releaseHeldContact` on both engines (a held count in PhysicsPairTracker, counted with the engine's
