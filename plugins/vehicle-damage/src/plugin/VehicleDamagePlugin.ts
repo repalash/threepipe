@@ -1119,6 +1119,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     }
 
     private readonly _m = new Matrix4()
+    private readonly _m2 = new Matrix4()
     private readonly _p = new Vector3()
     private readonly _q = new Quaternion()
     private readonly _one = new Vector3(1, 1, 1)
@@ -1135,12 +1136,15 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             const t = body.translation(), q = body.rotation()
             const pose = this._m.compose(this._p.set(t.x, t.y, t.z), this._q.set(q.x, q.y, q.z, q.w), this._one)
             for (const m of r.partMeshes.get(id) ?? []) {
-                const mesh = m.mesh, parent = mesh.parent
-                mesh.matrix.multiplyMatrices(pose, m.toBody)
+                const mesh = m.mesh, parent = mesh.parent, matrix = this._m2.multiplyMatrices(pose, m.toBody)
                 if (parent) {
                     parent.updateWorldMatrix(true, false)
-                    mesh.matrix.premultiply(this._inv.copy(parent.matrixWorld).invert())
+                    matrix.premultiply(this._inv.copy(parent.matrixWorld).invert())
                 }
+                // only a change asks for a redraw (a panel at rest, its body asleep, gives the same matrix every frame: a
+                // redraw and a shadow reset each frame kept the viewer from going idle)
+                if (matrix.equals(mesh.matrix)) continue
+                mesh.matrix.copy(matrix)
                 mesh.matrixWorldNeedsUpdate = true
                 moved = true
             }
