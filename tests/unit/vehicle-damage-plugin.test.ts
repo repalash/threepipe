@@ -904,6 +904,30 @@ describe('VehicleDamagePlugin body options', () => {
         return {ctx, car, comp, mesh, changes}
     }
 
+    test('an export of a car with a loose panel sees the panel\'s mesh where it was on the car, and on the panel\'s body again after', () => {
+        const {ctx, comp} = crash((_, c) => { c.body = {parts: [bumper]} }, 600)
+        expect(comp.damage!.parts.states()).toEqual({bumper: 'detached'})
+        const m = comp.deformer!.parts.find(p => p.mesh.name === 'bumper')!.mesh
+        const live = m.matrix.clone()
+        // its own transform before the play (matrixAutoUpdate on: from its position, rotation and scale)
+        const own = new tp.Matrix4().compose(m.position, m.quaternion, m.scale)
+        expect(live.equals(own)).toBe(false)
+        const exporter = ctx.viewer.assetManager.exporter as InstanceType<typeof tp.AssetExporter>
+        exporter.dispatchEvent({type: 'exportFile', obj: ctx.scene as any, state: 'processing', exportOptions: {}})
+        expect(m.matrixAutoUpdate).toBe(true)
+        expect(m.matrix.equals(own)).toBe(true)
+        // frames meanwhile leave it there (the panel's body would move it back)
+        comp.damage!.parts.parts[0].body!.setTranslation({x: 3, y: 2, z: 0}, true)
+        for (let i = 0; i < 5; i++) ctx.frame()
+        expect(m.matrix.equals(own)).toBe(true)
+        exporter.dispatchEvent({type: 'exportFile', obj: ctx.scene as any, state: 'done', exportOptions: {}})
+        expect(m.matrixAutoUpdate).toBe(false)
+        expect(m.matrix.equals(live)).toBe(true)
+        // and it follows the panel's body on
+        ctx.frame()
+        expect(m.matrix.equals(live)).toBe(false)
+    })
+
     test('a loose panel at rest asks for no more redraws (the viewer can go idle after a crash)', () => {
         const {ctx, comp} = crash((_, c) => { c.body = {parts: [bumper]} }, 600)
         const d = comp.damage!
