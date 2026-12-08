@@ -672,14 +672,15 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         const rest = new DamageLattice(lattice)
         // the damage kept with the scene (saveDamage): a lattice of another fit or size can't take it (a new car)
         if (!kept) {
-            kept = {state: null, saved: true}
+            // the start is what savedDamage holds when it is empty (undamaged) or decoded from it; a savedDamage not used
+            // (saveDamage off, or it doesn't fit) is not: the car is written over it once it settles and saveDamage is on
+            kept = {state: null, saved: !c.savedDamage}
             if (c.saveDamage && c.savedDamage) {
                 try {
                     kept.state = rest.decodeState(c.savedDamage)
+                    kept.saved = true
                 } catch (e) {
                     console.warn('VehicleDamageComponent: the saved damage does not fit this car\'s lattice; it starts undamaged', e)
-                    // not what savedDamage holds: the undamaged car is written over it once it settles
-                    kept.saved = false
                 }
             }
         }
