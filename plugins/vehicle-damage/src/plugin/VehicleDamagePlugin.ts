@@ -1,4 +1,5 @@
 import {
+    AViewerPluginEventMap,
     AViewerPluginSync,
     Box3,
     BufferAttribute,
@@ -23,12 +24,14 @@ import {
     uiToggle,
     Vector3,
 } from 'threepipe'
+import type RAPIER from '@dimforge/rapier3d-compat'
 import type {RapierPhysics} from '@threepipe/rapier'
 import type {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {buildShellLattice, DamageSolverOptions, ShellLattice} from '../lattice'
 import {BodyLattice, type BodyLatticeOptions, buildBodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
 import {BodyFit, FitMesh, FitWheel, fitBodyToMesh} from '../fit'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
+import type {RapierDamageBodyEventMap} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
 import {DamageDeformer, plainPositions} from '../three/DamageDeformer'
 import {initDamageAttributes} from '../three/attributes'
@@ -96,8 +99,25 @@ interface DamageRecord {
  * ecp.addComponent(carModel, VehicleDamageComponent)
  * ```
  */
+/** A damage body's event as the plugin sends it: with the car's object and component. */
+export type VehicleDamageEvent<K extends keyof RapierDamageBodyEventMap> = RapierDamageBodyEventMap[K] & {
+    object: IObject3D, component: VehicleDamageComponent,
+}
+
+/** The events of the {@link VehicleDamagePlugin}: each damage body's ({@link RapierDamageBodyEventMap}), for its car. */
+export interface VehicleDamagePluginEventMap extends AViewerPluginEventMap {
+    impact: VehicleDamageEvent<'impact'>
+    crushStart: VehicleDamageEvent<'crushStart'>
+    crushEnd: VehicleDamageEvent<'crushEnd'>
+    partChanged: VehicleDamageEvent<'partChanged'>
+    settled: VehicleDamageEvent<'settled'>
+    repaired: VehicleDamageEvent<'repaired'>
+}
+
+const damageEvents = ['impact', 'crushStart', 'crushEnd', 'partChanged', 'settled', 'repaired'] as const
+
 @uiFolderContainer('Vehicle Damage')
-export class VehicleDamagePlugin extends AViewerPluginSync {
+export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEventMap> {
     public static readonly PluginType = 'VehicleDamagePlugin'
     /** The stand-in body's height (m, its roof), for fitting it to an object's bounds. */
     static readonly STAND_IN_HEIGHT = Math.max(...STAND_IN_BODY.sections.map(s => s.top))
@@ -113,6 +133,12 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
      * `bodyFor` lattice keeps its own `totalMass`. */
     static LATTICE_MASS_SHARE = 2 / 3
     dependencies = [EntityComponentPlugin]
+
+    /**
+     * Whether a collider's body is held by load-limited joints (a guard rail piece on its posts), for every damage body
+     * the plugin makes ({@link RapierDamageBody.heldBy}): set once, it lasts across rebuilds and repairs.
+     */
+    heldBy: ((collider: RAPIER.Collider) => number | null) | null = null
 
     // before the settings: @onChange calls _applyXray as the fields initialise, which reads _records
     private readonly _comps = new Set<VehicleDamageComponent>()
@@ -502,8 +528,13 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
             solver: this.solver,
             bodyOptions: {ccd: c.ccd, angularDamping: c.angularDamping, position, rotation: quaternion},
             mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
+            heldBy: this.heldBy ? collider => this.heldBy?.(collider) ?? null : undefined,
         })
         damage.intruders = c.intruders
+        // its events as the plugin's, for its car (listeners on the plugin last across rebuilds and repairs)
+        for (const type of damageEvents) {
+            damage.addEventListener(type, (e: RapierDamageBodyEventMap[typeof type]) => this.dispatchEvent({...e, object: o, component: c} as never))
+        }
         // the damage kept with the scene (saveDamage): a lattice of another fit or size can't take it (a new car)
         if (c.saveDamage && c.savedDamage) {
             try {

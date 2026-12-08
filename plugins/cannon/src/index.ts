@@ -6,7 +6,7 @@
  */
 export {
     CannonPhysicsPlugin, type AdoptBodyOptions, type CannonPhysicsPluginEventMap, type CannonBodyOptions, type CannonColliderOptions,
-    type CannonContactMaterialOptions,
+    type CannonContactMaterialOptions, type CannonColliderProvider, type ExternalColliderOptions,
 } from './CannonPhysicsPlugin'
 export {CannonDebugView} from './CannonDebugView'
 export {cannonShapes, cannonHull, inflateShape, type CannonShapePart, type CannonShapeOptions} from './cannonShapes'

@@ -9,7 +9,7 @@
  * @module
  */
 export {RapierDamageBody} from './RapierDamageBody'
-export type {RapierDamageBodyOptions, DamageImpact, HullImpact, FedImpact} from './RapierDamageBody'
+export type {RapierDamageBodyOptions, RapierDamageBodyEventMap, DamageImpact, HullImpact, FedImpact} from './RapierDamageBody'
 export {RapierDamageParts, DEFAULT_HULL_GROUPS} from './RapierDamageParts'
 export type {PartState, PartRuntime} from './RapierDamageParts'
 export {DamageRoster} from './DamageRoster'

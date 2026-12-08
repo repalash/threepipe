@@ -169,6 +169,19 @@ colliders change (a rebuilt hull), call `adoptBody` again: a swap sends no body-
 `IPhysicsPlugin` (the signature is the engine's): see [`@threepipe/rapier`](../package/rapier) and
 [`@threepipe/cannon`](../package/cannon).
 
+Engine colliders a package brings for a `PhysicsBodyComponent`'s body (a damage hull on the user's car, which keeps its
+body component, controllers, joints and damping) go through a collider provider:
+`plugin.setColliderProvider(object, {attach(body), detach(body), colliders()}, {contactEvents, hitEvents, hitThreshold})`.
+The plugin calls `attach(body)` each time the component's engine body is made (the play starts, a reset, a setting that
+remakes the body), after the component's own colliders; the colliders it returns take part as an adopted body's do, and
+the body gets no fallback collider. A rebuild of the component's colliders on the same body leaves them; `detach(body)`
+comes before the body goes, and a remade body's new colliders carry its touches on. After the provider changed its
+colliders itself, `plugin.refreshColliders(object)` (no body-level `touchEnd` / `touchBegin` either). Mass: on Rapier the
+colliders keep their own (the component's `mass` scales its collider components' colliders only); on cannon-es, which
+has one mass per body, the provider's optional `mass()` is added to the component's. Set before the play it waits for
+the body; `setColliderProvider(object, null)` detaches it (its touches end) and the fallback comes back. Not for a
+character (ignored, warned).
+
 ### Extending an engine
 
 Engine settings the components don't have go through the engine plugin, never a patch of it:

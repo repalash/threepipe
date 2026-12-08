@@ -199,6 +199,31 @@ describe('VehicleDamagePlugin with components', () => {
         expect(car).toBeTruthy()
     })
 
+    test('the plugin sends each car\'s damage events with its object and component, across rebuilds and repairs', () => {
+        const ctx = setup()
+        const {car, comp} = arena(ctx)
+        const log: string[] = []
+        for (const t of ['impact', 'crushStart', 'crushEnd', 'settled', 'repaired'] as const) {
+            ctx.damage.addEventListener(t, (e: any) => {
+                expect(e.object).toBe(car)
+                expect(e.component).toBe(comp)
+                if (t === 'repaired' || log.at(-1) !== t) log.push(t)
+            })
+        }
+        drive(ctx, comp, 240)
+        expect(log[0]).toBe('crushStart')
+        expect(log).toContain('impact')
+        expect(log).toContain('crushEnd')
+        expect(log.at(-1)).toBe('settled')
+        // a settings rebuild makes a new damage body: the plugin's listeners still hear it
+        log.length = 0
+        comp.mass = 1000
+        // rebuilt with its damage restored: not a repair
+        expect(log).toEqual([])
+        comp.repair()
+        expect(log).toEqual(['repaired'])
+    })
+
     test('a model in centimetres: the lattice is scaled with it (the node count of a model twice the stand-in), with a warning', () => {
         const nodes = (scale: number) => {
             const ctx = setup()
