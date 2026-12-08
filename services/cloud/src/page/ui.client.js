@@ -181,7 +181,8 @@ const UI = (() => {
     }
 
     /* ---------- dialogs: a promise of the input's value (prompt), true (confirm) or what `result(dialog, finish)` gives
-       (custom: undefined keeps it open, then finish(value) closes it); null when cancelled ---------- */
+       (custom: undefined keeps it open, then finish(value) closes it); null when cancelled. While the dialog has
+       data-busy (a request it waits for), Cancel and Escape do nothing: the request's answer would be lost ---------- */
     function dialog({title, text, input, value, placeholder, ok, danger, body, mount, result}) {
         return new Promise(resolve => {
             const d = document.createElement('dialog')
@@ -192,8 +193,9 @@ const UI = (() => {
             document.body.appendChild(d)
             let done = false
             const finish = v => { if (done) return; done = true; d.close(); d.remove(); resolve(v) }
-            d.querySelector('[data-cancel]').addEventListener('click', e => { e.preventDefault(); finish(null) })
-            d.addEventListener('cancel', e => { e.preventDefault(); finish(null) })
+            const busy = () => d.hasAttribute('data-busy')
+            d.querySelector('[data-cancel]').addEventListener('click', e => { e.preventDefault(); if (!busy()) finish(null) })
+            d.addEventListener('cancel', e => { e.preventDefault(); if (!busy()) finish(null) })
             d.querySelector('form').addEventListener('submit', e => {
                 e.preventDefault()
                 if (result) { const v = result(d, finish); if (v !== undefined) finish(v); return }

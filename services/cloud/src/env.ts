@@ -20,6 +20,16 @@ export function randomCode(bytes = 24): string {
     return base64url(crypto.getRandomValues(new Uint8Array(bytes)))
 }
 
+/** The /64 of an IPv6 address — one home or one server gets that much — or the IPv4 address. */
+export function ipSender(ip: string): string {
+    if (!ip.includes(':')) return ip
+    const [head, tail = ''] = ip.split('::')
+    const left = head ? head.split(':') : []
+    const right = tail ? tail.split(':') : []
+    const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left
+    return full.slice(0, 4).map(g => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64'
+}
+
 /** The request's JSON body, or `{}` when there is none (every field is then checked as missing). */
 export const jsonBody = <T>(c: Context<CloudEnv>) => c.req.json<T>().catch(() => ({} as Partial<T>))
 

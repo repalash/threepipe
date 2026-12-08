@@ -351,12 +351,31 @@ describe('ViewerActions', () => {
         actions.register(action('upload', {run: () => ({error: 'Upload failed', warn: 'The file is large'})}))
         await actions.run('upload')
         expect(viewer.dialog.toast.mock.calls).toEqual([
-            ['Upload failed', {kind: 'error', container: viewer.container}],
-            ['The file is large', {kind: 'warn', container: viewer.container}],
+            ['Upload failed', {kind: 'error', container: viewer.container, source: 'upload', error: 'Upload failed'}],
+            ['The file is large', {kind: 'warn', container: viewer.container, source: 'upload'}],
         ])
         actions.toastResults = false
         await actions.run('upload')
         expect(viewer.dialog.toast).toHaveBeenCalledTimes(2)
+    })
+
+    test('an action that throws: its message in the toast, and what it threw as the error of the toast', async() => {
+        const {viewer, actions} = setup()
+        const thrown = Object.assign(new Error('Network down'), {code: 'OFFLINE'})
+        actions.register(action('sync', {run: () => {
+            throw thrown
+        }}))
+        const results: any[] = []
+        actions.addEventListener('actionRun', e => results.push(e.result))
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+            await actions.run('sync')
+        } finally {
+            log.mockRestore()
+        }
+        expect(results).toEqual([{error: 'Network down'}])
+        expect(viewer.dialog.toast.mock.calls).toEqual([['Network down', {kind: 'error', container: viewer.container, source: 'sync', error: thrown}]])
+        expect(viewer.dialog.toast.mock.calls[0][1].error).toBe(thrown)
     })
 
     test('two viewers on the page: a key is for the viewer with the focus, else for the one used last', () => {

@@ -1,6 +1,9 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, jsonBody} from './env'
+import {assertScope, requireUser} from './auth'
+import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
+import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 
 /**
  * The sample asset catalog's API (tables in teenybase.ts: threepipe_assets, threepipe_asset_files, threepipe_asset_tags,
@@ -14,6 +17,7 @@ import {base64url, CloudEnv, jsonBody} from './env'
  *   GET  /api/v1/catalog/assets/<set>/<name>/files → {files}
  *   GET  /api/v1/catalog/summary                   → {total, kinds, sets, statuses, set_info}: counts of the `ok` assets
  *   POST /api/v1/catalog/assets {assets: [...]}    admin token: writes assets with their files and tags, one D1 batch
+ *   POST /api/v1/catalog/purge                     admin: purges the cached catalog responses (once after a batch of writes)
  *
  * Every public response is built by catalogJson(): the edge cache (the `catalog` cache tag, purged on write) and the
  * anonymous read rate limit (PUBLIC_DB_RL) attach there.
@@ -30,7 +34,6 @@ const TAGS_MAX = 8 // tags in one list query
 const KEYS_MAX = 100 // keys in one list query
 const Q_MAX = 100
 /** how long a browser keeps a response (the edge keeps it longer and is purged on write) */
-const BROWSER_TTL = 60
 
 /**
  * The sets: their label and home page. A new set is added here (there is no sets table); the summary sends them with
@@ -85,11 +88,13 @@ const bad = (message: string) => new HTTPException(400, {message})
 
 /** Every public catalog response. The edge cache and the read rate limit attach here. */
 export function catalogJson(c: Context<CloudEnv>, body: unknown, status: 200 | 404 = 200) {
-    return c.body(JSON.stringify(body), status, {
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': status === 200 ? `public, max-age=${BROWSER_TTL}` : 'public, max-age=30',
-        'access-control-allow-origin': '*',
-    })
+    const headers: Record<string, string> = {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*'}
+    // a request with a key or a cookie is not stored for others; an anonymous one is cached at the edge (tag `catalog`,
+    // purged on write, src/cache.ts) and briefly in browsers
+    if (sentCredentials(c.req.raw)) headers['cache-control'] = 'private'
+    else if (status === 200) Object.assign(headers, {'cache-control': CATALOG_BROWSER_CACHE, 'cloudflare-cdn-cache-control': CATALOG_EDGE_CACHE, 'cache-tag': CATALOG_TAG})
+    else Object.assign(headers, {'cache-control': 'public, max-age=30', 'cloudflare-cdn-cache-control': 'max-age=60', 'cache-tag': CATALOG_TAG})
+    return c.body(JSON.stringify(body), status, headers)
 }
 
 /** The cursor of the next page: the last card's order value and key */
@@ -208,6 +213,24 @@ function assetParams(c: Context<CloudEnv>) {
 }
 
 export function catalogRoutes(app: Hono<CloudEnv>) {
+    /**
+     * Purges the catalog responses from the edge cache. Writes with the admin token don't purge each request (the
+     * importer writes in batches): a script that writes the catalog calls this once at the end.
+     * The admin token, or a signed-in admin. 503 with Retry-After when Cloudflare refused the purge (its rate limit).
+     */
+    app.post('/api/v1/catalog/purge', async(c) => {
+        const db = c.get('$db')
+        await db.initAuth()
+        if (!db.auth?.superadmin) {
+            const user = await requireUser(c)
+            assertScope(user)
+            if (user.role !== 'admin') throw new HTTPException(403, {message: 'admins only'})
+        }
+        const result = await purgeCache(c, [CATALOG_TAG])
+        if (result.errors) return c.json({tags: [CATALOG_TAG], ...result}, 503, {'retry-after': '60'})
+        // purged: false with no errors: no edge cache here (local dev)
+        return c.json({tags: [CATALOG_TAG], ...result})
+    })
     app.get('/api/v1/catalog/assets', async c => {
         const {sql, params, limit, countSql, countParams} = listQuery(k => c.req.query(k), k => c.req.queries(k) ?? [])
         const db = c.env.PRIMARY_DB
