@@ -185,6 +185,14 @@ re-creating bodies does not reset. Each fresh viewer gives the same result every
       colliders: () => hull,
   }, {contactEvents: true, hitEvents: true})
   ```
+- **A contact the engine doesn't see**: `rapier.holdContact(colliderA, colliderB, hit?)` counts a contact a package solves itself
+  (it turned the engine's off, as vehicle-damage's crush does) with the engine's: the pair touches while the engine's
+  contact or a hold keeps it. A new pair begins with the next step's events (by the colliders' contact events) and, with
+  `hit` (`{point, normal, speed}`), sends a `hit` when a collider has hit events and the speed reaches its threshold; a
+  pair touching already goes on. Each hold needs its `rapier.releaseHeldContact(colliderA, colliderB)`: the pair ends with the next
+  step's events when nothing keeps it. A hold also ends with its collider (removed, or rebuilt: hold the new one before
+  the next step, as after `refreshColliders`). Both colliders must be the plugin's (a component's, an adopted body's or a
+  provider's); false for an unknown one, a sensor or the same collider twice.
 - **The clock** follows threepipe's converge-mode recording (`CanvasRecorderPlugin`): no time while a frame converges, one video frame after. Set `rapier.clock` to use your own.
 - **UI and serialization**: running, gravity, step rate, max steps per frame, budget, length units per metre, Rapier's character controller and the debug view are in the plugin's UI and saved with the viewer config.
 

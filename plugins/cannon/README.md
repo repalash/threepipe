@@ -119,6 +119,14 @@ physics.reset()
       mass: () => 300,
   }, {contactEvents: true})
   ```
+- **A contact the engine doesn't see**: `cannon.holdContact(shapeA, shapeB, hit?)` counts a contact a package solves itself
+  (it turned the engine's off, as vehicle-damage's crush does) with the engine's: the pair touches while the engine's
+  contact or a hold keeps it. A new pair begins with the next step's events (by the colliders' contact events) and, with
+  `hit` (`{point, normal, speed}`), sends a `hit` when a collider has hit events and the speed reaches its threshold; a
+  pair touching already goes on. Each hold needs its `cannon.releaseHeldContact(shapeA, shapeB)`: the pair ends with the next
+  step's events when nothing keeps it. A hold also ends with its shape (removed, or rebuilt: hold the new one before
+  the next step, as after `refreshColliders`). Both shapes must be the plugin's (a component's, an adopted body's or a
+  provider's); false for an unknown one, a sensor or the same shape twice.
 - **A debug view** (`debug`): lines along every shape, ported from cannon-es-debugger.
 - **The editor's old components**: `Cannon3DBodyComponent` and `Cannon3DShapeComponent` in a saved scene load as the
   core components (and are saved as them from then on).
