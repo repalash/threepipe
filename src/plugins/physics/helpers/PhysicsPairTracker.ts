@@ -248,7 +248,9 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
                 for (let i = events.length - 1; i > this._dispatching; i--) {
                     if (pairs[i] !== id) continue
                     const t = events[i].type
-                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
+                    // only an undelivered begin means nobody saw the pair begin: a hit is queued after its begin, and a
+                    // pending hit with the begin already out (a begin listener removed the collider) still gets the end
+                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter') begunUnseen = true
                     events.splice(i, 1)
                     pairs.splice(i, 1)
                 }

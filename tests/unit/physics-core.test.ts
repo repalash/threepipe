@@ -169,6 +169,18 @@ describe('shapeFromObject', () => {
         expect(tp.shapeFromObject(new Group())).toBeNull()
     })
 
+    test('a cone keeps its tip direction: a negative scale along its axis or vertices turned over point it down', () => {
+        const tipOf = (d: any) => new Vector3(0, 1, 0).applyQuaternion(d.quaternion)
+        const cone = new ConeGeometry(1, 2, 16)
+        expect(tipOf(tp.shapeFromGeometry(cone, 'cone')!).y).toBeCloseTo(1, 6)
+        expect(tipOf(tp.shapeFromGeometry(cone, 'cone', {x: 1, y: -1, z: 1})!).y).toBeCloseTo(-1, 6)
+        expect(tipOf(tp.shapeFromGeometry(new ConeGeometry(0.5, 2, 16).rotateX(Math.PI), 'cone')!).y).toBeCloseTo(-1, 6)
+        // along x: tip at +x, then mirrored
+        const sideways = new ConeGeometry(0.5, 2, 16).rotateZ(-Math.PI / 2)
+        expect(tipOf(tp.shapeFromGeometry(sideways, 'cone')!).x).toBeCloseTo(1, 6)
+        expect(tipOf(tp.shapeFromGeometry(sideways, 'cone', {x: -1, y: 1, z: 1})!).x).toBeCloseTo(-1, 6)
+    })
+
     test('a plane grid as a heightfield (heights along the plane normal), else a trimesh', () => {
         const g = new PlaneGeometry(4, 2, 4, 2)
         const pos = g.getAttribute('position')

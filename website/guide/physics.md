@@ -167,6 +167,27 @@ in the queries, and moves it with the body; `releaseBody(object)` gives the body
 `IPhysicsPlugin` (the signature is the engine's): see [`@threepipe/rapier`](../package/rapier) and
 [`@threepipe/cannon`](../package/cannon).
 
+### Extending an engine
+
+Engine settings the components don't have go through the engine plugin, never a patch of it:
+
+- Options read at each build, from code: `bodyOptions`, `colliderOptions` (Rapier) / `shapeOptions` (cannon), the
+  fallback collider's (`fallbackColliderOptions` / `fallbackShapeOptions`) and the characters' (`characterOptions`),
+  each in the engine's own terms; cannon's `contactMaterial(idA, idB, defaults)` gives a pair of `materialId`s their
+  contact material.
+- Build events, with the engine objects: `bodyBuilt`, `colliderBuilt` and `jointBuilt` on the plugin, sent each time
+  it makes a body, a collider or a joint from a component. A tweak made once from code is lost when the plugin rebuilds
+  the object (a state change that remakes it, `reset()`, the next play); made in a listener, it is made again on every
+  build. Their listeners are guarded as the physics events'.
+
+```ts
+rapier.addEventListener('colliderBuilt', ({component, collider}) => {
+    if (component?.materialId === 7) collider.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS)
+})
+```
+
+They carry engine objects, so they are not part of `IPhysicsPlugin`: see each package's page.
+
 What the core components call on the plugin (`physicsComponentStarted`, `Stopped`, `Changed`) is a separate interface,
 `IPhysicsComponentHost`, which a plugin implements next to `IPhysicsPlugin` (`getPhysicsComponentHost(viewer)`).
 
