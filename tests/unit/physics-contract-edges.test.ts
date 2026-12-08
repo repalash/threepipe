@@ -1147,6 +1147,30 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(events).toEqual([])
     })
 
+    test('holdContact: a delivered hold released and held again, then the collider removed before the next step: its end still comes', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const col = (c: any) => engine.name === 'rapier' ? ctx.plugin.colliderOf(c) : ctx.plugin.shapesOf(c)[0]
+        const b = ctx.box(1, 0, 3)
+        b.name = 'box'
+        const bc = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        bc.contactEvents = true
+        ctx.frame()
+        const events: string[] = []
+        for (const t of ['touchBegin', 'touchEnd', 'colliderTouchBegin', 'colliderTouchEnd']) ctx.plugin.addEventListener(t, () => events.push(t))
+        const ground = col(ctx.groundCollider)
+        ctx.plugin.holdContact(col(bc), ground)
+        ctx.frame()
+        expect([...events].sort()).toEqual(['colliderTouchBegin', 'touchBegin'])
+        // released (its end queued for the next step), held again (a new begin queued), then removed
+        ctx.plugin.releaseHeldContact(col(bc), ground)
+        ctx.plugin.holdContact(col(bc), ground)
+        ctx.ecp.removeComponent(b as any, bc.uuid)
+        ctx.frames(3)
+        // one end for the begin that was delivered, no begin for the hold nobody saw
+        expect(events.slice(2).sort()).toEqual(['colliderTouchEnd', 'touchEnd'])
+    })
+
     test('holdContact on a collider that is rebuilt: the hold goes with the old collider; held again on the new one, the touch goes on', () => {
         const ctx = setup(engine)
         ctx.plugin.gravity.set(0, 0, 0)
