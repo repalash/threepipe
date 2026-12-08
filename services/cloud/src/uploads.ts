@@ -3,9 +3,9 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex} from './env'
 import {assertScope, CloudUser, isStaff, requireUserAndScope, ScopeRow} from './auth'
-import {DAY, SHARE_DEFAULT_DAYS, SHARE_MAX_DAYS, sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES, UPLOAD_MAX_BYTES} from './limits'
+import {sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES, UPLOAD_MAX_BYTES} from './limits'
+import {purgeCache, scopeTag} from './cache'
 
-const DAY_MS = DAY * 1000
 
 // the drive (d/) has its own routes: src/drive.ts
 type Prefix = 's' | 'a' | 'b' | 'p'
@@ -44,9 +44,8 @@ function target(prefix: Prefix, segs: string[], c: Context<CloudEnv>): Target {
     switch (prefix) {
     case 's': {
         if (segs.length < 2) throw new HTTPException(400, {message: 's/<slug>/<file path>'})
-        const days = c.req.query('ttl') ? Number(c.req.query('ttl')) : SHARE_DEFAULT_DAYS
-        if (!Number.isFinite(days) || days <= 0 || days > SHARE_MAX_DAYS) throw new HTTPException(400, {message: `ttl is a number of days, 1 to ${SHARE_MAX_DAYS}`})
-        return {key: 's/' + segs.join('/'), scope: scopeOf(prefix, segs), expiresAt: new Date(Date.now() + days * DAY_MS).toISOString()}
+        // shares stay until deleted (Palash, 2026-12-04); a `?ttl=` from an older client is ignored
+        return {key: 's/' + segs.join('/'), scope: scopeOf(prefix, segs), expiresAt: null}
     }
     case 'b':
         if (segs.length < 3) throw new HTTPException(400, {message: 'b/<repo>/<pr-123 or sha>/<file path>'})
@@ -94,31 +93,23 @@ export function uploadSize(c: Context<CloudEnv>): number {
 
 /**
  * Claims the scope for the user, or 403 when another user has it. `row` is its owner, read with the user in one query
- * (requireUserAndScope); D1 is written only to claim a new scope or an expired share, or to move a share's expiry later.
- * Of two claims at the same time one wins: the upsert changes the row only when it is the user's or has expired.
+ * (requireUserAndScope); D1 is written only to claim a new scope. A scope stays its first owner's (shares too: they no
+ * longer expire). Of two claims at the same time one wins: the insert changes nothing when the scope exists.
  */
-async function claimScope(env: CloudflareBindings, scope: string, user: CloudUser, row: ScopeRow | null, expires: string | null) {
+async function claimScope(env: CloudflareBindings, scope: string, user: CloudUser, row: ScopeRow | null) {
     // names that look like ours, in any case (the PR builds b/threepipe/…, p/threepipe…, s/ThreePipe…): staff only, like project
     // slugs, so nobody claims an official-looking URL or the build of a PR before CI uploads it
     if (/^[sbp]\/threepipe/i.test(scope) && !isStaff(user))
         throw new HTTPException(403, {message: `${scope.split('/').slice(0, 2).join('/')}… is for threepipe`})
     const taken = () => new HTTPException(403, {message: `'${scope}' belongs to another user`})
-    const now = new Date().toISOString()
-    // a share's scope lives to the end of the UTC day of its last file's expiry: later uploads move it at most once a day
-    if (expires) expires = new Date(Math.ceil(Date.parse(expires) / DAY_MS) * DAY_MS).toISOString()
-    if (row && !(row.expires && row.expires < now)) {
+    if (row) {
         if (row.owner !== user.id) throw taken()
-        // a share lives as long as its last file: move its expiry later when a new file outlives it
-        if (row.expires && expires && expires > row.expires)
-            // only later, compared in the statement: of two uploads at once with different ttls the later expiry stays
-            await env.PRIMARY_DB.prepare('UPDATE scopes SET expires_at = ?1 WHERE scope = ?2 AND owner_id = ?3 AND expires_at < ?1').bind(expires, scope, user.id).run()
         return
     }
-    const won = await env.PRIMARY_DB.prepare(`INSERT INTO scopes (id, scope, owner_id, expires_at) VALUES (?1, ?2, ?3, ?4)
-            ON CONFLICT (scope) DO UPDATE SET owner_id = excluded.owner_id,
-                expires_at = CASE WHEN scopes.owner_id = excluded.owner_id AND scopes.expires_at > excluded.expires_at THEN scopes.expires_at ELSE excluded.expires_at END
-            WHERE scopes.owner_id = excluded.owner_id OR scopes.expires_at < ?5 RETURNING owner_id`)
-        .bind(crypto.randomUUID(), scope, user.id, expires, now).first<{owner_id: string}>()
+    // the owner after the insert: the user, or whoever claimed it a moment earlier
+    const won = await env.PRIMARY_DB.prepare(`INSERT INTO scopes (id, scope, owner_id) VALUES (?1, ?2, ?3)
+            ON CONFLICT (scope) DO UPDATE SET owner_id = scopes.owner_id RETURNING owner_id`)
+        .bind(crypto.randomUUID(), scope, user.id).first<{owner_id: string}>()
     if (won?.owner_id !== user.id) throw taken()
 }
 
@@ -141,7 +132,7 @@ async function inParallel<T, R>(items: T[], n: number, fn: (item: T) => Promise<
  * Uploads (`PUT` one file, `POST` many) and deletes (`DELETE`) of files in the cloud bucket (the drive is src/drive.ts).
  * Keys are the URL paths; the owner, expiry and deletion are on the R2 object (src/files.ts serves with one R2 read).
  * D1: one read per request (the user and the scope's owner, `scopes`), a write only to claim a scope. No row per file.
- * s/ objects are removed by the bucket's expiry rule (init-infra.sh); b/ builds stay until cleaned up.
+ * Nothing expires: s/ shares, b/ builds and p/ pages stay until their owner (or staff) deletes them.
  */
 export function uploadRoutes(app: Hono<CloudEnv>) {
     app.put('/api/v1/uploads/:prefix/:path{.+}', async(c) => {
@@ -150,7 +141,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         const {user, scopeRow} = await requireUserAndScope(c, t.scope)
         const size = uploadSize(c)
         assertScope(user)
-        if (t.scope) await claimScope(c.env, t.scope, user, scopeRow, t.expiresAt)
+        if (t.scope) await claimScope(c.env, t.scope, user, scopeRow)
         const contentType = contentTypeFor(t.key, c.req.header('content-type'))
         const body = c.req.raw.body
         if (!body) throw new HTTPException(400, {message: 'empty body'})
@@ -166,8 +157,7 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
 
         const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, t.key, body, size, {
             httpMetadata: {contentType},
-            // s/ shares carry their expiry (410 right on time); the bucket's expiry rule removes s/ objects later
-            customMetadata: {owner: user.id, ...prefix === 's' && t.expiresAt ? {expires: t.expiresAt} : {}, ...t.sha256 ? {sha256: t.sha256} : {}},
+            customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}},
             ...prefix === 'a' ? {onlyIf: new Headers({'if-none-match': '*'})} : {},
         })
         if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
@@ -206,13 +196,13 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         })
         if (items.some(i => i.t.scope !== scope)) throw new HTTPException(400, {message: `the files of one request go under one ${prefix === 'b' ? 'b/<repo>/<ref>' : prefix + '/<name>'}`})
         if (new Set(items.map(i => i.t.key)).size !== items.length) throw new HTTPException(400, {message: 'a path appears twice'})
-        await claimScope(c.env, scope, user, scopeRow, items[0].t.expiresAt)
+        await claimScope(c.env, scope, user, scopeRow)
         // 6 at a time: a worker request has at most 6 R2 calls waiting for an answer (more only queue)
         const stored = await inParallel(items, 6, async({t, file}): Promise<Stored> => {
             const body = await file.arrayBuffer()
             await c.env.CLOUD_BUCKET.put(t.key, body, {
                 httpMetadata: {contentType: contentTypeFor(t.key, file.type)},
-                customMetadata: {owner: user.id, ...prefix === 's' && t.expiresAt ? {expires: t.expiresAt} : {}},
+                customMetadata: {owner: user.id},
             })
             return {key: t.key, size: body.byteLength, sha256: hex(await crypto.subtle.digest('SHA-256', body)), expiresAt: t.expiresAt}
         })
@@ -227,12 +217,15 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         const obj = await c.env.CLOUD_BUCKET.head(key)
         if (!obj || obj.customMetadata?.deleted) throw new HTTPException(404, {message: 'not found'})
         // owners delete the files of their scope; a/ stays permanent unless staff removes it (copyright, abuse, storage)
-        // the scope's owner, or who uploaded this file (a share whose name went to another user after it expired)
+        // the scope's owner, or who uploaded this file (a share that went to another user when shares still expired)
         const mine = !!scope && (scopeRow?.owner === user.id || obj.customMetadata?.owner === user.id), asset = prefix === 'a'
         if (!isStaff(user) && (!mine || asset)) throw new HTTPException(403, {message: asset ? 'permanent assets are removed by staff only' : 'not your file'})
         const reason = (c.req.query('reason') || (mine ? 'deleted by owner' : 'removed by staff')).slice(0, 200)
         // a small tombstone object at the path, so the link answers 410
         await c.env.CLOUD_BUCKET.put(key, '', {customMetadata: {deleted: reason, deleted_at: new Date().toISOString(), deleted_by: user.id}})
+        // an a/ file is kept a year at the edge (src/files.ts): a removal (staff only, rare) purges it. Other files show the
+        // 410 within a minute without one (src/limits.ts: purges are limited per account).
+        if (asset) await purgeCache(c, [await scopeTag(key)])
         return c.json({deleted: key, reason})
     })
 }

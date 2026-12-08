@@ -1,4 +1,5 @@
-// Copied verbatim from ijewel-mono services/share-worker/src/markdown.js @ 1b5cd38e (ijewel3d/ijewel-mono PR 978).
+// Copied from ijewel-mono services/share-worker/src/markdown.js @ 1b5cd38e (ijewel3d/ijewel-mono PR 978), verbatim but
+// markdownDecidedByUserAgent (ours: the edge cache, src/files.ts).
 // Markdown rendering for browser viewers.
 //
 // A .md share opened in a browser is unreadable as plain text, but curl, wget
@@ -42,6 +43,12 @@ export function wantsRenderedMarkdown(request, url) {
 	const accept = request.headers.get('accept') || ''
 	if (!accept.includes('text/html')) return false
 	return /^mozilla\//i.test(request.headers.get('user-agent') || '')
+}
+
+/** Whether wantsRenderedMarkdown's answer depends on the User-Agent (no flag, no Sec-Fetch-Dest, an HTML Accept) */
+export function markdownDecidedByUserAgent(request, url) {
+	if (flag(url, 'raw') || flag(url, 'render') || request.headers.get('sec-fetch-dest')) return false
+	return (request.headers.get('accept') || '').includes('text/html')
 }
 
 function escapeHtml(s) {

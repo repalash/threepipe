@@ -67,6 +67,7 @@ export default {
             // who served the app when it was approved: the grant only applies while the same user owns that scope
             {name: 'app_owner', type: 'text', sqlType: 'text'},
         ],
+        indexes: [{fields: ['owner_id']}], // the account page lists a user's links
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
@@ -78,7 +79,7 @@ export default {
         } as TableRulesExtensionData],
     }, {
         // The files of drive items (src/drive.ts) and of the staff buckets (src/buckets.ts); never read when a file is served.
-        // s/ b/ p/ a/ uploads have no rows: their owner and expiry are on the R2 objects (src/uploads.ts).
+        // s/ b/ p/ a/ uploads have no rows: their owner is on the R2 objects (src/uploads.ts).
         name: 'files',
         autoSetUid: true,
         fields: [
@@ -115,7 +116,7 @@ export default {
     }, {
         // Who owns an upload scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`): claimed by the first upload (the unique
         // index), read with the user in one query (src/auth.ts requireUserAndScope, src/uploads.ts). One row per scope, none per
-        // file. `expires_at`: a share's last file expiry, after which another user may claim the slug; null for b/ and p/.
+        // file. `expires_at`: no longer written or read (shares expired until 2026-12-04; a scope now stays its first owner's).
         name: 'scopes',
         autoSetUid: true,
         fields: [
@@ -314,7 +315,8 @@ export default {
         // The catalog of sample assets (models, HDRIs, textures): public to read through teenybase's table API (select,
         // list, view), written only with the admin token (scripts/sample-assets). Only for finding them, one query per
         // request: the files are read from their URLs with no database. A URL is on our samples bucket
-        // (assets/<set_name>/<name>/) or anywhere else.
+        // (samples.threepipe.org/<set_name>/<file name of the source>, previews on files.threepipe.org/p/samples/) or anywhere else.
+        // Docs: website/guide/asset-catalog.md
         name: 'threepipe_assets',
         autoSetUid: true,
         fields: [
@@ -342,7 +344,7 @@ export default {
             {name: 'triangles', type: 'integer', sqlType: 'integer'},
             {name: 'poly', type: 'text', sqlType: 'text'}, // low | mid | high, from `triangles`
             // JSON object, everything else: links [{label, url}], changes, screenshots [{label, url}], views, animations, play,
-            // vertices, meshes, materials, textures, extensions, width, height, thumbnails, videos, broken. A list leaves it out of its `select`.
+            // vertices, meshes, materials, textures, extensions, width, height, thumbnails, videos, broken.
             // files: every file of the asset, the default one first ({default: true, ...}): [{format (glb, gltf, draco, ktx2, ...),
             // url, size, triangles, lod, resolution, version, label}], so one entry is one combination (version 1, LOD 1, Draco).
             // version, versions [{version, url, date}]: assets we author keep each version's files (<collection>/v1/...), the row
