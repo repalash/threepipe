@@ -7,7 +7,7 @@ import {
     characterBodySpec,
     createCoreCharacter,
     dispatchPhysicsEvent,
-    PhysicsBodyPairs,
+    PhysicsPairTracker,
     PhysicsComponentIndex,
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
@@ -36,12 +36,10 @@ import {
     PhysicsPluginEventMap,
     PhysicsQueryOptions,
     PhysicsRayHit,
-    PhysicsSensorEvent,
     PhysicsShape,
     PhysicsShapeCache,
     PhysicsShapeDesc,
     PhysicsShapeHit,
-    PhysicsTouchEvent,
     PoseSnapshot,
     ProgressivePlugin,
     Q4Like,
@@ -129,7 +127,7 @@ interface BodyRecord {
  */
 interface ColliderInfo {
     /** Its cannon shapes now (several for a capsule; 0: gone or being rebuilt). */
-    shapes: number
+    live: number
     /** Its shape's volume (for the mass from density). */
     volume: number
     object: IObject3D
@@ -161,16 +159,6 @@ interface JointRecord {
     frameB: JointFrame | null
     /** Its target was found once (a name that never matched is warned about). */
     resolved: boolean
-}
-
-interface ActivePair {
-    id: string
-    a: ColliderInfo
-    b: ColliderInfo
-    /** Shape pairs touching (a capsule is three shapes): the colliders touch while it is above 0. */
-    count: number
-    sensor: boolean
-    touch: boolean
 }
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _s = new Vector3()
@@ -457,7 +445,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _step = (dt: number, index: number, count: number) => {
         const w = this.world!
         // a change between the frames left colliders without their touches: those end before the step
-        this._settle()
+        this._pairs.settle()
         if (this._reclaimDue) this._reclaimMaterials()
         // forces, targets and inputs for this step, before the characters and kinematic targets read theirs
         this._beforeStepEvent.dt = dt
@@ -490,7 +478,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             r.body.force.z += w.gravity.z * k
         }
         for (const jr of this._joints.values()) jr.joint?.update?.(dt)
-        if (this._hitInfos.size > 0) {
+        if (this._pairs.hitInfos.size > 0) {
             for (const r of this._records.values()) {
                 if (r.type === 'static') continue
                 if (!r.preLin) { r.preLin = new Vector3(); r.preAng = new Vector3() }
@@ -512,19 +500,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             }
             this._targeted.clear()
         }
-        if (this._contactQueue.length || this._heldCheck.length || this._suspects.size) this._processContacts()
+        if (this._contactQueue.length || this._heldCheck.length || this._pairs.hasSuspects) this._processContacts()
         if (this._breakable.size) this._checkBreaks()
-        const events = this._events
-        if (events.length) {
-            // dispatched after the step, in order; a listener's changes can drop events still queued (see _endPairsOf)
-            for (let i = 0; i < events.length; i++) {
-                this._dispatching = i
-                this._dispatch(events[i])
-            }
-            this._dispatching = -1
-            events.length = 0
-            this._eventPairs.length = 0
-        }
+        // dispatched after the step, in order; a listener's changes can drop events still queued (see PhysicsPairTracker.endInfo)
+        this._pairs.dispatchQueued()
         this._stepEvent.dt = dt
         this.dispatchEvent(this._stepEvent)
     }
@@ -729,7 +708,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         for (const r of this._boundsUsersFrom(e.object ?? null)) rebuild.add(r)
         for (const r of rebuild) this._buildColliders(r)
-        this._settle()
+        this._pairs.settle()
     }
 
     onRemove(viewer: ThreeViewer) {
@@ -795,7 +774,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._comps.add(c)
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) this._addCharacter(c)
-        this._settle()
+        this._pairs.settle()
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
@@ -805,7 +784,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._comps.remove(c)
             this._removeJoint(c)
         } else if (c instanceof CharacterControllerComponent) this._removeCharacter(c)
-        this._settle()
+        this._pairs.settle()
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
@@ -820,7 +799,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._removeJoint(c, !PhysicsJointComponent.FrameKeys.includes(key))
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) this._refreshCharacter(c, key)
-        this._settle()
+        this._pairs.settle()
         this._needsRedraw = true
     }
 
@@ -833,7 +812,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (c instanceof PhysicsJointComponent) c.broken = false // a reset replays the scene as it started
             this.physicsComponentStarted(c)
         }
-        this._settle()
+        this._pairs.settle()
         this._needsRedraw = true
     }
 
@@ -844,10 +823,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         for (const r of [...this._records.values()].sort((a, b) => b.seq - a.seq)) this._removeRecord(r)
         this._poses.restoreAll(keepPoses, CannonPhysicsPlugin.PluginType)
         // the touches end with the scene (reported, as for any removed collider)
-        this._settle()
-        this._activePairs.clear()
-        this._bodyPairs.clear()
-        this._suspects.clear()
+        this._pairs.settle()
+        this._pairs.clear()
         this._shapePairs.clear()
         this._shapeKeys.clear()
         this._held.clear()
@@ -1166,7 +1143,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const info = this._infos.get(c)
         if (info) {
             this._infos.delete(c)
-            if (!info.shapes) this._endInfo(info)
+            if (!info.live) this._pairs.endInfo(info)
         }
     }
 
@@ -1289,10 +1266,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _infoId = 0
     /** The info of each collider component, kept while it plays (over rebuilds of its shapes). */
     private readonly _infos = new Map<PhysicsColliderComponent, ColliderInfo>()
-    /** Colliders with hit events and shapes (the step reads the velocities before it while there are any). */
-    private readonly _hitInfos = new Set<ColliderInfo>()
-    /** Infos left without shapes by the last change: their touches end in {@link _settle}, unless rebuilt by then. */
-    private readonly _pendingEnd = new Set<ColliderInfo>()
 
     private _readInfo(info: ColliderInfo, c: PhysicsColliderComponent | null) {
         info.contactEvents = !!c?.contactEvents
@@ -1302,8 +1275,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         info.materialId = c?.materialId ?? 0
         info.layer = c?.filterLayer ?? 1
         info.mask = c?.filterMask ?? 0xffff
-        if (info.hitEvents && info.shapes > 0) this._hitInfos.add(info)
-        else this._hitInfos.delete(info)
+        this._pairs.updateHits(info)
     }
 
     /**
@@ -1321,7 +1293,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         let info = c ? this._infos.get(c) : r.ownInfo
         if (!info) {
             info = {
-                shapes: 0, volume: 0, object, bodyObject: object, record: null, comp: c, contactEvents: false, hitEvents: false,
+                live: 0, volume: 0, object, bodyObject: object, record: null, comp: c, contactEvents: false, hitEvents: false,
                 hitThreshold: 0, sensor: false, materialId: 0, layer: 1, mask: 0xffff, id: ++this._infoId, desc,
             }
             if (c) this._infos.set(c, info)
@@ -1332,9 +1304,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         info.record = r.owner instanceof PhysicsColliderComponent ? null : r
         info.desc = desc
         info.volume = shapeVolume(desc.shape)
-        info.shapes += parts.length
+        info.live += parts.length
         this._readInfo(info, c)
-        this._pendingEnd.delete(info)
+        this._pairs.built(info)
         const material = this._material(c?.friction ?? 0.5, c?.restitution ?? 0)
         const shapes: CANNON.Shape[] = []
         // a static triangle mesh's prisms on bodies of their own, in groups near each other: cannon-es tests every shape
@@ -1411,7 +1383,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     /**
      * A shape goes (removed or rebuilt): its shape pairs are let go without an end. When it was its collider's last, the
      * collider's touches wait: rebuilt, the next step carries on those it still has (and ends the others); removed,
-     * they end in {@link _settle}. The bodies it touched wake, so the next step makes their contacts again.
+     * they end in the tracker's `settle`. The bodies it touched wake, so the next step makes their contacts again.
      */
     private _unregisterShape(s: CANNON.Shape) {
         const info = this._shapeInfo.get(s)
@@ -1428,31 +1400,16 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 this._held.delete(k)
                 const other = sp.a === s ? sp.b : sp.a
                 this._shapeKeys.get(other)?.delete(k)
-                const pair = this._activePairs.get(sp.pairId)
-                if (pair && --pair.count <= 0) {
-                    pair.count = 0
-                    this._suspects.add(pair)
+                // the collider pair's last shape pair: a suspect
+                const pair = this._pairs.get(sp.pairId)
+                if (pair && this._pairs.releaseContact(pair)) {
                     for (const rr of [pair.a.record, pair.b.record]) if (rr && rr.type !== 'static') rr.body.wakeUp()
                 }
             }
         }
-        if (--info.shapes > 0) return
-        info.shapes = 0
-        this._hitInfos.delete(info)
-        this._pendingEnd.add(info)
-    }
-
-    /** Ends the touches of the colliders that went and were not made again (after a change, a removal, a reset). */
-    private _settle() {
-        if (!this._pendingEnd.size) return
-        for (const info of [...this._pendingEnd]) if (!info.shapes) this._endInfo(info)
-        this._pendingEnd.clear()
-    }
-
-    private _endInfo(info: ColliderInfo) {
-        this._pendingEnd.delete(info)
-        this._hitInfos.delete(info)
-        this._endPairsOf(info)
+        if (--info.live > 0) return
+        info.live = 0
+        this._pairs.emptied(info)
     }
 
     /** (Re)creates a body's shapes: its collider components (on its object and below, down to another body) or a fallback. */
@@ -1700,7 +1657,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 c.broken = true
                 this._breakable.delete(c)
                 // with the step's other events, after them
-                this._queue({type: 'jointBreak', object: c.object as IObject3D, target: this._targetObject(c) as IObject3D | null, force: max}, '')
+                this._pairs.queue({type: 'jointBreak', object: c.object as IObject3D, target: this._targetObject(c) as IObject3D | null, force: max}, '')
             }
         }
     }
@@ -1715,14 +1672,14 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _onEndShapeContact = (e: {shapeA: CANNON.Shape | null, shapeB: CANNON.Shape | null}) => {
         this._contactQueue.push({a: e.shapeA, b: e.shapeB, begin: false})
     }
-    /** The events of the step, dispatched after it, and each one's pair id (see {@link _endPairsOf}). */
-    private readonly _events: PhysicsEvent[] = []
-    private readonly _eventPairs: string[] = []
-    /** The index of the event being dispatched (-1: none). */
-    private _dispatching = -1
-    private readonly _activePairs = new Map<string, ActivePair>()
-    /** Pairs of a collider that was rebuilt: carried on by a begin in the next step, else they end after it. */
-    private readonly _suspects = new Set<ActivePair>()
+    /**
+     * Active collider pairs, suspects and the step's events (see PhysicsPairTracker). A collider pair counts its shape
+     * pairs (a capsule is three shapes); a sensor pair keeps the contact's order.
+     */
+    private readonly _pairs = new PhysicsPairTracker<ColliderInfo>((e: PhysicsEvent) => {
+        this.dispatchEvent(e)
+        dispatchPhysicsEvent(e)
+    })
     /** Shape pairs in contact (by cannon shape ids), with their collider pair, see _processContacts. */
     private readonly _shapePairs = new Map<string, {a: CANNON.Shape, b: CANNON.Shape, pairId: string}>()
     /** The shape pair keys of each shape (a removed shape lets go of its pairs). */
@@ -1736,11 +1693,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _held = new Map<string, {a: CANNON.Shape, b: CANNON.Shape}>()
     /** Held pairs with an awake body at the start of the step (see _held). */
     private readonly _heldCheck: string[] = []
-
-    private _queue(e: PhysicsEvent, pairId: string) {
-        this._events.push(e)
-        this._eventPairs.push(pairId)
-    }
 
     private _resting(b: CANNON.Body | null | undefined) {
         return !b || b.sleepState === this.C!.Body.SLEEPING || b.type === this.C!.Body.STATIC
@@ -1771,12 +1723,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._shapePairs.delete(shapeKey)
         this._shapeKeys.get(sp.a)?.delete(shapeKey)
         this._shapeKeys.get(sp.b)?.delete(shapeKey)
-        const pair = this._activePairs.get(sp.pairId)
-        if (!pair || --pair.count > 0) return
-        this._activePairs.delete(sp.pairId)
-        this._suspects.delete(pair)
-        const end = this._endEvent(pair)
-        if (end) this._queue(end, pair.id)
+        const pair = this._pairs.get(sp.pairId)
+        if (pair) this._pairs.removeContact(pair)
     }
 
     private _keyOf(s: CANNON.Shape, key: string) {
@@ -1785,17 +1733,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         keys.add(key)
     }
 
-    /** The end event of a pair (null for a pair of a hit collider without contact events). */
-    private _endEvent(pair: ActivePair) {
-        if (pair.sensor) {
-            const sn = pair.a.sensor ? pair.a : pair.b, o = pair.a.sensor ? pair.b : pair.a
-            return this._sensorEvent('colliderSensorExit', sn, o, pair.id)
-        }
-        return pair.touch ? this._touchEvent('colliderTouchEnd', pair.a, pair.b, pair.id) : null
-    }
-
     private _processContacts() {
-        const q = this._contactQueue
+        const q = this._contactQueue, pairs = this._pairs
         for (const {a: sa, b: sb, begin} of q) {
             const a = sa && this._shapeInfo.get(sa), b = sb && this._shapeInfo.get(sb)
             if (!a || !b || a === b) continue
@@ -1816,15 +1755,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 this._held.delete(shapeKey)
                 continue
             }
-            const id = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id
+            const id = pairs.pairId(a, b)
             const sensor = a.sensor || b.sensor
-            let pair = this._activePairs.get(id)
+            let pair = pairs.get(id)
             if (pair && pair.sensor !== sensor) {
                 // it became a sensor or stopped being one (rebuilt): the old pair ends, the new one begins
-                this._activePairs.delete(id)
-                this._suspects.delete(pair)
-                const end = this._endEvent(pair)
-                if (end) this._queue(end, id)
+                pairs.end(pair)
                 pair = undefined
             }
             if (pair) {
@@ -1832,48 +1768,23 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 this._shapePairs.set(shapeKey, {a: sa!, b: sb!, pairId: id})
                 this._keyOf(sa!, shapeKey)
                 this._keyOf(sb!, shapeKey)
-                pair.count++
-                this._suspects.delete(pair)
+                pairs.addContact(pair)
                 continue
             }
-            const touch = a.contactEvents || b.contactEvents
-            if (!sensor && !touch && !a.hitEvents && !b.hitEvents) continue
+            const begun = pairs.begin(a, b, sensor)
+            if (!begun) continue
             this._shapePairs.set(shapeKey, {a: sa!, b: sb!, pairId: id})
             this._keyOf(sa!, shapeKey)
             this._keyOf(sb!, shapeKey)
-            pair = {id, a, b, count: 1, sensor, touch}
-            this._activePairs.set(id, pair)
-            if (sensor) {
-                const sn = a.sensor ? a : b, o = a.sensor ? b : a
-                this._queue(this._sensorEvent('colliderSensorEnter', sn, o, id), id)
-                continue
-            }
-            if (touch) this._queue(this._touchEvent('colliderTouchBegin', a, b, id), id)
-            if (a.hitEvents || b.hitEvents) {
+            if (!sensor && (a.hitEvents || b.hitEvents)) {
                 const hit = this._hitEvent(sa!, sb!, a, b)
-                if (hit) this._queue(hit, id)
+                if (hit) pairs.queue(hit, id)
             }
         }
         q.length = 0
         if (this._heldCheck.length) this._checkHeld()
         // pairs of rebuilt colliders that did not begin again in this step: they stopped touching
-        if (this._suspects.size) {
-            for (const pair of this._suspects) {
-                if (pair.count > 0) continue
-                this._activePairs.delete(pair.id)
-                const end = this._endEvent(pair)
-                if (end) this._queue(end, pair.id)
-            }
-            this._suspects.clear()
-        }
-    }
-
-    private _touchEvent(type: 'colliderTouchBegin' | 'colliderTouchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
-        return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
-    }
-
-    private _sensorEvent(type: 'colliderSensorEnter' | 'colliderSensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.bodyObject, otherCollider: o.object, pairId}
+        pairs.endSuspects()
     }
 
     /** A hit: the mean point and normal of the pair's contacts in this step, the speed from before the step. */
@@ -1911,19 +1822,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return target.crossVectors(r.preAng!, arm).add(r.preLin)
     }
 
-    private _dispatch(e: PhysicsEvent) {
-        // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
-        // queue uncleared (it was sent again every step)
-        this._bodyPairs.dispatch(e, this._emit)
-    }
-
-    /** Body-level touch and sensor events around the collider pairs' (see PhysicsBodyPairs). */
-    private readonly _bodyPairs = new PhysicsBodyPairs()
-    private readonly _emit = (e: PhysicsEvent) => {
-        this.dispatchEvent(e)
-        dispatchPhysicsEvent(e)
-    }
-
 
     /**
      * The frame failed outside any listener (the engine or this plugin): the simulation stops (`running` false: a broken
@@ -1951,34 +1849,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return super.hasEventListener(type, this._diag.added(listener))
     }
 
-
-    /**
-     * Reports the end of a removed collider's touches and overlaps at once (no step will). A pair whose begin is still
-     * queued (a listener removed the collider while the step's events were dispatched) did not begin for anyone: its
-     * queued events are dropped and no end is sent.
-     */
-    private _endPairsOf(info: ColliderInfo) {
-        if (!this._activePairs.size) return
-        for (const [id, pair] of this._activePairs) {
-            if (pair.a !== info && pair.b !== info) continue
-            this._activePairs.delete(id)
-            this._suspects.delete(pair)
-            let begunUnseen = false
-            if (this._dispatching >= 0) {
-                const events = this._events, pairs = this._eventPairs
-                for (let i = events.length - 1; i > this._dispatching; i--) {
-                    if (pairs[i] !== id) continue
-                    const t = events[i].type
-                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
-                    events.splice(i, 1)
-                    pairs.splice(i, 1)
-                }
-            }
-            if (begunUnseen) continue
-            const end = this._endEvent(pair)
-            if (end) this._dispatch(end)
-        }
-    }
 
     // ---------- bodies (IPhysicsPlugin) ----------
 

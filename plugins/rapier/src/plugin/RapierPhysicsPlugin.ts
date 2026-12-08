@@ -21,7 +21,7 @@ import {
     PhysicsContactPlane,
     PhysicsEvent,
     dispatchPhysicsEvent,
-    PhysicsBodyPairs,
+    PhysicsPairTracker,
     PhysicsComponentIndex,
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
@@ -33,12 +33,10 @@ import {
     PhysicsPluginEventMap,
     PhysicsQueryOptions,
     PhysicsRayHit,
-    PhysicsSensorEvent,
     PhysicsShape,
     PhysicsShapeCache,
     PhysicsShapeDesc,
     PhysicsShapeHit,
-    PhysicsTouchEvent,
     PoseSnapshot,
     ProgressivePlugin,
     Q4Like,
@@ -136,15 +134,6 @@ interface JointRecord {
     frameB: {position: Vector3, quaternion: Quaternion} | null
     /** Its target was found once (a name that never matched is warned about). */
     resolved: boolean
-}
-
-/** An active touch or overlap (or a contact of a hit collider), kept so its end can be reported when a collider is removed. */
-interface ActivePair {
-    id: string
-    a: ColliderInfo
-    b: ColliderInfo
-    sensor: boolean
-    touch: boolean
 }
 
 /** The collider component properties a live collider takes in place (no rebuild: its contacts carry on). */
@@ -470,7 +459,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             else if (!body) this._createFixedCollider(c)
         }
         for (const r of rebuild) this._buildColliders(r)
-        this._settle()
+        this._pairs.settle()
     }
 
     onRemove(viewer: ThreeViewer) {
@@ -558,7 +547,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._comps.add(c)
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) this._addCharacter(c)
-        this._settle()
+        this._pairs.settle()
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
@@ -571,7 +560,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the last one stopped (the scene stops): the removed bodies leave the world now, not at the next frame (their
         // order is kept, see _flushRemovals). Until then the world still held them (a ragdoll's 12 after its stop)
         if (this._comps.empty) this._flushRemovals()
-        this._settle()
+        this._pairs.settle()
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
@@ -586,7 +575,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._removeJoint(c, !PhysicsJointComponent.FrameKeys.includes(key))
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) this._refreshCharacter(c, key)
-        this._settle()
+        this._pairs.settle()
         this._needsRedraw = true
     }
 
@@ -612,7 +601,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this.physics?.resetStepClock()
         for (const c of startedPhysicsComponents(this._viewer)) if (c instanceof PhysicsJointComponent) c.broken = false // a reset replays the scene as it started
         this._buildAll()
-        this._settle()
+        this._pairs.settle()
         this._needsRedraw = true
     }
 
@@ -629,10 +618,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._flushRemovals()
         this._poses.restoreAll(keepPoses, RapierPhysicsPlugin.PluginType)
         // the touches end with the scene (reported, as for any removed collider)
-        this._settle()
-        this._activePairs.clear()
-        this._bodyPairs.clear()
-        this._suspects.clear()
+        this._pairs.settle()
+        this._pairs.clear()
         this._infos.clear()
         this._needsRedraw = true
     }
@@ -722,7 +709,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const info = this._infos.get(c)
         if (info) {
             this._infos.delete(c)
-            if (!info.live) this._endInfo(info)
+            if (!info.live) this._pairs.endInfo(info)
         }
     }
 
@@ -794,10 +781,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _infoId = 0
     /** The info of each collider component, kept while it plays (over rebuilds of its collider). */
     private readonly _infos = new Map<PhysicsColliderComponent, ColliderInfo>()
-    /** Live colliders with hit events (the step reads the velocities before it while there are any). */
-    private readonly _hitInfos = new Set<ColliderInfo>()
-    /** Infos left without a collider by the last change: their touches end in {@link _settle}, unless rebuilt by then. */
-    private readonly _pendingEnd = new Set<ColliderInfo>()
 
     private _readInfo(info: ColliderInfo, comp: PhysicsColliderComponent | null) {
         info.contactEvents = !!comp?.contactEvents
@@ -805,8 +788,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         info.hitThreshold = comp?.hitThreshold ?? 0
         info.sensor = !!comp?.sensor
         info.materialId = comp?.materialId ?? 0
-        if (info.hitEvents && info.live > 0) this._hitInfos.add(info)
-        else this._hitInfos.delete(info)
+        this._pairs.updateHits(info)
     }
 
     /**
@@ -825,7 +807,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         info.record = record
         info.live++
         this._readInfo(info, comp)
-        this._pendingEnd.delete(info)
+        this._pairs.built(info)
         this._colliderInfo.set(col.handle, info)
         this._markQueryDirty(col)
         return info
@@ -833,7 +815,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /**
      * A collider goes (removed or rebuilt). Its touches wait: rebuilt, the next step carries on those it still has (and
-     * ends the others); removed, they end in {@link _settle}. The bodies it touched wake, so the step sees the pairs.
+     * ends the others); removed, they end in the tracker's `settle`. The bodies it touched wake, so the step sees the pairs.
      */
     private _unregisterCollider(col: RAPIER.Collider) {
         const info = this._colliderInfo.get(col.handle)
@@ -841,27 +823,13 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._colliderInfo.delete(col.handle)
         this._queryDirty.delete(col.handle)
         if (--info.live > 0) return
-        this._hitInfos.delete(info)
-        this._pendingEnd.add(info)
-        if (!this._activePairs.size) return
-        for (const pair of this._activePairs.values()) {
+        this._pairs.emptied(info)
+        // one contact per collider pair: all its pairs are suspects
+        for (const pair of this._pairs.pairs.values()) {
             if (pair.a !== info && pair.b !== info) continue
-            this._suspects.add(pair)
+            this._pairs.suspect(pair)
             for (const r of [pair.a.record, pair.b.record]) if (r && r.type !== 'fixed' && r.body.isValid()) r.body.wakeUp()
         }
-    }
-
-    /** Ends the touches of the colliders that went and were not made again (after a change, a removal, a reset). */
-    private _settle() {
-        if (!this._pendingEnd.size) return
-        for (const info of [...this._pendingEnd]) if (!info.live) this._endInfo(info)
-        this._pendingEnd.clear()
-    }
-
-    private _endInfo(info: ColliderInfo) {
-        this._pendingEnd.delete(info)
-        this._hitInfos.delete(info)
-        this._endPairsOf(info)
     }
 
     private _createFixedCollider(c: PhysicsColliderComponent) {
@@ -1340,7 +1308,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // _flushRemovals; flushed only per frame, a removed body stayed solid for the rest of the frame's steps)
         this._flushRemovals()
         // a change between the frames left colliders without their touches: those end before the step
-        this._settle()
+        this._pairs.settle()
         // forces and inputs for this step, before the characters read theirs
         this._beforeStepEvent.dt = dt
         this._inStepHooks = true
@@ -1352,9 +1320,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         // and what those hooks removed
         this._flushRemovals()
-        this._settle()
+        this._pairs.settle()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
-        if (this._hitInfos.size > 0) {
+        if (this._pairs.hitInfos.size > 0) {
             // the velocities before the step: a hit's approach speed (after the step the contact has stopped it)
             for (const r of this._records.values()) {
                 if (r.type === 'fixed') continue
@@ -1366,78 +1334,39 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
-    /** The events of the step, dispatched after it, and each one's pair id (see {@link _endPairsOf}). */
-    private readonly _events: PhysicsEvent[] = []
-    private readonly _eventPairs: string[] = []
-    /** The index of the event being dispatched (-1: none). */
-    private _dispatching = -1
-    private readonly _activePairs = new Map<string, ActivePair>()
-    /** Pairs of a collider that was rebuilt: carried on by a start in the next step, else they end after it. */
-    private readonly _suspects = new Set<ActivePair>()
-
-    private _pairId(a: ColliderInfo, b: ColliderInfo) {
-        return a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id
-    }
-
-    private _queue(e: PhysicsEvent, pairId: string) {
-        this._events.push(e)
-        this._eventPairs.push(pairId)
-    }
-
-    /** The end event of a pair (null for a pair of a hit collider without contact events). */
-    private _endEvent(pair: ActivePair) {
-        return pair.sensor ? this._sensorEvent('colliderSensorExit', pair.a, pair.b, pair.id) : pair.touch ? this._touchEvent('colliderTouchEnd', pair.a, pair.b, pair.id) : null
-    }
+    /**
+     * Active collider pairs, suspects and the step's events (see PhysicsPairTracker). Rapier reports one start and stop
+     * per collider pair; a sensor pair keeps its sensor first.
+     */
+    private readonly _pairs = new PhysicsPairTracker<ColliderInfo>((e: PhysicsEvent) => {
+        this.dispatchEvent(e)
+        dispatchPhysicsEvent(e)
+    }, {sensorFirst: true})
 
     private _onCollision = (e: CollisionEvent) => {
         const a = this._colliderInfo.get(e.collider1.handle), b = this._colliderInfo.get(e.collider2.handle)
         if (!a || !b) return
-        const id = this._pairId(a, b)
-        const pair = this._activePairs.get(id)
+        const pairs = this._pairs
+        const pair = pairs.get(pairs.pairId(a, b))
         if (!e.started) {
             // only a pair that began ends (a stop for a pair nobody saw start is not an end)
-            if (!pair) return
-            this._activePairs.delete(id)
-            this._suspects.delete(pair)
-            const end = this._endEvent(pair)
-            if (end) this._queue(end, id)
+            if (pair) pairs.end(pair)
             return
         }
         if (pair) {
             // a rebuilt collider still touching: the touch goes on (no new begin, no hit)
             if (pair.sensor === e.sensor) {
-                this._suspects.delete(pair)
+                pairs.carry(pair)
                 return
             }
             // it became a sensor or stopped being one: the old pair ends, the new one begins
-            this._activePairs.delete(id)
-            this._suspects.delete(pair)
-            const end = this._endEvent(pair)
-            if (end) this._queue(end, id)
+            pairs.end(pair)
         }
-        if (e.sensor) {
-            const s = a.sensor ? a : b, o = a.sensor ? b : a
-            this._activePairs.set(id, {id, a: s, b: o, sensor: true, touch: false})
-            this._queue(this._sensorEvent('colliderSensorEnter', s, o, id), id)
-            return
-        }
-        const touch = a.contactEvents || b.contactEvents
-        const hits = a.hitEvents || b.hitEvents
-        if (!touch && !hits) return
-        this._activePairs.set(id, {id, a, b, sensor: false, touch})
-        if (touch) this._queue(this._touchEvent('colliderTouchBegin', a, b, id), id)
-        if (hits) {
+        const begun = pairs.begin(a, b, e.sensor)
+        if (begun && !begun.sensor && (a.hitEvents || b.hitEvents)) {
             const hit = this._hitEvent(e.collider1, e.collider2, a, b)
-            if (hit) this._queue(hit, id)
+            if (hit) pairs.queue(hit, begun.id)
         }
-    }
-
-    private _touchEvent(type: 'colliderTouchBegin' | 'colliderTouchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
-        return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
-    }
-
-    private _sensorEvent(type: 'colliderSensorEnter' | 'colliderSensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.bodyObject, otherCollider: o.object, pairId}
     }
 
     private _mp = new Vector3()
@@ -1494,25 +1423,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._forced.length = 0
         }
         // pairs of rebuilt colliders that did not start again in this step: they stopped touching
-        if (this._suspects.size) {
-            for (const pair of this._suspects) {
-                this._activePairs.delete(pair.id)
-                const end = this._endEvent(pair)
-                if (end) this._queue(end, pair.id)
-            }
-            this._suspects.clear()
-        }
-        const events = this._events
-        if (events.length) {
-            // dispatched after the step, in order; a listener's changes can drop events still queued (see _endPairsOf)
-            for (let i = 0; i < events.length; i++) {
-                this._dispatching = i
-                this._dispatch(events[i])
-            }
-            this._dispatching = -1
-            events.length = 0
-            this._eventPairs.length = 0
-        }
+        this._pairs.endSuspects()
+        // dispatched after the step, in order; a listener's changes can drop events still queued (see PhysicsPairTracker.endInfo)
+        this._pairs.dispatchQueued()
         this._stepEvent.dt = this.physics!.dt
         this.dispatchEvent(this._stepEvent)
     }
@@ -1522,19 +1435,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
     /** In the `beforeStep` listeners and the components' `fixedUpdate` (see setKinematicTarget). */
     private _inStepHooks = false
-
-    private _dispatch(e: PhysicsEvent) {
-        // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
-        // queue uncleared (it was sent again every step)
-        this._bodyPairs.dispatch(e, this._emit)
-    }
-
-    /** Body-level touch and sensor events around the collider pairs' (see PhysicsBodyPairs). */
-    private readonly _bodyPairs = new PhysicsBodyPairs()
-    private readonly _emit = (e: PhysicsEvent) => {
-        this.dispatchEvent(e)
-        dispatchPhysicsEvent(e)
-    }
 
 
     /**
@@ -1563,34 +1463,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         return super.hasEventListener(type, this._diag.added(listener))
     }
 
-
-    /**
-     * Reports the end of a removed collider's touches and overlaps at once (no step will). A pair whose begin is still
-     * queued (a listener removed the collider while the step's events were dispatched) did not begin for anyone: its
-     * queued events are dropped and no end is sent.
-     */
-    private _endPairsOf(info: ColliderInfo) {
-        if (!this._activePairs.size) return
-        for (const [id, pair] of this._activePairs) {
-            if (pair.a !== info && pair.b !== info) continue
-            this._activePairs.delete(id)
-            this._suspects.delete(pair)
-            let begunUnseen = false
-            if (this._dispatching >= 0) {
-                const events = this._events, pairs = this._eventPairs
-                for (let i = events.length - 1; i > this._dispatching; i--) {
-                    if (pairs[i] !== id) continue
-                    const t = events[i].type
-                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
-                    events.splice(i, 1)
-                    pairs.splice(i, 1)
-                }
-            }
-            if (begunUnseen) continue
-            const end = this._endEvent(pair)
-            if (end) this._dispatch(end)
-        }
-    }
 
     // ---------- bodies (IPhysicsPlugin) ----------
 

@@ -111,7 +111,9 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    fixed colliders in one map, cannon's each a record, and a shared plan would need an adapter for a few lines): the body, collider, joint and character component sets, the per-object map and start
    order, `ownColliders`, `collidersAround`, `bodyComponentOf`, and the plan for re-homing colliders when a body
    component goes (the engine carries it out).
-3. `PhysicsPairTracker`: active collider pairs, the "suspect" pairs of rebuilt colliders, the event queue with
+3. [x] `PhysicsPairTracker` (done; each engine keeps its own contact events, cannon's shape pairs and held pairs, and
+   the hit point and speed; Rapier counts 1 contact per collider pair, cannon its shape pairs; the sensor order is an
+   option, `sensorFirst`, see the divergence below): active collider pairs, the "suspect" pairs of rebuilt colliders, the event queue with
    `endPairsOf` (drops a removed collider's unseen events), `settle`, with `PhysicsBodyPairs` inside. Engines feed it
    their begin and end and give hit points; the pair id, sensor ordering and drop rules live once.
 4. `runPhysicsStepHooks(plugin, dt)`: `beforeStep`, `fixedUpdate` and the in-hooks flag, the same in both.
@@ -134,6 +136,11 @@ Divergences the map found, decided in the helpers:
   goes through kinematic or static, which sleep on neither engine (checked); the only dynamic-to-dynamic rebuild is
   Rapier's for `canSleep`, which keeps it.
 - [ ] cannon re-homes a removed body's colliders and then rebuilds some of them again (wasted, not wrong).
+- [ ] Sensor pair order (kept as it was by `PhysicsPairTracker`'s `sensorFirst`): Rapier keeps the sensor as the pair's
+  `a`; cannon keeps the contact's order and picks the sensor by the infos' `sensor` at the end. A sensor rebuilt as a
+  solid while overlapping (`sensor` is not an in-place key, the info is reused) then ends on cannon with neither info a
+  sensor: the exit can name the other collider as the sensor, and its body pair key differs from the enter's, so no
+  body `sensorExit` (found reading the code, not reproduced on the engine yet). Likely fix: cannon on `sensorFirst`.
 
 ## Step 4: `@threepipe/vehicle-damage`
 

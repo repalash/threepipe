@@ -156,3 +156,139 @@ describe('PhysicsComponentIndex', () => {
         tp.EntityComponentPlugin.ObjectToComponents.delete(nested as any)
     })
 })
+
+describe('PhysicsPairTracker', () => {
+    /** A collider info on an object of its own (its own body). */
+    const info = (name: string, state: Record<string, unknown> = {}) => {
+        const object = Object.assign(new Object3D(), {name})
+        return {id: ++infoIds, live: 1, object, bodyObject: object, sensor: false, contactEvents: true, hitEvents: false, ...state} as any
+    }
+    let infoIds = 0
+    const label = (e: any) => e.type + ' ' + ('sensor' in e ? e.sensor.name + '>' + e.otherCollider.name : e.colliderA.name + e.colliderB.name)
+    const tracker = (options?: {sensorFirst?: boolean}, onEmit?: (e: any) => void) => {
+        const out: string[] = []
+        const t = new tp.PhysicsPairTracker((e: any) => {
+            out.push(label(e))
+            onEmit?.(e)
+        }, options)
+        return {t, out}
+    }
+
+    test('a pair begins once, counts its contacts and ends with the last; the body events come around it', () => {
+        const {t, out} = tracker()
+        const a = info('a'), b = info('b')
+        const pair = t.begin(a, b, false)!
+        expect(pair.id).toBe(t.pairId(b, a))
+        expect(t.get(pair.id)).toBe(pair)
+        t.addContact(pair)
+        expect(pair.count).toBe(2)
+        expect(t.removeContact(pair)).toBe(false)
+        expect(out).toEqual([])
+        t.dispatchQueued()
+        expect(out).toEqual(['touchBegin ab', 'colliderTouchBegin ab'])
+        expect(t.removeContact(pair)).toBe(true)
+        expect(t.pairs.size).toBe(0)
+        t.dispatchQueued()
+        expect(out.slice(2)).toEqual(['colliderTouchEnd ab', 'touchEnd ab'])
+        // a hit collider's pair is tracked without begin or end; a pair nothing reports is not
+        const h = info('h', {contactEvents: false, hitEvents: true}), q = info('q', {contactEvents: false})
+        const hits = t.begin(h, q, false)!
+        expect(hits.touch).toBe(false)
+        expect(t.begin(q, info('r', {contactEvents: false}), false)).toBe(null)
+        t.end(hits)
+        t.dispatchQueued()
+        expect(out.length).toBe(4)
+    })
+
+    test('a sensor pair: sensorFirst keeps the sensor as a and names it at the end; else the order is kept', () => {
+        const o = info('o'), s = info('s', {sensor: true})
+        const first = tracker({sensorFirst: true})
+        const p1 = first.t.begin(o, s, true)!
+        expect([p1.a, p1.b, p1.sensor, p1.touch]).toEqual([s, o, true, false])
+        // rebuilt as a solid since: the exit still names the collider that entered as the sensor
+        s.sensor = false
+        first.t.end(p1)
+        first.t.dispatchQueued()
+        expect(first.out).toEqual(['sensorEnter s>o', 'colliderSensorEnter s>o', 'colliderSensorExit s>o', 'sensorExit s>o'])
+        s.sensor = true
+        const kept = tracker()
+        const p2 = kept.t.begin(o, s, true)!
+        expect([p2.a, p2.b]).toEqual([o, s])
+        kept.t.end(p2)
+        kept.t.dispatchQueued()
+        expect(kept.out).toEqual(['sensorEnter s>o', 'colliderSensorEnter s>o', 'colliderSensorExit s>o', 'sensorExit s>o'])
+    })
+
+    test('endInfo while dispatching: a removed collider\'s queued events are dropped, no end for a begin nobody saw', () => {
+        const a = info('a'), b = info('b'), c = info('c', {hitEvents: true})
+        let removed = false
+        const {t, out} = tracker({}, e => {
+            if (removed || e.type !== 'colliderTouchBegin') return
+            removed = true
+            t.endInfo(c) // its begin and hit are still queued: dropped, no end
+            t.endInfo(b) // its begin was dispatched: it ends now
+        })
+        const ab = t.begin(a, b, false)!, ac = t.begin(a, c, false)!
+        t.queue({type: 'hit', objectA: a.object, objectB: c.object, colliderA: a.object, colliderB: c.object} as any, ac.id)
+        expect(ab.id).not.toBe(ac.id)
+        t.dispatchQueued()
+        expect(out).toEqual(['touchBegin ab', 'colliderTouchBegin ab', 'colliderTouchEnd ab', 'touchEnd ab'])
+        expect(t.pairs.size).toBe(0)
+        // outside a dispatch an end is sent at once
+        const ab2 = t.begin(a, b, false)!
+        t.dispatchQueued()
+        t.endInfo(a)
+        expect(out.slice(4)).toEqual(['touchBegin ab', 'colliderTouchBegin ab', 'colliderTouchEnd ab', 'touchEnd ab'])
+        expect(t.get(ab2.id)).toBeUndefined()
+    })
+
+    test('suspects: carried on by a contact in the next step, else they end after it', () => {
+        const {t, out} = tracker()
+        const a = info('a'), b = info('b'), c = info('c')
+        const ab = t.begin(a, b, false)!, ac = t.begin(a, c, false)!
+        t.addContact(ac)
+        t.dispatchQueued()
+        out.length = 0
+        // a rebuilt: its contacts are let go without an end
+        expect(t.releaseContact(ab)).toBe(true)
+        expect(t.releaseContact(ac)).toBe(false)
+        expect(t.releaseContact(ac)).toBe(true)
+        expect(t.hasSuspects).toBe(true)
+        t.addContact(ab) // still touching b
+        t.endSuspects()
+        expect(t.hasSuspects).toBe(false)
+        t.dispatchQueued()
+        expect(out).toEqual(['colliderTouchEnd ac', 'touchEnd ac'])
+        expect(t.get(ab.id)).toBe(ab)
+        // one contact per pair (Rapier): carry
+        t.suspect(ab)
+        t.carry(ab)
+        t.endSuspects()
+        expect(t.get(ab.id)).toBe(ab)
+    })
+
+    test('a collider left without engine colliders ends its touches in settle, unless built again by then', () => {
+        const {t, out} = tracker()
+        const a = info('a', {hitEvents: true}), b = info('b')
+        t.updateHits(a)
+        expect(t.hitInfos.has(a)).toBe(true)
+        t.begin(a, b, false)
+        t.dispatchQueued()
+        out.length = 0
+        a.live = 0
+        t.emptied(a)
+        expect(t.hitInfos.has(a)).toBe(false)
+        a.live = 1
+        t.built(a)
+        t.updateHits(a)
+        t.settle()
+        expect(t.pairs.size).toBe(1)
+        expect(t.hitInfos.has(a)).toBe(true)
+        a.live = 0
+        t.emptied(a)
+        t.settle()
+        expect(out).toEqual(['colliderTouchEnd ab', 'touchEnd ab'])
+        expect(t.pairs.size).toBe(0)
+        t.clear()
+    })
+})
