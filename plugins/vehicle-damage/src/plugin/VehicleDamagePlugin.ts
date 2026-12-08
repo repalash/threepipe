@@ -688,12 +688,14 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         if (!r) return
         const o = c.object
         if (r.provider) {
-            // the hull taken off the PhysicsBodyComponent's body (its fallback collider back if it still plays); the body
-            // and the object's pose stay the physics plugin's
-            if (r.provided) this._rapier()?.setColliderProvider(o, null)
-            // (still there: the physics plugin was removed first)
+            // the hull taken off the PhysicsBodyComponent's body, the meshes back, then the provider unset: the physics
+            // plugin builds the body's fallback collider (if it still plays) from the meshes as they are then, so they are
+            // restored first (unset before, the car kept a dented collider under its restored meshes). The body and the
+            // object's pose stay the physics plugin's
             if (r.damage) this._dropDamage(r, r.damage).dispose()
             this._teardown(r, false)
+            // (its detach finds no record now: the damage body is gone already)
+            if (r.provided) this._rapier()?.setColliderProvider(o, null)
             return
         }
         const d = r.damage
