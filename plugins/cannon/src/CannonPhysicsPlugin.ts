@@ -687,6 +687,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // step never stepped)
         if (this._jointsDirty) this._buildJoints()
         for (const cr of this._characters.values()) cr.mover?.step(dt)
+        if (this._wakeRegions.length) this._wakeSleepers()
         // objects driving kinematic bodies: the velocity to the object's pose spread over the frame's steps
         if (this._driven.length) {
             const t = (index + 1) / Math.max(count, index + 1)
@@ -971,6 +972,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._providers = new WeakMap()
         this._debugView?.dispose()
         this._debugView = null
+        this._wakeRegions.length = 0
         this.world = null
         super.dispose()
     }
@@ -2476,23 +2478,32 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         for (const b of own) this._wakeAround(b)
     }
 
+    /** The bounds of bodies that changed or went since the last step: the sleeping bodies they meet wake before it. */
+    private readonly _wakeRegions: CANNON.AABB[] = []
+
     /**
-     * Wakes a body (dynamic) and the sleeping dynamic bodies whose bounds meet its: its shapes change or it goes, and
-     * cannon-es wakes nothing then (a body asleep on it would hang where it rested). Before a change or a removal, and
-     * after a change (the new bounds).
+     * Wakes a body (dynamic) and, before the next step, the sleeping dynamic bodies whose bounds meet its now: its shapes
+     * change or it goes, and cannon-es wakes nothing then (a body asleep on it would hang where it rested). Called before a
+     * change or a removal, and after a change (the new bounds). The bounds are kept and checked once before the step
+     * (see _wakeSleepers): checked here, a reset or a stop that removes every body one by one cost the square of them.
      */
     private _wakeAround(b: CANNON.Body) {
-        const w = this.world
-        if (!w) return
+        if (!this.world) return
         this._wakeDynamic(b)
         if (!b.shapes.length) return
         if (b.aabbNeedsUpdate) b.updateAABB()
-        const C = this.C!
-        for (const o of w.bodies) {
-            if (o === b || o.type !== C.Body.DYNAMIC || o.sleepState !== C.Body.SLEEPING) continue
+        this._wakeRegions.push(b.aabb.clone())
+    }
+
+    /** Before the step: the sleeping dynamic bodies that meet the bounds kept by _wakeAround wake (none asleep: nothing). */
+    private _wakeSleepers() {
+        const regions = this._wakeRegions, w = this.world, C = this.C!
+        if (w) for (const o of w.bodies) {
+            if (o.type !== C.Body.DYNAMIC || o.sleepState !== C.Body.SLEEPING) continue
             if (o.aabbNeedsUpdate) o.updateAABB()
-            if (o.aabb.overlaps(b.aabb)) o.wakeUp()
+            for (const a of regions) if (o.aabb.overlaps(a)) { o.wakeUp(); break }
         }
+        regions.length = 0
     }
 
     private _resting(b: CANNON.Body | null | undefined) {
