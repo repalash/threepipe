@@ -1598,7 +1598,18 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         let shape = this._sweepShapes.get(r)
         if (!shape) this._sweepShapes.set(r, shape = {type: 'sphere', radius})
         shape.radius = radius
-        ;(this._sweepOptions.exclude as Object3D[])[0] = r.object
+        // not what the body can't collide with: itself, and the bodies joined to it with their collisions off (a joint's
+        // collideConnected false, a NoCollisionConstraint): stopped at one of those, it got no contact there and its
+        // remaining motion went on through a wall farther along the same step
+        const exclude = this._sweepOptions.exclude as Object3D[]
+        exclude.length = 0
+        exclude.push(r.object)
+        for (const c of this.world!.constraints) {
+            if (c.collideConnected) continue
+            const other = c.bodyA === b ? c.bodyB : c.bodyB === b ? c.bodyA : null
+            const o = other?.shapes.length ? this._shapeInfo.get(other.shapes[0])?.bodyObject : null
+            if (o && !exclude.includes(o)) exclude.push(o)
+        }
         // only what the body collides with: its shapes' layers and masks against the other colliders', both ways (the
         // solver ignores the others, and a sweep stopped at one would move the body for nothing)
         let layer = 0, mask = 0

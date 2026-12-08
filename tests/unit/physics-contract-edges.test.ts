@@ -740,6 +740,39 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(b.position.y).toBeLessThan(1)
     })
 
+    test('ccd: a body joined to one it does not collide with (collideConnected off) sweeps past that one and stops at the wall behind', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const wall = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.05)))
+        wall.position.set(0, 3, 2.3)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        // a static sphere in the ball's path, joined to it by a slack rope with its collisions off; the sphere and the wall
+        // in the same step's sweep (the second: 1.25 to 2.5 m)
+        const post = ctx.add(new Mesh(new SphereGeometry(0.3)))
+        post.position.set(0, 3, 1.8)
+        post.updateMatrixWorld(true)
+        ctx.ecp.addComponent(post as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {type: 'static'}})
+        ctx.ecp.addComponent(post as any, tp.PhysicsColliderComponent)
+        const ball = ctx.ball(0.1, 0, 3, 0)
+        const bc = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        bc.ccd = true
+        bc.linearDamping = 0
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.targetObject = post
+        j.limitEnabled = true
+        j.limitLower = 0
+        j.limitUpper = 50
+        j.collideConnected = false
+        ctx.frame()
+        // 150 m/s: 1.25 m in a 120 Hz step, through the sphere (no contact with it) and stopped by the 5 cm wall
+        ctx.plugin.setVelocity(ball, {x: 0, y: 0, z: 150})
+        ctx.frames(5)
+        expect(ball.position.z).toBeLessThan(2.3)
+        expect(ball.position.z).toBeGreaterThan(1.6)
+    })
+
     test('ccd: a body at rest launched by a force in beforeStep stops at a thin wall in that same step', () => {
         const ctx = setup(engine)
         ctx.plugin.gravity.set(0, 0, 0)
