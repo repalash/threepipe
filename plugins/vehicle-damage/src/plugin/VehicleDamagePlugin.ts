@@ -1,10 +1,12 @@
 import {
+    AssetExporterEventMap,
     AViewerPluginEventMap,
     AViewerPluginSync,
     Box3,
     BufferAttribute,
     BufferGeometry,
     EntityComponentPlugin,
+    EventDispatcher,
     Group,
     IMaterial,
     InterleavedBufferAttribute,
@@ -229,6 +231,11 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     private _offPreFrame: (() => void)[] = []
     /** The RapierPhysicsPlugin whose `bodyBuilt` events the plugin listens to. */
     private _bodyEvents: RapierPhysicsPlugin | null = null
+    /** The viewer's exporter, while added (see _onExport). */
+    private _exporter: EventDispatcher<{exportFile: AssetExporterEventMap['exportFile']}> | null = null
+    /** The dented meshes an export in progress sees at rest: the geometry each shows again after it (null: through
+     * forcedOverrideGeometry, which the export sets back). */
+    private readonly _exported = new Map<Mesh, BufferGeometry | null>()
     /** Each component's collider provider (one per component: setting it again only changes its options). */
     private readonly _providers = new WeakMap<VehicleDamageComponent, RapierColliderProvider>()
     private _errorReported = false
@@ -331,9 +338,14 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         const ecp = viewer.getPlugin(EntityComponentPlugin)
         if (!ecp) console.error('VehicleDamagePlugin: EntityComponentPlugin is required')
         if (ecp && !ecp.hasComponentType(VehicleDamageComponent)) ecp.addComponentType(VehicleDamageComponent)
+        this._exporter = (viewer as {assetManager?: {exporter?: VehicleDamagePlugin['_exporter']}}).assetManager?.exporter ?? null
+        this._exporter?.addEventListener('exportFile', this._onExport)
     }
 
     onRemove(viewer: ThreeViewer) {
+        this._exportEnd()
+        this._exporter?.removeEventListener('exportFile', this._onExport)
+        this._exporter = null
         for (const off of this._offPreFrame) off()
         this._offPreFrame = []
         const ecp = viewer.getPlugin(EntityComponentPlugin)
@@ -346,6 +358,45 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         this._offImpact = null
         this._physics = null
         super.onRemove(viewer)
+    }
+
+    // ---------- export ----------
+
+    /**
+     * An export of a model sees each dented mesh in it at rest (its geometry from before the play), and the dented one
+     * again after: the damage is the component's (savedDamage), not the model's shape. Exported dented, a reloaded car
+     * took its dents as its rest shape: its saved damage dented it again, and a repair could not bring the model back.
+     */
+    private _onExport = (e: AssetExporterEventMap['exportFile']) => {
+        if (e.state === 'processing') {
+            const root = (e.obj as IObject3D).isObject3D ? e.obj as Object3D : null
+            if (!root) return
+            for (const r of this._records.values()) for (const m of r.meshes) {
+                if (this._exported.has(m.mesh)) continue
+                let p: Object3D | null = m.mesh
+                while (p && p !== root) p = p.parent
+                if (!p) continue
+                const mesh = m.mesh as Mesh & IObject3D
+                if (mesh.__objectSetup) {
+                    // a threepipe object: the export's own override (as for its placeholders), unless it has one
+                    if (mesh.forcedOverrideGeometry !== undefined) continue
+                    mesh.forcedOverrideGeometry = m.geometry as IObject3D['forcedOverrideGeometry']
+                    this._exported.set(m.mesh, null)
+                } else {
+                    this._exported.set(m.mesh, m.mesh.geometry as BufferGeometry)
+                    m.mesh.geometry = m.geometry
+                }
+            }
+        } else if (e.state === 'done' || e.state === 'error') this._exportEnd()
+    }
+
+    /** The meshes an export saw at rest show their dented geometry again. */
+    private _exportEnd() {
+        for (const [mesh, dented] of this._exported) {
+            if (dented) mesh.geometry = dented
+            else delete (mesh as Mesh & IObject3D).forcedOverrideGeometry
+        }
+        this._exported.clear()
     }
 
     // ---------- the frame ----------
@@ -1052,7 +1103,12 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         r.xrayRoot.removeFromParent()
         for (const m of r.meshes) {
             this._unfollow(m)
-            m.mesh.geometry.dispose()
+            // stopped while an export sees it at rest: the export's view ends here
+            if (this._exported.has(m.mesh)) {
+                if (this._exported.get(m.mesh) === null) delete (m.mesh as Mesh & IObject3D).forcedOverrideGeometry
+                this._exported.delete(m.mesh)
+            }
+            m.part.geometry.dispose()
             m.mesh.geometry = m.geometry
             m.mesh.layers.mask = m.layers
             m.mesh.frustumCulled = m.frustumCulled

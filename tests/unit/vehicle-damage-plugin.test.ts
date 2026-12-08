@@ -36,6 +36,8 @@ function setup() {
     viewer.renderManager = {resetShadows: vi.fn()}
     viewer.setDirty = vi.fn()
     viewer.renderEnabled = true
+    // the asset manager's exporter (its exportFile events: the plugin shows exports the rest geometry)
+    viewer.assetManager = {exporter: new tp.AssetExporter()}
     const listeners: Record<string, Listener[]> = {}
     viewer.on = (type: string, l: Listener) => {
         (listeners[type] ??= []).push(l)
@@ -92,6 +94,42 @@ function drive(ctx: ReturnType<typeof setup>, comp: InstanceType<typeof sd.Vehic
 }
 
 describe('VehicleDamagePlugin with components', () => {
+    test('an export of the playing car sees its rest geometry (the damage is the component\'s), and the dents show again after; the lattice deforms on meanwhile', () => {
+        for (const threepipeObject of [false, true]) {
+            const ctx = setup()
+            const {car, comp} = arena(ctx)
+            if (threepipeObject) tp.iObjectCommons.upgradeObject3D.call(car as any)
+            const rest = Float32Array.from(car.geometry.getAttribute('position').array as Float32Array)
+            const original = car.geometry
+            drive(ctx, comp, 30)
+            const dented = car.geometry
+            expect(dented).not.toBe(original)
+            const exporter = ctx.viewer.assetManager.exporter as InstanceType<typeof tp.AssetExporter>
+            // as AssetExporter._exportFile: processing, then the writer between 'exporting' and 'done'
+            let seen: BufferGeometry | null = null
+            const onExporting = (e: any) => { if (e.state === 'exporting') seen = car.geometry as BufferGeometry }
+            exporter.addEventListener('exportFile', onExporting)
+            exporter.dispatchEvent({type: 'exportFile', obj: ctx.scene as any, state: 'processing', exportOptions: {}})
+            exporter.dispatchEvent({type: 'exportFile', obj: ctx.scene as any, state: 'exporting', exportOptions: {}})
+            expect(seen).toBe(original)
+            expect(maxDiff(seen!.getAttribute('position').array, rest)).toBe(0)
+            // frames during the (async) export: the car crushes on in its own geometry, the rest one untouched
+            const before = Float32Array.from(dented.getAttribute('position').array as Float32Array)
+            for (let i = 0; i < 30; i++) ctx.frame()
+            expect(maxDiff(original.getAttribute('position').array, rest)).toBe(0)
+            expect(maxDiff(dented.getAttribute('position').array, before)).toBeGreaterThan(0)
+            exporter.dispatchEvent({type: 'exportFile', obj: ctx.scene as any, state: 'done', exportOptions: {}})
+            expect(car.geometry).toBe(dented)
+            // stopped while an export runs: the rest geometry back, the export's view over
+            exporter.dispatchEvent({type: 'exportFile', obj: car as any, state: 'processing', exportOptions: {}})
+            ctx.ecp.stop()
+            expect(car.geometry).toBe(original)
+            exporter.dispatchEvent({type: 'exportFile', obj: car as any, state: 'done', exportOptions: {}})
+            expect(car.geometry).toBe(original)
+            exporter.removeEventListener('exportFile', onExporting)
+        }
+    })
+
     test('a box car into a wall: the lattice dents, the mesh bends with it, the paint goes on its material', () => {
         const ctx = setup()
         const {car, comp, material} = arena(ctx)
