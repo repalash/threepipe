@@ -3,7 +3,6 @@ import type {IObject3D} from '../../core'
 import type {ThreeViewer} from '../../viewer'
 import type {AViewerPluginEventMap} from '../../viewer/AViewerPlugin'
 import type {APhysicsComponent} from './components/APhysicsComponent'
-import type {CharacterControllerComponent} from './components/CharacterControllerComponent'
 
 export interface V3Like {x: number, y: number, z: number}
 export interface Q4Like {x: number, y: number, z: number, w: number}
@@ -102,16 +101,21 @@ export interface PhysicsOverlapOptions extends PhysicsQueryOptions {
 
 // ---------- events ----------
 
-/** Two colliders started or stopped touching. */
+/**
+ * Two bodies started or stopped touching (`touchBegin`, `touchEnd`: once per body pair, at its first touching collider
+ * pair and after its last), or two colliders did (`colliderTouchBegin`, `colliderTouchEnd`). As Godot's `body_entered`
+ * and `body_shape_entered`: a body with two colliders landing on the ground gets one `touchBegin` and two
+ * `colliderTouchBegin`.
+ */
 export interface PhysicsTouchEvent {
-    type: 'touchBegin' | 'touchEnd'
+    type: 'touchBegin' | 'touchEnd' | 'colliderTouchBegin' | 'colliderTouchEnd'
     /** The bodies' objects (a collider's own object when it has no body). An end event can name a removed object. */
     objectA: IObject3D
     objectB: IObject3D
-    /** The colliders' objects. */
+    /** The colliders' objects (for a body event: the collider pair that began or ended it). */
     colliderA: IObject3D
     colliderB: IObject3D
-    /** The same for the begin and the end of one contact. */
+    /** The same for the begin and the end of one contact (a body pair's for the body events). */
     pairId: string
 }
 
@@ -130,17 +134,20 @@ export interface PhysicsHitEvent {
     speed: number
 }
 
-/** A collider entered or left a sensor. */
+/**
+ * A body entered or left a sensor (`sensorEnter`, `sensorExit`: once per sensor and body, at its first collider inside
+ * and after its last), or a collider did (`colliderSensorEnter`, `colliderSensorExit`).
+ */
 export interface PhysicsSensorEvent {
-    type: 'sensorEnter' | 'sensorExit'
+    type: 'sensorEnter' | 'sensorExit' | 'colliderSensorEnter' | 'colliderSensorExit'
     /** The sensor's object. */
     sensor: IObject3D
     /** The sensor's body's object (the sensor's own when it is a collider of its own). */
     sensorBody: IObject3D
-    /** The other collider's object. */
+    /** The other body's object (a collider's own object when it has no body). */
     other: IObject3D
-    /** The other collider's body's object. */
-    otherBody: IObject3D
+    /** The other collider's object (for a body event: the one that entered first or left last). */
+    otherCollider: IObject3D
     pairId: string
 }
 
@@ -164,9 +171,13 @@ export type PhysicsEvent = PhysicsTouchEvent | PhysicsHitEvent | PhysicsSensorEv
 export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
     touchBegin: PhysicsTouchEvent
     touchEnd: PhysicsTouchEvent
+    colliderTouchBegin: PhysicsTouchEvent
+    colliderTouchEnd: PhysicsTouchEvent
     hit: PhysicsHitEvent
     sensorEnter: PhysicsSensorEvent
     sensorExit: PhysicsSensorEvent
+    colliderSensorEnter: PhysicsSensorEvent
+    colliderSensorExit: PhysicsSensorEvent
     jointBreak: PhysicsJointBreakEvent
     /**
      * Before every fixed step (time step in seconds), before the components' `fixedUpdate` and the characters' moves:
@@ -186,16 +197,27 @@ export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
  * The physics event types of {@link PhysicsPluginEventMap}. A physics plugin calls their listeners guarded: one that
  * throws is reported and doesn't stop the others or the simulation (as DOM events).
  */
-export const physicsEventTypes = ['touchBegin', 'touchEnd', 'hit', 'sensorEnter', 'sensorExit', 'jointBreak', 'beforeStep', 'step', 'error'] as const
+export const physicsEventTypes = [
+    'touchBegin', 'touchEnd', 'colliderTouchBegin', 'colliderTouchEnd', 'hit', 'sensorEnter', 'sensorExit',
+    'colliderSensorEnter', 'colliderSensorExit', 'jointBreak', 'beforeStep', 'step', 'error',
+] as const
 
 declare module '../extras/components/Object3DComponent' {
     interface Object3DComponent {
-        /** Physics events of the object (its body or its collider), with the other object. Called after each fixed step. */
+        /**
+         * Physics events of the object, after each fixed step. Body events go to the bodies' objects with the other
+         * body (and a sensor's to the sensor's object): `onTouchBegin`, `onTouchEnd`, `onHit`, `onSensorEnter`,
+         * `onSensorExit`. Collider events go to the colliders' objects with the other collider.
+         */
         onTouchBegin?(event: PhysicsTouchEvent, other: IObject3D): void
         onTouchEnd?(event: PhysicsTouchEvent, other: IObject3D): void
+        onColliderTouchBegin?(event: PhysicsTouchEvent, other: IObject3D): void
+        onColliderTouchEnd?(event: PhysicsTouchEvent, other: IObject3D): void
         onHit?(event: PhysicsHitEvent, other: IObject3D): void
         onSensorEnter?(event: PhysicsSensorEvent, other: IObject3D): void
         onSensorExit?(event: PhysicsSensorEvent, other: IObject3D): void
+        onColliderSensorEnter?(event: PhysicsSensorEvent, other: IObject3D): void
+        onColliderSensorExit?(event: PhysicsSensorEvent, other: IObject3D): void
         /** A joint of the object broke (`other`: what it held to, null for the world). */
         onJointBreak?(event: PhysicsJointBreakEvent, other: IObject3D | null): void
     }
@@ -239,18 +261,29 @@ export interface PhysicsCapabilities {
     breakableJoints: PhysicsSupport
     /** The same steps from the same state give the same result: on any machine, with the same build, or not. */
     determinism: 'cross-platform' | 'same-build' | false
-    /** Characters run on the engine's own controller ({@link IPhysicsPlugin.createCharacter}) or on the core one. */
+    /**
+     * Who moves the characters of `CharacterControllerComponent`s: the engine's own controller, or the core movers
+     * (`createCoreCharacter`). The plugin runs them either way.
+     */
     characterController: 'engine' | 'core'
 }
 
 // ---------- the contract ----------
 
-/** A character controller run by a physics plugin each fixed step, see {@link IPhysicsPlugin.createCharacter}. */
+/**
+ * A character's controller, run by its physics plugin before each fixed step: the core movers (`KinematicCharacter`,
+ * `DynamicCharacter`) or an engine's own.
+ */
 export interface ICharacterMover {
     /** Before each fixed step: read the component's input, move, write its read-outs. */
     step(dt: number): void
     /** The plugin teleported the character's body ({@link IPhysicsPlugin.setPose}): carry on from `position` (its feet). */
     teleported(position: Vector3): void
+    /**
+     * Carries on from the mover this one replaces (the character's body was made again after a change of its shape or
+     * mode): its velocity, whether it is grounded or jumping, what it stands on, as far as it knows the other's kind.
+     */
+    carryOver?(previous: ICharacterMover): void
     dispose(): void
 }
 
@@ -269,10 +302,30 @@ export interface IPhysicsPlugin {
     readonly capabilities: PhysicsCapabilities
     /** Steps the world while true. */
     running: boolean
-    /** World units per second squared; applied before the next step. */
-    gravity: Vector3
+    // World settings (gravity to budget): the scene's `PhysicsWorldComponent` (saved with the scene, read by every
+    // engine; its defaults without one). Setting one writes it, and makes a "Physics World" object with the component
+    // when the scene has none.
+
+    /** World units per second squared; applied before the next step. A frozen vector: assign a new one to change it. */
+    get gravity(): Vector3
+    set gravity(v: V3Like)
     /** Scene units in a metre: engines are tuned for metres (sleep thresholds, contact slop). Default 1. */
     lengthUnitsPerMeter: number
+    /** Fixed steps per second (default 120). */
+    stepRate: number
+    /** The most steps in a frame (default 12): a slower frame drops the time beyond it. */
+    maxStepsPerFrame: number
+    /** Stop a frame's steps when they took longer than the frame. */
+    budget: boolean
+    /** The frame's time step (s) from the viewer's delta time (s); null: the delta time (or a recording's frame time). */
+    timeSource: ((deltaTime: number) => number) | null
+    /** Advances one step while paused (`running` false). */
+    stepOnce(): void
+    /**
+     * Runs the physics for `seconds` in frames of `frameTime` (default 1/60) now, without rendering (the same steps as
+     * live): a scene settled before its first frame, a test. Returns whether anything moved.
+     */
+    simulate(seconds: number, frameTime?: number): boolean
     /** Bodies in the world (for stats). */
     readonly bodyCount: number
     /** Wall time of the physics in the last frame (ms), steps and sync. */
@@ -333,16 +386,15 @@ export interface IPhysicsPlugin {
     /** The contact planes of a shape (at a world pose) with the colliders it overlaps (or is within `margin` of). */
     overlap(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, options?: PhysicsOverlapOptions): PhysicsContactPlane[]
 
-    /**
-     * Runs a character on the engine's own controller. Optional: without it, or when it returns null, the core
-     * controller runs (on {@link shapeCast}, {@link overlap} and {@link raycast}).
-     */
-    createCharacter?(component: CharacterControllerComponent): ICharacterMover | null
+}
 
-    /**
-     * Called by the core physics components when they start (the scene plays), stop, or a state property changes. A
-     * plugin added while components play collects them with {@link startedPhysicsComponents}.
-     */
+/**
+ * What the core physics components call on the viewer's physics plugin when they start (the scene plays), stop, or a
+ * state property changes. A physics plugin implements it next to {@link IPhysicsPlugin}; code outside a plugin has no use
+ * for it. A plugin added while components play collects them with `startedPhysicsComponents`.
+ */
+export interface IPhysicsComponentHost {
+    readonly isPhysicsPlugin: true
     physicsComponentStarted(component: APhysicsComponent): void
     physicsComponentStopped(component: APhysicsComponent): void
     physicsComponentChanged(component: APhysicsComponent, key: string): void
@@ -353,11 +405,20 @@ export interface IPhysicsPlugin {
  * engines is removing one plugin and adding the other.
  */
 export function getPhysicsPlugin(viewer: ThreeViewer | undefined | null): IPhysicsPlugin | undefined {
+    return findPhysicsPlugin(viewer) as IPhysicsPlugin | undefined
+}
+
+/** The viewer's physics plugin as its components' host (see {@link IPhysicsComponentHost}), or undefined. */
+export function getPhysicsComponentHost(viewer: ThreeViewer | undefined | null): IPhysicsComponentHost | undefined {
+    return findPhysicsPlugin(viewer) as IPhysicsComponentHost | undefined
+}
+
+function findPhysicsPlugin(viewer: ThreeViewer | undefined | null): {isPhysicsPlugin: true} | undefined {
     const plugins = viewer?.plugins as Record<string, unknown> | undefined
     if (!plugins) return undefined
     for (const k in plugins) {
-        const p = plugins[k] as IPhysicsPlugin | undefined
-        if (p?.isPhysicsPlugin) return p
+        const p = plugins[k] as {isPhysicsPlugin?: true} | undefined
+        if (p?.isPhysicsPlugin) return p as {isPhysicsPlugin: true}
     }
     return undefined
 }

@@ -427,19 +427,28 @@ describe('RapierPhysicsPlugin with components', () => {
         expect(plugin.physics!.steps).toBe(steps + 6)
     })
 
-    test('settings serialize and apply to the world', () => {
+    test('engine settings serialize with the plugin; world settings go to the scene\'s PhysicsWorldComponent and apply', () => {
         const ctx = setup()
         const {plugin} = ctx
-        plugin.stepRate = 60
-        plugin.gravity.set(0, -3, 0)
         plugin.running = false
+        plugin.stepRate = 60
+        plugin.gravity = {x: 0, y: -3, z: 0}
         const json = plugin.toJSON()
-        expect(json.stepRate).toBe(60)
+        expect(json.running).toBe(false)
+        expect(json.stepRate).toBeUndefined()
+        expect(json.gravity).toBeUndefined()
+        // a "Physics World" object with the component, made by the first world setting
+        const world = tp.getPhysicsWorld(ctx.viewer)!
+        expect(world).toBeTruthy()
+        expect(world.object.name).toBe('Physics World')
+        expect(world.stepRate).toBe(60)
+        expect(world.gravity).toEqual([0, -3, 0])
+        expect(plugin.physics!.dt).toBeCloseTo(1 / 60)
+        expect(plugin.physics!.world.gravity.y).toBeCloseTo(-3)
+        // the plugin's gravity is a value: an edit in place throws
+        expect(() => { (plugin.gravity as any).y = 1 }).toThrow(TypeError)
         const other = setup().plugin
         other.fromJSON(JSON.parse(JSON.stringify(json)))
-        expect(other.stepRate).toBe(60)
-        expect(other.physics!.dt).toBeCloseTo(1 / 60)
-        expect(other.physics!.world.gravity.y).toBeCloseTo(-3)
         expect(other.physics!.running).toBe(false)
     })
 

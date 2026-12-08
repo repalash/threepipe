@@ -572,7 +572,7 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         coin.updateMatrixWorld(true)
         ctx.ecp.addComponent(coin as any, {type: 'PhysicsColliderComponent', state: {shape: 'sphere', fit: false, radius: 0.4, sensor: true}})
         const entered: Object3D[] = []
-        ctx.plugin.addEventListener('sensorEnter', (e: any) => { if (e.otherBody === hero) entered.push(e.sensor) })
+        ctx.plugin.addEventListener('sensorEnter', (e: any) => { if (e.other === hero) entered.push(e.sensor) })
         // the sensor's body's object gets the callback too (the platform, not only the coin)
         const heard: string[] = []
         ctx.ecp.addComponent(platform as any, {type: 'Object3DComponent'})
@@ -769,6 +769,57 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(hero.position.z).toBeGreaterThan(2)
         // upright (the rotation is locked)
         expect(Math.abs(hero.quaternion.w)).toBeCloseTo(1, 3)
+    })
+
+    test.each(['kinematic', 'dynamic'] as const)('a jump asked for long before landing is dropped; one just before landing is taken (%s)', mode => {
+        const fall = (pressAt: (c: any, hero: any) => boolean) => {
+            const ctx = setup(engine)
+            const hero = ctx.add(new Group())
+            hero.position.set(0, 3, 0)
+            hero.updateMatrixWorld(true)
+            const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+            c.mode = mode
+            ctx.plugin.reset()
+            // the rise after the lowest point (a buffered jump leaves the ground in the frame it lands)
+            let pressed = false, low = Infinity, rise = 0
+            for (let i = 0; i < 150; i++) {
+                if (!pressed && pressAt(c, hero)) { c.jump = true; pressed = true }
+                ctx.frame()
+                low = Math.min(low, hero.position.y)
+                rise = Math.max(rise, hero.position.y - low)
+            }
+            return {pressed, rise}
+        }
+        // pressed at the start of a 3 m fall (about 0.75 s before landing): no jump after it
+        const early = fall(() => true)
+        expect(early.rise).toBeLessThan(0.3)
+        // pressed 0.25 m above the ground (falling 7 m/s: about 0.04 s before): it jumps on landing
+        const late = fall((c, hero) => !c.grounded && hero.position.y < 0.25)
+        expect(late.pressed).toBe(true)
+        expect(late.rise).toBeGreaterThan(0.8)
+    })
+
+    test('a character switched from kinematic to dynamic mid-jump keeps its speed and its jump', () => {
+        const ctx = setup(engine)
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.3, 0)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        ctx.plugin.reset()
+        ctx.frames(60)
+        c.move.set(0, 0, 1)
+        ctx.frames(60)
+        expect(c.velocity.z).toBeGreaterThan(c.maxSpeed * 0.8)
+        c.jump = true
+        ctx.frames(3)
+        expect(c.grounded).toBe(false)
+        const vz = c.velocity.z, vy = c.velocity.y
+        expect(vy).toBeGreaterThan(1)
+        c.mode = 'dynamic'
+        ctx.frames(2)
+        // the new body carries on at the old one's velocity (gravity took a little off the jump over 2 frames)
+        expect(c.velocity.z).toBeGreaterThan(vz * 0.8)
+        expect(c.velocity.y).toBeGreaterThan(vy - 9.81 * 3 / 60 - 0.5)
     })
 
     test('a ragdoll that finds no bone long enough leaves its meshes\' culling as it was', () => {

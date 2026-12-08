@@ -8,12 +8,18 @@ import {
     characterBodySpec,
     createCoreCharacter,
     dispatchPhysicsEvent,
+    PhysicsBodyPairs,
+    PhysicsWorldComponent,
+    PhysicsWorldSettings,
+    uiConfig,
     effectiveMass,
     EntityComponentPlugin,
     FixedStepClock,
     ICharacterMover,
     IObject3D,
     IPhysicsPlugin,
+    getPhysicsPlugin,
+    IPhysicsComponentHost,
     ISerializedConfig,
     Matrix4,
     Object3D,
@@ -51,9 +57,7 @@ import {
     uiFolderContainer,
     uiMonitor,
     uiNumber,
-    uiSlider,
     uiToggle,
-    uiVector,
     UnlitLineMaterial,
     V3Like,
     Vector3,
@@ -204,7 +208,7 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  * ```
  */
 @uiFolderContainer('Cannon Physics')
-export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
+export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin, IPhysicsComponentHost {
     public static readonly PluginType = 'CannonPhysicsPlugin'
     readonly isPhysicsPlugin = true
     /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
@@ -220,25 +224,25 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiToggle('Running')
         running = true
 
-    @serialize()
-    @onChange(CannonPhysicsPlugin.prototype._applySettings)
-    @uiVector('Gravity', undefined, 0.01, (t: CannonPhysicsPlugin) => ({onChange: () => t._applySettings()}))
-        gravity = new Vector3(0, -9.81, 0)
+    /**
+     * The scene's physics world settings ({@link PhysicsWorldComponent}, saved with the scene, read by any engine):
+     * `gravity`, `stepRate`, `maxStepsPerFrame`, `budget` and `lengthUnitsPerMeter` below read and write it.
+     */
+    @uiConfig()
+    readonly worldSettings = new PhysicsWorldSettings(() => this._viewer, () => this._applySettings())
 
-    @serialize()
-    @onChange(CannonPhysicsPlugin.prototype._applySettings)
-    @uiSlider('Step rate (Hz)', [30, 480], 1)
-        stepRate = FixedStepClock.DEFAULT_STEP_RATE
-
-    @serialize()
-    @onChange(CannonPhysicsPlugin.prototype._applySettings)
-    @uiNumber('Max steps per frame')
-        maxStepsPerFrame = FixedStepClock.MAX_STEPS_PER_FRAME
-
-    @serialize()
-    @onChange(CannonPhysicsPlugin.prototype._applySettings)
-    @uiToggle('Frame budget')
-        budget = false
+    /** World units per second squared (the scene's world). A frozen vector: assign a new one to change it. */
+    get gravity(): Vector3 { return this.worldSettings.gravity }
+    set gravity(v: V3Like) { this.worldSettings.gravity = v }
+    /** Fixed steps per second (the scene's world). */
+    get stepRate() { return this.worldSettings.stepRate }
+    set stepRate(v: number) { this.worldSettings.stepRate = v }
+    /** The most steps in a frame (the scene's world). */
+    get maxStepsPerFrame() { return this.worldSettings.maxStepsPerFrame }
+    set maxStepsPerFrame(v: number) { this.worldSettings.maxStepsPerFrame = v }
+    /** Stop a frame's steps when they took longer than the frame (the scene's world). */
+    get budget() { return this.worldSettings.budget }
+    set budget(v: boolean) { this.worldSettings.budget = v }
 
     /** Solver iterations (cannon-es's default 10): more for stacks and chains. */
     @serialize()
@@ -246,11 +250,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiNumber('Solver iterations')
         solverIterations = 10
 
-    /** Scene units in a metre (scales the sleep speed and the thickness of static triangle meshes). */
-    @serialize()
-    @onChange(CannonPhysicsPlugin.prototype._applySettings)
-    @uiNumber('Length units per metre')
-        lengthUnitsPerMeter = 1
+    /** Scene units in a metre (the scene's world; scales the sleep speed and the thickness of static triangle meshes). */
+    get lengthUnitsPerMeter() { return this.worldSettings.lengthUnitsPerMeter }
+    set lengthUnitsPerMeter(v: number) { this.worldSettings.lengthUnitsPerMeter = v }
 
     @serialize()
     @onChange(CannonPhysicsPlugin.prototype._applySettings)
@@ -267,7 +269,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         awake = 0
 
     /** The frame's time step (s) from the viewer's delta time (s); null: the delta time or the recording's. */
-    clockOverride: ((deltaTime: number) => number) | null = null
+    timeSource: ((deltaTime: number) => number) | null = null
 
     readonly capabilities: PhysicsCapabilities = {
         engine: 'cannon-es',
@@ -334,7 +336,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _clock = (dt: number) => {
-        if (this.clockOverride) return this.clockOverride(dt)
+        if (this.timeSource) return this.timeSource(dt)
         const d = this._viewer?.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
         return d === undefined || d < 0 ? dt : d
     }
@@ -691,12 +693,21 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
+        // one physics plugin a viewer: the components talk to the first (getPhysicsComponentHost); a second would build
+        // the same bodies in its own world, out of sync. It stays idle until added again without the other
+        const other = getPhysicsPlugin(viewer)
+        if (other && other !== this) {
+            console.error(`CannonPhysicsPlugin: the viewer already has a physics plugin (${other.capabilities.engine}): remove it before adding this one; this one does nothing`)
+            return
+        }
         this._offPreFrame = viewer.on('preFrame', {order: -1, callback: this._preFrame})
         const ecp = viewer.getPlugin(EntityComponentPlugin)
         if (!ecp) console.error('CannonPhysicsPlugin: EntityComponentPlugin is required')
         // the core components, and the threepipe editor's old cannon components loaded as them (kept when removed: data)
         for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, ...legacyCannonComponents]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
         ecp?.addEventListener('unregisterComponent', this._onUnregister)
+        // world settings set before the plugin had a viewer go into the scene's world
+        this.worldSettings.flush()
         this._applySettings()
         for (const c of startedPhysicsComponents(viewer)) this.physicsComponentStarted(c)
     }
@@ -779,6 +790,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentStarted(c: APhysicsComponent) {
+        // the scene's world settings (read through worldSettings): applied again
+        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._addBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._addColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -790,6 +803,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
+        // the scene's world settings (read through worldSettings): applied again
+        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._removeBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._removeColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -800,6 +815,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
+        // the scene's world settings (read through worldSettings): applied again
+        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._refreshBody(c, key)
         else if (c instanceof PhysicsColliderComponent) {
             // a material, filter or event setting goes on the live shapes; a shape change rebuilds them (its touches carry
@@ -840,6 +857,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // the touches end with the scene (reported, as for any removed collider)
         this._settle()
         this._activePairs.clear()
+        this._bodyPairs.clear()
         this._suspects.clear()
         this._shapePairs.clear()
         this._shapeKeys.clear()
@@ -1610,7 +1628,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // cannon-es has no character controller: the core one, on this plugin's queries
         const mover = cr.mover = createCoreCharacter(this, c)
         if (live) {
-            if (live.mover) mover.carryOver(live.mover)
+            if (live.mover) mover.carryOver?.(live.mover)
             mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
         }
         if (this._debugView) this._debugView.needsRebuild = true
@@ -1627,9 +1645,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!cr) return
         const r = cr.record, b = r.body
         if (CharacterControllerComponent.BodyKeys.includes(key)) {
+            // a kinematic body's velocity is cleared after each step (it is moved to its targets): its world velocity is
+            // the mover's read-out (its own and the ground's)
+            const v = r.type === 'kinematic' ? c.velocity : b.velocity
             const live = {
                 position: {x: b.position.x, y: b.position.y, z: b.position.z}, quaternion: {x: b.quaternion.x, y: b.quaternion.y, z: b.quaternion.z, w: b.quaternion.w},
-                velocity: {x: b.velocity.x, y: b.velocity.y, z: b.velocity.z}, ownInfo: r.ownInfo, mover: cr.mover,
+                velocity: {x: v.x, y: v.y, z: v.z}, ownInfo: r.ownInfo, mover: cr.mover,
             }
             this._dropCharacter(c)
             this._addCharacter(c, live)
@@ -1883,9 +1904,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _endEvent(pair: ActivePair) {
         if (pair.sensor) {
             const sn = pair.a.sensor ? pair.a : pair.b, o = pair.a.sensor ? pair.b : pair.a
-            return this._sensorEvent('sensorExit', sn, o, pair.id)
+            return this._sensorEvent('colliderSensorExit', sn, o, pair.id)
         }
-        return pair.touch ? this._touchEvent('touchEnd', pair.a, pair.b, pair.id) : null
+        return pair.touch ? this._touchEvent('colliderTouchEnd', pair.a, pair.b, pair.id) : null
     }
 
     private _processContacts() {
@@ -1939,10 +1960,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._activePairs.set(id, pair)
             if (sensor) {
                 const sn = a.sensor ? a : b, o = a.sensor ? b : a
-                this._queue(this._sensorEvent('sensorEnter', sn, o, id), id)
+                this._queue(this._sensorEvent('colliderSensorEnter', sn, o, id), id)
                 continue
             }
-            if (touch) this._queue(this._touchEvent('touchBegin', a, b, id), id)
+            if (touch) this._queue(this._touchEvent('colliderTouchBegin', a, b, id), id)
             if (a.hitEvents || b.hitEvents) {
                 const hit = this._hitEvent(sa!, sb!, a, b)
                 if (hit) this._queue(hit, id)
@@ -1962,12 +1983,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
-    private _touchEvent(type: 'touchBegin' | 'touchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
+    private _touchEvent(type: 'colliderTouchBegin' | 'colliderTouchEnd', a: ColliderInfo, b: ColliderInfo, pairId: string): PhysicsTouchEvent {
         return {type, objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object, pairId}
     }
 
-    private _sensorEvent(type: 'sensorEnter' | 'sensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
-        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.object, otherBody: o.bodyObject, pairId}
+    private _sensorEvent(type: 'colliderSensorEnter' | 'colliderSensorExit', s: ColliderInfo, o: ColliderInfo, pairId: string): PhysicsSensorEvent {
+        return {type, sensor: s.object, sensorBody: s.bodyObject, other: o.bodyObject, otherCollider: o.object, pairId}
     }
 
     /** A hit: the mean point and normal of the pair's contacts in this step, the speed from before the step. */
@@ -2008,6 +2029,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _dispatch(e: PhysicsEvent) {
         // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the
         // queue uncleared (it was sent again every step)
+        this._bodyPairs.dispatch(e, this._emit)
+    }
+
+    /** Body-level touch and sensor events around the collider pairs' (see PhysicsBodyPairs). */
+    private readonly _bodyPairs = new PhysicsBodyPairs()
+    private readonly _emit = (e: PhysicsEvent) => {
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
     }
@@ -2082,7 +2109,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 for (let i = events.length - 1; i > this._dispatching; i--) {
                     if (pairs[i] !== id) continue
                     const t = events[i].type
-                    if (t === 'touchBegin' || t === 'sensorEnter' || t === 'hit') begunUnseen = true
+                    if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter' || t === 'hit') begunUnseen = true
                     events.splice(i, 1)
                     pairs.splice(i, 1)
                 }

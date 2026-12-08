@@ -48,12 +48,12 @@ function simulate(engine: 'rapier' | 'cannon', seconds: number, count: number) {
     const marbles: Object3D[] = []
     let laps = 0, strays = 0
     plugin.addEventListener('sensorEnter', (e: any) => {
-        if (!marbles.includes(e.otherBody)) return
+        if (!marbles.includes(e.other)) return
         if (e.sensor === run.gate) laps++
         else if (e.sensor === run.floor) {
             strays++
-            plugin.setPose(e.otherBody, run.restart)
-            plugin.setVelocity(e.otherBody, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0})
+            plugin.setPose(e.other, run.restart)
+            plugin.setVelocity(e.other, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0})
         }
     })
     let t = 0

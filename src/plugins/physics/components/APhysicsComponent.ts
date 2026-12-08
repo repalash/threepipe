@@ -1,6 +1,6 @@
 import {Object3DComponent} from '../../extras/components/Object3DComponent'
 import type {ThreeViewer} from '../../../viewer'
-import {getPhysicsPlugin} from '../types'
+import {getPhysicsComponentHost} from '../types'
 
 /** Started physics components per viewer, in start order (see {@link startedPhysicsComponents}). */
 const started = new WeakMap<object, Set<APhysicsComponent>>()
@@ -40,7 +40,7 @@ export abstract class APhysicsComponent extends Object3DComponent {
     get started() { return this._started }
 
     protected _plugin() {
-        return getPhysicsPlugin(this.ctx?.viewer)
+        return getPhysicsComponentHost(this.ctx?.viewer)
     }
 
     start() {
