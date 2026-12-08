@@ -208,6 +208,18 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
         else this._hitInfos.delete(info)
     }
 
+    /**
+     * The info's collider now belongs to another body (a body component added to it or removed from it, its record
+     * changed): the pairs it is in end now, named with the old body (dispatched at once, as for a removed collider), and
+     * begin again with the next step's contacts, named with the new one. The engine calls it before it sets
+     * `bodyObject`, and sets it after; nothing happens when the body is the same.
+     */
+    rehome(info: Info, bodyObject: PhysicsPairInfo['bodyObject']) {
+        if (info.bodyObject === bodyObject) return
+        this.endInfo(info)
+        info.bodyObject = bodyObject
+    }
+
     /** The info has an engine collider again (after `live` went up): its touches carry on. */
     built(info: Info) {
         this._pendingEnd.delete(info)

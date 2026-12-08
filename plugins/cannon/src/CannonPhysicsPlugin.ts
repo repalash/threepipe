@@ -1573,6 +1573,14 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
                 s.collisionFilterMask = c.filterMask
                 if (c.filterMask & 0xffff) this._masklessShapes.delete(s)
                 else this._masklessShapes.add(s)
+                // what it touches is solved again, as on Rapier: a pair held asleep (see _held) is only checked once a
+                // body of it is awake, so a box asleep on a floor that stops colliding with it would hang in the air
+                this._wakeDynamic(s.body)
+                const keys = this._shapeKeys.get(s)
+                if (keys) for (const k of keys) {
+                    const sp = this._shapePairs.get(k)
+                    if (sp) this._wakeDynamic(sp.a === s ? sp.b.body : sp.a.body)
+                }
             }
         }
         this._readInfo(info, c)
@@ -1745,7 +1753,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             else r.ownInfo = info
         }
         info.object = object
-        info.bodyObject = r.owner instanceof PhysicsColliderComponent ? object : r.object
+        this._pairs.rehome(info, r.owner instanceof PhysicsColliderComponent ? object : r.object)
         info.record = r.owner instanceof PhysicsColliderComponent ? null : r
         info.desc = desc
         info.volume = shapeVolume(desc.shape)
@@ -2191,6 +2199,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     /** Held pairs with an awake body at the start of the step (see _held). */
     private readonly _heldCheck: string[] = []
 
+    private _wakeDynamic(b: CANNON.Body | null | undefined) {
+        if (b && b.type === this.C!.Body.DYNAMIC) b.wakeUp()
+    }
+
     private _resting(b: CANNON.Body | null | undefined) {
         return !b || b.sleepState === this.C!.Body.SLEEPING || b.type === this.C!.Body.STATIC
     }
@@ -2550,7 +2562,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const to = new C.Vec3(origin.x + dir.x * length, origin.y + dir.y * length, origin.z + dir.z * length)
         const first = this._rayFirst
         first.clear()
-        w.raycastAll(from, to, {skipBackfaces: false, checkCollisionResponse: !options?.includeSensors, collisionFilterMask: -1, collisionFilterGroup: -1}, res => {
+        // every shape reaches the callback: _passes skips sensors by the collider's sensor flag (a ghost collider,
+        // shapeOptions' collisionResponse: false, is not a sensor and stays hittable)
+        w.raycastAll(from, to, {skipBackfaces: false, checkCollisionResponse: false, collisionFilterMask: -1, collisionFilterGroup: -1}, res => {
             const info = res.shape ? this._shapeInfo.get(res.shape) : undefined
             if (!info || !this._passes(info, options)) return
             const f = first.get(res.shape!)
