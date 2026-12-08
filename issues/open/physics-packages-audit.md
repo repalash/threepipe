@@ -116,11 +116,14 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    option, `sensorFirst`, see the divergence below): active collider pairs, the "suspect" pairs of rebuilt colliders, the event queue with
    `endPairsOf` (drops a removed collider's unseen events), `settle`, with `PhysicsBodyPairs` inside. Engines feed it
    their begin and end and give hit points; the pair id, sensor ordering and drop rules live once.
-4. `runPhysicsStepHooks(plugin, dt)`: `beforeStep`, `fixedUpdate` and the in-hooks flag, the same in both.
-5. User bodies: a supported way to register a body made through an engine's own API (Rapier `bind` bodies, a vehicle
+4. [x] `PhysicsStepHooks` (done, a class: it keeps the event object and the in-hooks flag): `beforeStep`, `fixedUpdate` and the in-hooks flag, the same in both.
+5. [x] User bodies: a supported way to register a body made through an engine's own API (Rapier `bind` bodies, a vehicle
    controller, the damage hull) so it gets the plugin's events, queries and contract methods (`hasBody`,
    `setVelocity`...). Engine-specific signature (`plugin.adoptBody(object, engineBody)`), contract-visible result.
-   cannon has no `bind` yet: it gets the same.
+   cannon has no `bind` yet: it gets the same. (Done: `adoptBody(object, body, {follow, contactEvents, hitEvents,
+   hitThreshold})` / `releaseBody(object)` on both; touches the body is in already begin with the next step. Found on
+   the way: cannon events stop after 32,768 shapes, `cannon-shape-id-overflow-events.md`. soft-damage, on its own
+   branch, calls `rp.bind(o, damage.body)`: to move to `adoptBody`.)
 6. Extension hooks: `bodyBuilt` / `colliderBuilt` / `jointBuilt` events on both engines with the component, its object
    and the engine object (tweaks survive a rebuild because they run on every build); Rapier hooks for the fallback
    and character colliders and `activeHooks`/solver groups in `ColliderOptions`; cannon options for bodies, shapes,

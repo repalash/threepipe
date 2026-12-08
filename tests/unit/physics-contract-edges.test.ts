@@ -55,6 +55,225 @@ function restingBoxInSensor(engine: PhysicsTestEngine) {
     return {ctx, b, c, sensor, sc}
 }
 
+/** A 1 m box body made through the engine's own API (not from a component), in the plugin's world, and an object for it. */
+function engineBox(engine: PhysicsTestEngine, ctx: ReturnType<typeof setup>, x: number, y: number, z = 0, type: 'dynamic' | 'static' = 'dynamic', name = 'adopted') {
+    const object = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+    object.name = name
+    let body: any
+    if (engine.name === 'rapier') {
+        body = ctx.plugin.physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {type: type === 'static' ? 'fixed' : 'dynamic', position: {x, y, z}}, {density: 1}).body
+    } else {
+        body = new CANNON.Body({mass: type === 'static' ? 0 : 1, type: type === 'static' ? CANNON.Body.STATIC : CANNON.Body.DYNAMIC, shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5))})
+        body.position.set(x, y, z)
+        // cannon-es keeps the bounds from the constructor (at the origin) until told the body moved
+        body.aabbNeedsUpdate = true
+        ctx.plugin.world.addBody(body)
+    }
+    return {object, body}
+}
+
+/** The engine body is (still) in the plugin's world. */
+function inWorld(engine: PhysicsTestEngine, ctx: ReturnType<typeof setup>, body: any) {
+    return engine.name === 'rapier' ? body.isValid() && ctx.plugin.physics.world.getRigidBody(body.handle) === body : ctx.plugin.world.bodies.includes(body)
+}
+
+/** The body-level touch events as `type:<the two objects' names, sorted>`. */
+function touches(plugin: any) {
+    const events: string[] = []
+    for (const t of ['touchBegin', 'touchEnd']) plugin.addEventListener(t, (e: any) => events.push(t + ':' + [e.objectA.name, e.objectB.name].sort().join('+')))
+    return events
+}
+
+describe.each(engines)('adopted engine bodies on $name', engine => {
+    test('an adopted body has the contract methods (hasBody, getMass, setVelocity, getVelocity, applyImpulse, getPose); a static one takes no velocity', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const {object, body} = engineBox(engine, ctx, 0, 5)
+        expect(ctx.plugin.hasBody(object)).toBe(false)
+        expect(ctx.plugin.getMass(object)).toBe(0)
+        ctx.plugin.adoptBody(object, body)
+        expect(ctx.plugin.hasBody(object)).toBe(true)
+        expect(ctx.plugin.bodyOf(object)).toBe(body)
+        expect(ctx.plugin.getMass(object)).toBeCloseTo(1, 3)
+        const v = new Vector3(), p = new Vector3()
+        ctx.plugin.setVelocity(object, {x: 1, y: 0, z: 0})
+        expect(ctx.plugin.getVelocity(object, v)).toBe(true)
+        expect(v.x).toBeCloseTo(1, 5)
+        ctx.plugin.applyImpulse(object, {x: 2, y: 0, z: 0})
+        ctx.plugin.getVelocity(object, v)
+        expect(v.x).toBeCloseTo(3, 3)
+        expect(ctx.plugin.getPose(object, p)).toBe(true)
+        expect(p.y).toBeCloseTo(5, 5)
+        ctx.frames(30)
+        ctx.plugin.getPose(object, p)
+        expect(p.x).toBeGreaterThan(1)
+        const s = engineBox(engine, ctx, 5, 0.5, 0, 'static', 'static')
+        ctx.plugin.adoptBody(s.object, s.body)
+        expect(ctx.plugin.hasBody(s.object)).toBe(true)
+        expect(ctx.plugin.getMass(s.object)).toBe(0)
+        ctx.plugin.setVelocity(s.object, {x: 1, y: 0, z: 0})
+        ctx.plugin.applyImpulse(s.object, {x: 1, y: 0, z: 0})
+        ctx.plugin.getVelocity(s.object, v)
+        expect(v.x).toBe(0)
+    })
+
+    test('an adopted body touching a component body: touchBegin with contactEvents, a hit with hitEvents; none without them', () => {
+        const ctx = setup(engine)
+        const base = ctx.box(2, 0, 1, 0, {type: 'static'})
+        base.name = 'base'
+        const {object, body} = engineBox(engine, ctx, 0, 4)
+        ctx.plugin.adoptBody(object, body, {contactEvents: true, hitEvents: true, hitThreshold: 1})
+        // no events asked: a body falling on the ground (no events either) sends none
+        const quiet = engineBox(engine, ctx, 6, 3, 0, 'dynamic', 'quiet')
+        ctx.plugin.adoptBody(quiet.object, quiet.body)
+        const events = touches(ctx.plugin)
+        const hits: {names: string, speed: number}[] = []
+        ctx.plugin.addEventListener('hit', (e: any) => hits.push({names: [e.objectA.name, e.objectB.name].sort().join('+'), speed: e.speed}))
+        ctx.frames(120)
+        expect(events).toEqual(['touchBegin:adopted+base'])
+        // fell 1.5 m: 5.4 m/s
+        expect(hits.length).toBeGreaterThanOrEqual(1)
+        expect(hits[0].names).toBe('adopted+base')
+        expect(hits[0].speed).toBeGreaterThan(4)
+        expect(ctx.plugin.isSleeping(quiet.object) || quiet.object.position.y < 0.6).toBe(true)
+    })
+
+    test('the queries name an adopted body\'s object; adopting again takes in a collider added since', () => {
+        const ctx = setup(engine)
+        const down = {x: 0, y: -1, z: 0}
+        const {object, body} = engineBox(engine, ctx, 5, 3, 0, 'static')
+        // made through the engine only: not the plugin's, the queries pass it
+        expect(ctx.plugin.raycast({x: 5, y: 10, z: 0}, down, 100)?.object).toBe(ctx.ground)
+        ctx.plugin.adoptBody(object, body)
+        // before the next step, and after
+        for (let i = 0; i < 2; i++) {
+            const hit = ctx.plugin.raycast({x: 5, y: 10, z: 0}, down, 100)
+            expect(hit?.object).toBe(object)
+            expect(hit?.collider).toBe(object)
+            expect(hit?.distance).toBeCloseTo(6.5, 3)
+            ctx.frame()
+        }
+        expect(ctx.plugin.raycast({x: 5, y: 10, z: 0}, down, 100, {exclude: [object]})?.object).toBe(ctx.ground)
+        const q = {x: 0, y: 0, z: 0, w: 1}
+        expect(ctx.plugin.overlap({type: 'box', halfExtents: {x: 0.2, y: 0.2, z: 0.2}}, {x: 5, y: 3, z: 0}, q).map((p: any) => p.object)).toEqual([object])
+        // a second collider 2 m along x, added to the body after it was adopted
+        if (engine.name === 'rapier') ctx.plugin.physics.addCollider(RAPIER.ColliderDesc.ball(0.3).setTranslation(2, 0, 0), {}, body)
+        else body.addShape(new CANNON.Sphere(0.3), new CANNON.Vec3(2, 0, 0))
+        ctx.frame()
+        expect(ctx.plugin.raycast({x: 7, y: 10, z: 0}, down, 100)?.object).toBe(ctx.ground)
+        ctx.plugin.adoptBody(object, body)
+        expect(ctx.plugin.raycast({x: 7, y: 10, z: 0}, down, 100)?.object).toBe(object)
+        expect(ctx.plugin.raycast({x: 5, y: 10, z: 0}, down, 100)?.object).toBe(object)
+    })
+
+    test('the object follows an adopted body (placed at once), not with follow false', () => {
+        const ctx = setup(engine)
+        const a = engineBox(engine, ctx, 0, 5)
+        const b = engineBox(engine, ctx, 3, 5, 0, 'dynamic', 'still')
+        ctx.plugin.adoptBody(a.object, a.body)
+        ctx.plugin.adoptBody(b.object, b.body, {follow: false})
+        expect(a.object.position.y).toBeCloseTo(5, 5)
+        expect(b.object.position.y).toBe(0)
+        ctx.frames(30)
+        const pa = new Vector3(), pb = new Vector3()
+        ctx.plugin.getPose(a.object, pa)
+        ctx.plugin.getPose(b.object, pb)
+        expect(a.object.position.y).toBeLessThan(4.5)
+        // drawn between the last two steps: within a step's fall of the body
+        expect(Math.abs(a.object.position.y - pa.y)).toBeLessThan(0.1)
+        expect(pb.y).toBeLessThan(4.5)
+        expect(b.object.position.y).toBe(0)
+        ctx.frames(240)
+        expect(a.object.position.y).toBeCloseTo(0.5, 1)
+    })
+
+    test('reset and the play\'s stop leave an adopted body in the world, adopted; a component body made on the object takes it over', () => {
+        const ctx = setup(engine)
+        const {object, body} = engineBox(engine, ctx, 0, 5)
+        ctx.plugin.adoptBody(object, body, {contactEvents: true})
+        ctx.frames(30)
+        ctx.plugin.reset()
+        expect(inWorld(engine, ctx, body)).toBe(true)
+        expect(ctx.plugin.hasBody(object)).toBe(true)
+        ctx.frames(10)
+        ctx.ecp.stop()
+        expect(inWorld(engine, ctx, body)).toBe(true)
+        expect(ctx.plugin.bodyOf(object)).toBe(body)
+        ctx.ecp.start()
+        ctx.frames(240)
+        // it went on falling and rests on the ground
+        expect(object.position.y).toBeCloseTo(0.5, 1)
+        // refused for an object with a component body
+        const other = engineBox(engine, ctx, 4, 3, 0, 'dynamic', 'other')
+        const owned = ctx.box(1, -4, 3)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        ctx.plugin.adoptBody(owned, other.body)
+        expect(warn).toHaveBeenCalledTimes(1)
+        expect(ctx.plugin.bodyOf(owned)).not.toBe(other.body)
+        // a component body on the adopted object: the adopted body is given back (in the world)
+        ctx.ecp.addComponent(object as any, tp.PhysicsBodyComponent)
+        expect(warn).toHaveBeenCalledTimes(2)
+        warn.mockRestore()
+        expect(ctx.plugin.bodyOf(object)).not.toBe(body)
+        expect(ctx.plugin.hasBody(object)).toBe(true)
+        expect(inWorld(engine, ctx, body)).toBe(true)
+    })
+
+    test('a body adopted while it rests on the ground (asleep): touchBegin with the next step, no hit; awake and resting too', () => {
+        const ctx = setup(engine)
+        const a = engineBox(engine, ctx, 0, 0.5)
+        const b = engineBox(engine, ctx, 3, 0.5, 0, 'dynamic', 'awake')
+        ctx.frames(60 * 5)
+        const asleep = engine.name === 'rapier' ? a.body.isSleeping() : a.body.sleepState === CANNON.Body.SLEEPING
+        expect(asleep).toBe(true)
+        // kept awake (resting)
+        if (engine.name === 'rapier') b.body.wakeUp()
+        else b.body.wakeUp()
+        const events = touches(ctx.plugin)
+        let hits = 0
+        ctx.plugin.addEventListener('hit', () => { hits++ })
+        ctx.plugin.adoptBody(a.object, a.body, {contactEvents: true, hitEvents: true})
+        ctx.plugin.adoptBody(b.object, b.body, {contactEvents: true, hitEvents: true})
+        ctx.frames(3)
+        expect(events.sort()).toEqual(['touchBegin:adopted+ground', 'touchBegin:awake+ground'])
+        expect(hits).toBe(0)
+        ctx.frames(120)
+        expect(events.length).toBe(2)
+        // its touch ends when it leaves the ground (on cannon a pair it was in asleep is held: ended once it wakes apart)
+        ctx.plugin.setPose(a.object, {x: 0, y: 5, z: 0})
+        ctx.frames(3)
+        expect(events.slice(2)).toEqual(['touchEnd:adopted+ground'])
+    })
+
+    test('releaseBody ends its touches and gives the body back: still in the world, no body methods, not followed, no events', () => {
+        const ctx = setup(engine)
+        const {object, body} = engineBox(engine, ctx, 0, 0.5)
+        const flags = engine.name === 'rapier' ? body.collider(0).activeEvents() : 0
+        ctx.plugin.adoptBody(object, body, {contactEvents: true})
+        const events = touches(ctx.plugin)
+        ctx.frames(30)
+        expect(events).toEqual(['touchBegin:adopted+ground'])
+        ctx.plugin.releaseBody(object)
+        expect(events).toEqual(['touchBegin:adopted+ground', 'touchEnd:adopted+ground'])
+        expect(ctx.plugin.hasBody(object)).toBe(false)
+        expect(ctx.plugin.getVelocity(object, new Vector3())).toBe(false)
+        expect(inWorld(engine, ctx, body)).toBe(true)
+        if (engine.name === 'rapier') expect(body.collider(0).activeEvents()).toBe(flags)
+        expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 100)?.object).toBe(ctx.ground)
+        // thrown up through the engine: it moves, its object stays, no events
+        const y = object.position.y
+        if (engine.name === 'rapier') body.setLinvel({x: 0, y: 5, z: 0}, true)
+        else { body.velocity.set(0, 5, 0); body.wakeUp() }
+        ctx.frames(120)
+        expect(object.position.y).toBe(y)
+        expect(events.length).toBe(2)
+        // adopted again: it takes part again
+        ctx.plugin.adoptBody(object, body, {contactEvents: true})
+        ctx.frames(240)
+        expect(events[events.length - 1]).toBe('touchBegin:adopted+ground')
+    })
+})
+
 describe.each(engines)('contract edges on $name', engine => {
     test('a throwing event listener does not stop the other listeners, the events or the stepping; reported once', () => {
         const ctx = setup(engine)
@@ -387,6 +606,42 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(hit?.object).toBe(small)
         expect(hit!.fraction).toBeGreaterThan(0.05)
         expect(hit!.fraction).toBeLessThan(0.16)
+    })
+
+    test('a sensor turned solid while a body is inside it: the exit names the sensor and the body, and the body-level exit comes', () => {
+        const ctx = setup(engine)
+        // the sensor first (the first collider of its pairs), then the box resting inside it
+        const sensor = ctx.add(new Mesh(new BoxGeometry(4, 4, 4)))
+        sensor.position.set(0, 0.5, 0)
+        sensor.updateMatrixWorld(true)
+        const sc = ctx.ecp.addComponent(sensor as any, tp.PhysicsColliderComponent).component
+        sc.sensor = true
+        sc.fit = false
+        sc.shape = 'box'
+        sc.halfExtents = [2, 2, 2]
+        const b = ctx.box(1, 0, 0.5)
+        ctx.frames(60)
+        const events: any[] = []
+        for (const t of ['sensorExit', 'colliderSensorExit']) ctx.plugin.addEventListener(t, (e: any) => events.push(e))
+        sc.sensor = false
+        ctx.frames(4)
+        const exit = events.find(e => e.type === 'colliderSensorExit')
+        expect(exit?.sensor).toBe(sensor)
+        expect(exit?.other).toBe(b)
+        expect(events.some(e => e.type === 'sensorExit' && e.sensor === sensor)).toBe(true)
+    })
+
+    test('simulate() steps with gravity edited in place since the last frame', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(0.5, 0, 5)
+        ctx.frames(2)
+        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.setVelocity(b, {x: 0, y: 0, z: 0})
+        const p0 = new Vector3(), p1 = new Vector3()
+        ctx.plugin.getPose(b, p0)
+        ctx.plugin.simulate(1)
+        ctx.plugin.getPose(b, p1)
+        expect(Math.abs(p1.y - p0.y)).toBeLessThan(1e-3)
     })
 
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
@@ -1156,6 +1411,24 @@ describe('contract edges on cannon', () => {
         expect(b.position.y).toBeLessThan(y - 0.1)
         expect(second.bodyCount).toBe(0)
         expect(tp.getPhysicsPlugin(ctx.viewer)).toBe(ctx.plugin)
+    })
+
+    test('touch events go on after the page made 40,000 cannon-es shapes (their ids overflowed cannon-es\'s pair keys)', () => {
+        // cannon-es ids come from a global counter: past 32,767 its contact events carried null shapes
+        for (let i = 0; i < 40000; i++) new CANNON.Sphere(1)
+        const ctx = setup(engines[1])
+        const b = ctx.box(1, 0, 2)
+        ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component.contactEvents = true
+        const sensor = ctx.add(new Mesh(new BoxGeometry(3, 1, 3)))
+        sensor.position.set(0, 1.2, 0)
+        sensor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(sensor as any, {type: 'PhysicsColliderComponent', state: {sensor: true}})
+        const events: string[] = []
+        for (const t of ['touchBegin', 'sensorEnter']) ctx.plugin.addEventListener(t, () => events.push(t))
+        ctx.frames(120)
+        expect((ctx.plugin.world.bodies[0].shapes[0] as any).id).toBeGreaterThanOrEqual(32768)
+        expect(events).toContain('touchBegin')
+        expect(events).toContain('sensorEnter')
     })
 
     test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
