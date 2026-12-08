@@ -73,11 +73,14 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   game's notes; `./plugin` exports what its doc says (5fe08714, c90d9b6c).
 - [x] 3 adoptBody (#269 0dda0ab4, core fix on #304 74f334df: a re-adopt after a collider swap keeps the body's
   touches, PhysicsPairTracker.replaced)
-- [ ] 4 external colliders: the core part done on #304 (collider providers, physics-collider-provider.md); the
-  package's attach to a PhysicsBodyComponent's body next
+- [x] 4 external colliders: the core part on #304 (collider providers, physics-collider-provider.md); the
+  package's attach to a PhysicsBodyComponent's body (6a5677b5: the hull through `setColliderProvider`, a
+  new damage body with the damage on each new engine body, the fallback back at the stop; a body component that is
+  not dynamic gets no hull, warned). A body made by hand: item 8's body provider
 - [ ] 5 crush.ts + cannon rigid hits
-- [ ] 6 events: the package's done (151a915f: typed events, heldBy policy; wreck-arena daade0f); the core raise
-  method (#304) next
+- [ ] 6 events: the package's done (151a915f: typed events, heldBy policy; wreck-arena daade0f); core on #304:
+  `holdContact` / `releaseHeldContact` on both engines (a held count in PhysicsPairTracker, counted with the engine's
+  contacts; a hold ends with its release or its collider). The crush using it next.
 - [x] 7 snapshot / restore / repairRegion, kept across a settings rebuild (479809ac); saveDamage with a compact encoded
   state (382c5825). Not in a snapshot: loose panels (restore puts them back on).
 - [ ] 8 options and scaling  - [ ] 9 surface

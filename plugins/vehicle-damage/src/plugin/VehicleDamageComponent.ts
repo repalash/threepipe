@@ -18,9 +18,16 @@ export type VehicleDamageFit = typeof vehicleDamageFits[number]
  * removes it when it stops, restoring the object's pose and its meshes' geometry. The plugin's one loop deforms the
  * meshes; the component never runs per frame.
  *
- * The damage body is the object's rigid body (a dynamic body with the lattice in its frame, its collider a compound
- * of convex hulls of the lattice, rebuilt from the dents): the object must not have a `PhysicsBodyComponent`, which would
- * make a second body with its own colliders.
+ * The damage body is the object's rigid body: a dynamic body with the lattice in its frame, its colliders a compound of
+ * convex hulls of the lattice (the hull), rebuilt from the dents. Without a `PhysicsBodyComponent` on the object the
+ * plugin makes that body and registers it with the RapierPhysicsPlugin (`adoptBody`), with {@link ccd} and
+ * {@link angularDamping}. With one (dynamic), the car keeps that component's body (its settings, joints, controllers),
+ * and the hull is its colliders in place of the fallback collider from the meshes (the RapierPhysicsPlugin's collider
+ * provider): {@link mass} is the hull's (the body component's own `mass` scales only its collider components'
+ * colliders), and {@link ccd} and {@link angularDamping} are not used (the body component has its own). When the
+ * physics plugin remakes that body (a setting such as its `canSleep`, a reset), the damage goes on to the new body.
+ * The component stopped while the body plays gives the body its fallback collider back. A body component that is not
+ * dynamic gets no hull (warned).
  *
  * The lattice ({@link fit}): by default a body description fitted to the object's meshes; or the stand-in body (an 80s
  * three-box car) scaled to their bounds, or at its own size. The wheels (meshes under an object named like a wheel, or
@@ -52,8 +59,10 @@ export class VehicleDamageComponent extends Object3DComponent {
     restitution = 0.05
     /** Impacts above this impulse in a step dent (N s). */
     impactThreshold = 200
-    /** Continuous collision detection for the body (a fast car against thin dynamic bodies). */
+    /** Continuous collision detection for the body (a fast car against thin dynamic bodies). Only for the car's own
+     * body: a PhysicsBodyComponent's body has its own setting. */
     ccd = true
+    /** The body's angular damping. Only for the car's own body: a PhysicsBodyComponent's body has its own setting. */
     angularDamping = 0.05
     /** The physics plugin's touch events (`touchBegin`, `touchEnd`) for the car's hull, as a collider's. */
     contactEvents = false
@@ -69,7 +78,8 @@ export class VehicleDamageComponent extends Object3DComponent {
     /** The damage kept by {@link saveDamage}: `DamageLattice.encodeState`'s string ('' undamaged). Written by the plugin. */
     savedDamage = ''
 
-    /** The damage body while the component plays (set by the plugin): its lattice, read-outs and Rapier body. */
+    /** The damage body while the component plays (set by the plugin): its lattice, read-outs and Rapier body. On a
+     * PhysicsBodyComponent's body: null until that body is made, and a new one each time the body is remade. */
     damage: RapierDamageBody | null = null
     /** The meshes that follow the lattice while the component plays. */
     deformer: DamageDeformer | null = null
@@ -105,7 +115,7 @@ export class VehicleDamageComponent extends Object3DComponent {
 
     /** A fresh, undamaged lattice and hull (the object keeps its pose). */
     repair() {
-        this.damage?.reset()
+        this.ctx?.viewer.getPlugin<VehicleDamagePlugin>('VehicleDamagePlugin')?.repairComponent(this)
         this.savedDamage = ''
     }
 }

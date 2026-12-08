@@ -1340,6 +1340,36 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         return r ? this._typed(r) : undefined
     }
 
+    /**
+     * Holds a contact cannon-es doesn't report but that holds: for a package that solves a contact itself and turns
+     * the engine's off (a crush). Counted with the engine's shape pairs: a new pair begins (touch events by the
+     * colliders' contact events, with the next step's events), and with `hit` a `hit` event when a collider has hit
+     * events and the speed reaches its threshold; a pair touching already goes on. Each hold needs its
+     * {@link releaseHeldContact}, or ends with its shape (removed, or rebuilt: hold the new one before the next step to keep
+     * the touch). Both shapes must be the plugin's (a component's, an adopted body's or a provider's);
+     * false for an unknown one or a sensor.
+     */
+    holdContact(shapeA: CANNON.Shape, shapeB: CANNON.Shape, hit?: {point: V3Like, normal: V3Like, speed: number}): boolean {
+        const a = this._shapeInfo.get(shapeA), b = this._shapeInfo.get(shapeB)
+        if (!a || !b || a === b || a.sensor || b.sensor) return false
+        const pairs = this._pairs
+        const known = !!pairs.get(pairs.pairId(a, b))
+        const pair = pairs.hold(a, b)
+        if (pair && !known && hit && (a.hitEvents && hit.speed >= a.hitThreshold || b.hitEvents && hit.speed >= b.hitThreshold)) {
+            pairs.queue({type: 'hit', objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object,
+                point: new Vector3(hit.point.x, hit.point.y, hit.point.z), normal: new Vector3(hit.normal.x, hit.normal.y, hit.normal.z), speed: hit.speed}, pair.id)
+        }
+        return true
+    }
+
+    /** Releases a {@link holdContact}: the pair ends (`touchEnd` with the next step's events) when neither the engine nor another hold keeps it. */
+    releaseHeldContact(shapeA: CANNON.Shape, shapeB: CANNON.Shape) {
+        const a = this._shapeInfo.get(shapeA), b = this._shapeInfo.get(shapeB)
+        if (!a || !b) return
+        const pair = this._pairs.get(this._pairs.pairId(a, b))
+        if (pair) this._pairs.unhold(pair)
+    }
+
     /** The cannon-es shapes of a collider component (several for a capsule), or an empty array. */
     shapesOf(component: PhysicsColliderComponent): readonly CANNON.Shape[] {
         const r = this._colliderRecord(component)

@@ -189,6 +189,39 @@ describe.each(engines)('collider providers on $name', engine => {
         expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, down, 100)?.object).toBe(object)
     })
 
+    test('a held contact (holdContact) of a swapped collider: re-held on the new one, the touch goes on; the old hold ends with its collider', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const ground = engine.name === 'rapier' ? ctx.plugin.colliderOf(ctx.groundCollider) : ctx.plugin.shapesOf(ctx.groundCollider)[0]
+        // 2.5 m above the ground: no engine contact, only the holds
+        const {object, swap, current} = providedCar(engine, ctx, 3)
+        ctx.frame()
+        const events = touches(ctx.plugin)
+        const colliderEvents: string[] = []
+        for (const t of ['colliderTouchBegin', 'colliderTouchEnd']) ctx.plugin.addEventListener(t, () => colliderEvents.push(t))
+        expect(ctx.plugin.holdContact(current()[0], ground)).toBe(true)
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:car+ground'])
+        // the hull rebuilt: the new collider held before the next step, the old one (gone) never released
+        swap()
+        ctx.plugin.refreshColliders(object)
+        expect(ctx.plugin.holdContact(current()[0], ground)).toBe(true)
+        ctx.frames(5)
+        expect(events).toEqual(['touchBegin:car+ground'])
+        expect(colliderEvents).toEqual(['colliderTouchBegin', 'colliderTouchBegin', 'colliderTouchEnd'])
+        ctx.plugin.releaseHeldContact(current()[0], ground)
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:car+ground', 'touchEnd:car+ground'])
+        // swapped again while held, not held on the new one: the touch ends after the next step
+        events.length = 0
+        ctx.plugin.holdContact(current()[0], ground)
+        ctx.frame()
+        swap()
+        ctx.plugin.refreshColliders(object)
+        ctx.frames(3)
+        expect(events).toEqual(['touchBegin:car+ground', 'touchEnd:car+ground'])
+    })
+
     test('the play\'s stop detaches (touchEnd) and keeps the provider: the next play attaches again; removing the plugin detaches and forgets it', () => {
         const ctx = setup(engine)
         const {object, calls} = providedCar(engine, ctx)

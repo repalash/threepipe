@@ -927,6 +927,37 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         return j && j.isValid() ? j : null
     }
 
+    /**
+     * Holds a contact Rapier doesn't report but that holds: for a package that solves a contact itself and turns
+     * Rapier's off (vehicle-damage's crush filters the hull's contact with what it crushes). The pair touches while
+     * Rapier's contact or a hold keeps it: a new pair begins (`touchBegin` / `colliderTouchBegin` by the colliders'
+     * contact events, with the next step's events), and with `hit` a `hit` event when a collider has hit events and the
+     * speed reaches its threshold; a pair touching already goes on. Each hold needs its {@link releaseHeldContact}, or
+     * ends with its collider (removed, or rebuilt: hold the new one before the next step to keep the touch).
+     * Both colliders must be the plugin's (a component's, an adopted body's or a provider's); false for an unknown one
+     * or a sensor.
+     */
+    holdContact(colliderA: RAPIER.Collider, colliderB: RAPIER.Collider, hit?: {point: V3Like, normal: V3Like, speed: number}): boolean {
+        const a = this._colliderInfo.get(colliderA.handle), b = this._colliderInfo.get(colliderB.handle)
+        if (!a || !b || a === b || a.sensor || b.sensor) return false
+        const pairs = this._pairs
+        const known = !!pairs.get(pairs.pairId(a, b))
+        const pair = pairs.hold(a, b)
+        if (pair && !known && hit && (a.hitEvents && hit.speed >= a.hitThreshold || b.hitEvents && hit.speed >= b.hitThreshold)) {
+            pairs.queue({type: 'hit', objectA: a.bodyObject, objectB: b.bodyObject, colliderA: a.object, colliderB: b.object,
+                point: new Vector3(hit.point.x, hit.point.y, hit.point.z), normal: new Vector3(hit.normal.x, hit.normal.y, hit.normal.z), speed: hit.speed}, pair.id)
+        }
+        return true
+    }
+
+    /** Releases a {@link holdContact}: the pair ends (`touchEnd` with the next step's events) when neither Rapier's contact nor another hold keeps it. */
+    releaseHeldContact(colliderA: RAPIER.Collider, colliderB: RAPIER.Collider) {
+        const a = this._colliderInfo.get(colliderA.handle), b = this._colliderInfo.get(colliderB.handle)
+        if (!a || !b) return
+        const pair = this._pairs.get(this._pairs.pairId(a, b))
+        if (pair) this._pairs.unhold(pair)
+    }
+
     /** The object whose component made the collider, or whose adopted body or collider provider has it (from an impact or collision event), or null. */
     objectOfCollider(collider: RAPIER.Collider) {
         return this._colliderInfo.get(collider.handle)?.object ?? null
@@ -1826,8 +1857,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         const pairs = this._pairs
         const pair = pairs.get(pairs.pairId(a, b))
         if (!e.started) {
-            // only a pair that began ends (a stop for a pair nobody saw start is not an end)
-            if (pair) pairs.end(pair)
+            // only a pair that began ends (a stop for a pair nobody saw start is not an end); a held pair goes on
+            if (pair) pairs.engineEnd(pair)
             return
         }
         if (pair) {

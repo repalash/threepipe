@@ -27,6 +27,8 @@ export interface PhysicsActivePair<Info extends PhysicsPairInfo = PhysicsPairInf
     readonly b: Info
     /** The engine contacts holding it (cannon: shape pairs, a capsule is three shapes; Rapier: 1): the colliders touch while it is above 0. */
     count: number
+    /** The contacts a caller holds on it (see {@link PhysicsPairTracker.hold}): it touches while this or `count` is above 0. */
+    held: number
     readonly sensor: boolean
     /** A touch (a collider of the pair has contact events); else a pair of a hit collider, without begin or end. */
     readonly touch: boolean
@@ -100,14 +102,14 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
         const id = this.pairId(a, b)
         if (sensor) {
             const s = a.sensor ? a : b, o = a.sensor ? b : a
-            const pair = this._sensorFirst ? {id, a: s, b: o, count: 1, sensor, touch: false} : {id, a, b, count: 1, sensor, touch: false}
+            const pair = this._sensorFirst ? {id, a: s, b: o, count: 1, held: 0, sensor, touch: false} : {id, a, b, count: 1, held: 0, sensor, touch: false}
             this._pairs.set(id, pair)
             this.queue(sensorEvent('colliderSensorEnter', s, o, id), id)
             return pair
         }
         const touch = a.contactEvents || b.contactEvents
         if (!touch && !a.hitEvents && !b.hitEvents) return null
-        const pair = {id, a, b, count: 1, sensor, touch}
+        const pair = {id, a, b, count: 1, held: 0, sensor, touch}
         this._pairs.set(id, pair)
         if (touch) this.queue(touchEvent('colliderTouchBegin', a, b, id), id)
         return pair
@@ -119,14 +121,56 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
         this._suspects.delete(pair)
     }
 
-    /** A rebuilt collider still touching (an engine with one contact per collider pair): it goes on, no new begin. */
+    /**
+     * The engine reports the colliders touching while the pair is known (an engine with one contact per collider pair:
+     * a rebuilt collider still touching, or a pair a caller holds): it goes on, no new begin.
+     */
     carry(pair: PhysicsActivePair<Info>) {
         this._suspects.delete(pair)
+        if (pair.count <= 0) pair.count = 1
     }
 
-    /** An engine contact stopped: the pair ends (queued) with its last. True when it ended. */
+    /** An engine contact stopped: the pair ends (queued) with its last, unless a caller holds it. True when it ended. */
     removeContact(pair: PhysicsActivePair<Info>) {
         if (--pair.count > 0) return false
+        pair.count = 0
+        if (pair.held > 0) return false
+        this.end(pair)
+        return true
+    }
+
+    /**
+     * The engine's contact of the pair stopped (an engine with one contact per collider pair): it ends, unless a caller
+     * holds it (then it ends with the last release).
+     */
+    engineEnd(pair: PhysicsActivePair<Info>) {
+        pair.count = 0
+        if (pair.held > 0) return
+        this.end(pair)
+    }
+
+    /**
+     * A contact the engine doesn't see but that holds (a helper package that solves it itself: a crush that turns the
+     * engine's contact off): counted with the engine's. A new pair begins (its begin queued; null when nothing reports
+     * it, see {@link begin}); a known one goes on. Each hold needs its {@link unhold}, or goes with its collider (see
+     * {@link emptied}).
+     */
+    hold(a: Info, b: Info): PhysicsActivePair<Info> | null {
+        const pair = this._pairs.get(this.pairId(a, b))
+        if (pair) {
+            pair.held++
+            this._suspects.delete(pair)
+            return pair
+        }
+        const begun = this.begin(a, b, false)
+        if (begun) { begun.count = 0; begun.held = 1 }
+        return begun
+    }
+
+    /** Releases a {@link hold}: the pair ends (queued) when neither the engine nor another hold keeps it. True when it ended. */
+    unhold(pair: PhysicsActivePair<Info>) {
+        if (pair.held <= 0) return false
+        if (--pair.held > 0 || pair.count > 0) return false
         this.end(pair)
         return true
     }
@@ -138,6 +182,8 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
     releaseContact(pair: PhysicsActivePair<Info>) {
         if (--pair.count > 0) return false
         pair.count = 0
+        // a held pair goes on (its hold ends it)
+        if (pair.held > 0) return false
         this.suspect(pair)
         return true
     }
@@ -159,6 +205,8 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
     endSuspects() {
         if (!this._suspects.size) return
         for (const pair of this._suspects) {
+            // held: the hold keeps it (the engine's contact is gone, see engineEnd)
+            if (pair.held > 0) { pair.count = 0; continue }
             this._pairs.delete(pair.id)
             const end = this._endEvent(pair)
             if (end) this.queue(end, pair.id)
@@ -241,6 +289,13 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
     emptied(info: Info) {
         this._hitInfos.delete(info)
         this._pendingEnd.add(info)
+        // holds are on engine colliders: they go with them (nobody can release them); the pairs are suspects, carried on
+        // by the next step's contacts or a hold of the new colliders, else ended after it
+        for (const pair of this._pairs.values()) {
+            if (pair.held <= 0 || pair.a !== info && pair.b !== info) continue
+            pair.held = 0
+            this._suspects.add(pair)
+        }
     }
 
     /** Ends the touches of the colliders that went and were not made again (after a change, a removal, a reset). */
