@@ -234,8 +234,9 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     /** The viewer's exporter, while added (see _onExport). */
     private _exporter: EventDispatcher<{exportFile: AssetExporterEventMap['exportFile']}> | null = null
     /** The dented meshes an export in progress sees at rest: the geometry each shows again after it (null: through
-     * forcedOverrideGeometry, which the export sets back). */
-    private readonly _exported = new Map<Mesh, BufferGeometry | null>()
+     * forcedOverrideGeometry; undefined: its geometry was left), and a loose panel's mesh its matrix on the panel's
+     * body. */
+    private readonly _exported = new Map<Mesh, {record: MeshRecord, geometry?: BufferGeometry | null, matrix?: Matrix4}>()
     /** Each component's collider provider (one per component: setting it again only changes its options). */
     private readonly _providers = new WeakMap<VehicleDamageComponent, RapierColliderProvider>()
     private _errorReported = false
@@ -363,9 +364,10 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     // ---------- export ----------
 
     /**
-     * An export of a model sees each dented mesh in it at rest (its geometry from before the play), and the dented one
-     * again after: the damage is the component's (savedDamage), not the model's shape. Exported dented, a reloaded car
-     * took its dents as its rest shape: its saved damage dented it again, and a repair could not bring the model back.
+     * An export of a model sees each dented mesh in it at rest (its geometry from before the play, and a loose panel's
+     * mesh its own transform, not the panel body's), and the dented ones again after: the damage is the component's
+     * (savedDamage), not the model's shape. Exported dented, a reloaded car took its dents as its rest shape: its saved
+     * damage dented it again, and a repair could not bring the model back (nor put a loose panel back where it was).
      */
     private _onExport = (e: AssetExporterEventMap['exportFile']) => {
         if (e.state === 'processing') {
@@ -376,25 +378,42 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
                 let p: Object3D | null = m.mesh
                 while (p && p !== root) p = p.parent
                 if (!p) continue
-                const mesh = m.mesh as Mesh & IObject3D
+                const mesh = m.mesh as Mesh & IObject3D, entry: {record: MeshRecord, geometry?: BufferGeometry | null, matrix?: Matrix4} = {record: m}
                 if (mesh.__objectSetup) {
                     // a threepipe object: the export's own override (as for its placeholders), unless it has one
-                    if (mesh.forcedOverrideGeometry !== undefined) continue
-                    mesh.forcedOverrideGeometry = m.geometry as IObject3D['forcedOverrideGeometry']
-                    this._exported.set(m.mesh, null)
+                    if (mesh.forcedOverrideGeometry === undefined) {
+                        mesh.forcedOverrideGeometry = m.geometry as IObject3D['forcedOverrideGeometry']
+                        entry.geometry = null
+                    }
                 } else {
-                    this._exported.set(m.mesh, m.mesh.geometry as BufferGeometry)
+                    entry.geometry = m.mesh.geometry as BufferGeometry
                     m.mesh.geometry = m.geometry
                 }
+                // a loose panel's mesh: its own transform (not followed while the export runs, see _followParts)
+                const f = m.following
+                if (f) {
+                    entry.matrix = mesh.matrix.clone()
+                    mesh.matrixAutoUpdate = f.matrixAutoUpdate
+                    if (f.matrixAutoUpdate) mesh.updateMatrix()
+                    else mesh.matrix.copy(f.matrix)
+                    mesh.matrixWorldNeedsUpdate = true
+                }
+                this._exported.set(m.mesh, entry)
             }
         } else if (e.state === 'done' || e.state === 'error') this._exportEnd()
     }
 
     /** The meshes an export saw at rest show their dented geometry again. */
     private _exportEnd() {
-        for (const [mesh, dented] of this._exported) {
-            if (dented) mesh.geometry = dented
-            else delete (mesh as Mesh & IObject3D).forcedOverrideGeometry
+        for (const [mesh, e] of this._exported) {
+            if (e.geometry) mesh.geometry = e.geometry
+            else if (e.geometry === null) delete (mesh as Mesh & IObject3D).forcedOverrideGeometry
+            // still on its loose panel (not put back meanwhile): on the panel's body again
+            if (e.matrix && e.record.following) {
+                mesh.matrixAutoUpdate = false
+                mesh.matrix.copy(e.matrix)
+                mesh.matrixWorldNeedsUpdate = true
+            }
         }
         this._exported.clear()
     }
@@ -1105,7 +1124,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             this._unfollow(m)
             // stopped while an export sees it at rest: the export's view ends here
             if (this._exported.has(m.mesh)) {
-                if (this._exported.get(m.mesh) === null) delete (m.mesh as Mesh & IObject3D).forcedOverrideGeometry
+                if (this._exported.get(m.mesh)!.geometry === null) delete (m.mesh as Mesh & IObject3D).forcedOverrideGeometry
                 this._exported.delete(m.mesh)
             }
             m.part.geometry.dispose()
@@ -1192,6 +1211,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             const t = body.translation(), q = body.rotation()
             const pose = this._m.compose(this._p.set(t.x, t.y, t.z), this._q.set(q.x, q.y, q.z, q.w), this._one)
             for (const m of r.partMeshes.get(id) ?? []) {
+                // an export sees it at rest meanwhile (see _onExport)
+                if (this._exported.has(m.mesh)) continue
                 const mesh = m.mesh, parent = mesh.parent, matrix = this._m2.multiplyMatrices(pose, m.toBody)
                 if (parent) {
                     parent.updateWorldMatrix(true, false)

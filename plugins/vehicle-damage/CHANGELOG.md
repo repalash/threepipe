@@ -43,7 +43,7 @@ All notable changes to this package will be documented in this file.
 
 ### Fixed
 
-- An export of a playing car (GLB, or any model export through the asset manager) shows the exporter each dented mesh's rest geometry and the dented one again after: exported dented, a reloaded car took its dents as its rest shape (its saved damage dented it again, a repair could not bring the model back). The deformer writes into the geometry it was given (`DeformedPart.geometry`), whatever the mesh shows meanwhile.
+- An export of a playing car (GLB, or any model export through the asset manager) shows the exporter each dented mesh's rest geometry (and a loose panel's meshes their own transform, not the panel body's) and the dented ones again after: exported dented, a reloaded car took its dents as its rest shape (its saved damage dented it again, a repair could not bring the model back). The deformer writes into the geometry it was given (`DeformedPart.geometry`), whatever the mesh shows meanwhile.
 
 - A crush against a moving obstacle (another damage body, a tracked or heavy body) scaled its reaction with the
   obstacle's inverse inertia in place of the car's: rapier.js returns a body's world inverse inertia over one scratch
