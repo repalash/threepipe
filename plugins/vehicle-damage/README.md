@@ -88,6 +88,18 @@ closed-form shapes and point distances).
 Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
 turns true after a hit, the lattice has settled, and the body's collider should be rebuilt from the dented nodes.
 
+**Settings relative to the body**, so a 1.2 t car, a 20 t truck and a 200 kg bike behave alike with the same defaults:
+
+- The rigid impact's deadband is a speed change of the lattice's mass: the solver option `minSpeedChange` (0.75 m/s:
+  600 N s on the stand-in's 800 kg lattice); `damage.minImpulse` is it in N s for that body.
+- The backstop is a share of the body's length (the outer nodes' extent along z at rest, `lattice.length`): the solver
+  option `maxDisplacementShare` (0.85 / 4.2: 0.85 m on the 4.2 m stand-in); `damage.maxDisplacement` is it in metres. A
+  crush is at its limit near it.
+- The adapters report an impact from a speed change of the body: `impactSpeedChange` (1/6 m/s: 200 N s on 1200 kg).
+- Speeds stay speeds (`CONTACT.crushSpeed`, `crushEnd`, `minClosing`: a closing speed means the same for any mass), and
+  the lattice's contact lengths stay metres (`footprintReach`, `splatRadius`, `limitMargin`, `restSlop`, the solver's
+  `activationRadius`): they follow its spacing, not the body's size.
+
 ### Pitfalls
 
 - **A fixed timestep.** Step the lattice with the physics step it was fed in (`RapierPhysics` steps at 120 Hz). A
@@ -182,7 +194,7 @@ car.damage.positions // the deformed nodes, in the body's frame
   vehicle's chassis): the hull's colliders go on it, and it stays yours.
 - **Options**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
-  `friction`, `restitution`, `impactThreshold` (N s per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
+  `friction`, `restitution`, `impactSpeedChange` (m/s of the body's speed per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
   and the rest), `solver` (the lattice's options), `parts` (loose
   panels), `onHull` (called after each hull build: set extra mass properties there, such as a ballast for a lower
   centre of mass than the hull's own).
@@ -246,7 +258,7 @@ car.readouts() // the dent, the crush, the key points
   outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when the lattice settles. cannon-es puts a
   body's centre of mass at its origin, so the lattice's origin is at `offset` in the body's frame (by default, for a body
   made, minus the middle of the lattice at rest; 0 for a given body). `collisionFilterGroup` / `Mask` and `material` go on
-  the hull's shapes; `impactThreshold`, `contact`, `heldBy`, `floor` as on Rapier.
+  the hull's shapes; `impactSpeedChange`, `contact`, `heldBy`, `floor` as on Rapier.
 - **The step**: a fixed step (`world.step(dt)`, or its accumulator: the hooks run on each internal step). Before the
   step's collision detection (a world subsystem, which cannon-es updates first in its step) the motions of the bodies
   near the hull are taken for the closing speeds; after it (`postStep`) the contact equations with the hull's shapes give the impulses (the solver's
@@ -313,7 +325,7 @@ damage.xray = 'over'
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
     thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size), `body` (see The body below),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
-    `impactThreshold`, `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
+    `impactSpeedChange` (the `impact` events, relative to the body's speed), `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
     the car's hull as a collider's: `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage
     with the scene (in `savedDamage`, a compact string) and the next play starts from it. A settings change keeps the
     damage too (a new fit or size starts it new). `component.damage` is the `RapierDamageBody` while it plays, and

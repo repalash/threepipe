@@ -30,7 +30,7 @@ import type {VehicleDamagePlugin} from './VehicleDamagePlugin'
 export class VehicleDamageComponent extends Object3DComponent {
     static ComponentType = 'VehicleDamageComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
-        'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping',
+        'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping',
         'contactEvents', 'hitEvents', 'hitThreshold', 'saveDamage', {key: 'savedDamage', uiConfig: {hidden: true}},
         // any plain object or null: the type system checks a record's keys, and a body's are optional
         {key: 'body', type: {oneOf: new Set(['null', {recordOf: new Map(), type: 'Object'}]), type: 'Union'}, uiConfig: {hidden: true}},
@@ -46,8 +46,10 @@ export class VehicleDamageComponent extends Object3DComponent {
     intruders = true
     friction = 0.5
     restitution = 0.05
-    /** Impacts above this impulse in a step dent (N s). */
-    impactThreshold = 200
+    /** The damage's `impact` events (and the speed a torn-off panel keeps) from an impulse in a step that changes the
+     * body's speed by more than this (m/s): 200 N s on 1200 kg. Denting has its own gates (a crush's closing speed, a
+     * rigid impact's deadband, both relative to the body too). */
+    impactSpeedChange = 200 / 1200
     /** Continuous collision detection for the body (a fast car against thin dynamic bodies). Only for the car's own
      * body: a PhysicsBodyComponent's body has its own setting. */
     ccd = true
@@ -80,7 +82,7 @@ export class VehicleDamageComponent extends Object3DComponent {
 
     constructor() {
         super()
-        for (const key of ['mass', 'fit', 'paint', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping', 'body'] as const) {
+        for (const key of ['mass', 'fit', 'paint', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping', 'body'] as const) {
             this.onStateChange(key, () => this._plugin()?.refreshComponent(this))
         }
         this.onStateChange('intruders', v => { if (this.damage) this.damage.intruders = v })

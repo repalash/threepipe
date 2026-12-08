@@ -160,6 +160,12 @@ export interface ShellLattice {
     keyPoints: {name: string, nodes: Uint32Array, weights: Float32Array}[]
     /** Rigid parts inside the body (see {@link RigidBlock}). */
     blocks: RigidBlock[]
+    /** The mass the nodes carry (kg, the build's `totalMass`): the solver's settings relative to the body's mass are
+     * relative to it (see {@link DamageSolverOptions.minSpeedChange}). */
+    totalMass: number
+    /** The body's length (m): the outer nodes' extent along z (forward) at rest. The solver's settings relative to the
+     * body's size are relative to it (see {@link DamageSolverOptions.maxDisplacementShare}). */
+    length: number
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -492,7 +498,11 @@ export function buildShellLattice(opts: ShellLatticeOptions): ShellLattice {
         return {name: kp.name, nodes: Uint32Array.from(ids), weights: Float32Array.from(ws)}
     })
 
+    let zMin = Infinity, zMax = -Infinity
+    for (let i = 0; i < nOuter; i++) { zMin = Math.min(zMin, restPos[3 * i + 2]); zMax = Math.max(zMax, restPos[3 * i + 2]) }
+
     return {
+        totalMass: opts.totalMass, length: zMax - zMin,
         numNodes: N, numOuter: nOuter, numEdges, numTets, restPos, normal, nodeZone, nodeGroup, hardpoint, nodeMass,
         edges: Uint32Array.from(edges), edgeKind: Uint8Array.from(edgeKind), edgeZone, edgeYieldCompression, edgeYieldTension,
         tets: Uint32Array.from(tets), tetZone, tetGroup: Uint16Array.from(tetGroup), zones, keyPoints,
@@ -551,8 +561,13 @@ export interface DamageSolverOptions {
     volumeCompliance: number
     /** XPBD compliance of the hardpoint attachments in m/N (soft pin to the rest pose). */
     pinCompliance: number
-    /** Backstop: no node may move further than this from its rest position, m (Jolt skin constraint). */
-    maxDisplacement: number
+    /**
+     * Backstop, as a share of the body's length ({@link ShellLattice.length}): no node may move further than this times
+     * the length from its rest position (Jolt skin constraint; {@link DamageLattice.maxDisplacement} in metres). A share,
+     * so a bike's front and a truck's crush in proportion: 0.85 m on the 4.2 m stand-in (0.6 m capped an 80 km/h wall
+     * hit at the 50 km/h depth: the nose is about 1 m long).
+     */
+    maxDisplacementShare: number
     /** Enable edge tearing at the zones' breakStrain. */
     breakable: boolean
     /** Share of the contact impulse that goes into the lattice (the damage transfer share s, 0.3-0.8; the rigid body
@@ -565,10 +580,14 @@ export interface DamageSolverOptions {
      * motion well under the shell thickness so tets cannot be jumped over. (A crush moves at the body's real closing
      * speed.) */
     maxSplatSpeed: number
-    /** Deadband of a rigid impact, N s: subtracted from the transferred impulse (Wreckfest's minimum-momentum gate,
-     * "reduced deform strength in minor impacts"); impulses below it do nothing. (A crush is gated by the adapter's
-     * closing speed, `CONTACT.crushSpeed`.) */
-    minImpulse: number
+    /**
+     * Deadband of a rigid impact, as a speed change of the lattice's mass (m/s): the lattice's mass times this
+     * ({@link DamageLattice.minImpulse}, N s) is subtracted from the transferred impulse (Wreckfest's minimum-momentum
+     * gate, "reduced deform strength in minor impacts"); impulses below it do nothing. A speed change, so a light body
+     * and a heavy one dent alike at the same severity: 600 N s on the stand-in's 800 kg lattice. (A crush is gated by the
+     * adapter's closing speed, `CONTACT.crushSpeed`.)
+     */
+    minSpeedChange: number
     /** Region solve: an impact activates the nodes within this distance (m, at least 3 splat radii
      * + 0.5 m); the other nodes act as part of the rigid frame (kinematic) until the lattice sleeps. Besides the cost,
      * this is what keeps a nose hit from yielding the tail: the lattice's wave speed is a few hundred m/s (spacing x
@@ -594,11 +613,11 @@ export const DEFAULT_SOLVER: DamageSolverOptions = {
     volumeCeiling: 2,
     volumeCompliance: 1e-7,
     pinCompliance: 1e-7,
-    maxDisplacement: 0.85, // 0.6 capped an 80 km/h wall hit at the 50 km/h depth (the nose is ~1 m long)
+    maxDisplacementShare: 0.85 / 4.2,
     breakable: false,
     impactTransfer: 0.45,
     maxSplatSpeed: 8,
-    minImpulse: 600,
+    minSpeedChange: 0.75,
     activationRadius: 1.5,
     sleepVelocity: 0.01,
     sleepSteps: 12,
@@ -1061,6 +1080,10 @@ function hashArrays(...arrays: ArrayBufferView[]) {
 export class DamageLattice {
     readonly lattice: ShellLattice
     readonly options: DamageSolverOptions
+    /** The backstop for this body (m): `maxDisplacementShare` of its length. */
+    readonly maxDisplacement: number
+    /** The deadband of a rigid impact for this body (N s): `minSpeedChange` times the lattice's mass. */
+    readonly minImpulse: number
     readonly numNodes: number
     readonly numEdges: number
     readonly numTets: number
@@ -1145,6 +1168,8 @@ export class DamageLattice {
     constructor(lattice: ShellLattice, options: Partial<DamageSolverOptions> = {}) {
         this.lattice = lattice
         this.options = {...DEFAULT_SOLVER, ...options}
+        this.maxDisplacement = this.options.maxDisplacementShare * lattice.length
+        this.minImpulse = this.options.minSpeedChange * lattice.totalMass
         const N = this.numNodes = lattice.numNodes
         const E = this.numEdges = lattice.numEdges
         const T = this.numTets = lattice.numTets
@@ -1680,7 +1705,7 @@ export class DamageLattice {
             // plus the offset would count its penetration twice)
             return true
         }
-        const J = jm * o.impactTransfer - o.minImpulse
+        const J = jm * o.impactTransfer - this.minImpulse
         if (spread) {
             if (!(J > 0)) { this._spread.set(key, {x: impulseLocal.x, y: impulseLocal.y, z: impulseLocal.z, t: this._time}); return false }
             this._spread.delete(key)
@@ -1693,7 +1718,7 @@ export class DamageLattice {
         const v0 = Math.min(speed, o.maxSplatSpeed)
         // activate the nodes near the shape (within the activation radius of any node it can reach); an intruder that
         // reaches no node is not added (a stale one would swallow the next real hit from the same obstacle)
-        const p = this.positions, tmp: Vec3 = [0, 0, 0], reach = o.maxDisplacement + 0.1
+        const p = this.positions, tmp: Vec3 = [0, 0, 0], reach = this.maxDisplacement + 0.1
         // the nodes the shape passes over on its way in: inside it at some point of its travel along dir, sampled every
         // SWEEP_STEP (only where it ends, a small ball crossing both layers of the shell ended in its empty cavity,
         // reached no node, and was dropped)
@@ -1741,7 +1766,7 @@ export class DamageLattice {
     private _solveIntruders(sdt: number) {
         if (!this._intruders.length) return
         const p = this.positions, mass = this.lattice.nodeMass, w = this._invMass, an = this._activeNodes, n: Vec3 = [0, 0, 0]
-        const dmax = this.options.maxDisplacement
+        const dmax = this.maxDisplacement
         for (const it of this._intruders) {
             if (!it.done) it.offset += it.speed * sdt
             const ox = it.dir[0] * it.offset, oy = it.dir[1] * it.offset, oz = it.dir[2] * it.offset
@@ -1784,7 +1809,7 @@ export class DamageLattice {
     applyImpactPatch(points: XYZ[], pointWeights: ArrayLike<number>, impulseLocal: XYZ, radius: number): boolean {
         const o = this.options
         const jm = Math.hypot(impulseLocal.x, impulseLocal.y, impulseLocal.z)
-        const J = jm * o.impactTransfer - o.minImpulse
+        const J = jm * o.impactTransfer - this.minImpulse
         if (!(J > 0) || !(radius > 0) || !points.length) return false
         const dir: Vec3 = [impulseLocal.x / jm, impulseLocal.y / jm, impulseLocal.z / jm]
         const pos = this.positions, nrm = this.lattice.normal, mass = this.lattice.nodeMass
@@ -2000,7 +2025,7 @@ export class DamageLattice {
 
     /** Max-displacement backstop (Jolt skin constraint with the rest pose as the skin). */
     private _solveBackstop() {
-        const p = this.positions, r = this.lattice.restPos, dmax = this.options.maxDisplacement, d2max = dmax * dmax
+        const p = this.positions, r = this.lattice.restPos, dmax = this.maxDisplacement, d2max = dmax * dmax
         const an = this._activeNodes
         for (const i of an) {
             const dx = p[3 * i] - r[3 * i], dy = p[3 * i + 1] - r[3 * i + 1], dz = p[3 * i + 2] - r[3 * i + 2]

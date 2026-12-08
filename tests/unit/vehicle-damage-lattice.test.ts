@@ -2,10 +2,10 @@
  * @threepipe/vehicle-damage core: the damage lattice on the stand-in body (ported from the wreck-arena game's damage tests,
  * checks 0-9; its step-cost check is timing and stays in the game). Impacts are given as "equivalent speeds":
  * J = 1200 kg x v (a car stopped dead), passed to applyImpact, which keeps the solver's impactTransfer share of it (minus
- * the minImpulse deadband).
+ * the deadband, `minSpeedChange` of the lattice's mass).
  */
 import {describe, expect, test} from 'vitest'
-import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, fitBody, LatticeBinding, seededRandom, ShellLattice, SpatialHash, STAND_IN_BODY, standInBody, XYZ} from '../../plugins/vehicle-damage/src'
+import {bodyCage, bodyLattice, buildShellLattice, DamageLattice, DEFAULT_SOLVER, fitBody, LatticeBinding, seededRandom, ShellLattice, SpatialHash, STAND_IN_BODY, standInBody, XYZ} from '../../plugins/vehicle-damage/src'
 
 /** A check with its detail as the failure message. */
 const check = (name: string, ok: boolean, detail: string) => expect(ok, `${name}: ${detail}`).toBe(true)
@@ -118,9 +118,10 @@ describe('vehicle-damage lattice (stand-in body)', () => {
     test('dent depth grows with impact speed and is bounded', () => {
         const speeds = [3, 6, 12, 20, 30]
         const dents: number[] = [], engine: number[] = []
-        let floorOk = true, maxAll = 0
+        let floorOk = true, maxAll = 0, backstop = 0
         for (const v of speeds) {
             const L = new DamageLattice(lattice)
+            backstop = L.maxDisplacement
             front(CAR_MASS * v)(L)
             settle(L)
             dents.push(maxDisplacement(L, isNose(lattice)))
@@ -135,8 +136,8 @@ describe('vehicle-damage lattice (stand-in body)', () => {
         }
         const mono = dents.every((d, i) => i === 0 || d > dents[i - 1])
         check('dent grows with speed', mono, speeds.map((v, i) => `${v} m/s ${cm(dents[i])}`).join(', '))
-        check('dent bounded', maxAll <= DEFAULT_SOLVER.maxDisplacement + 1e-9 && floorOk,
-            `max node displacement ${cm(maxAll)} <= backstop ${cm(DEFAULT_SOLVER.maxDisplacement)}; all rest lengths within [compressionLimit, expansionLimit] x original: ${floorOk}`)
+        check('dent bounded', maxAll <= backstop + 1e-9 && floorOk,
+            `max node displacement ${cm(maxAll)} <= backstop ${cm(backstop)}; all rest lengths within [compressionLimit, expansionLimit] x original: ${floorOk}`)
         info('engine key-point displacement (gameplay health)', speeds.map((v, i) => `${v} m/s ${cm(engine[i])}`).join(', '))
     }, 120_000)
 
@@ -595,5 +596,57 @@ describe('body descriptions', () => {
         expect('endLift' in fitted).toBe(false)
         expect(JSON.parse(JSON.stringify(fitted))).toEqual(fitted)
         expect(fitBody({...STAND_IN_BODY, endLift: 0.1}, {length: 4.2, width: 1.7, height: 2 * 1.3}).endLift).toBeCloseTo(0.2, 12)
+    })
+})
+
+describe('settings relative to the body\'s mass and size', () => {
+    const rest = (L: DamageLattice) => { for (let i = 0; i < 360 && !(i > 10 && L.asleep); i++) L.step(1 / 120) }
+    /** A hit on the nose that changes the lattice's speed by `dv` (m/s) once the impactTransfer share is taken. */
+    const hit = (L: DamageLattice, dv: number) => {
+        const nose = {x: 0, y: 0.6, z: 2.1}
+        L.applyImpact(nose, {x: 0, y: 0, z: -dv * L.lattice.totalMass / L.options.impactTransfer}, 0.3)
+        rest(L)
+        return maxDisplacement(L)
+    }
+
+    test('the rigid impact\'s deadband is a speed change: under it nothing dents at a sixth, one or ten times the stand-in\'s mass; over it all dent', () => {
+        const dents = [1 / 6, 1, 10].map(k => {
+            const lat = buildShellLattice(standInBody({totalMass: 800 * k}).lattice)
+            expect(new DamageLattice(lat).minImpulse).toBeCloseTo(600 * k, 9)
+            return {k, tap: hit(new DamageLattice(lat), 0.5), crash: hit(new DamageLattice(lat), 2)}
+        })
+        // a tap that doesn't dent the car (0.5 m/s, under its 0.75) dents neither the light body nor the heavy one (with
+        // the old absolute 600 N s, the heavy one's tap was 7x over it)
+        for (const d of dents) expect(d.tap, `tap at ${d.k}`).toBe(0)
+        // a hit that dents the car dents both (the light one's was under 600 N s: no dent at all). The heavy one dents
+        // deeper: the same structure takes ten times the energy (measured 3.5, 6.5 and 30.6 cm)
+        for (const d of dents) expect(d.crash, `crash at ${d.k}`).toBeGreaterThan(0.02)
+        expect(dents[2].crash / dents[1].crash).toBeLessThan(6)
+        expect(dents[0].crash / dents[1].crash).toBeGreaterThan(0.25)
+    })
+
+    test('the backstop is a share of the body\'s length: a 2 m body crushed by a wall stops at 0.4 m, the stand-in at 0.85 m', () => {
+        const crushed = (len: number) => {
+            const s = len / 4.2
+            const d = fitBody(STAND_IN_BODY, {length: len, width: 1.7 * s, height: 1.3 * s}), cage = bodyCage(d)
+            // (spacing and thickness with the size: at the stand-in's 0.25 m a body this small does not build)
+            const L = new DamageLattice(buildShellLattice(bodyLattice(d, cage.beams, cage.keyPoints, {totalMass: 800 * s ** 3, spacing: 0.25 * s, thickness: 0.08 * s}).lattice))
+            expect(L.lattice.length).toBeCloseTo(len, 3)
+            expect(L.maxDisplacement).toBeCloseTo(0.85 * len / 4.2, 3)
+            // a wall pressed 1 m into the nose at 1.2 m/s (its normal towards the car, -z)
+            const plane = (z: number) => ({kind: 'plane' as const, point: {x: 0, y: 0, z}, normal: {x: 0, y: 0, z: -1}})
+            L.wake()
+            for (let i = 0; i < 100; i++) {
+                L.pressObstacle(1, plane(len / 2 - 0.01 * (i + 1)), {from: plane(len / 2 - 0.01 * i), crushing: true})
+                L.step(1 / 120)
+            }
+            return maxDisplacement(L)
+        }
+        // (with the old absolute 0.85 m, the 2 m body's front crushed 0.85 m, 42 % of it)
+        for (const len of [2, 4.2]) {
+            const dent = crushed(len), backstop = 0.85 * len / 4.2
+            expect(dent, `${len} m`).toBeLessThanOrEqual(backstop + 1e-6)
+            expect(dent, `${len} m`).toBeGreaterThan(backstop - 0.01)
+        }
     })
 })

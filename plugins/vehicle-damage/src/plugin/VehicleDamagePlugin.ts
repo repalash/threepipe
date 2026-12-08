@@ -685,7 +685,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             ...body ? {body} : {bodyOptions: {ccd: c.ccd, angularDamping: c.angularDamping, position: r.start.position, rotation: r.start.quaternion}},
             // the hull's colliders carry the mass on either body (a PhysicsBodyComponent's `mass` scales only its collider
             // components' colliders)
-            mass: c.mass, friction: c.friction, restitution: c.restitution, impactThreshold: c.impactThreshold,
+            mass: c.mass, friction: c.friction, restitution: c.restitution, impactSpeedChange: c.impactSpeedChange,
             heldBy: this.heldBy ? collider => this.heldBy?.(collider) ?? null : undefined,
             parts: r.parts,
             // the contact a crush turns off still touches (and hits) in the physics plugin's events

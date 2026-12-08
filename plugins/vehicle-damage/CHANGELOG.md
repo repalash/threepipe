@@ -17,6 +17,12 @@ All notable changes to this package will be documented in this file.
 
 ### Changed
 
+- Settings relative to the body's mass and size replace the absolute ones, so a truck and a bike behave like the car
+  with the same defaults: the solver's `minImpulse` (600 N s) is `minSpeedChange` (0.75 m/s of the lattice's mass), its
+  `maxDisplacement` (0.85 m) is `maxDisplacementShare` (0.85 / 4.2 of the body's length), and the adapters' and the
+  component's `impactThreshold` (200 N s) is `impactSpeedChange` (1/6 m/s of the body's mass); a crush's starting
+  direction weight too (internal). `ShellLattice` has `totalMass` and `length`; `DamageLattice.minImpulse` and
+  `maxDisplacement` are the values for its body. The stand-in's results are the same, bit for bit.
 - The plugin's `bodyFor` is now `bodyProvider` (it gets the car's fitted size and lattice mass, and may give loose
   parts and a built lattice).
 - The crush is in the core, engine-neutral: `DamageCrush` runs it on any physics engine that implements `DamageEngine` (poses, velocities and mass properties, impulses, a shape cast, closest points, the contact manifold's normal, the colliders in a box, a per-pair contact filter); `RapierDamageEngine` (`./rapier`) is Rapier's, and `RapierDamageBody` uses it. The rigid impacts too: `RigidImpacts` adds up a step's contacts per obstacle and feeds them through `applyContact` on any `DamageBodyEngine` (the part of `DamageEngine` they need, with `pointDistance`). The same results, bit for bit. The hull cells' grid (`hullCells`), the convex hull helpers and the vector helpers moved to the core with them.

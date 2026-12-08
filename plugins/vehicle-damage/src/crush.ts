@@ -122,7 +122,8 @@ export interface DamageCrushOptions<C, B> {
     readonly contact: typeof CONTACT
     /** The hull's friction (a crush's is the mean of it and the obstacle's). */
     readonly friction: number
-    /** A crush's impulse in a step is reported (`impact`) from this (N s). */
+    /** A crush's impulse in a step is reported (`impact`) from this (N s; the adapter's from its setting relative to the
+     * body's mass). */
     readonly impactThreshold: number
     /** The crush of the other damage body a rigid body is, if any (two damage bodies crush each other). */
     readonly crushOf: (body: B) => DamageCrush<C, B> | null
@@ -257,8 +258,10 @@ const DETECT_MARGIN = 0.005
 const DETECT_TOUCH = 0.001
 /** The share of a crush's summed reactions kept per step, for its normal: the last few steps count. */
 const NORMAL_DECAY = 0.8
-/** The summed reactions a crush starts with, along the contact's normal (N s): the first pushes don't turn it alone. */
-const NORMAL_PRIOR = 100
+/** The summed reactions a crush starts with, along the contact's normal, as a speed change of the lattice's mass (m/s:
+ * 100 N s on the stand-in's 800 kg): the first pushes don't turn it alone, whatever the body weighs (the pushes scale
+ * with its mass). */
+const NORMAL_PRIOR = 0.125
 /** A resting crush contact whose cells are all clear of its obstacle ends once the lattice sleeps or the hull is this
  * far from it (m). */
 const CLEAR_DISTANCE = 0.25
@@ -543,7 +546,7 @@ export class DamageCrush<C, B> {
         const isNew = !c
         if (!c) {
             c = {...cls, key: ++this._crushKey, collider: co, phase: 'crush', local: cls.car ? {kind: 'car'} : localShape(E, co, point, normal),
-                shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR)),
+                shape: null as unknown as IntruderShape, off: new Set(), normal: rotate(qi, scale3(normal, -1)), reactions: rotate(qi, scale3(normal, -NORMAL_PRIOR * this.owner.damage.lattice.totalMass)),
                 point: rotate(qi, sub3(point, v3(t))), friction: (this._s.friction + E.friction(co)) / 2, pushed: false,
                 held: null, hit: {point, normal, speed: closing}}
             // the other body's side of the contact holds the split already, if it has started its crush
@@ -751,7 +754,7 @@ export class DamageCrush<C, B> {
      */
     react() {
         let ended = false
-        const dt = this.engine.dt, damage = this.owner.damage, max = damage.options.maxDisplacement
+        const dt = this.engine.dt, damage = this.owner.damage, max = damage.maxDisplacement
         for (const c of this._crushes) {
             const r = damage.obstacleReaction(c.key)
             if (!r) continue

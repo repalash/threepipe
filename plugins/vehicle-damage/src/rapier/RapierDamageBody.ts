@@ -56,10 +56,14 @@ export interface RapierDamageBodyOptions {
     /** Rapier interaction groups of the hull's colliders (memberships in the high 16 bits, filter in the low 16; default
      * {@link DEFAULT_HULL_GROUPS}: a group of its own, so loose parts can leave it out, colliding with all). */
     groups?: number
-    /** Report hull impacts above this impulse per step (N s, default 200): a rigid impact's (an obstacle's contacts with
-     * all the hull's cells in the step together), or a crush's per step. The cells raise contact events at any force, so
-     * an obstacle's share on each cell is not lost before they are added up. */
-    impactThreshold?: number
+    /**
+     * Report hull impacts that change the body's speed by more than this (m/s, default {@link
+     * RapierDamageBody.IMPACT_SPEED_CHANGE}): an impulse per step over this times the hull's `mass`, a rigid impact's (an
+     * obstacle's contacts with all the hull's cells in the step together) or a crush's per step. A speed change, so a
+     * truck's parking bumps are not reported where a car's hits are. The cells raise contact events at any force, so an
+     * obstacle's share on each cell is not lost before they are added up.
+     */
+    impactSpeedChange?: number
     friction?: number
     restitution?: number
     /** The hull's grid: cells along the body (default 5) and across it (default 3), overlapping by `overlap` (m); the
@@ -102,7 +106,7 @@ export type RapierDamageContacts = DamageContacts<RAPIER.Collider>
 
 /** The events of a {@link RapierDamageBody} ({@link RapierDamageBody.addEventListener}). */
 export interface RapierDamageBodyEventMap {
-    /** An impact on the hull with an impulse over `impactThreshold`, whether it dents or not (hit feedback, sounds): a
+    /** An impact on the hull over `impactSpeedChange` (in the body's speed), whether it dents or not (hit feedback, sounds): a
      * rigid impact once per obstacle and step (its contacts with the hull's cells together), a crush each step. */
     impact: HullImpact & {type: 'impact', kind: 'rigid' | 'crush'}
     /** A crush starts against `other` (or starts again against an obstacle resting on the dented body). */
@@ -260,14 +264,14 @@ export class RapierDamageBody {
         this._crush = new DamageCrush(engine, this, {
             contact,
             get friction() { return o.friction ?? 0.5 },
-            get impactThreshold() { return o.impactThreshold ?? 200 },
+            get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * (o.mass ?? 1200) },
             crushOf: b => this.carOf?.(b)?._crush ?? null,
             emit: e => this._emit(e),
             log: f => this._logFed(f),
         })
         this._impacts = new RigidImpacts(engine, this, {
             contact,
-            get impactThreshold() { return o.impactThreshold ?? 200 },
+            get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * (o.mass ?? 1200) },
             frame: () => ({t: engine.translation(this.body), q: engine.rotation(this.body)}),
             motionBefore: () => this._crush.motionBefore,
             velocityBefore: (b, p) => {
@@ -357,6 +361,8 @@ export class RapierDamageBody {
         this.damage.floor = {normal, offset: normal.x * point.x + normal.y * point.y + normal.z * point.z}
     }
 
+    /** Default `impactSpeedChange` (m/s): 200 N s on the stand-in's 1200 kg. */
+    static readonly IMPACT_SPEED_CHANGE = 200 / 1200
     /** Default hull grid: cells along the body and across it, and their overlap (m). */
     static readonly SLICES = 5
     static readonly ACROSS = 3

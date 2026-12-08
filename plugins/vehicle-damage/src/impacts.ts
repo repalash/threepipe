@@ -111,7 +111,8 @@ export interface RigidImpactsOwner<C> {
 /** The rigid impacts' settings and the body's state they read (read when used, so a change applies from then on). */
 export interface RigidImpactsOptions<C, B> {
     readonly contact: typeof CONTACT
-    /** A rigid impact is reported (`impact`) from this impulse (N s). */
+    /** A rigid impact is reported (`impact`) from this impulse (N s; the adapter's from its setting relative to the
+     * body's mass). */
     readonly impactThreshold: number
     /** The lattice's frame now (world): where its origin is and how it is turned. */
     frame(): {t: V3, q: Q4}
