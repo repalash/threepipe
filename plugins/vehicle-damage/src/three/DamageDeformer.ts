@@ -7,6 +7,9 @@ import {initDamageAttributes, updateDamageAttributes} from './attributes'
 /** A mesh that follows the damage lattice ({@link DamageDeformer}). */
 export interface DeformedPart {
     mesh: Mesh
+    /** The geometry it deforms (the mesh's when it was added): written in place, whatever the mesh shows meanwhile (an
+     * export shows the rest geometry for the time it takes). */
+    geometry: BufferGeometry
     /** The geometry's positions at rest (the body's frame). */
     rest: Float32Array
     binding: LatticeBinding
@@ -103,7 +106,7 @@ export class DamageDeformer {
         }
         // a rigid part binds a sample of its points for its group's fit
         const sample = rigid ? bound.filter((_, i) => Math.floor(i / 3) % every === 0) : bound
-        const part: DeformedPart = {mesh, rest, binding: this._boundTo.bindPoints(sample), paint: !!options.paint, rigid, group, loose: false}
+        const part: DeformedPart = {mesh, geometry: g, rest, binding: this._boundTo.bindPoints(sample), paint: !!options.paint, rigid, group, loose: false}
         if (options.toLattice) {
             part.fromLattice = options.toLattice.clone().invert()
             part.scratch = new Float32Array(rest.length)
@@ -151,7 +154,7 @@ export class DamageDeformer {
             if (part.rigid) continue
             // only parts whose nodes moved
             if (!partMoved(part, damage.positions)) continue
-            const g = part.mesh.geometry as BufferGeometry
+            const g = part.geometry
             const p = g.getAttribute('position') as BufferAttribute
             const out = p.array as Float32Array<ArrayBuffer>
             if (part.fromLattice) {
@@ -212,7 +215,7 @@ export class DamageDeformer {
 
     /** Disposes the parts' geometries (the materials are left: they may be shared). */
     dispose() {
-        for (const p of this.parts) p.mesh.geometry.dispose()
+        for (const p of this.parts) p.geometry.dispose()
         this.parts.length = 0
         this.rigidGroups.clear()
     }
