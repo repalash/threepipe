@@ -130,7 +130,7 @@ describe.each(engines)('contract edges on $name', engine => {
         }
         const speed = (fps: number) => {
             const ctx = setup(engine)
-            ctx.plugin.gravity.set(0, 0, 0)
+            ctx.plugin.gravity = {x: 0, y: 0, z: 0}
             ctx.ecp.addComponentType(Pusher)
             const b = ctx.box(1, 0, 5)
             const pusher = ctx.ecp.addComponent(b as any, Pusher).component as Pusher
@@ -259,6 +259,48 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(of('sensorExit').length).toBe(1)
         expect(of('colliderSensorExit').length).toBe(2)
         expect(events[events.length - 1].type).toBe('sensorExit')
+    })
+
+    test('world settings come from the scene\'s PhysicsWorldComponent, survive an engine switch and apply while playing', () => {
+        const ctx = setup(engine)
+        const holder = ctx.add(new Group())
+        holder.name = 'my world'
+        ctx.ecp.addComponent(holder as any, {type: 'PhysicsWorldComponent', state: {gravity: [0, -2, 0], stepRate: 60}})
+        ctx.plugin.reset()
+        expect(ctx.plugin.gravity.y).toBe(-2)
+        expect(ctx.plugin.stepRate).toBe(60)
+        let steps = 0
+        ctx.plugin.addEventListener('step', () => { steps++ })
+        const b = ctx.box(0.5, 0, 10)
+        ctx.frames(60)
+        expect(steps).toBeGreaterThanOrEqual(59)
+        expect(steps).toBeLessThanOrEqual(61)
+        // 1 s under -2: about 2 m/s down
+        const v = new Vector3()
+        ctx.plugin.getVelocity(b, v)
+        expect(v.y).toBeCloseTo(-2, 0)
+        // changed while playing: applied
+        const world = tp.getPhysicsWorld(ctx.viewer)!
+        expect(world.object).toBe(holder)
+        world.stepRate = 120
+        steps = 0
+        ctx.frames(60)
+        expect(steps).toBeGreaterThanOrEqual(119)
+        // the other engine reads the same scene data
+        const other = engines.find(e => e !== engine)!
+        ctx.removePlugin(ctx.plugin)
+        const next = ctx.addPlugin(other.create())
+        expect(next.gravity.y).toBe(-2)
+        expect(next.stepRate).toBe(120)
+        // no second world was made, and a second one is warned about (the first is used)
+        expect(ctx.ecp.getComponentsOfType('PhysicsWorldComponent').length).toBe(1)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const second = ctx.add(new Group())
+        ctx.ecp.addComponent(second as any, {type: 'PhysicsWorldComponent', state: {gravity: [0, -50, 0]}})
+        expect(next.gravity.y).toBe(-2)
+        expect(next.gravity.y).toBe(-2)
+        expect(warn).toHaveBeenCalledTimes(1)
+        warn.mockRestore()
     })
 
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
@@ -560,7 +602,7 @@ describe.each(engines)('contract edges on $name', engine => {
         ctx.plugin.setVelocity(bob, {x: 20, y: 0, z: 0})
         ctx.plugin.wake(bob)
         const g = ctx.plugin.gravity.clone()
-        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.gravity = {x: 0, y: 0, z: 0}
         ctx.frames(3)
         const sim = new Vector3()
         ctx.plugin.getPose(bob, sim)
@@ -569,7 +611,7 @@ describe.each(engines)('contract edges on $name', engine => {
         const j = ctx.ecp.addComponent(bob as any, tp.PhysicsJointComponent).component
         j.type = 'fixed'
         ctx.frames(30)
-        ctx.plugin.gravity.copy(g)
+        ctx.plugin.gravity = g
         expect(bob.position.x).toBeCloseTo(sim.x, 1)
         expect(Math.abs(bob.position.x - sim.x)).toBeLessThan(0.03)
     })
@@ -692,7 +734,7 @@ describe.each(engines)('contract edges on $name', engine => {
     test('a fast CCD ball grazing the floor moves no further in a step than its speed', () => {
         const ctx = setup(engine)
         const g = ctx.plugin.gravity.clone()
-        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.gravity = {x: 0, y: 0, z: 0}
         const ball = ctx.add(new Mesh(new SphereGeometry(0.1, 16, 8)))
         ball.position.set(0, 0.2, 0)
         ball.updateMatrixWorld(true)
@@ -707,7 +749,7 @@ describe.each(engines)('contract edges on $name', engine => {
             most = Math.max(most, p.distanceTo(prev))
             prev.copy(p)
         }
-        ctx.plugin.gravity.copy(g)
+        ctx.plugin.gravity = g
         expect(most).toBeLessThan(Math.hypot(60, 6) / 120 * 1.05)
         expect(p.y).toBeGreaterThan(0.05)
     })
@@ -1017,7 +1059,7 @@ describe('contract edges on cannon', () => {
     test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
         const ctx = setup(engines[1])
         const g = ctx.plugin.gravity.clone()
-        ctx.plugin.gravity.set(0, 0, 0)
+        ctx.plugin.gravity = {x: 0, y: 0, z: 0}
         const ball = ctx.add(new Mesh(new SphereGeometry(0.2, 16, 12)))
         ball.position.set(0, 5, 0)
         ball.updateMatrixWorld(true)
@@ -1032,7 +1074,7 @@ describe('contract edges on cannon', () => {
         ctx.plugin.setPose(ball, {x: 1, y: 5, z: 0})
         let late = 0
         for (let i = 0; i < 240; i++) { ctx.frame(); if (i >= 180) late = Math.max(late, Math.abs(ball.position.x)) }
-        ctx.plugin.gravity.copy(g)
+        ctx.plugin.gravity = g
         expect(late).toBeGreaterThan(0.9)
     })
 

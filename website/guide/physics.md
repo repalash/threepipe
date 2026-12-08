@@ -72,6 +72,11 @@ were. The EntityComponentPlugin knows them from the start, so a scene saved with
   and slide) or dynamic (a floating rigid body); `stepHeight`, `maxSlope`, `snapDistance`, speeds, `pushBodies`, `mass`.
   The game sets `move` and `jump`; it reads `grounded`, `groundNormal`, `groundObject` and `velocity`.
 
+- `PhysicsWorldComponent`: the scene's world settings, as Godot's WorldEnvironment node: `gravity`, `stepRate`
+  (120 Hz), `maxStepsPerFrame`, `budget`, `lengthUnitsPerMeter`. It sits on an ordinary object (a "Physics World"
+  empty), so it is saved and loaded with the scene, and every engine reads it: switching engines keeps it. The first one
+  in the scene is used (a second is warned about); without one, these defaults. Setting the plugin's `gravity` (a frozen
+  vector: assign a new one), `stepRate` and the others writes it, and makes the object when the scene has none.
 - `RagdollComponent`: any skinned character as a ragdoll from its own skeleton: a capsule body per bone segment (radii
   from the vertices skinned to each bone, masses by volume), spherical joints to the parent parts with a swing cone and a
   twist limit, the bones turned to the bodies every frame. `active` (at play, else `activate()`), `mass`,
@@ -111,7 +116,8 @@ class Thruster extends Object3DComponent {
 
 What code outside a physics plugin can rely on (gameplay, the editor's play mode, the core character controller):
 
-- `running`, `gravity`, `lengthUnitsPerMeter`, `reset()` (the poses from the start of the play, the world rebuilt in
+- `running`; the world settings `gravity`, `stepRate`, `maxStepsPerFrame`, `budget`, `lengthUnitsPerMeter`, which read
+  and write the scene's `PhysicsWorldComponent` (below); `timeSource`, `stepOnce()`, `simulate(seconds)`; `reset()` (the poses from the start of the play, the world rebuilt in
   the order the components started; no engine state is restored, there is no rollback), `bodyCount`, `frameTimeMs`.
 - Bodies by object: `setVelocity`, `getVelocity`, `getPose` (the body's pose in the simulation: its object is drawn
   between the last two steps, so code that runs per step reads this), `applyImpulse(impulse, atPoint?)`, `applyForce`

@@ -292,10 +292,30 @@ export interface IPhysicsPlugin {
     readonly capabilities: PhysicsCapabilities
     /** Steps the world while true. */
     running: boolean
-    /** World units per second squared; applied before the next step. */
-    gravity: Vector3
+    // World settings (gravity to budget): the scene's `PhysicsWorldComponent` (saved with the scene, read by every
+    // engine; its defaults without one). Setting one writes it, and makes a "Physics World" object with the component
+    // when the scene has none.
+
+    /** World units per second squared; applied before the next step. A frozen vector: assign a new one to change it. */
+    get gravity(): Vector3
+    set gravity(v: V3Like)
     /** Scene units in a metre: engines are tuned for metres (sleep thresholds, contact slop). Default 1. */
     lengthUnitsPerMeter: number
+    /** Fixed steps per second (default 120). */
+    stepRate: number
+    /** The most steps in a frame (default 12): a slower frame drops the time beyond it. */
+    maxStepsPerFrame: number
+    /** Stop a frame's steps when they took longer than the frame. */
+    budget: boolean
+    /** The frame's time step (s) from the viewer's delta time (s); null: the delta time (or a recording's frame time). */
+    timeSource: ((deltaTime: number) => number) | null
+    /** Advances one step while paused (`running` false). */
+    stepOnce(): void
+    /**
+     * Runs the physics for `seconds` in frames of `frameTime` (default 1/60) now, without rendering (the same steps as
+     * live): a scene settled before its first frame, a test. Returns whether anything moved.
+     */
+    simulate(seconds: number, frameTime?: number): boolean
     /** Bodies in the world (for stats). */
     readonly bodyCount: number
     /** Wall time of the physics in the last frame (ms), steps and sync. */
