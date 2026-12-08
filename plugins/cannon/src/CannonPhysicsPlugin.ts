@@ -8,6 +8,8 @@ import {
     createCoreCharacter,
     dispatchPhysicsEvent,
     PhysicsBodyPairs,
+    PhysicsComponentIndex,
+    isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
     physicsJointTargetMissing,
     physicsJointFrames,
@@ -330,9 +332,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._query = new cannon.Body({mass: 1, type: cannon.Body.DYNAMIC})
         this.clock.clock = this._clock
         this._applySettings()
-        for (const c of this._bodyComps) this._createBody(c)
-        for (const c of this._colliderComps) if (!this._colliderRecord(c) && !this._bodyOf(c)) this._createFixedCollider(c)
-        for (const c of this._charComps) this._addCharacter(c)
+        for (const c of this._comps.bodies) this._createBody(c)
+        for (const c of this._comps.colliders) if (!this._colliderRecord(c) && !this._comps.bodyOf(c)) this._createFixedCollider(c)
+        for (const c of this._comps.characters) this._addCharacter(c)
         this._jointsDirty = true
         return world
     }
@@ -718,9 +720,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // its collider components go on the next body above, or become fixed colliders
         const rebuild = new Set<BodyRecord>()
         // (on its object and below: the only ones it can have held)
-        for (const c of e.object ? this._collidersAround(e.object) : this._colliderComps) {
+        for (const c of e.object ? this._comps.collidersAround(e.object) : this._comps.colliders) {
             if (this._colliderRecord(c)) continue
-            const body = this._bodyOf(c)
+            const body = this._comps.bodyOf(c)
             const r = body && this._records.get(body)
             if (r) rebuild.add(r)
             else if (!body) this._createFixedCollider(c)
@@ -735,10 +737,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._offPreFrame = undefined
         viewer.getPlugin(EntityComponentPlugin)?.removeEventListener('unregisterComponent', this._onUnregister)
         this._teardown(false)
-        this._bodyComps.clear()
-        this._colliderComps.clear()
-        this._jointComps.clear()
-        this._charComps.clear()
+        this._comps.clear()
         this._debugView?.group.removeFromParent()
         super.onRemove(viewer)
     }
@@ -752,10 +751,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     // ---------- components ----------
 
-    private readonly _bodyComps = new Set<PhysicsBodyComponent>()
-    private readonly _colliderComps = new Set<PhysicsColliderComponent>()
-    private readonly _jointComps = new Set<PhysicsJointComponent>()
-    private readonly _charComps = new Set<CharacterControllerComponent>()
+    /** The started physics components, by kind, and the colliders each body owns. */
+    private readonly _comps = new PhysicsComponentIndex()
     private readonly _records = new Map<BodyRecord['owner'], BodyRecord>()
     private readonly _byObject = new Map<Object3D, BodyRecord>()
     private readonly _characters = new Map<CharacterControllerComponent, CharacterRecord>()
@@ -795,7 +792,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         else if (c instanceof PhysicsColliderComponent) this._addColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
             this._playStarts()
-            this._jointComps.add(c)
+            this._comps.add(c)
             this._jointsDirty = true
         } else if (c instanceof CharacterControllerComponent) this._addCharacter(c)
         this._settle()
@@ -805,7 +802,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (c instanceof PhysicsBodyComponent) this._removeBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._removeColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
-            this._jointComps.delete(c)
+            this._comps.remove(c)
             this._removeJoint(c)
         } else if (c instanceof CharacterControllerComponent) this._removeCharacter(c)
         this._settle()
@@ -818,7 +815,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             // on when it still touches)
             if (!PhysicsColliderComponent.InPlaceKeys.includes(key) || !this._updateCollider(c, key)) this._refreshCollider(c)
         } else if (c instanceof PhysicsJointComponent) {
-            if (!this._jointComps.has(c)) return
+            if (!this._comps.has(c)) return
             // a motor or a limit keeps the joint's frames; a new target, type or frame A recomputes an automatic frame B
             this._removeJoint(c, !PhysicsJointComponent.FrameKeys.includes(key))
             this._jointsDirty = true
@@ -830,10 +827,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     reset() {
         if (!this._viewer) return
         this._teardown(true)
-        this._bodyComps.clear()
-        this._colliderComps.clear()
-        this._jointComps.clear()
-        this._charComps.clear()
+        this._comps.clear()
         this.clock.reset()
         for (const c of startedPhysicsComponents(this._viewer)) {
             if (c instanceof PhysicsJointComponent) c.broken = false // a reset replays the scene as it started
@@ -860,78 +854,33 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._masklessShapes.clear()
         this._contactQueue.length = 0
         this._infos.clear()
-        this._compsByObject.clear()
-        this._compOrder.clear()
         this._reclaimMaterials()
         this._needsRedraw = true
     }
 
     private _playStarts() {
-        if (!this._bodyComps.size && !this._colliderComps.size && !this._charComps.size && !this._jointComps.size) this.clock.reset()
-    }
-
-    private _bodyOf(c: PhysicsColliderComponent) {
-        return EntityComponentPlugin.GetComponentInParent(c.object, PhysicsBodyComponent) as PhysicsBodyComponent | null
-    }
-
-    /** Started collider components by object (a body finds its own in its subtree, see {@link _ownColliders}). */
-    private readonly _compsByObject = new Map<Object3D, PhysicsColliderComponent[]>()
-    /** Start order of the collider components (shapes are made in it). */
-    private readonly _compOrder = new Map<PhysicsColliderComponent, number>()
-    private _compSeq = 0
-
-    /**
-     * The started collider components a body owns: on its object and below, down to the objects with a body of their
-     * own, in start order. Linear in the subtree (a scan of every collider component per body made a play's start
-     * quadratic in the bodies).
-     */
-    private _ownColliders(owner: PhysicsBodyComponent, out: PhysicsColliderComponent[] = []) {
-        const visit = (o: Object3D) => {
-            const comps = this._compsByObject.get(o)
-            if (comps) for (const c of comps) out.push(c)
-            for (const ch of o.children) if (!this._nestedBody(ch)) visit(ch)
-        }
-        visit(owner.object)
-        if (out.length > 1) out.sort((a, b) => (this._compOrder.get(a) ?? 0) - (this._compOrder.get(b) ?? 0))
-        return out
-    }
-
-    /**
-     * The started collider components a body on `object` can have held or kept from the meshes around it: on and below
-     * `object` (bodies below included), and above it up to the nearest body (bounds colliders that left its meshes out).
-     */
-    private _collidersAround(object: Object3D, out: PhysicsColliderComponent[] = []) {
-        object.traverse(o => {
-            const comps = this._compsByObject.get(o)
-            if (comps) for (const c of comps) out.push(c)
-        })
-        for (let a = object.parent; a; a = a.parent) {
-            const comps = this._compsByObject.get(a)
-            if (comps) for (const c of comps) out.push(c)
-            if (this._nestedBody(a)) break
-        }
-        return out
+        if (this._comps.empty) this.clock.reset()
     }
 
     /** The record holding a collider component's shapes: its body's, or its own fixed one. */
     private _colliderRecord(c: PhysicsColliderComponent): BodyRecord | null {
         const own = this._records.get(c)
         if (own) return own
-        const body = this._bodyOf(c)
+        const body = this._comps.bodyOf(c)
         const r = body ? this._records.get(body) : undefined
         return r && r.colliders.has(c) ? r : null
     }
 
     private _addBodyComponent(c: PhysicsBodyComponent) {
-        if (this._bodyComps.has(c)) return
+        if (this._comps.has(c)) return
         this._playStarts()
-        this._bodyComps.add(c)
+        this._comps.add(c)
         this._poses.save(c.object)
         if (this.world) this._createBody(c)
     }
 
     private _removeBodyComponent(c: PhysicsBodyComponent) {
-        if (!this._bodyComps.delete(c)) return
+        if (!this._comps.remove(c)) return
         const r = this._records.get(c)
         if (r) this._removeRecord(r)
         this._poses.restore(c.object, false, CannonPhysicsPlugin.PluginType)
@@ -939,7 +888,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _refreshBody(c: PhysicsBodyComponent, key: string) {
-        if (!this._bodyComps.has(c) || !this.C) return
+        if (!this._comps.has(c) || !this.C) return
         const r = this._records.get(c)
         if (key === 'enabled') {
             if (c.enabled && !r) this._createBody(c)
@@ -1146,13 +1095,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._needsRedraw = true
     }
 
-    private readonly _nestedBody = (x: Object3D) => !!EntityComponentPlugin.GetComponent(x as IObject3D, PhysicsBodyComponent)
-
     /** The bodies whose fallback (a box around their meshes) changes when a body is added or removed below `object`. */
     private _boundsUsersFrom(object: Object3D | null) {
         const rebuild = new Set<BodyRecord>()
         for (let a = object; a; a = a.parent) {
-            const comps = this._compsByObject.get(a)
+            const comps = this._comps.collidersOn(a)
             if (comps && !(a as Object3D & {geometry?: BufferGeometry}).geometry?.isBufferGeometry) {
                 for (const c of comps) {
                     const r = this._colliderRecord(c)
@@ -1196,15 +1143,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _addColliderComponent(c: PhysicsColliderComponent) {
-        if (this._colliderComps.has(c)) return
+        if (this._comps.has(c)) return
         this._playStarts()
-        this._colliderComps.add(c)
-        this._compOrder.set(c, ++this._compSeq)
-        const list = this._compsByObject.get(c.object)
-        if (list) list.push(c)
-        else this._compsByObject.set(c.object, [c])
+        this._comps.add(c)
         if (!this.world) return
-        const body = this._bodyOf(c)
+        const body = this._comps.bodyOf(c)
         if (!body) this._createFixedCollider(c)
         else {
             const r = this._records.get(body)
@@ -1213,14 +1156,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _removeColliderComponent(c: PhysicsColliderComponent) {
-        if (!this._colliderComps.delete(c)) return
-        this._compOrder.delete(c)
-        const list = this._compsByObject.get(c.object)
-        if (list) {
-            const i = list.indexOf(c)
-            if (i >= 0) list.splice(i, 1)
-            if (!list.length) this._compsByObject.delete(c.object)
-        }
+        if (!this._comps.remove(c)) return
         const r = this._colliderRecord(c)
         if (r) {
             if (r.owner === c) this._removeRecord(r)
@@ -1271,12 +1207,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _refreshCollider(c: PhysicsColliderComponent) {
-        if (!this._colliderComps.has(c) || !this.world) return
+        if (!this._comps.has(c) || !this.world) return
         const r = this._colliderRecord(c)
         if (r && r.owner !== c) this._buildColliders(r)
         else {
             if (r) this._removeRecord(r)
-            if (!this._bodyOf(c)) this._createFixedCollider(c)
+            if (!this._comps.bodyOf(c)) this._createFixedCollider(c)
         }
     }
 
@@ -1290,7 +1226,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             owner: c, object: c.object, body, type: 'static', mass: 0, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: null, chunks: null,
         }
-        const desc = shapeFromCollider(c, c.object, pose, false, this._nestedBody)
+        const desc = shapeFromCollider(c, c.object, pose, false, isPhysicsBodyObject)
         const shapes = desc ? this._addShapes(r, desc, c, c.object) : []
         if (!shapes.length) {
             console.warn('PhysicsColliderComponent: no geometry to make a collider from', c.object)
@@ -1523,7 +1459,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _buildColliders(r: BodyRecord) {
         if (!(r.owner instanceof PhysicsBodyComponent)) return
         const owner = r.owner
-        const own = this._ownColliders(owner)
+        const own = this._comps.ownColliders(owner)
         const previous = new Set<BodyRecord>()
         for (const c of own) {
             // collider components that were fixed colliders until this body came above them
@@ -1541,7 +1477,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const dynamic = r.type === 'dynamic'
         let volumeMass = 0
         for (const c of own) {
-            const desc = shapeFromCollider(c, c.object, frame, dynamic, this._nestedBody)
+            const desc = shapeFromCollider(c, c.object, frame, dynamic, isPhysicsBodyObject)
             const shapes = desc ? this._addShapes(r, desc, c, c.object) : []
             if (!shapes.length) {
                 console.warn('PhysicsColliderComponent: no geometry to make a collider from', c.object)
@@ -1552,7 +1488,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         r.fallback = !r.colliders.size
         if (r.fallback) {
-            const desc = shapeFromObject(r.object, {frame, dynamic, skip: this._nestedBody})
+            const desc = shapeFromObject(r.object, {frame, dynamic, skip: isPhysicsBodyObject})
             const shapes = desc ? this._addShapes(r, desc, null, r.object) : []
             if (shapes.length) {
                 r.colliders.set(null, shapes)
@@ -1588,7 +1524,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _addCharacter(c: CharacterControllerComponent, live?: {position: V3Like, quaternion: Q4Like, velocity: V3Like, ownInfo: ColliderInfo | null, mover: ICharacterMover | null}) {
         if (this._characters.has(c)) return
         this._playStarts()
-        this._charComps.add(c)
+        this._comps.add(c)
         if (!live) this._poses.save(c.object)
         const w = this.world
         if (!w) return
@@ -1633,7 +1569,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      * at its velocity; the mass and gravity scale go on the live body; the movers read the others each step.
      */
     private _refreshCharacter(c: CharacterControllerComponent, key: string) {
-        if (!this._charComps.has(c)) return
+        if (!this._comps.has(c)) return
         const cr = this._characters.get(c)
         if (!cr) return
         const r = cr.record, b = r.body
@@ -1666,7 +1602,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private _removeCharacter(c: CharacterControllerComponent) {
         this._dropCharacter(c)
-        this._charComps.delete(c)
+        this._comps.remove(c)
         this._poses.restore(c.object, false, CannonPhysicsPlugin.PluginType)
         this._needsRedraw = true
     }
@@ -1715,7 +1651,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._jointsDirty = false
         const w = this.world, C = this.C
         if (!w || !C || !this._classes) return
-        for (const c of this._jointComps) {
+        for (const c of this._comps.joints) {
             let jr = this._joints.get(c)
             if (!jr) this._joints.set(c, jr = {joint: null, bodyA: null, bodyB: null, frameB: null, resolved: false})
             if (c.broken) continue

@@ -107,7 +107,8 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    - `PhysicsPluginDiagnostics`: warn once, report each distinct error once, stop and send `error`, and the guarded
      physics listeners (the three listener overrides become one line each).
    - `passesPhysicsQueryFilter(info, options)`: sensors, layer and mask, exclude, predicate.
-2. `PhysicsComponentIndex`: the body, collider, joint and character component sets, the per-object map and start
+2. [x] `PhysicsComponentIndex` (done; the re-homing stays in each engine: it works on their own records, Rapier's
+   fixed colliders in one map, cannon's each a record, and a shared plan would need an adapter for a few lines): the body, collider, joint and character component sets, the per-object map and start
    order, `ownColliders`, `collidersAround`, `bodyComponentOf`, and the plan for re-homing colliders when a body
    component goes (the engine carries it out).
 3. `PhysicsPairTracker`: active collider pairs, the "suspect" pairs of rebuilt colliders, the event queue with

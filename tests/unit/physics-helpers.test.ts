@@ -125,3 +125,34 @@ describe('PhysicsPluginDiagnostics', () => {
         expect(d.added(other)).toBe(other)
     })
 })
+
+describe('PhysicsComponentIndex', () => {
+    test('a body owns the colliders on its object and below, down to a nested body, in start order', () => {
+        const root = new Object3D(), child = new Object3D(), nested = new Object3D(), deep = new Object3D(), above = new Object3D()
+        above.add(root); root.add(child); root.add(nested); nested.add(deep)
+        const body = on(tp.PhysicsBodyComponent, root), inner = on(tp.PhysicsBodyComponent, nested)
+        // the nested body is found through the EntityComponentPlugin's object map
+        tp.EntityComponentPlugin.ObjectToComponents.set(nested as any, [inner])
+        const cRoot = on(tp.PhysicsColliderComponent, root), cChild = on(tp.PhysicsColliderComponent, child)
+        const cDeep = on(tp.PhysicsColliderComponent, deep), cAbove = on(tp.PhysicsColliderComponent, above)
+        const index = new tp.PhysicsComponentIndex()
+        expect(index.empty).toBe(true)
+        for (const c of [cChild, cDeep, cRoot, cAbove, body, inner]) expect(index.add(c)).toBe(true)
+        expect(index.add(cRoot)).toBe(false)
+        expect(index.empty).toBe(false)
+        expect(index.bodies.size).toBe(2)
+        // start order (cChild before cRoot), not the nested body's
+        expect(index.ownColliders(body)).toEqual([cChild, cRoot])
+        expect(index.ownColliders(inner)).toEqual([cDeep])
+        // around root: its subtree (nested included) and above it up to the nearest body
+        expect(new Set(index.collidersAround(root))).toEqual(new Set([cRoot, cChild, cDeep, cAbove]))
+        expect(index.collidersOn(root)).toEqual([cRoot])
+        expect(index.remove(cRoot)).toBe(true)
+        expect(index.remove(cRoot)).toBe(false)
+        expect(index.collidersOn(root)).toBeUndefined()
+        expect(index.has(cRoot)).toBe(false)
+        index.clear()
+        expect(index.empty).toBe(true)
+        tp.EntityComponentPlugin.ObjectToComponents.delete(nested as any)
+    })
+})
