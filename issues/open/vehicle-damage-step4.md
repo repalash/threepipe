@@ -68,6 +68,8 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   issues/open/vehicle-damage-crush-game-regressions.md there).
 - [x] 2 notes and docs: 18 comments in the package and 9 in its tests say the reason instead of pointing at the
   game's notes; `./plugin` exports what its doc says (5fe08714, c90d9b6c).
-- [ ] 3 adoptBody  - [ ] 4 external colliders (core, #304) then attach  - [ ] 5 crush.ts + cannon rigid hits
+- [x] 3 adoptBody (#269 0dda0ab4, core fix on #304 74f334df: a re-adopt after a collider swap keeps the body's
+  touches, PhysicsPairTracker.replaced)
+- [ ] 4 external colliders (core, #304) then attach  - [ ] 5 crush.ts + cannon rigid hits
 - [ ] 6 events (+ core raise method, #304)  - [ ] 7 snapshot / restore  - [ ] 8 options and scaling  - [ ] 9 surface
 
