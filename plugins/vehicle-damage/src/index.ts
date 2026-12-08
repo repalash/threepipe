@@ -12,7 +12,7 @@ export {
 } from './lattice'
 export type {
     Vec3, XYZ, ZoneMaterial, ShellSurface, BeamSpec, KeyPointSpec, ShellLatticeOptions, ShellLattice, RigidBlock,
-    DamageSolverOptions, IntruderShape, ObstacleReaction,
+    DamageSolverOptions, IntruderShape, ObstacleReaction, DamageState,
 } from './lattice'
 export {
     standInZones, STAND_IN_BODY, ZONE_NOSE, ZONE_CABIN, ZONE_TAIL, ZONE_DOOR, profileTop, roundBoxParam, bodyPoint,

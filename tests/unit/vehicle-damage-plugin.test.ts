@@ -327,7 +327,7 @@ describe('VehicleDamagePlugin with components', () => {
         expect(reset).toHaveBeenCalled()
     })
 
-    test('a state change rebuilds the damage body (undamaged); repair resets it', () => {
+    test('a state change rebuilds the damage body, keeping the damage; repair resets it', () => {
         const ctx = setup()
         const {car, comp} = arena(ctx)
         const start = car.position.clone()
@@ -345,8 +345,12 @@ describe('VehicleDamagePlugin with components', () => {
         const b = comp.damage!.body.translation()
         expect(Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z)).toBeLessThan(1e-4)
         expect(comp.damage!.body.linvel().x).toBeCloseTo(0.5, 5)
-        expect(comp.damage!.readouts().dent).toBe(0)
+        // the dent kept (the same lattice: a mass change), in the lattice and the hull
+        expect(comp.damage!.readouts().dent).toBeCloseTo(before.readouts().dent, 9)
+        expect(Array.from(comp.damage!.damage.positions)).toEqual(Array.from(before.damage.positions))
         expect(comp.damage!.colliders.reduce((m, c) => m + c.mass(), 0)).toBeCloseTo(900, 3)
+        comp.repair()
+        expect(comp.damage!.readouts().dent).toBe(0)
         comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
         for (let i = 0; i < 120; i++) ctx.frame()
         expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)

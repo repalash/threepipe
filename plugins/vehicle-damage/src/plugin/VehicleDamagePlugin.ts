@@ -273,16 +273,25 @@ export class VehicleDamagePlugin extends AViewerPluginSync {
         })
     }
 
+    /**
+     * Makes a playing component's damage body again from its settings (a setting that changes the body changed), where
+     * the car is, with its velocity and its damage (unless the lattice changed: another fit or size).
+     */
     refreshComponent(c: VehicleDamageComponent) {
         const r = this._records.get(c)
         if (!r) return
         const b = r.damage.body, v = b.linvel(), w = b.angvel()
         const linvel = {x: v.x, y: v.y, z: v.z}, angvel = {x: w.x, y: w.y, z: w.z}
+        const damage = r.damage.snapshot()
         this._remove(c, false)
         this._flushRemovals()
         this._create(c, r.pose)
-        const body = this._records.get(c)?.damage.body
-        if (body) { body.setLinvel(linvel, true); body.setAngvel(angvel, true) }
+        const now = this._records.get(c)?.damage
+        if (!now) return
+        // the damage kept, unless the lattice changed (another fit or size): then the car is new
+        if (damage.fingerprint === now.damage.fingerprint) now.restore(damage)
+        now.body.setLinvel(linvel, true)
+        now.body.setAngvel(angvel, true)
     }
 
     /** The damage body of a component's object, or of any object below it. */

@@ -913,6 +913,41 @@ describe('the crush (the body moves on through its crush)', () => {
     })
 })
 
+describe('RapierDamageBody snapshot, restore and regional repair', () => {
+    test('a crashed car\'s damage restored on a new damage body: the same lattice and hull', () => {
+        const {physics, car} = wallCrash(50, 3)
+        expect(car.damage.asleep).toBe(true)
+        expect(car.readouts().frontCrush).toBeGreaterThan(0.1)
+        const state = car.snapshot()
+        const other = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 6, y: ON_FLOOR, z: 0}}})
+        const v = other.version
+        other.restore(state)
+        expect(other.version).toBeGreaterThan(v)
+        expect(other.readouts()).toEqual(car.readouts())
+        expect(Array.from(other.damage.positions)).toEqual(Array.from(car.damage.positions))
+        // the hull rebuilt from the restored shape: the same cells
+        expect(other.colliders.length).toBe(car.colliders.length)
+        const vol = (b: RapierDamageBody) => b.colliders.map(c => c.volume()).sort()
+        expect(vol(other)).toEqual(vol(car))
+        physics.free()
+    })
+
+    test('repairRegion on the nose: the crush gone, the hull rebuilt to the repaired shape', () => {
+        const {physics, car} = wallCrash(50, 3)
+        const crushed = car.readouts().frontCrush
+        expect(crushed).toBeGreaterThan(0.1)
+        const before = car.colliders.map(c => c.volume()).reduce((a, b) => a + b, 0)
+        // the stand-in's nose in its own frame is +z
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        expect(car.repairRegion({x: 0, y: 0.6, z: nose}, 1.5)).toBeGreaterThan(0)
+        expect(car.readouts().frontCrush).toBeLessThan(0.01)
+        // the hull grew back (the crushed nose's cells were smaller)
+        expect(car.colliders.map(c => c.volume()).reduce((a, b) => a + b, 0)).toBeGreaterThan(before * 1.02)
+        physics.free()
+    })
+})
+
 describe('RapierDamageParts', () => {
     /** A bumper on two mounts at the nose's corners. */
     const bumper: PartSpec = {id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
