@@ -1834,6 +1834,36 @@ test('Rapier: the deterministic build is told by an option (both builds report t
 })
 
 describe('contract edges on cannon', () => {
+    test('ccd: a ghost collider (shapeOptions collisionResponse: false) before a thin wall: the body passes the ghost and stops at the wall; a ghost body is not swept', () => {
+        const ctx = setup(engines[1])
+        ctx.plugin.gravity.set(0, 0, 0)
+        const ghost = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.05)))
+        ghost.position.set(0, 3, 1.5)
+        ghost.updateMatrixWorld(true)
+        const wall = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.05)))
+        wall.position.set(0, 3, 2.3)
+        wall.updateMatrixWorld(true)
+        const ball = ctx.ball(0.1, 0, 3, 0)
+        const ghostBall = ctx.ball(0.1, 3, 3, 0)
+        ctx.plugin.shapeOptions = (c: any) => c?.object === ghost || c?.object === ghostBall ? {collisionResponse: false} : undefined
+        ctx.ecp.addComponent(ghost as any, tp.PhysicsColliderComponent)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        for (const b of [ball, ghostBall]) {
+            const bc = tp.EntityComponentPlugin.GetComponent(b as any, tp.PhysicsBodyComponent)!
+            bc.ccd = true
+            bc.linearDamping = 0
+        }
+        ctx.frame()
+        // 150 m/s: 1.25 m in a 120 Hz step; the second step's sweep meets the ghost (1.5) and then the wall (2.3)
+        ctx.plugin.setVelocity(ball, {x: 0, y: 0, z: 150})
+        ctx.plugin.setVelocity(ghostBall, {x: 0, y: 0, z: 150})
+        ctx.frames(5)
+        expect(ball.position.z).toBeLessThan(2.3)
+        expect(ball.position.z).toBeGreaterThan(1.6)
+        // a body that pushes nothing goes through everything: the sweep doesn't stop it (it would halt at the wall's face)
+        expect(ghostBall.position.z).toBeGreaterThan(5)
+    })
+
     test('a static triangle mesh is on bodies of at most 64 prisms near each other: balls rest on it, rays hit it, it goes whole', () => {
         const ctx = setup(engines[1])
         ctx.ecp.removeComponent(ctx.ground as any, ctx.groundCollider.uuid)

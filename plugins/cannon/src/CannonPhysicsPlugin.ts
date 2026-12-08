@@ -1573,7 +1573,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      */
     private _sweep(r: BodyRecord, dt: number) {
         const b = r.body
-        if (b.sleepState === this.C!.Body.SLEEPING) return
+        // a body that pushes nothing (collisionResponse off) gets no contact to stop it: nothing to sweep for
+        if (b.sleepState === this.C!.Body.SLEEPING || !b.collisionResponse) return
         const radius = b.boundingRadius
         // the step's motion as cannon-es will integrate it: the velocity damped, then the forces applied for the step
         // (applyForce from fixedUpdate or beforeStep, gravity), then the position (a body at rest launched by a force this
@@ -1590,7 +1591,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         let half = Infinity
         for (const s of b.shapes) {
             const info = this._shapeInfo.get(s)
-            if (!info?.desc || info.sensor) continue
+            // its shapes that push (not sensors or ghosts): only those are stopped by a contact
+            if (!info?.desc || info.sensor || !s.collisionResponse) continue
             const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(info.desc.quaternion)
             half = Math.min(half, widthAlong(info.desc.shape, rot, dir) / 2)
         }
@@ -1613,7 +1615,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // only what the body collides with: its shapes' layers and masks against the other colliders', both ways (the
         // solver ignores the others, and a sweep stopped at one would move the body for nothing)
         let layer = 0, mask = 0
-        for (const s of b.shapes) { layer |= s.collisionFilterGroup; mask |= s.collisionFilterMask }
+        for (const s of b.shapes) if (s.collisionResponse) { layer |= s.collisionFilterGroup; mask |= s.collisionFilterMask }
         this._sweepOptions.layer = layer & 0xffff
         this._sweepOptions.mask = mask & 0xffff
         const delta = {x: dx, y: dy, z: dz}
@@ -1629,7 +1631,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         seen.clear()
         for (const s of b.shapes) {
             const info = this._shapeInfo.get(s)
-            if (!info?.desc || info.sensor || seen.has(info)) continue
+            if (!info?.desc || info.sensor || !s.collisionResponse || seen.has(info)) continue
             seen.add(info)
             const d = info.desc
             const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
@@ -3114,11 +3116,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     /**
-     * {@link shapeCast}, or with `pastStart` the first collider shape met that the shape isn't already in at the start (the
-     * CCD sweep: a body resting a little into the floor and moved deeper by gravity is the contact solver's, and stopping
-     * there skipped the sweep, the body went through a wall ahead in the same step).
+     * {@link shapeCast}, or with `ccd` the cast of the CCD sweep: the first collider shape met that pushes (not a ghost,
+     * `collisionResponse` off: no contact is solved there, and moved to it the body went on through a wall behind it)
+     * and that the shape isn't already in at the start (a body resting a little into the floor and moved deeper by
+     * gravity is the contact solver's, and stopping there skipped the sweep).
      */
-    private _cast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options: PhysicsQueryOptions | undefined, out: PhysicsShapeHit | undefined, pastStart: boolean): PhysicsShapeHit | null {
+    private _cast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options: PhysicsQueryOptions | undefined, out: PhysicsShapeHit | undefined, ccd: boolean): PhysicsShapeHit | null {
         const w = this.world, q = this._query, C = this.C
         if (!w || !q || !C) return null
         const len = Math.hypot(translation.x, translation.y, translation.z)
@@ -3136,7 +3139,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         candidates.length = 0
         w.broadphase.aabbQuery(w, aabb, candidates)
         // only what the query can hit (the excluded, masked and sensor ones would only add samples)
-        const cands = candidates.filter(b => b.shapes.some(sh => this._passes(this._shapeInfo.get(sh), options)))
+        const cands = candidates.filter(b => (!ccd || b.collisionResponse) && b.shapes.some(sh => (!ccd || sh.collisionResponse) && this._passes(this._shapeInfo.get(sh), options)))
         if (!cands.length) return null
         const dir = _v2.set(translation.x, translation.y, translation.z)
         const planes: PhysicsContactPlane[] = []
@@ -3149,13 +3152,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             this._contacts(cands, options, 0, planes)
             let best: PhysicsContactPlane | null = null
             for (const p of planes) {
-                if (!(p.depth > 0 && p.normal.dot(dir) < 0) || skip.size && skip.has(this._planeShape.get(p)!)) continue
+                if (!(p.depth > 0 && p.normal.dot(dir) < 0)) continue
+                const sh = this._planeShape.get(p)!
+                if (skip.size && skip.has(sh) || ccd && !sh.collisionResponse) continue
                 if (!best || p.depth > best.depth) best = p
             }
             return best
         }
         let start = blocking(0)
-        if (start && pastStart) {
+        if (start && ccd) {
             // every shape it starts in and moves into, left to the solver
             for (const p of planes) if (p.depth > 0 && p.normal.dot(dir) < 0) skip.add(this._planeShape.get(p)!)
             start = null
