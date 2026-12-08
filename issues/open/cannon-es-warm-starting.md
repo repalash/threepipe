@@ -36,3 +36,13 @@ model, are short.
   `btSequentialImpulseConstraintSolver` warm start to port. The proper fix; a fork PR of its own.
 - The demolition example could set `solverIterations` for cannon (4x the step cost, already about 30 ms).
 - Documented meanwhile: README and the guide (tall stacks benefit from more `solverIterations`; the tower's numbers).
+
+## 2026-12-08: warm starting in the fork (repalash/cannon-es#3, 0.22.0)
+
+Contacts matched across steps by their points on both bodies (Bullet's getCacheEntry, Jolt's two-sided check), factor
+0.85 (Bullet's) times the step ratio, friction carried only where it is the pair's only friction. The tower (120 Hz, 10
+iterations), measured here with the PR's dist in node_modules: 333 awake at 2 s (mean 0.035 m/s), all asleep by 6 s
+(0.21: 359 awake at 6 s, 351 at 14 s), 8 ms a step at 14 s (0.21: 30). The 340 physics unit tests pass on it.
+Columns and box-on-box stacks are not better (their contact points come and go). Next, after the release: bump
+`@threepipe/cannon` to it and update the README and guide numbers. The larger gain in a prototype, relax iterations
+(Solver2D / Box2D v3), is a structural fork change for its own PR (branch proto/relax-iterations of the fork).

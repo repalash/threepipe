@@ -847,7 +847,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         const now = this._providerColliders(r, s.provider.colliders())
         this._takeColliders(r, s, s.colliders, now)
         s.colliders = now
+        const mass = r.body.mass()
         r.body.recomputeMassPropertiesFromColliders()
+        // its springs keep their hertz (their stiffness is made from the bodies' masses), as through _applyMass
+        if (r.body.mass() !== mass) this._respringJointsOf(r.body)
         this._pairs.settle()
         this._needsRedraw = true
     }
