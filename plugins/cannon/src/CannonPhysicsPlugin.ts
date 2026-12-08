@@ -2048,8 +2048,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // the groups under them
         const groups = r.type === 'static' && parts.length > CannonPhysicsPlugin.CHUNK_SHAPES ? chunkParts(parts, CannonPhysicsPlugin.CHUNK_SHAPES) : [parts]
         for (const group of groups) {
-            if (groups.length > 1) this._pushShapes(this._newChunk(r), group, c, info, material, shapes, true, options)
-            else this._pushShapes(r.body, group, c, info, material, shapes, false, options)
+            if (groups.length > 1) {
+                const chunk = this._newChunk(r)
+                this._pushShapes(chunk, group, c, info, material, shapes, true, options)
+                // a sleeping body its prisms meet wakes (a rebuilt mesh: the record's own body has no shapes to wake around)
+                this._wakeAround(chunk)
+            } else this._pushShapes(r.body, group, c, info, material, shapes, false, options)
         }
         return shapes
     }
@@ -2122,6 +2126,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     private _removeChunks(r: BodyRecord) {
         if (!r.chunks) return
         for (const chunk of r.chunks) {
+            // what rested on its prisms wakes (the record's own body has no shapes when it is chunked)
+            this._wakeAround(chunk)
             for (const s of chunk.shapes) s.body = null
             this.world?.removeBody(chunk)
         }
@@ -2817,10 +2823,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         r.body.wakeUp()
         this._wakeAround(r.body)
         if (r.chunks) for (const chunk of r.chunks) {
+            // its prisms' old place and new one wake what they meet, as the body's own shapes above
+            this._wakeAround(chunk)
             chunk.position.copy(r.body.position)
             chunk.previousPosition.copy(r.body.position)
             chunk.quaternion.copy(r.body.quaternion)
             chunk.aabbNeedsUpdate = true
+            this._wakeAround(chunk)
         }
         // a fixed collider's own static body has neither a drive nor a binding: its object goes there too (an adopted
         // body's object only when it follows the body)
