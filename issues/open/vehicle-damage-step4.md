@@ -77,7 +77,12 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   package's attach to a PhysicsBodyComponent's body (6a5677b5: the hull through `setColliderProvider`, a
   new damage body with the damage on each new engine body, the fallback back at the stop; a body component that is
   not dynamic gets no hull, warned). A body made by hand: item 8's body provider
-- [ ] 5 crush.ts + cannon rigid hits
+- [x] 5 crush.ts + cannon rigid hits: the crush in the package's core (`DamageCrush` behind `DamageEngine`,
+  `RapierDamageEngine`), then the rigid impacts and the hull grid (`RigidImpacts`, `DamageBodyEngine`, `hullCells`), each
+  a pure move (a probe of 17 Rapier scenarios gave the same JSON before and after); crush.ts tests on a hand-made engine;
+  `@threepipe/vehicle-damage/cannon` (`CannonDamageBody`, rigid impacts only, Q4). Found on the way (Codex, #269): a
+  damage body disposed mid-crush on a kept body left the other's side on (fixed: `DamageCrush.endPeers`). Not done:
+  VehicleDamagePlugin on cannon (follow-up)
 - [x] 6 events: the package's done (151a915f: typed events, heldBy policy; wreck-arena daade0f); core on #304:
   `holdContact` / `releaseHeldContact` on both engines (a held count in PhysicsPairTracker, counted with the engine's
   contacts; a hold ends with its release or its collider). The crush uses it: `RapierDamageBody.contacts` (one

@@ -6,6 +6,18 @@ All notable changes to this package will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `@threepipe/vehicle-damage/cannon`: `CannonDamageBody`, a damage body in a cannon-es world, from rigid impacts only (cannon-es has no contact filter per pair before its solver, no closest points and no swept shape test, so no crush: a heavy obstacle stops the car as a rigid contact and dents it by that impulse). Its hull is a convex polyhedron per cell, rebuilt when the lattice settles; the step's contact equations feed the core's `RigidImpacts`; `impact` ('rigid'), `settled`, `repaired`, snapshot, restore, repairRegion, reset and dispose as on Rapier. `CannonDamageEngine` is the `DamageBodyEngine` on cannon-es. The core exports `hullCells` (the hull's grid of cells) and `hullPolyhedron` (a point set's convex hull as vertices, faces and normals) for adapters that build their own hull.
+
+### Changed
+
+- The crush is in the core, engine-neutral: `DamageCrush` runs it on any physics engine that implements `DamageEngine` (poses, velocities and mass properties, impulses, a shape cast, closest points, the contact manifold's normal, the colliders in a box, a per-pair contact filter); `RapierDamageEngine` (`./rapier`) is Rapier's, and `RapierDamageBody` uses it. The rigid impacts too: `RigidImpacts` adds up a step's contacts per obstacle and feeds them through `applyContact` on any `DamageBodyEngine` (the part of `DamageEngine` they need, with `pointDistance`). The same results, bit for bit. The hull cells' grid (`hullCells`), the convex hull helpers and the vector helpers moved to the core with them.
+
+### Fixed
+
+- A damage body disposed in a crush with another damage body, its rigid body kept (the plugin rebuilds a car on a `PhysicsBodyComponent`'s body so), left the other's crush against it on: the other went on pressing the disposed one's hull, and the new damage body on that body took up the stale pair. The other's side now ends with it (`crushEnd` 'removed', its contact released), and the new one starts a new pair.
+
 ## [0.1.0] - unreleased
 
 ### Added
