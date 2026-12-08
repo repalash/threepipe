@@ -740,6 +740,43 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(b.position.y).toBeLessThan(1)
     })
 
+    test('ccd: a body at rest launched by a force in beforeStep stops at a thin wall in that same step', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const wall = ctx.add(new Mesh(new BoxGeometry(4, 4, 0.05)))
+        wall.position.set(0, 3, 1)
+        wall.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        const ball = ctx.ball(0.1, 0, 3, 0)
+        const bc = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        bc.ccd = true
+        bc.linearDamping = 0
+        ctx.frame()
+        const m = ctx.plugin.getMass(ball)
+        // 3 m in the first step at 120 Hz from rest: a = 2 * 3 * 120^2
+        let once = true
+        const push = () => { if (once) { once = false; ctx.plugin.applyForce(ball, {x: 0, y: 0, z: m * 2 * 3 * 120 * 120}) } }
+        ctx.plugin.addEventListener('beforeStep', push)
+        ctx.frames(10)
+        expect(ball.position.z).toBeLessThan(1)
+    })
+
+    test('a body asleep on a static body that setPose moves away wakes and falls (no events asked)', () => {
+        const ctx = setup(engine)
+        const shelf = ctx.add(new Mesh(new BoxGeometry(2, 0.2, 2)))
+        shelf.position.set(0, 2, 0)
+        shelf.updateMatrixWorld(true)
+        ctx.ecp.addComponent(shelf as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {type: 'static'}})
+        ctx.ecp.addComponent(shelf as any, tp.PhysicsColliderComponent)
+        const b = ctx.box(1, 0, 2.6)
+        ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent)
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        ctx.plugin.setPose(shelf, {x: 10, y: 2, z: 0})
+        ctx.frames(60)
+        expect(b.position.y).toBeLessThan(1)
+    })
+
     test('a shape cast grazing a small obstacle diagonally hits it (its overlap is shorter than the cast\'s step)', () => {
         const ctx = setup(engine)
         const small = ctx.add(new Mesh(new BoxGeometry(0.0625, 0.0625, 0.0625)))

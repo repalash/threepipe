@@ -1576,7 +1576,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const b = r.body
         if (b.sleepState === this.C!.Body.SLEEPING) return
         const radius = b.boundingRadius
-        const dx = b.velocity.x * dt, dy = b.velocity.y * dt, dz = b.velocity.z * dt
+        // the step's motion as cannon-es will integrate it: the velocity damped, then the forces applied for the step
+        // (applyForce from fixedUpdate or beforeStep, gravity), then the position (a body at rest launched by a force this
+        // step was not swept, and passed a wall in it)
+        const g = this.world!.gravity, damp = Math.pow(1 - b.linearDamping, dt), im = b.invMass
+        const dx = (b.velocity.x * damp + (b.force.x * im + g.x) * dt) * dt
+        const dy = (b.velocity.y * damp + (b.force.y * im + g.y) * dt) * dt
+        const dz = (b.velocity.z * damp + (b.force.z * im + g.z) * dt) * dt
         const len = Math.hypot(dx, dy, dz)
         if (!(radius > 0) || !(len > 0)) return
         // the thinnest shape's half width along the motion: one moving less than half of it can't pass anything in the
@@ -2785,11 +2791,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             r.body.velocity.setZero()
             r.body.angularVelocity.setZero()
         }
+        // what rested on it where it was, and what it lands in, wake (cannon-es wakes nothing: a box asleep on a static
+        // platform moved away hung in the air)
+        this._wakeAround(r.body)
         r.body.position.set(position.x, position.y, position.z)
         r.body.previousPosition.copy(r.body.position)
         if (quaternion) r.body.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
         r.body.aabbNeedsUpdate = true
         r.body.wakeUp()
+        this._wakeAround(r.body)
         if (r.chunks) for (const chunk of r.chunks) {
             chunk.position.copy(r.body.position)
             chunk.previousPosition.copy(r.body.position)
