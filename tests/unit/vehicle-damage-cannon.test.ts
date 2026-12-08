@@ -1,0 +1,140 @@
+/**
+ * @threepipe/vehicle-damage/cannon: a CannonDamageBody on a cannon-es world, denting from rigid impacts only (cannon-es
+ * has no crush). The stand-in at 50 km/h into a static wall stops as a rigid contact and its nose dents by the impulse;
+ * a slower hit and a light crate dent less; two runs give the same lattice bit for bit; events, snapshot, restore,
+ * repair, reset and dispose.
+ */
+import {beforeAll, describe, expect, test} from 'vitest'
+import * as CANNON from 'cannon-es'
+import {buildShellLattice, ShellLattice, standInBody} from '../../plugins/vehicle-damage/src'
+import {CannonDamageBody, CannonDamageBodyOptions} from '../../plugins/vehicle-damage/src/cannon'
+
+let lattice: ShellLattice
+let nose = -Infinity, bottom = Infinity
+beforeAll(() => {
+    lattice = buildShellLattice(standInBody().lattice)
+    for (let i = 0; i < lattice.numOuter; i++) { nose = Math.max(nose, lattice.restPos[3 * i + 2]); bottom = Math.min(bottom, lattice.restPos[3 * i + 1]) }
+})
+
+const kmh = (v: number) => v / 3.6
+const DT = 1 / 120
+
+function hash(a: Float64Array) {
+    let h = 2166136261 >>> 0
+    for (const x of new Uint32Array(a.buffer, a.byteOffset, a.length * 2)) { h ^= x; h = Math.imul(h, 16777619) >>> 0 }
+    return h.toString(16)
+}
+
+/**
+ * A world with gravity and a 100 m static ground box (its top at y = 0), without friction. The stand-in has no wheels and
+ * slides on its hull, and cannon-es caps a friction equation's impulse with its force (μ g m per contact point, see
+ * @threepipe/cannon's README): a 50 km/h hull stopped on the ground in a step, before the wall.
+ */
+function world() {
+    const w = new CANNON.World({gravity: new CANNON.Vec3(0, -9.81, 0)})
+    w.defaultContactMaterial.friction = 0
+    w.addBody(new CANNON.Body({mass: 0, shape: new CANNON.Box(new CANNON.Vec3(50, 0.5, 50)), position: new CANNON.Vec3(0, -0.5, 0)}))
+    return w
+}
+
+/** The stand-in on the ground (its lattice's origin 2 mm under the lowest node's height), its nose `gap` m from z = face. */
+function car(w: CANNON.World, face: number, gap = 0.01, options: Partial<CannonDamageBodyOptions> = {}) {
+    const c = new CannonDamageBody(CANNON, w, {lattice, ...options})
+    // the body's origin is the lattice's moved by the offset
+    c.body.position.set(-c.offset.x, -bottom + 0.002 - c.offset.y, face - gap - nose - c.offset.z)
+    return c
+}
+
+/** The stand-in at `speed` (km/h) along +z into a static wall (its face at z = 4) or a crate of `crate` kg there, after
+ * settling on the ground for a quarter of a second, for `seconds`. */
+function crash(speed: number, o: {crate?: number, seconds?: number} = {}) {
+    const w = world()
+    const face = 4
+    let crate: CANNON.Body | null = null
+    if (o.crate) {
+        crate = new CANNON.Body({mass: o.crate, shape: new CANNON.Box(new CANNON.Vec3(0.3, 0.3, 0.3)), position: new CANNON.Vec3(0, 0.6, face + 0.3)})
+        w.addBody(crate)
+    } else w.addBody(new CANNON.Body({mass: 0, shape: new CANNON.Box(new CANNON.Vec3(3, 1.5, 0.5)), position: new CANNON.Vec3(0, 1.5, face + 0.5)}))
+    const c = car(w, face, 0.3)
+    const events: string[] = []
+    let impulse = 0
+    c.addEventListener('impact', e => { events.push('impact ' + e.kind); impulse = Math.max(impulse, e.impulse) })
+    c.addEventListener('settled', () => events.push('settled'))
+    for (let i = 0; i < 30; i++) w.step(DT)
+    const settledDent = c.readouts().dent
+    c.body.velocity.set(0, 0, kmh(speed))
+    const steps = Math.round((o.seconds ?? 2) / DT)
+    let stop = -1
+    for (let i = 0; i < steps; i++) {
+        w.step(DT)
+        if (stop < 0 && c.body.velocity.z < 0.5 * kmh(speed)) stop = i
+    }
+    return {w, c, crate, events, impulse, settledDent, stop, readouts: c.readouts(), hash: hash(c.damage.positions),
+        pose: [c.body.position.x, c.body.position.y, c.body.position.z, c.body.quaternion.x, c.body.quaternion.y, c.body.quaternion.z, c.body.quaternion.w]}
+}
+
+describe('CannonDamageBody', () => {
+    test('a box car at 50 km/h into a static wall: stopped as a rigid contact, its front dented by the impulse, the hull rebuilt from the dented nodes', () => {
+        const {c, events, impulse, settledDent, stop, readouts} = crash(50)
+        // resting on the ground is a push, not a hit
+        expect(settledDent).toBe(0)
+        // the rigid contact stops it within a few steps (no crush on cannon-es)
+        expect(stop).toBeGreaterThanOrEqual(0)
+        expect(events).toContain('impact rigid')
+        expect(impulse).toBeGreaterThan(0.5 * 1200 * kmh(50))
+        expect(readouts.frontCrush).toBeGreaterThan(0.05)
+        expect(readouts.rearCrush).toBeLessThan(0.02)
+        expect(Math.max(readouts.keys.cabinFL, readouts.keys.cabinFR)).toBeLessThan(0.05)
+        // settled, and the hull rebuilt shorter
+        expect(c.damage.asleep).toBe(true)
+        expect(events).toContain('settled')
+        expect(c.hullBox.half.z).toBeLessThan((nose - Math.min(...Array.from({length: lattice.numOuter}, (_, i) => lattice.restPos[3 * i + 2]))) / 2 - 0.02)
+        expect(c.shapes.every(s => s.body === c.body)).toBe(true)
+    })
+
+    test('a slower hit dents less, and a light crate at 50 km/h dents less than the wall', () => {
+        const slow = crash(20), fast = crash(50), crate = crash(50, {crate: 30})
+        expect(slow.readouts.frontCrush).toBeGreaterThan(0.005)
+        expect(fast.readouts.frontCrush).toBeGreaterThan(slow.readouts.frontCrush + 0.02)
+        // the crate is knocked away (it can deliver about twice its momentum): a small dent
+        expect(crate.crate!.velocity.z).toBeGreaterThan(crate.c.body.velocity.z)
+        expect(crate.readouts.dent).toBeLessThan(0.5 * fast.readouts.dent)
+    })
+
+    test('determinism: the same crash twice gives the same lattice and pose, bit for bit', () => {
+        const a = crash(50, {seconds: 1}), b = crash(50, {seconds: 1})
+        expect(b.hash).toBe(a.hash)
+        expect(b.pose).toEqual(a.pose)
+        expect(b.readouts).toEqual(a.readouts)
+    })
+
+    test('snapshot, restore, repairRegion and reset; dispose removes the body and its hooks, a given body keeps its own', () => {
+        const {w, c, readouts} = crash(50, {seconds: 1})
+        const state = c.snapshot()
+        const repaired: string[] = []
+        c.addEventListener('repaired', e => repaired.push(e.type))
+        expect(c.repairRegion({x: 0, y: 0.6, z: nose}, 0.8, 1)).toBeGreaterThan(0)
+        expect(c.readouts().frontCrush).toBeLessThan(readouts.frontCrush / 2)
+        c.restore(state)
+        expect(c.readouts().frontCrush).toBe(readouts.frontCrush)
+        c.reset()
+        expect(c.readouts().dent).toBe(0)
+        expect(repaired).toEqual(['repaired', 'repaired'])
+        const subsystems = w.subsystems.length
+        c.dispose()
+        expect(w.bodies.includes(c.body)).toBe(false)
+        expect(w.subsystems.length).toBe(subsystems - 1)
+        expect(w.hasEventListener('postStep', (c as unknown as {_postStep: () => void})._postStep)).toBe(false)
+        // a given body: the hull's shapes go on it and come off at dispose; the body stays in the world
+        const own = new CANNON.Body({mass: 800, position: new CANNON.Vec3(0, 2, 0)})
+        own.addShape(new CANNON.Sphere(0.1))
+        w.addBody(own)
+        const d = new CannonDamageBody(CANNON, w, {lattice, body: own})
+        expect(d.offset).toEqual({x: 0, y: 0, z: 0})
+        expect(own.shapes.length).toBe(1 + d.shapes.length)
+        expect(own.mass).toBe(800)
+        d.dispose()
+        expect(own.shapes.length).toBe(1)
+        expect(w.bodies.includes(own)).toBe(true)
+    })
+})

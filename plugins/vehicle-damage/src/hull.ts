@@ -1,12 +1,41 @@
 /**
- * Convex hull planes and the eroded hull of a point set, for the damage body's rounded hull cells (see
- * RapierDamageBody's `_rebuildHull`). Pure TypeScript: the Rapier adapter has no three.js.
+ * A damage body's hull cells (the grid of the lattice's outer nodes), and the convex hull planes and the eroded hull of
+ * a point set: the Rapier adapter's rounded hull cells (see RapierDamageBody's `_rebuildHull`) and the crush's pair
+ * hulls (crush.ts). Pure TypeScript, no imports.
  *
  * The hull is the incremental algorithm of de Berg, Cheong, van Kreveld, Overmars, "Computational Geometry: Algorithms
  * and Applications" (3rd ed., 2008), section 11.2 (each point outside the hull so far removes the faces it sees and joins
  * the horizon), with the points in their given order (deterministic). The erosion clips a box with the hull's planes
  * moved in, as a convex polyhedron is clipped by a plane (Sutherland and Hodgman 1974, per face, plus the cap).
  */
+
+/**
+ * A damage body's hull cells: the outer lattice nodes in a grid of `slices` cells along the body (z) and `across` (x),
+ * overlapping by `overlap` (m), picked by their rest positions (so a cell follows its own nodes as they are crushed),
+ * each cell's points (xyz) at `positions`. By cell, along then across (`j * across + k`); a cell may be empty.
+ */
+export function hullCells(lattice: {restPos: ArrayLike<number>, numOuter: number}, positions: ArrayLike<number>, slices: number, across: number, overlap: number): number[][] {
+    const rp = lattice.restPos, n = lattice.numOuter
+    let zMin = Infinity, zMax = -Infinity, xMin = Infinity, xMax = -Infinity
+    for (let i = 0; i < n; i++) {
+        zMin = Math.min(zMin, rp[3 * i + 2]); zMax = Math.max(zMax, rp[3 * i + 2])
+        xMin = Math.min(xMin, rp[3 * i]); xMax = Math.max(xMax, rp[3 * i])
+    }
+    const kz = slices, kx = across
+    const wz = (zMax - zMin) / kz, wx = (xMax - xMin) / kx, ov = overlap
+    const cells: number[][] = Array.from({length: kz * kx}, () => [])
+    for (let i = 0; i < n; i++) {
+        const z = rp[3 * i + 2], x = rp[3 * i]
+        for (let j = 0; j < kz; j++) {
+            if (z < zMin + j * wz - ov || z > zMin + (j + 1) * wz + ov) continue
+            for (let k = 0; k < kx; k++) {
+                if (x < xMin + k * wx - ov || x > xMin + (k + 1) * wx + ov) continue
+                cells[j * kx + k].push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2])
+            }
+        }
+    }
+    return cells
+}
 
 /** A plane `n . x = d` (n a unit vector): the half-space `n . x <= d`. */
 export interface Plane {nx: number, ny: number, nz: number, d: number}
@@ -162,6 +191,30 @@ function clip(faces: Pt[][], nx: number, ny: number, nz: number, d: number, eps:
  * (nothing, or no volume, is left).
  */
 export function erodedHull(points: ArrayLike<number>, r: number, merge = 0): Float64Array | null {
+    const clipped = clippedHull(points, r)
+    if (!clipped) return null
+    const {faces, eps} = clipped
+    const out: number[] = [], tol = Math.max(merge, eps)
+    for (const f of faces) for (const p of f) {
+        let dup = false
+        for (let i = 0; i < out.length && !dup; i += 3) {
+            const dx = out[i] - p[0], dy = out[i + 1] - p[1], dz = out[i + 2] - p[2]
+            // farther than tol along an axis is farther than tol (hypot is at least each component): no hypot call, which
+            // made this merge most of a hull cell's cost
+            if (dx > tol || dx < -tol || dy > tol || dy < -tol || dz > tol || dz < -tol) continue
+            dup = Math.hypot(dx, dy, dz) <= tol
+        }
+        if (!dup) out.push(p[0], p[1], p[2])
+    }
+    return Float64Array.from(out)
+}
+
+/**
+ * The convex hull of `points` eroded by `r` (0: the hull itself) as faces (vertex loops, counter-clockwise seen from
+ * outside), with its planes (the hull's, moved in by `r`) and the tolerance used; null when nothing, or no volume, is
+ * left. A box around the points (moved in by `r`) clipped by each plane.
+ */
+function clippedHull(points: ArrayLike<number>, r: number): {faces: Pt[][], planes: Plane[], eps: number} | null {
     const planes = hullPlanes(points)
     if (!planes) return null
     const n = Math.floor(points.length / 3)
@@ -193,17 +246,52 @@ export function erodedHull(points: ArrayLike<number>, r: number, merge = 0): Flo
         volume += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)
     }
     if (!(Math.abs(volume) / 6 > eps * size * size)) return null
-    const out: number[] = [], tol = Math.max(merge, eps)
-    for (const f of faces) for (const p of f) {
+    return {faces, planes, eps}
+}
+
+/**
+ * The convex hull of `points` (xyz) as a polyhedron: its corner vertices (xyz; points closer than `merge` m merged), and
+ * one face per facet, a loop of vertex indices counter-clockwise seen from outside, with its outward unit normal (xyz per
+ * face). The form cannon-es's ConvexPolyhedron takes. Null when the points span no volume.
+ */
+export function hullPolyhedron(points: ArrayLike<number>, merge = 1e-6): {vertices: number[], faces: number[][], normals: number[]} | null {
+    const clipped = clippedHull(points, 0)
+    if (!clipped) return null
+    const {faces: loops, planes, eps} = clipped, tol = Math.max(merge, eps)
+    // the corners, merged
+    const vertices: number[] = []
+    for (const f of loops) for (const p of f) {
         let dup = false
-        for (let i = 0; i < out.length && !dup; i += 3) {
-            const dx = out[i] - p[0], dy = out[i + 1] - p[1], dz = out[i + 2] - p[2]
-            // farther than tol along an axis is farther than tol (hypot is at least each component): no hypot call, which
-            // made this merge most of a hull cell's cost
-            if (dx > tol || dx < -tol || dy > tol || dy < -tol || dz > tol || dz < -tol) continue
-            dup = Math.hypot(dx, dy, dz) <= tol
-        }
-        if (!dup) out.push(p[0], p[1], p[2])
+        for (let i = 0; i < vertices.length && !dup; i += 3) dup = Math.hypot(vertices[i] - p[0], vertices[i + 1] - p[1], vertices[i + 2] - p[2]) <= tol
+        if (!dup) vertices.push(p[0], p[1], p[2])
     }
-    return Float64Array.from(out)
+    // a face per plane: the corners on it in order around their centre (the clipped loops can hold a facet twice, a box
+    // face that is also a hull plane's cap)
+    const faces: number[][] = [], normals: number[] = [], nv = vertices.length / 3
+    for (const pl of planes) {
+        const on: number[] = []
+        for (let i = 0; i < nv; i++) if (Math.abs(pl.nx * vertices[3 * i] + pl.ny * vertices[3 * i + 1] + pl.nz * vertices[3 * i + 2] - pl.d) <= tol) on.push(i)
+        if (on.length < 3) continue
+        let cx = 0, cy = 0, cz = 0
+        for (const i of on) { cx += vertices[3 * i] / on.length; cy += vertices[3 * i + 1] / on.length; cz += vertices[3 * i + 2] / on.length }
+        // a basis of the plane (as clip's cap): the angle about the normal grows counter-clockwise seen from outside
+        const ax: Pt = Math.abs(pl.nx) < 0.9 ? [0, pl.nz, -pl.ny] : [-pl.nz, 0, pl.nx]
+        const la = Math.hypot(...ax), u: Pt = [ax[0] / la, ax[1] / la, ax[2] / la]
+        const w: Pt = [pl.ny * u[2] - pl.nz * u[1], pl.nz * u[0] - pl.nx * u[2], pl.nx * u[1] - pl.ny * u[0]]
+        const ang = (i: number) => {
+            const x = vertices[3 * i] - cx, y = vertices[3 * i + 1] - cy, z = vertices[3 * i + 2] - cz
+            return Math.atan2(x * w[0] + y * w[1] + z * w[2], x * u[0] + y * u[1] + z * u[2])
+        }
+        faces.push(on.map(i => ({i, a: ang(i)})).sort((A, B) => A.a - B.a).map(e => e.i))
+        normals.push(pl.nx, pl.ny, pl.nz)
+    }
+    if (faces.length < 4) return null
+    // the vertices on a face (a corner left only on a merged duplicate is dropped)
+    const used = new Map<number, number>(), out: number[] = []
+    for (const f of faces) for (let k = 0; k < f.length; k++) {
+        let j = used.get(f[k])
+        if (j === undefined) { used.set(f[k], j = out.length / 3); out.push(vertices[3 * f[k]], vertices[3 * f[k] + 1], vertices[3 * f[k] + 2]) }
+        f[k] = j
+    }
+    return {vertices: out, faces, normals}
 }

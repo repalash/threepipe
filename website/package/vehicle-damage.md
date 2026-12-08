@@ -11,8 +11,8 @@ aside: false
 # @threepipe/vehicle-damage
 
 Soft-body vehicle damage for [three.js](https://threejs.org) scenes: a plastic shell lattice that dents, crushes and tears
-from physics contacts, with a [Rapier](https://rapier.rs) adapter, mesh deformation and an x-ray for three.js, and a
-[threepipe](https://threepipe.org/) plugin.
+from physics contacts, with a [Rapier](https://rapier.rs) adapter (the crush) and a [cannon-es](https://github.com/pmndrs/cannon-es)
+one (rigid impacts), mesh deformation and an x-ray for three.js, and a [threepipe](https://threepipe.org/) plugin.
 
 [Github](https://github.com/repalash/threepipe/tree/dev/plugins/vehicle-damage) &mdash;
 [Example](https://threepipe.org/examples/#vehicle-damage-plugin) &mdash;
@@ -25,16 +25,19 @@ from physics contacts, with a [Rapier](https://rapier.rs) adapter, mesh deformat
 
 ```bash
 npm install @threepipe/vehicle-damage @threepipe/rapier @dimforge/rapier3d-compat
+# or, for cannon-es (rigid impacts only, see below)
+npm install @threepipe/vehicle-damage cannon-es
 ```
 
 <iframe src="https://threepipe.org/examples/vehicle-damage-plugin/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe Vehicle Damage Plugin Example"></iframe>
 
-Four entry points:
+Five entry points:
 
 | Import | What | Needs |
 |---|---|---|
-| `@threepipe/vehicle-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the auto-fit of a description to a car mesh (`fitBodyToMesh`), `buildBodyLattice`, the adapter contract (`applyContact`, `damageReadouts`) | nothing (pure TypeScript, runs in Node and Workers) |
-| `@threepipe/vehicle-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
+| `@threepipe/vehicle-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the auto-fit of a description to a car mesh (`fitBodyToMesh`), `buildBodyLattice`, the adapter contract (`applyContact`, `damageReadouts`), the crush on any physics engine (`DamageCrush`, through a `DamageEngine`) | nothing (pure TypeScript, runs in Node and Workers) |
+| `@threepipe/vehicle-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageEngine` (the crush's engine on Rapier), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
+| `@threepipe/vehicle-damage/cannon` | `CannonDamageBody` (a damage body in a cannon-es world, from rigid impacts only), `CannonDamageEngine` | your cannon-es module |
 | `@threepipe/vehicle-damage/three` | `DamageDeformer` (meshes bend with the lattice), `computeVertexNormalsFast`, the paint attributes, `DamageXray` (the lattice drawn with three/examples' fat lines) | three.js |
 | `@threepipe/vehicle-damage/plugin` | `VehicleDamagePlugin` with `VehicleDamageComponent` (threepipe's `EntityComponentPlugin`), the damage paint as a material extension, `ThreepipeDamageXray`, and everything of `.`, `./rapier` and `./three` except `DamageXray` | threepipe, `@threepipe/rapier/plugin`, your Rapier module |
 
@@ -91,6 +94,16 @@ momentum it can deliver (`lightObstacleCap`). `applyContact(damage, contact)` do
 footprint splat when the shape reaches no node.
 
 Then `damage.step(dt)` with the fixed step.
+
+**The crush on your engine**: the core's `DamageCrush` runs the crush above on any engine that implements
+`DamageEngine`: the bodies' poses, velocities and mass properties, impulses at points, a shape cast, closest points and
+the contact manifold's normal between two colliders, the colliders in a box, and a contact filter the engine asks per
+collider pair before its solver. The adapter builds the hull (convex cells, `crush.setHull`) and calls `crush.detect()`
+and `crush.reportContacts()` before each step, `crush.press()` before the lattice's step, `crush.react()` after it
+(true: a crush ended, rebuild the hull) and `crush.rest()` after that. `RapierDamageEngine` is Rapier's. The rigid
+impacts are in the core too: `RigidImpacts` adds up a step's contacts per obstacle (`add`) and feeds them to the lattice
+through `applyContact` (`apply`), on any `DamageBodyEngine` (the bodies' masses and velocities, the colliders' poses,
+closed-form shapes and point distances).
 
 Out: the deformed nodes (`damage.positions`), the read-outs (`damageReadouts`), and `damage.asleep`. When `asleep`
 turns true after a hit, the lattice has settled, and the body's collider should be rebuilt from the dented nodes.
@@ -237,6 +250,53 @@ car.damage.positions // the deformed nodes, in the body's frame
 - `car.reset()` gives a fresh lattice and hull; `car.dispose()` removes what it made, newest first (Rapier reuses
   freed slots last in, first out). What a world that goes on does next still depends on the order things were
   removed, and on more of its history: remove your own bodies in an order you keep, and compare runs in fresh worlds.
+
+## cannon-es
+
+```ts
+import * as CANNON from 'cannon-es'
+import {buildShellLattice, standInBody} from '@threepipe/vehicle-damage'
+import {CannonDamageBody} from '@threepipe/vehicle-damage/cannon'
+
+const world = new CANNON.World({gravity: new CANNON.Vec3(0, -9.81, 0)})
+world.defaultContactMaterial.friction = 0 // the stand-in slides on its hull (see Friction below)
+world.addBody(new CANNON.Body({mass: 0, shape: new CANNON.Box(new CANNON.Vec3(50, 0.5, 50)), position: new CANNON.Vec3(0, -0.5, 0)}))
+
+const car = new CannonDamageBody(CANNON, world, {lattice: buildShellLattice(standInBody().lattice), mass: 1200})
+// the body's origin (its centre of mass) is the lattice's moved by car.offset; the stand-in rests on its floor, 0.29 m
+// above the lattice's origin
+car.body.position.set(-car.offset.x, -0.29 - car.offset.y, -car.offset.z)
+car.body.velocity.set(0, 0, 14)
+car.addEventListener('impact', e => console.log(e.kind, e.impulse)) // always 'rigid', N s
+
+// one fixed step at a time: the car's hooks feed and step the lattice
+world.step(1 / 120)
+car.readouts() // the dent, the crush, the key points
+```
+
+- **Rigid impacts only: an engine difference.** cannon-es gives no contact filter per pair before its solver, no
+  closest points and no swept shape test, which the crush needs (see "The crush on your engine"). So there is no crush on
+  cannon-es: every contact is a rigid impact, the contract's `applyContact` through the core's `RigidImpacts`. A heavy
+  obstacle (a wall, a pole, another car) does not crush the car deep over many steps while it decelerates: the solver
+  stops the car against it as a rigid contact in a step or two (and bounces it off by cannon-es's restitution), and the
+  nose dents by that step's impulse. The stand-in at 50 km/h into a wall: 30 cm of front crush (37 cm through Rapier's
+  crush). A light body (a crate) is knocked away and dents by its impulse, capped by its momentum, as on Rapier. No
+  `crushStart` / `crushEnd`, no `contacts`, no loose panels, no `DamageRoster`.
+- **The body**: a dynamic cannon-es body (made with `mass` and `bodyOptions`, or given in `body`: its shapes, mass and
+  settings stay yours, and dispose takes only the hull off it). Its hull is a convex polyhedron per cell of the lattice's
+  outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when the lattice settles. cannon-es puts a
+  body's centre of mass at its origin, so the lattice's origin is at `offset` in the body's frame (by default, for a body
+  made, minus the middle of the lattice at rest; 0 for a given body). `collisionFilterGroup` / `Mask` and `material` go on
+  the hull's shapes; `impactThreshold`, `contact`, `heldBy`, `floor` as on Rapier.
+- **The step**: a fixed step (`world.step(dt)`, or its accumulator: the hooks run on each internal step). Before the
+  step's collision detection (a world subsystem, which cannon-es updates first in its step) the motions of the bodies
+  near the hull are taken for the closing speeds; after it (`postStep`) the contact equations with the hull's shapes give the impulses (the solver's
+  `multiplier`, a force, times the step), the lattice steps with `world.dt`.
+- **Friction on cannon-es.** Its solver caps a friction equation's impulse with a force (`μ g m` per contact point): a
+  body sliding on its hull, as the stand-in without wheels does, stops in a step. Give the car wheels (a
+  `RaycastVehicle`), or the hull and the ground a contact material without friction.
+- `car.snapshot()` / `car.restore(state)`, `car.repairRegion(center, radius, amount)`, `car.reset()` (events `settled`,
+  `repaired`) and `car.dispose()` as on Rapier. The threepipe plugin (`VehicleDamagePlugin`) is Rapier's only for now.
 
 ## three.js
 
