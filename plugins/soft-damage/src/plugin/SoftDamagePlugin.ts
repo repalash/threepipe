@@ -87,6 +87,10 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     static MAX_UNSCALED = 2
     /** A fitted object larger than the stand-in by more than this factor is reported (a model in centimetres). */
     static LARGE_SCALE = 4
+    /** The damage lattice's share of the component's `mass` (the stand-in's tuned 800 of 1200 kg), so the lattice's
+     * inertia follows the body's: at the same speed, twice the mass (twice the energy) crushes about sqrt 2 deeper. A
+     * `bodyFor` lattice keeps its own `totalMass`. */
+    static LATTICE_MASS_SHARE = 2 / 3
     dependencies = [EntityComponentPlugin]
 
     // before the settings: @onChange calls _applyXray as the fields initialise, which reads _records
@@ -279,8 +283,9 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         if (custom) return buildShellLattice(custom.lattice)
         const size = bounds.isEmpty() ? null : {length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y}
         const fitted = c.fit && size && size.length > 0.1 && size.width > 0.1 && size.height > 0.1
-        // one build per size: the lattice is the same for every body of the size, and building it is the slow part
-        const key = fitted ? `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}` : 'stand-in'
+        const totalMass = c.mass * SoftDamagePlugin.LATTICE_MASS_SHARE
+        // one build per size and mass: the lattice is the same for every body of them, and building it is the slow part
+        const key = (fitted ? `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}` : 'stand-in') + ` ${totalMass}`
         let lattice = this._lattices.get(key)
         if (!lattice) {
             let b: BodyLattice
@@ -294,8 +299,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
                 if (ratio > SoftDamagePlugin.LARGE_SCALE) console.warn(`SoftDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} units, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (scale the model to metres for real masses and dents)`, c.object)
                 const d = fitBody(STAND_IN_BODY, size)
                 const cage = bodyCage(d)
-                b = bodyLattice(d, cage.beams, cage.keyPoints, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {})
-            } else b = standInBody()
+                b = bodyLattice(d, cage.beams, cage.keyPoints, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k, totalMass} : {totalMass})
+            } else b = standInBody({totalMass})
             lattice = buildShellLattice(b.lattice)
             this._lattices.set(key, lattice)
         }

@@ -28,7 +28,7 @@ export interface HullImpact {
     point: V3
 }
 
-/** Contact data per impact event or crush step fed to the lattice (a debug read-out). */
+/** Contact data per impact event or crush step fed to the lattice (a debug read-out, see RapierDamageBody.fed). */
 export interface FedImpact {step: number, points: number, impulse: number, accepted: number}
 
 export interface RapierDamageBodyOptions {
@@ -269,7 +269,11 @@ export class RapierDamageBody {
     colliders: RAPIER.Collider[] = []
     /** Bumped each time the lattice moved (re-skin the meshes when it changes). */
     version = 0
+    /** The last {@link RapierDamageBody.FED_LOG} impacts and crush steps fed to the lattice, oldest first (a debug
+     * read-out; cleared by reset). */
     readonly fed: FedImpact[] = []
+    /** How many entries {@link fed} keeps. */
+    static FED_LOG = 256
     /** Loose panels (hinges, mounts), if any. */
     readonly parts: RapierDamageParts
     /** A rigid impact uses the obstacle's shape as an intruder (else only the footprint splat). */
@@ -1139,7 +1143,7 @@ export class RapierDamageBody {
     private _reportCrush(c: Crush, hit: CrushHit) {
         const jm = len3(hit.impulse)
         this._lastImpactStep = this.physics.steps
-        this.fed.push({step: this.physics.steps, points: hit.pushes ?? 0, impulse: jm, accepted: 1})
+        this._logFed({step: this.physics.steps, points: hit.pushes ?? 0, impulse: jm, accepted: 1})
         // another damage body's colliders are replaced when its hull is rebuilt: its current one
         if (this.onImpact && jm >= (this._o.impactThreshold ?? 200))
             this.onImpact({other: c.car?.colliders[0] ?? c.collider, impulse: jm, closing: hit.closing, point: hit.point!})
@@ -1359,7 +1363,7 @@ export class RapierDamageBody {
                 },
             }, this.contact)
             // a contact that is not closing (a block resting against the car, both sliding) is a push, not a hit
-            if (result.kind !== 'push') this.fed.push({step: this.physics.steps, points: points.length, impulse: total, accepted: result.accepted})
+            if (result.kind !== 'push') this._logFed({step: this.physics.steps, points: points.length, impulse: total, accepted: result.accepted})
         }
         this._impacts.clear()
     }
@@ -1369,6 +1373,12 @@ export class RapierDamageBody {
     private _intruderShape(other: RAPIER.Collider, qi: Q4, contact: V3, dir: V3): IntruderShape {
         const t = v3(this.body.translation()), q = conj(qi)
         return this._inBodyFrame(this._localShape(other, add3(t, rotate(q, contact)), rotate(q, scale3(dir, -1))), other)
+    }
+
+    private _logFed(f: FedImpact) {
+        this.fed.push(f)
+        const over = this.fed.length - RapierDamageBody.FED_LOG
+        if (over > 0) this.fed.splice(0, over)
     }
 }
 

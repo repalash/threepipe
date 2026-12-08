@@ -22,7 +22,7 @@ export class SoftDamageComponent extends Object3DComponent {
         'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactThreshold', 'ccd', 'angularDamping',
     ]
 
-    /** The hull's mass (kg). */
+    /** The body's mass (kg): the hull's colliders, and the damage lattice's {@link SoftDamagePlugin.LATTICE_MASS_SHARE}. */
     mass = 1200
     /** Fit the stand-in lattice to the object's bounds (else its own size). */
     fit = true
