@@ -253,6 +253,8 @@ const size = parseInt(args.size)
 if (args['hevc-host']) await prepareMac()
 let browser, page
 let current = ''
+/** rejects the current render when the page reports a lost WebGL context, instead of waiting for the timeout */
+let contextLost
 /** A browser and its one tab; again after a crash, and every RESTART_EVERY assets (a long run leaks: the browser closed after 600 HDRIs) */
 async function openBrowser() {
     if (browser) await browser.close().catch(() => {})
@@ -266,6 +268,8 @@ async function openBrowser() {
     page.on('pageerror', e => console.log(`  ${current}: page error: ${String(e.message).slice(0, 200)}`))
     page.on('console', m => {
         if (m.type() === 'error' || m.type() === 'warning') console.log(`  ${current}: ${m.type()}: ${m.text().slice(0, 200)}`)
+        // the GPU dropped the page's WebGL context (a virtual GPU does under load): nothing more renders in this tab
+        if (/CONTEXT_LOST_WEBGL|WebGLRenderer: Context Lost/.test(m.text())) contextLost?.(new Error('the WebGL context was lost'))
     })
 }
 const RESTART_EVERY = 100
@@ -314,8 +318,11 @@ for (const row of catalog.rows) {
             const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
             await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
-            const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) =>
-                setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000))])
+            let timer
+            const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) => {
+                contextLost = reject
+                timer = setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000)
+            })]).finally(() => { clearTimeout(timer); contextLost = undefined })
             if (result.error) throw new Error(result.error)
             const still = decode(result.still)
             for (const t of THUMBS) await sharp(still).resize(t, t, {kernel: 'lanczos3'}).webp({quality: 85, alphaQuality: 100}).toFile(path.join(dir, `thumb-${t}.webp`))
@@ -349,6 +356,12 @@ for (const row of catalog.rows) {
             failed.push(row.name)
             console.log(`${row.name}: FAILED ${String(e.message ?? e).slice(0, 240)}`)
             refusedInARow = serverGone(e) ? refusedInARow + 1 : 0
+            // a lost GPU context or a hung page stays with this browser: the next asset gets a new one (it failed in a row
+            // for the rest of the run before)
+            if (!serverGone(e)) {
+                await openBrowser().catch(err => console.log(`  could not open a new browser: ${String(err.message ?? err).slice(0, 120)}`))
+                sinceRestart = 0
+            }
             break
         }
     }
