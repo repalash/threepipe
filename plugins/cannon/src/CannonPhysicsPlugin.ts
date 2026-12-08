@@ -716,6 +716,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (this._ccd.size) for (const r of this._ccd) this._sweep(r, dt)
         if (this._held.size) this._collectHeld()
         w.step(dt)
+        if (this._kinematicPoses.length) this._finishKinematic()
         if (this._swept.size) this._unsweep(dt)
         // a kinematic target is for one step
         if (this._targeted.size) {
@@ -746,9 +747,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     /** The `beforeStep` event and the components' `fixedUpdate`, before each step. */
     private readonly _stepHooks = new PhysicsStepHooks()
 
-    /** Sets a kinematic body's velocities so it reaches the pose at the end of the step. */
+    /**
+     * Sets a kinematic body's velocities so it reaches the pose at the end of the step (the contacts in the step see
+     * that motion), and keeps the pose to set after it (see _finishKinematic): cannon-es turns a body by a first-order
+     * quaternion step, which falls short of a large turn (90 degrees in a step: 76).
+     */
     private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
         body.velocity.set((position.x - body.position.x) / dt, (position.y - body.position.y) / dt, (position.z - body.position.z) / dt)
+        const f = this._kinematicPoses
+        f.push({body, x: position.x, y: position.y, z: position.z, q: quaternion ? {x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w} : null})
         if (!quaternion) { body.angularVelocity.setZero(); return }
         // q_delta = q_target q^-1, the shortest way: axis x angle / dt
         const qd = _q2.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w).multiply(_q1.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w).invert())
@@ -758,6 +765,20 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const angle = 2 * Math.atan2(s, qd.w)
         const k = angle / s / dt
         body.angularVelocity.set(qd.x * k, qd.y * k, qd.z * k)
+    }
+
+    /** The poses the kinematic bodies were driven to in this step (see _velocityTo). */
+    private readonly _kinematicPoses: {body: CANNON.Body, x: number, y: number, z: number, q: Q4Like | null}[] = []
+
+    /** After the step: each kinematic body driven in it at the pose it was driven to, exactly. */
+    private _finishKinematic() {
+        for (const k of this._kinematicPoses) {
+            const b = k.body
+            b.position.set(k.x, k.y, k.z)
+            if (k.q) b.quaternion.set(k.q.x, k.q.y, k.q.z, k.q.w)
+            b.aabbNeedsUpdate = true
+        }
+        this._kinematicPoses.length = 0
     }
 
     private _readDriven() {

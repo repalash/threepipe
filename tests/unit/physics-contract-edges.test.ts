@@ -6,7 +6,7 @@
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import * as CANNON from '@threepipe/cannon-es'
-import {BoxGeometry, Group, Mesh, PlaneGeometry, SphereGeometry, Vector3} from 'three'
+import {BoxGeometry, Group, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector3} from 'three'
 import {PhysicsTestEngine, setupPhysicsViewer} from './physics-test-viewer'
 
 let tp: typeof import('threepipe')
@@ -1145,6 +1145,27 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(events[1]).toBe('touchBegin')
         expect(events[events.length - 1]).toBe('touchBegin')
         expect(events.filter(e => e === 'touchBegin').length).toBe(events.filter(e => e === 'touchEnd').length)
+    })
+
+    test('a kinematic rotation reaches its target in the step: setKinematicTarget 90 degrees, and an object turned 90 degrees in a frame', () => {
+        const ctx = setup(engine)
+        const {object, body} = engineBox(engine, ctx, 0, 3, 0, 'kinematic')
+        ctx.plugin.adoptBody(object, body)
+        ctx.frame()
+        const want = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)
+        ctx.plugin.setKinematicTarget(object, {x: 0, y: 3, z: 0}, want)
+        ctx.frame()
+        const p = new Vector3(), q = new Quaternion()
+        ctx.plugin.getPose(object, p, q)
+        expect(q.angleTo(want)).toBeLessThan(1e-4)
+        // a kinematic body component following its object turned a quarter in one frame
+        const k = ctx.box(1, 4, 3, 0, {type: 'kinematic'} as any)
+        ctx.frame()
+        k.quaternion.copy(want)
+        k.updateMatrixWorld(true)
+        ctx.frame()
+        ctx.plugin.getPose(k, p, q)
+        expect(q.angleTo(want)).toBeLessThan(1e-4)
     })
 
     test('an adopted kinematic body teleported after a kinematic target: the pose wins, the target is dropped', () => {
