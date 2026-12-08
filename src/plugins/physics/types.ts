@@ -302,13 +302,11 @@ export interface IPhysicsPlugin {
     readonly capabilities: PhysicsCapabilities
     /** Steps the world while true. */
     running: boolean
-    // World settings (gravity to budget): the scene's `PhysicsWorldComponent` (saved with the scene, read by every
-    // engine; its defaults without one). Setting one writes it, and makes a "Physics World" object with the component
-    // when the scene has none.
+    // World settings: the plugin's own (its panel, saved with the viewer config), with one name and type in every
+    // engine; `copyPhysicsSettings` carries them to another engine on a switch. An engine adds its own next to them.
 
-    /** World units per second squared; applied before the next step. A frozen vector: assign a new one to change it. */
-    get gravity(): Vector3
-    set gravity(v: V3Like)
+    /** World units per second squared; applied before the next step (an edit in place too). */
+    gravity: Vector3
     /** Scene units in a metre: engines are tuned for metres (sleep thresholds, contact slop). Default 1. */
     lengthUnitsPerMeter: number
     /** Fixed steps per second (default 120). */

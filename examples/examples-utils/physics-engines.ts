@@ -1,4 +1,4 @@
-import {getPhysicsPlugin, IPhysicsPlugin, ThreeViewer, UiObjectConfig} from 'threepipe'
+import {copyPhysicsSettings, getPhysicsPlugin, IPhysicsPlugin, ThreeViewer, UiObjectConfig} from 'threepipe'
 import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {CannonPhysicsPlugin} from '@threepipe/cannon'
 // your own engine modules: the plugins never import them
@@ -46,8 +46,13 @@ export async function physicsEngines(viewer: ThreeViewer, configure?: (plugin: E
         use(engine) {
             const old = getPhysicsPlugin(viewer) as EnginePlugin | undefined
             if (old && old === engines.plugin && engines.engine === engine) return old
-            if (old) viewer.removePluginSync(old)
-            const plugin = viewer.addPluginSync(make(engine))
+            const next = make(engine)
+            // gravity, the step rate and the other settings every engine has go on with the new one
+            if (old) {
+                copyPhysicsSettings(old, next)
+                viewer.removePluginSync(old)
+            }
+            const plugin = viewer.addPluginSync(next)
             ;(engines as {plugin: EnginePlugin}).plugin = plugin
             engines.engine = engine
             stats.engine = plugin.capabilities.engine
