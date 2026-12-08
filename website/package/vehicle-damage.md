@@ -311,8 +311,10 @@ damage.xray = 'over'
       controllers), and the damage hull is its colliders, in place of the fallback collider from the meshes (the
       RapierPhysicsPlugin's `setColliderProvider`). The hull carries the damage component's `mass` (the body
       component's `mass` scales only its collider components' colliders); the body component's own `ccd` and
-      `angularDamping` apply. The components can start in either order. When the physics plugin remakes the body (a
-      setting such as `canSleep` or the type, a reset), a new damage body goes on the new one with the damage, so
+      `angularDamping` apply. The components can start in either order, and a body component added to a playing car,
+      or removed from it, moves the car to the other body before the next step, with its damage and motion. When the
+      physics plugin remakes the body (a setting such as `canSleep` or the type, a reset), a new damage body goes on the
+      new one with the damage, so
       `component.damage` changes; the plugin's events go on. Stopping the damage component while the body plays gives
       the body its fallback collider back. A body component that is not dynamic gets no hull (warned) until it is.
   - Meshes with `userData.vehicleDamageIgnore` are left alone.

@@ -647,6 +647,38 @@ describe('VehicleDamagePlugin with components', () => {
         expect(ev.touches.filter(t => t.endsWith('car+ground'))).toEqual([])
     })
 
+    test('a PhysicsBodyComponent added to a playing car, then removed: the car moves to that body and back, one body, the dent and the motion kept', () => {
+        const ctx = setup()
+        const {car, comp} = arena(ctx)
+        ctx.ecp.start()
+        comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+        for (let i = 0; i < 240; i++) ctx.frame()
+        const dent = comp.damage!.readouts().dent
+        expect(dent).toBeGreaterThan(0.05)
+        const own = comp.damage!.body
+        // backing away from the wall when the body component comes
+        own.setLinvel({x: 0, y: 0, z: -2}, true)
+        const bc = ctx.ecp.addComponent(car as any, tp.PhysicsBodyComponent).component
+        ctx.frame()
+        const body = ctx.physics.bodyOf(car)!
+        expect(body).not.toBe(own)
+        expect(own.isValid()).toBe(false)
+        expect(comp.damage!.body).toBe(body)
+        expect(ctx.physics.physics!.dynamicCount()).toBe(1)
+        expect(comp.damage!.readouts().dent).toBe(dent)
+        expect(body.linvel().z).toBeLessThan(-1)
+        // removed: a body of its own again
+        ctx.ecp.removeComponent(car as any, bc.uuid)
+        ctx.frame()
+        const again = comp.damage!.body
+        expect(again.isValid()).toBe(true)
+        expect(ctx.physics.bodyOf(car)).toBe(again)
+        expect(ctx.physics.physics!.dynamicCount()).toBe(1)
+        expect(comp.damage!.readouts().dent).toBe(dent)
+        for (let i = 0; i < 30; i++) ctx.frame()
+        expect(car.position.y).toBeGreaterThan(-0.5)
+    })
+
     test('the damage component stopped while the PhysicsBodyComponent plays: its fallback collider comes back, the body stays', () => {
         const ctx = setup()
         const {car, comp} = bodyArena(ctx)
