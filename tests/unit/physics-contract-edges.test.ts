@@ -117,6 +117,65 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(b.position.y).toBeLessThan(y - 0.1)
     })
 
+    test('a force applied in fixedUpdate gives the same speed at any frame rate; beforeStep comes before each step', () => {
+        class Pusher extends tp.Object3DComponent {
+            static ComponentType = 'TestPusher'
+            calls = 0
+            fixedUpdate() {
+                this.calls++
+                const p = tp.getPhysicsPlugin(this.ctx!.viewer)!
+                // 1 m/s^2 along x
+                p.applyForce(this.object, {x: p.getMass(this.object), y: 0, z: 0})
+            }
+        }
+        const speed = (fps: number) => {
+            const ctx = setup(engine)
+            ctx.plugin.gravity.set(0, 0, 0)
+            ctx.ecp.addComponentType(Pusher)
+            const b = ctx.box(1, 0, 5)
+            const pusher = ctx.ecp.addComponent(b as any, Pusher).component as Pusher
+            const order: string[] = []
+            let steps = 0
+            ctx.plugin.addEventListener('beforeStep', (e: any) => { order.push('before'); expect(e.dt).toBeCloseTo(1 / 120, 9) })
+            ctx.plugin.addEventListener('step', () => { order.push('step'); steps++ })
+            ctx.frames(fps, 1000 / fps)
+            const v = new Vector3()
+            ctx.plugin.getVelocity(b, v)
+            expect(steps).toBeGreaterThan(110)
+            expect(pusher.calls).toBe(steps)
+            expect(order.slice(0, 4)).toEqual(['before', 'step', 'before', 'step'])
+            // per step: the speed over the time stepped
+            return v.x / (steps / 120)
+        }
+        const at30 = speed(30), at60 = speed(60), at144 = speed(144)
+        expect(at60).toBeCloseTo(1, 1)
+        expect(at30 / at60).toBeCloseTo(1, 4)
+        expect(at144 / at60).toBeCloseTo(1, 4)
+    })
+
+    test.each([30, 144])('a kinematic target set in fixedUpdate moves the body in that step (%d fps), not a frame later', fps => {
+        class Mover extends tp.Object3DComponent {
+            static ComponentType = 'TestKinematicMover'
+            x = 0
+            fixedUpdate(dt: number) {
+                this.x += 2 * dt
+                tp.getPhysicsPlugin(this.ctx!.viewer)!.setKinematicTarget(this.object, {x: this.x, y: 1, z: 0})
+            }
+        }
+        const ctx = setup(engine)
+        ctx.ecp.addComponentType(Mover)
+        const platform = ctx.box(1, 0, 1, 0, {type: 'kinematic'})
+        const mover = ctx.ecp.addComponent(platform as any, Mover).component as Mover
+        const p = new Vector3()
+        for (let i = 0; i < 20; i++) {
+            ctx.frame(1000 / fps)
+            ctx.plugin.getPose(platform, p)
+            expect(p.x).toBeCloseTo(mover.x, 4)
+        }
+        expect(mover.x).toBeGreaterThan(0.2)
+        expect(platform.position.x).toBeCloseTo(mover.x, 4)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)
@@ -809,8 +868,15 @@ describe('contract edges on cannon', () => {
         expect([...ctx.plugin._materials.values()].every(m => used.has(m))).toBe(true)
     })
 
-    test('a spring distance joint breaks when its force passes the break force, not below it', () => {
+    test('a spring distance joint breaks when its force passes the break force, not below it; jointBreak is sent', () => {
         const ctx = setup(engines[1])
+        const breaks: any[] = [], hooks: any[] = []
+        ctx.plugin.addEventListener('jointBreak', (e: any) => breaks.push(e))
+        class Listener extends tp.Object3DComponent {
+            static ComponentType = 'TestJointBreakListener'
+            onJointBreak(e: any, other: any) { hooks.push([this.object, e.type, other]) }
+        }
+        ctx.ecp.addComponentType(Listener)
         const make = (x: number, breakForce: number) => {
             const ball = ctx.ball(0.2, x, 5)
             const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
@@ -820,17 +886,47 @@ describe('contract edges on cannon', () => {
             return {ball, j}
         }
         const weak = make(0, 10), strong = make(20, 1000)
+        ctx.ecp.addComponent(weak.ball as any, Listener)
         ctx.frames(30)
         expect(weak.j.broken).toBe(false)
+        expect(breaks).toEqual([])
         // pulled 5 away: k = m (2 pi 2)^2, about 4.7 N/m for this 0.03 kg ball: about 23 N
         for (const {ball} of [weak, strong]) ctx.plugin.setPose(ball, {x: ball.position.x + 5, y: 5, z: 0})
         ctx.frames(2)
         expect(weak.j.broken).toBe(true)
         expect(strong.j.broken).toBe(false)
+        expect(breaks.length).toBe(1)
+        expect(breaks[0].object).toBe(weak.ball)
+        expect(breaks[0].target).toBe(null)
+        expect(breaks[0].force).toBeGreaterThan(10)
+        expect(hooks).toEqual([[weak.ball, 'jointBreak', null]])
         ctx.frames(60)
+        expect(breaks.length).toBe(1)
         // the broken one falls, the other is pulled back
         expect(weak.ball.position.y).toBeLessThan(3)
         expect(strong.ball.position.x).toBeLessThan(24)
+    })
+
+    test('CCD: a 2 mm disc falling flat at 48 m/s (0.4 a step, under half its radius) onto a 0.1 floor stops on it', () => {
+        // the sweep starts when a body moves more than a quarter of its thinnest shape's width along the motion, not
+        // half its bounding radius: the disc is 2 mm thick across its path (it passed the floor without a sweep)
+        const ctx = setup(engines[1])
+        const floor = ctx.add(new Mesh(new BoxGeometry(8, 0.1, 8)))
+        floor.position.set(0, 2.95, 0)
+        floor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(floor as any, tp.PhysicsColliderComponent)
+        const disc = ctx.add(new Group())
+        disc.position.set(0, 3.3, 0)
+        disc.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(disc as any, tp.PhysicsColliderComponent).component
+        c.fit = false
+        c.shape = 'cylinder'
+        c.radius = 1
+        c.halfHeight = 0.001
+        ctx.ecp.addComponent(disc as any, {type: 'PhysicsBodyComponent', state: {ccd: true, linearVelocity: [0, -48, 0], gravityScale: 0, angularDamping: 1}})
+        let below = false
+        for (let i = 0; i < 20; i++) { ctx.frame(); if (disc.position.y < 2.95) below = true }
+        expect(below).toBe(false)
     })
 
     test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
