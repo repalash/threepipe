@@ -27,7 +27,7 @@ engines need belongs in core as optional helpers (no adapter layer); approved 20
 - [x] A throwing event listener freezes physics silently, in both engines: the event loop has no try/finally (the queue
   is never cleared and is re-sent every step), and `_preFrame` logs only the first error ever. Catch per listener, clear
   the queue in `finally`, log each distinct error; on an engine (wasm) error stop and dispatch an `error` event.
-- [ ] soft-damage: `RapierDamageBody.fed` grows by an entry per crush step and rigid impact, cleared only by `reset()`:
+- [x] soft-damage: `RapierDamageBody.fed` grows by an entry per crush step and rigid impact, cleared only by `reset()`:
   cap it (or drop it for the events of step 4). The lattice mass stays the 800 kg default whatever the component's
   `mass` (the plugin never passes `totalMass`): derive it from the body mass.
 
