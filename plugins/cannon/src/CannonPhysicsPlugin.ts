@@ -1278,7 +1278,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (!r || !s) return
         // what rested on it or under it wakes (cannon-es wakes nothing for a shape change): its bounds from before the
         // provider's change (not updated yet), and its new ones below
-        this._wakeRegions.push(r.body.aabb.clone())
+        this._pushWakeRegion(r.body.aabb)
         const now = this._providerShapes(r, s.provider.colliders())
         this._takeShapes(r, s, now)
         s.shapes = now
@@ -1729,7 +1729,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._byObject.set(o, r)
         this._setGravityScale(r, c.gravityScale)
         this._setCcd(r, c.ccd)
+        // what its colliders' stand-ins (fixed colliders until now) leave wakes, but not this body, made before them
+        const regions = this._wakeRegions.length
         this._buildColliders(r, false)
+        for (let k = regions; k < this._wakeRegions.length; k++) this._wakeRegions[k].after = Math.min(this._wakeRegions[k].after, body.id)
         w.addBody(body)
         if (type === 'dynamic') {
             const lv = live?.lin ?? {x: c.linearVelocity[0] ?? 0, y: c.linearVelocity[1] ?? 0, z: c.linearVelocity[2] ?? 0}
@@ -2539,8 +2542,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         for (const b of own) this._wakeAround(b)
     }
 
-    /** The bounds of bodies that changed or went since the last step: the sleeping bodies they meet wake before it. */
-    private readonly _wakeRegions: CANNON.AABB[] = []
+    /** The bounds of bodies that changed or went since the last step: the sleeping bodies they meet wake before it. Each
+     * with the first body id made after it (cannon-es's ids count up): a body made since (a collider's static stand-in
+     * replaced by its body component, put to sleep by startAsleep) was not there to rest on what changed. */
+    private readonly _wakeRegions: {box: CANNON.AABB, after: number}[] = []
 
     /**
      * Wakes a body (dynamic) and, before the next step, the sleeping dynamic bodies whose bounds meet its now: its shapes
@@ -2553,7 +2558,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._wakeDynamic(b)
         if (!b.shapes.length) return
         if (b.aabbNeedsUpdate) b.updateAABB()
-        this._wakeRegions.push(b.aabb.clone())
+        this._pushWakeRegion(b.aabb)
+    }
+
+    private _pushWakeRegion(box: CANNON.AABB) {
+        this._wakeRegions.push({box: box.clone(), after: this.C!.Body.idCounter})
     }
 
     /** Before the step: the sleeping dynamic bodies that meet the bounds kept by _wakeAround wake (none asleep: nothing). */
@@ -2562,7 +2571,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (w) for (const o of w.bodies) {
             if (o.type !== C.Body.DYNAMIC || o.sleepState !== C.Body.SLEEPING) continue
             if (o.aabbNeedsUpdate) o.updateAABB()
-            for (const a of regions) if (o.aabb.overlaps(a)) { o.wakeUp(); break }
+            for (const a of regions) if (o.id < a.after && o.aabb.overlaps(a.box)) { o.wakeUp(); break }
         }
         regions.length = 0
     }

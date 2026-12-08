@@ -1397,6 +1397,23 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(events).toEqual(['touchBegin', 'touchEnd'])
     })
 
+    test('a collider added before its body component while it plays: the body starts asleep as asked (its static stand-in going wakes what was there, not it)', () => {
+        const ctx = setup(engine)
+        const below = ctx.box(1, 0, 0.5, 0, {startAsleep: true})
+        ctx.frames(5)
+        expect(ctx.plugin.isSleeping(below)).toBe(true)
+        // a box above it: the collider first (a static body of its own), then its body component, asleep
+        const top = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
+        top.position.set(0, 1.5, 0)
+        top.updateMatrixWorld(true)
+        ctx.ecp.addComponent(top as any, tp.PhysicsColliderComponent)
+        ctx.frame()
+        ctx.ecp.addComponent(top as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {startAsleep: true}})
+        ctx.frames(3)
+        // (the box below touched the stand-in: it may wake, as for any collider removed on it)
+        expect(ctx.plugin.isSleeping(top)).toBe(true)
+    })
+
     test('setting the gravity wakes sleeping bodies', () => {
         const ctx = setup(engine)
         const b = ctx.box(1, 0, 0.5, 0, {startAsleep: true})
