@@ -243,6 +243,18 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(v.uniforms.alphaTest.value).toBe(0.5)
     })
 
+    test('the alpha cut takes the opacity of the source material, as the render', () => {
+        const {pass} = plugin()
+        const o = mesh(opaque({opacity: 0.5, alphaTest: 0.4}))
+        const v = pass.preprocessObject(o)
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        expect(v.uniforms.opacity.value).toBe(0.5)
+        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('vec4diffuseColor=vec4(1.,1.,1.,opacity);')
+        v.reset()
+        expect(v.uniforms.opacity.value).toBe(1)
+    })
+
     test('a new extension on the shared material drops the variants; removing the plugin disposes them', () => {
         const {p, pass} = plugin()
         const o = mesh(opaque())
