@@ -15,10 +15,11 @@ engines need belongs in core as optional helpers (no adapter layer); approved 20
   `three` to `threepipe` for the `./plugin` entry (the `.` entry stays plain three.js), as
   `plugins/gaussian-splatting/vite.config.js` does; check the packed tarball.
 - [x] Peer ranges: `threepipe >=0.7.0` in both engine packages accepts the published 0.7.0 (2026-12-01), which has no
-  physics core. Require the first release that ships `src/plugins/physics`. `cannon-es >=0.20.0` (optional) and
-  `@dimforge/rapier3d-compat >=0.21.0` are open while the code uses their internals (cannon: shape arrays, 7-argument
-  `getContacts`, `eq.multiplier`, Spring defaults; Rapier: `physicsPipeline.step`, `rawSet.jointSetLimits`): pin to the
-  tested minor, and say how to use the deterministic Rapier build.
+  physics core. Require the first release that ships `src/plugins/physics`. `cannon-es >=0.20.0` (optional; now
+  `@threepipe/cannon-es ^0.21.0`) and `@dimforge/rapier3d-compat >=0.21.0` are open while the code uses their
+  internals (cannon: shape arrays, 7-argument `getContacts`, `eq.multiplier`, Spring defaults; Rapier:
+  `physicsPipeline.step`, `rawSet.jointSetLimits`): pin to the tested minor, and say how to use the deterministic Rapier
+  build.
 - [x] Capabilities that overstate: cannon `determinism: 'cross-platform'` (cannon-es and the plugin use `Math.pow`,
   `exp`, `atan2`, three's slerp, which JS engines may round differently) and `breakableJoints: 'native'` (emulated from
   equation multipliers); cannon revolute position motor, symmetric spherical twist limit and non-square heightfield are
@@ -122,8 +123,8 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    `setVelocity`...). Engine-specific signature (`plugin.adoptBody(object, engineBody)`), contract-visible result.
    cannon has no `bind` yet: it gets the same. (Done: `adoptBody(object, body, {follow, contactEvents, hitEvents,
    hitThreshold})` / `releaseBody(object)` on both; touches the body is in already begin with the next step. Found on
-   the way: cannon events stop after 32,768 shapes, `cannon-shape-id-overflow-events.md`. soft-damage, on its own
-   branch, calls `rp.bind(o, damage.body)`: to move to `adoptBody`.)
+   the way: cannon events stop after 32,768 shapes, `cannon-shape-id-overflow-events.md` (fixed in
+   `@threepipe/cannon-es`). soft-damage, on its own branch, calls `rp.bind(o, damage.body)`: to move to `adoptBody`.)
 6. [x] Extension hooks: `bodyBuilt` / `colliderBuilt` / `jointBuilt` events on both engines with the component, its object
    and the engine object (tweaks survive a rebuild because they run on every build); Rapier hooks for the fallback
    and character colliders and `activeHooks`/solver groups in `ColliderOptions`; cannon options for bodies, shapes,
@@ -133,7 +134,8 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    `shapeOptions`, `fallbackShapeOptions`, `characterOptions`, `contactMaterial` + `updateContactMaterials()`,
    `jointMaxForce` and `broadphase` (serialized), `broadphaseFactory` + `updateBroadphase()`. Tests in
    physics-extension-hooks.test.ts. Found on the way: cannon-es caps an impulse with a force,
-   `cannon-equation-bounds-per-step.md`.)
+   `cannon-equation-bounds-per-step.md`, fixed in the fork `@threepipe/cannon-es`, the plugin's dependency since
+   2026-12-08, see `cannon-es-fork.md`.)
 7. [x] Optional `out` parameters for `raycast` and `shapeCast` (`createPhysicsRayHit`, `createPhysicsShapeHit`), used by the
    core movers and cannon's CCD sweep. Not for `raycastAll` and `overlap` (arrays of hits); cannon's ray still allocates
    inside cannon-es (`out` spares the result only).
