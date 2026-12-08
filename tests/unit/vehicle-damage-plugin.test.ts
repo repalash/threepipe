@@ -476,4 +476,227 @@ describe('VehicleDamagePlugin with components', () => {
             Body.FED_LOG = keep
         }
     })
+
+    // ---------- on a PhysicsBodyComponent's body (the RapierPhysicsPlugin's collider provider) ----------
+
+    /**
+     * The arena's car with a PhysicsBodyComponent too, the two components added (so started) in `order`. Records, for
+     * each setColliderProvider call, whether the body component had a body then (which component started first).
+     */
+    function bodyArena(ctx: ReturnType<typeof setup>, order: 'body first' | 'damage first' = 'body first', body: Record<string, unknown> = {}, damage: Record<string, unknown> = {}) {
+        const {ecp, add} = ctx
+        const ground = add(new Mesh(new BoxGeometry(40, 1, 40)))
+        ground.position.y = -0.5
+        ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
+        const wall = add(new Mesh(new BoxGeometry(6, 2, 1)))
+        wall.position.set(0, 1, 6.5)
+        ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        const car = add(new Mesh(new BoxGeometry(1.7, 1.3, 4.2, 8, 6, 20).translate(0, 0.65, 0), new tp.PhysicalMaterial()))
+        car.position.set(0, -0.29, 0)
+        let bc: InstanceType<typeof tp.PhysicsBodyComponent> | null = null
+        let comp: InstanceType<typeof sd.VehicleDamageComponent> | null = null
+        const addBody = () => { bc = ecp.addComponent(car as any, {type: tp.PhysicsBodyComponent.ComponentType, state: body}).component as any }
+        const addDamage = () => { comp = ecp.addComponent(car as any, {type: sd.VehicleDamageComponent.ComponentType, state: damage}).component as any }
+        if (order === 'body first') { addBody(); addDamage() } else { addDamage(); addBody() }
+        const providerCalls: {set: boolean, hadBody: boolean}[] = []
+        const set = ctx.physics.setColliderProvider.bind(ctx.physics)
+        vi.spyOn(ctx.physics, 'setColliderProvider').mockImplementation((o: any, provider: any, options?: any) => {
+            if (o === car) providerCalls.push({set: !!provider, hadBody: !!ctx.physics.bodyOf(car)})
+            return set(o, provider, options)
+        })
+        return {car, comp: comp!, bc: bc!, ground, wall, providerCalls}
+    }
+
+    /** The colliders on a Rapier body. */
+    const collidersOf = (body: RAPIER.RigidBody) => Array.from({length: body.numColliders()}, (_, i) => body.collider(i))
+
+    /** The physics plugin's touch and hit events as `type:<objects>`, and the damage plugin's events by type. */
+    function listen(ctx: ReturnType<typeof setup>, names: Map<unknown, string>) {
+        const touches: string[] = [], damage: string[] = []
+        const name = (o: unknown) => names.get(o) ?? '?'
+        for (const t of ['touchBegin', 'touchEnd', 'hit']) ctx.physics.addEventListener(t as any, (e: any) => touches.push(t + ':' + [name(e.objectA), name(e.objectB)].sort().join('+')))
+        for (const t of ['impact', 'crushStart', 'crushEnd', 'settled', 'repaired'] as const) {
+            ctx.damage.addEventListener(t, (e: any) => { if (names.get(e.object) === 'car' && damage.at(-1) !== t) damage.push(t) })
+        }
+        return {touches, damage}
+    }
+
+    test.each(['body first', 'damage first'] as const)('a car with a PhysicsBodyComponent (%s) plays with one body, the hull as its colliders: it dents into the wall, with the damage and touch events', order => {
+        const ctx = setup()
+        const {car, comp, ground, wall, providerCalls} = bodyArena(ctx, order, {}, {contactEvents: true})
+        const ev = listen(ctx, new Map<unknown, string>([[car, 'car'], [ground, 'ground'], [wall, 'wall']]))
+        ctx.ecp.start()
+        // the provider set once, before or after the body component made its body
+        expect(providerCalls).toEqual([{set: true, hadBody: order === 'body first'}])
+        const body = ctx.physics.bodyOf(car)!
+        expect(body).toBeTruthy()
+        expect(comp.damage!.body).toBe(body)
+        // one body in the world, its colliders the hull's (no fallback collider from the mesh)
+        expect(ctx.physics.physics!.dynamicCount()).toBe(1)
+        expect(collidersOf(body).map(c => c.handle).sort()).toEqual(comp.damage!.colliders.map(c => c.handle).sort())
+        expect(ctx.physics.getMass(car)).toBeCloseTo(comp.mass, 0)
+        expect(ctx.physics.raycast({x: 0, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(car)
+        // the hits turned on in play: the car registered again with the new options
+        comp.hitEvents = true
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 180; i++) ctx.frame()
+        expect(comp.damage!.body).toBe(body)
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        const start = ev.damage.indexOf('crushStart')
+        expect(start).toBeGreaterThanOrEqual(0)
+        expect(ev.damage.indexOf('impact', start)).toBeGreaterThan(start)
+        expect(ev.damage.indexOf('crushEnd', start)).toBeGreaterThan(start)
+        // on the ground all along (across the hull rebuilds), touched and hit the wall
+        expect(ev.touches.filter(t => t.endsWith('car+ground') && !t.startsWith('hit'))).toEqual(['touchBegin:car+ground'])
+        expect(ev.touches).toContain('touchBegin:car+wall')
+        expect(ev.touches).toContain('hit:car+wall')
+    })
+
+    test('a setting that remakes the PhysicsBodyComponent\'s body: the dent kept, the hull on the new body, the events still arrive', () => {
+        const ctx = setup()
+        const {car, comp, bc, ground, wall} = bodyArena(ctx, 'body first', {}, {contactEvents: true})
+        const ev = listen(ctx, new Map<unknown, string>([[car, 'car'], [ground, 'ground'], [wall, 'wall']]))
+        ctx.ecp.start()
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 120; i++) ctx.frame()
+        // backed off the wall
+        for (let i = 0; i < 40; i++) { ctx.physics.setVelocity(car, {x: 0, y: 0, z: -3}); ctx.frame() }
+        for (let i = 0; i < 120; i++) ctx.frame()
+        const before = comp.damage!, old = ctx.physics.bodyOf(car)!
+        expect(before.readouts().dent).toBeGreaterThan(0.05)
+        const positions = Array.from(before.damage.positions)
+        ev.touches.length = 0
+        ev.damage.length = 0
+        // Rapier has no setter for canSleep: the physics plugin makes a new engine body
+        bc.canSleep = false
+        const body = ctx.physics.bodyOf(car)!
+        expect(body).not.toBe(old)
+        expect(comp.damage).not.toBe(before)
+        expect(comp.damage!.body).toBe(body)
+        expect(ctx.damage.damageOf(car)).toBe(comp.damage)
+        expect(ctx.damage.roster.bodies).toEqual([comp.damage])
+        expect(Array.from(comp.damage!.damage.positions)).toEqual(positions)
+        expect(collidersOf(body).map(c => c.handle).sort()).toEqual(comp.damage!.colliders.map(c => c.handle).sort())
+        expect(ctx.physics.physics!.dynamicCount()).toBe(1)
+        ctx.frame()
+        // no touch end and begin with the ground across the new body; a restore is not a repair
+        expect(ev.touches).toEqual([])
+        expect(ev.damage).toEqual([])
+        // the plugin hears the new damage body: a repair, then another crash
+        comp.repair()
+        expect(ev.damage).toEqual(['repaired'])
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 120; i++) ctx.frame()
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        expect(ev.damage).toContain('crushStart')
+        expect(ev.touches).toContain('touchBegin:car+wall')
+    })
+
+    test('a damage setting changed on a PhysicsBodyComponent\'s body: the body stays, the damage body is made again with the dent, its touches go on', () => {
+        const ctx = setup()
+        const {car, comp, ground, wall} = bodyArena(ctx, 'body first', {}, {contactEvents: true})
+        const ev = listen(ctx, new Map<unknown, string>([[car, 'car'], [ground, 'ground'], [wall, 'wall']]))
+        ctx.ecp.start()
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 120; i++) ctx.frame()
+        for (let i = 0; i < 40; i++) { ctx.physics.setVelocity(car, {x: 0, y: 0, z: -3}); ctx.frame() }
+        const before = comp.damage!, body = ctx.physics.bodyOf(car)!
+        const positions = Array.from(before.damage.positions)
+        ev.touches.length = 0
+        comp.mass = 900
+        expect(ctx.physics.bodyOf(car)).toBe(body)
+        expect(comp.damage).not.toBe(before)
+        expect(comp.damage!.body).toBe(body)
+        expect(Array.from(comp.damage!.damage.positions)).toEqual(positions)
+        expect(collidersOf(body).map(c => c.handle).sort()).toEqual(comp.damage!.colliders.map(c => c.handle).sort())
+        expect(body.mass()).toBeCloseTo(900, 1)
+        for (let i = 0; i < 10; i++) ctx.frame()
+        expect(ev.touches.filter(t => t.endsWith('car+ground'))).toEqual([])
+    })
+
+    test('the damage component stopped while the PhysicsBodyComponent plays: its fallback collider comes back, the body stays', () => {
+        const ctx = setup()
+        const {car, comp} = bodyArena(ctx)
+        const original = car.geometry
+        ctx.ecp.start()
+        for (let i = 0; i < 30; i++) ctx.frame()
+        const body = ctx.physics.bodyOf(car)!, hull = comp.damage!.colliders.slice()
+        expect(collidersOf(body).length).toBe(hull.length)
+        ctx.ecp.removeComponent(car as any, comp.uuid)
+        expect(comp.damage).toBe(null)
+        expect(car.geometry).toBe(original)
+        expect(ctx.physics.bodyOf(car)).toBe(body)
+        expect(hull.every(c => !c.isValid())).toBe(true)
+        // the mesh's fallback collider (a box over the car)
+        expect(collidersOf(body).length).toBe(1)
+        expect(ctx.physics.raycast({x: 0, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(car)
+        for (let i = 0; i < 10; i++) ctx.frame()
+        expect(ctx.physics.physics!.dynamicCount()).toBe(1)
+    })
+
+    test('saveDamage and repair on a PhysicsBodyComponent\'s body, also while the body is not there', () => {
+        const ctx = setup()
+        const {car, comp, bc} = bodyArena(ctx, 'body first', {}, {saveDamage: true})
+        ctx.ecp.start()
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 240; i++) ctx.frame()
+        expect(comp.damage!.damage.asleep).toBe(true)
+        const dent = comp.damage!.readouts().dent
+        expect(dent).toBeGreaterThan(0.05)
+        expect(comp.savedDamage.length).toBeGreaterThan(0)
+        // played again: dented from the start
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(dent)
+        // the body component disabled: no damage body; repaired then, the next body starts undamaged
+        bc.enabled = false
+        expect(comp.damage).toBe(null)
+        comp.repair()
+        expect(comp.savedDamage).toBe('')
+        bc.enabled = true
+        expect(comp.damage!.body).toBe(ctx.physics.bodyOf(car))
+        expect(comp.damage!.readouts().dent).toBe(0)
+        // and repaired on the body
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 120; i++) ctx.frame()
+        expect(comp.damage!.readouts().dent).toBeGreaterThan(0.05)
+        comp.repair()
+        expect(comp.damage!.readouts().dent).toBe(0)
+    })
+
+    test('the PhysicsBodyComponent\'s mass settings don\'t change the hull\'s mass (the damage component\'s)', () => {
+        const ctx = setup()
+        const {car, bc} = bodyArena(ctx, 'body first', {mass: 5000}, {mass: 1500})
+        ctx.ecp.start()
+        expect(ctx.physics.getMass(car)).toBeCloseTo(1500, 0)
+        bc.mass = 3000
+        expect(ctx.physics.getMass(car)).toBeCloseTo(1500, 0)
+        ctx.frame()
+        expect(ctx.physics.bodyOf(car)!.mass()).toBeCloseTo(1500, 0)
+    })
+
+    test('a PhysicsBodyComponent that is not dynamic gets no hull (warned), and gets it once it is dynamic', () => {
+        const ctx = setup()
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            const {car, comp, bc} = bodyArena(ctx, 'body first', {type: 'kinematic'})
+            ctx.ecp.start()
+            expect(warn.mock.calls.some(c => String(c[0]).includes('not dynamic'))).toBe(true)
+            expect(comp.damage).toBe(null)
+            // its own fallback collider
+            expect(collidersOf(ctx.physics.bodyOf(car)!).length).toBe(1)
+            bc.type = 'dynamic'
+            const body = ctx.physics.bodyOf(car)!
+            expect(comp.damage!.body).toBe(body)
+            expect(collidersOf(body).length).toBe(comp.damage!.colliders.length)
+            warn.mockClear()
+            bc.type = 'kinematic'
+            expect(warn.mock.calls.some(c => String(c[0]).includes('not dynamic'))).toBe(true)
+            expect(comp.damage).toBe(null)
+            expect(collidersOf(ctx.physics.bodyOf(car)!).length).toBe(1)
+        } finally {
+            warn.mockRestore()
+        }
+    })
 })
+
