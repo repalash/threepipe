@@ -120,6 +120,21 @@ describe('CannonDamageBody', () => {
         expect(drop(true).dent).toBeGreaterThan(0.02)
     })
 
+    test('the lattice\'s floor is the ground under the car, not a trigger volume between it and the ground', () => {
+        const floorWith = (trigger: boolean) => {
+            const w = world()
+            const c = car(w, 0, 0)
+            c.body.position.z = -c.offset.z
+            // a checkpoint: a trigger slab 20 cm above the ground, under the whole car
+            if (trigger) w.addBody(new CANNON.Body({mass: 0, isTrigger: true, shape: new CANNON.Box(new CANNON.Vec3(5, 0.05, 5)), position: new CANNON.Vec3(0, 0.2, 0)}))
+            ;(c as unknown as {_updateFloor(): void})._updateFloor()
+            return c.damage.floor
+        }
+        const ground = floorWith(false), withTrigger = floorWith(true)
+        expect(ground).toBeTruthy()
+        expect(withTrigger!.offset).toBeCloseTo(ground!.offset, 6)
+    })
+
     test('determinism: the same crash twice gives the same lattice and pose, bit for bit', () => {
         const a = crash(50, {seconds: 1}), b = crash(50, {seconds: 1})
         expect(b.hash).toBe(a.hash)
