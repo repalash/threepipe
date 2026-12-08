@@ -499,17 +499,33 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         return this._cached(key, () => buildBodyLattice(fitBody(STAND_IN_BODY, size), opts).lattice)
     }
 
+    /** A number per object for the fit's cache keys (an attribute's identity), kept as long as the object lives. */
+    private readonly _ids = new WeakMap<object, number>()
+    private _nextId = 0
+    private _idOf(o: object) {
+        let id = this._ids.get(o)
+        if (id === undefined) this._ids.set(o, id = ++this._nextId)
+        return id
+    }
+
     /**
      * The shape fit of a component's meshes (`fitBodyToMesh`, the wheels apart), and its lattice; null (with a warning)
      * when it fails, and the bounds fit is used. One fit and build per set of geometries (and their positions' and
-     * index's versions: a geometry edited in place keeps its uuid, and got the fit of its old shape) and their placement
-     * in the body's frame. `k`: the scale guard's factor (the fit's `unit`, the lattice's spacing and thickness scaled
-     * by it). The lattice is built with `opts` (spacing, thickness, mass), once per fit and `opts`.
+     * index's identities and versions: a geometry edited in place, or given a new attribute, keeps its uuid, and got the
+     * fit of its old shape) and their placement in the body's frame. `k`: the scale guard's factor (the fit's `unit`,
+     * the lattice's spacing and thickness scaled by it). The lattice is built with `opts` (spacing, thickness, mass),
+     * once per fit and `opts`.
      */
     private _shapeFit(c: VehicleDamageComponent, body: BodyMeshes, k: number, opts: BodyLatticeOptions) {
         const parts = body.meshes.filter(m => body.toLattice.has(m))
-        const version = (a: BufferAttribute | InterleavedBufferAttribute) => (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as InterleavedBufferAttribute).data.version : (a as BufferAttribute).version
-        const geometryKey = (g: BufferGeometry) => `${g.uuid} v${version(g.getAttribute('position'))}/${g.index?.version ?? '-'}`
+        // an attribute by its identity and version: edited in place (its version goes up) or replaced (setAttribute,
+        // setIndex: another attribute, whose version may be the same), the geometry keeps its uuid
+        const attr = (a: BufferAttribute | InterleavedBufferAttribute | null) => {
+            if (!a) return '-'
+            const i = (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? a as InterleavedBufferAttribute : null
+            return i ? `${this._idOf(i)}.${this._idOf(i.data)}v${i.data.version}` : `${this._idOf(a)}v${(a as BufferAttribute).version}`
+        }
+        const geometryKey = (g: BufferGeometry) => `${g.uuid} ${attr(g.getAttribute('position'))}/${attr(g.index)}`
         const key = 'shape ' + parts.map(m => geometryKey(m.geometry as BufferGeometry) + ' ' + body.toLattice.get(m)!.elements.map(v => v.toFixed(5)).join(',')).join(';') +
             ' wheels ' + body.wheels.map(w => [...w.min, ...w.max].map(v => v.toFixed(4)).join(',')).join(';')
         let entry = this._fits.get(key)

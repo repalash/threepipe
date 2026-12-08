@@ -839,6 +839,24 @@ describe('VehicleDamagePlugin fit', () => {
         expect(body.geometry).toBe(bodyGeometry)
     })
 
+    test('a body geometry whose position attribute is replaced between plays is fitted again (same uuid, same attribute version)', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        ctx.ecp.start()
+        const before = comp.bodyFit!.description.length
+        ctx.ecp.stop()
+        // a new attribute (version 0, as the old one), 20 % longer, on the same geometry object
+        const old = body.geometry.getAttribute('position') as BufferAttribute
+        const longer = new BufferAttribute(Float32Array.from(old.array as Float32Array), 3)
+        for (let i = 0; i < longer.count; i++) longer.setZ(i, longer.getZ(i) * 1.2)
+        expect(longer.version).toBe(old.version)
+        body.geometry.setAttribute('position', longer)
+        body.geometry.computeBoundingBox()
+        ctx.ecp.start()
+        expect(comp.bodyFit!.description.length).toBeGreaterThan(1.1 * before)
+        ctx.ecp.stop()
+    })
+
     test('a body geometry edited in place between plays is fitted again (the fit is not the cached one of its old shape)', () => {
         const ctx = setup()
         const {body, comp} = wheeledCar(ctx)
