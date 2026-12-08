@@ -1180,6 +1180,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         this._records.set(c, r)
         this._byObject.set(o, r)
         this._buildColliders(r)
+        // a colliderBuilt listener that changed a body setting rebuilt the body from inside this build: the replacement
+        // is set up and bound, this body is gone
+        if (this._records.get(c) !== r) return
         // after the colliders (adding one wakes the body), and again after the next step (new contacts wake it)
         if (placedAsleep) p.placeAsleep(body)
         if (live && type === 'dynamic') {
@@ -1190,9 +1193,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         // a kinematic body follows its object (moved by code, an animation or a gizmo); the others move their object
         if (type === 'kinematic') p.drive(o, body)
         else p.bind(o, body)
-        // the body as the plugin leaves it: a listener's tweaks are not undone by the plugin's own setup (not when a
-        // colliderBuilt listener removed it)
-        if (this._records.get(c) === r) this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
+        // the body as the plugin leaves it: a listener's tweaks are not undone by the plugin's own setup
+        this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
         // the bounds colliders and fallback above, up to the nearest body: the meshes under this body are its own now
         for (const above of this._boundsUsersFrom(o.parent)) this._buildColliders(above)
         this._jointsDirty = true
@@ -1740,11 +1742,11 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     }
 
     removeEventListener<T extends Extract<keyof RapierPhysicsPluginEventMap, string>>(type: T, listener: EventListener<RapierPhysicsPluginEventMap[T], T, this>): void {
-        super.removeEventListener(type, this._diag.added(listener))
+        super.removeEventListener(type, this._diag.added(type, listener))
     }
 
     hasEventListener<T extends Extract<keyof RapierPhysicsPluginEventMap, string>>(type: T, listener: EventListener<RapierPhysicsPluginEventMap[T], T, this>): boolean {
-        return super.hasEventListener(type, this._diag.added(listener))
+        return super.hasEventListener(type, this._diag.added(type, listener))
     }
 
 

@@ -58,8 +58,12 @@ export class PhysicsPluginDiagnostics {
         return w as L
     }
 
-    /** The listener as it was added (its wrapper when it was wrapped), to remove or check it. */
-    added<L>(listener: L): L {
-        return (typeof listener === 'function' ? this._wrappers.get(listener) ?? listener : listener) as L
+    /**
+     * The listener as it was added for `type` (its wrapper for a guarded type, else itself), to remove or check it: the
+     * same function added for a guarded and an unguarded type is its wrapper on the one and itself on the other.
+     */
+    added<L>(type: string, listener: L): L {
+        if (!this._guarded.has(type) || typeof listener !== 'function') return listener
+        return (this._wrappers.get(listener) ?? listener) as L
     }
 }

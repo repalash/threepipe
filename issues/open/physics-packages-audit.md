@@ -155,6 +155,8 @@ Divergences the map found, decided in the helpers:
 
 ## Step 4: `@threepipe/vehicle-damage`
 
+Subplan: [vehicle-damage-step4.md](vehicle-damage-step4.md).
+
 - [ ] Rename `@threepipe/soft-damage` to `@threepipe/vehicle-damage` (classes, userData keys, docs).
 - [ ] Not drivable and not attachable: the plugin always makes its own body (`SoftDamagePlugin` `_create`), which
   slides on its floor; the example raises an invisible ground to the fitted floor. Attach to the user's body or vehicle

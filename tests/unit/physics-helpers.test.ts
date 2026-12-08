@@ -114,7 +114,9 @@ describe('PhysicsPluginDiagnostics', () => {
         const w = d.wrap('step', throwing)
         expect(w).not.toBe(throwing)
         expect(d.wrap('step', throwing)).toBe(w)
-        expect(d.added(throwing)).toBe(w)
+        expect(d.added('step', throwing)).toBe(w)
+        // the same function on an unguarded type was added as it is
+        expect(d.added('serialize', throwing)).toBe(throwing)
         const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
         expect(() => (w as any)({type: 'step'})).not.toThrow()
         expect(error).toHaveBeenCalledTimes(1)
@@ -122,7 +124,7 @@ describe('PhysicsPluginDiagnostics', () => {
         expect(seen[0]).toBe(owner)
         const other = () => undefined
         expect(d.wrap('dispose', other)).toBe(other)
-        expect(d.added(other)).toBe(other)
+        expect(d.added('dispose', other)).toBe(other)
     })
 })
 
