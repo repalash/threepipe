@@ -129,6 +129,12 @@ console.log(damageReadouts(damage)) // {dent, frontCrush, rearCrush, keys, aslee
 `fitBody(STAND_IN_BODY, {length, width, height})` scales the stand-in to a model's size. `bodyLattice(description,
 beams, keyPoints)` builds the lattice of your own body description.
 
+The damage can be kept and repaired: `damage.snapshot()` is its state (typed arrays, structured-clone friendly; take
+it asleep), `damage.restore(state)` puts it back (on the same lattice: another's is refused), `damage.encodeState()` /
+`decodeState(text)` turn it into a compact string for a save (only what the damage changed), and
+`damage.repairRegion(center, radius, amount)` undoes the damage in a sphere (`amount` 1: as new), the seam left without
+strain.
+
 ## Rapier
 
 ```ts
@@ -175,6 +181,8 @@ car.damage.positions // the deformed nodes, in the body's frame
 - **Loose panels** (`parts: PartSpec[]`): a hinged part (a door, a hood) swings on a revolute joint once its latch is
   crushed; a mounted part (a bumper) hangs from its last mount on a ball joint. Past `detach`, or when a joint's load
   wears it out, the part is free. `car.parts.onChange = (id, state, body) => ...` is told of each change.
+- `car.snapshot()` / `car.restore(state)` keep and put back the damage (the hull rebuilt from it, loose panels back
+  on); `car.repairRegion(center, radius, amount)` repairs part of it and rebuilds the hull to match.
 - `car.reset()` gives a fresh lattice and hull; `car.dispose()` removes what it made, newest first (Rapier reuses
   freed slots last in, first out). What a world that goes on does next still depends on the order things were
   removed, and on more of its history: remove your own bodies in an order you keep, and compare runs in fresh worlds.
@@ -236,7 +244,9 @@ damage.xray = 'over'
     thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd`, `angularDamping`, and the physics events of the car's hull as a collider's:
-    `contactEvents`, `hitEvents`, `hitThreshold`. `component.damage` is the `RapierDamageBody` while it plays, and
+    `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage with the scene (in
+    `savedDamage`, a compact string) and the next play starts from it. A settings change keeps the damage too (a new fit
+    or size starts it new). `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice.
   - The damage body is the object's rigid body, in the physics plugin as any body is (`adoptBody`): `hasBody`,
     `setVelocity`, `applyImpulse`, `getPose` and the rest work on the object, the queries name it, its touches and hits

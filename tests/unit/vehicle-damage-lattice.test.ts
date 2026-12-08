@@ -464,6 +464,30 @@ describe('DamageLattice snapshot, restore and regional repair', () => {
         expect(strain).toBeLessThan(0.01)
     })
 
+    test('encodeState / decodeState: a compact string, the same state back bit for bit; \'\' undamaged', () => {
+        const L = dented()
+        const text = L.encodeState()
+        const full = L.snapshot()
+        let bytes = 0
+        for (const a of [full.positions, full.restLength, full.plasticStrain, full.edgeActive, full.restVolume6, full.yieldCompression,
+            full.yieldTension, full.crush, full.compressionTensor, full.tetCompacted]) bytes += a.byteLength
+        info('encoded', `${text.length} characters, the full state ${bytes} bytes`)
+        // only what the dent changed: well under the full arrays
+        expect(text.length).toBeLessThan(bytes / 2)
+        const F = new DamageLattice(lattice)
+        F.restore(F.decodeState(text))
+        expect(arrays(F)).toEqual(arrays(L))
+        expect(F.brokenEdges).toBe(L.brokenEdges)
+        expect(new DamageLattice(lattice).encodeState()).toBe('')
+        // '' decodes to the undamaged state
+        const U = new DamageLattice(lattice)
+        U.restore(U.decodeState(''))
+        expect(maxDisplacement(U)).toBe(0)
+        const moved = {...lattice, restPos: Float32Array.from(lattice.restPos, (v, i) => i === 0 ? v + 0.01 : v)}
+        expect(() => new DamageLattice(moved).decodeState(text)).toThrow(/another lattice/)
+        expect(() => F.decodeState('not a state')).toThrow(/not an encoded/)
+    })
+
     test('repairRegion with an amount: halfway back', () => {
         const L = dented()
         const nose = isNose(lattice)

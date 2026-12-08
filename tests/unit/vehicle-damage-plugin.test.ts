@@ -161,6 +161,42 @@ describe('VehicleDamagePlugin with components', () => {
         expect(touches.filter(t => t.startsWith('touchEnd') && t.includes('car'))).toContain('touchEnd:car+ground')
     })
 
+    test('saveDamage: the settled damage is kept with the component and the next play (or a loaded scene) starts from it', () => {
+        const ctx = setup()
+        const {car, comp} = arena(ctx)
+        comp.saveDamage = true
+        drive(ctx, comp, 240)
+        expect(comp.damage!.damage.asleep).toBe(true)
+        const dent = comp.damage!.readouts().dent
+        expect(dent).toBeGreaterThan(0.05)
+        expect(comp.savedDamage.length).toBeGreaterThan(0)
+        const positions = Array.from(comp.damage!.damage.positions)
+        // played again: dented from the start
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(dent)
+        expect(Array.from(comp.damage!.damage.positions)).toEqual(positions)
+        // the component's saved state on a new car in a new viewer (a loaded scene)
+        // what the scene saves for it: its state (the entity component plugin writes stateRef)
+        const json = {state: JSON.parse(JSON.stringify(comp.stateRef))}
+        expect(json.state.savedDamage).toBe(comp.savedDamage)
+        const ctx2 = setup()
+        const {car: car2, comp: made} = arena(ctx2)
+        ctx2.ecp.removeComponent(car2 as any, made.uuid)
+        const loaded = ctx2.ecp.addComponent(car2 as any, {type: sd.VehicleDamageComponent.ComponentType, state: json.state}).component as InstanceType<typeof sd.VehicleDamageComponent>
+        ctx2.ecp.start()
+        expect(loaded.damage!.readouts().dent).toBe(dent)
+        // repaired: nothing kept
+        loaded.repair()
+        expect(loaded.savedDamage).toBe('')
+        // off: every play starts undamaged
+        comp.saveDamage = false
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(0)
+        expect(car).toBeTruthy()
+    })
+
     test('a model in centimetres: the lattice is scaled with it (the node count of a model twice the stand-in), with a warning', () => {
         const nodes = (scale: number) => {
             const ctx = setup()

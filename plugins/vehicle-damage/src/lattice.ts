@@ -1305,6 +1305,90 @@ export class DamageLattice {
         this.sleep()
     }
 
+    /** The arrays of a {@link DamageState} and what each is on an undamaged lattice, in the encoding's order. */
+    private _stateArrays(state: DamageState) {
+        const l = this.lattice
+        return [
+            [state.positions, l.restPos], [state.restLength, this._origLength], [state.plasticStrain, 0],
+            [state.edgeActive, 1], [state.restVolume6, this._origVolume6], [state.yieldCompression, l.edgeYieldCompression],
+            [state.yieldTension, l.edgeYieldTension], [state.crush, 0], [state.compressionTensor, 0], [state.tetCompacted, 0],
+        ] as [Float64Array | Float32Array | Uint8Array, ArrayLike<number> | number][]
+    }
+
+    /**
+     * A {@link DamageState} (default: the state now) as a compact string, for saving with a scene: only the values
+     * that differ from an undamaged lattice, packed (positions, rest lengths and volumes at full precision), base64.
+     * '' for an undamaged lattice. {@link decodeState} reads it back (on the same lattice).
+     */
+    encodeState(state: DamageState = this.snapshot()): string {
+        const parts = this._stateArrays(state).map(([a, base]) => {
+            const idx: number[] = []
+            for (let i = 0; i < a.length; i++) if (a[i] !== (typeof base === 'number' ? base : base[i])) idx.push(i)
+            return {a, idx}
+        })
+        if (parts.every(p => !p.idx.length)) return ''
+        // per array: the count, the indices as gaps from the last (LEB128 varints: a dent's indices are mostly near
+        // each other), then the values as stored
+        const out: number[] = []
+        const varint = (v: number) => { while (v > 0x7f) { out.push(v & 0x7f | 0x80); v >>>= 7 } out.push(v) }
+        const scratch = new DataView(new ArrayBuffer(8))
+        for (const {a, idx} of parts) {
+            varint(idx.length)
+            let last = -1
+            for (const i of idx) { varint(i - last - 1); last = i }
+            for (const i of idx) {
+                if (a instanceof Float64Array) scratch.setFloat64(0, a[i], true)
+                else if (a instanceof Float32Array) scratch.setFloat32(0, a[i], true)
+                else scratch.setUint8(0, a[i])
+                for (let k = 0; k < a.BYTES_PER_ELEMENT; k++) out.push(scratch.getUint8(k))
+            }
+        }
+        let bin = ''
+        for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode(...out.slice(i, i + 0x8000))
+        return `vd1:${state.fingerprint}:${state.brokenEdges}:${btoa(bin)}`
+    }
+
+    /** The {@link DamageState} of an {@link encodeState} string ('' : undamaged). Throws for another lattice's. */
+    decodeState(text: string): DamageState {
+        const state = this._freshState()
+        if (!text) return state
+        const m = /^vd1:([^:]+:[^:]+:[^:]+:[^:]+):(\d+):(.*)$/s.exec(text)
+        if (!m) throw new Error('DamageLattice.decodeState: not an encoded damage state')
+        if (m[1] !== this.fingerprint) throw new Error(`DamageLattice.decodeState: the state is of another lattice (${m[1]}, this one ${this.fingerprint})`)
+        state.brokenEdges = Number(m[2])
+        const bin = atob(m[3])
+        let o = 0
+        const varint = () => {
+            let v = 0, shift = 0, b
+            do { b = bin.charCodeAt(o++); v += (b & 0x7f) * 2 ** shift; shift += 7 } while (b & 0x80)
+            return v
+        }
+        const scratch = new DataView(new ArrayBuffer(8))
+        for (const [a] of this._stateArrays(state)) {
+            const n = varint()
+            const idx = new Uint32Array(n)
+            let last = -1
+            for (let k = 0; k < n; k++) { last += varint() + 1; idx[k] = last }
+            for (let k = 0; k < n; k++) {
+                for (let b = 0; b < a.BYTES_PER_ELEMENT; b++) scratch.setUint8(b, bin.charCodeAt(o++))
+                a[idx[k]] = a instanceof Float64Array ? scratch.getFloat64(0, true) : a instanceof Float32Array ? scratch.getFloat32(0, true) : scratch.getUint8(0)
+            }
+        }
+        return state
+    }
+
+    /** The state of this lattice undamaged. */
+    private _freshState(): DamageState {
+        const l = this.lattice
+        return {
+            fingerprint: this.fingerprint, positions: Float64Array.from(l.restPos), restLength: Float64Array.from(this._origLength),
+            plasticStrain: new Float32Array(this.numEdges), edgeActive: new Uint8Array(this.numEdges).fill(1),
+            restVolume6: Float64Array.from(this._origVolume6), yieldCompression: Float32Array.from(l.edgeYieldCompression),
+            yieldTension: Float32Array.from(l.edgeYieldTension), crush: new Float32Array(this.numNodes),
+            compressionTensor: new Float32Array(6 * this.numNodes), tetCompacted: new Uint8Array(this.numTets), brokenEdges: 0,
+        }
+    }
+
     /**
      * Repairs the damage within `radius` (m) of `center` (the car's frame), by `amount` (1: as new, 0.5: halfway
      * back): the nodes there move back toward their rest positions, and the edges and tets all inside lose their
