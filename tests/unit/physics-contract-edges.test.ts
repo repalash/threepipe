@@ -56,6 +56,67 @@ function restingBoxInSensor(engine: PhysicsTestEngine) {
 }
 
 describe.each(engines)('contract edges on $name', engine => {
+    test('a throwing event listener does not stop the other listeners, the events or the stepping; reported once', () => {
+        const ctx = setup(engine)
+        for (const x of [-2, 2]) {
+            const b = ctx.box(1, x, 2)
+            ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component.contactEvents = true
+        }
+        const begins: string[] = []
+        let steps = 0
+        ctx.plugin.addEventListener('touchBegin', () => { throw new Error('broken listener') })
+        ctx.plugin.addEventListener('touchBegin', (e: any) => begins.push(e.pairId))
+        ctx.plugin.addEventListener('step', () => { steps++ })
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        ctx.frames(180)
+        const reported = error.mock.calls.length
+        error.mockRestore()
+        // the listener after the throwing one got the begins of both boxes
+        expect(new Set(begins).size).toBeGreaterThanOrEqual(2)
+        expect(steps).toBeGreaterThan(300)
+        expect(ctx.plugin.running).toBe(true)
+        // the same error each time: reported once
+        expect(reported).toBe(1)
+    })
+
+    test('a physics listener can be checked and removed as added (it is wrapped to be guarded)', () => {
+        const ctx = setup(engine)
+        let steps = 0
+        const listener = () => { steps++ }
+        ctx.plugin.addEventListener('step', listener)
+        expect(ctx.plugin.hasEventListener('step', listener)).toBe(true)
+        ctx.frames(2)
+        expect(steps).toBeGreaterThan(0)
+        ctx.plugin.removeEventListener('step', listener)
+        expect(ctx.plugin.hasEventListener('step', listener)).toBe(false)
+        const n = steps
+        ctx.frames(5)
+        expect(steps).toBe(n)
+    })
+
+    test('a failure inside the engine stops the simulation and dispatches an error event', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 5)
+        ctx.frames(2)
+        const errors: unknown[] = []
+        ctx.plugin.addEventListener('error', (e: any) => errors.push(e.error))
+        const target = engine.name === 'rapier' ? ctx.plugin.physics : ctx.plugin.world
+        const key = engine.name === 'rapier' ? 'update' : 'step'
+        const original = target[key]
+        target[key] = () => { throw new Error('engine broke') }
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        ctx.frame()
+        error.mockRestore()
+        expect(ctx.plugin.running).toBe(false)
+        expect((errors[0] as Error)?.message).toBe('engine broke')
+        // set running again: it goes on
+        target[key] = original
+        ctx.plugin.running = true
+        const y = b.position.y
+        ctx.frames(30)
+        expect(b.position.y).toBeLessThan(y - 0.1)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)
@@ -688,6 +749,11 @@ describe.each(engines)('contract edges on $name', engine => {
     }, 60_000)
 })
 
+test('Rapier: the deterministic build is told by an option (both builds report the same version)', () => {
+    expect(new rp.RapierPhysicsPlugin(RAPIER).capabilities.determinism).toBe('same-build')
+    expect(new rp.RapierPhysicsPlugin(RAPIER, {deterministic: true}).capabilities.determinism).toBe('cross-platform')
+})
+
 describe('contract edges on cannon', () => {
     test('a static triangle mesh is on bodies of at most 64 prisms near each other: balls rest on it, rays hit it, it goes whole', () => {
         const ctx = setup(engines[1])
@@ -765,6 +831,46 @@ describe('contract edges on cannon', () => {
         // the broken one falls, the other is pulled back
         expect(weak.ball.position.y).toBeLessThan(3)
         expect(strong.ball.position.x).toBeLessThan(24)
+    })
+
+    test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
+        const ctx = setup(engines[1])
+        const g = ctx.plugin.gravity.clone()
+        ctx.plugin.gravity.set(0, 0, 0)
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.2, 16, 12)))
+        ball.position.set(0, 5, 0)
+        ball.updateMatrixWorld(true)
+        // no body damping: only the spring's could take energy out
+        ctx.ecp.addComponent(ball as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {linearDamping: 0, angularDamping: 0, canSleep: false}})
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 1
+        j.springDampingRatio = 0
+        ctx.frames(2)
+        // pulled 1 along x: it swings about its start
+        ctx.plugin.setPose(ball, {x: 1, y: 5, z: 0})
+        let late = 0
+        for (let i = 0; i < 240; i++) { ctx.frame(); if (i >= 180) late = Math.max(late, Math.abs(ball.position.x)) }
+        ctx.plugin.gravity.copy(g)
+        expect(late).toBeGreaterThan(0.9)
+    })
+
+    test('a sleeping body on a spring follows when the other end moves', () => {
+        const ctx = setup(engines[1])
+        const anchor = ctx.box(0.2, 0, 6, 0, {type: 'kinematic'})
+        const ball = ctx.ball(0.2, 0, 5)
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.targetObject = anchor
+        ctx.frames(600)
+        expect(ctx.plugin.isSleeping(ball)).toBe(true)
+        const y0 = ball.position.y
+        anchor.position.x = 2
+        anchor.updateMatrixWorld(true)
+        ctx.frames(240)
+        expect(ball.position.x).toBeGreaterThan(1.5)
+        expect(ball.position.y).toBeCloseTo(y0, 1)
     })
 
     test('overlap with a margin reuses its cannon shapes (grown once, not every call)', () => {

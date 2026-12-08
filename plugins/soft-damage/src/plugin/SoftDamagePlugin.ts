@@ -26,7 +26,7 @@ import {
 import type {RapierPhysics} from '@threepipe/rapier'
 import type {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {buildShellLattice, DamageSolverOptions, ShellLattice} from '../lattice'
-import {BodyLattice, buildBodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
+import {BodyLattice, type BodyLatticeOptions, buildBodyLattice, fitBody, STAND_IN_BODY, standInBody} from '../body'
 import {BodyFit, FitMesh, FitWheel, fitBodyToMesh} from '../fit'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
@@ -104,6 +104,10 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     static MAX_UNSCALED = 2
     /** A fitted object larger than the stand-in by more than this factor is reported (a model in centimetres). */
     static LARGE_SCALE = 4
+    /** The damage lattice's share of the component's `mass` (the stand-in's tuned 800 of 1200 kg), so the lattice's
+     * inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with. A
+     * `bodyFor` lattice keeps its own `totalMass`. */
+    static LATTICE_MASS_SHARE = 2 / 3
     dependencies = [EntityComponentPlugin]
 
     // before the settings: @onChange calls _applyXray as the fields initialise, which reads _records
@@ -111,8 +115,8 @@ export class SoftDamagePlugin extends AViewerPluginSync {
     private readonly _records = new Map<SoftDamageComponent, DamageRecord>()
     private readonly _pendingRemovals: {seq: number, damage: RapierDamageBody}[] = []
     private readonly _lattices = new Map<string, ShellLattice>()
-    /** Shape fits and their lattices, by the geometries and their placement (null: the fit failed). */
-    private readonly _fits = new Map<string, {fit: BodyFit, lattice: ShellLattice} | null>()
+    /** Shape fits by the geometries and their placement (null: the fit failed); their lattices are in `_lattices`. */
+    private readonly _fits = new Map<string, BodyFit | null>()
     /**
      * The meshes using each material's paint extension: a material shared by meshes (or cars) gets it once, and loses it
      * when its last user stops, only if this plugin added it (`owned`).
@@ -336,24 +340,25 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         const bounds = body.bounds
         const size = bounds.isEmpty() ? null : {length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y}
         const sized = c.fit !== 'none' && size && size.length > 0.1 && size.width > 0.1 && size.height > 0.1
-        if (!sized) return this._cached('stand-in', () => buildShellLattice(standInBody().lattice))
+        const totalMass = c.mass * SoftDamagePlugin.LATTICE_MASS_SHARE
+        if (!sized) return this._cached(`stand-in ${totalMass}`, () => buildShellLattice(standInBody({totalMass}).lattice))
         // the lattice's spacing and shell thickness are in metres (0.25 and 0.08 m): a model up to MAX_UNSCALED
         // times the stand-in (a van, a truck) keeps them; a larger one gets them scaled up with it, so its node
         // count stays that of a model MAX_UNSCALED times the stand-in (a car modelled in centimetres is 100
         // times larger: at 0.25 m it would have millions of nodes, and the page would hang)
         const ratio = Math.max(size.length / STAND_IN_BODY.length, size.width / STAND_IN_BODY.width, size.height / SoftDamagePlugin.STAND_IN_HEIGHT)
         const k = Math.max(1, ratio / SoftDamagePlugin.MAX_UNSCALED)
-        const opts = k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {}
+        const opts = k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k, totalMass} : {totalMass}
         if (ratio > SoftDamagePlugin.LARGE_SCALE) console.warn(`SoftDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} units, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (scale the model to metres for real masses and dents)`, c.object)
         if (c.fit === 'shape') {
-            const shape = this._shapeFit(c, body, k)
+            const shape = this._shapeFit(c, body, k, opts)
             if (shape) {
                 c.bodyFit = shape.fit
                 return shape.lattice
             }
         }
-        // one build per size: the lattice is the same for every body of the size, and building it is the slow part
-        const key = `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}`
+        // one build per size and mass: the lattice is the same for every body of them, and building it is the slow part
+        const key = `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)} ${totalMass}`
         return this._cached(key, () => buildBodyLattice(fitBody(STAND_IN_BODY, size), opts).lattice)
     }
 
@@ -362,9 +367,9 @@ export class SoftDamagePlugin extends AViewerPluginSync {
      * when it fails, and the bounds fit is used. One fit and build per set of geometries (and their positions' and
      * index's versions: a geometry edited in place keeps its uuid, and got the fit of its old shape) and their placement
      * in the body's frame. `k`: the scale guard's factor (the fit's `unit`, the lattice's spacing and thickness scaled
-     * by it).
+     * by it). The lattice is built with `opts` (spacing, thickness, mass), once per fit and `opts`.
      */
-    private _shapeFit(c: SoftDamageComponent, body: BodyMeshes, k: number) {
+    private _shapeFit(c: SoftDamageComponent, body: BodyMeshes, k: number, opts: BodyLatticeOptions) {
         const parts = body.meshes.filter(m => body.toLattice.has(m))
         const version = (a: BufferAttribute | InterleavedBufferAttribute) => (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as InterleavedBufferAttribute).data.version : (a as BufferAttribute).version
         const geometryKey = (g: BufferGeometry) => `${g.uuid} v${version(g.getAttribute('position'))}/${g.index?.version ?? '-'}`
@@ -380,16 +385,16 @@ export class SoftDamagePlugin extends AViewerPluginSync {
                     return {positions: out, index: g.index ? g.index.array : null}
                 })
                 const wheels: FitWheel[] = body.wheels.map(w => ({min: w.min, max: w.max}))
-                const fit = fitBodyToMesh(meshes, {wheels, unit: k})
-                const lattice = buildBodyLattice(fit.description, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k} : {}).lattice
-                entry = {fit, lattice}
+                entry = fitBodyToMesh(meshes, {wheels, unit: k})
             } catch (err) {
                 console.warn('SoftDamageComponent: the shape fit failed, the stand-in is fitted to the bounds instead', c.object, err)
                 entry = null
             }
             this._fits.set(key, entry)
         }
-        return entry
+        if (!entry) return null
+        const fit = entry
+        return {fit, lattice: this._cached(`${key} ${JSON.stringify(opts)}`, () => buildBodyLattice(fit.description, opts).lattice)}
     }
 
     private _cached(key: string, build: () => ShellLattice) {

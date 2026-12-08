@@ -273,8 +273,10 @@ damage.xray = 'over'
 - **Components are data**, as the core physics components: saved with their objects, with a generated UI. When the
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
-  - `SoftDamageComponent`: `mass`, `fit` (`'shape'`: a description fitted to the object's meshes, the default;
-    `'bounds'`: the stand-in scaled to their bounds; `'none'`: the stand-in at its own size),
+  - `SoftDamageComponent`: `mass` (kg; the damage lattice gets `SoftDamagePlugin.LATTICE_MASS_SHARE` of it, two
+    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with),
+    `fit` (`'shape'`: a description fitted to the object's meshes, the default; `'bounds'`: the stand-in scaled to
+    their bounds; `'none'`: the stand-in at its own size),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactThreshold`, `ccd`, `angularDamping`. `component.damage` is the `RapierDamageBody` while it plays, and
     `component.repair()` gives a fresh lattice. `component.bodyFit` is the shape fit (its description and notes).

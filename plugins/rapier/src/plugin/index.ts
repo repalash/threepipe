@@ -5,6 +5,6 @@
  * @module
  */
 export * from '../index'
-export {RapierPhysicsPlugin} from './RapierPhysicsPlugin'
+export {RapierPhysicsPlugin, type RapierPhysicsPluginOptions} from './RapierPhysicsPlugin'
 export {RapierCharacterMover} from './RapierCharacter'
 export {rapierShapeDesc, rapierColliderDesc, rapierShape} from './rapierShapes'

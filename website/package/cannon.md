@@ -55,8 +55,8 @@ physics.reset()
   the clock follows threepipe's converge-mode recording.
 - **`IPhysicsPlugin`**: bodies by object, queries (`raycast`, `raycastAll`, `shapeCast`, `overlap`), events
   (`touchBegin`/`touchEnd`, `hit` with the approach speed, `sensorEnter`/`sensorExit`, dispatched after each step on the
-  plugin and to the objects' components), joints, characters (the core controller), `reset()` (it replays: cannon-es
-  is deterministic), `capabilities`.
+  plugin and to the objects' components), joints, characters (the core controller), `reset()` (it replays: the same steps
+  give the same result on the same JS engine), `capabilities`.
 - **Materials**: a cannon-es material per friction and restitution, with a contact material for each pair (the two
   values averaged, as Rapier does by default).
 - **Mass from density**: cannon-es takes a mass; the plugin sums the colliders' volumes x densities.

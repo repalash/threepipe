@@ -335,6 +335,47 @@ describe('SoftDamagePlugin with components', () => {
         expect(ctx.listeners.preFrame.length).toBe(listeners - 2)
         expect(ctx.physics.physics!.dynamicCount()).toBe(0)
     })
+
+    test('the lattice takes LATTICE_MASS_SHARE of the component mass: twice the mass crushes deeper, as twice the energy can', () => {
+        const run = (mass: number) => {
+            const ctx = setup()
+            const {comp} = arena(ctx)
+            comp.mass = mass
+            drive(ctx, comp, 120)
+            let m = 0
+            for (const v of comp.damage!.lattice.nodeMass) m += v
+            return {lattice: m, body: comp.damage!.body.mass(), front: comp.damage!.readouts().frontCrush}
+        }
+        const light = run(1200), heavy = run(2400)
+        expect(light.lattice).toBeCloseTo(800, 3)
+        expect(heavy.lattice).toBeCloseTo(1600, 3)
+        expect(heavy.body).toBeCloseTo(2 * light.body, 1)
+        expect(light.front).toBeGreaterThan(0.05)
+        // the same structure at the same speed: twice the energy, so a crush between sqrt 2 (a spring) and 2 (a constant
+        // crush force) times deeper. Measured: 1.51 here, 1.73 with the shape fit; with the lattice at 800 kg whatever
+        // the body's mass, 1.76 and 2.02
+        expect(heavy.front / light.front).toBeGreaterThan(Math.SQRT2 * 0.95)
+        expect(heavy.front / light.front).toBeLessThan(1.9)
+    })
+
+    test('the impacts log keeps the last FED_LOG entries', () => {
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        ctx.ecp.start()
+        const Body = comp.damage!.constructor as typeof comp.damage & {FED_LOG: number}
+        const keep = Body.FED_LOG
+        Body.FED_LOG = 3
+        try {
+            comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+            for (let i = 0; i < 180; i++) ctx.frame()
+            const fed = comp.damage!.fed
+            expect(fed.length).toBe(3)
+            expect(fed[0].step).toBeLessThanOrEqual(fed[1].step)
+            expect(fed[1].step).toBeLessThanOrEqual(fed[2].step)
+        } finally {
+            Body.FED_LOG = keep
+        }
+    })
 })
 
 /**

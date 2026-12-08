@@ -35,7 +35,7 @@ export class SoftDamageComponent extends Object3DComponent {
         'impactThreshold', 'ccd', 'angularDamping',
     ]
 
-    /** The hull's mass (kg). */
+    /** The body's mass (kg): the hull's colliders, and the damage lattice's {@link SoftDamagePlugin.LATTICE_MASS_SHARE}. */
     mass = 1200
     /**
      * How the lattice follows the object: 'shape' (default: a body description fitted to its meshes' shape, the wheels

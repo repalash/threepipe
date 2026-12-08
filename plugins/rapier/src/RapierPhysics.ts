@@ -270,8 +270,16 @@ export class RapierPhysics {
         // autoDrain: the queue is cleared at the start of each step, so events nobody reads don't pile up
         this._events = new R.EventQueue(true)
         const w = this.world as any
-        this._directStep = !!(w.physicsPipeline?.step && w.softBodies && typeof w.mapNewSoftBodies === 'function')
+        // the direct step (see SKIP_SOFT_BODY_MAPPING) calls rapier.js internals: only on the minor it was written
+        // against; another version gets the public World.step, and a warning
+        const version = typeof (R as {version?: () => string}).version === 'function' ? R.version() : ''
+        const tested = version.startsWith(RapierPhysics.TESTED_RAPIER)
+        if (version && !tested) console.warn(`RapierPhysics: Rapier ${version} is untested (written for ${RapierPhysics.TESTED_RAPIER}x); using its public World.step`)
+        this._directStep = tested && !!(w.physicsPipeline?.step && w.softBodies && typeof w.mapNewSoftBodies === 'function')
     }
+
+    /** The rapier.js minor this package is written and tested against (its internals are used on it only). */
+    static readonly TESTED_RAPIER = '0.21.'
 
     // ---------- clock and stepping ----------
 
@@ -311,7 +319,7 @@ export class RapierPhysics {
      */
     step(storePoses = true) {
         if (storePoses || this.storePosesEveryStep) this._storePoses()
-        for (const f of this.beforeStep) f()
+        for (const f of this.beforeStep) this._guard('beforeStep', f)
         const t0 = performance.now()
         this._worldStep()
         this.lastStepMs = performance.now() - t0
@@ -323,8 +331,24 @@ export class RapierPhysics {
         }
         if (this._impactListeners.length) this._events.drainContactForceEvents(this._onForceEvent)
         if (this._collisionListeners.length) this._events.drainCollisionEvents(this._onCollisionEvent)
-        for (const f of this.afterStep) f()
+        for (const f of this.afterStep) this._guard('afterStep', f)
     }
+
+    /**
+     * Calls a hook or listener: one that throws is reported (each distinct error once) and the step goes on, so it can't
+     * stop the world or the other listeners. An error inside Rapier's own step is not caught: it reaches the caller.
+     */
+    private _guard<A>(where: string, f: (arg: A) => void, arg?: A) {
+        try {
+            f(arg as A)
+        } catch (e) {
+            const key = where + ':' + (e instanceof Error ? e.message : String(e))
+            if (this._reported.has(key)) return
+            this._reported.add(key)
+            console.error(`RapierPhysics: a ${where} listener threw (reported once per error)`, e)
+        }
+    }
+    private readonly _reported = new Set<string>()
 
     private readonly _advance: AdvanceResult = {steps: 0, alpha: 0}
 
@@ -780,7 +804,7 @@ export class RapierPhysics {
             impulse: total * this._dt, maxForce: e.maxForceMagnitude(), maxForceDirection: {x: d.x, y: d.y, z: d.z},
             totalForce: total, totalForceVector: {x: f.x, y: f.y, z: f.z},
         }
-        for (const l of this._impactListeners) l(impact)
+        for (const l of this._impactListeners) this._guard('onImpact', l, impact)
     }
 
     private readonly _onCollisionEvent = (h1: number, h2: number, started: boolean) => {
@@ -790,7 +814,7 @@ export class RapierPhysics {
         // collider made since in the freed slot (a rebuild) would get the stop of a contact it never had
         if (!c1 || !c2 || c1.handle !== h1 || c2.handle !== h2) return
         const e: CollisionEvent = {collider1: c1, collider2: c2, started, sensor: c1.isSensor() || c2.isSensor()}
-        for (const l of this._collisionListeners) l(e)
+        for (const l of this._collisionListeners) this._guard('onCollision', l, e)
     }
 
     // ---------- bodies and colliders ----------
