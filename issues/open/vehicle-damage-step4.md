@@ -18,7 +18,7 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
 
 1. Rename to plugins/vehicle-damage: `VehicleDamagePlugin`, `VehicleDamageComponent`, paint extension and texture
    functions, userData keys, cache key, UI labels, example, docs, tests. Engine-level names (`DamageLattice`,
-   `RapierDamageBody`) stay. `OldPluginType = 'SoftDamagePlugin'`. Saved components: Q1.
+   `RapierDamageBody`) stay. No aliases (Q1); wreck-arena updated with it.
 2. Notes and docs: the 21 private-notes references replaced by the reasoning; `./plugin` doc fixed; README.
 3. Register through `adoptBody` (not `rp.bind`), re-adopted after each hull rebuild; example drives the car with
    `setVelocity`. Tests: hasBody / getMass / setVelocity / applyImpulse on the car, a raycast names it, a prop's
@@ -38,7 +38,9 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
 
 ## Decisions
 
-- Q1 saved `SoftDamageComponent` scenes: pending.
+- Q1 saved scenes: no legacy compatibility at all (no `OldPluginType`, no component alias): nothing released uses
+  it; update wreck-arena's code and data (threepipe-webgi) in the same change (user, 2026-12-08). The `fit` boolean
+  migration on #271 was reverted for the same reason.
 - Q2 attaching to a `PhysicsBodyComponent`'s body: pending.
 - Q3 where the crush goes (package or threepipe core): pending.
 - Q4 cannon scope: pending.

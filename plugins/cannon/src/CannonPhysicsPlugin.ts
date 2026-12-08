@@ -2358,11 +2358,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     removeEventListener<T extends Extract<keyof CannonPhysicsPluginEventMap, string>>(type: T, listener: EventListener<CannonPhysicsPluginEventMap[T], T, this>): void {
-        super.removeEventListener(type, this._diag.added(listener))
+        super.removeEventListener(type, this._diag.added(type, listener))
     }
 
     hasEventListener<T extends Extract<keyof CannonPhysicsPluginEventMap, string>>(type: T, listener: EventListener<CannonPhysicsPluginEventMap[T], T, this>): boolean {
-        return super.hasEventListener(type, this._diag.added(listener))
+        return super.hasEventListener(type, this._diag.added(type, listener))
     }
 
 
@@ -2443,6 +2443,14 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             r.drive.from.set(position.x, position.y, position.z)
             r.drive.to.copy(r.drive.from)
             if (quaternion) { r.drive.fromRot.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w); r.drive.toRot.copy(r.drive.fromRot) }
+        }
+        // a kinematic target set before it is dropped (as Rapier resets its next kinematic pose): the next step would
+        // move the body from here back to it
+        if (r.target) {
+            r.target = null
+            this._targeted.delete(r)
+            r.body.velocity.setZero()
+            r.body.angularVelocity.setZero()
         }
         r.body.position.set(position.x, position.y, position.z)
         r.body.previousPosition.copy(r.body.position)

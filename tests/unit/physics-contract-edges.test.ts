@@ -56,14 +56,15 @@ function restingBoxInSensor(engine: PhysicsTestEngine) {
 }
 
 /** A 1 m box body made through the engine's own API (not from a component), in the plugin's world, and an object for it. */
-function engineBox(engine: PhysicsTestEngine, ctx: ReturnType<typeof setup>, x: number, y: number, z = 0, type: 'dynamic' | 'static' = 'dynamic', name = 'adopted') {
+function engineBox(engine: PhysicsTestEngine, ctx: ReturnType<typeof setup>, x: number, y: number, z = 0, type: 'dynamic' | 'static' | 'kinematic' = 'dynamic', name = 'adopted') {
     const object = ctx.add(new Mesh(new BoxGeometry(1, 1, 1)))
     object.name = name
     let body: any
     if (engine.name === 'rapier') {
-        body = ctx.plugin.physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {type: type === 'static' ? 'fixed' : 'dynamic', position: {x, y, z}}, {density: 1}).body
+        body = ctx.plugin.physics.addBox({x: 0.5, y: 0.5, z: 0.5}, {type: type === 'static' ? 'fixed' : type, position: {x, y, z}}, {density: 1}).body
     } else {
-        body = new CANNON.Body({mass: type === 'static' ? 0 : 1, type: type === 'static' ? CANNON.Body.STATIC : CANNON.Body.DYNAMIC, shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5))})
+        const t = type === 'static' ? CANNON.Body.STATIC : type === 'kinematic' ? CANNON.Body.KINEMATIC : CANNON.Body.DYNAMIC
+        body = new CANNON.Body({mass: type === 'dynamic' ? 1 : 0, type: t, shape: new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5))})
         body.position.set(x, y, z)
         // cannon-es keeps the bounds from the constructor (at the origin) until told the body moved
         body.aabbNeedsUpdate = true
@@ -874,6 +875,36 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(events[1]).toBe('touchBegin')
         expect(events[events.length - 1]).toBe('touchBegin')
         expect(events.filter(e => e === 'touchBegin').length).toBe(events.filter(e => e === 'touchEnd').length)
+    })
+
+    test('an adopted kinematic body teleported after a kinematic target: the pose wins, the target is dropped', () => {
+        const ctx = setup(engine)
+        const {object, body} = engineBox(engine, ctx, 0, 3, 0, 'kinematic')
+        ctx.plugin.adoptBody(object, body)
+        ctx.frame()
+        ctx.plugin.setKinematicTarget(object, {x: 4, y: 3, z: 0})
+        ctx.plugin.setPose(object, {x: -4, y: 3, z: 0})
+        ctx.frames(3)
+        const p = new Vector3()
+        ctx.plugin.getPose(object, p)
+        expect(p.x).toBeCloseTo(-4, 4)
+        const v = new Vector3()
+        ctx.plugin.getVelocity(object, v)
+        expect(v.length()).toBeLessThan(1e-6)
+    })
+
+    test('one callback on a guarded event (step) and an unguarded one: each is found and removed on its own', () => {
+        const ctx = setup(engine)
+        const fn = () => undefined
+        ctx.plugin.addEventListener('step', fn)
+        ctx.plugin.addEventListener('serialize', fn)
+        expect(ctx.plugin.hasEventListener('step', fn)).toBe(true)
+        expect(ctx.plugin.hasEventListener('serialize', fn)).toBe(true)
+        ctx.plugin.removeEventListener('serialize', fn)
+        expect(ctx.plugin.hasEventListener('serialize', fn)).toBe(false)
+        expect(ctx.plugin.hasEventListener('step', fn)).toBe(true)
+        ctx.plugin.removeEventListener('step', fn)
+        expect(ctx.plugin.hasEventListener('step', fn)).toBe(false)
     })
 
     test('a touching collider that changes body (a body added to it): the old body\'s touch ends, the new one\'s begins', () => {
