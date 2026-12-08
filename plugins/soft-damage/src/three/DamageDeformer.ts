@@ -1,8 +1,8 @@
 import {BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Vector3} from 'three'
 import type {DamageLattice, LatticeBinding} from '../lattice'
 import {matchShape, Quat} from '../shapematch'
-import {computeVertexNormalsFast} from './normals'
-import {updateDamageAttributes} from './attributes'
+import {computeTangentsFast, computeVertexNormalsFast} from './normals'
+import {initDamageAttributes, updateDamageAttributes} from './attributes'
 
 /** A mesh that follows the damage lattice ({@link DamageDeformer}). */
 export interface DeformedPart {
@@ -35,7 +35,7 @@ export interface DeformedPart {
 export interface RigidGroup {parts: DeformedPart[], rest: Float32Array, points: Float32Array, q: Quat}
 
 export interface DeformedPartOptions {
-    /** Write the damage attributes (call `initDamageAttributes` on the geometry first). Default false. */
+    /** Write the damage attributes the damage paint reads (added to the geometry when it has none). Default false. */
     paint?: boolean
     /** The rigid group this mesh moves with, if any. */
     rigid?: string | null
@@ -90,6 +90,8 @@ export class DamageDeformer {
         // the positions are written in place as the lattice moves: as a plain attribute of their own (an interleaved one
         // shares its array with the other attributes)
         const g = plainPositions(mesh.geometry as BufferGeometry)
+        // the attributes the damage paint reads, unless the geometry has them already
+        if (options.paint && !g.getAttribute('damage')) initDamageAttributes(g)
         const rest = Float32Array.from((g.getAttribute('position') as BufferAttribute).array as ArrayLike<number>)
         const group = options.rigid ?? null, rigid = group !== null, every = options.sample ?? 16
         if (rigid && options.toLattice) throw new Error('DamageDeformer.addMesh: a rigid mesh must be in the lattice\'s frame (no toLattice)')
@@ -160,6 +162,9 @@ export class DamageDeformer {
             // which jump between neighbouring tets where the lattice is sheared hard (dark bands along the mesh rows in
             // a pole notch); the positions are deformed on the CPU anyway, so the exact normals are cheap
             computeVertexNormalsFast(g)
+            // a tangent-space normal map reads the tangents: they follow the deformed surface too (kept as an attribute:
+            // removing it would change the material's program, a shader compile in the middle of a crash)
+            if (g.getAttribute('tangent')) computeTangentsFast(g)
             if (part.paint) updateDamageAttributes(g, part.binding, damage.crush, nodeGradients)
             p.needsUpdate = true
             ;(g.getAttribute('normal') as BufferAttribute).needsUpdate = true
