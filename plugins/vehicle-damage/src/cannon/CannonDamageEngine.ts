@@ -1,8 +1,8 @@
-import type * as CANNON from 'cannon-es'
+import type * as CANNON from '@threepipe/cannon-es'
 import type {DamageBodyEngine, DamagePrimitive} from '../impacts'
 import {add3, conj, cross3, qmul, Q4, rotate, sub3, V3, v3} from '../math'
 
-/** The cannon-es module the caller passes in (`import * as CANNON from 'cannon-es'`): nothing imports it at runtime. */
+/** The cannon-es module the caller passes in (`import * as CANNON from '@threepipe/cannon-es'`): nothing imports it at runtime. */
 export type CannonModule = typeof CANNON
 
 /**

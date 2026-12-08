@@ -5,7 +5,7 @@
  * `RigidImpacts` and `applyContact`. cannon-es has no crush (no contact filter per pair before its solver, no closest
  * points, no swept shape test): a heavy obstacle stops the body as a rigid contact, and dents it by that impulse.
  *
- * No runtime import of cannon-es: the module you pass in is used (`import * as CANNON from 'cannon-es'`).
+ * No runtime import of cannon-es: the module you pass in is used (`import * as CANNON from '@threepipe/cannon-es'`, threepipe's fork of cannon-es).
  * @module
  */
 export {CannonDamageBody} from './CannonDamageBody'

@@ -1,4 +1,4 @@
-import type * as CANNON from 'cannon-es'
+import type * as CANNON from '@threepipe/cannon-es'
 import {buildShellLattice, DamageLattice, DamageSolverOptions, DamageState, ShellLattice, ShellLatticeOptions} from '../lattice'
 import {CONTACT, damageReadouts, END_FACE} from '../contract'
 import {pointVelocity, RigidImpacts} from '../impacts'
