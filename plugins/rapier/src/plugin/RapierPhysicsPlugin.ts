@@ -549,6 +549,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._jointComps.delete(c)
             this._removeJoint(c)
         } else if (c instanceof CharacterControllerComponent) this._removeCharacter(c)
+        // the last one stopped (the scene stops): the removed bodies leave the world now, not at the next frame (their
+        // order is kept, see _flushRemovals). Until then the world still held them (a ragdoll's 12 after its stop)
+        if (!this._bodyComps.size && !this._colliderComps.size && !this._jointComps.size && !this._charComps.size) this._flushRemovals()
         this._settle()
     }
 

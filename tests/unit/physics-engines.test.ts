@@ -829,7 +829,8 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ragdoll.parts.length).toBe(0)
         expect(root.children.find((c: any) => c.isSkinnedMesh)!.frustumCulled).toBe(true)
         bones.forEach((b, i) => expect(b.quaternion.angleTo(saved[i])).toBeLessThan(1e-6))
-        expect(ctx.plugin.bodyCount).toBeLessThanOrEqual(2)
+        // every body left the world at the stop (the last component stopped)
+        expect(ctx.plugin.bodyCount).toBe(0)
     })
 
     test('removing the plugin restores the poses and keeps the components; adding one again rebuilds them', () => {

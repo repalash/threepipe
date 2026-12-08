@@ -7,6 +7,7 @@ import {
     LinearFilter,
     Material,
     NoColorSpace,
+    RenderTarget,
     RGBAFormat,
     UnsignedByteType,
     WebGLRenderTarget,
@@ -483,7 +484,7 @@ export class RenderPass2 extends ExtendedRenderPass {
 // of a render into it. three's resolve (WebGLTextures.updateMultisampleRenderTarget, at the end of a render) also
 // invalidates the renderbuffer after the copy, which would lose what was drawn so far; this one keeps it. Nothing to do
 // without MSAA, or with WEBGL_multisampled_render_to_texture (three then has no separate renderbuffer).
-function resolveMultisampleRect(renderer: IWebGLRenderer, target: WebGLRenderTarget, rect: Box2) {
+function resolveMultisampleRect(renderer: IWebGLRenderer, target: RenderTarget, rect: Box2) {
     if (!target.samples || rect.isEmpty()) return
     const props = renderer.properties.get(target) as {__webglMultisampledFramebuffer?: WebGLFramebuffer, __webglFramebuffer?: WebGLFramebuffer}
     if (!props.__webglMultisampledFramebuffer || !props.__webglFramebuffer) return
@@ -498,7 +499,7 @@ function resolveMultisampleRect(renderer: IWebGLRenderer, target: WebGLRenderTar
 }
 
 // The scissor of `target` to `rect` (uv, rounded out to pixels).
-function setScissorUv(target: WebGLRenderTarget, rect: Box2) {
+function setScissorUv(target: RenderTarget, rect: Box2) {
     const x0 = Math.max(0, Math.floor(rect.min.x * target.width)), y0 = Math.max(0, Math.floor(rect.min.y * target.height))
     const x1 = Math.min(target.width, Math.ceil(rect.max.x * target.width)), y1 = Math.min(target.height, Math.ceil(rect.max.y * target.height))
     target.scissor.set(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0))
