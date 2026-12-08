@@ -744,10 +744,15 @@ describe('VehicleDamagePlugin with components', () => {
         expect(ctx.physics.physics!.dynamicCount()).toBe(1)
         expect(comp.damage!.readouts().dent).toBe(dent)
         expect(body.linvel().z).toBeLessThan(-1)
-        // removed: a body of its own again
+        // removed: a body of its own again, from where the car is and moving on (not back at its start, at rest)
+        for (let i = 0; i < 10; i++) ctx.frame()
+        const at = {...body.translation()}, v = body.linvel().z
+        expect(v).toBeLessThan(-1)
         ctx.ecp.removeComponent(car as any, bc.uuid)
         ctx.frame()
         const again = comp.damage!.body
+        expect(Math.abs(again.translation().z - at.z)).toBeLessThan(0.2)
+        expect(again.linvel().z).toBeLessThan(0.5 * v)
         expect(again.isValid()).toBe(true)
         expect(ctx.physics.bodyOf(car)).toBe(again)
         expect(ctx.physics.physics!.dynamicCount()).toBe(1)
