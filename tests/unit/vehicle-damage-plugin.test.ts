@@ -866,6 +866,20 @@ describe('VehicleDamagePlugin body options', () => {
         return {ctx, car, comp, mesh, changes}
     }
 
+    test('a loose panel at rest asks for no more redraws (the viewer can go idle after a crash)', () => {
+        const {ctx, comp} = crash((_, c) => { c.body = {parts: [bumper]} }, 600)
+        const d = comp.damage!
+        expect(d.parts.states()).toEqual({bumper: 'detached'})
+        // everything asleep by now: the car's lattice and the panel's body
+        expect(d.damage.asleep).toBe(true)
+        expect(d.parts.parts[0].body!.isSleeping()).toBe(true)
+        ctx.viewer.setDirty.mockClear()
+        ;(ctx.viewer.renderManager.resetShadows as any).mockClear()
+        for (let i = 0; i < 10; i++) ctx.frame()
+        expect(ctx.viewer.renderManager.resetShadows).not.toHaveBeenCalled()
+        expect(ctx.viewer.setDirty.mock.calls.filter((c: unknown[]) => c[0] === ctx.damage).length).toBe(0)
+    })
+
     test('a panel coming loose mid-frame keeps its shape at the step it came off (not the last frame\'s)', () => {
         let diff = -1, moved = 0
         crash((ctx, c) => {
