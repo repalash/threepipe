@@ -63,13 +63,15 @@ export interface PartRuntime {
  */
 export class RapierDamageParts {
     readonly parts: PartRuntime[]
-    /** Told when a part changes state (its body: null once it is back on). */
-    onChange: ((id: string, state: PartState, body: RAPIER.RigidBody | null) => void) | null = null
     private readonly _groups: number
     private readonly _groupsClear: number
     private _seq = 0
 
-    constructor(readonly car: RapierDamageBody, specs: PartSpec[]) {
+    /**
+     * @param _onChange - told when a part changes state (its body: null once it is back on); the damage body sends it as
+     * its `partChanged` event
+     */
+    constructor(readonly car: RapierDamageBody, specs: PartSpec[], private readonly _onChange?: (id: string, state: PartState, body: RAPIER.RigidBody | null) => void) {
         this.parts = specs.map(spec => ({spec, state: 'attached', body: null, joint: null, mounts: (spec.mounts ?? []).map(() => true), carContactIn: -1,
             vPrev: null, hingeFrame: null, events: new Map(), angle: 0, load: 0, peak: 0, wear: 0, seq: 0}))
         const o = car.options, hull = o.groups ?? DEFAULT_HULL_GROUPS
@@ -306,7 +308,7 @@ export class RapierDamageParts {
         p.joint = joint
         p.vPrev = null
         p.state = 'hinged'
-        this.onChange?.(p.spec.id, p.state, p.body)
+        this._onChange?.(p.spec.id, p.state, p.body)
     }
 
     private _hang(p: PartRuntime) {
@@ -317,7 +319,7 @@ export class RapierDamageParts {
         p.joint.setContactsEnabled(false)
         p.vPrev = null
         p.state = 'hanging'
-        this.onChange?.(p.spec.id, p.state, p.body)
+        this._onChange?.(p.spec.id, p.state, p.body)
     }
 
     /** Frees a part: `pop` for one torn off by the crush (see below), none for one torn off its joint by load (it is
@@ -334,7 +336,7 @@ export class RapierDamageParts {
         }
         p.carContactIn = Math.round(CLEAR_DELAY / this.car.physics.dt)
         p.state = 'detached'
-        this.onChange?.(p.spec.id, p.state, p.body)
+        this._onChange?.(p.spec.id, p.state, p.body)
     }
 
     /** Keeps a force event's impulse on a loose part (for its joint load); true if it involved one. */
@@ -378,9 +380,10 @@ export class RapierDamageParts {
     private _reset(parts: PartRuntime[]) {
         for (const p of parts) {
             if (p.body) this.car.physics.removeBody(p.body)
+            const was = p.state
             p.body = null; p.joint = null; p.state = 'attached'; p.mounts = p.mounts.map(() => true); p.carContactIn = -1
             p.vPrev = null; p.hingeFrame = null; p.angle = 0; p.load = p.peak = p.wear = 0; p.seq = 0
-            this.onChange?.(p.spec.id, 'attached', null)
+            if (was !== 'attached') this._onChange?.(p.spec.id, 'attached', null)
         }
     }
 

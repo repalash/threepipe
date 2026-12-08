@@ -158,6 +158,7 @@ physics.onImpact(e => car.handleImpact(e))
 // steps the world; the car's hook steps the lattice every fixed step
 physics.update(dt)
 car.readouts() // the dent, the crush, the key points
+car.addEventListener('impact', e => console.log(e.kind, e.impulse)) // 'rigid' or 'crush', N s
 car.damage.positions // the deformed nodes, in the body's frame
 ```
 
@@ -177,10 +178,11 @@ car.damage.positions // the deformed nodes, in the body's frame
   and their momentum is conserved (they share the reactions).
 - **A driven obstacle** (a crash-test sled, a ram): `car.trackObstacle(body)`. It crushes whatever its mass (a lighter
   dynamic body than `heavyShare` of the car's is knocked away by the collider), and takes the reaction. A body held by
-  load-limited joints (a guard rail piece): `car.heldBy = collider => ...` returns true for it, the same.
+  load-limited joints (a guard rail piece): `car.heldBy = collider => key | null` (or the `heldBy` option) gives the
+  obstacle it is part of (a rail run's pieces share one key; null: not held), and it is treated the same.
 - **Loose panels** (`parts: PartSpec[]`): a hinged part (a door, a hood) swings on a revolute joint once its latch is
   crushed; a mounted part (a bumper) hangs from its last mount on a ball joint. Past `detach`, or when a joint's load
-  wears it out, the part is free. `car.parts.onChange = (id, state, body) => ...` is told of each change.
+  wears it out, the part is free. `car.addEventListener('partChanged', e => ...)` is told of each change.
 - `car.snapshot()` / `car.restore(state)` keep and put back the damage (the hull rebuilt from it, loose panels back
   on); `car.repairRegion(center, radius, amount)` repairs part of it and rebuilds the hull to match.
 - `car.reset()` gives a fresh lattice and hull; `car.dispose()` removes what it made, newest first (Rapier reuses
@@ -269,6 +271,10 @@ damage.xray = 'over'
   `loadVehicleDamageTextures(viewer, chipsUrl, steelUrl)` (none ship with the package).
 - **UI and serialization**: `enabled` and `xray` are in the plugin's UI and saved with the viewer config; Repair all
   and the count of damage bodies are in the UI.
+- **Events**: the plugin sends each car's damage events with its `object` and `component`: `impact` (`kind` 'rigid'
+  or 'crush', `impulse`, `closing`, `point`), `crushStart`, `crushEnd` (`reason` 'stopped', 'limit' or 'removed'),
+  `partChanged`, `settled` and `repaired`. Listeners on the plugin last across a car's rebuilds and repairs.
+  `damage.heldBy = collider => key | null` names the bodies held by load-limited joints for every car it makes.
 
 ### Differences from RapierPhysicsPlugin
 

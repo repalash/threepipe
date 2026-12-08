@@ -7,7 +7,7 @@
  * rebuilt from the dented lattice once the crush ends; a loose part hanging on its last mount holds its weight (the
  * joint load estimate, as in the wreck-arena game's tests); reset and dispose.
  */
-import {beforeAll, describe, expect, test} from 'vitest'
+import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
 import {Quaternion, Vector3} from 'three'
 import {RapierPhysics} from '../../plugins/rapier/src'
@@ -96,7 +96,7 @@ function wallCrash(speed = 50, seconds = 3, options: Partial<RapierDamageBodyOpt
     physics.onImpact(e => car.handleImpact(e))
     const box0 = {...car.hullBox.half}
     let impacts = 0
-    car.onImpact = () => { impacts++ }
+    car.addEventListener('impact', () => { impacts++ })
     physics.step()
     car.body.setLinvel({x: 0, y: 0, z: -kmh(speed)}, true)
     for (let i = 0; i < Math.round(seconds / physics.dt); i++) physics.step()
@@ -277,8 +277,8 @@ describe('RapierDamageBody', () => {
         physics.onImpact(e => roster.handleImpact(e))
         // while they rest against each other after the hit (until they are apart)
         let worst = 0, after = false, resting = false
-        a.onImpact = e => { if (resting) worst = Math.max(worst, e.impulse) }
-        b.onImpact = e => { if (resting) worst = Math.max(worst, e.impulse) }
+        a.addEventListener('impact', e => { if (resting) worst = Math.max(worst, e.impulse) })
+        b.addEventListener('impact', e => { if (resting) worst = Math.max(worst, e.impulse) })
         physics.step()
         a.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
         // the throttle: a car's drive force in second gear, 250 N m x 2.1 x 3.9 (final drive) / 0.31 m (wheel) = 6.6 kN,
@@ -343,7 +343,7 @@ describe('RapierDamageBody', () => {
             bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
         physics.onImpact(e => car.handleImpact(e))
         let stepReported = 0
-        car.onImpact = e => { stepReported += e.impulse }
+        car.addEventListener('impact', e => { stepReported += e.impulse })
         physics.step()
         car.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
         // the step that took most of the speed (the stop at the block): its momentum change and what was reported in it
@@ -729,7 +729,7 @@ describe('the crush (the body moves on through its crush)', () => {
         const car = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: 4 - 2.11}}})
         physics.onImpact(e => car.handleImpact(e))
         let impacts = 0, crushes = 0
-        car.onImpact = () => { impacts++ }
+        car.addEventListener('impact', () => { impacts++ })
         physics.step()
         car.body.setLinvel({x: 0, y: 0, z: kmh(30)}, true)
         for (let i = 0; i < 10; i++) { physics.step(); crushes = Math.max(crushes, car.numCrushes) }
@@ -749,7 +749,7 @@ describe('the crush (the body moves on through its crush)', () => {
         const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
         physics.onImpact(e => car.handleImpact(e))
         let closing = 0
-        car.onImpact = e => { closing = Math.max(closing, e.closing) }
+        car.addEventListener('impact', e => { closing = Math.max(closing, e.closing) })
         let nose = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
         // a 100 kg block 1 cm ahead of the nose, at the hull's mid height; the car at rest for a step, then set to
@@ -767,7 +767,7 @@ describe('the crush (the body moves on through its crush)', () => {
         const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
         physics.onImpact(e => car.handleImpact(e))
         let closing = 0, finite = true
-        car.onImpact = e => { closing = Math.max(closing, e.closing); finite &&= [e.point.x, e.point.y, e.point.z].every(Number.isFinite) }
+        car.addEventListener('impact', e => { closing = Math.max(closing, e.closing); finite &&= [e.point.x, e.point.y, e.point.z].every(Number.isFinite) })
         let side = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
         // a 300 kg bar 3 m long (under heavyShare: a prop), its centre at rest 1.4 m out from the car's side (+x), lying
@@ -796,7 +796,7 @@ describe('the crush (the body moves on through its crush)', () => {
             car.handleImpact(e)
         })
         let reported = 0
-        car.onImpact = e => { reported = Math.max(reported, e.impulse) }
+        car.addEventListener('impact', e => { reported = Math.max(reported, e.impulse) })
         let side = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
         // a 100 kg plank 4 m long and 0.5 m tall, flat against the side (+x) and coming in at 4 m/s: it meets the side's
@@ -825,7 +825,7 @@ describe('the crush (the body moves on through its crush)', () => {
             car.handleImpact(e)
         })
         let reported = 0
-        car.onImpact = e => { reported = Math.max(reported, e.impulse) }
+        car.addEventListener('impact', e => { reported = Math.max(reported, e.impulse) })
         let side = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) side = Math.max(side, lattice.restPos[3 * i])
         // the plank of the test above (100 kg, 4 m long, flat against the side, at 4 m/s) as one body of two 2 m halves
@@ -894,7 +894,7 @@ describe('the crush (the body moves on through its crush)', () => {
         const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: 0, z: 0}, linearDamping: 0}})
         physics.onImpact(e => car.handleImpact(e))
         let closing = 0
-        car.onImpact = e => { closing = Math.max(closing, e.closing) }
+        car.addEventListener('impact', e => { closing = Math.max(closing, e.closing) })
         // a 300 kg block (under heavyShare, 0.3 of the 1200 kg car: a prop, not a crush) coming down onto the roof at
         // 7.7 m/s (a 3 m fall). It touches several of the hull's cells, each a contact event with a share of its impulse
         // under the deadband (600 N s): they count together
@@ -909,6 +909,58 @@ describe('the crush (the body moves on through its crush)', () => {
         expect(hits.length).toBe(1)
         expect(hits[0].points).toBeGreaterThan(4)
         expect(car.readouts().dent).toBeGreaterThan(0.005)
+        physics.free()
+    })
+})
+
+describe('RapierDamageBody events', () => {
+    test('a 50 km/h wall crash: crushStart, crush impacts, crushEnd, then settled; repaired after reset; a throwing listener is isolated', () => {
+        const physics = world()
+        physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: 0, y: 1, z: -6})
+        let nose = -Infinity
+        for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
+        const car = new RapierDamageBody(physics, {lattice,
+            bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
+        physics.onImpact(e => car.handleImpact(e))
+        const log: string[] = []
+        const kinds = new Set<string>()
+        for (const t of ['crushStart', 'crushEnd', 'settled', 'repaired', 'partChanged'] as const) {
+            car.addEventListener(t, (e: any) => log.push(e.type + (e.reason ? ':' + e.reason : '')))
+        }
+        car.addEventListener('impact', e => { kinds.add(e.kind); if (log.at(-1) !== 'impact') log.push('impact') })
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        car.addEventListener('crushStart', () => { throw new Error('bad listener') })
+        physics.step()
+        car.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        for (let i = 0; i < 3 / physics.dt; i++) physics.step()
+        expect(log[0]).toBe('crushStart')
+        expect(log).toContain('impact')
+        expect(kinds.has('crush')).toBe(true)
+        const end = log.findIndex(e => e.startsWith('crushEnd'))
+        expect(end).toBeGreaterThan(0)
+        expect(['crushEnd:stopped', 'crushEnd:limit']).toContain(log[end])
+        expect(log.at(-1)).toBe('settled')
+        expect(err).toHaveBeenCalled()
+        err.mockRestore()
+        log.length = 0
+        car.reset()
+        expect(log).toEqual(['repaired'])
+        physics.free()
+    })
+
+    test('a light box knocked away: a rigid impact, no crush', () => {
+        const physics = world()
+        const car = new RapierDamageBody(physics, {lattice, bodyOptions: {position: {x: 0, y: ON_FLOOR, z: 0}}})
+        physics.onImpact(e => car.handleImpact(e))
+        const kinds: string[] = []
+        car.addEventListener('impact', e => kinds.push(e.kind))
+        car.addEventListener('crushStart', () => kinds.push('crushStart'))
+        physics.step()
+        const box = physics.addBox({x: 0.2, y: 0.2, z: 0.2}, {position: {x: 0, y: 0.7, z: 4}, linearVelocity: {x: 0, y: 0, z: -15}, ccd: true}, {density: 300})
+        expect(box).toBeTruthy()
+        for (let i = 0; i < 60; i++) physics.step()
+        expect(kinds).toContain('rigid')
+        expect(kinds).not.toContain('crushStart')
         physics.free()
     })
 })
@@ -1036,7 +1088,7 @@ describe('RapierDamageParts', () => {
         const car = new RapierDamageBody(physics, {lattice, parts: [bumper],
             bodyOptions: {ccd: true, angularDamping: 0.05, position: {x: 0, y: ON_FLOOR, z: -5.5 + nose + 0.01}, rotation: FACING_BACK}})
         const changes: string[] = []
-        car.parts.onChange = (id, state) => changes.push(`${id} ${state}`)
+        car.addEventListener('partChanged', e => changes.push(`${e.id} ${e.state}`))
         physics.onImpact(e => car.handleImpact(e))
         physics.step()
         car.body.setLinvel({x: 0, y: 0, z: -kmh(25)}, true)
