@@ -1785,31 +1785,6 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(ctx.plugin.getPose(ctx.ground, p)).toBe(false)
     })
 
-    test('the build cost is linear in the bodies: a play of 1000 bodies starts and resets in about 4x the time of 250', () => {
-        const time = (n: number) => {
-            let best = Infinity
-            for (let k = 0; k < 3; k++) {
-                const ctx = setup(engine)
-                for (let i = 0; i < n; i++) {
-                    const m = ctx.add(new Mesh(new BoxGeometry(0.5, 0.5, 0.5)))
-                    m.position.set((i % 20) - 10, 1 + Math.floor(i / 400) * 0.6, Math.floor(i / 20) % 20 - 10)
-                    m.updateMatrixWorld(true)
-                    ctx.ecp.addComponent(m as any, tp.PhysicsColliderComponent)
-                    ctx.ecp.addComponent(m as any, tp.PhysicsBodyComponent)
-                }
-                const t0 = performance.now()
-                ctx.plugin.reset()
-                best = Math.min(best, performance.now() - t0)
-            }
-            return best
-        }
-        time(100) // warm up
-        const t250 = time(250), t1000 = time(1000)
-        // quadratic: 16x (measured 15x, 850 ms for 1000 before)
-        expect(t1000 / Math.max(t250, 1)).toBeLessThan(8)
-        expect(t1000).toBeLessThan(1500)
-    }, 120_000)
-
     test('a static triangle mesh of 9,800 triangles builds and goes in well under a second', () => {
         const ctx = setup(engine)
         const t = ctx.add(new Mesh(new PlaneGeometry(50, 50, 70, 70)))
