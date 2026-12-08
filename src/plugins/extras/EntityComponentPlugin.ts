@@ -58,7 +58,10 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     stop() {
         if (!this._running) return
         this._running = false
-        for (const comp of this._orderedComponents()) {
+        // in reverse: a component stops before the ones it started after (teardown mirrors setup)
+        const comps = this._orderedComponents()
+        for (let i = comps.length - 1; i >= 0; i--) {
+            const comp = comps[i]
             // removed by another's stop: already stopped
             if (!this._live.has(comp)) continue
             try {
@@ -78,14 +81,14 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     }
 
     private readonly _components: Map<string, Object3DComponent> = new Map() // key = object.uuid + component.uuid
-    /** The components in their run order (see `Object3DComponent.UpdateOrder`), made again after an add or a removal. */
+    /** The components in their run order (see `Object3DComponent.ExecutionOrder`), made again after an add or a removal. */
     private _ordered: Object3DComponent[] | null = null
     /** The registered components (a frame hook passes over one removed during the same pass, after its stop). */
     private readonly _live = new Set<Object3DComponent>()
     private _orderedComponents(): readonly Object3DComponent[] {
-        // sort is stable: the same UpdateOrder keeps the order the components were added (the map's)
+        // sort is stable: the same ExecutionOrder keeps the order the components were added (the map's)
         return this._ordered ??= [...this._components.values()].sort((a, b) =>
-            (a.constructor.UpdateOrder ?? 0) - (b.constructor.UpdateOrder ?? 0))
+            (a.constructor.ExecutionOrder ?? 0) - (b.constructor.ExecutionOrder ?? 0))
     }
     private _typeToComponents: Map<string, Set<Object3DComponent>> = new Map() // key = component type
     readonly componentTypes: Map<string, TObject3DComponent> = new Map() // key = component type

@@ -1,7 +1,8 @@
 /**
- * EntityComponentPlugin's frame loop: components run by their class's UpdateOrder (the same value in the order they were
- * added) in start, stop, preFrame and update; a hook a component doesn't override is passed over; a hook returning true
- * asks for a render; update runs only while the plugin plays; an error in one component doesn't stop the others.
+ * EntityComponentPlugin's frame loop: components run by their class's ExecutionOrder (the same value in the order they
+ * were added) in start, preFrame and update, and in reverse in stop; a hook a component doesn't override is passed over;
+ * a hook returning true asks for a render; update runs only while the plugin plays; an error in one component doesn't
+ * stop the others.
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import {EventDispatcher, Object3D, Scene} from 'three'
@@ -35,7 +36,7 @@ function setup(running: boolean) {
 function loggingClasses(log: string[]) {
     const make = (name: string, order: number) => class extends tp.Object3DComponent {
         static ComponentType = 'FrameTest' + name
-        static UpdateOrder = order
+        static ExecutionOrder = order
         tag = name
         start() { log.push('start ' + this.tag) }
         stop() { log.push('stop ' + this.tag) }
@@ -46,7 +47,7 @@ function loggingClasses(log: string[]) {
 }
 
 describe('EntityComponentPlugin frame loop', () => {
-    test('components run by UpdateOrder, the same order in the order they were added, in every hook', () => {
+    test('components run by ExecutionOrder, the same order in the order they were added; stop in reverse', () => {
         const log: string[] = []
         const {Early, Mid, Late} = loggingClasses(log)
         const {ecp, add, frame} = setup(false)
@@ -64,7 +65,8 @@ describe('EntityComponentPlugin frame loop', () => {
             ...order.map(n => 'start ' + n),
             ...order.map(n => 'preFrame ' + n),
             ...order.map(n => 'update ' + n),
-            ...order.map(n => 'stop ' + n),
+            // stop in reverse: teardown mirrors setup
+            ...[...order].reverse().map(n => 'stop ' + n),
         ])
     })
 
@@ -95,7 +97,7 @@ describe('EntityComponentPlugin frame loop', () => {
         const spawnAt = add()
         class Changer extends tp.Object3DComponent {
             static ComponentType = 'FrameTestChanger'
-            static UpdateOrder = -100
+            static ExecutionOrder = -100
             preFrame() {
                 ecp.removeComponent(victimObject as any, victim.uuid)
                 ecp.addComponent(spawnAt as any, Mid)

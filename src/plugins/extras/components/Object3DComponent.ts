@@ -14,12 +14,12 @@ export class Object3DComponent {
     static StateProperties: ComponentDefn['StateProperties'] = [/* 'enabled'*/]
     static ComponentType = 'Object3DComponent'
     /**
-     * When this class's components run relative to others in `start`, `stop`, `preFrame` and `update`: lower first
-     * (negative runs before the default 0), the same value in the order the components were added. As Unity's script
-     * execution order. All components run after the physics step (the physics plugins step before them). Read when
-     * components are added or removed.
+     * When this class's components run relative to others in `start`, `preFrame` and `update`: lower first (negative
+     * runs before the default 0), the same value in the order the components were added; `stop` runs in the reverse
+     * order (a component stops before the ones it started after). As Unity's script execution order. All components run
+     * after the physics step (the physics plugins step before them). Read when components are added or removed.
      */
-    static UpdateOrder = 0
+    static ExecutionOrder = 0
     readonly isObject3DComponent = true
 
     protected _object: IObject3D | null = null
