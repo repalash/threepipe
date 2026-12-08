@@ -146,6 +146,21 @@ generator modules, the source `.blend` next to its GLB. Each has the fields it n
 | `map_urls`, `normal_convention` | a map set: `{color, normal, roughness, displacement, ao?, metalness?, opacity?}`, and `opengl` or `directx` |
 | `metadata` | anything else: `zip`, `entry` (the file in a zip to open), `count`, `version` |
 
+#### Stable links
+
+`https://cloud.threepipe.org/api/v1/assets/<set>/<name>` redirects (302) to the asset's default file, wherever it is
+(threepipe's buckets or the source). Use it when you want a link that keeps working if the file moves, for example when
+threepipe starts hosting a file it links to today. `format`, `res` and `lod` pick another file; a 404 lists the files
+there are:
+
+```ts
+await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset?res=2k', {fileExtension: 'hdr'})
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/models/saguaro?lod=1', {fileExtension: 'glb'})
+```
+
+The link has no file extension, so pass `fileExtension` (the file's format, or its `load_as`). Each
+request through a link is counted (which assets are used), so prefer the file's own `url` in a loop that loads it often.
+
 ### Authors
 
 ```json
