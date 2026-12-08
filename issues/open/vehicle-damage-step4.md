@@ -73,6 +73,6 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
   game's notes; `./plugin` exports what its doc says (5fe08714, c90d9b6c).
 - [x] 3 adoptBody (#269 0dda0ab4, core fix on #304 74f334df: a re-adopt after a collider swap keeps the body's
   touches, PhysicsPairTracker.replaced)
-- [ ] 4 external colliders (core, #304) then attach  - [ ] 5 crush.ts + cannon rigid hits
+- [ ] 4 external colliders (core on #304 done: collider providers, physics-collider-provider.md) then attach  - [ ] 5 crush.ts + cannon rigid hits
 - [ ] 6 events (+ core raise method, #304)  - [ ] 7 snapshot / restore  - [ ] 8 options and scaling  - [ ] 9 surface
 

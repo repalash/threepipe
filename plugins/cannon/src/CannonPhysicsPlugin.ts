@@ -96,10 +96,8 @@ interface Binding {
     fixed: boolean
 }
 
-/** Options of {@link CannonPhysicsPlugin.adoptBody}. */
-export interface AdoptBodyOptions {
-    /** The object follows the body, as the component bodies' objects do (default true). */
-    follow?: boolean
+/** The event options of shapes the plugin did not make: an adopted body's ({@link CannonPhysicsPlugin.adoptBody}), a provider's ({@link CannonPhysicsPlugin.setColliderProvider}). */
+export interface ExternalColliderOptions {
     /** Its shapes send touch events (`touchBegin`/`touchEnd`, `colliderTouchBegin`...; default false). */
     contactEvents?: boolean
     /** Its shapes send `hit` events at the start of a contact (default false). */
@@ -108,8 +106,29 @@ export interface AdoptBodyOptions {
     hitThreshold?: number
 }
 
-/** An adopted body's settings and its shapes' infos (see adoptBody). */
-interface AdoptedState {
+/** Options of {@link CannonPhysicsPlugin.adoptBody}. */
+export interface AdoptBodyOptions extends ExternalColliderOptions {
+    /** The object follows the body, as the component bodies' objects do (default true). */
+    follow?: boolean
+}
+
+/**
+ * Shapes a package brings for the body of an object's {@link PhysicsBodyComponent} (a vehicle's damage hull), see
+ * {@link CannonPhysicsPlugin.setColliderProvider}.
+ */
+export interface CannonColliderProvider {
+    /** Puts the shapes on `body` (the object's PhysicsBodyComponent's body, just made or remade) and returns them. */
+    attach(body: CANNON.Body): readonly CANNON.Shape[]
+    /** Takes its shapes off `body`: the body goes (removed, rebuilt, the play stopped) or the provider was replaced. */
+    detach(body: CANNON.Body): void
+    /** Its shapes now (read by refreshColliders, after the provider changed them itself). */
+    colliders(): readonly CANNON.Shape[]
+    /** The mass its shapes bring (kg), added to the body's (cannon-es has one mass per body); none: 0. */
+    mass?(): number
+}
+
+/** Shapes the plugin did not make, an adopted body's or a provider's: their event options and infos (one per shape). */
+interface ExternalShapes {
     contactEvents: boolean
     hitEvents: boolean
     hitThreshold: number
@@ -117,11 +136,20 @@ interface AdoptedState {
     infos: Map<CANNON.Shape, ColliderInfo>
 }
 
+/** A provider's shapes on a body component's body (see setColliderProvider). */
+interface ProvidedState extends ExternalShapes {
+    provider: CannonColliderProvider
+    /** Its shapes on the body, as attached or last refreshed. */
+    shapes: CANNON.Shape[]
+}
+
 /** A body of a body component, a character, a fixed collider component, or one made with cannon-es and adopted (see adoptBody). */
 interface BodyRecord {
     /** Null: an adopted body (the caller's, not built or removed by the plugin; in `_adopted`, never in `_records`). */
     owner: PhysicsBodyComponent | CharacterControllerComponent | PhysicsColliderComponent | null
-    adopted: AdoptedState | null
+    adopted: ExternalShapes | null
+    /** A provider's shapes on a body component's body (not in `colliders`: the plugin neither builds nor removes them). */
+    provided: ProvidedState | null
     object: IObject3D
     body: CANNON.Body
     type: BodyType
@@ -163,6 +191,8 @@ interface ColliderInfo {
     bodyObject: IObject3D
     record: BodyRecord | null
     comp: PhysicsColliderComponent | null
+    /** The adopted body's or provider's shapes it is one of (their event options); null: the plugin made it. */
+    ext: ExternalShapes | null
     contactEvents: boolean
     hitEvents: boolean
     hitThreshold: number
@@ -250,8 +280,9 @@ export interface CannonPhysicsPluginEventMap extends PhysicsPluginEventMap {
      */
     bodyBuilt: {component: PhysicsBodyComponent | CharacterControllerComponent, object: IObject3D, body: CANNON.Body}
     /**
-     * The shapes of a collider were made: of a collider component (`component`), or a body's fallback from its meshes or
-     * a character's (`component` null). Several for one collider: a capsule is spheres and a cylinder, a static triangle
+     * The shapes of a collider were made: of a collider component (`component`), or a body's fallback from its meshes, a
+     * character's or one shape a collider provider attached to a new body (`component` null, see
+     * {@link CannonPhysicsPlugin.setColliderProvider}). Several for one collider: a capsule is spheres and a cylinder, a static triangle
      * mesh thin prisms. `body` is the body they are on: a fixed collider's own static body (cannon-es has no collider
      * without a body); a big static triangle mesh's prisms are spread over more static bodies (each shape's `body`).
      */
@@ -926,13 +957,18 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         viewer.getPlugin(EntityComponentPlugin)?.removeEventListener('unregisterComponent', this._onUnregister)
         // the adopted bodies are given back (they stay in the world, the caller's)
         for (const r of [...this._adopted.values()]) this._release(r)
+        // the bodies go (their providers detached); the providers are forgotten
         this._teardown(false)
+        this._providers = new WeakMap()
         this._comps.clear()
         this._debugView?.group.removeFromParent()
         super.onRemove(viewer)
     }
 
     dispose() {
+        // still built (disposed without its removal): the providers take their shapes off first
+        for (const r of this._records.values()) this._detachProvider(r)
+        this._providers = new WeakMap()
         this._debugView?.dispose()
         this._debugView = null
         this.world = null
@@ -946,6 +982,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     private readonly _records = new Map<NonNullable<BodyRecord['owner']>, BodyRecord>()
     /** The adopted bodies' records, by object (see adoptBody); in `_byObject` too, never in `_records`. */
     private readonly _adopted = new Map<Object3D, BodyRecord>()
+    /**
+     * The collider providers by object, with their options (see setColliderProvider): kept while no body uses them (weak:
+     * an object dropped without unsetting its provider is not held).
+     */
+    private _providers = new WeakMap<Object3D, {provider: CannonColliderProvider, options: ExternalColliderOptions}>()
     private readonly _byObject = new Map<Object3D, BodyRecord>()
     private readonly _characters = new Map<CharacterControllerComponent, CharacterRecord>()
     private readonly _joints = new Map<PhysicsJointComponent, JointRecord>()
@@ -997,7 +1038,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (r && r.body !== body) { this._release(r); r = undefined }
         if (!r) {
             r = {
-                owner: null, adopted: {contactEvents: false, hitEvents: false, hitThreshold: 0, infos: new Map()}, object: object as IObject3D, body,
+                owner: null, adopted: {contactEvents: false, hitEvents: false, hitThreshold: 0, infos: new Map()}, provided: null, object: object as IObject3D, body,
                 type: 'dynamic', mass: 0, gravityScale: 1, colliders: new Map(), seq: 0, fallback: false, drive: null, binding: null, target: null,
                 preLin: null, preAng: null, volumeMass: 0, ownInfo: null, chunks: null,
             }
@@ -1005,33 +1046,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             this._byObject.set(object, r)
         }
         const a = r.adopted!
-        a.contactEvents = !!options.contactEvents
-        a.hitEvents = !!options.hitEvents
-        a.hitThreshold = options.hitThreshold ?? 0
+        setExternalOptions(a, options)
         this._typed(r)
-        // the shapes gone since the last adopt: replaced by the new ones, their touches end after the next step unless
-        // carried on, behind the new shapes' begins (no body-level end and begin in between); those still there keep
-        // their infos (their pairs carry on)
-        for (const [s] of a.infos) if (!body.shapes.includes(s)) this._dropAdoptedShape(r, s, true)
-        const fresh: CANNON.Shape[] = []
-        for (const s of body.shapes) {
-            let info = a.infos.get(s)
-            if (!info) {
-                info = {
-                    live: 1, volume: 0, object: r.object, bodyObject: r.object, record: r, comp: null, contactEvents: false, hitEvents: false,
-                    hitThreshold: 0, sensor: false, materialId: 0, layer: 1, mask: 0xffff, id: ++this._infoId, desc: null,
-                }
-                a.infos.set(s, info)
-                this._shapeInfo.set(s, info)
-                this._pairs.built(info)
-                fresh.push(s)
-            }
-            this._readAdoptedInfo(info, a, s)
-            if (s.collisionFilterMask & 0xffff) this._masklessShapes.delete(s)
-            else this._masklessShapes.add(s)
-        }
+        this._takeShapes(r, a, body.shapes)
         r.colliders.set(null, body.shapes.slice())
-        if (fresh.length) this._seedContacts(body, fresh)
         const follow = options.follow ?? true
         if (follow && !r.binding) this._bindRecord(r)
         else if (!follow && r.binding) this._unbindRecord(r)
@@ -1059,7 +1077,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     private _release(r: BodyRecord) {
         this._adopted.delete(r.object)
         if (this._byObject.get(r.object) === r) this._byObject.delete(r.object)
-        for (const s of [...r.adopted!.infos.keys()]) this._dropAdoptedShape(r, s)
+        for (const s of [...r.adopted!.infos.keys()]) this._dropExternalShape(r.adopted!, s)
         r.colliders.clear()
         this._unbindRecord(r)
         this._targeted.delete(r)
@@ -1112,18 +1130,47 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     /**
-     * An adopted shape leaves the plugin: its touches wait (ended in settle unless it comes back; with `replaced`, after
-     * the next step, see PhysicsPairTracker.replaced).
+     * Takes `now` as the shapes of `ext` on the record's body (an adopt, a provider's attach or refresh). The shapes gone
+     * are replaced by the new ones: their touches end after the next step unless carried on, behind the new shapes'
+     * begins (no body-level end and begin in between). Those still there keep their infos (their pairs carry on), with
+     * the options now; the new ones are registered, and seeded when the body is in the world (a body just made has no
+     * contacts yet: they begin with its first step).
      */
-    private _dropAdoptedShape(r: BodyRecord, s: CANNON.Shape, replaced = false) {
-        const info = r.adopted!.infos.get(s)
-        r.adopted!.infos.delete(s)
+    private _takeShapes(r: BodyRecord, ext: ExternalShapes, now: readonly CANNON.Shape[]) {
+        for (const [s] of ext.infos) if (!now.includes(s)) this._dropExternalShape(ext, s, true)
+        const fresh: CANNON.Shape[] = []
+        for (const s of now) {
+            let info = ext.infos.get(s)
+            if (!info) {
+                info = {
+                    live: 1, volume: 0, object: r.object, bodyObject: r.object, record: r, comp: null, ext, contactEvents: false, hitEvents: false,
+                    hitThreshold: 0, sensor: false, materialId: 0, layer: 1, mask: 0xffff, id: ++this._infoId, desc: null,
+                }
+                ext.infos.set(s, info)
+                this._shapeInfo.set(s, info)
+                this._pairs.built(info)
+                fresh.push(s)
+            }
+            this._readExternalInfo(info, ext, s)
+            if (s.collisionFilterMask & 0xffff) this._masklessShapes.delete(s)
+            else this._masklessShapes.add(s)
+        }
+        if (fresh.length && this.world!.bodies.includes(r.body)) this._seedContacts(r.body, fresh)
+    }
+
+    /**
+     * A shape of an adopted body or a provider leaves the plugin: its touches wait (ended in settle unless it comes back;
+     * with `replaced`, after the next step, see PhysicsPairTracker.replaced).
+     */
+    private _dropExternalShape(ext: ExternalShapes, s: CANNON.Shape, replaced = false) {
+        const info = ext.infos.get(s)
+        ext.infos.delete(s)
         this._unregisterShape(s)
         if (replaced && info && info.live <= 0) this._pairs.replaced(info)
     }
 
-    /** An adopted shape's info: the body's event options, its filter and sensor from the shape. */
-    private _readAdoptedInfo(info: ColliderInfo, a: AdoptedState, s: CANNON.Shape) {
+    /** An adopted body's or provider's shape's info: the event options, its filter and sensor from the shape. */
+    private _readExternalInfo(info: ColliderInfo, a: ExternalShapes, s: CANNON.Shape) {
         info.contactEvents = a.contactEvents
         info.hitEvents = a.hitEvents
         info.hitThreshold = a.hitThreshold
@@ -1139,6 +1186,143 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (!r) return
         console.warn('CannonPhysicsPlugin: a component body or character on an adopted object; the adopted body is released', object)
         this._release(r)
+    }
+
+    /**
+     * Shapes a package brings for the body of `object`'s {@link PhysicsBodyComponent} (a vehicle's damage hull, rebuilt
+     * as it dents), in place of the fallback shape a body without collider components gets from its meshes. The
+     * component's body stays as it is (its controllers, joints, mass, damping, the contract methods) and its collider
+     * components build as usual.
+     *
+     * Each time the component's cannon-es body is made (the play starts, a reset, a setting that remakes the body) the
+     * plugin calls `provider.attach(body)`, after the component's own shapes and before the mass and the build events.
+     * The shapes it returns take part as an adopted body's do: each one a collider for the events and queries, which
+     * name `object` (its layer and mask its collision filter group and mask; a shape without `collisionResponse` is a
+     * sensor); touch and hit events by `options` (a sensor's always); `colliderBuilt` for each (`component` null). A
+     * rebuild of the component's shapes on the same body leaves them as they are. Before the body goes (removed, remade,
+     * the play stopped) they leave the plugin and `provider.detach(body)` is called; a remade body's new shapes carry
+     * the body's touches on (no body-level end and begin). After the provider changed its shapes itself:
+     * {@link refreshColliders}.
+     *
+     * Mass: cannon-es has one mass per body: the component's (its `mass`, else its collider components' volume x
+     * density) plus `provider.mass()`; 1 kg when both are 0.
+     *
+     * Kept while the object has no started body (set before the play, or on an object without a body component) and
+     * used when the body is made; kept over the play's stop. `null`, or another provider, detaches the current one (its
+     * shapes' touches end now, as {@link releaseBody}'s), builds the body's shapes again (the fallback may come back) and
+     * attaches the new one; the same provider again takes the new options. Removing the plugin detaches and forgets all.
+     * Not for a character (its collider is its own): ignored, warned.
+     */
+    setColliderProvider(object: Object3D, provider: CannonColliderProvider | null, options: ExternalColliderOptions = {}) {
+        if (provider && EntityComponentPlugin.GetComponent(object as IObject3D, CharacterControllerComponent)) {
+            console.warn('CannonPhysicsPlugin.setColliderProvider: a character\'s collider is its own; ignored', object)
+            return
+        }
+        const set = this._providers.get(object)
+        const r = this._byObject.get(object)
+        if (provider && set?.provider === provider) {
+            set.options = {...options}
+            const s = r?.provided
+            if (r && s) {
+                setExternalOptions(s, options)
+                this._takeShapes(r, s, s.shapes)
+            }
+            return
+        }
+        if (!provider && !set) return
+        if (provider) this._providers.set(object, {provider, options: {...options}})
+        else this._providers.delete(object)
+        if (!r || !(r.owner instanceof PhysicsBodyComponent)) return
+        this._detachProvider(r)
+        // the fallback comes back without a provider, goes with one; the new provider is attached in the build
+        this._buildColliders(r)
+        this._pairs.settle()
+        this._needsRedraw = true
+    }
+
+    /**
+     * The provider of `object` changed its shapes on the body itself (a rebuilt hull): those gone leave the plugin
+     * (their touches end after the next step unless a new shape carries them on: no body-level end and begin), the new
+     * ones join (registered, and begun in the contacts they are in already), those kept keep their touches. The body's
+     * mass (with `provider.mass()` now), inertia and bounds again. Nothing when the object has no started body with a
+     * provider.
+     */
+    refreshColliders(object: Object3D) {
+        const r = this._byObject.get(object), s = r?.provided
+        if (!r || !s) return
+        const now = this._providerShapes(r, s.provider.colliders())
+        this._takeShapes(r, s, now)
+        s.shapes = now
+        const mass = r.body.mass
+        this._applyMass(r)
+        if (r.body.mass !== mass) {
+            // as a change of the component's mass: it wakes, its springs take the new mass
+            if (r.type === 'dynamic') r.body.wakeUp()
+            this._respringJointsOf(r.body)
+        }
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._pairs.settle()
+        this._needsRedraw = true
+    }
+
+    /** Attaches the object's provider (if any) to its body component's body, just made or with a new provider. */
+    private _attachProvider(r: BodyRecord) {
+        const set = this._providers.get(r.object)
+        if (!set || !(r.owner instanceof PhysicsBodyComponent)) return false
+        const s: ProvidedState = {provider: set.provider, contactEvents: false, hitEvents: false, hitThreshold: 0, infos: new Map(), shapes: []}
+        setExternalOptions(s, set.options)
+        r.provided = s
+        let shapes: readonly CANNON.Shape[] = []
+        // guarded as the build listeners: a throw must not leave the body half made
+        try {
+            shapes = set.provider.attach(r.body) ?? []
+        } catch (err) {
+            this._diag.report('a collider provider\'s attach threw (the body has none of its shapes)', err)
+        }
+        s.shapes = this._providerShapes(r, shapes)
+        this._takeShapes(r, s, s.shapes)
+        return true
+    }
+
+    /**
+     * Takes the provider's shapes off a body component's body (it goes, is remade, or the provider changed): they leave
+     * the plugin first (with `replaced`, a remade body's new shapes carry their touches on), then `detach`.
+     */
+    private _detachProvider(r: BodyRecord, replaced = false) {
+        const s = r.provided
+        if (!s) return
+        r.provided = null
+        for (const sh of s.shapes) this._dropExternalShape(s, sh, replaced)
+        try {
+            s.provider.detach(r.body)
+        } catch (err) {
+            this._diag.report('a collider provider\'s detach threw', err)
+        }
+    }
+
+    /** The provider's shapes on the record's body; one elsewhere is left out (warned): its events would name the wrong body. */
+    private _providerShapes(r: BodyRecord, shapes: readonly CANNON.Shape[]) {
+        const out: CANNON.Shape[] = []
+        for (const s of shapes) {
+            if (out.includes(s)) continue
+            if (s.body === r.body) out.push(s)
+            else this._diag.warnOnce('providerShape', 'CannonPhysicsPlugin: a collider provider gave a shape that is not on the body; left out', s)
+        }
+        return out
+    }
+
+    /** The mass a provider's shapes bring (kg; 0 without a provider, a `mass`, or a positive one). */
+    private _providedMass(r: BodyRecord) {
+        const p = r.provided?.provider
+        if (!p?.mass) return 0
+        let m = 0
+        try {
+            m = p.mass()
+        } catch (err) {
+            this._diag.report('a collider provider\'s mass threw (taken as 0)', err)
+        }
+        return m > 0 ? m : 0
     }
 
     /** An adopted body's type read from the body (the caller can change it); a component's as built. */
@@ -1298,7 +1482,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             // the type changed: rebuilt where it is, moving on as it was
             const lin = b.velocity.clone(), ang = b.angularVelocity.clone()
             const pos = b.position.clone(), rot = b.quaternion.clone()
-            this._removeRecord(r)
+            this._removeRecord(r, true)
             this._createBody(c, {pos, rot, lin, ang}, r.ownInfo)
         }
         this._needsRedraw = true
@@ -1459,7 +1643,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (c.lockRotation.some(Boolean)) body.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
         this._applyBodyOptions(body, this.bodyOptions?.(c))
         const r: BodyRecord = {
-            owner: c, adopted: null, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            owner: c, adopted: null, provided: null, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: ownInfo ?? null, chunks: null,
         }
         this._records.set(c, r)
@@ -1481,7 +1665,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             this._boundDirty = true
         } else this._bindRecord(r) // dynamic, and static (written again only under a moving parent)
         // the body as the plugin leaves it, in the world: a listener's tweaks are not undone by the plugin's own setup
-        this._colliderBuiltEvents(r)
+        this._colliderBuiltEvents(r, true)
         if (this._records.get(c) === r) this.dispatchEvent({type: 'bodyBuilt', component: c, object: o, body})
         for (const above of this._boundsUsersFrom(o.parent)) this._buildColliders(above)
         this._jointsDirty = true
@@ -1512,11 +1696,16 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         return rebuild
     }
 
-    /** Removes a record's body, its shapes' infos and its binding (the pose is left to the caller). */
-    private _removeRecord(r: BodyRecord) {
+    /**
+     * Removes a record's body, its shapes' infos and its binding (the pose is left to the caller). `replaced`: the body
+     * is remade at once (its provider's new shapes carry the touches on, see setColliderProvider).
+     */
+    private _removeRecord(r: BodyRecord, replaced = false) {
         if (!r.owner || this._records.get(r.owner) !== r) return
         this._records.delete(r.owner)
         if (this._byObject.get(r.object) === r) this._byObject.delete(r.object)
+        // a provider's shapes leave first, then the provider takes them off; the body goes after
+        this._detachProvider(r, replaced)
         for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
         r.colliders.clear()
         this._unbindRecord(r)
@@ -1625,7 +1814,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const pose = worldPose(c.object)
         const body = this._newBody('static', pose.position, pose.quaternion)
         const r: BodyRecord = {
-            owner: c, adopted: null, object: c.object, body, type: 'static', mass: 0, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            owner: c, adopted: null, provided: null, object: c.object, body, type: 'static', mass: 0, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: null, chunks: null,
         }
         const desc = shapeFromCollider(c, c.object, pose, false, isPhysicsBodyObject)
@@ -1755,7 +1944,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         let info = c ? this._infos.get(c) : r.ownInfo
         if (!info) {
             info = {
-                live: 0, volume: 0, object, bodyObject: object, record: null, comp: c, contactEvents: false, hitEvents: false,
+                live: 0, volume: 0, object, bodyObject: object, record: null, comp: c, ext: null, contactEvents: false, hitEvents: false,
                 hitThreshold: 0, sensor: false, materialId: 0, layer: 1, mask: 0xffff, id: ++this._infoId, desc,
             }
             if (c) this._infos.set(c, info)
@@ -1820,15 +2009,30 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         body.aabbNeedsUpdate = true
     }
 
-    /** Removes every shape of a body (cannon-es's removeShape, without its per-shape updates; the caller updates). */
+    /**
+     * Removes every shape of a body but a provider's (cannon-es's removeShape, without its per-shape updates; the caller
+     * updates).
+     */
     private _clearShapes(r: BodyRecord) {
         for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
         r.colliders.clear()
         const b = r.body
-        for (const s of b.shapes) s.body = null
-        b.shapes.length = 0
-        b.shapeOffsets.length = 0
-        b.shapeOrientations.length = 0
+        const keep = r.provided?.shapes
+        if (keep?.length) {
+            // a provider's shapes stay on the body (see setColliderProvider), with their offsets and orientations
+            for (let i = b.shapes.length - 1; i >= 0; i--) {
+                if (keep.includes(b.shapes[i])) continue
+                b.shapes[i].body = null
+                b.shapes.splice(i, 1)
+                b.shapeOffsets.splice(i, 1)
+                b.shapeOrientations.splice(i, 1)
+            }
+        } else {
+            for (const s of b.shapes) s.body = null
+            b.shapes.length = 0
+            b.shapeOffsets.length = 0
+            b.shapeOrientations.length = 0
+        }
         b.aabbNeedsUpdate = true
         this._removeChunks(r)
     }
@@ -1875,8 +2079,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     /**
-     * (Re)creates a body's shapes: its collider components (on its object and below, down to another body) or a fallback.
-     * `events`: send their `colliderBuilt` now (a new body sends them once it is in the world, see _createBody).
+     * (Re)creates a body's shapes: its collider components (on its object and below, down to another body), or a
+     * fallback when there are none and no collider provider. A provider attaches to a body just made (or after it
+     * changed, see setColliderProvider); on the same body its shapes stay as they are. `events`: send their
+     * `colliderBuilt` now (a new body sends them once it is in the world, see _createBody).
      */
     private _buildColliders(r: BodyRecord, events = true) {
         if (!(r.owner instanceof PhysicsBodyComponent)) return
@@ -1908,7 +2114,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             r.colliders.set(c, shapes)
             volumeMass += shapeVolume(desc!.shape) * c.density
         }
-        r.fallback = !r.colliders.size
+        r.fallback = !r.colliders.size && !this._providers.has(r.object)
         if (r.fallback) {
             const desc = shapeFromObject(r.object, {frame, dynamic, skip: isPhysicsBodyObject})
             const shapes = desc ? this._addShapes(r, desc, null, r.object, this.fallbackShapeOptions?.(owner)) : []
@@ -1918,20 +2124,26 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             } else console.warn('PhysicsBodyComponent: no geometry to make a collider from', r.object)
         }
         r.volumeMass = volumeMass
+        const attached = !r.provided && this._attachProvider(r)
         this._applyMass(r)
         this._debugDirty = true
         if (this._debugView) this._debugView.needsRebuild = true
         this._needsRedraw = true
-        if (events) this._colliderBuiltEvents(r)
+        if (events) this._colliderBuiltEvents(r, attached)
         for (const other of previous) this._buildColliders(other)
     }
 
-    /** `colliderBuilt` for each collider of a body just (re)built. */
-    private _colliderBuiltEvents(r: BodyRecord) {
+    /** `colliderBuilt` for each collider of a body just (re)built, and with `provided` each shape its provider just attached. */
+    private _colliderBuiltEvents(r: BodyRecord, provided = false) {
         for (const [comp, shapes] of [...r.colliders]) {
             // a listener may have rebuilt or removed the body: only the shapes it still has
             if (r.colliders.get(comp) !== shapes) continue
             this.dispatchEvent({type: 'colliderBuilt', component: comp, object: comp?.object ?? r.object, body: r.body, shapes})
+        }
+        if (!provided || !r.provided) return
+        for (const s of r.provided.shapes.slice()) {
+            if (!r.provided?.shapes.includes(s)) continue
+            this.dispatchEvent({type: 'colliderBuilt', component: null, object: r.object, body: r.body, shapes: [s]})
         }
     }
 
@@ -1949,12 +2161,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         if (o.fixedRotation !== undefined) b.fixedRotation = o.fixedRotation
     }
 
-    /** The body's mass (given, or from its colliders' density and volume), inertia and bounds, after its shapes changed. */
+    /**
+     * The body's mass (given, or from its colliders' density and volume, plus a provider's), inertia and bounds, after
+     * its shapes changed.
+     */
     private _applyMass(r: BodyRecord) {
         const b = r.body
         if (r.type === 'dynamic') {
-            const fromVolume = r.volumeMass
-            b.mass = r.mass > 0 ? r.mass : fromVolume > 0 ? fromVolume : 1
+            const total = (r.mass > 0 ? r.mass : r.volumeMass) + this._providedMass(r)
+            b.mass = total > 0 ? total : 1
         } else b.mass = 0
         b.updateMassProperties()
         b.updateBoundingRadius()
@@ -1987,7 +2202,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const extra = this.characterOptions?.(c)
         this._applyBodyOptions(body, extra?.body)
         const r: BodyRecord = {
-            owner: c, adopted: null, object: o, body, type: spec.type, mass: spec.mass, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            owner: c, adopted: null, provided: null, object: o, body, type: spec.type, mass: spec.mass, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: live?.ownInfo ?? null, chunks: null,
         }
         this._records.set(c, r)
@@ -2942,4 +3157,11 @@ function chunkParts(parts: CannonShapePart[], size: number): CannonShapePart[][]
     }
     split(parts.slice())
     return out
+}
+
+/** An adopted body's or provider's event options from the caller's. */
+function setExternalOptions(ext: ExternalShapes, o: ExternalColliderOptions) {
+    ext.contactEvents = !!o.contactEvents
+    ext.hitEvents = !!o.hitEvents
+    ext.hitThreshold = o.hitThreshold ?? 0
 }

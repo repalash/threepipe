@@ -106,6 +106,29 @@ physics.reset()
   cannon.world!.addBody(body)
   cannon.adoptBody(car, body, {contactEvents: true, hitEvents: true, hitThreshold: 2})
   ```
+- **A package's shapes on a body component's body**: `cannon.setColliderProvider(object, provider, {contactEvents,
+  hitEvents, hitThreshold})` puts cannon-es shapes on the body of `object`'s `PhysicsBodyComponent` (a damage hull on the
+  user's car: its body component, controllers, joints and damping stay). `provider.attach(body)` is called each time the
+  component's body is made (the play starts, a reset, a type change), after the component's own shapes and before the
+  mass and `colliderBuilt` / `bodyBuilt`; the shapes it returns take part as an adopted body's do (each shape a collider,
+  events by the options, the queries name `object`, `colliderBuilt` with `component` null) and the body gets no fallback
+  shape. A rebuild of the component's shapes on the same body leaves them; `provider.detach(body)` comes before the body
+  goes (removed, remade, the play stopped), and a remade body's new shapes carry its touches on. After the provider
+  changed its shapes itself: `cannon.refreshColliders(object)` (it reads `provider.colliders()`; no body-level
+  `touchEnd` / `touchBegin`). Mass: the body's is the component's (its `mass`, else its collider components' volume x
+  density) plus the provider's optional `mass()`, 1 kg when both are 0. Set before the play it waits for the body, the
+  play's stop keeps it, `setColliderProvider(object, null)` detaches it (its touches end) and the fallback comes back;
+  removing the plugin forgets all. Not for a character (ignored, warned).
+
+  ```ts
+  let hull: CANNON.Shape[] = []
+  cannon.setColliderProvider(car, {
+      attach: body => { hull = cells.map(c => new CANNON.ConvexPolyhedron(c)); for (const s of hull) body.addShape(s); return hull },
+      detach: body => { for (const s of hull) body.removeShape(s); hull = [] },
+      colliders: () => hull,
+      mass: () => 300,
+  }, {contactEvents: true})
+  ```
 - **A debug view** (`debug`): lines along every shape, ported from cannon-es-debugger.
 - **The editor's old components**: `Cannon3DBodyComponent` and `Cannon3DShapeComponent` in a saved scene load as the
   core components (and are saved as them from then on).
