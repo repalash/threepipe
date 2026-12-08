@@ -545,6 +545,64 @@ describe('the crush (the body moves on through its crush)', () => {
         }
     })
 
+    test('contacts: each crush holds one pair of current colliders (the other car\'s cell, a hull rebuilt on either side re-held), with the hit first; all released at the end', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        // the pairs held now (by collider handles, cell first), and every call
+        const held = new Map<string, number>(), calls: string[] = []
+        const key = (a: RAPIER.Collider, b: RAPIER.Collider) => a.handle + '/' + b.handle
+        const contacts = (side: string) => ({
+            hold: (cell: RAPIER.Collider, other: RAPIER.Collider, hit?: {speed: number}) => {
+                held.set(key(cell, other), (held.get(key(cell, other)) ?? 0) + 1)
+                calls.push(side + ' hold' + (hit ? ' hit ' + hit.speed.toFixed(1) : ''))
+            },
+            release: (cell: RAPIER.Collider, other: RAPIER.Collider) => {
+                const n = held.get(key(cell, other)) ?? 0
+                expect(n).toBeGreaterThan(0)
+                if (n > 1) held.set(key(cell, other), n - 1); else held.delete(key(cell, other))
+                calls.push(side + ' release')
+            },
+        })
+        const a = new RapierDamageBody(physics, {lattice, contacts: contacts('a'), bodyOptions: {ccd: true, position: {x: 0, y: 0, z: 3}, rotation: FACING_BACK}})
+        const b = new RapierDamageBody(physics, {lattice, contacts: contacts('b'), bodyOptions: {ccd: true, position: {x: 0, y: 0, z: -3}}})
+        const roster = new DamageRoster()
+        roster.add(a); roster.add(b)
+        physics.onImpact(e => roster.handleImpact(e))
+        physics.step()
+        a.body.setLinvel({x: 0, y: 0, z: -kmh(50)}, true)
+        b.body.setLinvel({x: 0, y: 0, z: kmh(50)}, true)
+        let rebuilds = 0
+        a.addHullListener(() => rebuilds++)
+        b.addHullListener(() => rebuilds++)
+        const handles = (d: RapierDamageBody) => new Set(d.colliders.map(c => c.handle))
+        // before each step, after the bodies' searches (which report): every pair held is a's cell and b's, or b's and a's
+        let stale = 0, checked = 0
+        physics.beforeStep.push(() => {
+            const ha = handles(a), hb = handles(b)
+            for (const k of held.keys()) {
+                const [c, o] = k.split('/').map(Number)
+                checked++
+                if (!(ha.has(c) && hb.has(o) || hb.has(c) && ha.has(o))) stale++
+            }
+        })
+        for (let i = 0; i < 240; i++) physics.step()
+        expect(checked).toBeGreaterThan(0)
+        expect(stale).toBe(0)
+        expect(rebuilds).toBeGreaterThan(0)
+        // each side's first hold carried the hit at about the closing speed (100 km/h), and only the first
+        for (const side of ['a', 'b']) {
+            const holds = calls.filter(c => c.startsWith(side + ' hold'))
+            expect(holds[0]).toMatch(/hit/)
+            expect(Number(holds[0].split(' ').pop())).toBeGreaterThan(kmh(80))
+            expect(holds.slice(1).every(c => !c.includes('hit'))).toBe(true)
+        }
+        // re-held after the rebuilds (more holds than the two starts)
+        expect(calls.filter(c => c.includes('hold')).length).toBeGreaterThan(2)
+        a.dispose()
+        b.dispose()
+        expect(held.size).toBe(0)
+        physics.free()
+    })
+
     test('two damage bodies head-on: both crush, and their momentum is conserved (within 1 %)', () => {
         // no gravity and no ground: nothing outside the two bodies acts on them (on the ground, Rapier's contact with the
         // stand-in's sliding hull jolted it along the line now and then)

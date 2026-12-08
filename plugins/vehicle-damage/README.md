@@ -180,6 +180,12 @@ car.damage.positions // the deformed nodes, in the body's frame
   dynamic body than `heavyShare` of the car's is knocked away by the collider), and takes the reaction. A body held by
   load-limited joints (a guard rail piece): `car.heldBy = collider => key | null` (or the `heldBy` option) gives the
   obstacle it is part of (a rail run's pieces share one key; null: not held), and it is treated the same.
+- **A crush's contact in your engine's events**: a crush turns the hull's contact with the obstacle off (the lattice
+  carries it), so the engine sees no touch there. `car.contacts = {hold(cell, other, hit?), release(cell, other)}` (or
+  the `contacts` option) is told of it: one collider pair per crush (a hull cell whose contact is off and the obstacle's
+  collider; another car's cell), held when the crush starts (with its hit: point, normal out of the hull, closing speed)
+  and again when a hull rebuild on either side changes the pair, before the step; released when it is replaced and when
+  the crush ends. The plugin passes these to the RapierPhysicsPlugin's `holdContact` / `releaseHeldContact`.
 - **Loose panels** (`parts: PartSpec[]`): a hinged part (a door, a hood) swings on a revolute joint once its latch is
   crushed; a mounted part (a bumper) hangs from its last mount on a ball joint. Past `detach`, or when a joint's load
   wears it out, the part is free. `car.addEventListener('partChanged', e => ...)` is told of each change.
@@ -285,6 +291,8 @@ damage.xray = 'over'
   or 'crush', `impulse`, `closing`, `point`), `crushStart`, `crushEnd` (`reason` 'stopped', 'limit' or 'removed'),
   `partChanged`, `settled` and `repaired`. Listeners on the plugin last across a car's rebuilds and repairs.
   `damage.heldBy = collider => key | null` names the bodies held by load-limited joints for every car it makes.
+  A crush's contact counts in the physics plugin's touch and hit events (the car touches the wall it crushes into,
+  with a `hit` when the crush starts; see `contacts` above).
 
 ### Differences from RapierPhysicsPlugin
 
