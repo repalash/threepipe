@@ -909,6 +909,24 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ctx.plugin.bodyCount).toBe(0)
     })
 
+    test('a ragdoll at rest keeps its bones on its bodies when something else (an animation playing on) turns them', () => {
+        const ctx = setup(engine)
+        const {root, hips, head} = humanoid()
+        root.position.set(0, 0.5, 0)
+        root.rotation.x = 0.3
+        root.updateMatrixWorld(true)
+        ctx.add(root)
+        const ragdoll = ctx.ecp.addComponent(root as any, tp.RagdollComponent).component
+        ctx.frames(60 * 4)
+        const headPart = ragdoll.parts.find(p => p.bone === head || p.bone.name === 'Head')!
+        const onBody = head.getWorldPosition(new Vector3())
+        // a mixer writing its pose each frame (as GLTFAnimationPlugin's postFrame), the bodies at rest
+        const pose = (): void => { hips.quaternion.set(0, 0, 0, 1); for (const p of ragdoll.parts) if (p.bone !== hips) p.bone.quaternion.set(0, 0, 0, 1) }
+        for (let i = 0; i < 10; i++) { pose(); ctx.frame() }
+        expect(head.getWorldPosition(new Vector3()).distanceTo(onBody)).toBeLessThan(0.02)
+        expect(headPart).toBeTruthy()
+    })
+
     test('removing the plugin restores the poses and keeps the components; adding one again rebuilds them', () => {
         const ctx = setup(engine)
         const b = ctx.box(1, 0, 3)
