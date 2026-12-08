@@ -695,6 +695,21 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(heavy / light).toBeCloseTo(1, 1)
     })
 
+    test('a ball asleep on a spring joint falls when the joint component is removed', () => {
+        const ctx = setup(engine)
+        const ball = ctx.ball(0.2, 0, 5)
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.springDampingRatio = 1
+        ctx.frames(60 * 8)
+        expect(ctx.plugin.isSleeping(ball)).toBe(true)
+        const hung = ball.position.y
+        ctx.ecp.removeComponent(ball as any, j.uuid)
+        ctx.frames(30)
+        expect(ball.position.y).toBeLessThan(hung - 0.5)
+    })
+
     test('a sleeping body wakes when its gravity scale changes (asleep in the air at 0, it falls at 1)', () => {
         const ctx = setup(engine)
         const b = ctx.box(1, 0, 3, 0, {gravityScale: 0})
