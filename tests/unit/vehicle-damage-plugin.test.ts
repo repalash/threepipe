@@ -971,3 +971,106 @@ describe('VehicleDamagePlugin body options', () => {
         expect(comp.damage!.parts.parts.length).toBe(1)
     })
 })
+
+describe('VehicleDamagePlugin frame and units', () => {
+    /** The arena (a ground, a wall 6 m ahead along `axis`, the box car facing it), in scene units of `u` per metre. */
+    function frameArena(ctx: ReturnType<typeof setup>, u: number, axis: 'z' | 'x') {
+        const {ecp, add} = ctx
+        const ground = add(new Mesh(new BoxGeometry(40 * u, u, 40 * u)))
+        ground.position.y = -0.5 * u
+        ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
+        const wall = add(new Mesh(axis === 'z' ? new BoxGeometry(6 * u, 2 * u, u) : new BoxGeometry(u, 2 * u, 6 * u)))
+        wall.position.set(axis === 'x' ? 6.5 * u : 0, u, axis === 'z' ? 6.5 * u : 0)
+        ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        const geometry = axis === 'z' ? new BoxGeometry(1.7 * u, 1.3 * u, 4.2 * u, 8, 6, 20) : new BoxGeometry(4.2 * u, 1.3 * u, 1.7 * u, 20, 6, 8)
+        const car = add(new Mesh(geometry.translate(0, 0.65 * u, 0), new tp.PhysicalMaterial()))
+        car.position.set(0, -0.29 * u, 0)
+        const comp = ecp.addComponent(car as any, sd.VehicleDamageComponent).component
+        // a bumper on two mounts at the nose's corners (the lattice's frame, metres), with its mesh (the model's frame)
+        comp.body = {parts: [{id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
+            mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}]}
+        const bumper = add(new Mesh(axis === 'z' ? new BoxGeometry(1.5 * u, 0.2 * u, 0.16 * u) : new BoxGeometry(0.16 * u, 0.2 * u, 1.5 * u), new tp.PhysicalMaterial()), car)
+        bumper.name = 'bumper'
+        bumper.position.set(axis === 'x' ? 2.02 * u : 0, 0.45 * u, axis === 'z' ? 2.02 * u : 0)
+        return {car, comp, bumper}
+    }
+    /** 50 km/h into the wall for `frames` frames. */
+    function run(u: number, axis: 'z' | 'x', set: (comp: InstanceType<typeof sd.VehicleDamageComponent>) => void = () => undefined, frames = 180) {
+        const ctx = setup()
+        ctx.physics.lengthUnitsPerMeter = u
+        ctx.physics.gravity.set(0, -9.81 * u, 0)
+        const {car, comp, bumper} = frameArena(ctx, u, axis)
+        const rest = Float32Array.from(car.geometry.getAttribute('position').array as Float32Array)
+        set(comp)
+        ctx.ecp.start()
+        const v = 50 / 3.6 * u
+        comp.damage!.body.setLinvel(axis === 'z' ? {x: 0, y: 0, z: v} : {x: v, y: 0, z: 0}, true)
+        for (let i = 0; i < frames; i++) ctx.frame()
+        // the mesh's nose: the most a point on its front face (along the axis) moved back, in metres
+        const pos = car.geometry.getAttribute('position').array as Float32Array, k = axis === 'z' ? 2 : 0
+        let nose = 0, tail = 0
+        for (let i = 0; i < pos.length; i += 3) {
+            if (rest[i + k] > 2 * u) nose = Math.max(nose, (rest[i + k] - pos[i + k]) / u)
+            if (rest[i + k] < -2 * u) tail = Math.max(tail, Math.abs(rest[i + k] - pos[i + k]) / u)
+        }
+        // the bumper torn off: its box (the dented panel's) in the world's units, turned as the car is; its mesh on its body
+        const part = comp.damage!.parts.parts[0], col = part.body?.collider(0)
+        const t = part.body?.translation(), q = part.body?.rotation()
+        const local = bumper.position.clone()
+        const expected = t && q ? local.applyQuaternion(new Quaternion(q.x, q.y, q.z, q.w)).add(new Vector3(t.x, t.y, t.z)) : null
+        car.updateMatrixWorld(true)
+        const off = expected ? bumper.getWorldPosition(new Vector3()).distanceTo(expected) / u : Infinity
+        return {ctx, car, comp, r: comp.damage!.readouts(), nose, tail, part: {state: part.state, half: col ? col.halfExtents() : null, turn: col?.rotationWrtParent() ?? null, off}}
+    }
+
+    test('a scene in centimetres (lengthUnitsPerMeter 100) with a car modelled in centimetres dents as the scene in metres', () => {
+        const m = run(1, 'z'), cm = run(100, 'z')
+        const d = cm.comp.damage!
+        // the lattice in metres: the stand-in's size and spacing (a 4.2 m car, not 420 m), the hull in centimetres
+        expect(d.lattice.length).toBeCloseTo(m.comp.damage!.lattice.length, 4)
+        expect(d.lattice.numNodes).toBe(m.comp.damage!.lattice.numNodes)
+        expect(d.lengthUnit).toBe(100)
+        expect(d.hullBox.half.z).toBeCloseTo(m.comp.damage!.hullBox.half.z, 1)
+        // the same dent (Rapier's results in other units are close, not equal: measured 29.54 cm of front crush, 29.63 in
+        // metres)
+        expect(cm.r.frontCrush).toBeGreaterThan(0.05)
+        expect(Math.abs(cm.r.frontCrush - m.r.frontCrush)).toBeLessThan(0.02 * m.r.frontCrush)
+        expect(Math.abs(cm.r.dent - m.r.dent)).toBeLessThan(0.02 * m.r.dent)
+        expect(cm.r.rearCrush).toBeLessThan(0.02)
+        // the mesh in centimetres bent as the one in metres; stopped at the wall (its face at 600 cm), the nose short of it
+        expect(Math.abs(cm.nose - m.nose)).toBeLessThan(0.02 * m.nose)
+        expect(cm.tail).toBeLessThan(0.02)
+        expect(cm.car.position.z / 100 + 2.1 - cm.nose).toBeLessThan(6.05)
+        expect(Math.abs(cm.car.position.z / 100 - m.car.position.z)).toBeLessThan(0.05)
+        // the bumper came off in both, its box in centimetres, its mesh on its body
+        expect(m.part.state).toBe('detached')
+        expect(cm.part.state).toBe('detached')
+        expect(cm.part.half!.x / 100).toBeCloseTo(m.part.half!.x, 2)
+        expect(cm.part.off).toBeLessThan(1e-4)
+    })
+
+    test('a car modelled facing +x with forward [1, 0, 0] crushes its front when driven forward, as a +z car does', () => {
+        const z = run(1, 'z'), x = run(1, 'x', c => { c.forward = [1, 0, 0] })
+        const d = x.comp.damage!
+        // the lattice is the car's (4.2 m along its forward), turned onto +x
+        expect(d.lattice.length).toBeCloseTo(4.2, 2)
+        expect(x.r.frontCrush).toBeGreaterThan(0.05)
+        // (measured 29.55 cm, the +z car's 29.63: the same crash turned a quarter, which Rapier does not compute bit for bit)
+        expect(Math.abs(x.r.frontCrush - z.r.frontCrush)).toBeLessThan(0.02 * z.r.frontCrush)
+        expect(x.r.rearCrush).toBeLessThan(0.02)
+        expect(Math.max(x.r.keys.cabinFL, x.r.keys.cabinFR)).toBeLessThan(0.02)
+        // the mesh's nose (+x) moved back as the +z car's, its tail stayed; stopped at the wall (its face at x = 6)
+        expect(x.nose).toBeGreaterThan(0.05)
+        expect(Math.abs(x.nose - z.nose)).toBeLessThan(0.02 * z.nose)
+        expect(x.tail).toBeLessThan(0.02)
+        expect(x.car.position.x + 2.1 - x.nose).toBeLessThan(6.05)
+        expect(Math.abs(x.car.position.x - z.car.position.z)).toBeLessThan(0.05)
+        // the bumper came off, its box (the same in its own frame) turned with the lattice in the body: its long side, the
+        // lattice's x (across the car), along the body's z; its mesh on its body
+        expect(x.part.state).toBe('detached')
+        expect(x.part.half!.x).toBeCloseTo(z.part.half!.x, 2)
+        const across = new Vector3(1, 0, 0).applyQuaternion(new Quaternion().copy(x.part.turn!))
+        expect(Math.abs(across.z)).toBeCloseTo(1, 6)
+        expect(x.part.off).toBeLessThan(1e-4)
+    })
+})

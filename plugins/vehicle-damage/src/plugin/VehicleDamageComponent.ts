@@ -1,4 +1,4 @@
-import {ComponentDefn, Object3DComponent} from 'threepipe'
+import {ComponentDefn, numberArray, Object3DComponent} from 'threepipe'
 import type {BeamSpec, KeyPointSpec, RigidBlock, ZoneMaterial} from '../lattice'
 import type {BodyDescription, PartSpec} from '../body'
 import type {RapierDamageBody} from '../rapier/RapierDamageBody'
@@ -6,7 +6,8 @@ import type {DamageDeformer} from '../three/DamageDeformer'
 import type {VehicleDamagePlugin} from './VehicleDamagePlugin'
 
 /**
- * Vehicle damage for its object (a car model: +z forward, +y up, the origin on the ground under the middle), as data:
+ * Vehicle damage for its object (a car model: by default +z forward, +y up, see {@link forward} and {@link up}; the
+ * origin on the ground under the middle), as data:
  * the {@link VehicleDamagePlugin} makes a damage body when the component starts (the EntityComponentPlugin plays) and
  * removes it when it stops, restoring the object's pose and its meshes' geometry. The plugin's one loop deforms the
  * meshes; the component never runs per frame.
@@ -23,14 +24,15 @@ import type {VehicleDamagePlugin} from './VehicleDamagePlugin'
  * dynamic gets no hull (warned).
  *
  * The lattice: the stand-in body (an 80s three-box car), fitted to the object's bounds ({@link fit}) or at its own
- * size (4.2 x 1.7 x 1.3 m). {@link body} changes it as data (saved with the component): another side profile, the zones'
+ * size (4.2 x 1.7 x 1.3 m). Lengths are the RapierPhysicsPlugin's: its `lengthUnitsPerMeter` (100 for a scene in
+ * centimetres) converts the model to the lattice's metres. {@link body} changes it as data (saved with the component): another side profile, the zones'
  * materials, the cage, rigid blocks and loose panels. For a body the description can't follow (a bike), give the plugin
  * a body provider ({@link VehicleDamagePlugin.bodyProvider}).
  */
 export class VehicleDamageComponent extends Object3DComponent {
     static ComponentType = 'VehicleDamageComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
-        'mass', 'fit', 'paint', 'intruders', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping',
+        'mass', 'fit', {key: 'forward', type: numberArray}, {key: 'up', type: numberArray}, 'paint', 'intruders', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping',
         'contactEvents', 'hitEvents', 'hitThreshold', 'saveDamage', {key: 'savedDamage', uiConfig: {hidden: true}},
         // any plain object or null: the type system checks a record's keys, and a body's are optional
         {key: 'body', type: {oneOf: new Set(['null', {recordOf: new Map(), type: 'Object'}]), type: 'Union'}, uiConfig: {hidden: true}},
@@ -40,6 +42,13 @@ export class VehicleDamageComponent extends Object3DComponent {
     mass = 1200
     /** Fit the stand-in lattice to the object's bounds (else its own size). */
     fit = true
+    /**
+     * The car's forward and up axes in the object's frame (x, y, z; default +z and +y). The lattice's frame (in which the
+     * body's description, zones, parts, blocks and read-outs are, see {@link body}) is turned onto them: a model facing
+     * +x sets `forward` to [1, 0, 0]. `up` is made perpendicular to `forward`. Assign a new array to change one.
+     */
+    forward: number[] = [0, 0, 1]
+    up: number[] = [0, 1, 0]
     /** The damage paint on the meshes' physical materials (crease normals, scratches, primer, bare metal). */
     paint = true
     /** The obstacle's shape intrudes into the lattice (else only the footprint splat). */
@@ -59,7 +68,7 @@ export class VehicleDamageComponent extends Object3DComponent {
     contactEvents = false
     /** The physics plugin's `hit` events for the car's hull, above {@link hitThreshold}, as a collider's. */
     hitEvents = false
-    /** Approach speed (m/s) above which a contact is a `hit`. */
+    /** Approach speed (m/s; converted to the scene's units for the physics plugin) above which a contact is a `hit`. */
     hitThreshold = 0
     /**
      * Keep the damage with the scene: when the lattice settles, its state is written to {@link savedDamage} (saved with
@@ -82,7 +91,7 @@ export class VehicleDamageComponent extends Object3DComponent {
 
     constructor() {
         super()
-        for (const key of ['mass', 'fit', 'paint', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping', 'body'] as const) {
+        for (const key of ['mass', 'fit', 'paint', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping', 'body', 'forward', 'up'] as const) {
             this.onStateChange(key, () => this._plugin()?.refreshComponent(this))
         }
         this.onStateChange('intruders', v => { if (this.damage) this.damage.intruders = v })
@@ -116,7 +125,8 @@ export class VehicleDamageComponent extends Object3DComponent {
 /**
  * A {@link VehicleDamageComponent}'s body, as data (JSON: saved with the component). Every field is optional; what is
  * left out is the stand-in's. Points and boxes are in the lattice's frame (the car's: +z forward, +y up, the origin on
- * the ground under the middle, metres), as the model is: they are not fitted with the description.
+ * the ground under the middle, metres; turned onto the component's `forward` and `up`), as the model is: they are not
+ * fitted with the description.
  */
 export interface VehicleDamageBodyOptions {
     /** The side profile (three boxes joined by ramps, see `BodyDescription`), fitted to the object's bounds when the

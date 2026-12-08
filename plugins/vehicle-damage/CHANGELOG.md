@@ -15,6 +15,14 @@ All notable changes to this package will be documented in this file.
   car any body (its lattice and parts) from the car's fitted size and lattice mass. A loose part's meshes (under the
   car's child named as its `id`) follow its body once loose, and go back on with a repair.
 
+- Frame and units for the plugin: the component's `forward` and `up` (the car's axes in the object, default +z and +y)
+  turn the lattice onto a model facing any way, and lengths come from the RapierPhysicsPlugin's `lengthUnitsPerMeter`
+  (a car in centimetres in a scene in centimetres dents as one in metres), the lattice in metres inside.
+  `RapierDamageBody` reads the world's `lengthUnit` and takes `latticeRotation`; `RapierDamageEngine` works in metres
+  in a world of any units (`unit`) and poses the damage body as its lattice's frame (`setLatticeFrame`); the crush asks
+  another damage body's pose of its own engine. The events' points are in the world's units; impulses and closing
+  speeds stay N s and m/s. The component's `hitThreshold` (m/s) is converted to the scene's units.
+
 ### Changed
 
 - Settings relative to the body's mass and size replace the absolute ones, so a truck and a bike behave like the car

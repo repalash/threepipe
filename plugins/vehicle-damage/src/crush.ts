@@ -41,7 +41,9 @@ export type DamagePairFilter = (collider1: number, collider2: number, body1: num
 /**
  * What the crush needs from a physics engine, for one damage body (with what the rigid impacts need,
  * {@link DamageBodyEngine}; the ids are the contact filter's). `C` is the engine's collider, `B` its rigid body.
- * Vectors and quaternions are plain objects, new on each call; the world frame is the engine's.
+ * Vectors and quaternions are plain objects, new on each call; the world frame is the engine's, in metres (an engine in
+ * other units converts: the crush's speeds, distances and impulses are SI). The damage body's own body is posed as its
+ * lattice's frame (`translation`, `rotation`, `localCom`); another damage body's pose is asked of its own engine.
  */
 export interface DamageEngine<C, B> extends DamageBodyEngine<C, B> {
     /** The fixed step (s). */
@@ -581,7 +583,8 @@ export class DamageCrush<C, B> {
         // the hulls the contact started with (see CrushPair)
         const p = c.pair!, i = p.sides[0] === this ? 0 : 1
         const hulls = p.hulls ??= [p.sides[0]._pairHull(), p.sides[1]._pairHull()]
-        const car = c.car!, ot = v3(E.translation(car.owner.body)), oq = E.rotation(car.owner.body), other = hulls[1 - i], mine = hulls[i]
+        // the other's pose from its own engine: its lattice's frame (which may be turned in its body)
+        const car = c.car!, ot = v3(car.engine.translation(car.owner.body)), oq = car.engine.rotation(car.owner.body), other = hulls[1 - i], mine = hulls[i]
         const ax = (a: V3) => rotate(qi, rotate(oq, a))
         const axes: [V3, V3, V3] = [ax({x: 1, y: 0, z: 0}), ax({x: 0, y: 1, z: 0}), ax({x: 0, y: 0, z: 1})]
         const center = rotate(qi, sub3(ot, t))
@@ -993,9 +996,9 @@ export class DamageCrush<C, B> {
         })
         if (!cell) return null
         if (!c.car) return E.colliderValid(c.collider) ? {cell, other: c.collider} : null
-        // the other's cell nearest the point (in its body's frame)
-        const body = this.owner.body, t = E.translation(body), q = E.rotation(body), ob = c.car.owner.body
-        const pw = add3(v3(t), rotate(q, c.point)), po = rotate(conj(E.rotation(ob)), sub3(pw, v3(E.translation(ob))))
+        // the other's cell nearest the point (in its lattice's frame: its pose from its own engine)
+        const body = this.owner.body, t = E.translation(body), q = E.rotation(body), ob = c.car.owner.body, OE = c.car.engine
+        const pw = add3(v3(t), rotate(q, c.point)), po = rotate(conj(OE.rotation(ob)), sub3(pw, v3(OE.translation(ob))))
         let other: C | null = null
         best = Infinity
         c.car.cells.forEach((co, k) => {

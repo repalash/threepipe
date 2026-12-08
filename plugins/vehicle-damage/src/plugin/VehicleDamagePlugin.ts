@@ -85,6 +85,8 @@ interface DamageRecord {
     offHull: (() => void) | null
     /** The damage version last written to the component's savedDamage (see VehicleDamageComponent.saveDamage). */
     savedVersion: number
+    /** The rotation of the lattice's frame in the body's (the component's forward and up; null: none). */
+    latticeRotation: Quaternion | null
     /** The loose panels of its damage bodies, the meshes of each (by its id: under the object's child of that name), and
      * the bodies of those loose now. */
     parts: PartSpec[]
@@ -134,6 +136,11 @@ export type VehicleDamageBodyProvider = (component: VehicleDamageComponent, cont
  *   (`adoptBody`). A car with one keeps that component's body: the plugin gives it the damage hull as its colliders
  *   through the RapierPhysicsPlugin's collider provider (`setColliderProvider`), and when the physics plugin remakes
  *   that body (a setting, a reset) the damage body is made again on the new one, with the damage it had.
+ * - The body: the stand-in fitted to the object, the component's `body` (data), or the plugin's
+ *   {@link VehicleDamagePlugin.bodyProvider}.
+ * - Frame and units: the lattice is in metres, +z forward and +y up, turned onto the component's `forward` and `up` in
+ *   the object, its lengths from the RapierPhysicsPlugin's `lengthUnitsPerMeter` (a car in centimetres in a scene in
+ *   centimetres dents as one in metres).
  * - Impacts: every impact of the world goes to the damage bodies in turn (a {@link DamageRoster}), so two damaged cars
  *   dent each other.
  * - The paint: the damage paint extension ({@link vehicleDamagePaintExtension}) on the meshes' physical materials, with
@@ -425,7 +432,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
 
     /** The physics plugin's event options for a component's hull. */
     private _colliderOptions(c: VehicleDamageComponent): ExternalColliderOptions {
-        return {contactEvents: c.contactEvents, hitEvents: c.hitEvents, hitThreshold: c.hitThreshold}
+        // the approach speed in the scene's units
+        return {contactEvents: c.contactEvents, hitEvents: c.hitEvents, hitThreshold: c.hitThreshold * this._unit()}
     }
 
     /** The car in the physics contract: its own damage body adopted by the RapierPhysicsPlugin with the component's options. */
@@ -557,9 +565,35 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         r.offHull = damage.addHullListener(() => this._adopt(c, damage))
     }
 
+    /** Scene units in a metre: the physics plugin's `lengthUnitsPerMeter` (its world's `lengthUnit`, which damage bodies
+     * read). */
+    private _unit() {
+        const u = this._physicsNow()?.world.lengthUnit ?? 1
+        return u > 0 ? u : 1
+    }
+
     /**
-     * A component's record, without a damage body: the lattice fitted to its meshes' bounds in the body's frame (the
-     * object's world pose without its scale), the meshes bound to it on the deformer, the x-ray.
+     * The rotation of the lattice's frame in the body's frame from a component's `forward` and `up` (the lattice's +z onto
+     * forward, +y onto up made perpendicular to it, +x their cross product: left); null for the default +z and +y, or
+     * when they give no frame (warned).
+     */
+    private _latticeRotation(c: VehicleDamageComponent): Quaternion | null {
+        const f = new Vector3().fromArray(c.forward), u = new Vector3().fromArray(c.up)
+        if (f.x === 0 && f.y === 0 && f.z > 0 && u.x === 0 && u.z === 0 && u.y > 0) return null
+        const x = new Vector3().crossVectors(u, f)
+        if (!(f.lengthSq() > 0) || !(x.lengthSq() > 1e-12 * f.lengthSq() * u.lengthSq())) {
+            console.warn('VehicleDamageComponent: forward and up give no frame (zero or parallel): +z forward, +y up', c.object)
+            return null
+        }
+        f.normalize(); x.normalize()
+        const y = new Vector3().crossVectors(f, x)
+        return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, f))
+    }
+
+    /**
+     * A component's record, without a damage body: the lattice fitted to its meshes' bounds in the lattice's frame (the
+     * body's frame, the object's world pose without its scale, turned onto the component's forward and up, in metres), the
+     * meshes bound to it on the deformer, the x-ray.
      */
     private _setup(c: VehicleDamageComponent, pose: DamageRecord['pose'] | undefined, kept: Kept | undefined,
         provider: RapierColliderProvider | null, provided: boolean | null): DamageRecord {
@@ -572,16 +606,21 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         o.matrixWorld.decompose(position, quaternion, scale)
         // the body's frame: the object's world pose without its scale
         const toBody = new Matrix4().compose(position, quaternion, new Vector3(1, 1, 1)).invert()
+        // the lattice's frame in it: turned onto the forward and up, in metres
+        const turn = this._latticeRotation(c), unit = this._unit()
+        const bodyToLattice = turn || unit !== 1 ? new Matrix4().compose(new Vector3(), (turn ?? new Quaternion()).clone().invert(), new Vector3(1 / unit, 1 / unit, 1 / unit)) : null
         const meshes: Mesh[] = []
         o.traverse(child => {
             const m: Object3D = child
             if ((m as Mesh).isMesh && !m.userData.vehicleDamageIgnore) meshes.push(m as Mesh)
         })
-        const bounds = new Box3(), mb = new Box3(), toLattice = new Map<Mesh, Matrix4>()
+        const bounds = new Box3(), mb = new Box3(), toLattice = new Map<Mesh, Matrix4>(), inBody = new Map<Mesh, Matrix4>()
         for (const m of meshes) {
             const g = m.geometry as BufferGeometry
             if (!g.getAttribute('position')) continue
-            const t = new Matrix4().multiplyMatrices(toBody, m.matrixWorld)
+            const b = new Matrix4().multiplyMatrices(toBody, m.matrixWorld)
+            const t = bodyToLattice ? new Matrix4().multiplyMatrices(bodyToLattice, b) : b
+            inBody.set(m, b)
             toLattice.set(m, t)
             if (!g.boundingBox) g.computeBoundingBox()
             bounds.union(mb.copy(g.boundingBox!).applyMatrix4(t))
@@ -621,7 +660,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             // every mesh with a painted material gets the attributes, also when the material is shared and already has
             // the extension (else it reads no damage)
             if (painted.length) initDamageAttributes(g)
-            const record = {mesh: m, geometry: original, layers: m.layers.mask, frustumCulled: m.frustumCulled, painted, toBody: t, following: null} as Omit<MeshRecord, 'part'> as MeshRecord
+            const record = {mesh: m, geometry: original, layers: m.layers.mask, frustumCulled: m.frustumCulled, painted, toBody: inBody.get(m)!, following: null} as Omit<MeshRecord, 'part'> as MeshRecord
             m.geometry = g
             // the bounds change as it bends
             m.frustumCulled = false
@@ -647,7 +686,11 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         xrayRoot.userData.excludeFromExport = true
         xrayRoot.userData.userSelectable = false
         xrayRoot.userData.vehicleDamageIgnore = true
-        xrayRoot.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z)
+        // the lattice's frame in the object's: turned and scaled to the scene's units, then the object's scale undone
+        if (turn || unit !== 1) {
+            xrayRoot.matrixAutoUpdate = false
+            xrayRoot.matrix.makeScale(1 / scale.x, 1 / scale.y, 1 / scale.z).multiply(new Matrix4().compose(new Vector3(), turn ?? new Quaternion(), new Vector3(unit, unit, unit)))
+        } else xrayRoot.scale.set(1 / scale.x, 1 / scale.y, 1 / scale.z)
         o.add(xrayRoot)
         const xray = new ThreepipeDamageXray()
         // the body hidden by its meshes' layers, not `visible`: the object itself may be a mesh, and hiding it would hide
@@ -662,7 +705,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         xray.onChange = () => this._viewer?.setDirty(this)
         const r: DamageRecord = {comp: c, lattice, damage: null, provider, provided, kept: kept.state, keptSaved: kept.saved,
             start: {position, quaternion}, deformer, meshes: records, xray, xrayRoot, xrayVersion: -1, pose, seq: ++this._seq,
-            offHull: null, savedVersion: -1, parts, partMeshes, loose: new Map()}
+            offHull: null, savedVersion: -1, latticeRotation: turn, parts, partMeshes, loose: new Map()}
         this._records.set(c, r)
         c.deformer = deformer
         xray.mode = this.xray
@@ -686,6 +729,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             // the hull's colliders carry the mass on either body (a PhysicsBodyComponent's `mass` scales only its collider
             // components' colliders)
             mass: c.mass, friction: c.friction, restitution: c.restitution, impactSpeedChange: c.impactSpeedChange,
+            latticeRotation: r.latticeRotation ?? undefined,
             heldBy: this.heldBy ? collider => this.heldBy?.(collider) ?? null : undefined,
             parts: r.parts,
             // the contact a crush turns off still touches (and hits) in the physics plugin's events

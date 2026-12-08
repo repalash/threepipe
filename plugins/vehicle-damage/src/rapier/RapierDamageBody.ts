@@ -6,7 +6,7 @@ import {DamageCrush} from '../crush'
 import type {DamageContacts} from '../crush'
 import {pointVelocity, RigidImpacts} from '../impacts'
 import type {FedImpact, ImpactPoint} from '../impacts'
-import {conj, rotate, V3} from '../math'
+import {conj, Q4, qmul, rotate, V3} from '../math'
 import {DEFAULT_HULL_GROUPS, RapierDamageParts} from './RapierDamageParts'
 import type {PartState} from './RapierDamageParts'
 import {erodedHull, hullCells} from '../hull'
@@ -14,25 +14,26 @@ import {RapierDamageEngine} from './RapierDamageEngine'
 
 export type {FedImpact} from '../impacts'
 
-/** The impact {@link RapierDamageBody.handleImpact} reads: `@threepipe/rapier`'s `Impact` fits it. */
+/** The impact {@link RapierDamageBody.handleImpact} reads: `@threepipe/rapier`'s `Impact` fits it. In the world's units
+ * (kg times its lengths per second: N s in a scene in metres). */
 export interface DamageImpact {
     collider1: RAPIER.Collider
     collider2: RAPIER.Collider
-    /** The pair's impulse in this step (N s). */
+    /** The pair's impulse in this step. */
     impulse: number
-    /** The sum of the pair's contact forces (N), the force on collider2. */
+    /** The sum of the pair's contact forces, the force on collider2. */
     totalForceVector: V3
 }
 
 /** An impact on the hull as the damage measures it (the damage body's `impact` event). */
 export interface HullImpact {
     other: RAPIER.Collider
-    /** The impulse on the body in this event (N s): a rigid contact's (after the cap for light dynamic objects), or a
-     * crush's in this step (the lattice's reaction). */
+    /** The impulse on the body in this event (N s, whatever the world's units): a rigid contact's (after the cap for light
+     * dynamic objects), or a crush's in this step (the lattice's reaction). */
     impulse: number
     /** The closing speed along the impulse (m/s; at most `CONTACT.minClosing` is a push, not a hit). */
     closing: number
-    /** The impulse-weighted contact centre (world). */
+    /** The impulse-weighted contact centre (world, in the world's units). */
     point: V3
 }
 
@@ -80,6 +81,12 @@ export interface RapierDamageBodyOptions {
      * and once it is clear of it (default all). */
     partGroups?: number
     partGroupsClear?: number
+    /**
+     * The rotation of the lattice's frame in the body's frame (default none: the lattice's +z forward, +y up are the
+     * body's), for a body whose forward is not +z (a model facing +x: the rotation taking +z to +x). The lattice, its
+     * descriptions, parts and read-outs keep their frame; the hull, the loose parts and the contacts are turned with it.
+     */
+    latticeRotation?: Q4
     /** Called after each hull (re)build, before the next step: set extra mass properties here (a ballast). The first call
      * is from the constructor, before `parts` and the other fields are set: read only `body` and `colliders` there. */
     onHull?: (body: RapierDamageBody) => void
@@ -158,8 +165,10 @@ const CORE_MERGE = 0.001
  *   applied (they act in the next step), loose parts update, and the hull is rebuilt when a crush ended or the lattice
  *   settled.
  *
- * Frame: the lattice's (+z forward, +y up, the origin on the ground under the middle of the car), the body's local
- * frame.
+ * Frame and units: the lattice's frame is +z forward, +y up, the origin on the ground under the middle of the car, in
+ * metres; it is the body's local frame, turned by `latticeRotation` if given, and scaled by the world's length unit
+ * (Rapier's `lengthUnit`, scene units in a metre: the RapierPhysicsPlugin's `lengthUnitsPerMeter`). The lattice, the
+ * crush and the read-outs work in metres; the hull, the loose parts and the events' points are in the world's units.
  */
 export class RapierDamageBody {
     readonly lattice: ShellLattice
@@ -203,6 +212,10 @@ export class RapierDamageBody {
     carOf: ((body: RAPIER.RigidBody) => RapierDamageBody | null) | null = null
     /** Where the contact parameters come from (the core's defaults, with the options' overrides). */
     readonly contact: typeof CONTACT
+    /** Scene units in a metre: the world's `lengthUnit` when the body was made (the lattice is in metres). */
+    readonly lengthUnit: number
+    /** The lattice's rotation in the body's frame and its inverse (null: none). */
+    private readonly _turn: {q: Q4, qi: Q4} | null
 
 
     /** The crush (engine-neutral, see crush.ts) on this body's Rapier engine. */
@@ -260,13 +273,27 @@ export class RapierDamageBody {
         this.lattice = (L as ShellLattice).restPos ? L as ShellLattice : buildShellLattice(L as ShellLatticeOptions)
         this.damage = new DamageLattice(this.lattice, options.solver)
         this.contact = {...CONTACT, ...options.contact}
-        const o = options, contact = this.contact, engine = new RapierDamageEngine(physics, options)
-        this._crush = new DamageCrush(engine, this, {
+        this.lengthUnit = physics.world.lengthUnit > 0 ? physics.world.lengthUnit : 1
+        const r = options.latticeRotation
+        this._turn = r ? {q: {x: r.x, y: r.y, z: r.z, w: r.w}, qi: conj(r)} : null
+        const o = options, contact = this.contact, engine = new RapierDamageEngine(physics, options, this.lengthUnit)
+        // the crush works in metres: the contacts it reports go to the physics plugin in the world's units
+        const me = () => this, u = this.lengthUnit
+        const contacts: RapierDamageContacts = {
+            hold: (cell, other, hit) => this.contacts?.hold(cell, other, hit && {point: scaled(hit.point, u), normal: hit.normal, speed: hit.speed * u}),
+            release: (cell, other) => this.contacts?.release(cell, other),
+        }
+        this._crush = new DamageCrush(engine, {
+            get damage() { return me().damage },
+            get body() { return me().body },
+            get heldBy() { return me().heldBy },
+            get contacts() { return u === 1 || !me().contacts ? me().contacts : contacts },
+        }, {
             contact,
             get friction() { return o.friction ?? 0.5 },
             get impactThreshold() { return (o.impactSpeedChange ?? RapierDamageBody.IMPACT_SPEED_CHANGE) * (o.mass ?? 1200) },
             crushOf: b => this.carOf?.(b)?._crush ?? null,
-            emit: e => this._emit(e),
+            emit: e => this._emit(this._inWorld(e)),
             log: f => this._logFed(f),
         })
         this._impacts = new RigidImpacts(engine, this, {
@@ -279,7 +306,7 @@ export class RapierDamageBody {
                 return this.carOf?.(b)?.velocityBeforeAt(p) ?? (rec ? pointVelocity(rec, p) : null)
             },
             reportOnly: co => this._crush.classify(co) !== null,
-            emit: e => this._emit(e),
+            emit: e => this._emit(this._inWorld(e)),
             log: f => this._logFed(f),
             impacted: step => { this._crush.lastImpactStep = step },
         })
@@ -287,6 +314,8 @@ export class RapierDamageBody {
         // the adapter's defaults under the caller's options (a position alone keeps CCD on: a fast light prop is a rigid
         // contact, which tunnels without it)
         this.body = options.body ?? physics.createBody({ccd: true, angularDamping: 0.05, ...options.bodyOptions})
+        // the body posed as the lattice's frame in the crush's engine
+        engine.setLatticeFrame(this.body, this._turn?.q ?? null)
         this._rebuildHull(this.lattice.restPos)
         this.parts = new RapierDamageParts(this, options.parts ?? [], (id, state, body) => this._emit({type: 'partChanged', id, state, body}))
         if (options.heldBy) this.heldBy = options.heldBy
@@ -319,14 +348,39 @@ export class RapierDamageBody {
     /** The hull's friction. */
     private get _friction() { return this._o.friction ?? 0.5 }
 
-    /** The body's velocity before the latest impact (what a torn-off panel carries on with). */
+    /** A point (or with `direction`, a vector) of the lattice's frame (metres) in the body's frame (the world's units). */
+    latticeToBody(p: V3, direction = false): V3 {
+        const t = this._turn, q = t ? rotate(t.q, p) : p, u = direction ? 1 : this.lengthUnit
+        return {x: q.x * u, y: q.y * u, z: q.z * u}
+    }
+
+    /** A point (or with `direction`, a vector) of the body's frame (the world's units) in the lattice's frame (metres). */
+    bodyToLattice(p: V3, direction = false): V3 {
+        const u = direction ? 1 : this.lengthUnit, m = {x: p.x / u, y: p.y / u, z: p.z / u}, t = this._turn
+        return t ? rotate(t.qi, m) : m
+    }
+
+    /** The body's rotation turned to the lattice's frame (world): the rotation of the lattice's axes. */
+    latticeRotationNow(): Q4 {
+        const q = this.body.rotation(), t = this._turn
+        return t ? qmul(q, t.q) : {x: q.x, y: q.y, z: q.z, w: q.w}
+    }
+
+    /** A crush's or rigid impact's event from the crush's metres to the world's units (its point). */
+    private _inWorld<E extends {type: string}>(e: E): E {
+        const p = (e as {point?: V3}).point
+        return p && this.lengthUnit !== 1 ? {...e, point: scaled(p, this.lengthUnit)} : e
+    }
+
+    /** The body's velocity before the latest impact (what a torn-off panel carries on with; m/s, the lattice's units). */
     get preImpactVelocity(): V3 { return this._crush.preImpactVelocity }
     set preImpactVelocity(v: V3) { this._crush.preImpactVelocity = v }
-    /** The body's velocity before the current step (another body's closing speed against this one). */
+    /** The body's velocity before the current step (another body's closing speed against this one; m/s). */
     get velocityBefore(): Readonly<V3> { return this._crush.velocityBefore }
-    /** The velocity before the current step of the body's point at `p` (world): its spin included. */
+    /** The velocity before the current step of the body's point at `p` (world, in metres: the world's lengths divided by
+     * its `lengthUnit`, as the crush's engine gives them): its spin included (m/s). */
     velocityBeforeAt(p: V3): V3 { return this._crush.velocityBeforeAt(p) }
-    /** The hull's bounds in the body's frame (as the hull was last built: dented once a crush settles). */
+    /** The hull's bounds in the lattice's frame (metres; as the hull was last built: dented once a crush settles). */
     get hullBox(): Readonly<{center: V3, half: V3}> { return this._hullBox }
     /** The physics step count when the body last took an impact (its hull or a panel; -100: none since the reset). */
     get lastImpactStep() { return this._crush.lastImpactStep }
@@ -351,13 +405,15 @@ export class RapierDamageBody {
      * hit point and normal in the body's frame; none if nothing is below. */
     private _updateFloor() {
         if (this._o.floor === false) { this.damage.floor = null; return }
-        const R = this.physics.R, c = this.body.worldCom(), t = this.body.translation(), q = this.body.rotation()
-        const hit = this.physics.world.castRayAndGetNormal(new R.Ray({x: c.x, y: c.y, z: c.z}, {x: 0, y: -1, z: 0}), 4, true,
+        const R = this.physics.R, c = this.body.worldCom(), t = this.body.translation(), u = this.lengthUnit
+        // 4 m down
+        const hit = this.physics.world.castRayAndGetNormal(new R.Ray({x: c.x, y: c.y, z: c.z}, {x: 0, y: -1, z: 0}), 4 * u, true,
             R.QueryFilterFlags.EXCLUDE_SENSORS, this._o.floorGroups, undefined, this.body)
         if (!hit) { this.damage.floor = null; return }
-        const qi = conj(q)
+        // in the lattice's frame (turned in the body, metres)
+        const qi = conj(this.latticeRotationNow())
         const normal = rotate(qi, {x: hit.normal.x, y: hit.normal.y, z: hit.normal.z})
-        const point = rotate(qi, {x: c.x - t.x, y: c.y - hit.timeOfImpact - t.y, z: c.z - t.z})
+        const point = rotate(qi, {x: c.x / u - t.x / u, y: c.y / u - hit.timeOfImpact / u - t.y / u, z: c.z / u - t.z / u})
         this.damage.floor = {normal, offset: normal.x * point.x + normal.y * point.y + normal.z * point.z}
     }
 
@@ -385,6 +441,7 @@ export class RapierDamageBody {
      */
     private _rebuildHull(positions: ArrayLike<number>) {
         const o = this._o, p = this.physics, R = p.R
+        // (m: the cells are built in the lattice's frame and put in the body's, see _cellDesc)
         const rounding = o.hull?.rounding ?? RapierDamageBody.HULL_ROUNDING
         const cells = hullCells(this.lattice, positions, o.hull?.slices ?? RapierDamageBody.SLICES, o.hull?.across ?? RapierDamageBody.ACROSS,
             o.hull?.overlap ?? RapierDamageBody.SLICE_OVERLAP)
@@ -448,13 +505,24 @@ export class RapierDamageBody {
         // fifth of a millimetre apart was not a closed mesh, and it gave no shape
         const core = rounding > 0 ? erodedHull(points, rounding, CORE_MERGE) : null
         if (core) {
-            const desc = R.ColliderDesc.roundConvexHull(Float32Array.from(core), rounding)
+            const desc = R.ColliderDesc.roundConvexHull(Float32Array.from(this._inBody(core)), rounding * this.lengthUnit)
             // the shape Rapier builds for the collider (ColliderDesc doesn't check its points: one it can't build throws
             // in createCollider), built once here to see that it can
             const raw = desc?.shape.intoRaw()
             if (desc && raw) { raw.free(); return desc }
         }
-        return R.ColliderDesc.convexHull(Float32Array.from(points))
+        return R.ColliderDesc.convexHull(Float32Array.from(this._inBody(points)))
+    }
+
+    /** Points (xyz) of the lattice's frame in the body's (the same array when the two are one). */
+    private _inBody(points: ArrayLike<number>): ArrayLike<number> {
+        if (!this._turn && this.lengthUnit === 1) return points
+        const out = new Array<number>(points.length)
+        for (let i = 0; i < points.length; i += 3) {
+            const b = this.latticeToBody({x: points[i], y: points[i + 1], z: points[i + 2]})
+            out[i] = b.x; out[i + 1] = b.y; out[i + 2] = b.z
+        }
+        return out
     }
 
     /** Whether a collider handle is one of the hull's. */
@@ -498,7 +566,7 @@ export class RapierDamageBody {
     }
 
     /**
-     * Repairs the damage within `radius` (m) of `center` (the body's frame) by `amount`
+     * Repairs the damage within `radius` (m) of `center` (the lattice's frame) by `amount`
      * ({@link DamageLattice.repairRegion}); the hull takes the repaired shape. Returns the number of nodes moved.
      */
     repairRegion(center: V3, radius: number, amount = 1): number {
@@ -563,6 +631,9 @@ export class RapierDamageBody {
         // points with zero impulse. Then the total comes from the event (the clusters' sum) and is spread over the
         // manifold points by how deep each one is
         const raw: (P & {nw: V3})[] = []
+        // the contacts in the lattice's frame and units (the hull's cells sit at the body's origin, so a cell's local
+        // point is the body's)
+        const u = this.lengthUnit
         this.physics.world.contactPair(mineC, other, (m, flipped) => {
             // the normal points from the manifold's collider1 to collider2; we want it pointing out of the body
             const mn = m.normal()
@@ -571,20 +642,21 @@ export class RapierDamageBody {
             for (let i = 0; i < m.numContacts(); i++) {
                 const lp = flipped ? m.localContactPoint2(i) : m.localContactPoint1(i)
                 if (!lp) continue
-                const p = {x: lp.x, y: lp.y, z: lp.z}
-                const j = m.contactImpulse(i)
+                const p = this.bodyToLattice({x: lp.x, y: lp.y, z: lp.z})
+                const j = m.contactImpulse(i) / u
                 if (j > 0) {
                     points.push({p, j})
                     n = {x: n.x + nw.x * j, y: n.y + nw.y * j, z: n.z + nw.z * j}
-                } else raw.push({p, j: Math.max(0, CLUSTER_TOUCH - m.contactDist(i)), nw})
+                } else raw.push({p, j: Math.max(0, CLUSTER_TOUCH - m.contactDist(i) / u), nw})
             }
         })
-        if (!points.length && raw.length && e.impulse > 0) {
+        const impulse = e.impulse / u
+        if (!points.length && raw.length && impulse > 0) {
             let wsum = raw.reduce((s, p) => s + p.j, 0)
             if (!(wsum > 0)) { for (const p of raw) p.j = 1; wsum = raw.length }
             for (const r of raw) {
                 if (!(r.j > 0)) continue
-                const j = e.impulse * r.j / wsum
+                const j = impulse * r.j / wsum
                 points.push({p: r.p, j})
                 n = {x: n.x + r.nw.x * j, y: n.y + r.nw.y * j, z: n.z + r.nw.z * j}
             }
@@ -603,3 +675,5 @@ export class RapierDamageBody {
         if (over > 0) this.fed.splice(0, over)
     }
 }
+
+const scaled = (v: V3, k: number): V3 => ({x: v.x * k, y: v.y * k, z: v.z * k})

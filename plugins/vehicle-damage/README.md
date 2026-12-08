@@ -192,6 +192,11 @@ car.damage.positions // the deformed nodes, in the body's frame
   dented nodes when a crush ends and when the lattice settles. While it crushes, the hull's contact with the obstacle is
   off (`RapierPhysics.contactFilters`) and the lattice carries it; `car.crushing` tells. Pass `body` to use your own (a
   vehicle's chassis): the hull's colliders go on it, and it stays yours.
+- **Frame and units**: the lattice is in metres, +z forward and +y up. `latticeRotation` turns it in the body (a model
+  facing +x: the rotation taking +z to +x); the world's lengths are converted by its `lengthUnit` (Rapier's, scene units
+  in a metre; `body.lengthUnit`), so the hull, the loose parts and the events' points are in the world's units while
+  the lattice, the crush, the read-outs and the events' impulses (N s) and closing speeds (m/s) stay SI.
+  `latticeToBody` / `bodyToLattice` convert a point.
 - **Options**: `groups` (the hull's collision groups; default `DEFAULT_HULL_GROUPS`, its own group bit
   15), `floorGroups` (what the floor ray hits), `partGroups` and `partGroupsClear` (the loose panels' groups),
   `friction`, `restitution`, `impactSpeedChange` (m/s of the body's speed per step), `contact` (`CONTACT` overrides: `crushSpeed`, `heavyShare`
@@ -311,7 +316,7 @@ const ecp = viewer.getPlugin(EntityComponentPlugin)!
 
 ecp.addComponent(ground, PhysicsColliderComponent) // fixed colliders: no body above them
 ecp.addComponent(wall, PhysicsColliderComponent)
-const vehicle = ecp.addComponent(carModel, VehicleDamageComponent).component // +z forward, origin on the ground
+const vehicle = ecp.addComponent(carModel, VehicleDamageComponent).component // +z forward, origin on the ground (see forward, up)
 vehicle.contactEvents = true // touchBegin / touchEnd for the car, as for any collider
 ecp.start()
 physics.setVelocity(carModel, {x: 0, y: 0, z: 14}) // the car is a body of the physics plugin's while it plays
@@ -323,7 +328,8 @@ damage.xray = 'over'
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
-    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size), `body` (see The body below),
+    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size), `forward` and `up` (the car's axes in
+    the object, default +z and +y: a model facing +x sets `forward` to `[1, 0, 0]`), `body` (see The body below),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactSpeedChange` (the `impact` events, relative to the body's speed), `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
     the car's hull as a collider's: `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage
@@ -378,9 +384,12 @@ damage.xray = 'over'
       return {lattice: {...bodyLattice(d, cage.beams, cage.keyPoints, {totalMass}).lattice, blocks}, parts}
   }
   ```
-- **Units**: the physics is in metres (the lattice's 0.25 m spacing, the masses, the dents). A model up to twice the
-  stand-in's size keeps that spacing; a larger one gets a coarser lattice, so a car modelled in centimetres still
-  builds quickly, and a warning says to scale it to metres.
+- **Units**: lengths come from the RapierPhysicsPlugin's `lengthUnitsPerMeter` only (100 for a scene in centimetres:
+  a car modelled in centimetres there dents as one in metres). The lattice is in metres inside (its 0.25 m spacing, the
+  dents, the read-outs, the body's points); the component's speeds (`impactSpeedChange`, `hitThreshold`) are m/s. A
+  change of `lengthUnitsPerMeter` applies to the cars started after it. A model up to twice the stand-in's size (in
+  metres) keeps that spacing; a larger one gets a coarser lattice, so a car in centimetres in a scene in metres still
+  builds quickly, and a warning says to set the units.
 - **The x-ray** (`damage.xray`): 'over' draws the lattice over the body; 'xray' hides the body's meshes by their layers (not
   `visible`, which would hide the x-ray under the object and the meshes left out of the damage, such as the wheels).
 - **The paint**: `vehicleDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and
