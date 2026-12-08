@@ -267,7 +267,33 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         if (this.isDisabled()) return
         // components that started before the world existed
         if (this._comps.size > this._records.size && this._physicsNow()) for (const c of this._comps) if (!this._records.has(c)) this._create(c)
+        // a PhysicsBodyComponent added to a playing car, or removed from it: the car moves to the other body (see _switchBody)
+        for (const [c, r] of [...this._records]) {
+            if (!!EntityComponentPlugin.GetComponent(c.object as IObject3D, PhysicsBodyComponent) !== !!r.provider) this._switchBody(c)
+        }
     })
+
+    /**
+     * A playing car whose object got a PhysicsBodyComponent (the physics plugin gave the car's own body back and made the
+     * component's) or lost it (its body went): the car is made again on the other body, with its damage and its motion
+     * (the component's body takes the provider; without one, a body of its own where the car is). Before the step, so
+     * the old body never steps beside the new one.
+     */
+    private _switchBody(c: VehicleDamageComponent) {
+        const r = this._records.get(c)
+        if (!r) return
+        const d = r.damage
+        const kept: Kept = d ? {state: d.snapshot(), saved: r.savedVersion === d.version} : {state: r.kept, saved: r.keptSaved}
+        const b = d?.body.isValid() ? d.body : null
+        const lin = b ? {...b.linvel()} : null, ang = b ? {...b.angvel()} : null
+        this._remove(c, false)
+        this._flushRemovals()
+        this._create(c, r.pose, kept)
+        const now = this._records.get(c)?.damage?.body
+        if (!now || !lin || !ang) return
+        now.setLinvel(lin, true)
+        now.setAngvel(ang, true)
+    }
 
     private _afterStep = () => this._guard(() => {
         const viewer = this._viewer
