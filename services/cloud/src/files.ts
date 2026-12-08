@@ -2,7 +2,7 @@ import type {Context, Next} from 'hono'
 import type {CloudEnv} from './env'
 import {verifySigned} from './drive'
 import config from 'virtual:teenybase'
-import {isMarkdownPath, markdownResponse, wantsRenderedMarkdown} from './markdown.js'
+import {isMarkdownPath, markdownDecidedByUserAgent, markdownResponse, wantsRenderedMarkdown} from './markdown.js'
 import {ASSET_CACHE, FILES_BROWSER_CACHE, FILES_EDGE_CACHE, MARKDOWN_RENDER_BYTES, MISSING_EDGE_CACHE} from './limits'
 import {scopeTag} from './cache'
 import {checkLimits, clientIp} from './rateLimit'
@@ -110,7 +110,12 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
         const tag = await keyTag(key)
         if (tag) headers.set('cache-tag', tag)
         // the file as it is; a browser opening it gets the rendered page (wantsRenderedMarkdown reads these two)
-        if (isMarkdownPath(key)) headers.set('vary', 'Accept, Sec-Fetch-Dest')
+        if (isMarkdownPath(key)) {
+            headers.set('vary', 'Accept, Sec-Fetch-Dest')
+            // without Sec-Fetch-Dest, an HTML Accept is decided by the User-Agent too: such a raw answer is not stored at
+            // the edge, or it would be served to a browser that falls back the same way (for a year on a/)
+            if (markdownDecidedByUserAgent(c.req.raw, url)) headers.set('cloudflare-cdn-cache-control', 'no-store')
+        }
     }
     if (key.startsWith('d/')) headers.set('referrer-policy', 'no-referrer') // the item id and the signature are the secret part of the URL
     if (!PASSIVE.test((headers.get('content-type') || '').toLowerCase())) headers.set('content-security-policy', HTML_SANDBOX)

@@ -363,6 +363,10 @@ echo "$H410" | head -1 | grep -q 410 && [ "$(echo "$H410" | hv cache-control)" =
 HMD=$(hdr "$MURL"); HMDR=$(hdr -H 'sec-fetch-dest: document' "$MURL")
 echo "$HMD" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HMD" | hv vary | grep -qi host && echo "$HMDR" | hv cache-control | grep -q '^private' \
   && ok ".md: the file varies on Accept and Sec-Fetch-Dest; the rendered page is private" || bad ".md headers: $HMD / $HMDR"
+# an HTML Accept without Sec-Fetch-Dest is decided by the User-Agent: that raw answer is not stored at the edge
+HMDU=$(hdr -H 'accept: text/html' -A 'curl/8' "$MURL")
+echo "$HMDU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' && ! (echo "$HMD" | hv cloudflare-cdn-cache-control | grep -q 'no-store') \
+  && ok ".md: an answer decided by the User-Agent is not stored at the edge" || bad ".md UA-decided headers: $HMDU"
 HSG=$(hdr "$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$NL/sign" | j "['url']")scene.gltf")
 echo "$HSG" | head -1 | grep -q 200 && [ "$(echo "$HSG" | hv cache-control)" = "private, max-age=60" ] && [ -z "$(echo "$HSG" | hv cache-tag)$(echo "$HSG" | hv cloudflare-cdn-cache-control)" ] \
   && ok "signed drive file: private, never at the edge" || bad "signed drive headers: $HSG"
