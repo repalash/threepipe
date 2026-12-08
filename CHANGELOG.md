@@ -19,6 +19,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `GBufferMaterial` draws materials with `alphaHash`: their program did not compile (`vPosition`, which three's `begin_vertex` sets for the hash, was not declared), so they were missing from the G-buffer; the hash now cuts the same pixels as the render
 - `GBufferMaterial` (the G-buffer, and the glass surfaces of `TransmissionPlugin`'s denoiser) multiplies the alpha of its alpha cut by the material's `opacity`, as three.js does: a pixel the render discards (`alphaTest` above the opacity times the alpha of the `map` and `alphaMap`, or `alphaHash`) was still written to the G-buffer
 - sRGB video textures in `ExtendedShaderMaterial` (shader passes, `ExtendedCopyPass`) are decoded in the shader, as three.js does for a `map` (`DECODE_VIDEO_TEXTURE`): three.js uploads videos linear, so they looked too light
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`

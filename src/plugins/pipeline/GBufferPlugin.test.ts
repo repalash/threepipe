@@ -255,6 +255,15 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(v.uniforms.opacity.value).toBe(1)
     })
 
+    test('the alpha hash of the source material is in the shader, with its vPosition (three\'s begin_vertex sets it)', () => {
+        const {p} = plugin()
+        const frag = p.material.fragmentShader.replace(/\s+/g, ''), vert = p.material.vertexShader.replace(/\s+/g, '')
+        expect(frag).toContain('#include<alphahash_pars_fragment>')
+        expect(frag).toContain('#include<alphahash_fragment>')
+        expect(frag).toContain('#ifdefUSE_ALPHAHASHvaryingvec3vPosition;')
+        expect(vert).toContain('#ifdefUSE_ALPHAHASHvaryingvec3vPosition;')
+    })
+
     test('a new extension on the shared material drops the variants; removing the plugin disposes them', () => {
         const {p, pass} = plugin()
         const o = mesh(opaque())
