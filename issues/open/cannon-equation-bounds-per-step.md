@@ -1,5 +1,11 @@
 # cannon: friction and equation force caps act step-rate times stronger than they say
 
+**Fixed** (2026-12-08) in the fork `@threepipe/cannon-es` 0.21.0, `@threepipe/cannon`'s dependency since: the solver
+clamps with `minForce * dt` / `maxForce * dt`, friction is Coulomb's (see [cannon-es-fork.md](cannon-es-fork.md)).
+Tests: physics-extension-hooks (friction 0.001 slides, 0.5 stops a box upright where Rapier does; a joint cap in N),
+physics-engines (a revolute motor's `motorMaxForce` in N m, the same spin-up on both engines). Each fails on cannon-es
+0.20. Left open for the upstream report (fork item 7).
+
 Found 2026-12-08 while testing the contact material hook (audit step 3 item 6): a box sliding at 4 m/s on the ground
 with a contact material friction of 0.001 stopped in 1.6 m, as with 0.5. Not caused by the plugin: plain cannon-es
 does the same. Not fixed; the plugin's defaults keep today's behaviour.

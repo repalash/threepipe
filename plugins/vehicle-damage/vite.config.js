@@ -9,8 +9,8 @@ const isProd = process.env.NODE_ENV === 'production'
 // `./plugin` (threepipe). None of the imports is rewritten: the
 // core and the Rapier adapter must not pull in three.js, the three.js entry must not pull in threepipe, and
 // threepipe's own build keeps `three` external, so in a threepipe project both resolve to the same three.js.
-// `@threepipe/rapier` and cannon-es are only imported for types. ES modules only: a UMD build has one entry.
-const external = ['three', /^three\//, 'threepipe', /^@dimforge\//, /^@threepipe\/rapier/, 'cannon-es']
+// `@threepipe/rapier` and `@threepipe/cannon-es` are only imported for types. ES modules only: a UMD build has one entry.
+const external = ['three', /^three\//, 'threepipe', /^@dimforge\//, /^@threepipe\/rapier/, '@threepipe/cannon-es']
 
 export default defineConfig({
     optimizeDeps: {

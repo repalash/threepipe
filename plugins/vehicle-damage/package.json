@@ -4,7 +4,7 @@
     "version": "0.1.0",
     "devDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
-        "cannon-es": "^0.20.0"
+        "@threepipe/cannon-es": "^0.21.0"
     },
     "dependencies": {
         "threepipe": "file:./../../src/",
@@ -13,7 +13,7 @@
     "peerDependencies": {
         "@dimforge/rapier3d-compat": ">=0.21.0",
         "@threepipe/rapier": ">=0.1.0",
-        "cannon-es": "^0.20.0",
+        "@threepipe/cannon-es": "^0.21.0",
         "three": ">=0.168.0",
         "threepipe": ">=0.7.0"
     },
@@ -24,7 +24,7 @@
         "@threepipe/rapier": {
             "optional": true
         },
-        "cannon-es": {
+        "@threepipe/cannon-es": {
             "optional": true
         },
         "three": {

@@ -5,7 +5,7 @@
  * repair, reset and dispose.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 import {buildShellLattice, ShellLattice, standInBody} from '../../plugins/vehicle-damage/src'
 import {CannonDamageBody, CannonDamageBodyOptions} from '../../plugins/vehicle-damage/src/cannon'
 
@@ -26,9 +26,9 @@ function hash(a: Float64Array) {
 }
 
 /**
- * A world with gravity and a 100 m static ground box (its top at y = 0), without friction. The stand-in has no wheels and
- * slides on its hull, and cannon-es caps a friction equation's impulse with its force (μ g m per contact point, see
- * @threepipe/cannon's README): a 50 km/h hull stopped on the ground in a step, before the wall.
+ * A world with gravity and a 100 m static ground box (its top at y = 0), without friction: the stand-in has no wheels and
+ * slides on its hull, so the crash reaches the wall at the speed it was given (with friction it slows by about μ g,
+ * Coulomb in @threepipe/cannon-es).
  */
 function world() {
     const w = new CANNON.World({gravity: new CANNON.Vec3(0, -9.81, 0)})

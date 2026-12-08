@@ -5,7 +5,7 @@
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 import {BoxGeometry, EventDispatcher, Mesh, MeshBasicMaterial, Object3D, Scene, SphereGeometry} from 'three'
 
 let tp: typeof import('threepipe')
@@ -78,7 +78,8 @@ function simulate(engine: 'rapier' | 'cannon', seconds: number, count: number) {
 describe('the marble run example\'s machine', () => {
     test.each(['rapier', 'cannon'] as const)('marbles go round on %s: laps through the gate, few strays', engine => {
         const {laps, strays} = simulate(engine, 40, 30)
-        // measured: rapier 31 laps and 1 stray in 40 s, cannon-es 14 laps and none
+        // measured: rapier 29 laps and 1 stray in 40 s, cannon-es 30 and 2 (21 and none on cannon-es 0.20, whose friction
+        // capped at the step rate held the marbles back)
         expect(laps).toBeGreaterThan(8)
         expect(strays).toBeLessThan(6)
     }, 120_000)
