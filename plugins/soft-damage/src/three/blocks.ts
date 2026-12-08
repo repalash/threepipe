@@ -101,6 +101,10 @@ function subset(g: BufferGeometry, idx: ArrayLike<number>, triangles: number[]) 
  */
 export function splitByBlock(g: BufferGeometry, block: RigidBlock): {block: BufferGeometry | null, rest: BufferGeometry | null} {
     const idx = indexOf(g), box = blockBox(block), inside: number[] = [], rest: number[] = []
-    for (const c of geometryPieces(g)) (within(c, box) >= 0.5 ? inside : rest).push(...c.triangles)
+    for (const c of geometryPieces(g)) {
+        // appended one by one: a spread passes each triangle as an argument (a large piece passes the engine's limit)
+        const side = within(c, box) >= 0.5 ? inside : rest
+        for (const t of c.triangles) side.push(t)
+    }
     return {block: inside.length ? subset(g, idx, inside) : null, rest: rest.length ? subset(g, idx, rest) : null}
 }

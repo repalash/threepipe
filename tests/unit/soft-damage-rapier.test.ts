@@ -932,6 +932,22 @@ describe('RapierDamageParts', () => {
         physics.free()
     })
 
+    test('a panel let go inside a sensor keeps its box; inside a solid box it gives up the face toward it', () => {
+        const release = (sensor: boolean) => {
+            const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+            const car = new RapierDamageBody(physics, {lattice, parts: [bumper], bodyOptions: {position: {x: 0, y: 0, z: 0}}})
+            // a box over the bumper's front half: a checkpoint trigger, or a wall
+            physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.5, 0.5).setTranslation(0, 0.45, 2.55).setSensor(sensor))
+            physics.step()
+            const b = (car.parts as unknown as {_body(p: unknown): RAPIER.RigidBody})._body(car.parts.parts[0])
+            const half = b.collider(0).halfExtents()
+            physics.free()
+            return half.z
+        }
+        expect(release(true)).toBeCloseTo(bumper.box.half.z, 6)
+        expect(release(false)).toBeLessThan(bumper.box.half.z - 0.01)
+    })
+
     test('a hood unlatched by a 50 km/h wall crush comes loose when the crush ends, from its dented shape, and stays on its hinge', () => {
         // a hood on a hinge at the windscreen's foot whose latch lets go early and whose hinge holds (detach far off).
         // Let go mid-crush, it was a rigid box at its rest length on a hinge ahead of a nose still crushing: it hit the
