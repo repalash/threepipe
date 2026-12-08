@@ -60,3 +60,14 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
 - Q8 thresholds: relative settings replace the absolute ones (a speed change for a dent, a share of the length for
   the crush limit; today's car unchanged); no absolute overrides kept (user, 2026-12-08).
 - Q9 `./rapier` and `./three` stay public, trimmed of internals (user, 2026-12-08).
+
+## Status
+
+- [x] 1 rename (#269, merged into #271 with its own files; wreck-arena df77b30 on feat/wreck-arena; PR
+  titles and previews updated). wreck-arena's own suite: same results before and after (241 pass, 6 known failures,
+  issues/open/vehicle-damage-crush-game-regressions.md there).
+- [x] 2 notes and docs: 18 comments in the package and 9 in its tests say the reason instead of pointing at the
+  game's notes; `./plugin` exports what its doc says (5fe08714, c90d9b6c).
+- [ ] 3 adoptBody  - [ ] 4 external colliders (core, #304) then attach  - [ ] 5 crush.ts + cannon rigid hits
+- [ ] 6 events (+ core raise method, #304)  - [ ] 7 snapshot / restore  - [ ] 8 options and scaling  - [ ] 9 surface
+
