@@ -192,6 +192,27 @@ describe('VehicleDamagePlugin with components', () => {
         expect(at('touchBegin').length).toBe(at('touchEnd').length)
     })
 
+    test('savedDamage ignored at the start (saveDamage off), saveDamage turned on in play: the undamaged car is saved over it', () => {
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        comp.saveDamage = true
+        drive(ctx, comp, 240)
+        const dented = comp.savedDamage
+        expect(dented.length).toBeGreaterThan(0)
+        ctx.ecp.stop()
+        // the next play without it: undamaged, savedDamage still the old dent
+        comp.saveDamage = false
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(0)
+        // turned on with no new hit: the undamaged car is what the next play gets
+        comp.saveDamage = true
+        for (let i = 0; i < 120; i++) ctx.frame()
+        expect(comp.savedDamage).not.toBe(dented)
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(0)
+    })
+
     test('saveDamage and a setting that changes the lattice: the old damage is not kept in savedDamage (it would come back with the old setting)', () => {
         const ctx = setup()
         const {comp} = arena(ctx)
