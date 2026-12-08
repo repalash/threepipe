@@ -15,7 +15,7 @@
 #define DEPTH_NORMAL
 #define IS_DEPTH_MATERIAL
 
-//uniform float opacity;
+uniform float opacity;
 
 varying vec3 vViewPosition;
 
@@ -67,7 +67,7 @@ void main() {
 
     #include <clipping_planes_fragment>
 
-    vec4 diffuseColor = vec4( 1.0 );
+    vec4 diffuseColor = vec4( 1., 1., 1., opacity ); // the alpha of the render, for its alpha cut
 
     #include <map_fragment>
 
