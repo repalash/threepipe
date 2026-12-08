@@ -767,6 +767,46 @@ describe('contract edges on cannon', () => {
         expect(strong.ball.position.x).toBeLessThan(24)
     })
 
+    test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
+        const ctx = setup(engines[1])
+        const g = ctx.plugin.gravity.clone()
+        ctx.plugin.gravity.set(0, 0, 0)
+        const ball = ctx.add(new Mesh(new SphereGeometry(0.2, 16, 12)))
+        ball.position.set(0, 5, 0)
+        ball.updateMatrixWorld(true)
+        // no body damping: only the spring's could take energy out
+        ctx.ecp.addComponent(ball as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {linearDamping: 0, angularDamping: 0, canSleep: false}})
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 1
+        j.springDampingRatio = 0
+        ctx.frames(2)
+        // pulled 1 along x: it swings about its start
+        ctx.plugin.setPose(ball, {x: 1, y: 5, z: 0})
+        let late = 0
+        for (let i = 0; i < 240; i++) { ctx.frame(); if (i >= 180) late = Math.max(late, Math.abs(ball.position.x)) }
+        ctx.plugin.gravity.copy(g)
+        expect(late).toBeGreaterThan(0.9)
+    })
+
+    test('a sleeping body on a spring follows when the other end moves', () => {
+        const ctx = setup(engines[1])
+        const anchor = ctx.box(0.2, 0, 6, 0, {type: 'kinematic'})
+        const ball = ctx.ball(0.2, 0, 5)
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.targetObject = anchor
+        ctx.frames(600)
+        expect(ctx.plugin.isSleeping(ball)).toBe(true)
+        const y0 = ball.position.y
+        anchor.position.x = 2
+        anchor.updateMatrixWorld(true)
+        ctx.frames(240)
+        expect(ball.position.x).toBeGreaterThan(1.5)
+        expect(ball.position.y).toBeCloseTo(y0, 1)
+    })
+
     test('overlap with a margin reuses its cannon shapes (grown once, not every call)', () => {
         const ctx = setup(engines[1])
         const cap = {type: 'capsule' as const, radius: 0.3, halfHeight: 0.6}
