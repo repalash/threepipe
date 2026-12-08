@@ -230,7 +230,9 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * follows ('traced' over 'traced', 'peeled' over 'peeled'), and one render of the back faces of each 'backface'
      * object. Needs a blur mode other than 'mipmap'; works with MSAA (the changed rectangle
      * is resolved before each refresh). The real-time denoiser of rough glass is off on the frames where glass overlaps
-     * glass; when none does (one layer), the frame is drawn as without this, at no extra cost. On by default.
+     * glass; when none does (one layer), the frame is drawn as without this, at no extra cost. On by default. Known
+     * limit: 'traced' (or 'peeled') glass behind glass of another model, with more of its own model in front, is counted
+     * twice (the one in front sees it in the scene drawn behind and along its own ray).
      */
     @uiToggle('Sorted glass')
     @serialize()
