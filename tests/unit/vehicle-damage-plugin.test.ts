@@ -211,9 +211,11 @@ describe('VehicleDamagePlugin with components', () => {
             })
         }
         drive(ctx, comp, 240)
-        expect(log[0]).toBe('crushStart')
-        expect(log).toContain('impact')
-        expect(log).toContain('crushEnd')
+        // (a car may land with a light impact first)
+        const start = log.indexOf('crushStart')
+        expect(start).toBeGreaterThanOrEqual(0)
+        expect(log.indexOf('impact', start)).toBeGreaterThan(start)
+        expect(log.indexOf('crushEnd', start)).toBeGreaterThan(start)
         expect(log.at(-1)).toBe('settled')
         // a settings rebuild makes a new damage body: the plugin's listeners still hear it
         log.length = 0
