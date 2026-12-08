@@ -764,6 +764,9 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         e.inside = length(rayExit - position);
         e.tir = false;
         transmissionDebugBackface = 0.;
+        // the same position every frame, the sampled microfacet unused (a reflection at the entry uses it, below): the
+        // full prefiltered blur
+        if (!entryTir) transmissionBlurScale = 1.;
     }
     if (entryTir) {
         // the reflected ray, no path inside
