@@ -162,8 +162,8 @@ interface Crush extends ObstacleClass {
  * face moves with it whatever it does; nothing is measured again until the two hulls are clear of each other. Measured
  * on along the crush's normal while they rested, the overlap grew to metres when the other car turned away under a push
  * after the hit (the boxes' extents along the kept normal growing to their length) while the two came apart, and its
- * share, pressed into the other's lattice, dented its side 53 cm in one step (issues/open/
- * wreck-arena-car-vs-car-chaotic-side-dent.md in threepipe-webgi). Measured as the boxes' penetration depth instead, a
+ * share, pressed into the other's lattice, dented its side 53 cm in one step. Measured as the boxes' penetration depth
+ * instead, a
  * turning car met the box's corner (a false 20 cm dent); as the hulls' penetration depth, the direction tilted once two
  * rounded noses were deep in each other; pressed by the hull while crushing, a side crushed 17 % more than into a wall.
  */
@@ -435,7 +435,7 @@ export class RapierDamageBody {
      * convex shape from GJK, and against a large one (a 100 m ground box) GJK finds no reliable direction while the two
      * touch: a plain hull cell sliding on the ground got normals up to 90 degrees off the ground's and kicks of kN s.
      * A round shape's contact runs GJK on its core, kept this far from what it touches (2 cm: at 1 cm a few kicks were
-     * left at 80 km/h). See issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi.
+     * left at 80 km/h).
      */
     static readonly HULL_ROUNDING = 0.02
 
@@ -730,7 +730,7 @@ export class RapierDamageBody {
      * the box's outward normal there, reversed (world, out of the cell towards the box). A cast against a large box goes
      * through Parry's GJK, whose result there is rounding noise (the box's corners 100 m out): a nose pressed onto a 100 m
      * ground box met it along a normal 44 degrees off its face, at the box's centre 3 m from the car, and the crush into
-     * the ground that started then stopped the car (issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi).
+     * the ground that started then stopped the car.
      */
     private _boxContact(k: number, co: RAPIER.Collider, vc: V3, vo: V3, toi: number): {normal: V3, point: V3} | null {
         const h = co.halfExtents(), pts = this._cellPointsOf[k]

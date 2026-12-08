@@ -50,8 +50,9 @@ export interface BodyDescription {
 
 export const ZONE_NOSE = 0, ZONE_CABIN = 1, ZONE_TAIL = 2, ZONE_DOOR = 3
 
-/** The four zone materials (nose, cabin, tail, door skins), indexed by ZONE_NOSE..ZONE_DOOR: the starting materials of
- * the design notes (deformation.md section 2, crumple zone and safety cell rows), tuned on the stand-in body. */
+/** The four zone materials (nose, cabin, tail, door skins), indexed by ZONE_NOSE..ZONE_DOOR, tuned on the stand-in
+ * body. Started from steel treated as rigid-plastic (see {@link DamageSolverOptions.compliance}): a crumple zone yields
+ * early (0.3-1 % strain, hardening 2, down to 35 % of its length), a safety cell late (3-6 %, hardening 10, 70 %). */
 export function standInZones(): ZoneMaterial[] {
     // Deviations from the report's table, measured on this lattice (see tests/unit/vehicle-damage-lattice.test.ts):
     // - compliance 5e-7 m/N instead of ~0: with near-rigid edges the 1-iteration solver never converges inside a step,
