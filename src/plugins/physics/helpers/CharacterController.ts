@@ -2,6 +2,7 @@ import {Object3D, Quaternion, Vector3} from 'three'
 import type {CharacterControllerComponent} from '../components/CharacterControllerComponent'
 import type {ICharacterMover, IPhysicsPlugin, PhysicsContactPlane, PhysicsOverlapOptions, PhysicsQueryOptions, PhysicsRayHit, PhysicsShape, PhysicsShapeDesc, Q4Like} from '../types'
 import {clipVector, LINEAR_SLOP, MoverPlane, solvePlanes, springDamper} from './mover'
+import {createPhysicsRayHit, createPhysicsShapeHit} from './queryHits'
 
 // The movement follows Box3D's geometric and dynamic mover samples (samples/geometric_mover.cpp,
 // samples/dynamic_mover.cpp, MIT, SPDX-FileCopyrightText: 2026 Erin Catto), which follow the Quake ground and air model
@@ -97,6 +98,9 @@ export abstract class ACharacterMover implements ICharacterMover {
 
     protected readonly _tmp = new Vector3()
     protected readonly _tmp2 = new Vector3()
+    /** The queries' results, reused each step (the plugins write into them: no allocation per probe or cast). */
+    protected readonly _probeHit = createPhysicsRayHit()
+    protected readonly _castHit = createPhysicsShapeHit()
     protected readonly _wish = new Vector3()
 
     constructor(readonly plugin: IPhysicsPlugin, readonly component: CharacterControllerComponent) {
@@ -126,7 +130,7 @@ export abstract class ACharacterMover implements ICharacterMover {
     protected _probeGround(feet: Vector3, length: number) {
         const origin = this._footProbe(feet, this._tmp2)
         const dir = this._tmp.copy(this._up).negate()
-        const hit: PhysicsRayHit | null = this.plugin.raycast(origin, dir, length, this._query)
+        const hit: PhysicsRayHit | null = this.plugin.raycast(origin, dir, length, this._query, this._probeHit)
         const g = this._ground
         g.hit = !!hit
         if (hit) {
@@ -324,7 +328,7 @@ export class KinematicCharacter extends ACharacterMover {
             const len = delta.length()
             if (len < 1e-9) break
             const sp = this._shapePos.copy(this.position).add(this._shapeOffset())
-            const hit = this.plugin.shapeCast(this._shape.shape, sp, this._shape.quaternion, delta, this._query)
+            const hit = this.plugin.shapeCast(this._shape.shape, sp, this._shape.quaternion, delta, this._query, this._castHit)
             let fraction = 1
             if (hit && !hit.startedInside) fraction = Math.max(0, hit.fraction - c.skin / len)
             this.position.addScaledVector(delta, fraction)

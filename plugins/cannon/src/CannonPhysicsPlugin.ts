@@ -12,6 +12,8 @@ import {
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
     PhysicsStepHooks,
+    writePhysicsRayHit,
+    createPhysicsShapeHit,
     physicsJointTargetMissing,
     physicsJointFrames,
     effectiveMass,
@@ -1307,6 +1309,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     private readonly _sweepPos = new Vector3()
     private readonly _sweepRot = new Quaternion()
     private readonly _sweepDir = new Vector3()
+    /** The sweep's cast results, reused (no allocation per CCD body per step). */
+    private readonly _sweepHit = createPhysicsShapeHit()
+    private readonly _sweepShapeHit = createPhysicsShapeHit()
 
     /**
      * Continuous collision for a fast body (cannon-es has none): its bounding sphere is swept along its motion of the
@@ -1350,7 +1355,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // sphere's hit the body stayed apart, got no contact, and integrated the whole step through a thin wall. A sphere
         // that starts in a collider is no answer either: the body may still be apart from it (a cube face on, 0.3 from a
         // wall its sphere reaches into), so its shapes decide then too
-        const hit = this.shapeCast(shape, b.position, _q1.identity(), delta, this._sweepOptions)
+        const hit = this.shapeCast(shape, b.position, _q1.identity(), delta, this._sweepOptions, this._sweepHit)
         if (!hit || !hit.startedInside && hit.fraction >= 1) return
         let fraction = Infinity
         const seen = this._sweepSeen
@@ -1367,7 +1372,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             // this shape's own filter (the union, for the sphere above, would stop it at what only another shape hits)
             this._sweepOptions.layer = s.collisionFilterGroup & 0xffff
             this._sweepOptions.mask = s.collisionFilterMask & 0xffff
-            const h = this.shapeCast(d.shape, pos, rot, delta, this._sweepOptions)
+            const h = this.shapeCast(d.shape, pos, rot, delta, this._sweepOptions, this._sweepShapeHit)
             if (h && !h.startedInside && h.fraction < fraction) fraction = h.fraction
         }
         if (!(fraction < 1)) return
@@ -2476,18 +2481,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         return true
     }
 
-    private _hitOf(info: ColliderInfo, point: V3Like, normal: V3Like, distance: number): PhysicsRayHit {
-        const velocity = new Vector3()
+    private _hitOf<T extends PhysicsRayHit = PhysicsRayHit>(info: ColliderInfo, point: V3Like, normal: V3Like, distance: number, out?: T): T {
+        const velocity = this._hitVel.set(0, 0, 0)
         const r = info.record
         if (r && r.type !== 'static') {
             const v = r.body.getVelocityAtWorldPoint(new this.C!.Vec3(point.x, point.y, point.z), new this.C!.Vec3())
             velocity.set(v.x, v.y, v.z)
         }
-        return {
-            object: info.bodyObject, collider: info.object, point: new Vector3(point.x, point.y, point.z),
-            normal: new Vector3(normal.x, normal.y, normal.z).normalize(), distance, materialId: info.materialId, velocity,
-        }
+        return writePhysicsRayHit(out, info.bodyObject, info.object, point, normal, distance, info.materialId, velocity)
     }
+
+    private readonly _hitVel = new Vector3()
 
     private readonly _rayFirst = new Map<CANNON.Shape, {distance: number, back: boolean, info: ColliderInfo, point: V3Like, normal: V3Like}>()
 
@@ -2572,8 +2576,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         return out
     }
 
-    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit | null {
-        return this._rayHits(origin, direction, maxDistance, options, false)[0] ?? null
+    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions, out?: PhysicsRayHit): PhysicsRayHit | null {
+        const h = this._rayHits(origin, direction, maxDistance, options, false)[0]
+        if (!h) return null
+        // cannon-es's ray allocates as it goes: `out` spares only the result
+        return out ? writePhysicsRayHit(out, h.object, h.collider, h.point, h.normal, h.distance, h.materialId, h.velocity) : h
     }
 
     raycastAll(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit[] {
@@ -2710,7 +2717,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      * width along it, where its bounds meet a candidate's, then bisection to the first contact (12 halvings). A collider the shape starts in and moves
      * out of is let go (as Rapier's cast with stopAtPenetration off).
      */
-    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions): PhysicsShapeHit | null {
+    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions, out?: PhysicsShapeHit): PhysicsShapeHit | null {
         const w = this.world, q = this._query, C = this.C
         if (!w || !q || !C) return null
         const len = Math.hypot(translation.x, translation.y, translation.z)
@@ -2742,7 +2749,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             return best
         }
         const start = blocking(0)
-        if (start) return {...this._shapeHit(start, 0, 0), startedInside: true}
+        if (start) {
+            const h = this._shapeHit(start, 0, 0, out)
+            h.startedInside = true
+            return h
+        }
         if (!(len > 0)) return null
         // sampled in steps of a quarter of the shape's width along the sweep (see widthAlong), only where its bounds meet a
         // candidate's: the shapes can't touch elsewhere, and a thin shape's fine steps cost nothing in the open (a 2 mm
@@ -2772,14 +2783,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             const b = blocking(mid)
             if (b) { hi = mid; hit = b } else lo = mid
         }
-        return {...this._shapeHit(hit!, lo, lo * len), startedInside: false}
+        return this._shapeHit(hit!, lo, lo * len, out)
     }
 
     private readonly _sweepSpans: number[] = []
 
-    private _shapeHit(p: PhysicsContactPlane, fraction: number, distance: number): PhysicsShapeHit {
+    private _shapeHit(p: PhysicsContactPlane, fraction: number, distance: number, out?: PhysicsShapeHit): PhysicsShapeHit {
         const info = this._planeInfo.get(p)!
-        return {...this._hitOf(info, p.point, p.normal, distance), fraction, startedInside: false}
+        const h = this._hitOf(info, p.point, p.normal, distance, out ?? createPhysicsShapeHit())
+        h.fraction = fraction
+        h.startedInside = false
+        return h
     }
 
     /** The collider of each plane the queries made (weak: the planes are the caller's). */
