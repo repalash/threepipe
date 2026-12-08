@@ -109,8 +109,8 @@ describe('PhysicsPluginDiagnostics', () => {
     test('wrap: physics event listeners guarded (one wrapper each, owner as this); others as they are', () => {
         const owner = {}
         const d = new tp.PhysicsPluginDiagnostics('P', owner)
-        let self: unknown = null
-        const throwing = function(this: unknown) { self = this; throw new Error('boom') }
+        const seen: unknown[] = []
+        const throwing = function(this: unknown) { seen.push(this); throw new Error('boom') }
         const w = d.wrap('step', throwing)
         expect(w).not.toBe(throwing)
         expect(d.wrap('step', throwing)).toBe(w)
@@ -119,7 +119,7 @@ describe('PhysicsPluginDiagnostics', () => {
         expect(() => (w as any)({type: 'step'})).not.toThrow()
         expect(error).toHaveBeenCalledTimes(1)
         error.mockRestore()
-        expect(self).toBe(owner)
+        expect(seen[0]).toBe(owner)
         const other = () => undefined
         expect(d.wrap('dispose', other)).toBe(other)
         expect(d.added(other)).toBe(other)
