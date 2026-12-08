@@ -2405,6 +2405,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const jr = this._joints.get(c)
         if (!jr) return
         if (jr.joint?.constraint) this.world?.removeConstraint(jr.joint.constraint)
+        // the bodies it held wake (cannon-es's removeConstraint wakes nothing: a ball asleep on a spring hung on after
+        // the spring went), a spring's too (it has no constraint)
+        if (jr.joint) {
+            this._wakeDynamic(jr.bodyA)
+            this._wakeDynamic(jr.bodyB)
+        }
         jr.joint = null
         jr.bodyA = jr.bodyB = null
         this._breakable.delete(c)
