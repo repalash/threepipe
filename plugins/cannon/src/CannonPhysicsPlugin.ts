@@ -1,6 +1,5 @@
 import {
     type EventListener,
-    physicsEventTypes,
     APhysicsComponent,
     AViewerPluginSync,
     BufferGeometry,
@@ -9,6 +8,9 @@ import {
     createCoreCharacter,
     dispatchPhysicsEvent,
     PhysicsBodyPairs,
+    PhysicsPluginDiagnostics,
+    physicsJointTargetMissing,
+    physicsJointFrames,
     effectiveMass,
     EntityComponentPlugin,
     FixedStepClock,
@@ -172,7 +174,6 @@ interface ActivePair {
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _s = new Vector3()
 const _vTeleport = new Vector3()
 /** The collider component properties live shapes take in place (no rebuild: their contacts carry on). */
-const inPlaceColliderKeys = ['friction', 'restitution', 'density', 'materialId', 'filterLayer', 'filterMask', 'contactEvents', 'hitEvents', 'hitThreshold']
 const identity = new Matrix4()
 const isIdentity = (m: Matrix4) => {
     const a = m.elements, b = identity.elements
@@ -382,7 +383,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     // ---------- the frame ----------
 
     private _needsRedraw = false
-    private readonly _errorsReported = new Set<string>()
+    /** Warnings and errors reported once, and the guarded physics listeners. */
+    private readonly _diag = new PhysicsPluginDiagnostics('CannonPhysicsPlugin', this)
     private _offPreFrame?: () => void
     frameTimeMs = 0
     /** Steps done since the world was made. */
@@ -814,7 +816,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         else if (c instanceof PhysicsColliderComponent) {
             // a material, filter or event setting goes on the live shapes; a shape change rebuilds them (its touches carry
             // on when it still touches)
-            if (!inPlaceColliderKeys.includes(key) || !this._updateCollider(c, key)) this._refreshCollider(c)
+            if (!PhysicsColliderComponent.InPlaceKeys.includes(key) || !this._updateCollider(c, key)) this._refreshCollider(c)
         } else if (c instanceof PhysicsJointComponent) {
             if (!this._jointComps.has(c)) return
             // a motor or a limit keeps the joint's frames; a new target, type or frame A recomputes an automatic frame B
@@ -946,7 +948,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         if (!r) return
         const b = r.body
-        if (key === 'startAsleep' || key === 'linearVelocity' || key === 'angularVelocity') return
+        if (PhysicsBodyComponent.NextPlayKeys.includes(key)) return
         if (key === 'linearDamping') b.linearDamping = cannonDamping(c.linearDamping)
         else if (key === 'angularDamping') b.angularDamping = cannonDamping(c.angularDamping)
         else if (key === 'canSleep') {
@@ -1080,13 +1082,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private _bodyType(c: PhysicsBodyComponent): BodyType {
-        if (c.type === 'dynamic' && c.object.userData?.physicsMass === 0 && c.mass <= 0) return 'static'
-        return c.type
+        return c.resolvedType()
     }
 
     private _bodyMass(c: PhysicsBodyComponent) {
-        const userMass = c.object.userData?.physicsMass
-        return c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
+        return c.resolvedMass()
     }
 
     private _newBody(type: BodyType, pos: V3Like, rot: Q4Like) {
@@ -1379,7 +1379,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _addShapes(r: BodyRecord, desc: PhysicsShapeDesc, c: PhysicsColliderComponent | null, object: IObject3D): CANNON.Shape[] {
         const C = this.C!
         const u = this.lengthUnitsPerMeter || 1
-        if (desc.shape.type === 'trimesh' && r.type === 'dynamic') this._warnOnce('dynamicTrimesh', 'CannonPhysicsPlugin: a triangle mesh on a dynamic body is its convex hull on cannon-es')
+        if (desc.shape.type === 'trimesh' && r.type === 'dynamic') this._diag.warnOnce('dynamicTrimesh', 'CannonPhysicsPlugin: a triangle mesh on a dynamic body is its convex hull on cannon-es')
         const parts = cannonShapes(C, desc, {dynamic: r.type === 'dynamic', trimeshThickness: 0.1 * u})
         if (!parts.length) return []
         let info = c ? this._infos.get(c) : r.ownInfo
@@ -1681,29 +1681,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      */
     private _targetObject(c: PhysicsJointComponent): Object3D | null {
         const scene = this._viewer?.scene
-        if (!scene) return null
-        if (c.targetObject) {
-            let o: Object3D | null = c.targetObject
-            while (o && o !== scene) o = o.parent
-            return o ? c.targetObject : null
-        }
-        const t = c.target
-        if (!t) return null
-        return scene.getObjectByProperty('uuid', t) ?? scene.getObjectByName(t) ?? null
-    }
-
-    /**
-     * Whether a joint names a target that is not there now: it is then no joint at all (not a joint to the world, whose
-     * frame B would be the old target's), until the target is back. A name that never matched is warned about once.
-     */
-    private _targetMissing(c: PhysicsJointComponent, jr: JointRecord, target: Object3D | null) {
-        if (!c.targetObject && !c.target) return false
-        if (target) {
-            jr.resolved = true
-            return false
-        }
-        if (!jr.resolved) this._warnOnce('jointTarget:' + c.uuid + ':' + c.target, `CannonPhysicsPlugin: the joint's target "${c.target || c.targetObject?.name || ''}" is not in the scene; the joint waits for it`, c.object)
-        return true
+        return scene ? c.findTarget(scene) : null
     }
 
     private _jointRecordOf(object: Object3D | null): BodyRecord | null {
@@ -1743,7 +1721,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (c.broken) continue
             const ra = this._jointRecordOf(c.object)
             const target = this._targetObject(c)
-            if (this._targetMissing(c, jr, target)) {
+            if (physicsJointTargetMissing(c, jr, target, this._diag.warnOnce, 'CannonPhysicsPlugin')) {
                 if (jr.joint) this._removeJoint(c, true)
                 continue
             }
@@ -1752,28 +1730,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             const bodyB = rb?.body ?? this._anchor()
             if (jr.joint && jr.bodyA === ra.body && jr.bodyB === bodyB) continue
             if (jr.joint?.constraint) w.removeConstraint(jr.joint.constraint)
-            const fa = c.frameAPosition, fr = c.frameARotation
-            const frameA: JointFrame = {position: new Vector3(fa[0] ?? 0, fa[1] ?? 0, fa[2] ?? 0), quaternion: new Quaternion(fr[0] ?? 0, fr[1] ?? 0, fr[2] ?? 0, fr[3] ?? 1).normalize()}
-            let frameB: JointFrame
-            if (c.autoFrameB) {
-                if (!jr.frameB) {
-                    // from the bodies' simulated poses (their objects are drawn between the last two steps: from those,
-                    // a moving body was held behind where it is)
-                    const simPose = (b: CANNON.Body) => ({position: new Vector3(b.position.x, b.position.y, b.position.z), quaternion: new Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)})
-                    const pa = simPose(ra.body)
-                    const wp = frameA.position.clone().applyQuaternion(pa.quaternion).add(pa.position)
-                    const wq = pa.quaternion.clone().multiply(frameA.quaternion)
-                    const pb = rb ? simPose(rb.body) : {position: new Vector3(), quaternion: new Quaternion()}
-                    const inv = pb.quaternion.clone().invert()
-                    jr.frameB = {position: wp.sub(pb.position).applyQuaternion(inv), quaternion: inv.multiply(wq)}
-                }
-                frameB = jr.frameB
-            } else {
-                const fb = c.frameBPosition, fbr = c.frameBRotation
-                frameB = {position: new Vector3(fb[0] ?? 0, fb[1] ?? 0, fb[2] ?? 0), quaternion: new Quaternion(fbr[0] ?? 0, fbr[1] ?? 0, fbr[2] ?? 0, fbr[3] ?? 1).normalize()}
-            }
+            // the bodies' simulated poses (their objects are drawn between the last two steps: from those, a moving body
+            // was held behind where it is)
+            const poseOf = (body: CANNON.Body) => ({position: body.position, quaternion: body.quaternion})
+            const {frameA, frameB} = physicsJointFrames(c, jr, poseOf(ra.body), rb ? poseOf(rb.body) : null)
             const mass = effectiveMass(ra.type === 'dynamic' ? ra.body.mass : 0, rb?.type === 'dynamic' ? rb.body.mass : 0)
-            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, (k, m) => this._warnOnce(k, m))
+            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, this._diag.warnOnce)
             jr.joint = joint
             jr.bodyA = ra.body
             jr.bodyB = bodyB
@@ -1807,12 +1769,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
     }
 
-    private readonly _warned = new Set<string>()
-    private _warnOnce(key: string, msg: string, ...args: unknown[]) {
-        if (this._warned.has(key)) return
-        this._warned.add(key)
-        console.warn(msg, ...args)
-    }
 
     // ---------- events ----------
 
@@ -2032,56 +1988,31 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         dispatchPhysicsEvent(e)
     }
 
-    /** Logs an error once per distinct message (a later, different error is still seen). */
-    private _report(what: string, err: unknown) {
-        const key = what + ':' + (err instanceof Error ? err.message : String(err))
-        if (this._errorsReported.has(key)) return
-        this._errorsReported.add(key)
-        console.error(`CannonPhysicsPlugin: ${what}`, err)
-    }
 
     /**
      * The frame failed outside any listener (the engine or this plugin): the simulation stops (`running` false: a broken
      * world doesn't go on as if running) and an `error` event says why. Set `running` to try again.
      */
     private _failed(err: unknown) {
-        this._report('the physics frame failed; stopped (set running to go on)', err)
+        this._diag.report('the physics frame failed; stopped (set running to go on)', err)
         this.running = false
         this.dispatchEvent({type: 'error', error: err})
     }
 
     // ---------- guarded listeners ----------
 
-    private readonly _guardedListeners = new WeakMap<object, (event: any) => void>()
-
     /** Listeners of the physics events ({@link physicsEventTypes}) are called guarded: one that throws is reported once
      * per distinct error and doesn't stop the others, the events or the simulation (as DOM events). */
     addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
-        super.addEventListener(type, (physicsEventTypes as readonly string[]).includes(type) ? this._guarded(listener) as typeof listener : listener)
+        super.addEventListener(type, this._diag.wrap(type, listener))
     }
 
     removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
-        super.removeEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
+        super.removeEventListener(type, this._diag.added(listener))
     }
 
     hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): boolean {
-        return super.hasEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
-    }
-
-    private _guarded(listener: object) {
-        let g = this._guardedListeners.get(listener)
-        if (!g) {
-            // three calls a listener with the dispatcher, this plugin, as `this`: the same here
-            g = (event: {type: string}) => {
-                try {
-                    (listener as (e: unknown) => void).call(this, event)
-                } catch (err) {
-                    this._report(`a ${event.type} listener threw`, err)
-                }
-            }
-            this._guardedListeners.set(listener, g)
-        }
-        return g
+        return super.hasEventListener(type, this._diag.added(listener))
     }
 
 

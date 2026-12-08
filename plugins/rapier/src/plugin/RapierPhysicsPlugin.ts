@@ -1,6 +1,5 @@
 import {
     type EventListener,
-    physicsEventTypes,
     APhysicsComponent,
     AViewerPluginSync,
     BufferGeometry,
@@ -23,6 +22,9 @@ import {
     PhysicsEvent,
     dispatchPhysicsEvent,
     PhysicsBodyPairs,
+    PhysicsPluginDiagnostics,
+    physicsJointTargetMissing,
+    physicsJointFrames,
     PhysicsHitEvent,
     PhysicsJointComponent,
     PhysicsOverlapOptions,
@@ -144,7 +146,6 @@ interface ActivePair {
 }
 
 /** The collider component properties a live collider takes in place (no rebuild: its contacts carry on). */
-const inPlaceColliderKeys = ['friction', 'restitution', 'density', 'materialId', 'filterLayer', 'filterMask', 'contactEvents', 'hitEvents', 'hitThreshold']
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new Vector3(), _q1 = new Quaternion()
 const _vTeleport = new Vector3()
@@ -379,7 +380,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     // ---------- the frame ----------
 
     private _needsRedraw = false
-    private readonly _errorsReported = new Set<string>()
+    /** Warnings and errors reported once, and the guarded physics listeners. */
+    private readonly _diag = new PhysicsPluginDiagnostics('RapierPhysicsPlugin', this)
     private _offPreFrame?: () => void
     /** Wall time of the physics in the last frame (ms): flushing, steps, events and the sync. */
     frameTimeMs = 0
@@ -580,7 +582,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         else if (c instanceof PhysicsColliderComponent) {
             // a material, filter or event setting goes on the live collider; a shape change rebuilds it (its touches
             // carry on when it still touches)
-            if (!inPlaceColliderKeys.includes(key) || !this._updateCollider(c, key)) this._refreshCollider(c)
+            if (!PhysicsColliderComponent.InPlaceKeys.includes(key) || !this._updateCollider(c, key)) this._refreshCollider(c)
         } else if (c instanceof PhysicsJointComponent) {
             if (!this._jointComps.has(c)) return
             // a motor or a limit keeps the joint's frames; a new target, type or frame A recomputes an automatic frame B
@@ -720,14 +722,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (key === 'enabled') {
             if (c.enabled && !r) this._createBody(c)
             else if (!c.enabled && r) this._removeBody(c)
-            // its collider components: on it, or now on a body above / fixed
+            // its collider components leave the world with it (a disabled body is left out with its colliders)
             if (!c.enabled) for (const cc of this._ownColliders(c)) this._removeCollider(cc)
             return
         }
         if (!r) return
         const b = r.body
         // takes effect at the next start: rebuilding a playing body would only put it back to sleep or reset it
-        if (key === 'startAsleep' || key === 'linearVelocity' || key === 'angularVelocity') return
+        if (PhysicsBodyComponent.NextPlayKeys.includes(key!)) return
         if (key === 'linearDamping') b.setLinearDamping(c.linearDamping)
         else if (key === 'angularDamping') b.setAngularDamping(c.angularDamping)
         else if (key === 'ccd') b.enableCcd(c.ccd)
@@ -982,14 +984,13 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** A body component's body type: threepipe's convention (the ground plane) makes physicsMass 0 a static object. */
     private _bodyType(c: PhysicsBodyComponent): BodyType {
-        if (c.type === 'dynamic' && c.object.userData?.physicsMass === 0 && c.mass <= 0) return 'fixed'
-        return c.type === 'static' ? 'fixed' : c.type
+        const t = c.resolvedType()
+        return t === 'static' ? 'fixed' : t
     }
 
     /** A body component's total mass (0: from the colliders' density and volume). */
     private _bodyMass(c: PhysicsBodyComponent) {
-        const userMass = c.object.userData?.physicsMass
-        return c.mass > 0 ? c.mass : typeof userMass === 'number' && userMass > 0 ? userMass : 0
+        return c.resolvedMass()
     }
 
     /**
@@ -1277,29 +1278,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      */
     private _targetObject(c: PhysicsJointComponent): Object3D | null {
         const scene = this._viewer?.scene
-        if (!scene) return null
-        if (c.targetObject) {
-            let o: Object3D | null = c.targetObject
-            while (o && o !== scene) o = o.parent
-            return o ? c.targetObject : null
-        }
-        const t = c.target
-        if (!t) return null
-        return scene.getObjectByProperty('uuid', t) ?? scene.getObjectByName(t) ?? null
-    }
-
-    /**
-     * Whether a joint names a target that is not there now: it is then no joint at all (not a joint to the world, whose
-     * frame B would be the old target's), until the target is back. A name that never matched is warned about once.
-     */
-    private _targetMissing(c: PhysicsJointComponent, jr: JointRecord, target: Object3D | null) {
-        if (!c.targetObject && !c.target) return false
-        if (target) {
-            jr.resolved = true
-            return false
-        }
-        if (!jr.resolved) this._warnOnce('jointTarget:' + c.uuid + ':' + c.target, `RapierPhysicsPlugin: the joint's target "${c.target || c.targetObject?.name || ''}" is not in the scene; the joint waits for it`, c.object)
-        return true
+        return scene ? c.findTarget(scene) : null
     }
 
     private _jointRecordOf(object: Object3D | null): BodyRecord | null {
@@ -1331,7 +1310,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             if (c.broken) continue
             const ra = this._jointRecordOf(c.object)
             const target = this._targetObject(c)
-            if (this._targetMissing(c, jr, target)) {
+            if (physicsJointTargetMissing(c, jr, target, this._diag.warnOnce, 'RapierPhysicsPlugin')) {
                 if (jr.joint) this._removeJoint(c, true)
                 continue
             }
@@ -1353,28 +1332,11 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private _createJoint(c: PhysicsJointComponent, jr: JointRecord, ra: BodyRecord, rb: BodyRecord | null, bodyB: RAPIER.RigidBody): RAPIER.ImpulseJoint | null {
         const p = this.physics!, R = p.R
-        const fa = c.frameAPosition, fr = c.frameARotation
-        const aPos = new Vector3(fa[0] ?? 0, fa[1] ?? 0, fa[2] ?? 0)
-        const aRot = new Quaternion(fr[0] ?? 0, fr[1] ?? 0, fr[2] ?? 0, fr[3] ?? 1).normalize()
-        let bPos: Vector3, bRot: Quaternion
-        if (c.autoFrameB) {
-            if (!jr.frameB) {
-                // where frame A is now, in body B's frame, from the bodies' simulated poses (their objects are drawn
-                // between the last two steps: from those, a moving body was held behind where it is)
-                const pa = {position: new Vector3().copy(ra.body.translation()), quaternion: new Quaternion().copy(ra.body.rotation() as Quaternion)}
-                const worldPos = aPos.clone().applyQuaternion(pa.quaternion).add(pa.position)
-                const worldRot = pa.quaternion.clone().multiply(aRot)
-                const pb = rb ? {position: new Vector3().copy(rb.body.translation()), quaternion: new Quaternion().copy(rb.body.rotation() as Quaternion)} : {position: new Vector3(), quaternion: new Quaternion()}
-                const inv = pb.quaternion.clone().invert()
-                jr.frameB = {position: worldPos.sub(pb.position).applyQuaternion(inv), quaternion: inv.multiply(worldRot)}
-            }
-            bPos = jr.frameB.position
-            bRot = jr.frameB.quaternion
-        } else {
-            const fb = c.frameBPosition, fbr = c.frameBRotation
-            bPos = new Vector3(fb[0] ?? 0, fb[1] ?? 0, fb[2] ?? 0)
-            bRot = new Quaternion(fbr[0] ?? 0, fbr[1] ?? 0, fbr[2] ?? 0, fbr[3] ?? 1).normalize()
-        }
+        // the bodies' simulated poses (their objects are drawn between the last two steps: from those, a moving body was
+        // held behind where it is)
+        const poseOf = (body: RAPIER.RigidBody) => ({position: body.translation(), quaternion: body.rotation()})
+        const {frameA, frameB} = physicsJointFrames(c, jr, poseOf(ra.body), rb ? poseOf(rb.body) : null)
+        const aPos = frameA.position, aRot = frameA.quaternion, bPos = frameB.position, bRot = frameB.quaternion
         const a1 = {x: aPos.x, y: aPos.y, z: aPos.z}, a2 = {x: bPos.x, y: bPos.y, z: bPos.z}
         const r1 = {x: aRot.x, y: aRot.y, z: aRot.z, w: aRot.w}, r2 = {x: bRot.x, y: bRot.y, z: bRot.z, w: bRot.w}
         const X = {x: 1, y: 0, z: 0}
@@ -1427,16 +1389,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             raw.jointSetLimits(joint.handle, R.JointAxis.AngY, -c.swingLimit, c.swingLimit)
             raw.jointSetLimits(joint.handle, R.JointAxis.AngZ, -c.swingLimit, c.swingLimit)
         }
-        if (c.breakForce > 0) this._warnOnce('breakForce', 'RapierPhysicsPlugin: breakable joints are not supported (rapier.js does not expose joint impulses); the joint never breaks')
+        if (c.breakForce > 0) this._diag.warnOnce('breakForce', 'RapierPhysicsPlugin: breakable joints are not supported (rapier.js does not expose joint impulses); the joint never breaks')
         return joint
     }
 
-    private readonly _warned = new Set<string>()
-    private _warnOnce(key: string, msg: string, ...args: unknown[]) {
-        if (this._warned.has(key)) return
-        this._warned.add(key)
-        console.warn(msg, ...args)
-    }
 
     // ---------- steps and events ----------
 
@@ -1645,56 +1601,31 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         dispatchPhysicsEvent(e)
     }
 
-    /** Logs an error once per distinct message (a later, different error is still seen). */
-    private _report(what: string, err: unknown) {
-        const key = what + ':' + (err instanceof Error ? err.message : String(err))
-        if (this._errorsReported.has(key)) return
-        this._errorsReported.add(key)
-        console.error(`RapierPhysicsPlugin: ${what}`, err)
-    }
 
     /**
      * The frame failed outside any listener (the engine or this plugin): the simulation stops (`running` false: a broken
      * world doesn't go on as if running) and an `error` event says why. Set `running` to try again.
      */
     private _failed(err: unknown) {
-        this._report('the physics frame failed; stopped (set running to go on)', err)
+        this._diag.report('the physics frame failed; stopped (set running to go on)', err)
         this.running = false
         this.dispatchEvent({type: 'error', error: err})
     }
 
     // ---------- guarded listeners ----------
 
-    private readonly _guardedListeners = new WeakMap<object, (event: any) => void>()
-
     /** Listeners of the physics events ({@link physicsEventTypes}) are called guarded: one that throws is reported once
      * per distinct error and doesn't stop the others, the events or the simulation (as DOM events). */
     addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
-        super.addEventListener(type, (physicsEventTypes as readonly string[]).includes(type) ? this._guarded(listener) as typeof listener : listener)
+        super.addEventListener(type, this._diag.wrap(type, listener))
     }
 
     removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): void {
-        super.removeEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
+        super.removeEventListener(type, this._diag.added(listener))
     }
 
     hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, this>): boolean {
-        return super.hasEventListener(type, (this._guardedListeners.get(listener) ?? listener) as typeof listener)
-    }
-
-    private _guarded(listener: object) {
-        let g = this._guardedListeners.get(listener)
-        if (!g) {
-            // three calls a listener with the dispatcher, this plugin, as `this`: the same here
-            g = (event: {type: string}) => {
-                try {
-                    (listener as (e: unknown) => void).call(this, event)
-                } catch (err) {
-                    this._report(`a ${event.type} listener threw`, err)
-                }
-            }
-            this._guardedListeners.set(listener, g)
-        }
-        return g
+        return super.hasEventListener(type, this._diag.added(listener))
     }
 
 

@@ -95,7 +95,8 @@ Both engine plugins repeat the same engine-neutral logic, line for line in most 
 `src/plugins/physics/helpers/`, used by both engines; each engine keeps its world, stepping, records and engine object
 sync. In order, each its own commit with the engines moved onto it and the tests unchanged (they are the safety net):
 
-1. Small pure helpers (low risk):
+1. [x] Small pure helpers (low risk; done, the query filter left out: Rapier filters inside its casts, a shared filter
+   would build an object per candidate):
    - `PhysicsColliderComponent.InPlaceKeys` (the keys a live collider takes without a rebuild; both engines have the
      same private list).
    - `physicsBodyType(c)`, `physicsBodyMass(c)` and `classifyBodyChange(key, c, type)`: the dynamic/static/kinematic
@@ -126,9 +127,11 @@ sync. In order, each its own commit with the engines moved onto it and the tests
 Divergences the map found, decided in the helpers:
 - [x] Rapier kept removed bodies in the world for the rest of a frame's steps (removals were flushed per frame):
   fixed (3edacbf).
-- [ ] `enabled = false` on a body drops its collider components (both engines); a comment says they move to a body
-  above or become fixed. Decide which, fix the other.
-- [ ] A body whose type changes keeps its sleep state on Rapier, wakes on cannon.
+- [x] `enabled = false` on a body drops its collider components (both engines), as the component's docs say ("left
+  out of the world, with its colliders"); Rapier's comment said they move on: the comment was wrong, fixed.
+- [x] A body whose type changes keeps its sleep state on Rapier, wakes on cannon: not a real difference. A type change
+  goes through kinematic or static, which sleep on neither engine (checked); the only dynamic-to-dynamic rebuild is
+  Rapier's for `canSleep`, which keeps it.
 - [ ] cannon re-homes a removed body's colliders and then rebuilds some of them again (wasted, not wrong).
 
 ## Step 4: `@threepipe/vehicle-damage`

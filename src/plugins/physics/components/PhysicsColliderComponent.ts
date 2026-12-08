@@ -25,6 +25,11 @@ export type PhysicsAxis = typeof physicsAxes[number]
  */
 export class PhysicsColliderComponent extends APhysicsComponent {
     static ComponentType = 'PhysicsColliderComponent'
+    /**
+     * The state keys a physics plugin applies to a live collider (its material, filter and events); any other key
+     * rebuilds it (its touches carry on).
+     */
+    static readonly InPlaceKeys: readonly string[] = ['friction', 'restitution', 'density', 'materialId', 'filterLayer', 'filterMask', 'contactEvents', 'hitEvents', 'hitThreshold']
     static StateProperties: ComponentDefn['StateProperties'] = [
         {key: 'shape', type: literalStrings(physicsColliderShapes)},
         {key: 'fit', label: 'Fit to geometry'},
