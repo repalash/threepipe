@@ -1573,6 +1573,14 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
                 s.collisionFilterMask = c.filterMask
                 if (c.filterMask & 0xffff) this._masklessShapes.delete(s)
                 else this._masklessShapes.add(s)
+                // what it touches is solved again, as on Rapier: a pair held asleep (see _held) is only checked once a
+                // body of it is awake, so a box asleep on a floor that stops colliding with it would hang in the air
+                this._wakeDynamic(s.body)
+                const keys = this._shapeKeys.get(s)
+                if (keys) for (const k of keys) {
+                    const sp = this._shapePairs.get(k)
+                    if (sp) this._wakeDynamic(sp.a === s ? sp.b.body : sp.a.body)
+                }
             }
         }
         this._readInfo(info, c)
@@ -1745,7 +1753,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             else r.ownInfo = info
         }
         info.object = object
-        info.bodyObject = r.owner instanceof PhysicsColliderComponent ? object : r.object
+        this._pairs.rehome(info, r.owner instanceof PhysicsColliderComponent ? object : r.object)
         info.record = r.owner instanceof PhysicsColliderComponent ? null : r
         info.desc = desc
         info.volume = shapeVolume(desc.shape)
@@ -2191,6 +2199,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     /** Held pairs with an awake body at the start of the step (see _held). */
     private readonly _heldCheck: string[] = []
 
+    private _wakeDynamic(b: CANNON.Body | null | undefined) {
+        if (b && b.type === this.C!.Body.DYNAMIC) b.wakeUp()
+    }
+
     private _resting(b: CANNON.Body | null | undefined) {
         return !b || b.sleepState === this.C!.Body.SLEEPING || b.type === this.C!.Body.STATIC
     }
@@ -2550,7 +2562,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const to = new C.Vec3(origin.x + dir.x * length, origin.y + dir.y * length, origin.z + dir.z * length)
         const first = this._rayFirst
         first.clear()
-        w.raycastAll(from, to, {skipBackfaces: false, checkCollisionResponse: !options?.includeSensors, collisionFilterMask: -1, collisionFilterGroup: -1}, res => {
+        // every shape reaches the callback: _passes skips sensors by the collider's sensor flag (a ghost collider,
+        // shapeOptions' collisionResponse: false, is not a sensor and stays hittable)
+        w.raycastAll(from, to, {skipBackfaces: false, checkCollisionResponse: false, collisionFilterMask: -1, collisionFilterGroup: -1}, res => {
             const info = res.shape ? this._shapeInfo.get(res.shape) : undefined
             if (!info || !this._passes(info, options)) return
             const f = first.get(res.shape!)
@@ -2760,23 +2774,33 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // disc swept 3 m: 6,000 overlaps, 13 ms a cast; a few now)
         const dt = Math.max(widthAlong(shape, quaternion, {x: translation.x / len, y: translation.y / len, z: translation.z / len}) * 0.25, 1e-4) / len
         const spans = sweptSpans(aabb0Lo, aabb0Hi, translation, cands, this._sweepSpans)
-        let lo = 0, hi = -1, hit: PhysicsContactPlane | null = null
-        outer: for (let s = 0; s < spans.length; s += 2) {
+        // each candidate's span sampled at its own step: a quarter of the span at most (a small obstacle met diagonally
+        // overlaps for less than the shape's width along the sweep, and a step past the whole span sampled only its end,
+        // where they part again). Spans are not merged: a wide body's span (a compound of parts far apart) would swallow
+        // a small obstacle's and step over it. All samples in order, the first blocking one wins.
+        const samples = this._sweepSamples
+        samples.length = 0
+        for (let s = 0; s < spans.length; s += 2) {
             const a = spans[s], b = spans[s + 1]
-            // at a the bounds just touch: nothing overlaps yet
-            if (a > lo) lo = a
-            // a quarter of the span at most: a small obstacle met diagonally overlaps for less than the shape's width
-            // along the sweep, and a step past the whole span sampled only its end, where they part again
-            const step = Math.min(dt, (b - lo) / 4)
+            const step = Math.min(dt, (b - a) / 4)
             if (!(step > 0)) continue
-            for (let t = lo + step; ; t += step) {
+            for (let t = a + step; ; t += step) {
                 const tt = Math.min(t, b)
-                const bl = blocking(tt)
-                if (bl) { hi = tt; hit = bl; break outer }
-                lo = tt
+                samples.push(tt)
                 if (tt >= b) break
             }
         }
+        samples.sort((x, y) => x - y)
+        // lo: the last sample found clear (the start was, see `start`), the bisection's lower bound
+        let lo = 0, hi = -1, hit: PhysicsContactPlane | null = null
+        for (let i = 0; i < samples.length; i++) {
+            const t = samples[i]
+            if (i > 0 && t === samples[i - 1]) continue
+            const bl = blocking(t)
+            if (bl) { hi = t; hit = bl; break }
+            lo = t
+        }
+        samples.length = 0
         if (hi < 0) return null
         for (let k = 0; k < 12; k++) {
             const mid = (lo + hi) / 2
@@ -2787,6 +2811,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     private readonly _sweepSpans: number[] = []
+    private readonly _sweepSamples: number[] = []
 
     private _shapeHit(p: PhysicsContactPlane, fraction: number, distance: number, out?: PhysicsShapeHit): PhysicsShapeHit {
         const info = this._planeInfo.get(p)!
@@ -2840,7 +2865,8 @@ function widthAlong(shape: PhysicsShape, q: Q4Like, d: V3Like): number {
 
 /**
  * The fractions of a sweep where the moving bounds (`lo`..`hi` at the start, moved by `t * translation`) meet each
- * body's bounds, merged and sorted, as [start, end, start, end, ...] in `out`.
+ * body's bounds, one span per body (not merged: each is sampled at its own resolution), as [start, end, start, end,
+ * ...] in `out`.
  */
 function sweptSpans(lo: V3Like, hi: V3Like, translation: V3Like, bodies: readonly CANNON.Body[], out: number[]) {
     out.length = 0
@@ -2861,18 +2887,6 @@ function sweptSpans(lo: V3Like, hi: V3Like, translation: V3Like, bodies: readonl
             if (t0 > t1) break
         }
         if (t0 <= t1) out.push(t0, t1)
-    }
-    // sorted by start, overlapping spans merged
-    const n = out.length / 2
-    if (n > 1) {
-        const order = Array.from({length: n}, (_, i) => i).sort((i, j) => out[2 * i] - out[2 * j])
-        const sorted = order.flatMap(i => [out[2 * i], out[2 * i + 1]])
-        out.length = 0
-        for (let i = 0; i < sorted.length; i += 2) {
-            const last = out.length - 1
-            if (last > 0 && sorted[i] <= out[last]) out[last] = Math.max(out[last], sorted[i + 1])
-            else out.push(sorted[i], sorted[i + 1])
-        }
     }
     return out
 }

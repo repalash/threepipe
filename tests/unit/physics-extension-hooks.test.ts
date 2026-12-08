@@ -421,6 +421,30 @@ describe('CannonPhysicsPlugin options', () => {
         expect(plain.position.y).toBeCloseTo(0.5, 1)
     })
 
+    test('rays hit a ghost collider (shapeOptions collisionResponse: false), not a sensor', () => {
+        const ctx = setup(cannon)
+        const ghost = ctx.add(new Group())
+        // built as the component starts: known by its object
+        ctx.plugin.shapeOptions = (c: any) => c?.object === ghost ? {collisionResponse: false} : undefined
+        ghost.position.set(0, 2, 0)
+        ghost.updateMatrixWorld(true)
+        const ghostCollider = ctx.ecp.addComponent(ghost as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'box', fit: false, halfExtents: [0.5, 0.5, 0.5]}}).component
+        const sensor = ctx.add(new Group())
+        sensor.position.set(3, 2, 0)
+        sensor.updateMatrixWorld(true)
+        ctx.ecp.addComponent(sensor as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'box', fit: false, halfExtents: [0.5, 0.5, 0.5], sensor: true}})
+        ctx.frame()
+        expect(ctx.plugin.shapesOf(ghostCollider).every((s: CANNON.Shape) => !s.collisionResponse)).toBe(true)
+        const down = {x: 0, y: -1, z: 0}
+        const g = ctx.plugin.raycast({x: 0, y: 10, z: 0}, down, 20)
+        expect(g?.object).toBe(ghost)
+        expect(g!.distance).toBeCloseTo(7.5, 3)
+        expect(ctx.plugin.raycastAll({x: 0, y: 10, z: 0}, down, 20).map((h: any) => h.object)).toEqual([ghost, ctx.ground])
+        // the sensor is skipped unless asked for
+        expect(ctx.plugin.raycast({x: 3, y: 10, z: 0}, down, 20)?.object).toBe(ctx.ground)
+        expect(ctx.plugin.raycast({x: 3, y: 10, z: 0}, down, 20, {includeSensors: true})?.object).toBe(sensor)
+    })
+
     test('defaults unchanged: a character\'s shapes have no friction, a fallback 0.5 against the ground', () => {
         const ctx = setup(cannon)
         const hero = ctx.add(new Group())

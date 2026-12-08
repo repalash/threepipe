@@ -608,6 +608,30 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(hit!.fraction).toBeLessThan(0.16)
     })
 
+    test('the same small obstacle beside a wide compound body whose bounds cover the whole sweep: still hit', () => {
+        const ctx = setup(engine)
+        const small = ctx.add(new Mesh(new BoxGeometry(0.0625, 0.0625, 0.0625)))
+        small.position.set(1.125, 4.125, 0)
+        small.updateMatrixWorld(true)
+        ctx.ecp.addComponent(small as any, tp.PhysicsColliderComponent)
+        // a static body of two unit boxes 20 m apart: its bounds span the sweep, its boxes are nowhere near it
+        const wide = ctx.add(new Group())
+        wide.position.set(0, 5, 0)
+        for (const x of [-10, 10]) {
+            const part = new Mesh(new BoxGeometry(1, 1, 1))
+            part.position.set(x, 0, 0)
+            wide.add(part)
+        }
+        wide.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wide as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {type: 'static'}})
+        for (const part of wide.children) ctx.ecp.addComponent(part as any, tp.PhysicsColliderComponent)
+        ctx.frames(2)
+        const hit = ctx.plugin.shapeCast({type: 'box', halfExtents: {x: 1, y: 1, z: 1}}, {x: 0, y: 5, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 1, y: 1, z: 0})
+        expect(hit?.object).toBe(small)
+        expect(hit!.fraction).toBeGreaterThan(0.05)
+        expect(hit!.fraction).toBeLessThan(0.16)
+    })
+
     test('a sensor turned solid while a body is inside it: the exit names the sensor and the body, and the body-level exit comes', () => {
         const ctx = setup(engine)
         // the sensor first (the first collider of its pairs), then the box resting inside it
@@ -850,6 +874,49 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(events[1]).toBe('touchBegin')
         expect(events[events.length - 1]).toBe('touchBegin')
         expect(events.filter(e => e === 'touchBegin').length).toBe(events.filter(e => e === 'touchEnd').length)
+    })
+
+    test('a touching collider that changes body (a body added to it): the old body\'s touch ends, the new one\'s begins', () => {
+        const ctx = setup(engine)
+        const parent = ctx.add(new Group())
+        parent.name = 'parent'
+        parent.position.set(0, 0.5, 0)
+        const child = new Mesh(new BoxGeometry(1, 1, 1))
+        child.name = 'child'
+        parent.add(child)
+        parent.updateMatrixWorld(true)
+        ctx.ecp.addComponent(parent as any, tp.PhysicsBodyComponent)
+        ctx.ecp.addComponent(child as any, tp.PhysicsColliderComponent).component.contactEvents = true
+        const events = touches(ctx.plugin)
+        ctx.frames(60)
+        expect(events).toEqual(['touchBegin:ground+parent'])
+        events.length = 0
+        ctx.ecp.addComponent(child as any, tp.PhysicsBodyComponent)
+        ctx.frames(10)
+        expect(events).toEqual(['touchEnd:ground+parent', 'touchBegin:child+ground'])
+        events.length = 0
+        ctx.plugin.setPose(child, {x: 0, y: 6, z: 0})
+        ctx.frames(3)
+        expect(events).toEqual(['touchEnd:child+ground'])
+    })
+
+    test('a filter change that ends a collision with a sleeping body: it falls, touchEnd (the floor\'s or its own filter)', () => {
+        for (const edit of ['floor', 'own'] as const) {
+            const ctx = setup(engine)
+            const b = ctx.box(1, 0, 0.5)
+            const c = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+            c.contactEvents = true
+            const events: string[] = []
+            for (const t of ['touchBegin', 'touchEnd']) ctx.plugin.addEventListener(t, () => events.push(t))
+            ctx.frames(60 * 6)
+            expect(ctx.plugin.isSleeping(b)).toBe(true)
+            expect(events).toEqual(['touchBegin'])
+            if (edit === 'floor') ctx.groundCollider.filterMask = 0
+            else c.filterMask = 0
+            ctx.frames(30)
+            expect(b.position.y, edit).toBeLessThan(0)
+            expect(events, edit).toEqual(['touchBegin', 'touchEnd'])
+        }
     })
 
     test('queries right after setPose or a new collider, before the next step, see them where they are', () => {

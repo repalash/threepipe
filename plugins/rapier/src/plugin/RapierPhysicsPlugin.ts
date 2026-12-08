@@ -1057,7 +1057,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             else if (record) record.ownInfo = info
         }
         info.object = object
-        info.bodyObject = record?.object ?? object
+        this._pairs.rehome(info, record?.object ?? object)
         info.record = record
         info.live++
         this._readInfo(info, comp, col)
