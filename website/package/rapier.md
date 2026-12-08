@@ -161,7 +161,7 @@ re-creating bodies does not reset. Each fresh viewer gives the same result every
 - **One system loop** on the viewer's `preFrame` (order -1): it steps the world, moves the objects of awake bodies, and calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when something moved (no per-object `setDirty`).
 - **The code API feeds the same loop**: make bodies with `rapier.physics` and `rapier.bind(object, body)`.
 - **The clock** follows threepipe's converge-mode recording (`CanvasRecorderPlugin`): no time while a frame converges, one video frame after. Set `rapier.clock` to use your own.
-- **UI and serialization**: running, Rapier's character controller and the debug view are the plugin's settings (its UI, saved with the viewer config). Gravity, step rate, max steps per frame, budget and length units per metre are the scene's (`PhysicsWorldComponent`, saved with the scene and read by any engine); the plugin's UI edits them too.
+- **UI and serialization**: running, gravity, step rate, max steps per frame, budget, length units per metre, Rapier's character controller and the debug view are in the plugin's UI and saved with the viewer config.
 
 Round bodies need angular damping (about 1.5): Rapier has no rolling resistance, so a ball rolls forever and keeps the pile it touches awake.
 

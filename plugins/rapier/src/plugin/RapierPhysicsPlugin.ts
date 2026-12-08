@@ -23,9 +23,6 @@ import {
     PhysicsEvent,
     dispatchPhysicsEvent,
     PhysicsBodyPairs,
-    PhysicsWorldComponent,
-    PhysicsWorldSettings,
-    uiConfig,
     PhysicsHitEvent,
     PhysicsJointComponent,
     PhysicsOverlapOptions,
@@ -53,7 +50,10 @@ import {
     uiButton,
     uiFolderContainer,
     uiMonitor,
+    uiNumber,
+    uiSlider,
     uiToggle,
+    uiVector,
     UnlitLineMaterial,
     V3Like,
     Vector3,
@@ -150,7 +150,7 @@ const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _v4 = new V
 const _vTeleport = new Vector3()
 
 /** Options of {@link RapierPhysicsPlugin}: those of the world ({@link RapierPhysicsOptions}), and the build passed. */
-export interface RapierPhysicsPluginOptions extends Omit<RapierPhysicsOptions, 'gravity' | 'stepRate' | 'maxStepsPerFrame' | 'budget'> {
+export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
     /**
      * The module is Rapier's deterministic build (`@dimforge/rapier3d-deterministic-compat`): the capabilities report
      * cross-platform determinism. Both builds report the same `version()`, so this is said here.
@@ -204,28 +204,33 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     @uiToggle('Running')
         running = true
 
-    /**
-     * The scene's physics world settings ({@link PhysicsWorldComponent}, saved with the scene, read by any engine):
-     * `gravity`, `stepRate`, `maxStepsPerFrame`, `budget` and `lengthUnitsPerMeter` below read and write it.
-     */
-    @uiConfig()
-    readonly worldSettings = new PhysicsWorldSettings(() => this._viewer, () => this._applySettings())
+    @serialize()
+    @onChange(RapierPhysicsPlugin.prototype._applySettings)
+    @uiVector('Gravity', undefined, 0.01, (t: RapierPhysicsPlugin) => ({onChange: () => t._applySettings()}))
+        gravity = new Vector3(0, -9.81, 0)
 
-    /** World units per second squared (the scene's world). A frozen vector: assign a new one to change it. */
-    get gravity(): Vector3 { return this.worldSettings.gravity }
-    set gravity(v: V3Like) { this.worldSettings.gravity = v }
-    /** Fixed steps per second (the scene's world). */
-    get stepRate() { return this.worldSettings.stepRate }
-    set stepRate(v: number) { this.worldSettings.stepRate = v }
-    /** The most steps in a frame (the scene's world). */
-    get maxStepsPerFrame() { return this.worldSettings.maxStepsPerFrame }
-    set maxStepsPerFrame(v: number) { this.worldSettings.maxStepsPerFrame = v }
-    /** Stop a frame's steps when they took longer than the frame (the scene's world). */
-    get budget() { return this.worldSettings.budget }
-    set budget(v: boolean) { this.worldSettings.budget = v }
-    /** Scene units in a metre (the scene's world; Rapier's `lengthUnit`: its sleep thresholds and contact tolerances scale with it). */
-    get lengthUnitsPerMeter() { return this.worldSettings.lengthUnitsPerMeter }
-    set lengthUnitsPerMeter(v: number) { this.worldSettings.lengthUnitsPerMeter = v }
+    /** Fixed steps per second. */
+    @serialize()
+    @onChange(RapierPhysicsPlugin.prototype._applySettings)
+    @uiSlider('Step rate (Hz)', [30, 480], 1)
+        stepRate = RapierPhysics.DEFAULT_STEP_RATE
+
+    @serialize()
+    @onChange(RapierPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Max steps per frame')
+        maxStepsPerFrame = RapierPhysics.MAX_STEPS_PER_FRAME
+
+    /** See {@link RapierPhysics.budget}. */
+    @serialize()
+    @onChange(RapierPhysicsPlugin.prototype._applySettings)
+    @uiToggle('Frame budget')
+        budget = false
+
+    /** Scene units in a metre (Rapier's `lengthUnit`: its sleep thresholds and contact tolerances scale with it). */
+    @serialize()
+    @onChange(RapierPhysicsPlugin.prototype._applySettings)
+    @uiNumber('Length units per metre')
+        lengthUnitsPerMeter = 1
 
     /** Characters in 'kinematic' mode run on Rapier's KinematicCharacterController (else on the core mover). */
     @serialize()
@@ -294,12 +299,16 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      * nothing and {@link init} later. Any build works (standard or deterministic); there is no second copy. With the
      * deterministic build pass `deterministic: true`, so the capabilities report cross-platform determinism (both builds
      * report the same version: the module can't tell).
-     * @param options - for the world; gravity, the step rate, the step cap and the budget are the scene's
-     * ({@link PhysicsWorldComponent}).
+     * @param options - for the world; gravity, step rate, the step cap and the budget are the plugin's (serialized)
+     * settings.
      */
     constructor(rapier?: RapierModule, options: RapierPhysicsPluginOptions = {}) {
         super()
         this._options = options
+        if (options.gravity) this.gravity.set(options.gravity.x, options.gravity.y, options.gravity.z)
+        if (options.stepRate) this.stepRate = options.stepRate
+        if (options.maxStepsPerFrame) this.maxStepsPerFrame = options.maxStepsPerFrame
+        if (options.budget !== undefined) this.budget = options.budget
         if (rapier) this._create(rapier)
     }
 
@@ -434,8 +443,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!ecp) console.error('RapierPhysicsPlugin: EntityComponentPlugin is required')
         for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
         ecp?.addEventListener('unregisterComponent', this._onUnregister)
-        // world settings set before the plugin had a viewer go into the scene's world
-        this.worldSettings.flush()
         this._applySettings()
         // components that play already (an engine switch: another physics plugin was removed, this one added)
         for (const c of startedPhysicsComponents(viewer)) this.physicsComponentStarted(c)
@@ -545,8 +552,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _colliderInfo = new Map<number, ColliderInfo>()
 
     physicsComponentStarted(c: APhysicsComponent) {
-        // the scene's world settings (read through worldSettings): applied again
-        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._addBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._addColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -558,8 +563,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentStopped(c: APhysicsComponent) {
-        // the scene's world settings (read through worldSettings): applied again
-        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._removeBodyComponent(c)
         else if (c instanceof PhysicsColliderComponent) this._removeColliderComponent(c)
         else if (c instanceof PhysicsJointComponent) {
@@ -573,8 +576,6 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     physicsComponentChanged(c: APhysicsComponent, key: string) {
-        // the scene's world settings (read through worldSettings): applied again
-        if (c instanceof PhysicsWorldComponent) return this._applySettings()
         if (c instanceof PhysicsBodyComponent) this._refreshBody(c, key)
         else if (c instanceof PhysicsColliderComponent) {
             // a material, filter or event setting goes on the live collider; a shape change rebuilds it (its touches
