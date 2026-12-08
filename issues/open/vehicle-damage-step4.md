@@ -109,5 +109,9 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md), step 4. Code: pl
     For step 5's bikes: scale the spacing down too (a fixed node count), or a bike body of its own.
   - `CannonDamageBody` has no frame or units options (the plugin does not run on cannon yet).
   - A change of the physics plugin's `lengthUnitsPerMeter` reaches only the cars started after it.
+  - Merged into #271 (the shape fit): one order for a car's body, `bodyProvider` > the component's `body` (field by
+    field over the fit; its `description` takes the shape fit's place, scaled to the bounds) > `fit` ('shape',
+    'bounds', 'none'); the shape fit reads the meshes and wheels in the lattice's frame (forward/up, metres), its
+    cache key has the frame and unit; a +x car and a cm scene get the metre +z car's fit (tests).
 - [ ] 9 surface
 

@@ -110,6 +110,15 @@ describe('fitBodyToMesh', () => {
         expect(cm.endNarrow).toBeCloseTo(m.endNarrow, 3)
     })
 
+    test('scaleBody leaves endLift out when the description has none (a key set to undefined is not data), and scales it when it has one', () => {
+        const none = scaleBody(STAND_IN_BODY, 100)
+        expect(STAND_IN_BODY.endLift).toBe(undefined)
+        expect('endLift' in none).toBe(false)
+        // the fitted description goes into a component's body as data (JSON round trip unchanged)
+        expect(JSON.parse(JSON.stringify(none))).toEqual(none)
+        expect(scaleBody({...STAND_IN_BODY, endLift: 0.1}, 100).endLift).toBeCloseTo(10, 9)
+    })
+
     test('without wheels: the axles at 31 % of the length when no wheel arches are found, and a note says so', () => {
         const fit = fitBodyToMesh([standInMesh()])
         expect(fit.axlesFrom).toBe('default')
