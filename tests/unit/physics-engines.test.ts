@@ -771,6 +771,29 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(Math.abs(hero.quaternion.w)).toBeCloseTo(1, 3)
     })
 
+    test('a character switched from kinematic to dynamic mid-jump keeps its speed and its jump', () => {
+        const ctx = setup(engine)
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.3, 0)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, tp.CharacterControllerComponent).component
+        ctx.plugin.reset()
+        ctx.frames(60)
+        c.move.set(0, 0, 1)
+        ctx.frames(60)
+        expect(c.velocity.z).toBeGreaterThan(c.maxSpeed * 0.8)
+        c.jump = true
+        ctx.frames(3)
+        expect(c.grounded).toBe(false)
+        const vz = c.velocity.z, vy = c.velocity.y
+        expect(vy).toBeGreaterThan(1)
+        c.mode = 'dynamic'
+        ctx.frames(2)
+        // the new body carries on at the old one's velocity (gravity took a little off the jump over 2 frames)
+        expect(c.velocity.z).toBeGreaterThan(vz * 0.8)
+        expect(c.velocity.y).toBeGreaterThan(vy - 9.81 * 3 / 60 - 0.5)
+    })
+
     test('a ragdoll that finds no bone long enough leaves its meshes\' culling as it was', () => {
         const ctx = setup(engine)
         const {root} = humanoid()

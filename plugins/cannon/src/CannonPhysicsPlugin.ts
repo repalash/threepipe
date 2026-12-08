@@ -1627,9 +1627,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!cr) return
         const r = cr.record, b = r.body
         if (CharacterControllerComponent.BodyKeys.includes(key)) {
+            // a kinematic body's velocity is cleared after each step (it is moved to its targets): its world velocity is
+            // the mover's read-out (its own and the ground's)
+            const v = r.type === 'kinematic' ? c.velocity : b.velocity
             const live = {
                 position: {x: b.position.x, y: b.position.y, z: b.position.z}, quaternion: {x: b.quaternion.x, y: b.quaternion.y, z: b.quaternion.z, w: b.quaternion.w},
-                velocity: {x: b.velocity.x, y: b.velocity.y, z: b.velocity.z}, ownInfo: r.ownInfo, mover: cr.mover,
+                velocity: {x: v.x, y: v.y, z: v.z}, ownInfo: r.ownInfo, mover: cr.mover,
             }
             this._dropCharacter(c)
             this._addCharacter(c, live)
