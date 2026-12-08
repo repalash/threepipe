@@ -952,6 +952,94 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(v.length()).toBeLessThan(1e-6)
     })
 
+    test('holdContact: a contact the engine doesn\'t see begins the touch (and its hit), its release ends it', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const col = (c: any) => engine.name === 'rapier' ? ctx.plugin.colliderOf(c) : ctx.plugin.shapesOf(c)[0]
+        const b = ctx.box(1, 0, 3)
+        b.name = 'box'
+        const bc = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        bc.contactEvents = true
+        bc.hitEvents = true
+        ctx.frame()
+        const events = touches(ctx.plugin)
+        const hits: number[] = []
+        ctx.plugin.addEventListener('hit', (e: any) => hits.push(e.speed))
+        // the box 2.5 m above the ground: no engine contact
+        expect(ctx.plugin.holdContact(col(bc), col(ctx.groundCollider), {point: {x: 0, y: 0, z: 0}, normal: {x: 0, y: -1, z: 0}, speed: 5})).toBe(true)
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:box+ground'])
+        expect(hits).toEqual([5])
+        ctx.frames(3)
+        expect(events.length).toBe(1)
+        ctx.plugin.releaseHeldContact(col(bc), col(ctx.groundCollider))
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:box+ground', 'touchEnd:box+ground'])
+        // an unknown collider or itself: not held
+        expect(ctx.plugin.holdContact(col(bc), col(bc))).toBe(false)
+    })
+
+    test('holdContact with the engine\'s contact: the touch goes on while either keeps it, one begin and one end', () => {
+        const ctx = setup(engine)
+        const col = (c: any) => engine.name === 'rapier' ? ctx.plugin.colliderOf(c) : ctx.plugin.shapesOf(c)[0]
+        const b = ctx.box(1, 0, 0.5)
+        b.name = 'box'
+        const bc = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        bc.contactEvents = true
+        const events = touches(ctx.plugin)
+        ctx.frames(30)
+        expect(events).toEqual(['touchBegin:box+ground'])
+        // held while resting: nothing new; lifted, the engine's contact stops but the hold keeps the touch
+        ctx.plugin.holdContact(col(bc), col(ctx.groundCollider))
+        ctx.plugin.setPose(b, {x: 0, y: 5, z: 0})
+        ctx.frames(5)
+        expect(events).toEqual(['touchBegin:box+ground'])
+        ctx.plugin.releaseHeldContact(col(bc), col(ctx.groundCollider))
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:box+ground', 'touchEnd:box+ground'])
+        // held in the air, then landing (the engine's contact begins) and released on the ground: still touching
+        events.length = 0
+        ctx.plugin.holdContact(col(bc), col(ctx.groundCollider))
+        ctx.frames(120)
+        ctx.plugin.releaseHeldContact(col(bc), col(ctx.groundCollider))
+        ctx.frames(5)
+        expect(events).toEqual(['touchBegin:box+ground'])
+    })
+
+    test('holdContact on a collider that is rebuilt: the hold goes with the old collider; held again on the new one, the touch goes on', () => {
+        const ctx = setup(engine)
+        ctx.plugin.gravity.set(0, 0, 0)
+        const col = (c: any) => engine.name === 'rapier' ? ctx.plugin.colliderOf(c) : ctx.plugin.shapesOf(c)[0]
+        const b = ctx.box(1, 0, 3)
+        b.name = 'box'
+        const bc = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        bc.contactEvents = true
+        ctx.frame()
+        const events = touches(ctx.plugin)
+        const ground = col(ctx.groundCollider)
+        ctx.plugin.holdContact(col(bc), ground)
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:box+ground'])
+        // a setting that rebuilds the collider, the new one held before the step: no end and begin
+        const before = col(bc)
+        bc.shape = 'sphere'
+        expect(col(bc)).not.toBe(before)
+        ctx.plugin.holdContact(col(bc), ground)
+        ctx.frames(3)
+        expect(events).toEqual(['touchBegin:box+ground'])
+        // one release (the new collider's hold) ends it: the old hold went with its collider
+        ctx.plugin.releaseHeldContact(col(bc), ground)
+        ctx.frame()
+        expect(events).toEqual(['touchBegin:box+ground', 'touchEnd:box+ground'])
+        // rebuilt and not held again: it ends after the next step
+        events.length = 0
+        ctx.plugin.holdContact(col(bc), ground)
+        ctx.frame()
+        bc.shape = 'box'
+        ctx.frames(2)
+        expect(events).toEqual(['touchBegin:box+ground', 'touchEnd:box+ground'])
+    })
+
     test('one callback on a guarded event (step) and an unguarded one: each is found and removed on its own', () => {
         const ctx = setup(engine)
         const fn = () => undefined

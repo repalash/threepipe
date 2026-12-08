@@ -182,6 +182,12 @@ has one mass per body, the provider's optional `mass()` is added to the componen
 the body; `setColliderProvider(object, null)` detaches it (its touches end) and the fallback comes back. Not for a
 character (ignored, warned).
 
+A package that solves a contact itself and turns the engine's off (vehicle-damage's crush) keeps the touch events
+right with `plugin.holdContact(colliderA, colliderB, hit?)` (Rapier colliders, cannon-es shapes): the pair touches while
+the engine's contact or a hold keeps it, a new pair begins with the next step's events (with `hit`, `{point, normal,
+speed}`, a `hit` event by the colliders' thresholds), and `plugin.releaseHeldContact(colliderA, colliderB)` ends it when
+nothing else keeps it. A hold also ends with its collider (removed, or rebuilt: hold the new one before the next step).
+
 ### Extending an engine
 
 Engine settings the components don't have go through the engine plugin, never a patch of it:
