@@ -263,9 +263,9 @@ describe('RapierDamageBody', () => {
         // middle, turns away against its nose. The two hull boxes' overlap was measured along the contact's normal as the
         // pushes last gave it: as the other car turned, that line ran along its length, and the "overlap" grew to metres
         // while the two came apart; the other's box, moved into its lattice by its share of that, then dented its side
-        // 53 cm in one step with a car's momentum. No gravity and no ground: the two bodies alone (on the ground the hit
-        // lifts the side's car, and its landing is a jolt of its own), and the turn given once the hit is over (the game's
-        // van turned 74 degrees in 3 s)
+        // 53 cm in one step with a car's momentum. No gravity and no ground: the two bodies alone (on the ground the
+        // hit lifts the side's car, and its landing is a jolt of its own), and the turn given once the hit is over (the
+        // game's van turned 74 degrees in 3 s)
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
         let nose = -Infinity, side = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) { nose = Math.max(nose, lattice.restPos[3 * i + 2]); side = Math.max(side, lattice.restPos[3 * i]) }
