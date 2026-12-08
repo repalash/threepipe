@@ -36,7 +36,7 @@ import {BodyFit, FitMesh, FitWheel, fitBodyToMesh} from '../fit'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
 import type {RapierDamageBodyEventMap, RapierDamageContacts} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
-import {DamageDeformer, DeformedPart, plainPositions} from '../three/DamageDeformer'
+import {DamageDeformer, DeformedPart, plainDeformAttributes} from '../three/DamageDeformer'
 import {initDamageAttributes} from '../three/attributes'
 import {XRAY_MODES, XrayMode} from '../three/DamageXrayBase'
 import {ThreepipeDamageXray} from './ThreepipeDamageXray'
@@ -896,7 +896,7 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             const t = toLattice.get(m)
             if (!t) continue
             const original = m.geometry as BufferGeometry
-            const g = plainPositions(original.clone())
+            const g = plainDeformAttributes(original.clone())
             const mats = (Array.isArray(m.material) ? m.material : [m.material]) as IMaterial[]
             const painted: IMaterial[] = []
             if (c.paint) for (const mat of mats) {
