@@ -4,7 +4,7 @@
  * `IPhysicsPlugin`, like `@threepipe/rapier`'s RapierPhysicsPlugin: switch engines by removing one and adding the other.
  * @module
  */
-export {CannonPhysicsPlugin} from './CannonPhysicsPlugin'
+export {CannonPhysicsPlugin, type AdoptBodyOptions} from './CannonPhysicsPlugin'
 export {CannonDebugView} from './CannonDebugView'
 export {cannonShapes, cannonHull, inflateShape, type CannonShapePart, type CannonShapeOptions} from './cannonShapes'
 export {createCannonJoint, createConstraintClasses, withAlignedPose, hingeAngle, type CannonJoint, type JointFrame, type CannonConstraintClasses} from './cannonJoints'

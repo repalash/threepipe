@@ -11,6 +11,7 @@ import {
     PhysicsComponentIndex,
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
+    PhysicsStepHooks,
     physicsJointTargetMissing,
     physicsJointFrames,
     effectiveMass,
@@ -69,6 +70,7 @@ import type {CANNON, CannonModule} from './types'
 import {cannonShapes, CannonShapePart, inflateShape} from './cannonShapes'
 import {CannonConstraintClasses, CannonJoint, createCannonJoint, createConstraintClasses, JointFrame} from './cannonJoints'
 import {CannonDebugView} from './CannonDebugView'
+import {WideOverlapKeeper} from './overlapKeeper'
 import {legacyCannonComponents} from './legacyComponents'
 
 type BodyType = 'dynamic' | 'static' | 'kinematic'
@@ -91,9 +93,32 @@ interface Binding {
     fixed: boolean
 }
 
-/** A body of a body component, a character or a fixed collider component. */
+/** Options of {@link CannonPhysicsPlugin.adoptBody}. */
+export interface AdoptBodyOptions {
+    /** The object follows the body, as the component bodies' objects do (default true). */
+    follow?: boolean
+    /** Its shapes send touch events (`touchBegin`/`touchEnd`, `colliderTouchBegin`...; default false). */
+    contactEvents?: boolean
+    /** Its shapes send `hit` events at the start of a contact (default false). */
+    hitEvents?: boolean
+    /** The approach speed below which a contact sends no hit (default 0). */
+    hitThreshold?: number
+}
+
+/** An adopted body's settings and its shapes' infos (see adoptBody). */
+interface AdoptedState {
+    contactEvents: boolean
+    hitEvents: boolean
+    hitThreshold: number
+    /** Its shapes' infos, kept over a refresh (their pairs carry on). */
+    infos: Map<CANNON.Shape, ColliderInfo>
+}
+
+/** A body of a body component, a character, a fixed collider component, or one made with cannon-es and adopted (see adoptBody). */
 interface BodyRecord {
-    owner: PhysicsBodyComponent | CharacterControllerComponent | PhysicsColliderComponent
+    /** Null: an adopted body (the caller's, not built or removed by the plugin; in `_adopted`, never in `_records`). */
+    owner: PhysicsBodyComponent | CharacterControllerComponent | PhysicsColliderComponent | null
+    adopted: AdoptedState | null
     object: IObject3D
     body: CANNON.Body
     type: BodyType
@@ -143,8 +168,8 @@ interface ColliderInfo {
     layer: number
     mask: number
     id: number
-    /** The collider's shape in its body's frame (for the CCD sweep of the actual shapes). */
-    desc: PhysicsShapeDesc
+    /** The collider's shape in its body's frame (for the CCD sweep of the actual shapes); null: an adopted body's shape. */
+    desc: PhysicsShapeDesc | null
 }
 
 interface CharacterRecord {
@@ -191,6 +216,8 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  *   revolute limits, prismatic and spherical motors.
  * - Mass from density: cannon-es takes a body's mass; the plugin sums its colliders' volumes x densities. cannon-es puts
  *   a body's centre of mass at its origin and its inertia from its bounding box.
+ * - Bodies made with cannon-es in {@link world} join the plugin (contract methods, events, queries, the object following
+ *   the body) through {@link adoptBody}.
  *
  * ```ts
  * import * as CANNON from 'cannon-es'
@@ -310,6 +337,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         ;(this as {C: CannonModule | null}).C = cannon
         const world = this.world = new cannon.World({gravity: new cannon.Vec3(this.gravity.x, this.gravity.y, this.gravity.z)})
         world.allowSleep = true
+        // pair keys that don't overflow: cannon-es's stop its contact events once a page made 32,768 shapes (see WideOverlapKeeper)
+        ;(world as unknown as {shapeOverlapKeeper: WideOverlapKeeper, bodyOverlapKeeper: WideOverlapKeeper}).shapeOverlapKeeper = new WideOverlapKeeper()
+        ;(world as unknown as {shapeOverlapKeeper: WideOverlapKeeper, bodyOverlapKeeper: WideOverlapKeeper}).bodyOverlapKeeper = new WideOverlapKeeper()
         // sweep and prune instead of the naive O(n^2) pairs: piles of hundreds of bodies
         world.broadphase = new cannon.SAPBroadphase(world)
         // friction and restitution come from the per-pair contact materials (the colliders' values averaged)
@@ -388,11 +418,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         try {
             const t0 = performance.now()
             if (this._jointsDirty) this._buildJoints()
-            const g = w.gravity
-            if (g.x !== this.gravity.x || g.y !== this.gravity.y || g.z !== this.gravity.z) {
-                g.set(this.gravity.x, this.gravity.y, this.gravity.z)
-                this._wakeAll()
-            }
+            this._syncGravity()
             const moved = this._update((e.deltaTime || 0) / 1000)
             this.frameTimeMs = performance.now() - t0
             if (moved || this._needsRedraw) {
@@ -412,11 +438,20 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
      * Runs the physics for `seconds` in frames of `frameTime` now, without rendering (the same steps as live): a scene
      * settled before its first frame, a test. Returns whether anything moved.
      */
+    /** `gravity` edited in place (or assigned) goes to the world before the next step; the sleeping bodies wake (as Rapier's). */
+    private _syncGravity() {
+        const g = this.world?.gravity
+        if (!g || g.x === this.gravity.x && g.y === this.gravity.y && g.z === this.gravity.z) return
+        g.set(this.gravity.x, this.gravity.y, this.gravity.z)
+        this._wakeAll()
+    }
+
     simulate(seconds: number, frameTime = 1 / 60) {
         if (!this.world) return false
         let moved = false
         for (let t = 0; t < seconds - 1e-9; t += frameTime) {
             if (this._jointsDirty) this._buildJoints()
+            this._syncGravity()
             if (this._update(frameTime)) moved = true
         }
         if (moved) this._needsRedraw = true
@@ -449,14 +484,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._pairs.settle()
         if (this._reclaimDue) this._reclaimMaterials()
         // forces, targets and inputs for this step, before the characters and kinematic targets read theirs
-        this._beforeStepEvent.dt = dt
-        this._inStepHooks = true
-        try {
-            this.dispatchEvent(this._beforeStepEvent)
-            this._viewer?.getPlugin(EntityComponentPlugin)?.fixedUpdate(dt)
-        } finally {
-            this._inStepHooks = false
-        }
+        this._stepHooks.run(this, this._viewer, dt)
         // the joints the hooks changed (a joint change removes the joint: rebuilt only before the frame, one changed each
         // step never stepped)
         if (this._jointsDirty) this._buildJoints()
@@ -483,12 +511,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         for (const jr of this._joints.values()) jr.joint?.update?.(dt)
         if (this._pairs.hitInfos.size > 0) {
-            for (const r of this._records.values()) {
-                if (r.type === 'static') continue
-                if (!r.preLin) { r.preLin = new Vector3(); r.preAng = new Vector3() }
-                r.preLin.copy(r.body.velocity as unknown as Vector3)
-                r.preAng!.copy(r.body.angularVelocity as unknown as Vector3)
-            }
+            for (const r of this._records.values()) this._storePreVelocity(r)
+            for (const r of this._adopted.values()) this._storePreVelocity(this._typed(r))
         }
         if (index === count - 1) this._storePoses()
         if (this._ccd.size) for (const r of this._ccd) this._sweep(r, dt)
@@ -512,10 +536,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this.dispatchEvent(this._stepEvent)
     }
 
+    /** The velocities before the step: a hit's approach speed (after the step the contact has stopped it). */
+    private _storePreVelocity(r: BodyRecord) {
+        if (r.type === 'static') return
+        if (!r.preLin) { r.preLin = new Vector3(); r.preAng = new Vector3() }
+        r.preLin.copy(r.body.velocity as unknown as Vector3)
+        r.preAng!.copy(r.body.angularVelocity as unknown as Vector3)
+    }
+
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
-    private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
-    /** In the `beforeStep` listeners and the components' `fixedUpdate` (see setKinematicTarget). */
-    private _inStepHooks = false
+    /** The `beforeStep` event and the components' `fixedUpdate`, before each step. */
+    private readonly _stepHooks = new PhysicsStepHooks()
 
     /** Sets a kinematic body's velocities so it reaches the pose at the end of the step. */
     private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
@@ -664,6 +695,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._needsRedraw = true
     }
 
+    /** The object stops following the body (it keeps its last drawn pose). */
+    private _unbindRecord(r: BodyRecord) {
+        const bi = this._bound.indexOf(r)
+        if (bi >= 0) { this._bound[bi] = this._bound[this._bound.length - 1]; this._bound.pop(); this._boundDirty = true }
+        r.binding = null
+    }
+
     private _snap(r: BodyRecord) {
         const b = r.binding
         if (!b) return
@@ -719,6 +757,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._offPreFrame?.()
         this._offPreFrame = undefined
         viewer.getPlugin(EntityComponentPlugin)?.removeEventListener('unregisterComponent', this._onUnregister)
+        // the adopted bodies are given back (they stay in the world, the caller's)
+        for (const r of [...this._adopted.values()]) this._release(r)
         this._teardown(false)
         this._comps.clear()
         this._debugView?.group.removeFromParent()
@@ -736,7 +776,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** The started physics components, by kind, and the colliders each body owns. */
     private readonly _comps = new PhysicsComponentIndex()
-    private readonly _records = new Map<BodyRecord['owner'], BodyRecord>()
+    private readonly _records = new Map<NonNullable<BodyRecord['owner']>, BodyRecord>()
+    /** The adopted bodies' records, by object (see adoptBody); in `_byObject` too, never in `_records`. */
+    private readonly _adopted = new Map<Object3D, BodyRecord>()
     private readonly _byObject = new Map<Object3D, BodyRecord>()
     private readonly _characters = new Map<CharacterControllerComponent, CharacterRecord>()
     private readonly _joints = new Map<PhysicsJointComponent, JointRecord>()
@@ -755,8 +797,188 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private _seq = 0
     private _debugDirty = false
 
-    /** The cannon-es body of an object's body component or character, or null. */
+    /** The cannon-es body of an object's body component, character or adopted body, or null. */
     bodyOf(object: Object3D): CANNON.Body | null { return this._byObject.get(object)?.body ?? null }
+
+    /**
+     * A body made through cannon-es's own API (added to {@link world}) taking part in the plugin as if a component made
+     * it: `object` gets the IPhysicsPlugin body methods (`hasBody`, `getVelocity`, `applyImpulse`...), its shapes' touch,
+     * hit and sensor events (by `options`; a shape without `collisionResponse` is a sensor) and the queries name
+     * `object` (each shape a collider, its layer and mask its collision filter group and mask), and unless `follow` is
+     * false the object follows the body as the components' bodies' objects do. Joint components can target it.
+     *
+     * The body stays the caller's: {@link releaseBody} gives it back (it stays in the world); {@link reset} and the
+     * play's stop leave it. Shapes added to or removed from the body later: call adoptBody again (it refreshes; the
+     * shapes still there carry their touches on); release it before removing the body from the world.
+     *
+     * Refused (warned) for a body not in the world, an object with a component body or character, or a body a component
+     * or another object holds. Adopting another body for the same object releases the first. A component body or
+     * character started later on the object takes it over (the adopted body is released, warned).
+     */
+    adoptBody(object: Object3D, body: CANNON.Body, options: AdoptBodyOptions = {}) {
+        const w = this.world
+        if (!w) throw new Error('CannonPhysicsPlugin: no cannon-es module yet (pass it to the constructor or call init)')
+        if (!w.bodies.includes(body)) { console.warn('CannonPhysicsPlugin.adoptBody: the body is not in the world (add it to plugin.world first)', body); return }
+        const held = this._byObject.get(object)
+        if (held && !held.adopted) { console.warn('CannonPhysicsPlugin.adoptBody: the object has a component body or character; not adopted', object); return }
+        for (const r of [...this._records.values(), ...this._adopted.values()]) {
+            if ((r.body === body || r.chunks?.includes(body)) && r.object !== object) { console.warn('CannonPhysicsPlugin.adoptBody: the body belongs to another object; not adopted', r.object); return }
+        }
+        let r = this._adopted.get(object)
+        if (r && r.body !== body) { this._release(r); r = undefined }
+        if (!r) {
+            r = {
+                owner: null, adopted: {contactEvents: false, hitEvents: false, hitThreshold: 0, infos: new Map()}, object: object as IObject3D, body,
+                type: 'dynamic', mass: 0, gravityScale: 1, colliders: new Map(), seq: 0, fallback: false, drive: null, binding: null, target: null,
+                preLin: null, preAng: null, volumeMass: 0, ownInfo: null, chunks: null,
+            }
+            this._adopted.set(object, r)
+            this._byObject.set(object, r)
+        }
+        const a = r.adopted!
+        a.contactEvents = !!options.contactEvents
+        a.hitEvents = !!options.hitEvents
+        a.hitThreshold = options.hitThreshold ?? 0
+        this._typed(r)
+        // the shapes gone since the last adopt: their touches end; those still there keep their infos (their pairs carry on)
+        for (const [s] of a.infos) if (!body.shapes.includes(s)) this._dropAdoptedShape(r, s)
+        const fresh: CANNON.Shape[] = []
+        for (const s of body.shapes) {
+            let info = a.infos.get(s)
+            if (!info) {
+                info = {
+                    live: 1, volume: 0, object: r.object, bodyObject: r.object, record: r, comp: null, contactEvents: false, hitEvents: false,
+                    hitThreshold: 0, sensor: false, materialId: 0, layer: 1, mask: 0xffff, id: ++this._infoId, desc: null,
+                }
+                a.infos.set(s, info)
+                this._shapeInfo.set(s, info)
+                this._pairs.built(info)
+                fresh.push(s)
+            }
+            this._readAdoptedInfo(info, a, s)
+            if (s.collisionFilterMask & 0xffff) this._masklessShapes.delete(s)
+            else this._masklessShapes.add(s)
+        }
+        r.colliders.set(null, body.shapes.slice())
+        if (fresh.length) this._seedContacts(body, fresh)
+        const follow = options.follow ?? true
+        if (follow && !r.binding) this._bindRecord(r)
+        else if (!follow && r.binding) this._unbindRecord(r)
+        else if (r.binding) r.binding.fixed = r.type === 'static'
+        // joint components waiting for a body on the object (or its children) find this one
+        this._jointsDirty = true
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._pairs.settle()
+        this._needsRedraw = true
+    }
+
+    /**
+     * Gives back a body adopted with {@link adoptBody}: its shapes leave the plugin (their touches end, as for any
+     * removed collider), the object stops following it, the joint components on it let go. The body stays in the world.
+     */
+    releaseBody(object: Object3D) {
+        const r = this._adopted.get(object)
+        if (!r) return
+        this._release(r)
+        this._pairs.settle()
+    }
+
+    /** {@link releaseBody} without ending the touches yet (the caller settles). */
+    private _release(r: BodyRecord) {
+        this._adopted.delete(r.object)
+        if (this._byObject.get(r.object) === r) this._byObject.delete(r.object)
+        for (const s of [...r.adopted!.infos.keys()]) this._dropAdoptedShape(r, s)
+        r.colliders.clear()
+        this._unbindRecord(r)
+        this._targeted.delete(r)
+        r.target = null
+        // the joints on it come off the body, which stays in the world; made again if it comes back
+        for (const [jc, jr] of this._joints) if (jr.bodyA === r.body || jr.bodyB === r.body) this._removeJoint(jc, true)
+        this._jointsDirty = true
+        this._needsRedraw = true
+    }
+
+    /**
+     * The contacts newly adopted shapes are in already, queued as begins for the next step's contacts (no hit: no impact
+     * starts now). cannon-es reports a contact's begin only, and that came before the shapes were the plugin's; its end
+     * ends them as usual. Found by cannon-es's narrowphase now, with the bodies whose bounds meet the body's (asleep ones
+     * too: cannon-es skips a resting pair until a body wakes, so such a pair is held, see _held). A kinematic body's pair
+     * with a static or kinematic one is only tested by cannon-es (no contact; the narrowphase would write the test into
+     * the world's record of the step's overlaps): those from that record, what overlapped in the last step.
+     */
+    private _seedContacts(body: CANNON.Body, fresh: CANNON.Shape[]) {
+        const w = this.world!, B = this.C!.Body
+        const mine = new Set(fresh)
+        const queue = (a: CANNON.Shape, b: CANNON.Shape) => this._contactQueue.push({a, b, begin: true, seeded: true})
+        body.updateAABB()
+        const solid: CANNON.Body[] = [], tested: CANNON.Body[] = []
+        for (const o of w.broadphase.aabbQuery(w, body.aabb, [])) {
+            if (o === body || body.type === B.STATIC && o.type === B.STATIC) continue
+            // the bodies' filters (cannon-es's broadphase checks them; the narrowphase the shapes')
+            if (!(body.collisionFilterGroup & o.collisionFilterMask) || !(o.collisionFilterGroup & body.collisionFilterMask)) continue
+            const kinematic = body.type === B.KINEMATIC || o.type === B.KINEMATIC
+            if (kinematic && body.type !== B.DYNAMIC && o.type !== B.DYNAMIC) tested.push(o)
+            else solid.push(o)
+        }
+        if (solid.length) {
+            const result = this._qResult
+            w.narrowphase.getContacts(solid.map(() => body), solid, w, result, this._qPool, this._qFriction, this._qFrictionPool)
+            for (const c of result) if (mine.has(c.si) || mine.has(c.sj)) queue(c.si, c.sj)
+            // the equations back to the pool (as the queries')
+            for (const c of result) this._qPool.push(c)
+            result.length = 0
+            for (const f of this._qFriction) this._qFrictionPool.push(f)
+            this._qFriction.length = 0
+        }
+        const keeper = w.shapeOverlapKeeper
+        if (!tested.length || !keeper.current.length) return
+        const keys = new Set(keeper.current)
+        for (const o of tested) for (const so of o.shapes) {
+            if (!this._shapeInfo.has(so)) continue
+            for (const s of fresh) if (keys.has(keeper.getKey(s.id, so.id))) queue(s, so)
+        }
+    }
+
+    /** An adopted shape leaves the plugin: its touches wait (ended in settle unless it comes back). */
+    private _dropAdoptedShape(r: BodyRecord, s: CANNON.Shape) {
+        r.adopted!.infos.delete(s)
+        this._unregisterShape(s)
+    }
+
+    /** An adopted shape's info: the body's event options, its filter and sensor from the shape. */
+    private _readAdoptedInfo(info: ColliderInfo, a: AdoptedState, s: CANNON.Shape) {
+        info.contactEvents = a.contactEvents
+        info.hitEvents = a.hitEvents
+        info.hitThreshold = a.hitThreshold
+        info.sensor = !s.collisionResponse
+        info.layer = s.collisionFilterGroup
+        info.mask = s.collisionFilterMask
+        this._pairs.updateHits(info)
+    }
+
+    /** A component body or character made on an adopted object takes it over: the adopted body is given back. */
+    private _yieldAdopted(object: Object3D) {
+        const r = this._adopted.get(object)
+        if (!r) return
+        console.warn('CannonPhysicsPlugin: a component body or character on an adopted object; the adopted body is released', object)
+        this._release(r)
+    }
+
+    /** An adopted body's type read from the body (the caller can change it); a component's as built. */
+    private _typed(r: BodyRecord) {
+        if (r.adopted) {
+            const B = this.C!.Body
+            r.type = r.body.type === B.STATIC ? 'static' : r.body.type === B.KINEMATIC ? 'kinematic' : 'dynamic'
+        }
+        return r
+    }
+
+    /** The record of an object's body (an adopted one with its type read again). */
+    private _recordOf(object: Object3D) {
+        const r = this._byObject.get(object)
+        return r ? this._typed(r) : undefined
+    }
 
     /** The cannon-es shapes of a collider component (several for a capsule), or an empty array. */
     shapesOf(component: PhysicsColliderComponent): readonly CANNON.Shape[] {
@@ -828,12 +1050,16 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._poses.restoreAll(keepPoses, CannonPhysicsPlugin.PluginType)
         // the touches end with the scene (reported, as for any removed collider)
         this._pairs.settle()
-        this._pairs.clear()
-        this._shapePairs.clear()
-        this._shapeKeys.clear()
-        this._held.clear()
-        this._masklessShapes.clear()
-        this._contactQueue.length = 0
+        // what is left is the adopted bodies' (their shape pairs among themselves, their maskless shapes, their seeded
+        // contacts): kept, a reset leaves those bodies (queued contacts of shapes gone are skipped)
+        if (!this._adopted.size) {
+            this._pairs.clear()
+            this._shapePairs.clear()
+            this._shapeKeys.clear()
+            this._held.clear()
+            this._masklessShapes.clear()
+            this._contactQueue.length = 0
+        }
         this._infos.clear()
         this._reclaimMaterials()
         this._needsRedraw = true
@@ -938,7 +1164,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         let half = Infinity
         for (const s of b.shapes) {
             const info = this._shapeInfo.get(s)
-            if (!info || info.sensor) continue
+            if (!info?.desc || info.sensor) continue
             const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(info.desc.quaternion)
             half = Math.min(half, widthAlong(info.desc.shape, rot, dir) / 2)
         }
@@ -966,7 +1192,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         seen.clear()
         for (const s of b.shapes) {
             const info = this._shapeInfo.get(s)
-            if (!info || info.sensor || seen.has(info)) continue
+            if (!info?.desc || info.sensor || seen.has(info)) continue
             seen.add(info)
             const d = info.desc
             const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
@@ -1044,6 +1270,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const w = this.world
         if (!w || this._records.has(c) || !c.enabled) return
         const o = c.object
+        this._yieldAdopted(o)
         const type = this._bodyType(c)
         const pose = worldPose(o)
         const body = this._newBody(type, live?.pos ?? pose.position, live?.rot ?? pose.quaternion)
@@ -1052,7 +1279,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         body.allowSleep = c.canSleep && type === 'dynamic'
         if (c.lockRotation.some(Boolean)) body.angularFactor.set(c.lockRotation[0] ? 0 : 1, c.lockRotation[1] ? 0 : 1, c.lockRotation[2] ? 0 : 1)
         const r: BodyRecord = {
-            owner: c, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            owner: c, adopted: null, object: o, body, type, mass: this._bodyMass(c), gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: ownInfo ?? null, chunks: null,
         }
         this._records.set(c, r)
@@ -1104,19 +1331,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** Removes a record's body, its shapes' infos and its binding (the pose is left to the caller). */
     private _removeRecord(r: BodyRecord) {
-        if (this._records.get(r.owner) !== r) return
+        if (!r.owner || this._records.get(r.owner) !== r) return
         this._records.delete(r.owner)
         if (this._byObject.get(r.object) === r) this._byObject.delete(r.object)
         for (const shapes of r.colliders.values()) for (const s of shapes) this._unregisterShape(s)
         r.colliders.clear()
-        const bi = this._bound.indexOf(r)
-        if (bi >= 0) { this._bound[bi] = this._bound[this._bound.length - 1]; this._bound.pop(); this._boundDirty = true }
+        this._unbindRecord(r)
         const di = this._driven.indexOf(r)
         if (di >= 0) { this._driven.splice(di, 1); this._boundDirty = true }
         this._targeted.delete(r)
         this._scaled.delete(r)
         this._ccd.delete(r)
-        r.binding = null
         // its joints go with it (rebuilt when it comes back)
         for (const [jc, jr] of this._joints) if (jr.bodyA === r.body || jr.bodyB === r.body) this._removeJoint(jc, true)
         this._removeChunks(r)
@@ -1208,7 +1433,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const pose = worldPose(c.object)
         const body = this._newBody('static', pose.position, pose.quaternion)
         const r: BodyRecord = {
-            owner: c, object: c.object, body, type: 'static', mass: 0, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            owner: c, adopted: null, object: c.object, body, type: 'static', mass: 0, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: null, chunks: null,
         }
         const desc = shapeFromCollider(c, c.object, pose, false, isPhysicsBodyObject)
@@ -1494,6 +1719,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const w = this.world
         if (!w) return
         const o = c.object
+        this._yieldAdopted(o)
         const pose = live ?? worldPose(o)
         // the collider along `up` in the body's frame (the body has the object's rotation)
         const spec = characterBodySpec(c, pose.quaternion)
@@ -1503,7 +1729,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         body.angularDamping = 0
         if (spec.type === 'dynamic') body.angularFactor.set(0, 0, 0)
         const r: BodyRecord = {
-            owner: c, object: o, body, type: spec.type, mass: spec.mass, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
+            owner: c, adopted: null, object: o, body, type: spec.type, mass: spec.mass, gravityScale: 1, colliders: new Map(), seq: ++this._seq,
             fallback: false, drive: null, binding: null, target: null, preLin: null, preAng: null, volumeMass: 0, ownInfo: live?.ownInfo ?? null, chunks: null,
         }
         this._records.set(c, r)
@@ -1691,7 +1917,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     // ---------- events ----------
 
-    private readonly _contactQueue: {a: CANNON.Shape | null, b: CANNON.Shape | null, begin: boolean}[] = []
+    /** The step's shape contact begins and ends; `seeded`: a contact an adopted shape was in already (see adoptBody). */
+    private readonly _contactQueue: {a: CANNON.Shape | null, b: CANNON.Shape | null, begin: boolean, seeded?: boolean}[] = []
     private readonly _onBeginShapeContact = (e: {shapeA: CANNON.Shape | null, shapeB: CANNON.Shape | null}) => {
         this._contactQueue.push({a: e.shapeA, b: e.shapeB, begin: true})
     }
@@ -1700,12 +1927,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
     /**
      * Active collider pairs, suspects and the step's events (see PhysicsPairTracker). A collider pair counts its shape
-     * pairs (a capsule is three shapes); a sensor pair keeps the contact's order.
+     * pairs (a capsule is three shapes); a sensor pair keeps its sensor first (picked at its end from the colliders' flags,
+     * a sensor turned solid while overlapping named the other collider as the sensor, and no body-level exit came).
      */
     private readonly _pairs = new PhysicsPairTracker<ColliderInfo>((e: PhysicsEvent) => {
         this.dispatchEvent(e)
         dispatchPhysicsEvent(e)
-    })
+    }, {sensorFirst: true})
     /** Shape pairs in contact (by cannon shape ids), with their collider pair, see _processContacts. */
     private readonly _shapePairs = new Map<string, {a: CANNON.Shape, b: CANNON.Shape, pairId: string}>()
     /** The shape pair keys of each shape (a removed shape lets go of its pairs). */
@@ -1761,7 +1989,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     private _processContacts() {
         const q = this._contactQueue, pairs = this._pairs
-        for (const {a: sa, b: sb, begin} of q) {
+        for (const {a: sa, b: sb, begin, seeded} of q) {
             const a = sa && this._shapeInfo.get(sa), b = sb && this._shapeInfo.get(sb)
             if (!a || !b || a === b) continue
             const shapeKey = sa!.id < sb!.id ? sa!.id + ':' + sb!.id : sb!.id + ':' + sa!.id
@@ -1776,9 +2004,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 this._shapeEnd(shapeKey)
                 continue
             }
-            // a held pair touching again (a woken body): it never stopped
+            // a held pair touching again (a woken body): it never stopped. (A seeded one again is another contact point
+            // of the same shape pair, which says nothing of a woken body)
             if (this._shapePairs.has(shapeKey)) {
-                this._held.delete(shapeKey)
+                if (!seeded) this._held.delete(shapeKey)
                 continue
             }
             const id = pairs.pairId(a, b)
@@ -1789,11 +2018,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 pairs.end(pair)
                 pair = undefined
             }
+            // a contact an adopted shape was in, of two resting bodies: cannon-es has none for them (it skips their pair
+            // until one wakes), so it is held
+            const held = seeded && this._resting(sa!.body) && this._resting(sb!.body)
             if (pair) {
                 // another shape pair of colliders already touching, or a rebuilt collider still touching: it goes on
                 this._shapePairs.set(shapeKey, {a: sa!, b: sb!, pairId: id})
                 this._keyOf(sa!, shapeKey)
                 this._keyOf(sb!, shapeKey)
+                if (held) this._held.set(shapeKey, {a: sa!, b: sb!})
                 pairs.addContact(pair)
                 continue
             }
@@ -1802,7 +2035,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             this._shapePairs.set(shapeKey, {a: sa!, b: sb!, pairId: id})
             this._keyOf(sa!, shapeKey)
             this._keyOf(sb!, shapeKey)
-            if (!sensor && (a.hitEvents || b.hitEvents)) {
+            if (held) this._held.set(shapeKey, {a: sa!, b: sb!})
+            // (a contact that was there before its shape was adopted is no impact)
+            if (!sensor && !seeded && (a.hitEvents || b.hitEvents)) {
                 const hit = this._hitEvent(sa!, sb!, a, b)
                 if (hit) pairs.queue(hit, id)
             }
@@ -1881,7 +2116,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     hasBody(object: Object3D) { return this._byObject.has(object) }
 
     getVelocity(object: Object3D, linear?: Vector3, angular?: Vector3) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r) return false
         linear?.set(r.body.velocity.x, r.body.velocity.y, r.body.velocity.z)
         angular?.set(r.body.angularVelocity.x, r.body.angularVelocity.y, r.body.angularVelocity.z)
@@ -1889,7 +2124,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     getPose(object: Object3D, position?: Vector3, quaternion?: Quaternion) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r) return false
         const b = r.body
         position?.set(b.position.x, b.position.y, b.position.z)
@@ -1898,7 +2133,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     setVelocity(object: Object3D, linear?: V3Like | null, angular?: V3Like | null) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r || r.type === 'static') return
         if (linear) r.body.velocity.set(linear.x, linear.y, linear.z)
         if (angular) r.body.angularVelocity.set(angular.x, angular.y, angular.z)
@@ -1911,26 +2146,26 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     applyImpulse(object: Object3D, impulse: V3Like, atPoint?: V3Like) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r || r.type !== 'dynamic') return
         r.body.applyImpulse(new this.C!.Vec3(impulse.x, impulse.y, impulse.z), this._rel(r, atPoint))
     }
 
     applyForce(object: Object3D, force: V3Like, atPoint?: V3Like) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r || r.type !== 'dynamic') return
         // cannon-es clears the forces after each step: for the next step only
         r.body.applyForce(new this.C!.Vec3(force.x, force.y, force.z), this._rel(r, atPoint))
     }
 
     setKinematicTarget(object: Object3D, position: V3Like, quaternion?: Q4Like) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r || r.type !== 'kinematic') return
         if (r.drive) {
             setObjectWorldPose(object, position, quaternion)
             // from a step's hooks: the body goes there in this step. The frame's drive was read from the object before
             // its steps: it would take the body to where the object was, a frame behind
-            if (this._inStepHooks) {
+            if (this._stepHooks.inHooks) {
                 const d = r.drive
                 worldPose(object, d.to, d.toRot, _s)
                 d.from.copy(d.to)
@@ -1946,7 +2181,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     setPose(object: Object3D, position: V3Like, quaternion?: Q4Like) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (!r) return
         if (r.drive) {
             setObjectWorldPose(object, position, quaternion)
@@ -1965,8 +2200,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             chunk.quaternion.copy(r.body.quaternion)
             chunk.aabbNeedsUpdate = true
         }
-        // a fixed collider's own static body has neither a drive nor a binding: its object goes there too
-        if (!r.drive && !r.binding) {
+        // a fixed collider's own static body has neither a drive nor a binding: its object goes there too (an adopted
+        // body's object only when it follows the body)
+        if (!r.drive && !r.binding && r.owner) {
             setObjectWorldPose(r.object, position, quaternion)
             this._needsRedraw = true
         }
@@ -1975,17 +2211,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._snap(r)
     }
 
-    wake(object: Object3D) { this._byObject.get(object)?.body.wakeUp() }
+    wake(object: Object3D) { this._recordOf(object)?.body.wakeUp() }
     sleep(object: Object3D) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         if (r?.type === 'dynamic') r.body.sleep()
     }
     isSleeping(object: Object3D) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         return !!r && r.body.sleepState === this.C!.Body.SLEEPING
     }
     getMass(object: Object3D) {
-        const r = this._byObject.get(object)
+        const r = this._recordOf(object)
         return r && r.type === 'dynamic' ? r.body.mass : 0
     }
 

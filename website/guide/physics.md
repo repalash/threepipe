@@ -160,6 +160,13 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
 - Characters: the plugin runs its `CharacterControllerComponent`s itself, on its engine's controller or the core movers
   (`capabilities.characterController` says which); a mover (`ICharacterMover`) can carry on from the one it replaces.
 
+A body made with the engine's own API (a vehicle, a damage hull) takes part in the contract once adopted:
+`plugin.adoptBody(object, engineBody, {contactEvents, hitEvents, hitThreshold, follow})` (each engine takes its own body
+type: a Rapier `RigidBody`, a cannon-es `Body`) gives `object` the body methods, its colliders' events and its place
+in the queries, and moves it with the body; `releaseBody(object)` gives the body back, still in the world. Not part of
+`IPhysicsPlugin` (the signature is the engine's): see [`@threepipe/rapier`](../package/rapier) and
+[`@threepipe/cannon`](../package/cannon).
+
 What the core components call on the plugin (`physicsComponentStarted`, `Stopped`, `Changed`) is a separate interface,
 `IPhysicsComponentHost`, which a plugin implements next to `IPhysicsPlugin` (`getPhysicsComponentHost(viewer)`).
 
