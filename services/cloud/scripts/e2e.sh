@@ -391,6 +391,17 @@ KEYS100="key=$S/small&key=$S/external$(for i in $(seq 1 98); do printf '&key=%s/
 check "/api/v1/catalog/assets?$KEYS100&status=ok&commercial=1&tag=a&tag=b&not_tag=c&q=s&limit=100" "isinstance(d.get('items'), list)" "list: 100 keys with tag, not_tag, q and licence filters"
 check "/api/v1/catalog/assets?$KEYS100" "sorted(i['name'] for i in d['items'])==['external','small']" "list: 100 keys"
 check "/api/v1/catalog/assets?set=$S&q=%25" "d['items']==[]" "list: q is literal (% matches only %)"
+# asset links: a 302 to the file wherever it is, picked by format, res and lod; counted, so never stored at the edge
+loc() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets/$1"; }
+[ "$(loc "$S/external")" = "302 https://example.com/sky_2k.hdr" ] && [ "$(loc "$S/external?res=4k")" = "302 https://example.com/sky_4k.hdr" ] \
+  && [ "$(loc "$S/external?format=exr")" = "302 https://example.com/sky_1k.exr" ] && [ "$(loc "$S/small?format=draco")" = "302 https://example.com/small-draco.glb" ] \
+  && [ "$(loc "$S/small")" = "302 https://example.com/small.glb" ] \
+  && ok "asset links: the default file, or by res, format" || bad "asset links: $(loc "$S/external") / $(loc "$S/external?res=4k") / $(loc "$S/external?format=exr")"
+R=$(curl -s "$A/api/v1/assets/$S/external?format=exr&res=4k"); [ "$(loc "$S/external?format=exr&res=4k" | cut -d' ' -f1)" = "404" ] && echo "$R" | grep -q '"format":"exr"' && [ "$(loc "$S/nothing" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/external?lod=x" | cut -d' ' -f1)" = "400" ] \
+  && ok "asset links: no such file lists the files; no such asset 404; a bad lod 400" || bad "asset links 404: $R"
+HL=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external" | tr -d '\r')
+echo "$HL" | grep -qi '^cloudflare-cdn-cache-control: no-store' && echo "$HL" | grep -qi '^access-control-allow-origin: \*' && echo "$HL" | grep -qi '^cache-control: public, max-age=300' \
+  && ok "asset links: not stored at the edge (each one counted), CORS, 5 minutes in browsers" || bad "asset link headers: $HL"
 # paging: one at a time, by name and by size from largest, every asset once
 for order in name -size; do
     N=""; CUR=""; for i in 1 2 3 4; do

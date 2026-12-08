@@ -18,6 +18,7 @@ import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
  *   GET  /api/v1/catalog/summary                   → {total, kinds, sets, statuses, set_info}: counts of the `ok` assets
  *   POST /api/v1/catalog/assets {assets: [...]}    admin token: writes assets with their files and tags, one D1 batch
  *   POST /api/v1/catalog/purge                     admin: purges the cached catalog responses (once after a batch of writes)
+ *   GET  /api/v1/assets/<set>/<name>[?format&res&lod]  → 302 to the asset's file, wherever it is (a stable link)
  *
  * Every public response is built by catalogJson(): the edge cache (the `catalog` cache tag, purged on write) and the
  * anonymous read rate limit (PUBLIC_DB_RL) attach there.
@@ -212,7 +213,42 @@ function assetParams(c: Context<CloudEnv>) {
     return {set, name, key: `${set}/${name}`}
 }
 
+/** How long a data centre keeps an asset link's pick (no D1 read), and browsers the redirect */
+const LINK_TTL = 300
+
 export function catalogRoutes(app: Hono<CloudEnv>) {
+    /**
+     * A stable link to an asset's file: a 302 to it where it is (files.threepipe.org, samples.threepipe.org or its
+     * source), so the link keeps working when the file moves, e.g. when threepipe starts hosting a file it links to.
+     * The default file, or the first one with the given `format`, `res` (resolution) and `lod`; a 404 lists the files.
+     * Every request runs the Worker (the redirect is not stored at the edge) and is counted (ASSET_HITS, Workers
+     * Analytics Engine: which assets are used); the pick is kept LINK_TTL seconds in the data centre's cache.
+     */
+    app.get('/api/v1/assets/:set/:name', async c => {
+        const {key} = assetParams(c)
+        const format = c.req.query('format') || '', res = c.req.query('res') || '', lod = c.req.query('lod') || ''
+        if (format.length > 40 || res.length > 40 || lod && !/^\d{1,2}$/.test(lod)) throw new HTTPException(400, {message: 'format, res: text; lod: a number'})
+        const cache = (globalThis as any).caches?.default as Cache | undefined
+        const cacheKey = new Request(`https://asset-links.threepipe.internal/${encodeURI(key)}?${new URLSearchParams({format, res, lod})}`)
+        let url = (await cache?.match(cacheKey).then(r => r?.text()).catch(() => undefined)) || undefined
+        if (!url) {
+            const db = c.env.PRIMARY_DB
+            const [asset, files] = await db.batch([db.prepare('SELECT url FROM threepipe_assets WHERE key = ?').bind(key),
+                db.prepare('SELECT format, resolution, lod, url, is_default FROM threepipe_asset_files WHERE asset = ? ORDER BY rowid').bind(key)])
+            const a = asset.results[0] as {url: string} | undefined
+            if (!a) return catalogJson(c, {error: 'no such asset'}, 404)
+            const list = files.results as {format: string, resolution: string | null, lod: number | null, url: string | null, is_default: number}[]
+            const pick = format || res || lod
+                ? list.find(f => f.url && (!format || f.format === format) && (!res || f.resolution === res) && (!lod || f.lod === Number(lod)))
+                : list.find(f => f.is_default && f.url) ?? {url: a.url}
+            if (!pick?.url) return catalogJson(c, {error: 'no such file', files: list.filter(f => f.url).map(f => ({format: f.format, res: f.resolution, lod: f.lod}))}, 404)
+            url = pick.url
+            c.executionCtx.waitUntil(cache?.put(cacheKey, new Response(url, {headers: {'cache-control': `max-age=${LINK_TTL}`}})) ?? Promise.resolve())
+        }
+        c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)], blobs: [key, format, res, lod, String((c.req.raw as any).cf?.country ?? '')], doubles: [1]})
+        return c.body(null, 302, {location: url, 'cache-control': `public, max-age=${LINK_TTL}`, 'cloudflare-cdn-cache-control': 'no-store', 'access-control-allow-origin': '*'})
+    })
+
     /**
      * Purges the catalog responses from the edge cache. Writes with the admin token don't purge each request (the
      * importer writes in batches): a script that writes the catalog calls this once at the end.

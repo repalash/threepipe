@@ -50,6 +50,8 @@
     },
     // Request rates (src/rateLimit.ts): `limit` requests per `period` seconds (10 or 60) per IP or user, counted in each
     // Cloudflare location (approximate). namespace_id: a number unique in the Cloudflare account.
+    // which catalog assets are used: one data point per request to an asset link (/api/v1/assets/<set>/<name>, src/catalog.ts)
+    "analytics_engine_datasets": [{ "binding": "ASSET_HITS", "dataset": "threepipe_asset_hits" }],
     "ratelimits": [
         // the files host, per IP (an IPv6 /64); hits from the edge cache don't run the Worker and don't count
         { "name": "FILES_RL", "namespace_id": "1101", "simple": { "limit": 600, "period": 60 } },
