@@ -2,7 +2,8 @@
  * `@threepipe/vehicle-damage`: soft-body vehicle damage. This entry is the core, pure TypeScript with no imports: the
  * two-layer plastic shell lattice (dents, limits, tears, regions, sleeping), the read-outs, the binding of mesh points
  * to the lattice, shape matching for rigid parts, the body descriptions and the stand-in body, the contract the
- * physics adapters follow, and the crush (`DamageCrush`) on any engine that implements `DamageEngine`. The adapters are `@threepipe/vehicle-damage/rapier` (physics), `@threepipe/vehicle-damage/three`
+ * physics adapters follow, and the crush (`DamageCrush`) on any engine that implements `DamageEngine`. The adapters are
+ * `@threepipe/vehicle-damage/rapier` and `@threepipe/vehicle-damage/cannon` (physics), `@threepipe/vehicle-damage/three`
  * (meshes and the x-ray) and `@threepipe/vehicle-damage/plugin` (the threepipe plugin).
  * @module
  */
