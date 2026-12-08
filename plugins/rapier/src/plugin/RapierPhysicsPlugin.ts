@@ -598,7 +598,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
      * The body stays the caller's: {@link releaseBody} gives it back (it stays in the world); {@link reset} and the
      * play's stop leave it. Its colliders get collision events with every body type (as components' colliders that
      * report), restored on release. Colliders added to or removed from the body later: call adoptBody again (it
-     * refreshes; the colliders still there carry their touches on); release it before removing the body from the world.
+     * refreshes; the colliders still there carry their touches on, those gone end theirs after the next step unless a
+     * new collider's contact begins first, so swapping a body's colliders sends no body-level end and begin); release it
+     * before removing the body from the world.
      *
      * Refused (warned) for an object with a component body or character, or a body a component or another object holds.
      * Adopting another body for the same object releases the first. A component body or character started later on the
@@ -628,8 +630,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         this._typed(r)
         const now: RAPIER.Collider[] = []
         for (let i = 0; i < body.numColliders(); i++) now.push(body.collider(i))
-        // the colliders gone since the last adopt: their touches end
-        for (const col of r.colliders) if (!now.includes(col)) this._dropAdoptedCollider(r, col)
+        // the colliders gone since the last adopt: replaced by the new ones (a rebuilt hull), their touches end after the
+        // next step unless carried on, behind the new colliders' begins (no body-level end and begin in between)
+        for (const col of r.colliders) if (!now.includes(col)) this._dropAdoptedCollider(r, col, true)
         const R = p.R
         for (const col of now) {
             const h = col.handle
@@ -709,10 +712,15 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         for (const other of overlapping) seed(other, true)
     }
 
-    /** An adopted collider leaves the plugin: its touches wait (ended in settle unless it comes back), its flags back. */
-    private _dropAdoptedCollider(r: BodyRecord, col: RAPIER.Collider) {
+    /**
+     * An adopted collider leaves the plugin: its touches wait (ended in settle unless it comes back; with `replaced`, after
+     * the next step, see PhysicsPairTracker.replaced), its flags back.
+     */
+    private _dropAdoptedCollider(r: BodyRecord, col: RAPIER.Collider, replaced = false) {
         const a = r.adopted!, h = col.handle
+        const info = a.infos.get(h)
         this._unregisterCollider(col)
+        if (replaced && info && info.live <= 0) this._pairs.replaced(info)
         a.infos.delete(h)
         const f = a.flags.get(h)
         a.flags.delete(h)

@@ -246,6 +246,32 @@ describe.each(engines)('adopted engine bodies on $name', engine => {
         expect(events.slice(2)).toEqual(['touchEnd:adopted+ground'])
     })
 
+    test('an adopted body whose collider is swapped and adopted again: no body-level touchEnd / touchBegin, the new collider begins before the old one ends', () => {
+        const ctx = setup(engine)
+        const {object, body} = engineBox(engine, ctx, 0, 0.5)
+        ctx.plugin.adoptBody(object, body, {contactEvents: true})
+        ctx.frames(60)
+        const events = touches(ctx.plugin)
+        const colliderEvents: string[] = []
+        for (const t of ['colliderTouchBegin', 'colliderTouchEnd']) ctx.plugin.addEventListener(t, () => colliderEvents.push(t))
+        // the same box, a new engine collider (a damage hull rebuilt, a shape swapped by the user)
+        if (engine.name === 'rapier') {
+            const old = body.collider(0)
+            ctx.plugin.physics.world.removeCollider(old, false)
+            ctx.plugin.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5), body)
+        } else {
+            body.removeShape(body.shapes[0])
+            body.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5)))
+        }
+        ctx.plugin.adoptBody(object, body, {contactEvents: true})
+        ctx.frames(10)
+        expect(events).toEqual([])
+        expect(colliderEvents).toEqual(['colliderTouchBegin', 'colliderTouchEnd'])
+        ctx.plugin.setPose(object, {x: 0, y: 5, z: 0})
+        ctx.frames(3)
+        expect(events).toEqual(['touchEnd:adopted+ground'])
+    })
+
     test('releaseBody ends its touches and gives the body back: still in the world, no body methods, not followed, no events', () => {
         const ctx = setup(engine)
         const {object, body} = engineBox(engine, ctx, 0, 0.5)

@@ -220,6 +220,15 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
         info.bodyObject = bodyObject
     }
 
+    /**
+     * The info's engine colliders were replaced by others under new infos (an adopted body's colliders swapped and the
+     * body adopted again): its pairs stay suspects, ended after the next step unless a contact carries them, not at the
+     * next {@link settle}. The new colliders' begins in that step come first, so the body pairs never end in between.
+     */
+    replaced(info: Info) {
+        this._pendingEnd.delete(info)
+    }
+
     /** The info has an engine collider again (after `live` went up): its touches carry on. */
     built(info: Info) {
         this._pendingEnd.delete(info)
