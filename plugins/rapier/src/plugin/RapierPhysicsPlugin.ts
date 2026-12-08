@@ -161,6 +161,11 @@ interface JointRecord {
     bodyB: RAPIER.RigidBody | null
     /** Frame B as computed at the first build of the play (autoFrameB), kept for rebuilds. */
     frameB: {position: Vector3, quaternion: Quaternion} | null
+    /**
+     * A distance joint's rest length (no limit: the distance at its first build), kept with frame B: a joint rebuilt
+     * for a setting (hertz, damping, break force) took the loaded, stretched distance as its new rest length.
+     */
+    restLength?: number | null
     /** Its target was found once (a name that never matched is warned about). */
     resolved: boolean
 }
@@ -1534,7 +1539,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             // a rope of the limit's upper distance (or the distance at the start); with a spring, a spring of that rest length
             const wa = aPos.clone().applyQuaternion(ra.body.rotation() as Quaternion).add(ra.body.translation() as Vector3)
             const wb = bPos.clone().applyQuaternion(bodyB.rotation() as Quaternion).add(bodyB.translation() as Vector3)
-            const length = c.limitEnabled ? Math.max(c.limitUpper, 0) : wa.distanceTo(wb)
+            const length = c.limitEnabled ? Math.max(c.limitUpper, 0) : (jr.restLength ??= wa.distanceTo(wb))
             if (c.springHertz > 0) {
                 const k = springCoefficients(c.springHertz, c.springDampingRatio, mass || 1)
                 data = R.JointData.spring(length, k.stiffness, k.damping, a2, a1)

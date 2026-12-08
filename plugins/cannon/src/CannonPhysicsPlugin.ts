@@ -184,6 +184,8 @@ interface JointRecord {
     bodyA: CANNON.Body | null
     bodyB: CANNON.Body | null
     frameB: JointFrame | null
+    /** A distance joint's rest length, kept with frame B (see createCannonJoint's `state`). */
+    restLength?: number | null
     /** Its target was found once (a name that never matched is warned about). */
     resolved: boolean
 }
@@ -2115,7 +2117,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             const poseOf = (body: CANNON.Body) => ({position: body.position, quaternion: body.quaternion})
             const {frameA, frameB} = physicsJointFrames(c, jr, poseOf(ra.body), rb ? poseOf(rb.body) : null)
             const mass = effectiveMass(ra.type === 'dynamic' ? ra.body.mass : 0, rb?.type === 'dynamic' ? rb.body.mass : 0)
-            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, this._diag.warnOnce, this.jointMaxForce > 0 ? this.jointMaxForce : 1e6)
+            const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, this._diag.warnOnce, this.jointMaxForce > 0 ? this.jointMaxForce : 1e6, jr)
             jr.joint = joint
             jr.bodyA = ra.body
             jr.bodyB = bodyB
