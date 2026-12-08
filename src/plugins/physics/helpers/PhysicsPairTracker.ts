@@ -325,6 +325,9 @@ export class PhysicsPairTracker<Info extends PhysicsPairInfo = PhysicsPairInfo> 
             for (let i = events.length - 1; i > this._dispatching; i--) {
                 if (pairs[i] !== id) continue
                 const t = events[i].type
+                // an earlier lifetime of the same pair ends here (a delivered hold released, then held again): its end
+                // and what came before it stay; only the current lifetime's events are dropped
+                if (t === 'colliderTouchEnd' || t === 'colliderSensorExit') break
                 // only an undelivered begin means nobody saw the pair begin: a hit is queued after its begin, and a
                 // pending hit with the begin already out (a begin listener removed the collider) still gets the end
                 if (t === 'colliderTouchBegin' || t === 'colliderSensorEnter') begunUnseen = true
