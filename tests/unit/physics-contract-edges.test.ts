@@ -669,6 +669,32 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(heavy / light).toBeCloseTo(1, 1)
     })
 
+    test('a spring joint keeps its hertz when its body\'s collider is resized (a rebuild with more mass)', () => {
+        const ctx = setup(engine)
+        const ball = ctx.ball(0.2, 0, 5)
+        const body = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        body.mass = 0
+        const col = ctx.ecp.addComponent(ball as any, tp.PhysicsColliderComponent).component
+        col.shape = 'sphere'
+        col.fit = false
+        col.radius = 0.2
+        col.density = 100
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.springDampingRatio = 1
+        const p = new Vector3()
+        const sag = () => { ctx.frames(240); ctx.plugin.getPose(ball, p); return 5 - p.y }
+        const light = sag()
+        const m0 = ctx.plugin.getMass(ball)
+        // twice the radius: eight times the volume and mass
+        col.radius = 0.4
+        const heavy = sag()
+        expect(ctx.plugin.getMass(ball) / m0).toBeGreaterThan(7)
+        expect(light).toBeGreaterThan(0.03)
+        expect(heavy / light).toBeCloseTo(1, 1)
+    })
+
     test('a sleeping body wakes when its gravity scale changes (asleep in the air at 0, it falls at 1)', () => {
         const ctx = setup(engine)
         const b = ctx.box(1, 0, 3, 0, {gravityScale: 0})

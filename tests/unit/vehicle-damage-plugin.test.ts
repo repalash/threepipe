@@ -652,7 +652,10 @@ describe('VehicleDamagePlugin with components', () => {
         const {car, comp} = bodyArena(ctx)
         const original = car.geometry
         ctx.ecp.start()
-        for (let i = 0; i < 30; i++) ctx.frame()
+        // dented first: the fallback collider is built from the restored meshes, not the bent ones
+        ctx.physics.setVelocity(car, {x: 0, y: 0, z: 50 / 3.6})
+        for (let i = 0; i < 180; i++) ctx.frame()
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
         const body = ctx.physics.bodyOf(car)!, hull = comp.damage!.colliders.slice()
         expect(collidersOf(body).length).toBe(hull.length)
         ctx.ecp.removeComponent(car as any, comp.uuid)
@@ -660,9 +663,20 @@ describe('VehicleDamagePlugin with components', () => {
         expect(car.geometry).toBe(original)
         expect(ctx.physics.bodyOf(car)).toBe(body)
         expect(hull.every(c => !c.isValid())).toBe(true)
-        // the mesh's fallback collider (a box over the car)
+        // the mesh's fallback collider (a box over the car), as long as the undented car
         expect(collidersOf(body).length).toBe(1)
-        expect(ctx.physics.raycast({x: 0, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(car)
+        original.computeBoundingBox()
+        const fallback = collidersOf(body)[0]
+        // a box from the restored mesh (a hull from the bent one)
+        let length = 2 * (fallback.halfExtents()?.z ?? 0)
+        const v = fallback.vertices()
+        if (v) {
+            let lo = Infinity, hi = -Infinity
+            for (let i = 2; i < v.length; i += 3) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]) }
+            length = hi - lo
+        }
+        expect(length).toBeCloseTo(original.boundingBox!.max.z - original.boundingBox!.min.z, 2)
+        expect(ctx.physics.raycast({x: car.position.x, y: 5, z: car.position.z}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(car)
         for (let i = 0; i < 10; i++) ctx.frame()
         expect(ctx.physics.physics!.dynamicCount()).toBe(1)
     })
