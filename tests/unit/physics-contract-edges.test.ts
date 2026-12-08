@@ -117,6 +117,42 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(b.position.y).toBeLessThan(y - 0.1)
     })
 
+    test('a force applied in fixedUpdate gives the same speed at any frame rate; beforeStep comes before each step', () => {
+        class Pusher extends tp.Object3DComponent {
+            static ComponentType = 'TestPusher'
+            calls = 0
+            fixedUpdate() {
+                this.calls++
+                const p = tp.getPhysicsPlugin(this.ctx!.viewer)!
+                // 1 m/s^2 along x
+                p.applyForce(this.object, {x: p.getMass(this.object), y: 0, z: 0})
+            }
+        }
+        const speed = (fps: number) => {
+            const ctx = setup(engine)
+            ctx.plugin.gravity.set(0, 0, 0)
+            ctx.ecp.addComponentType(Pusher)
+            const b = ctx.box(1, 0, 5)
+            const pusher = ctx.ecp.addComponent(b as any, Pusher).component as Pusher
+            const order: string[] = []
+            let steps = 0
+            ctx.plugin.addEventListener('beforeStep', (e: any) => { order.push('before'); expect(e.dt).toBeCloseTo(1 / 120, 9) })
+            ctx.plugin.addEventListener('step', () => { order.push('step'); steps++ })
+            ctx.frames(fps, 1000 / fps)
+            const v = new Vector3()
+            ctx.plugin.getVelocity(b, v)
+            expect(steps).toBeGreaterThan(110)
+            expect(pusher.calls).toBe(steps)
+            expect(order.slice(0, 4)).toEqual(['before', 'step', 'before', 'step'])
+            // per step: the speed over the time stepped
+            return v.x / (steps / 120)
+        }
+        const at30 = speed(30), at60 = speed(60), at144 = speed(144)
+        expect(at60).toBeCloseTo(1, 1)
+        expect(at30 / at60).toBeCloseTo(1, 4)
+        expect(at144 / at60).toBeCloseTo(1, 4)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)
@@ -809,8 +845,15 @@ describe('contract edges on cannon', () => {
         expect([...ctx.plugin._materials.values()].every(m => used.has(m))).toBe(true)
     })
 
-    test('a spring distance joint breaks when its force passes the break force, not below it', () => {
+    test('a spring distance joint breaks when its force passes the break force, not below it; jointBreak is sent', () => {
         const ctx = setup(engines[1])
+        const breaks: any[] = [], hooks: any[] = []
+        ctx.plugin.addEventListener('jointBreak', (e: any) => breaks.push(e))
+        class Listener extends tp.Object3DComponent {
+            static ComponentType = 'TestJointBreakListener'
+            onJointBreak(e: any, other: any) { hooks.push([this.object, e.type, other]) }
+        }
+        ctx.ecp.addComponentType(Listener)
         const make = (x: number, breakForce: number) => {
             const ball = ctx.ball(0.2, x, 5)
             const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
@@ -820,14 +863,22 @@ describe('contract edges on cannon', () => {
             return {ball, j}
         }
         const weak = make(0, 10), strong = make(20, 1000)
+        ctx.ecp.addComponent(weak.ball as any, Listener)
         ctx.frames(30)
         expect(weak.j.broken).toBe(false)
+        expect(breaks).toEqual([])
         // pulled 5 away: k = m (2 pi 2)^2, about 4.7 N/m for this 0.03 kg ball: about 23 N
         for (const {ball} of [weak, strong]) ctx.plugin.setPose(ball, {x: ball.position.x + 5, y: 5, z: 0})
         ctx.frames(2)
         expect(weak.j.broken).toBe(true)
         expect(strong.j.broken).toBe(false)
+        expect(breaks.length).toBe(1)
+        expect(breaks[0].object).toBe(weak.ball)
+        expect(breaks[0].target).toBe(null)
+        expect(breaks[0].force).toBeGreaterThan(10)
+        expect(hooks).toEqual([[weak.ball, 'jointBreak', null]])
         ctx.frames(60)
+        expect(breaks.length).toBe(1)
         // the broken one falls, the other is pulled back
         expect(weak.ball.position.y).toBeLessThan(3)
         expect(strong.ball.position.x).toBeLessThan(24)

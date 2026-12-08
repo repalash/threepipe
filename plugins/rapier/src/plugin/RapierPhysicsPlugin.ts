@@ -188,6 +188,8 @@ export interface RapierPhysicsPluginOptions extends RapierPhysicsOptions {
 export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
     public static readonly PluginType = 'RapierPhysicsPlugin'
     readonly isPhysicsPlugin = true
+    /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
+    readonly contractVersion = 1
     dependencies = [EntityComponentPlugin]
 
     @serialize()
@@ -1435,6 +1437,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const dt = p.dt
         // a change between the frames left colliders without their touches: those end before the step
         this._settle()
+        // forces and inputs for this step, before the characters read theirs
+        this._beforeStepEvent.dt = dt
+        this.dispatchEvent(this._beforeStepEvent)
+        this._viewer?.getPlugin(EntityComponentPlugin)?.fixedUpdate(dt)
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         if (this._hitInfos.size > 0) {
             // the velocities before the step: a hit's approach speed (after the step the contact has stopped it)
@@ -1599,8 +1605,9 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this.dispatchEvent(this._stepEvent)
     }
 
-    /** One event object for every step (no allocation per step). */
+    /** One event object each for every step (no allocation per step). */
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
+    private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
 
     private _dispatch(e: PhysicsEvent) {
         // the listeners are guarded (see addEventListener) and so are the components' handlers: a throw can't leave the

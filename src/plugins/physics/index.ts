@@ -21,3 +21,4 @@ export {
 } from './helpers/CharacterController'
 export {setObjectWorldPose} from './helpers/objectPose'
 export {PhysicsShapeCache} from './helpers/shapeCache'
+export {dispatchPhysicsEvent} from './helpers/dispatchPhysicsEvent'

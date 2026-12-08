@@ -2,7 +2,6 @@ import type {Object3D, Quaternion, Vector3} from 'three'
 import type {IObject3D} from '../../core'
 import type {ThreeViewer} from '../../viewer'
 import type {AViewerPluginEventMap} from '../../viewer/AViewerPlugin'
-import {EntityComponentPlugin} from '../extras/EntityComponentPlugin'
 import type {APhysicsComponent} from './components/APhysicsComponent'
 import type {CharacterControllerComponent} from './components/CharacterControllerComponent'
 
@@ -145,7 +144,21 @@ export interface PhysicsSensorEvent {
     pairId: string
 }
 
-export type PhysicsEvent = PhysicsTouchEvent | PhysicsHitEvent | PhysicsSensorEvent
+/**
+ * A breakable joint (`breakForce` above 0) pulled harder than its break force in a step: it is gone until the next play
+ * (its component's `broken` is true). Only plugins with `capabilities.breakableJoints` send it.
+ */
+export interface PhysicsJointBreakEvent {
+    type: 'jointBreak'
+    /** The joint component's object. */
+    object: IObject3D
+    /** The object it held to (its `target`; null: the world). */
+    target: IObject3D | null
+    /** The force that broke it (N, world units). */
+    force: number
+}
+
+export type PhysicsEvent = PhysicsTouchEvent | PhysicsHitEvent | PhysicsSensorEvent | PhysicsJointBreakEvent
 
 /** The events every physics plugin dispatches (after each fixed step, in the order they happened). */
 export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
@@ -154,6 +167,12 @@ export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
     hit: PhysicsHitEvent
     sensorEnter: PhysicsSensorEvent
     sensorExit: PhysicsSensorEvent
+    jointBreak: PhysicsJointBreakEvent
+    /**
+     * Before every fixed step (time step in seconds), before the components' `fixedUpdate` and the characters' moves:
+     * apply forces here (see {@link IPhysicsPlugin.applyForce}).
+     */
+    beforeStep: {dt: number}
     /** After every fixed step (time step in seconds). */
     step: {dt: number}
     /**
@@ -167,7 +186,7 @@ export interface PhysicsPluginEventMap extends AViewerPluginEventMap {
  * The physics event types of {@link PhysicsPluginEventMap}. A physics plugin calls their listeners guarded: one that
  * throws is reported and doesn't stop the others or the simulation (as DOM events).
  */
-export const physicsEventTypes = ['touchBegin', 'touchEnd', 'hit', 'sensorEnter', 'sensorExit', 'step', 'error'] as const
+export const physicsEventTypes = ['touchBegin', 'touchEnd', 'hit', 'sensorEnter', 'sensorExit', 'jointBreak', 'beforeStep', 'step', 'error'] as const
 
 declare module '../extras/components/Object3DComponent' {
     interface Object3DComponent {
@@ -177,6 +196,8 @@ declare module '../extras/components/Object3DComponent' {
         onHit?(event: PhysicsHitEvent, other: IObject3D): void
         onSensorEnter?(event: PhysicsSensorEvent, other: IObject3D): void
         onSensorExit?(event: PhysicsSensorEvent, other: IObject3D): void
+        /** A joint of the object broke (`other`: what it held to, null for the world). */
+        onJointBreak?(event: PhysicsJointBreakEvent, other: IObject3D | null): void
     }
 }
 
@@ -188,6 +209,18 @@ export type PhysicsSupport = 'native' | 'emulated' | false
 export const physicsJointTypes = ['fixed', 'revolute', 'prismatic', 'spherical', 'distance'] as const
 export type PhysicsJointType = typeof physicsJointTypes[number]
 
+/**
+ * The version of {@link IPhysicsPlugin} this threepipe defines. It goes up when the contract gains a member that code
+ * outside the plugin may call (a plugin written for an older one has `contractVersion` lower: check it before calling
+ * the newer members). Additions that a plugin may leave out (an optional member, a new key of a capability record) do
+ * not change it.
+ */
+export const PHYSICS_CONTRACT_VERSION = 1
+
+/**
+ * What a physics plugin can do. A key missing from a record is `false`: a shape or joint type added to the contract
+ * later reads as unsupported by plugins written before it.
+ */
 export interface PhysicsCapabilities {
     /** The engine's name ('rapier', 'cannon-es', ...). */
     engine: string
@@ -196,13 +229,13 @@ export interface PhysicsCapabilities {
     overlap: PhysicsSupport
     /** A triangle mesh on a dynamic body. */
     dynamicTrimesh: PhysicsSupport
-    shapes: Record<PhysicsShapeType, PhysicsSupport>
+    shapes: Partial<Record<PhysicsShapeType, PhysicsSupport>>
     gravityScale: PhysicsSupport
     lockRotation: PhysicsSupport
-    joints: Record<PhysicsJointType, PhysicsSupport>
-    jointLimits: Record<PhysicsJointType, PhysicsSupport>
-    jointMotors: Record<PhysicsJointType, PhysicsSupport>
-    jointSprings: Record<PhysicsJointType, PhysicsSupport>
+    joints: Partial<Record<PhysicsJointType, PhysicsSupport>>
+    jointLimits: Partial<Record<PhysicsJointType, PhysicsSupport>>
+    jointMotors: Partial<Record<PhysicsJointType, PhysicsSupport>>
+    jointSprings: Partial<Record<PhysicsJointType, PhysicsSupport>>
     breakableJoints: PhysicsSupport
     /** The same steps from the same state give the same result: on any machine, with the same build, or not. */
     determinism: 'cross-platform' | 'same-build' | false
@@ -231,6 +264,8 @@ export interface ICharacterMover {
  */
 export interface IPhysicsPlugin {
     readonly isPhysicsPlugin: true
+    /** The {@link PHYSICS_CONTRACT_VERSION} the plugin implements. */
+    readonly contractVersion: number
     readonly capabilities: PhysicsCapabilities
     /** Steps the world while true. */
     running: boolean
@@ -263,7 +298,11 @@ export interface IPhysicsPlugin {
     setVelocity(object: Object3D, linear?: V3Like | null, angular?: V3Like | null): void
     /** An impulse (mass x velocity) at a world point (default the centre of mass); wakes the body. */
     applyImpulse(object: Object3D, impulse: V3Like, atPoint?: V3Like): void
-    /** A force for the next step only, at a world point (default the centre of mass); wakes the body. */
+    /**
+     * A force for the next step only, at a world point (default the centre of mass); wakes the body. A frame has zero to
+     * several steps: apply a steady force before each step (a component's `fixedUpdate`, or the `beforeStep` event).
+     * Applied once a frame, it acts in one of the frame's steps: half the impulse at 60 fps (120 Hz steps), a quarter at 30.
+     */
     applyForce(object: Object3D, force: V3Like, atPoint?: V3Like): void
     /**
      * A kinematic body moves to this world pose over the next step (so it pushes what it touches). A kinematic body that
@@ -321,29 +360,4 @@ export function getPhysicsPlugin(viewer: ThreeViewer | undefined | null): IPhysi
         if (p?.isPhysicsPlugin) return p
     }
     return undefined
-}
-
-/**
- * Dispatches a physics event to the components of the objects it names (EntityComponentPlugin.ObjectDispatch):
- * `onTouchBegin`, `onTouchEnd`, `onHit` with the other body's object, `onSensorEnter` and `onSensorExit` with the other
- * collider's object. Both colliders' objects get it, and their bodies' objects when they differ. For physics plugins,
- * after they dispatched it on themselves.
- */
-export function dispatchPhysicsEvent(e: PhysicsEvent) {
-    const call = (o: IObject3D, fn: string, other: IObject3D) =>
-        (EntityComponentPlugin.ObjectDispatch as (o: IObject3D, t: string, ...a: unknown[]) => unknown)(o, fn, e, other)
-    if (e.type === 'sensorEnter' || e.type === 'sensorExit') {
-        const fn = e.type === 'sensorEnter' ? 'onSensorEnter' : 'onSensorExit'
-        call(e.sensor, fn, e.other)
-        if (e.sensorBody !== e.sensor) call(e.sensorBody, fn, e.other)
-        call(e.other, fn, e.sensor)
-        if (e.otherBody !== e.other) call(e.otherBody, fn, e.sensor)
-        return
-    }
-    const t = e as PhysicsTouchEvent | PhysicsHitEvent
-    const fn = t.type === 'hit' ? 'onHit' : t.type === 'touchBegin' ? 'onTouchBegin' : 'onTouchEnd'
-    call(t.colliderA, fn, t.objectB)
-    if (t.objectA !== t.colliderA) call(t.objectA, fn, t.objectB)
-    call(t.colliderB, fn, t.objectA)
-    if (t.objectB !== t.colliderB) call(t.objectB, fn, t.objectA)
 }

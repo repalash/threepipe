@@ -207,6 +207,8 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
 export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
     public static readonly PluginType = 'CannonPhysicsPlugin'
     readonly isPhysicsPlugin = true
+    /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
+    readonly contractVersion = 1
     dependencies = [EntityComponentPlugin]
 
     @serialize()
@@ -450,6 +452,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // a change between the frames left colliders without their touches: those end before the step
         this._settle()
         if (this._reclaimDue) this._reclaimMaterials()
+        // forces, targets and inputs for this step, before the characters and kinematic targets read theirs
+        this._beforeStepEvent.dt = dt
+        this.dispatchEvent(this._beforeStepEvent)
+        this._viewer?.getPlugin(EntityComponentPlugin)?.fixedUpdate(dt)
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         // objects driving kinematic bodies: the velocity to the object's pose spread over the frame's steps
         if (this._driven.length) {
@@ -512,6 +518,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
+    private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
 
     /** Sets a kinematic body's velocities so it reaches the pose at the end of the step. */
     private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
@@ -1759,6 +1766,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 jr.joint = null
                 c.broken = true
                 this._breakable.delete(c)
+                // with the step's other events, after them
+                this._queue({type: 'jointBreak', object: c.object as IObject3D, target: this._targetObject(c) as IObject3D | null, force: max}, '')
             }
         }
     }

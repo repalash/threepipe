@@ -217,18 +217,27 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     }
 
     /**
-     * Calls a frame hook on the components, in their run order; true when one returned true (asks for a render). A
+     * Calls the components' `fixedUpdate(dt)` in their run order, while running. For the physics plugin, before each of
+     * its fixed steps (other code that steps a fixed clock may call it too).
+     */
+    fixedUpdate(dt: number) {
+        if (this.isDisabled() || !this._running) return
+        this._runHook(this._orderedComponents(), 'fixedUpdate', dt)
+    }
+
+    /**
+     * Calls a hook on the components, in their run order; true when one returned true (asks for a render). A
      * component that doesn't override the hook is passed over: the base's is empty, and calling it for every component
      * every frame cost 128 us a frame for 2000 components that do nothing.
      */
-    private _runHook(comps: readonly Object3DComponent[], hook: 'preFrame' | 'update', e: ViewerEventMap['preFrame']) {
+    private _runHook(comps: readonly Object3DComponent[], hook: 'preFrame' | 'update' | 'fixedUpdate', e: ViewerEventMap['preFrame'] | number) {
         const empty = Object3DComponent.prototype[hook]
         let dirty = false
         for (const comp of comps) {
             const fn = comp[hook]
             if (fn === empty || typeof fn !== 'function' || !this._live.has(comp)) continue
             try {
-                if (fn.call(comp, e)) dirty = true
+                if ((fn as (e: unknown) => boolean | void).call(comp, e)) dirty = true
             } catch (err) {
                 console.error(`EntityComponentPlugin: Error in component ${comp.constructor.ComponentType} handling ${hook}`, comp, err)
             }

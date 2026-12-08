@@ -85,6 +85,28 @@ collider; a shape change rebuilds it, and the touches it still has carry on (no 
 ones it lost end after the next step). A character's speeds, friction, jump, slopes and mass change in place; its shape
 or mode (`CharacterControllerComponent.BodyKeys`) makes its body again where the old one was, at its velocity.
 
+Array properties (`halfExtents`, the frames, the initial velocities, `lockRotation`) are values, as in every
+component's state: assign a new array to change one (`c.halfExtents = [1, 2, 1]`). The arrays a component hands out
+are frozen, so `c.halfExtents[0] = 1` throws instead of changing nothing.
+
+### Per step: `fixedUpdate`
+
+The physics steps at a fixed rate (120 Hz), so a frame has zero to several steps. A component's `fixedUpdate(dt)` runs
+before each step while the scene plays, in `ExecutionOrder`, before its `update` of the frame; the plugin's
+`beforeStep` event comes just before it. Apply forces there: `applyForce` lasts one step, so a force applied once a
+frame in `update` acts in one of the frame's steps (half the impulse at 60 fps, a quarter at 30). Set a character's
+`move` there too when it changes per step. Impulses and velocity changes are fine from `update`.
+
+```ts
+class Thruster extends Object3DComponent {
+    static ComponentType = 'Thruster'
+    force = 50
+    fixedUpdate() {
+        getPhysicsPlugin(this.ctx?.viewer)?.applyForce(this.object, {x: 0, y: this.force, z: 0})
+    }
+}
+```
+
 ## The contract: IPhysicsPlugin
 
 What code outside a physics plugin can rely on (gameplay, the editor's play mode, the core character controller):
@@ -93,7 +115,7 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   the order the components started; no engine state is restored, there is no rollback), `bodyCount`, `frameTimeMs`.
 - Bodies by object: `setVelocity`, `getVelocity`, `getPose` (the body's pose in the simulation: its object is drawn
   between the last two steps, so code that runs per step reads this), `applyImpulse(impulse, atPoint?)`, `applyForce`
-  (for the next step), `setKinematicTarget`, `setPose`, `wake`, `sleep`, `isSleeping`, `getMass`. Setting `gravity`
+  (for the next step: see `fixedUpdate` above), `setKinematicTarget`, `setPose`, `wake`, `sleep`, `isSleeping`, `getMass`. Setting `gravity`
   wakes the sleeping bodies.
 - Queries: `raycast`, `raycastAll`, `shapeCast` (the fraction of the translation, the normal, whether it started
   inside), `overlap` (contact planes: normal, depth, point; with a margin), with `{mask, layer, exclude,
@@ -105,13 +127,19 @@ What code outside a physics plugin can rely on (gameplay, the editor's play mode
   cache their engine shapes by its sizes, so changing a description between calls is fine (point, vertex and height
   arrays are compared by identity: pass a new array to change them).
 - Events, collected each fixed step and dispatched after it, on the plugin and to the objects' components:
-  `touchBegin`/`touchEnd` (a pair id), `hit` (point, normal, the approach speed), `sensorEnter`/`sensorExit`. A
-  component gets them as `onTouchBegin(event, other)`, `onHit`, `onSensorEnter`... A removed collider ends its
+  `touchBegin`/`touchEnd` (a pair id), `hit` (point, normal, the approach speed), `sensorEnter`/`sensorExit`,
+  `jointBreak` (a breakable joint went: its object, its target, the force). A component gets them as
+  `onTouchBegin(event, other)`, `onHit`, `onSensorEnter`, `onJointBreak`... Also `beforeStep` and `step` around each
+  step, and `error` when the engine fails (the simulation stops until `running` is set again). A listener that throws
+  is reported and stops nothing. A removed collider ends its
   touches at once; removed by a listener while a step's events are dispatched, the events of its pairs still queued
   are dropped (no begin is seen without its end). A kinematic body touching a fixed or kinematic collider with contact
   events reports it too.
 - `capabilities`: what the plugin does natively, emulated or not at all (shapes, CCD, queries, joints, limits, motors,
-  springs, breakable joints, determinism, the character controller).
+  springs, breakable joints, determinism, the character controller). A shape or joint type missing from a record is
+  not supported (a type added to the contract later reads so for older plugins).
+- `contractVersion`: the `PHYSICS_CONTRACT_VERSION` the plugin implements. It goes up when the contract gets a member
+  that callers may use; check it before calling a newer member on a plugin you did not ship with.
 - `createCharacter?(component)`: an engine's own character controller (Rapier's); otherwise the core one runs.
 
 ## Helpers
