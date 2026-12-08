@@ -1056,6 +1056,22 @@ describe('contract edges on cannon', () => {
         expect(below).toBe(false)
     })
 
+    test('a second physics plugin in a viewer reports it and stays idle; the first one keeps the bodies', () => {
+        const ctx = setup(engines[0])
+        const b = ctx.box(1, 0, 3)
+        ctx.frames(2)
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const second = ctx.addPlugin(engines[1].create())
+        expect(error).toHaveBeenCalledTimes(1)
+        error.mockRestore()
+        expect(second.bodyCount).toBe(0)
+        const y = b.position.y
+        ctx.frames(30)
+        expect(b.position.y).toBeLessThan(y - 0.1)
+        expect(second.bodyCount).toBe(0)
+        expect(tp.getPhysicsPlugin(ctx.viewer)).toBe(ctx.plugin)
+    })
+
     test('a spring with damping ratio 0 is undamped: it keeps swinging as far', () => {
         const ctx = setup(engines[1])
         const g = ctx.plugin.gravity.clone()

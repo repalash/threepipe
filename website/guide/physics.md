@@ -112,6 +112,17 @@ class Thruster extends Object3DComponent {
 }
 ```
 
+## Units
+
+Everything is in scene units except masses (kg) and time (s). Engines are tuned for metres (sleep thresholds, contact
+slop), so a scene in other units sets the world's `lengthUnitsPerMeter` (100 for centimetres). That scales only the
+engines' tolerances, not the values you give:
+
+- Gravity is in scene units per second squared: -981 in a centimetre scene.
+- `density` is kg per cubic scene unit: a 1 m cube at density 1 is 1 kg in a metre scene; in a centimetre scene that cube
+  is 100 units wide and density 1 makes it 1,000,000 kg. Set densities per cubic unit, or a body's `mass`.
+- Speeds (a character's `maxSpeed`, `jumpSpeed`, velocities) are scene units per second; a character's `mass` is kg.
+
 ## The contract: IPhysicsPlugin
 
 What code outside a physics plugin can rely on (gameplay, the editor's play mode, the core character controller):

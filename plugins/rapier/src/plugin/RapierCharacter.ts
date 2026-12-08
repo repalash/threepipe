@@ -75,11 +75,10 @@ export class RapierCharacterMover extends ACharacterMover {
 
         if (this._grounded) this._friction(v, dt)
         this._accelerate(v, dt, this._grounded ? 1 : c.airControl)
-        if (c.jump && this._grounded) {
+        if (c.takeJump(this._grounded, dt)) {
             v.addScaledVector(up, c.jumpSpeed - v.dot(up))
             this._grounded = false
             this._jumping = true
-            c.jump = false
         }
         v.addScaledVector(this._tmp.copy(this.plugin.gravity).multiplyScalar(c.gravityScale), dt)
 

@@ -18,6 +18,7 @@ import {
     ICharacterMover,
     IObject3D,
     IPhysicsPlugin,
+    getPhysicsPlugin,
     IPhysicsComponentHost,
     ISerializedConfig,
     Matrix4,
@@ -692,6 +693,13 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
+        // one physics plugin a viewer: the components talk to the first (getPhysicsComponentHost); a second would build
+        // the same bodies in its own world, out of sync. It stays idle until added again without the other
+        const other = getPhysicsPlugin(viewer)
+        if (other && other !== this) {
+            console.error(`CannonPhysicsPlugin: the viewer already has a physics plugin (${other.capabilities.engine}): remove it before adding this one; this one does nothing`)
+            return
+        }
         this._offPreFrame = viewer.on('preFrame', {order: -1, callback: this._preFrame})
         const ecp = viewer.getPlugin(EntityComponentPlugin)
         if (!ecp) console.error('CannonPhysicsPlugin: EntityComponentPlugin is required')

@@ -269,11 +269,10 @@ export class KinematicCharacter extends ACharacterMover {
         this._accelerate(v, dt, this._grounded ? 1 : c.airControl)
         if (this._grounded) v.addScaledVector(up, -v.dot(up)) // on the ground the spring owns the vertical motion
 
-        if (c.jump && this._grounded) {
+        if (c.takeJump(this._grounded, dt)) {
             v.addScaledVector(up, c.jumpSpeed)
             this._grounded = false
             this._jumping = true
-            c.jump = false
         }
 
         // gravity
@@ -444,13 +443,12 @@ export class DynamicCharacter extends ACharacterMover {
         const gravity = this._tmp.copy(plugin.gravity).multiplyScalar(c.gravityScale)
         const g1 = -gravity.dot(up) // gravity's magnitude against up
         let upImpulse = 0
-        if (c.jump && this._grounded) {
+        if (c.takeJump(this._grounded, dt)) {
             const vUp = v.dot(up)
             upImpulse = mass * (c.jumpSpeed - vUp)
             this._jumping = true
             this._jumpTicks = 0
             this._grounded = false
-            c.jump = false
         } else if (this._grounded) {
             // the spring towards the rest length, on the velocity relative to the ground, plus the weight it carries
             const vUp = v.dot(up)

@@ -36,11 +36,11 @@ engines need belongs in core as optional helpers (no adapter layer); approved 20
 - [x] No per-fixed-step hook while `applyForce` lasts one step: a force applied from a component's `update()` gives
   half the impulse at 60 fps and a quarter at 30 (120 Hz steps). Add a `beforeStep {dt}` event and a component
   `onFixedUpdate(dt)`, and state the force semantics.
-- [ ] World settings (gravity, step rate, length units, debug) are each plugin's serialized fields: switching engines
+- [x] World settings (gravity, step rate, length units, debug) are each plugin's serialized fields: switching engines
   loses them, and the names differ (Rapier `clock` is a function, cannon `clock` is a FixedStepClock and the override is
   `clockOverride`). Make them scene data the engines read, and give `stepRate`, `stepOnce`, `simulate`, `timeSource` one
   name and type in the contract.
-- [ ] The contract mixes the user API with the component-to-engine plumbing (`physicsComponentStarted/Stopped/Changed`,
+- [x] The contract mixes the user API with the component-to-engine plumbing (`physicsComponentStarted/Stopped/Changed`,
   `createCharacter`). `createCharacter?` says the core controller runs without it, but each engine runs it itself. Split
   the user interface from the engine-host one; state who runs characters; add `carryOver?` to `ICharacterMover`.
 - [x] No contract version; `shapes` and joint records require every key (a new shape breaks third-party engines). Add
@@ -51,11 +51,13 @@ engines need belongs in core as optional helpers (no adapter layer); approved 20
 - [x] Array state (`halfExtents`, velocities, frames) edited in place is lost: the getter returns the default array
   itself (`setupComponent.ts` `getStateProperty`), so `halfExtents[0] = 2` changes the default and nothing is saved or
   sent to the engine. Freeze default and assigned arrays now; Vector3/Quaternion state types later (ECS change).
-- [ ] Event semantics: per collider pair delivered to body objects (a compound body gets two begins and an early end);
+- [x] Event semantics: per collider pair delivered to body objects (a compound body gets two begins and an early end);
   `other` is the body for touch and hit but the collider for sensors; no `jointBreak` event; handlers run between steps
   (objects drawn behind: use `getPose`). Decide body-level or pair-level, make `other` consistent, add `jointBreak`.
-- [ ] Smaller: guard a second physics plugin; units section (density per world unit vs 80 kg characters; gravity not
-  scaled by `lengthUnitsPerMeter`); optional `out` parameters for queries; jump buffered until landing.
+- [x] Smaller: guard a second physics plugin; units section (density per world unit vs 80 kg characters; gravity not
+  scaled by `lengthUnitsPerMeter`); jump buffered until landing (`jumpBuffer`, 0.15 s).
+- [ ] Optional `out` parameters for queries (no allocation per raycast): moved to step 3, with the query paths both
+  engines share.
 
 Done (1802968): `fixedUpdate(dt)` on components and the `beforeStep` event; `contractVersion` and partial capability
 records; `dispatchPhysicsEvent` out of `types.ts` (the older ECS cycle: issues/open/ecs-object3dcomponent-import-cycle.md);
