@@ -560,6 +560,20 @@ describe('the crush (the body moves on through its crush)', () => {
         }
     })
 
+    test('impactSpeedChange is a change of the body\'s speed: with a ballast doubling the body\'s mass, the impact threshold doubles', () => {
+        const physics = world()
+        const threshold = (d: RapierDamageBody) => (d as unknown as {_impacts: {_s: {impactThreshold: number}}})._impacts._s.impactThreshold
+        const plain = new RapierDamageBody(physics, {lattice, mass: 1200, bodyOptions: {position: {x: -10, y: ON_FLOOR, z: 0}}})
+        let ballast: RAPIER.Collider | null = null
+        const heavy = new RapierDamageBody(physics, {lattice, mass: 1200, bodyOptions: {position: {x: 10, y: ON_FLOOR, z: 0}},
+            onHull: d => { ballast ??= physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.1, 0.3).setMass(1200).setSensor(true), d.body); d.body.recomputeMassPropertiesFromColliders() }})
+        expect(plain.body.mass()).toBeCloseTo(1200, 0)
+        expect(heavy.body.mass()).toBeCloseTo(2400, 0)
+        expect(threshold(plain)).toBeCloseTo(200, 1)
+        expect(threshold(heavy)).toBeCloseTo(400, 1)
+        physics.free()
+    })
+
     test('contacts: each crush holds one pair of current colliders (the other car\'s cell, a hull rebuilt on either side re-held), with the hit first; all released at the end', () => {
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
         // the pairs held now (by collider handles, cell first), and every call
