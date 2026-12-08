@@ -215,7 +215,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * pixel in a separate render of the glass and denoised over time and space (SpatioTemporalDenoiser), then the glass
      * reads it. Smooth glass keeps its single ray (nothing to denoise). Replaces {@link sampled} for those materials.
      * Costs two more renders of the glass objects and the denoiser's full-screen passes, only on frames with such glass
-     * in view.
+     * in view. A still view keeps refining while frames render: add ProgressivePlugin for that.
      */
     @uiToggle('Denoised (real time)')
     @serialize()
@@ -287,8 +287,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     private _sceneSoFar?: (rect: Box2) => WebGLRenderTarget // set only during the sorted transmission render
     private readonly _loadLib: () => Promise<TransmissionTracerBVHLib>
     private _libLoading = false
-    // the denoiser ran in the main render of this frame
-    private _denoisedFrame = false
 
     get peelPass(): TransmissionPeelPass | undefined {
         return this._peelPass
@@ -311,7 +309,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this.enabled = enabled
         this.tracer = new TransmissionGlassTracer(options.lib)
         this._loadLib = options.load ?? loadThreeMeshBVH
-        this._postRender = this._postRender.bind(this)
     }
 
     /**
@@ -360,25 +357,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._denoisePass.isDenoisedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && this.refractionModelOf(m) !== 'fixed' &&
             (m as any).roughness > 0
         viewer.renderManager.renderPass.transmissionHook = this
-        viewer.addEventListener('postRender', this._postRender)
         this.setDirty()
-    }
-
-    // The denoiser accumulates the samples of the glass over frames, but without ProgressivePlugin a still scene renders
-    // only one frame: then, while its history of a still view fills (SpatioTemporalDenoiser.maxHistoryStill), the next
-    // frame is asked for, without a reset (renderManager.setDirty(), as the dirty pass of ProgressivePlugin). With
-    // ProgressivePlugin, its frames (maxFrameCount) are the frames of the still view. After the render, which clears
-    // the flag.
-    private _postRender() {
-        const denoised = this._denoisedFrame
-        this._denoisedFrame = false
-        const viewer = this._viewer
-        const denoisePass = this._denoisePass
-        if (!denoised || !viewer || !denoisePass) return
-        const progressive = viewer.getPlugin(ProgressivePlugin)
-        if (progressive && !progressive.isDisabled()) return
-        const renderManager = viewer.renderManager
-        if (renderManager.frameCount < denoisePass.denoiser.maxHistoryStill) renderManager.setDirty()
     }
 
     // the glass BVH of the 'traced' model follows the scene and the camera of this render (its layers), all of the
@@ -408,8 +387,6 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._sceneSoFar = undefined
         this._glassDepthPass?.dispose()
         this._glassDepthPass = undefined
-        viewer.removeEventListener('postRender', this._postRender)
-        this._denoisedFrame = false
         this._denoisePass?.dispose()
         this._denoisePass = undefined
         this._pass?.dispose()
@@ -472,8 +449,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const denoisePass = this._denoisePass?.enabled ? this._denoisePass : undefined
         if (chain && denoisePass && !this._sortedFrame) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
-            if (denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0))
-                this._denoisedFrame = true
+            denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
         }
         return chain
     }
