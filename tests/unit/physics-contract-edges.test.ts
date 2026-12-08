@@ -608,6 +608,30 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(hit!.fraction).toBeLessThan(0.16)
     })
 
+    test('the same small obstacle beside a wide compound body whose bounds cover the whole sweep: still hit', () => {
+        const ctx = setup(engine)
+        const small = ctx.add(new Mesh(new BoxGeometry(0.0625, 0.0625, 0.0625)))
+        small.position.set(1.125, 4.125, 0)
+        small.updateMatrixWorld(true)
+        ctx.ecp.addComponent(small as any, tp.PhysicsColliderComponent)
+        // a static body of two unit boxes 20 m apart: its bounds span the sweep, its boxes are nowhere near it
+        const wide = ctx.add(new Group())
+        wide.position.set(0, 5, 0)
+        for (const x of [-10, 10]) {
+            const part = new Mesh(new BoxGeometry(1, 1, 1))
+            part.position.set(x, 0, 0)
+            wide.add(part)
+        }
+        wide.updateMatrixWorld(true)
+        ctx.ecp.addComponent(wide as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {type: 'static'}})
+        for (const part of wide.children) ctx.ecp.addComponent(part as any, tp.PhysicsColliderComponent)
+        ctx.frames(2)
+        const hit = ctx.plugin.shapeCast({type: 'box', halfExtents: {x: 1, y: 1, z: 1}}, {x: 0, y: 5, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 1, y: 1, z: 0})
+        expect(hit?.object).toBe(small)
+        expect(hit!.fraction).toBeGreaterThan(0.05)
+        expect(hit!.fraction).toBeLessThan(0.16)
+    })
+
     test('a sensor turned solid while a body is inside it: the exit names the sensor and the body, and the body-level exit comes', () => {
         const ctx = setup(engine)
         // the sensor first (the first collider of its pairs), then the box resting inside it
