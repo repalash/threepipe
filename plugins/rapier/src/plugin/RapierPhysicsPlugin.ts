@@ -211,7 +211,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
     // ---------- the frame ----------
 
     private _needsRedraw = false
-    private _errorReported = false
+    private readonly _errorsReported = new Set<string>()
     private _offPreFrame?: () => void
 
     private _preFrame = (e: {deltaTime: number}) => {
@@ -230,8 +230,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync {
                 viewer.setDirty(this)
             }
         } catch (err) {
-            if (!this._errorReported) {
-                this._errorReported = true
+            // each distinct error once (only the first one ever was reported: a later, different failure went unseen)
+            const key = err instanceof Error ? err.message : String(err)
+            if (!this._errorsReported.has(key)) {
+                this._errorsReported.add(key)
                 console.error('RapierPhysicsPlugin: the physics frame failed', err)
             }
         }
