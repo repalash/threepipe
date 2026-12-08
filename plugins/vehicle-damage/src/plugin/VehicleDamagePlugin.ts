@@ -916,6 +916,12 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         const meshes = r.partMeshes.get(id)
         if (!meshes?.length) return
         if (body) {
+            // bent to the lattice as it is at this step first (its collider is made from it): the meshes were last bent
+            // at the last frame, a step or more ago, and stay as they are from now on
+            if (r.damage) {
+                r.deformer.version = -1
+                if (r.deformer.update(r.damage.damage, r.damage.version)) this._viewer?.setDirty(this)
+            }
             r.loose.set(id, body)
             for (const m of meshes) {
                 m.part.loose = true
