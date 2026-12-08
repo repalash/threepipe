@@ -192,6 +192,26 @@ describe('VehicleDamagePlugin with components', () => {
         expect(at('touchBegin').length).toBe(at('touchEnd').length)
     })
 
+    test('saveDamage and a setting that changes the lattice: the old damage is not kept in savedDamage (it would come back with the old setting)', () => {
+        const ctx = setup()
+        const {comp} = arena(ctx)
+        comp.saveDamage = true
+        drive(ctx, comp, 240)
+        expect(comp.damage!.damage.asleep).toBe(true)
+        const dented = comp.savedDamage
+        expect(dented.length).toBeGreaterThan(0)
+        // the stand-in at its own size: another lattice, the damage dropped
+        comp.fit = false
+        expect(comp.damage!.readouts().dent).toBe(0)
+        for (let i = 0; i < 240; i++) ctx.frame()
+        expect(comp.savedDamage).not.toBe(dented)
+        // the fit back, played again: not the damage dropped above
+        ctx.ecp.stop()
+        comp.fit = true
+        ctx.ecp.start()
+        expect(comp.damage!.readouts().dent).toBe(0)
+    })
+
     test('saveDamage: the settled damage is kept with the component and the next play (or a loaded scene) starts from it', () => {
         const ctx = setup()
         const {car, comp} = arena(ctx)
