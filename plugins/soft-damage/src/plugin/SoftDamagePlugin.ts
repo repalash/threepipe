@@ -394,8 +394,20 @@ export class SoftDamagePlugin extends AViewerPluginSync {
         }
         if (!entry) return null
         const fit = entry
-        return {fit, lattice: this._cached(`${key} ${JSON.stringify(opts)}`, () => buildBodyLattice(fit.description, opts).lattice)}
+        const latticeKey = `${key} ${JSON.stringify(opts)}`
+        if (this._failedLattices.has(latticeKey)) return null
+        try {
+            return {fit, lattice: this._cached(latticeKey, () => buildBodyLattice(fit.description, opts).lattice)}
+        } catch (err) {
+            // a description that fits but builds no lattice (a twisted prism): the bounds fit, as for a failed fit
+            console.warn('SoftDamageComponent: the shape fit\'s lattice failed to build, the stand-in is fitted to the bounds instead', c.object, err)
+            this._failedLattices.add(latticeKey)
+            return null
+        }
     }
+
+    /** Shape fit lattices that failed to build (warned once, the bounds fit used). */
+    private readonly _failedLattices = new Set<string>()
 
     private _cached(key: string, build: () => ShellLattice) {
         let lattice = this._lattices.get(key)

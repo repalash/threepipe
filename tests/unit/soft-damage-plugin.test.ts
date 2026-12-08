@@ -512,6 +512,28 @@ describe('SoftDamagePlugin fit', () => {
         expect(comp.damage!.lattice.restPos).toEqual(expected.restPos)
     })
 
+    test('a shape fit whose lattice fails to build falls back to the bounds fit (warned once), not a failed start', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        // a description that fits but builds no lattice (a twisted prism): the shape lattice's build throws
+        const plugin = ctx.damage as any, cached = plugin._cached.bind(plugin)
+        plugin._cached = (key: string, build: () => unknown) => key.startsWith('shape ') ? (() => { throw new Error('twisted prism at node 159') })() : cached(key, build)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        ctx.ecp.start()
+        expect(comp.damage).toBeTruthy()
+        expect(comp.bodyFit).toBe(null)
+        body.geometry.computeBoundingBox()
+        const b = body.geometry.boundingBox!
+        const size = {length: b.max.z - b.min.z, width: b.max.x - b.min.x, height: b.max.y}
+        const d = sd.fitBody(sd.STAND_IN_BODY, size), cage = sd.bodyCage(d)
+        expect(comp.damage!.lattice.restPos).toEqual(sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice).restPos)
+        // played again: not built (or warned) again
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(warn.mock.calls.filter(c => String(c[0]).includes('lattice failed')).length).toBe(1)
+        warn.mockRestore()
+    })
+
     test('none: the stand-in at its own size; bodyFor overrides every fit', () => {
         const ctx = setup()
         const {comp} = wheeledCar(ctx)
