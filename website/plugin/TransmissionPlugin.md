@@ -100,7 +100,7 @@ It needs a blur mode other than `mipmap`, and works with MSAA and RGBM.
 The blur chain is a good estimate of rough glass, but a single blur level per pixel. Two options sample the rough surface instead (refraction models other than `fixed`):
 
 - `sampled` (default on): while [`ProgressivePlugin`](./ProgressivePlugin) accumulates frames with jitter ([`SSAAPlugin`](./SSAAPlugin)), each frame refracts through one GGX microfacet sampled at the entry and at the exit (Walter et al. 2007) and keeps only part of the blur, so the accumulated frames converge to the rough lobe. While the camera moves, the blur is used.
-- `denoise` (default on): every frame, moving or not, rough glass (roughness above 0) is sampled with one microfacet ray per pixel in a separate render, then denoised over time and space ([`SpatioTemporalDenoiser`](https://threepipe.org/docs/classes/SpatioTemporalDenoiser.html), after SVGF), and the glass reads the result. Two more renders of the glass objects and the denoiser's full-screen passes, only with rough glass in view. Off on the frames where glass overlaps glass in the sorted render.
+- `denoise` (default on): every frame, moving or not, rough glass (roughness above 0) is sampled with one microfacet ray per pixel in a separate render, then denoised over time and space ([`SpatioTemporalDenoiser`](https://threepipe.org/docs/classes/SpatioTemporalDenoiser.html), after SVGF), and the glass reads the result. Two more renders of the glass objects and the denoiser's full-screen passes, only with rough glass in view. Off on the frames where glass overlaps glass in the sorted render. A still view keeps refining only while frames render, so add `ProgressivePlugin`.
 
 ## Cost
 
