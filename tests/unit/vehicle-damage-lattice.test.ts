@@ -384,7 +384,7 @@ describe('DamageLattice snapshot, restore and regional repair', () => {
     }
     const arrays = (L: DamageLattice) => {
         const s = L.snapshot()
-        return [s.positions, s.restLength, s.plasticStrain, s.edgeActive, s.restVolume6, s.yieldCompression, s.yieldTension,
+        return [s.positions, s.restLength, s.plasticStrain, s.edgeActive, s.restVolume6, s.hardeningCompression, s.hardeningTension,
             s.crush, s.compressionTensor, s.tetCompacted].map(a => Array.from(a))
     }
 
@@ -470,8 +470,8 @@ describe('DamageLattice snapshot, restore and regional repair', () => {
         const text = L.encodeState()
         const full = L.snapshot()
         let bytes = 0
-        for (const a of [full.positions, full.restLength, full.plasticStrain, full.edgeActive, full.restVolume6, full.yieldCompression,
-            full.yieldTension, full.crush, full.compressionTensor, full.tetCompacted]) bytes += a.byteLength
+        for (const a of [full.positions, full.restLength, full.plasticStrain, full.edgeActive, full.restVolume6, full.hardeningCompression,
+            full.hardeningTension, full.crush, full.compressionTensor, full.tetCompacted]) bytes += a.byteLength
         info('encoded', `${text.length} characters, the full state ${bytes} bytes`)
         // only what the dent changed: well under the full arrays
         expect(text.length).toBeLessThan(bytes / 2)

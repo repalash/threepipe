@@ -964,6 +964,35 @@ describe('VehicleDamagePlugin body options', () => {
         expect(comp.damage!.lattice.keyPoints.map(k => k.name)).toContain('engine')
     })
 
+    test('new zones while the dented car plays: the dent kept, its hardening on the new zones\' yields', () => {
+        const {comp} = crash(() => undefined, 180)
+        const before = comp.damage!
+        const crush = before.readouts().frontCrush
+        expect(crush).toBeGreaterThan(0.05)
+        interface Yields {_yieldC: Float32Array, _yieldT: Float32Array}
+        const y0 = before.damage as unknown as Yields, base0 = before.lattice
+        const nose = (l: typeof base0) => Array.from({length: l.edges.length / 2}, (_, e) => e).filter(e => l.edgeZone[e] === 0)
+        const hardened = nose(base0).filter(e => y0._yieldC[e] !== base0.edgeYieldCompression[e])
+        expect(hardened.length).toBeGreaterThan(0)
+        const ratioC = new Map(nose(base0).map(e => [e, y0._yieldC[e] / base0.edgeYieldCompression[e]]))
+        const ratioT = new Map(nose(base0).map(e => [e, y0._yieldT[e] / base0.edgeYieldTension[e]]))
+        // the nose three times as hard to yield: the same lattice (its rest shape), so the dent stays
+        const zones = sd.standInZones()
+        zones[0] = {...zones[0], yieldStrain: 0.03}
+        comp.body = {zones}
+        const after = comp.damage!
+        expect(after).not.toBe(before)
+        expect(after.readouts().frontCrush).toBe(crush)
+        const y1 = after.damage as unknown as Yields, base1 = after.lattice
+        expect(base1.zones[0].yieldStrain).toBe(0.03)
+        for (const e of nose(base1)) {
+            expect(base1.edgeYieldCompression[e]).toBeCloseTo(3 * base0.edgeYieldCompression[e], 6)
+            // each edge as hardened as it was, on the new yield (an undamaged one: the new yield itself)
+            expect(y1._yieldC[e]).toBe(Math.fround(base1.edgeYieldCompression[e] * ratioC.get(e)!))
+            expect(y1._yieldT[e]).toBe(Math.fround(base1.edgeYieldTension[e] * ratioT.get(e)!))
+        }
+    })
+
     test('the component\'s body is data: saved with the component (an unbreakable zone too) and a loaded car gets it', () => {
         const ctx = setup()
         const {comp} = arena(ctx)
