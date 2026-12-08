@@ -363,7 +363,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     // ---------- the frame ----------
 
     private _needsRedraw = false
-    private _errorReported = false
+    private readonly _errorsReported = new Set<string>()
     private _offPreFrame?: () => void
     /** Wall time of the physics in the last frame (ms): flushing, steps, events and the sync. */
     frameTimeMs = 0
@@ -391,8 +391,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 viewer.setDirty(this)
             }
         } catch (err) {
-            if (!this._errorReported) {
-                this._errorReported = true
+            // each distinct error once (only the first one ever was reported: a later, different failure went unseen)
+            const key = err instanceof Error ? err.message : String(err)
+            if (!this._errorsReported.has(key)) {
+                this._errorsReported.add(key)
                 console.error('RapierPhysicsPlugin: the physics frame failed', err)
             }
         }

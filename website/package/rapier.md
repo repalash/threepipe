@@ -34,6 +34,8 @@ Two entry points:
 | `@threepipe/rapier` | `RapierPhysics`: a fixed-step world with three.js objects following its bodies; collider helpers; a debug line view | three.js, your Rapier module |
 | `@threepipe/rapier/plugin` | `RapierPhysicsPlugin`: threepipe's core physics components (bodies, colliders, joints, characters) on Rapier, `IPhysicsPlugin`, and everything of `.` | threepipe, your Rapier module |
 
+In a threepipe project import everything from `@threepipe/rapier/plugin`: it uses threepipe's three.js (threepipe's bundle has its own), and it has its own copy of what `.` exports, so a class from `.` is not the plugin's.
+
 ## What it does
 
 - **A fixed timestep**: the world steps at 120 Hz (`stepRate`) from the frame time, at most `maxStepsPerFrame` steps a frame (12, so a slow frame can't start a death spiral; the time over it is dropped once). An optional `budget` limits a frame's steps by their measured cost. The same steps from the same state give the same result (across machines with Rapier's deterministic build).
@@ -52,7 +54,7 @@ The package never imports Rapier at runtime: you pass your module in, so there i
 - `@dimforge/rapier3d-compat`: the standard build (WebAssembly inlined, loaded by `init()`);
 - `@dimforge/rapier3d-deterministic-compat`: bit-identical results across platforms (same API; the types come from the standard build, so it may need `as any as RapierModule`).
 
-Tested with Rapier 0.21.
+Tested with Rapier 0.21 (the peer range is `~0.21.0`): `RapierPhysics.step` uses rapier.js internals on 0.21 only, and another version gets the public `World.step` and a console warning.
 
 ## three.js
 

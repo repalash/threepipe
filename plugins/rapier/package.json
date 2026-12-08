@@ -9,12 +9,16 @@
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "@dimforge/rapier3d-compat": ">=0.21.0",
+        "@dimforge/rapier3d-compat": "~0.21.0",
+        "@dimforge/rapier3d-deterministic-compat": "~0.21.0",
         "three": ">=0.168.0",
         "threepipe": ">=0.7.0"
     },
     "peerDependenciesMeta": {
         "@dimforge/rapier3d-compat": {
+            "optional": true
+        },
+        "@dimforge/rapier3d-deterministic-compat": {
             "optional": true
         },
         "threepipe": {
@@ -48,7 +52,7 @@
     ],
     "scripts": {
         "new:pack": "npm run build 1>&2 && npm run docs 1>&2 && clean-package && npm pack --silent && clean-package restore",
-        "build": "rimraf dist && vite build",
+        "build": "rimraf dist && vite build && vite build --mode plugin",
         "watch": "NODE_ENV=development vite build --watch",
         "docs": "rimraf docs && npx typedoc --skipErrorChecking",
         "typecheck": "tsc -p tsconfig.json --noEmit"
