@@ -6,8 +6,8 @@
             "@threepipe/rapier": ["../plugins/rapier/dist"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/dist/plugin"],
             "@threepipe/cannon": ["../plugins/cannon/dist"],
-            "@threepipe/soft-damage": ["../plugins/soft-damage/dist"],
-            "@threepipe/soft-damage/plugin": ["../plugins/soft-damage/dist/plugin"],
+            "@threepipe/vehicle-damage": ["../plugins/vehicle-damage/dist"],
+            "@threepipe/vehicle-damage/plugin": ["../plugins/vehicle-damage/dist/plugin"],
             "@threepipe/plugin-*": ["../plugins/*/dist"],
             "@threepipe/plugins-*": ["../plugins/*/dist"]
         },
