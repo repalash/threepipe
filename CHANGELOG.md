@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
 
+### Changed
+
+- glTF export no longer writes `asset.subversion` (not a glTF property: glTF validators reported `UNEXPECTED_PROPERTY /asset/subversion`). The legacy bump scale is known per material from the `legacyBumpScale` flag in `WEBGI_material_extras`; files that have `asset.subversion` are still read. `GLTFWriter2.TPAssetVersion` is deprecated
+
 ### Fixed
 
 - `EntityComponentPlugin.GetComponent(obj, Type)` (and `GetComponents`, `GetComponentData`, `GetComponentInParent`, `GetComponentsInParent`) matches instances of `Type` and of its subclasses only (the new `EntityComponentPlugin.ComponentIs`): a component that is only an instance of one of `Type`'s bases no longer matches, so asking for a subclass doesn't return its sibling. A base class without a `ComponentType` of its own (an abstract one) no longer counts as `Object3DComponent`, which every component is (`getComponentTypes`, the new `ownComponentType`). `getComponentsOfType(Base)` finds the subclasses too, as `GetComponents` does
