@@ -197,6 +197,8 @@ export class DamageXrayBase {
 
     dispose() {
         this.detach()
+        // the body hidden for the x-ray is shown again: the drawing is gone (standalone callers have no other cleanup)
+        if (this._mode === 'xray') this.onBodyVisible?.(true)
         this.onBodyVisible = this.onChange = null
     }
 }

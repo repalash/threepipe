@@ -1599,6 +1599,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     private _setGravityScale(r: BodyRecord, scale: number) {
+        // a body asleep (in the air at scale 0) wakes to take the new one (the step skips sleeping bodies' scaled gravity)
+        if (r.gravityScale !== scale && r.type === 'dynamic') r.body.wakeUp()
         r.gravityScale = scale
         if (scale !== 1 && r.type === 'dynamic') this._scaled.add(r)
         else this._scaled.delete(r)
@@ -1771,15 +1773,12 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
                 s.collisionFilterMask = c.filterMask
                 if (c.filterMask & 0xffff) this._masklessShapes.delete(s)
                 else this._masklessShapes.add(s)
-                // what it touches is solved again, as on Rapier: a pair held asleep (see _held) is only checked once a
-                // body of it is awake, so a box asleep on a floor that stops colliding with it would hang in the air
-                this._wakeDynamic(s.body)
-                const keys = this._shapeKeys.get(s)
-                if (keys) for (const k of keys) {
-                    const sp = this._shapePairs.get(k)
-                    if (sp) this._wakeDynamic(sp.a === s ? sp.b.body : sp.a.body)
-                }
             }
+            // what it touches is solved again, as on Rapier: a pair asleep (cannon-es drops the contacts of resting
+            // bodies) is only checked once a body of it is awake, so a box asleep on a floor that stops colliding with it
+            // hung in the air. The dynamic bodies whose bounds meet the collider's, with or without contact events (the
+            // tracked pairs are only those that report)
+            this._wakeOverlapping(shapes)
         }
         this._readInfo(info, c)
         if (key === 'density' && r.owner instanceof PhysicsBodyComponent) {
@@ -1790,8 +1789,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             }
             r.volumeMass = volumeMass
             this._applyMass(r)
-            // a new mass wakes it, as on Rapier (what rests on it or under it is solved again)
+            // a new mass wakes it, as on Rapier (what rests on it or under it is solved again); its springs keep their
+            // hertz (their stiffness follows the mass), as for a change of the body's mass
             if (r.type === 'dynamic') r.body.wakeUp()
+            this._respringJointsOf(r.body)
         }
         this._needsRedraw = true
         return true
@@ -2425,6 +2426,23 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
 
     private _wakeDynamic(b: CANNON.Body | null | undefined) {
         if (b && b.type === this.C!.Body.DYNAMIC) b.wakeUp()
+    }
+
+    /** Wakes the shapes' dynamic bodies and every dynamic body whose bounds meet theirs (a filter change, see _updateCollider). */
+    private _wakeOverlapping(shapes: readonly CANNON.Shape[]) {
+        const w = this.world
+        if (!w) return
+        const own = new Set<CANNON.Body>()
+        for (const s of shapes) if (s.body) own.add(s.body)
+        for (const b of own) {
+            this._wakeDynamic(b)
+            if (b.aabbNeedsUpdate) b.updateAABB()
+            for (const o of w.bodies) {
+                if (o === b || o.type !== this.C!.Body.DYNAMIC) continue
+                if (o.aabbNeedsUpdate) o.updateAABB()
+                if (o.aabb.overlaps(b.aabb)) o.wakeUp()
+            }
+        }
     }
 
     private _resting(b: CANNON.Body | null | undefined) {

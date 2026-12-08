@@ -621,6 +621,39 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(heavy / light).toBeCloseTo(1, 1)
     })
 
+    test('a spring joint keeps its hertz when its body\'s mass comes from a collider density that changes', () => {
+        const ctx = setup(engine)
+        const ball = ctx.ball(0.2, 0, 5)
+        const body = tp.EntityComponentPlugin.GetComponent(ball as any, tp.PhysicsBodyComponent)!
+        body.mass = 0
+        const col = ctx.ecp.addComponent(ball as any, tp.PhysicsColliderComponent).component
+        col.density = 100
+        const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+        j.type = 'distance'
+        j.springHertz = 2
+        j.springDampingRatio = 1
+        const p = new Vector3()
+        const sag = () => { ctx.frames(240); ctx.plugin.getPose(ball, p); return 5 - p.y }
+        const light = sag()
+        const m0 = ctx.plugin.getMass(ball)
+        col.density = 400
+        const heavy = sag()
+        expect(ctx.plugin.getMass(ball)).toBeCloseTo(4 * m0, 3)
+        expect(light).toBeGreaterThan(0.03)
+        expect(heavy / light).toBeCloseTo(1, 1)
+    })
+
+    test('a sleeping body wakes when its gravity scale changes (asleep in the air at 0, it falls at 1)', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 3, 0, {gravityScale: 0})
+        ctx.frames(60 * 6)
+        expect(ctx.plugin.isSleeping(b)).toBe(true)
+        const body = tp.EntityComponentPlugin.GetComponent(b as any, tp.PhysicsBodyComponent)!
+        body.gravityScale = 1
+        ctx.frames(30)
+        expect(b.position.y).toBeLessThan(2.5)
+    })
+
     test('a shape cast grazing a small obstacle diagonally hits it (its overlap is shorter than the cast\'s step)', () => {
         const ctx = setup(engine)
         const small = ctx.add(new Mesh(new BoxGeometry(0.0625, 0.0625, 0.0625)))
@@ -955,6 +988,20 @@ describe.each(engines)('contract edges on $name', engine => {
         ctx.plugin.setPose(child, {x: 0, y: 6, z: 0})
         ctx.frames(3)
         expect(events).toEqual(['touchEnd:child+ground'])
+    })
+
+    test('a filter change that ends a collision with a sleeping body without contact events: it falls (the floor\'s or its own filter)', () => {
+        for (const edit of ['floor', 'own'] as const) {
+            const ctx = setup(engine)
+            const b = ctx.box(1, 0, 0.5)
+            const c = ctx.ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+            ctx.frames(60 * 6)
+            expect(ctx.plugin.isSleeping(b)).toBe(true)
+            if (edit === 'floor') ctx.groundCollider.filterMask = 0
+            else c.filterMask = 0
+            ctx.frames(30)
+            expect(b.position.y, edit).toBeLessThan(0)
+        }
     })
 
     test('a filter change that ends a collision with a sleeping body: it falls, touchEnd (the floor\'s or its own filter)', () => {
