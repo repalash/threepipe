@@ -268,8 +268,9 @@ async function openBrowser() {
     page.on('pageerror', e => console.log(`  ${current}: page error: ${String(e.message).slice(0, 200)}`))
     page.on('console', m => {
         if (m.type() === 'error' || m.type() === 'warning') console.log(`  ${current}: ${m.type()}: ${m.text().slice(0, 200)}`)
-        // the GPU dropped the page's WebGL context (a virtual GPU does under load): nothing more renders in this tab
-        if (/CONTEXT_LOST_WEBGL|WebGLRenderer: Context Lost/.test(m.text())) contextLost?.(new Error('the WebGL context was lost'))
+        // the GPU dropped the page's WebGL context, or stopped linking its shaders (a virtual GPU does after hours): nothing
+        // more renders in this tab
+        if (/CONTEXT_LOST_WEBGL|WebGLRenderer: Context Lost|VALIDATE_STATUS false/.test(m.text())) contextLost?.(new Error('the WebGL context was lost'))
     })
 }
 const RESTART_EVERY = 100
