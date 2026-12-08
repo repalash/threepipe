@@ -4,7 +4,7 @@
  * when the two touch (single precision, the box's corners hundreds of metres out in the Minkowski difference): a hull
  * sliding on a 100 m ground box got normals up to 90 degrees off the box's face and kicks of kN s. The cells are round
  * convex hulls (the points' hull eroded by `hull.rounding`, rounded by it: the same faces), whose contact GJK runs on the
- * core, kept that far from what the cell touches. See issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi.
+ * core, kept that far from what the cell touches (GJK against a large shape, a 100 m ground, gave no reliable normal).
  * Also the eroded hull itself (hull.ts).
  */
 import {beforeAll, describe, expect, test} from 'vitest'

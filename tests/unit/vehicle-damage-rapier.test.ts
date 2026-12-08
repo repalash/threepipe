@@ -22,8 +22,8 @@ beforeAll(async() => {
 
 const kmh = (v: number) => v / 3.6
 /** The stand-in's floor is 0.3 m above its origin (its wheels' ground), and its crumple beads' ridges stand 1.5 cm below
- * it: with no wheels it rests on them. (Dropped 1 cm onto them, a body sliding at speed could be jolted by Rapier: see
- * issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi.) */
+ * it: with no wheels it rests on them. (Dropped 1 cm onto them, a body sliding at speed could be jolted by Rapier's
+ * contact with its hull cells.) */
 const ON_FLOOR = -0.285
 /** Turned to face -z (its nose is +z in its own frame). */
 const FACING_BACK = {x: 0, y: 1, z: 0, w: 0}
@@ -82,8 +82,8 @@ function hash(a: Float64Array) {
 /**
  * The stand-in at `speed` (km/h) into a wall, its nose 1 cm from the wall's face (at z = -5.5) and at rest for a step
  * first, for `seconds`. Started 3.4 m off, it slid on its hull to the wall, and ground contacts kicked it about on the
- * way (an 80 km/h car met the wall at 14 m/s, spinning at 4 rad/s, after one cell took 7 kN s from the ground:
- * issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi). A car has wheels; the stand-in slides on its hull.
+ * way (an 80 km/h car met the wall at 14 m/s, spinning at 4 rad/s, after one cell took 7 kN s from the ground). A car
+ * has wheels; the stand-in slides on its hull.
  */
 function wallCrash(speed = 50, seconds = 3, options: Partial<RapierDamageBodyOptions> = {}) {
     const physics = world()
@@ -185,8 +185,8 @@ describe('RapierDamageBody', () => {
     test('two damage bodies dent each other (a DamageRoster)', () => {
         const physics = world()
         // nose to nose, 1 cm apart, at rest for a step, then 30 km/h each: the hit at the first step. Sliding 0.9 m on their
-        // hulls first, a ground contact kicked one up at 1.7 m/s before they met (issues/open/rapier-hull-cell-ground-jolt.md
-        // in threepipe-webgi), and the two crushes then differed as that kick decided
+        // hulls first, a ground contact kicked one up at 1.7 m/s before they met, and the two crushes then differed as
+        // that kick decided
         let nose = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
         const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: ON_FLOOR, z: nose + 0.005}, rotation: FACING_BACK}})
@@ -263,9 +263,9 @@ describe('RapierDamageBody', () => {
         // middle, turns away against its nose. The two hull boxes' overlap was measured along the contact's normal as the
         // pushes last gave it: as the other car turned, that line ran along its length, and the "overlap" grew to metres
         // while the two came apart; the other's box, moved into its lattice by its share of that, then dented its side
-        // 53 cm in one step with a car's momentum (issues/open/wreck-arena-car-vs-car-chaotic-side-dent.md in
-        // threepipe-webgi). No gravity and no ground: the two bodies alone (on the ground the hit lifts the side's car, and
-        // its landing is a jolt of its own), and the turn given once the hit is over (the game's van turned 74 degrees in 3 s)
+        // 53 cm in one step with a car's momentum. No gravity and no ground: the two bodies alone (on the ground the hit
+        // lifts the side's car, and its landing is a jolt of its own), and the turn given once the hit is over (the game's
+        // van turned 74 degrees in 3 s)
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
         let nose = -Infinity, side = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) { nose = Math.max(nose, lattice.restPos[3 * i + 2]); side = Math.max(side, lattice.restPos[3 * i]) }
@@ -547,7 +547,7 @@ describe('the crush (the body moves on through its crush)', () => {
 
     test('two damage bodies head-on: both crush, and their momentum is conserved (within 1 %)', () => {
         // no gravity and no ground: nothing outside the two bodies acts on them (on the ground, Rapier's contact with the
-        // stand-in's sliding hull jolted it along the line now and then: issues/open/rapier-hull-cell-ground-jolt.md)
+        // stand-in's sliding hull jolted it along the line now and then)
         const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
         const a = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: 3}, rotation: FACING_BACK}})
         const b = new RapierDamageBody(physics, {lattice, bodyOptions: {ccd: true, position: {x: 0, y: 0, z: -3}}})
@@ -640,7 +640,7 @@ describe('the crush (the body moves on through its crush)', () => {
                 physics.step()
                 // how deep the hull is in the ground (its top at y = 0): its lowest point, not a cell's closest points with
                 // the ground (contactCollider), which against this 200 m triangle now and then read a cell resting on it
-                // 1 to 7 m deep (GJK against a large shape: issues/open/rapier-hull-cell-ground-jolt.md in threepipe-webgi)
+                // 1 to 7 m deep (GJK against a large shape gives no reliable depth)
                 for (const c of car.colliders) deepest = Math.min(deepest, lowestPoint(c))
                 ke = Math.max(ke, car.damage.kineticEnergy)
             }
@@ -684,7 +684,7 @@ describe('the crush (the body moves on through its crush)', () => {
         expect(held.crush).toBeGreaterThan(0.02)
         expect(held.crush).toBeGreaterThan(loose.crush + 0.01)
         // and it is not thrown back: on an unlimited fixed joint, Rapier's solver threw the car (its hull a compound of
-        // cells) back at 2x its speed (issues/open/upstream-rapier-compound-light-jointed-body.md in threepipe-webgi)
+        // cells) back at 2x its speed
         expect(held.vz).toBeGreaterThan(-0.3 * kmh(30))
     })
 
@@ -994,8 +994,8 @@ describe('RapierDamageParts', () => {
         // the wall takes the stand-in's -x corner only (it faces -z: its +x side is at world -x)
         physics.addFixedBox({x: 3, y: 1, z: 0.5}, {x: -3.5, y: 1, z: -6})
         // the nose 1 cm from the wall's face, at rest for a step, then 25 km/h: the hit at the first step. Sliding 3.4 m on
-        // its hull first, ground contacts kicked it about on the way (issues/open/rapier-hull-cell-ground-jolt.md in
-        // threepipe-webgi): it met the wall at whatever speed and angle they left, 3-5 m/s
+        // its hull first, ground contacts kicked it about on the way: it met the wall at whatever speed and angle they
+        // left, 3-5 m/s
         let nose = -Infinity
         for (let i = 0; i < lattice.numNodes; i++) nose = Math.max(nose, lattice.restPos[3 * i + 2])
         const car = new RapierDamageBody(physics, {lattice, parts: [bumper],
