@@ -153,7 +153,12 @@ export class CannonDamageBody {
                 const rec = this._motions.get(b.id)
                 return rec ? pointVelocity(rec, p) : null
             },
-            crushes: () => false,
+            // no crush on cannon-es: every contact dents, but the ground under the body (a landing, a car resting on it),
+            // as the crush skips the floor (CONTACT.floorCone); a dynamic body under it (a crate) dents it
+            reportOnly: (s, dir) => {
+                const ob = s.body
+                return (!ob || ob.type !== C.Body.DYNAMIC) && dir.y >= Math.cos(this.contact.floorCone * Math.PI / 180)
+            },
             emit: e => this._emit(e),
             log: f => this._logFed(f),
             impacted: step => { this._lastImpactStep = step },
