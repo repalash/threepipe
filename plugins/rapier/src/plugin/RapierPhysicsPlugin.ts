@@ -1090,8 +1090,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         if (key === 'linearDamping') b.setLinearDamping(c.linearDamping)
         else if (key === 'angularDamping') b.setAngularDamping(c.angularDamping)
         else if (key === 'ccd') b.enableCcd(c.ccd)
-        else if (key === 'gravityScale') b.setGravityScale(c.gravityScale, true)
-        else if (key === 'lockRotation') b.setEnabledRotations(!c.lockRotation[0], !c.lockRotation[1], !c.lockRotation[2], true)
+        else if (key === 'gravityScale') {
+            b.setGravityScale(c.gravityScale, true)
+            // Rapier's wake there clears the sleep flag without resetting the sleep timer: a body asleep (in the air at
+            // scale 0) slept again in the next step, before the new scale moved it. A real wake resets it
+            if (r.type === 'dynamic') b.wakeUp()
+        } else if (key === 'lockRotation') b.setEnabledRotations(!c.lockRotation[0], !c.lockRotation[1], !c.lockRotation[2], true)
         else if (key === 'mass' && this._bodyType(c) === r.type) {
             // on the same colliders: their masses to the new total (or their density's), the body's motion as it was
             r.mass = this._bodyMass(c)
@@ -1610,7 +1614,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             r.mass = Math.max(c.mass, 1e-3)
             r.colliders[0]?.setMass(r.mass)
             b.recomputeMassPropertiesFromColliders()
-        } else if (key === 'gravityScale' && r.type === 'dynamic') b.setGravityScale(c.gravityScale, true)
+        } else if (key === 'gravityScale' && r.type === 'dynamic') {
+            b.setGravityScale(c.gravityScale, true)
+            b.wakeUp()
+        }
         if (cr.mover instanceof RapierCharacterMover) cr.mover.configure()
     }
 
