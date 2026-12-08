@@ -11,6 +11,7 @@ import {
     PhysicsComponentIndex,
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
+    PhysicsStepHooks,
     physicsJointTargetMissing,
     physicsJointFrames,
     effectiveMass,
@@ -449,14 +450,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         this._pairs.settle()
         if (this._reclaimDue) this._reclaimMaterials()
         // forces, targets and inputs for this step, before the characters and kinematic targets read theirs
-        this._beforeStepEvent.dt = dt
-        this._inStepHooks = true
-        try {
-            this.dispatchEvent(this._beforeStepEvent)
-            this._viewer?.getPlugin(EntityComponentPlugin)?.fixedUpdate(dt)
-        } finally {
-            this._inStepHooks = false
-        }
+        this._stepHooks.run(this, this._viewer, dt)
         // the joints the hooks changed (a joint change removes the joint: rebuilt only before the frame, one changed each
         // step never stepped)
         if (this._jointsDirty) this._buildJoints()
@@ -513,9 +507,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
-    private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
-    /** In the `beforeStep` listeners and the components' `fixedUpdate` (see setKinematicTarget). */
-    private _inStepHooks = false
+    /** The `beforeStep` event and the components' `fixedUpdate`, before each step. */
+    private readonly _stepHooks = new PhysicsStepHooks()
 
     /** Sets a kinematic body's velocities so it reaches the pose at the end of the step. */
     private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
@@ -1930,7 +1923,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             setObjectWorldPose(object, position, quaternion)
             // from a step's hooks: the body goes there in this step. The frame's drive was read from the object before
             // its steps: it would take the body to where the object was, a frame behind
-            if (this._inStepHooks) {
+            if (this._stepHooks.inHooks) {
                 const d = r.drive
                 worldPose(object, d.to, d.toRot, _s)
                 d.from.copy(d.to)

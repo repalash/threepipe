@@ -26,6 +26,7 @@ import {
     PhysicsComponentIndex,
     isPhysicsBodyObject,
     PhysicsPluginDiagnostics,
+    PhysicsStepHooks,
     physicsJointTargetMissing,
     physicsJointFrames,
     PhysicsHitEvent,
@@ -1312,14 +1313,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // a change between the frames left colliders without their touches: those end before the step
         this._pairs.settle()
         // forces and inputs for this step, before the characters read theirs
-        this._beforeStepEvent.dt = dt
-        this._inStepHooks = true
-        try {
-            this.dispatchEvent(this._beforeStepEvent)
-            this._viewer?.getPlugin(EntityComponentPlugin)?.fixedUpdate(dt)
-        } finally {
-            this._inStepHooks = false
-        }
+        this._stepHooks.run(this, this._viewer, dt)
         // and what those hooks removed, and the joints they changed (a joint change removes the joint: rebuilt only
         // before the frame, one changed each step never stepped)
         this._flushRemovals()
@@ -1436,9 +1430,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
 
     /** One event object each for every step (no allocation per step). */
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
-    private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
-    /** In the `beforeStep` listeners and the components' `fixedUpdate` (see setKinematicTarget). */
-    private _inStepHooks = false
+    /** The `beforeStep` event and the components' `fixedUpdate`, before each step. */
+    private readonly _stepHooks = new PhysicsStepHooks()
 
 
     /**
@@ -1518,7 +1511,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
             // it follows its object: the object goes there, the body follows over the next steps; from a step's hooks it
             // goes there in this step (the frame's drive was read from the object before its steps: a frame behind)
             setObjectWorldPose(object, position, quaternion)
-            if (this._inStepHooks) this.physics?.driveNow(object)
+            if (this._stepHooks.inHooks) this.physics?.driveNow(object)
             return
         }
         r.body.setNextKinematicTranslation(position)

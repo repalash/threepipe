@@ -116,7 +116,7 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    option, `sensorFirst`, see the divergence below): active collider pairs, the "suspect" pairs of rebuilt colliders, the event queue with
    `endPairsOf` (drops a removed collider's unseen events), `settle`, with `PhysicsBodyPairs` inside. Engines feed it
    their begin and end and give hit points; the pair id, sensor ordering and drop rules live once.
-4. `runPhysicsStepHooks(plugin, dt)`: `beforeStep`, `fixedUpdate` and the in-hooks flag, the same in both.
+4. [x] `PhysicsStepHooks` (done, a class: it keeps the event object and the in-hooks flag): `beforeStep`, `fixedUpdate` and the in-hooks flag, the same in both.
 5. User bodies: a supported way to register a body made through an engine's own API (Rapier `bind` bodies, a vehicle
    controller, the damage hull) so it gets the plugin's events, queries and contract methods (`hasBody`,
    `setVelocity`...). Engine-specific signature (`plugin.adoptBody(object, engineBody)`), contract-visible result.
