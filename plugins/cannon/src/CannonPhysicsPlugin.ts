@@ -207,6 +207,8 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
 export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap> implements IPhysicsPlugin {
     public static readonly PluginType = 'CannonPhysicsPlugin'
     readonly isPhysicsPlugin = true
+    /** The physics contract this plugin implements (a literal: not threepipe's PHYSICS_CONTRACT_VERSION, which may be newer). */
+    readonly contractVersion = 1
     dependencies = [EntityComponentPlugin]
 
     @serialize()
@@ -450,6 +452,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         // a change between the frames left colliders without their touches: those end before the step
         this._settle()
         if (this._reclaimDue) this._reclaimMaterials()
+        // forces, targets and inputs for this step, before the characters and kinematic targets read theirs
+        this._beforeStepEvent.dt = dt
+        this._inStepHooks = true
+        try {
+            this.dispatchEvent(this._beforeStepEvent)
+            this._viewer?.getPlugin(EntityComponentPlugin)?.fixedUpdate(dt)
+        } finally {
+            this._inStepHooks = false
+        }
         for (const cr of this._characters.values()) cr.mover?.step(dt)
         // objects driving kinematic bodies: the velocity to the object's pose spread over the frame's steps
         if (this._driven.length) {
@@ -512,6 +523,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     }
 
     private readonly _stepEvent: {type: 'step', dt: number} = {type: 'step', dt: 0}
+    private readonly _beforeStepEvent: {type: 'beforeStep', dt: number} = {type: 'beforeStep', dt: 0}
+    /** In the `beforeStep` listeners and the components' `fixedUpdate` (see setKinematicTarget). */
+    private _inStepHooks = false
 
     /** Sets a kinematic body's velocities so it reaches the pose at the end of the step. */
     private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
@@ -957,13 +971,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
     private readonly _sweepSeen = new Set<ColliderInfo>()
     private readonly _sweepPos = new Vector3()
     private readonly _sweepRot = new Quaternion()
+    private readonly _sweepDir = new Vector3()
 
     /**
      * Continuous collision for a fast body (cannon-es has none): its bounding sphere is swept along its motion of the
      * coming step, and when it would hit something on the way it is moved to the hit (a little into the collider), so the
      * step's narrowphase finds a shallow contact there and the solver stops it, instead of finding it deep inside (a cannonball
      * at 38 m/s moves 0.3 m in a 120 Hz step: it ended embedded in a block, which did not move) or past a thin collider.
-     * Motion clamping as in Bullet's CCD; only for a body that moves more than half its radius in the step.
+     * Motion clamping as in Bullet's CCD; only for a body that moves more than a quarter of its thinnest shape's width
+     * along the motion in the step (a disc swept along its axis is as thick as the disc, not as wide as its radius).
      */
     private _sweep(r: BodyRecord, dt: number) {
         const b = r.body
@@ -971,7 +987,18 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         const radius = b.boundingRadius
         const dx = b.velocity.x * dt, dy = b.velocity.y * dt, dz = b.velocity.z * dt
         const len = Math.hypot(dx, dy, dz)
-        if (!(radius > 0) || len < radius * 0.5) return
+        if (!(radius > 0) || !(len > 0)) return
+        // the thinnest shape's half width along the motion: one moving less than half of it can't pass anything in the
+        // step (its start and end overlap), and the push into a hit below stays under it
+        const dir = this._sweepDir.set(dx / len, dy / len, dz / len)
+        let half = Infinity
+        for (const s of b.shapes) {
+            const info = this._shapeInfo.get(s)
+            if (!info || info.sensor) continue
+            const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).multiply(info.desc.quaternion)
+            half = Math.min(half, widthAlong(info.desc.shape, rot, dir) / 2)
+        }
+        if (len < half * 0.5) return
         let shape = this._sweepShapes.get(r)
         if (!shape) this._sweepShapes.set(r, shape = {type: 'sphere', radius})
         shape.radius = radius
@@ -1007,8 +1034,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         }
         if (!(fraction < 1)) return
         // a little into it: cannon-es makes contacts only for overlapping shapes, and one just short of the collider would
-        // get none and integrate through it
-        const k = Math.min(1, (fraction * len + 0.02 * radius) / len)
+        // get none and integrate through it. Less than half the thinnest shape's half width: still overlapping what it hit
+        // (moved past a wall thinner than the push, a thin disc would be through it before the step)
+        const k = Math.min(1, (fraction * len + Math.min(0.02 * radius, 0.5 * half)) / len)
         b.position.x += dx * k
         b.position.y += dy * k
         b.position.z += dz * k
@@ -1759,6 +1787,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
                 jr.joint = null
                 c.broken = true
                 this._breakable.delete(c)
+                // with the step's other events, after them
+                this._queue({type: 'jointBreak', object: c.object as IObject3D, target: this._targetObject(c) as IObject3D | null, force: max}, '')
             }
         }
     }
@@ -2115,6 +2145,15 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<PhysicsPluginEventMap
         if (!r || r.type !== 'kinematic') return
         if (r.drive) {
             setObjectWorldPose(object, position, quaternion)
+            // from a step's hooks: the body goes there in this step. The frame's drive was read from the object before
+            // its steps: it would take the body to where the object was, a frame behind
+            if (this._inStepHooks) {
+                const d = r.drive
+                worldPose(object, d.to, d.toRot, _s)
+                d.from.copy(d.to)
+                d.fromRot.copy(d.toRot)
+                d.moving = true
+            }
             return
         }
         if (!r.target) r.target = {position: new Vector3(), quaternion: null}

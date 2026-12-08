@@ -672,6 +672,22 @@ export class RapierPhysics {
         this._debugDirty = true
     }
 
+    /**
+     * A driven body goes to its object's world pose in the coming step, instead of over the frame's steps (from a
+     * `beforeStep` hook: the frame's drive was read from the object before its steps). The rest of the frame holds it
+     * there unless the object moves again.
+     */
+    driveNow(object: Object3D) {
+        const d = this._driven.find(e => e.object === object)
+        if (!d) return
+        worldPose(object, d.to, d.toRot, this._tmpS)
+        d.from.copy(d.to)
+        d.fromRot.copy(d.toRot)
+        d.moving = true
+        d.body.setNextKinematicTranslation(d.to)
+        d.body.setNextKinematicRotation(d.toRot)
+    }
+
     private _readDriven() {
         for (const d of this._driven) {
             worldPose(d.object, d.to, d.toRot, this._tmpS)
