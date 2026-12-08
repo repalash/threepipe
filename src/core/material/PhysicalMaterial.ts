@@ -68,20 +68,11 @@ export class PhysicalMaterial<TE extends IMaterialEventMap = IMaterialEventMap> 
      * Stored in `userData.legacyBumpScale` and set automatically on import. See https://threepipe.org/notes/legacy-bump-scale.html
      */
     get legacyBumpScale(): boolean {
-        return !!this.userData.legacyBumpScale
+        return iMaterialCommons.getLegacyBumpScale.call(this)
     }
 
     set legacyBumpScale(value: boolean) {
-        if (value === this.legacyBumpScale) return
-        if (value) {
-            this.userData.legacyBumpScale = true
-            this.defines.BUMP_MAP_SCALE_LEGACY = '1'
-        } else {
-            delete this.userData.legacyBumpScale
-            delete this.defines.BUMP_MAP_SCALE_LEGACY
-        }
-        this.needsUpdate = true
-        this.setDirty()
+        iMaterialCommons.setLegacyBumpScale.call(this, value)
     }
 
 

@@ -197,6 +197,27 @@ export const iMaterialCommons = {
         },
 
     upgradeMaterial: upgradeMaterial,
+    /**
+     * The `legacyBumpScale` of a material with a bump map (PhysicalMaterial, LegacyPhongMaterial): the bump map scale of
+     * three.js before r158 for files made with older threepipe/webgi, stored in `userData.legacyBumpScale` with the
+     * `BUMP_MAP_SCALE_LEGACY` define. See https://threepipe.org/notes/legacy-bump-scale.html
+     */
+    getLegacyBumpScale: function(this: IMaterial): boolean {
+        return !!this.userData.legacyBumpScale
+    },
+    setLegacyBumpScale: function(this: IMaterial, value: boolean): void {
+        if (value === !!this.userData.legacyBumpScale) return
+        if (!this.defines) this.defines = {}
+        if (value) {
+            this.userData.legacyBumpScale = true
+            this.defines.BUMP_MAP_SCALE_LEGACY = '1'
+        } else {
+            delete this.userData.legacyBumpScale
+            delete this.defines.BUMP_MAP_SCALE_LEGACY
+        }
+        this.needsUpdate = true
+        this.setDirty()
+    },
 
     getMapsForMaterial: function(this: IMaterial) {
         const maps = new Map<string, ITexture>()
