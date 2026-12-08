@@ -1168,6 +1168,21 @@ describe.each(engines)('contract edges on $name', engine => {
         expect(q.angleTo(want)).toBeLessThan(1e-4)
     })
 
+    test('an adopted kinematic body teleported by position only after a rotating kinematic target: it keeps its rotation', () => {
+        const ctx = setup(engine)
+        const {object, body} = engineBox(engine, ctx, 0, 3, 0, 'kinematic')
+        ctx.plugin.adoptBody(object, body)
+        ctx.frame()
+        const p = new Vector3(), q0 = new Quaternion(), q = new Quaternion()
+        ctx.plugin.getPose(object, p, q0)
+        ctx.plugin.setKinematicTarget(object, {x: 0, y: 3, z: 0}, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2))
+        ctx.plugin.setPose(object, {x: -4, y: 3, z: 0})
+        ctx.frames(3)
+        ctx.plugin.getPose(object, p, q)
+        expect(p.x).toBeCloseTo(-4, 4)
+        expect(q.angleTo(q0)).toBeLessThan(1e-4)
+    })
+
     test('an adopted kinematic body teleported after a kinematic target: the pose wins, the target is dropped', () => {
         const ctx = setup(engine)
         const {object, body} = engineBox(engine, ctx, 0, 3, 0, 'kinematic')

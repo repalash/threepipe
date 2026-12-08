@@ -2062,8 +2062,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             return
         }
         if (r.type === 'kinematic' && !r.driven) {
+            // a target set before is dropped: the next pose is this one (its rotation too, unchanged without a quaternion:
+            // Rapier's translation setter keeps a pending rotation, which turned the body after the teleport)
             r.body.setNextKinematicTranslation(position)
-            if (quaternion) r.body.setNextKinematicRotation(quaternion)
+            r.body.setNextKinematicRotation(quaternion ?? r.body.rotation())
         }
         // a character's mover keeps its own position: it carries on from here, else its next step moves the body back
         for (const cr of this._characters.values()) if (cr.record === r) cr.mover?.teleported(_vTeleport.set(position.x, position.y, position.z))
