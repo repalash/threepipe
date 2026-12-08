@@ -165,7 +165,7 @@ The `power` parameter is the exponent on the visibility that darkens the environ
 
 The GI is denoised over time and space (`ssgiPass.denoiser`, a `SpatioTemporalDenoiser`):
 
-1. **Temporal**: the history is reprojected with the velocity buffer (or the camera matrices without one) and kept only on the same surface. It accumulates up to `maxHistory` frames in motion and `maxHistoryStill` frames when still. An anti-lag test shortens it where the new samples disagree, and a temporal gradient (each ray also reads the frame before the last one at its hit) shortens it where the light changed.
+1. **Temporal**: the history is reprojected with the velocity buffer (or the camera matrices without one) and kept only on the same surface. It accumulates up to `maxHistory` frames in motion and `maxHistoryStill` frames when still. An anti-lag test shortens it where the new samples disagree, and a temporal gradient (each ray also reads the frame before the last one at its hit) shortens it where the light changed. Each camera keeps its own history, so virtual cameras (`VirtualCamerasPlugin`) are denoised over time too.
 2. **Spatial**: a variance-guided a-trous filter cleans what is left, along surfaces (edge-stopping on luminance, normal and depth).
 
 ```typescript
@@ -186,7 +186,7 @@ denoiser.spatialIterations = 4  // A-trous iterations (0 off)
 denoiser.debugView = 1
 ```
 
-After a history reset (the first frame, a resize, a camera switch or skipped frames), the GI renders `warmupFrames` (default 16) changing frames before a still image starts to accumulate, so the bounce light builds up first. Call `ssgiPass.resetHistory()` after a large lighting change in a still scene to start one by hand.
+After a history reset (the first frame of a camera, a resize or skipped frames), the GI renders `warmupFrames` (default 16) changing frames before a still image starts to accumulate, so the bounce light builds up first. Call `ssgiPass.resetHistory()` after a large lighting change in a still scene to start one by hand.
 
 ### GI Toggle
 

@@ -10,6 +10,10 @@
 //                          same rays since the last frame (in the units of tRaw), a = its level (see ssgiTrace.glsl)
 // Outputs: location 0 - accumulated signal
 //          location 1 - moments (r, g, b as above) and a = variance estimate for the spatial filter
+//
+// With BYTE_HISTORY (8-bit history targets, which hold 0 to 1) the moments are stored scaled: an 8-bit raw signal has
+// rgb and a at most 1, so its luminance is at most 2 and its square at most 4; the history length is stored / 255, so
+// whole frame counts up to 255 are exact.
 
 layout(location = 0) out highp vec4 outColor;
 layout(location = 1) out highp vec4 outMoments;
@@ -25,7 +29,7 @@ uniform mat4 prevInverseViewMatrix;    // previous view -> world
 uniform mat4 prevProjection;
 uniform vec2 prevCameraNearFar;
 
-uniform bool historyValid;  // false on the first frame, after a resize, or after a camera switch
+uniform bool historyValid;  // false on the first frame of a camera, after a resize, or after skipped frames
 uniform bool staticFrame;   // true when nothing changed since the last frame (no reprojection needed)
 uniform float maxHistory;   // history length cap in frames
 uniform float momentsAlphaMin; // minimum blend weight of the moments
@@ -44,6 +48,12 @@ uniform float gradientThreshold; // relative change of the light below which the
 #pragma <velocity_unpack>
 #else
 #define HAS_VELOCITY_BUFFER 0
+#endif
+
+#if BYTE_HISTORY == 1
+const vec3 MOMENTS_SCALE = vec3(2.0, 4.0, 255.0);
+#else
+const vec3 MOMENTS_SCALE = vec3(1.0);
 #endif
 
 float signalLuminance(const in vec4 c) {
@@ -127,7 +137,7 @@ void main() {
             if (dot(worldNormal, prevWorldNormal) < normalTolerance) continue;
             float w = (o.x > 0.5 ? fr.x : 1.0 - fr.x) * (o.y > 0.5 ? fr.y : 1.0 - fr.y);
             histColor += w * tHistColorTexelToLinear(texture2D(tHistColor, tapUv));
-            histMoments += w * texture2D(tHistMoments, tapUv).rgb;
+            histMoments += w * texture2D(tHistMoments, tapUv).rgb * MOMENTS_SCALE;
             weightSum += w;
         }
     }
@@ -203,5 +213,5 @@ void main() {
     float variance = sampleVariance / historyLength;
 
     outColor = color;
-    outMoments = vec4(moments, historyLength, variance);
+    outMoments = vec4(vec3(moments, historyLength) / MOMENTS_SCALE, variance);
 }

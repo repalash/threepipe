@@ -86,7 +86,8 @@ vec2 ssgiPreviousUv(const in vec2 uv, const in vec3 viewPos) {
     #else
     vec4 worldPos = inverseViewMatrix * vec4(viewPos, 1.0);
     vec4 prevClip = lastProjectionViewMatrix * worldPos;
-    return prevClip.xy / prevClip.w * 0.5 + 0.5;
+    // behind the previous camera: off screen (the caller rejects a uv outside the screen)
+    return prevClip.w > 0.0 ? prevClip.xy / prevClip.w * 0.5 + 0.5 : vec2(-1.0);
     #endif
 }
 
@@ -220,12 +221,13 @@ void main() {
             // Bright samples (specular highlights, emitters) are capped to keep fireflies out of the history.
             hitRadiance = ssgiReadRadiance(tLastFrame, prevUv);
 
-            if (gradientValid) {
+            vec4 hitWorld = inverseViewMatrix * vec4(hitViewPos, 1.0);
+            vec4 c1 = lastProjectionViewMatrix * hitWorld;
+            vec4 c2 = lastLastProjectionViewMatrix * hitWorld;
+            // (not when the point was behind either of the two previous cameras)
+            if (gradientValid && c1.w > 0.0 && c2.w > 0.0) {
                 // The same surface point two frames back (tPrevLastFrame): the camera motion from the matrices, plus
                 // the object motion of one frame (velocity buffer minus camera motion), assumed constant, so twice.
-                vec4 hitWorld = inverseViewMatrix * vec4(hitViewPos, 1.0);
-                vec4 c1 = lastProjectionViewMatrix * hitWorld;
-                vec4 c2 = lastLastProjectionViewMatrix * hitWorld;
                 vec2 objectMotion = staticFrame ? vec2(0.0) : prevUv - (c1.xy / c1.w * 0.5 + 0.5);
                 vec2 prevPrevUv = c2.xy / c2.w * 0.5 + 0.5 + 2.0 * objectMotion;
                 if (prevPrevUv.x >= 0.0 && prevPrevUv.x <= 1.0 && prevPrevUv.y >= 0.0 && prevPrevUv.y <= 1.0) {

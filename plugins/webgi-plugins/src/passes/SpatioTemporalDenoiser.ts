@@ -44,8 +44,9 @@ const commonPars = `
  * Optional: a temporal gradient of the signal (A-SVGF), which moves and shortens the history where the light changed,
  * so the result follows moving lights within a few frames.
  *
- * Needs the G-buffer unpack extension (depth and normal). Owns two ping-pong history targets, a copy of the
- * last frame's G-buffer and a scratch target for the spatial filter.
+ * Needs the G-buffer unpack extension (depth and normal). Each camera that renders through it keeps its own history
+ * (two ping-pong targets, a copy of its last G-buffer and its last matrices), so several cameras in one frame (virtual
+ * cameras) each accumulate over their own frames. The scratch targets of the spatial filter are shared.
  */
 @uiFolderContainer('Denoiser')
 export class SpatioTemporalDenoiser {
@@ -148,19 +149,10 @@ export class SpatioTemporalDenoiser {
     readonly atrousPass: ExtendedShaderPass
     readonly debugPass: ExtendedShaderPass
 
-    private _history: WebGLRenderTarget[] = []
-    private _prevNormalDepth?: WebGLRenderTarget
+    // history of each camera, by camera uuid
+    private _views = new Map<string, DenoiserView>()
     private _scratch?: WebGLRenderTarget
     private _scratch2?: WebGLRenderTarget
-    private _current = 0
-    private _hasHistory = false
-    private _lastCameraUuid = ''
-    private _lastSize = new Vector2()
-
-    private _prevInverseView = new Matrix4()
-    private _prevProjection = new Matrix4()
-    private _lastProjectionView = new Matrix4()
-    private _prevNearFar = new Vector2()
 
     constructor(public readonly bufferType: TextureDataType = HalfFloatType, public readonly sizeMultiplier = 1) {
         this.temporalPass = new ExtendedShaderPass({
@@ -177,10 +169,10 @@ export class SpatioTemporalDenoiser {
                 cameraNearFar: {value: new Vector2(0.1, 1000)},
                 cameraPositionWorld: {value: new Vector3()},
                 inverseViewMatrix: {value: new Matrix4()},
-                lastProjectionViewMatrix: {value: this._lastProjectionView},
-                prevInverseViewMatrix: {value: this._prevInverseView},
-                prevProjection: {value: this._prevProjection},
-                prevCameraNearFar: {value: this._prevNearFar},
+                lastProjectionViewMatrix: {value: new Matrix4()},
+                prevInverseViewMatrix: {value: new Matrix4()},
+                prevProjection: {value: new Matrix4()},
+                prevCameraNearFar: {value: new Vector2()},
                 historyValid: {value: false},
                 staticFrame: {value: false},
                 maxHistory: {value: 16},
@@ -195,6 +187,7 @@ export class SpatioTemporalDenoiser {
             },
             defines: {
                 ['PERSPECTIVE_CAMERA']: 1,
+                ['BYTE_HISTORY']: 0, // set in render
             },
         }, 'tRaw', 'tHistColor', 'tHistMoments')
         this.temporalPass.clear = false
@@ -227,10 +220,12 @@ export class SpatioTemporalDenoiser {
 varying vec2 vUv;
 uniform int mode;
 uniform float maxHistory;
+uniform bool byteHistory;
 void main() {
     vec4 c = tColorTexelToLinear(texture2D(tColor, vUv));
     vec4 m = tMomentsTexelToLinear(texture2D(tMoments, vUv));
-    if (mode == 3) c = vec4(vec3(m.b / maxHistory), 0.0);
+    // an 8-bit history stores the history length / 255 (see temporalAccumulate.glsl)
+    if (mode == 3) c = vec4(vec3(m.b * (byteHistory ? 255.0 : 1.0) / maxHistory), 0.0);
     else if (mode == 4) c = vec4(vec3(sqrt(m.a) * 4.0), 0.0);
     gl_FragColor = c;
 }`,
@@ -239,6 +234,7 @@ void main() {
                 tMoments: {value: null},
                 mode: {value: 0},
                 maxHistory: {value: 16},
+                byteHistory: {value: false},
             },
         }, 'tColor', 'tMoments')
         this.debugPass.clear = false
@@ -272,8 +268,8 @@ void main() {
         return this.bufferType === HalfFloatType ? renderableHdrType(renderManager.renderer) : this.bufferType
     }
 
-    private _createTargets(renderManager: IRenderManager) {
-        if (this._history.length) return
+    private _createView(renderManager: IRenderManager): DenoiserView {
+        const history: WebGLRenderTarget[] = []
         for (let i = 0; i < 2; i++) {
             const t = renderManager.createTarget<WebGLRenderTarget>({
                 depthBuffer: false,
@@ -287,9 +283,9 @@ void main() {
             })
             t.textures[0].name = 'ssgiHistoryColor' + i
             t.textures[1].name = 'ssgiHistoryMoments' + i
-            this._history.push(t)
+            history.push(t)
         }
-        this._prevNormalDepth = renderManager.createTarget<WebGLRenderTarget>({
+        const prevNormalDepth = renderManager.createTarget<WebGLRenderTarget>({
             depthBuffer: false,
             type: UnsignedByteType,
             sizeMultiplier: this.sizeMultiplier,
@@ -297,7 +293,15 @@ void main() {
             magFilter: NearestFilter,
             generateMipmaps: false,
         })
-        this._prevNormalDepth.texture.name = 'ssgiPrevNormalDepth'
+        prevNormalDepth.texture.name = 'ssgiPrevNormalDepth'
+        return {
+            history, prevNormalDepth, current: 0, hasHistory: false, size: new Vector2(),
+            prevInverseView: new Matrix4(), prevProjection: new Matrix4(), lastProjectionView: new Matrix4(), prevNearFar: new Vector2(),
+        }
+    }
+
+    private _createScratch(renderManager: IRenderManager) {
+        if (this._scratch) return
         // Ping-pong partner of the output in the spatial filter. Not the raw target: it can have more than one texture
         // (the SSGI trace writes its gradient there), and WebGL refuses draws that leave an attached texture unwritten.
         this._scratch = renderManager.createTarget<WebGLRenderTarget>({
@@ -310,21 +314,48 @@ void main() {
             colorSpace: LinearSRGBColorSpace,
         })
         this._scratch.texture.name = 'ssgiDenoiseScratch'
-        this._hasHistory = false
     }
 
     /**
      * Clears the history, so the next frame starts without temporal data.
+     * @param camera - only the history of this camera; all cameras without it
      */
-    reset() {
-        this._hasHistory = false
+    reset(camera?: ICamera) {
+        if (camera) {
+            const view = this._views.get(camera.uuid)
+            if (view) view.hasHistory = false
+        } else this._views.forEach(v => v.hasHistory = false)
     }
 
     /**
-     * Last accumulated (not spatially filtered) signal.
+     * Frees the history of a camera (for example one that stopped rendering). It starts over if the camera renders again.
      */
-    get historyTexture(): Texture|undefined {
-        return this._history[this._current ^ 1]?.textures[0]
+    disposeView(camera: ICamera|string, renderManager?: IRenderManager) {
+        const uuid = typeof camera === 'string' ? camera : camera.uuid
+        const view = this._views.get(uuid)
+        if (!view) return
+        this._disposeView(view, renderManager)
+        this._views.delete(uuid)
+    }
+
+    private _disposeView(view: DenoiserView, renderManager?: IRenderManager) {
+        for (const t of view.history) renderManager?.disposeTarget(t)
+        renderManager?.disposeTarget(view.prevNormalDepth)
+    }
+
+    /**
+     * Uuids of the cameras that have a history.
+     */
+    get viewCameras(): string[] {
+        return [...this._views.keys()]
+    }
+
+    /**
+     * Last accumulated (not spatially filtered) signal of a camera.
+     */
+    getHistoryTexture(camera: ICamera): Texture|undefined {
+        const view = this._views.get(camera.uuid)
+        return view?.history[view.current ^ 1]?.textures[0]
     }
 
     /**
@@ -337,21 +368,30 @@ void main() {
      * @param spatial - false skips the spatial filter (the output is the temporal accumulation)
      * @param gradient - temporal gradient of the signal: rgb = change since the last frame in the units of raw, a = level
      * @param useHistory - false ignores the history for this frame (it is written as usual, so the next frame can use it)
-     * @returns whether a valid history existed at the start of this frame (false on the first frame, after a reset,
-     * a resize or a camera switch)
+     * @returns whether a valid history of this camera existed at the start of this frame (false on its first frame,
+     * after a reset or a resize)
      */
     render(renderer: IWebGLRenderer, raw: WebGLRenderTarget, output: WebGLRenderTarget, normalDepth: Texture, camera: ICamera, staticFrame: boolean, spatial = true, gradient?: Texture, useHistory = true): boolean {
         const rm = renderer.renderManager
-        this._createTargets(rm)
-        const cur = this._history[this._current]
-        const prev = this._history[this._current ^ 1]
-        const prevND = this._prevNormalDepth!
+        let view = this._views.get(camera.uuid)
+        if (!view) {
+            view = this._createView(rm)
+            this._views.set(camera.uuid, view)
+        }
+        const cur = view.history[view.current]
+        const prev = view.history[view.current ^ 1]
+        const prevND = view.prevNormalDepth
+        // An 8-bit history cannot hold values above 1: the moments and the history length are stored scaled.
+        const byteHistory = cur.texture.type === UnsignedByteType
+        if (this.temporalPass.material.defines.BYTE_HISTORY !== (byteHistory ? 1 : 0)) {
+            this.temporalPass.material.defines.BYTE_HISTORY = byteHistory ? 1 : 0
+            this.temporalPass.material.needsUpdate = true
+        }
 
         const w = raw.width, h = raw.height
-        if (this._lastSize.x !== w || this._lastSize.y !== h || camera.uuid !== this._lastCameraUuid) {
-            this._hasHistory = false
-            this._lastSize.set(w, h)
-            this._lastCameraUuid = camera.uuid
+        if (view.size.x !== w || view.size.y !== h) {
+            view.hasHistory = false
+            view.size.set(w, h)
         }
 
         // Temporal
@@ -361,10 +401,16 @@ void main() {
         tu.tHistColor.value = prev.textures[0]
         tu.tHistMoments.value = prev.textures[1]
         tu.tPrevNormalDepth.value = prevND.texture
-        const hadHistory = this._hasHistory
+        tu.lastProjectionViewMatrix.value.copy(view.lastProjectionView)
+        tu.prevInverseViewMatrix.value.copy(view.prevInverseView)
+        tu.prevProjection.value.copy(view.prevProjection)
+        tu.prevCameraNearFar.value.copy(view.prevNearFar)
+        const hadHistory = view.hasHistory
         tu.historyValid.value = hadHistory && this.temporalEnabled && useHistory
         tu.staticFrame.value = staticFrame
-        tu.maxHistory.value = Math.max(1, staticFrame ? Math.max(this.maxHistory, this.maxHistoryStill) : this.maxHistory)
+        const maxHistory = Math.max(1, staticFrame ? Math.max(this.maxHistory, this.maxHistoryStill) : this.maxHistory)
+        // an 8-bit history counts up to 255 frames
+        tu.maxHistory.value = byteHistory ? Math.min(255, maxHistory) : maxHistory
         tu.antiLag.value = this.antiLag
         tu.tGradient.value = gradient ?? null
         tu.hasGradient.value = !!gradient
@@ -377,14 +423,16 @@ void main() {
             const du = this.debugPass.uniforms
             du.mode.value = this.debugView
             du.maxHistory.value = tu.maxHistory.value
+            du.byteHistory.value = byteHistory
             du.tMoments.value = cur.textures[1]
             this.debugPass.material.uniformsNeedUpdate = true
             this.debugPass.render(renderer, output, this.debugView === 1 ? raw : cur)
-        } else if (!spatial || this.spatialIterations < 1 || !this._scratch) {
+        } else if (!spatial || this.spatialIterations < 1) {
             rm.blit(output, {source: cur.textures[0], respectColorSpace: false})
         } else {
             // Ping-pong between the scratch target and the output (or a second scratch target), ending on the output.
-            const scratch = this._scratch
+            this._createScratch(rm)
+            const scratch = this._scratch!
             const au = this.atrousPass.uniforms
             camera.updateShaderProperties(this.atrousPass.material)
             au.tMoments.value = cur.textures[1]
@@ -426,25 +474,35 @@ void main() {
 
         // State for the next frame.
         rm.blit(prevND, {source: normalDepth, respectColorSpace: false})
-        this._prevInverseView.copy(camera.matrixWorld)
-        this._prevProjection.copy(camera.projectionMatrix)
-        this._lastProjectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-        this._prevNearFar.copy(tu.cameraNearFar.value)
-        this._current ^= 1
-        this._hasHistory = true
+        view.prevInverseView.copy(camera.matrixWorld)
+        view.prevProjection.copy(camera.projectionMatrix)
+        view.lastProjectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        view.prevNearFar.copy(tu.cameraNearFar.value)
+        view.current ^= 1
+        view.hasHistory = true
         return hadHistory
     }
 
     dispose(renderManager?: IRenderManager) {
-        for (const t of this._history) renderManager?.disposeTarget(t)
-        if (this._prevNormalDepth) renderManager?.disposeTarget(this._prevNormalDepth)
+        this._views.forEach(v => this._disposeView(v, renderManager))
+        this._views.clear()
         if (this._scratch) renderManager?.disposeTarget(this._scratch)
         if (this._scratch2) renderManager?.disposeTarget(this._scratch2)
-        this._history = []
-        this._prevNormalDepth = undefined
         this._scratch = undefined
         this._scratch2 = undefined
-        this._hasHistory = false
         this._passes.forEach(p => p.dispose())
     }
+}
+
+// The history of one camera.
+interface DenoiserView {
+    history: WebGLRenderTarget[] // ping-pong: [current] is written this frame, the other one is read
+    prevNormalDepth: WebGLRenderTarget // the camera's last G-buffer depth and normal
+    current: number
+    hasHistory: boolean
+    size: Vector2 // size of the raw target in the last frame
+    prevInverseView: Matrix4
+    prevProjection: Matrix4
+    lastProjectionView: Matrix4
+    prevNearFar: Vector2
 }

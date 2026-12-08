@@ -382,14 +382,13 @@ export class SSGIPluginPass extends ExtendedShaderPass implements IPipelinePass 
     normalDepthTexture?: ValOrFunc<Texture|undefined>
 
     private _camera?: ICamera
+    private _mainCamera?: ICamera
     private _lastFrame = -2
-    // Copy of the final frame before tLastFrame, for the temporal gradient (see ssgiTrace.glsl).
-    private _prevLastFrame?: WebGLRenderTarget
-    private _prevLastFrameValid = false
-    private _gradientCamera = ''
-    private _warmupLeft = 0
-    // frame index of the noise with stableNoise: counts the frames since the last history reset
-    private _noiseFrame = 0
+    // State of each camera that renders, by camera uuid: virtual cameras render before the main camera in each frame.
+    private _views = new Map<string, SSGIView>()
+    // Counts the renders of the main camera. A camera that skipped one (a virtual camera that was off, a former main
+    // camera) has an old history: it starts over, and its targets are freed.
+    private _cycle = 0
 
     /**
      * The renderManager.totalFrameCount of the last frame in which the pass rendered (-2 before the first).
@@ -404,7 +403,7 @@ export class SSGIPluginPass extends ExtendedShaderPass implements IPipelinePass 
     }
 
     /**
-     * Frames after a history reset (the first frame, a resize, a camera switch, skipped frames) that render without
+     * Frames after a history reset (the first frame of a camera, a resize, skipped frames) that render without
      * the temporal history and as changing frames, before a still image starts to accumulate. Bounce light builds up
      * by one bounce per frame; a still image that starts to average before it has built up stays too dark (after 64
      * still frames without warm-up: 11.8% in a closed Cornell box, 17.7% in a sunlit room; 2.1% in both with 16
@@ -420,11 +419,13 @@ export class SSGIPluginPass extends ExtendedShaderPass implements IPipelinePass 
      * not advance.
      */
     get warmupPending() {
-        return this._warmupLeft > 0 && this.enabled && this.renderWithCamera
+        if (!this.enabled || !this.renderWithCamera) return false
+        for (const v of this._views.values()) if (v.warmupLeft > 0) return true
+        return false
     }
 
     /**
-     * Drops the GI history and starts the warm-up, for example after a large lighting change in a still scene.
+     * Drops the GI history of all cameras and starts the warm-up, for example after a large lighting change in a still scene.
      */
     resetHistory() {
         this.denoiser.reset()
@@ -518,72 +519,113 @@ ${ssgiTrace}
             return
         }
 
-        // After skipped frames (render with camera off, plugin disabled) the history is from an older view: start over.
+        // After skipped frames (render with camera off, plugin disabled) the history of every camera is from an older
+        // view: start over.
         const gap = rm.totalFrameCount - this._lastFrame > 1
-        if (gap) this.denoiser.reset()
+        if (gap) {
+            this.denoiser.reset()
+            this._views.forEach(v => v.prevLastFrameValid = false)
+        }
         this._lastFrame = rm.totalFrameCount
+
+        const camera = this._camera
+        if (camera === this._mainCamera) {
+            this._cycle++
+            this._disposeStaleViews(rm)
+        }
+        let view = this._views.get(camera.uuid)
+        if (!view) {
+            const pv = this.uniforms.currentProjectionViewMatrix.value
+            view = {cycle: this._cycle, warmupLeft: 0, noiseFrame: 0, prevLastFrameValid: false,
+                lastProjectionView: pv.clone(), lastLastProjectionView: pv.clone()}
+            this._views.set(camera.uuid, view)
+        }
+        // This camera did not render in the last cycle: its history is old.
+        const viewGap = gap || view.cycle < this._cycle - 1
+        if (viewGap) {
+            this.denoiser.reset(camera)
+            view.prevLastFrameValid = false
+        }
+        view.cycle = this._cycle
+        this.uniforms.lastProjectionViewMatrix.value.copy(view.lastProjectionView)
+        this.uniforms.lastLastProjectionViewMatrix.value.copy(view.lastLastProjectionView)
+
         const staticFrame = rm.frameCount > 0
         // The noise changes on every frame. With stableNoise it counts from the last history reset, so a still image
         // converges to the same result whatever ran before it.
         // (stableNoise is a setting of RenderManager, not of the IRenderManager interface)
-        this.uniforms.frameIndex.value = ((rm as {stableNoise?: boolean}).stableNoise ? this._noiseFrame : rm.totalFrameCount) % 4096
-        this._noiseFrame++
+        this.uniforms.frameIndex.value = ((rm as {stableNoise?: boolean}).stableNoise ? view.noiseFrame : rm.totalFrameCount) % 4096
+        view.noiseFrame++
         this.uniforms.staticFrame.value = staticFrame
 
-        // The temporal gradient compares tLastFrame with the final frame before it (a copy made in the last frame).
-        // A change shows up in tLastFrame one frame after it happens, so frames 0 and 1 after a change use the
+        // The temporal gradient compares tLastFrame with the final frame before it (a copy made in the last frame of this
+        // camera). A change shows up in tLastFrame one frame after it happens, so frames 0 and 1 after a change use the
         // gradient; later still frames do not need it (the progressive blend changes the final frame between them).
-        // After a gap or a camera switch, tLastFrame and the matrices are from another view: no copy, no gradient.
+        // After a gap, tLastFrame and the matrices are from another view: no copy, no gradient.
         const lastFrame = this.uniforms.tLastFrame.value as Texture|null
-        const fresh = !gap && this._camera.uuid === this._gradientCamera
-        this._gradientCamera = this._camera.uuid
         const useGradient = this.denoiser.gradientAntiLag > 0 && !!lastFrame && raw.texture.type !== UnsignedByteType
         // A copy of the final frame: colour only, without the composer target's depth buffer and samples.
-        if (useGradient && !this._prevLastFrame) this._prevLastFrame = rm.createTarget<WebGLRenderTarget>({
-            type: rm.composerTarget.texture.type,
-            colorSpace: rm.composerTarget.texture.colorSpace,
-            depthBuffer: false,
-            samples: 0,
-            generateMipmaps: false,
-        })
-        const prevLast = this._prevLastFrame
+        if (useGradient && !view.prevLastFrame) {
+            view.prevLastFrame = rm.createTarget<WebGLRenderTarget>({
+                type: rm.composerTarget.texture.type,
+                colorSpace: rm.composerTarget.texture.colorSpace,
+                depthBuffer: false,
+                samples: 0,
+                generateMipmaps: false,
+            })
+            view.prevLastFrame.texture.name = 'ssgiPrevLastFrame'
+        }
+        const prevLast = view.prevLastFrame
         const sameSize = !!prevLast && lastFrame?.image?.width === prevLast.width && lastFrame?.image?.height === prevLast.height
         this.uniforms.tPrevLastFrame.value = prevLast?.texture ?? null
-        this.uniforms.gradientValid.value = useGradient && fresh && sameSize && this._prevLastFrameValid && rm.frameCount <= 1
+        this.uniforms.gradientValid.value = useGradient && !viewGap && sameSize && view.prevLastFrameValid && rm.frameCount <= 1
 
         // Trace into the raw target: the signal and its temporal gradient.
         super.render(renderer, raw, readBuffer, deltaTime, maskActive)
 
         // Denoise into the target that the materials read. During the warm-up the history is not used.
-        const warmup = this._warmupLeft > 0
-        if (warmup) this._warmupLeft--
-        const hadHistory = this.denoiser.render(renderer, raw, target, normalDepth, this._camera, staticFrame, this.smoothEnabled,
+        const warmup = view.warmupLeft > 0
+        if (warmup) view.warmupLeft--
+        const hadHistory = this.denoiser.render(renderer, raw, target, normalDepth, camera, staticFrame, this.smoothEnabled,
             this.uniforms.gradientValid.value ? raw.textures[1] : undefined, !warmup)
         // A frame without history starts the warm-up; it counts as its first frame.
         // With render with camera off, the pass renders only still frames, so there is no warm-up.
         if (!hadHistory) {
-            this._warmupLeft = this.renderWithCamera ? Math.max(0, Math.round(this.warmupFrames) - 1) : 0
-            this._noiseFrame = 1 // this frame was the first one
+            view.warmupLeft = this.renderWithCamera ? Math.max(0, Math.round(this.warmupFrames) - 1) : 0
+            view.noiseFrame = 1 // this frame was the first one
         }
 
-        // State for the next frame. Only a changing frame needs the copy: the next frame is then frame 0 or 1.
-        if (useGradient && fresh && sameSize && !staticFrame && prevLast && lastFrame) {
+        // State for the next frame of this camera. Only a changing frame needs the copy: the next frame is then frame 0 or 1.
+        if (useGradient && !viewGap && sameSize && !staticFrame && prevLast && lastFrame) {
             rm.blit(prevLast, {source: lastFrame, respectColorSpace: false})
-            this._prevLastFrameValid = true
-        } else this._prevLastFrameValid = false
-        this.uniforms.lastLastProjectionViewMatrix.value.copy(this.uniforms.lastProjectionViewMatrix.value)
-        this.uniforms.lastProjectionViewMatrix.value.copy(this.uniforms.currentProjectionViewMatrix.value)
+            view.prevLastFrameValid = true
+        } else view.prevLastFrameValid = false
+        view.lastLastProjectionView.copy(view.lastProjectionView)
+        view.lastProjectionView.copy(this.uniforms.currentProjectionViewMatrix.value)
     }
 
+    // Frees the state of cameras that did not render in the last cycle (see _cycle).
+    private _disposeStaleViews(renderManager: IRenderManager) {
+        for (const [uuid, view] of this._views) {
+            if (view.cycle >= this._cycle - 1) continue
+            if (view.prevLastFrame) renderManager.disposeTarget(view.prevLastFrame)
+            this._views.delete(uuid)
+            this.denoiser.disposeView(uuid, renderManager)
+        }
+    }
+
+    /**
+     * Frees the per-camera state of the pass (the copies of the final frame for the temporal gradient).
+     */
     disposeHistory(renderManager: IRenderManager) {
-        if (this._prevLastFrame) renderManager.disposeTarget(this._prevLastFrame)
-        this._prevLastFrame = undefined
-        this._prevLastFrameValid = false
+        this._views.forEach(v => v.prevLastFrame && renderManager.disposeTarget(v.prevLastFrame))
+        this._views.clear()
     }
 
     beforeRender(scene: IScene, camera: ICamera, renderManager: IRenderManager) {
         if (!this.enabled) return
         this._camera = camera
+        this._mainCamera = scene.mainCamera
         this.updateShaderProperties([scene, camera, renderManager])
         this.uniforms.currentProjectionViewMatrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         this.uniforms.inverseViewMatrix.value.copy(camera.matrixWorld)
@@ -694,6 +736,18 @@ ${ssgiTrace}
         super.setDirty()
     }
 
+}
+
+// The state of SSGIPluginPass for one camera.
+interface SSGIView {
+    cycle: number // SSGIPluginPass._cycle at its last render
+    warmupLeft: number
+    noiseFrame: number // frame index of the noise with stableNoise: counts the frames since the last history reset
+    // copy of the final frame before tLastFrame, for the temporal gradient (see ssgiTrace.glsl)
+    prevLastFrame?: WebGLRenderTarget
+    prevLastFrameValid: boolean
+    lastProjectionView: Matrix4
+    lastLastProjectionView: Matrix4
 }
 
 declare module 'threepipe' {
