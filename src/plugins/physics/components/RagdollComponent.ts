@@ -74,6 +74,9 @@ export class RagdollComponent extends Object3DComponent {
     private _culled: [SkinnedMesh, boolean][] = []
     private _started = false
     private _lastPoses: number[] = []
+    /** The bones' local poses as set last (quaternion and position, 7 per part): changed since (an animation still
+     * playing, user code), they are set again even when the bodies are at rest. */
+    private _lastBones: number[] = []
 
     /** Whether it is a ragdoll now. */
     get isActive() { return this.parts.length > 0 }
@@ -267,6 +270,7 @@ export class RagdollComponent extends Object3DComponent {
             j.limitUpper = this.twistLimit
         }
         this._lastPoses.length = 0
+        this._lastBones.length = 0
     }
 
     /** Back to the animated character: the bodies go, the bones get their poses from before. */
@@ -330,6 +334,17 @@ export class RagdollComponent extends Object3DComponent {
                     l[k + 4] !== p.quaternion.y || l[k + 5] !== p.quaternion.z || l[k + 6] !== p.quaternion.w) { moved = true; break }
             }
         }
+        // or the bones turned by something else since (a GLTF animation's mixer sets them every frame: at rest, the
+        // skeleton went back to the animation while its colliders lay still)
+        if (!moved) {
+            const l = this._lastBones
+            if (l.length !== this.parts.length * 7) moved = true
+            else for (let i = 0; i < this.parts.length; i++) {
+                const b = this.parts[i].bone, k = i * 7
+                if (l[k] !== b.quaternion.x || l[k + 1] !== b.quaternion.y || l[k + 2] !== b.quaternion.z || l[k + 3] !== b.quaternion.w ||
+                    l[k + 4] !== b.position.x || l[k + 5] !== b.position.y || l[k + 6] !== b.position.z) { moved = true; break }
+            }
+        }
         if (!moved) return
         for (let i = 0; i < this.parts.length; i++) {
             const p = this.parts[i].proxy, k = i * 7
@@ -354,6 +369,11 @@ export class RagdollComponent extends Object3DComponent {
                 bone.position.copy(head)
             }
             bone.updateMatrix()
+        }
+        for (let i = 0; i < this.parts.length; i++) {
+            const b = this.parts[i].bone, k = i * 7, l = this._lastBones
+            l[k] = b.quaternion.x; l[k + 1] = b.quaternion.y; l[k + 2] = b.quaternion.z; l[k + 3] = b.quaternion.w
+            l[k + 4] = b.position.x; l[k + 5] = b.position.y; l[k + 6] = b.position.z
         }
         this.object.updateMatrixWorld(true)
         return true

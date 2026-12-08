@@ -1208,7 +1208,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             if (info.record) this._remass(info.record)
             else col.setDensity(c.density)
         }
-        this._readInfo(info, c)
+        this._readInfo(info, c, col)
         this._needsRedraw = true
         return true
     }
@@ -1242,13 +1242,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     /** The info of each collider component, kept while it plays (over rebuilds of its collider). */
     private readonly _infos = new Map<PhysicsColliderComponent, ColliderInfo>()
 
-    /** The info's event settings: its component's, an adopted body's or provider's options (the sensor: its Rapier collider's). */
-    private _readInfo(info: ColliderInfo, comp: PhysicsColliderComponent | null, col?: RAPIER.Collider) {
+    /** The info's event settings: its component's, an adopted body's or provider's options; the sensor is its Rapier
+     * collider's, for every kind (colliderOptions or fallbackColliderOptions can make a component's collider a sensor). */
+    private _readInfo(info: ColliderInfo, comp: PhysicsColliderComponent | null, col: RAPIER.Collider) {
         const a = comp ? null : info.ext
         info.contactEvents = a ? a.contactEvents : !!comp?.contactEvents
         info.hitEvents = a ? a.hitEvents : !!comp?.hitEvents
         info.hitThreshold = a ? a.hitThreshold : comp?.hitThreshold ?? 0
-        info.sensor = a ? !!col?.isSensor() : !!comp?.sensor
+        info.sensor = col.isSensor()
         info.materialId = comp?.materialId ?? 0
         this._pairs.updateHits(info)
     }
