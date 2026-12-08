@@ -49,7 +49,7 @@ Parent: [physics-packages-audit.md](physics-packages-audit.md). Issues it closes
 ## Status
 
 - [x] 1 bounds (ad81eb4)  - [x] 2 Coulomb friction (a38842e)  - [x] 3 stale shape pairs (bf094ca)  - [x] 4 wide keys
-  (b2253cc)  - [x] 5 package (branch `threepipe` on repalash/cannon-es, 102 tests)  - [ ] publish (user)  - [ ] 6
+  (b2253cc)  - [x] 5 package (branch `threepipe` on repalash/cannon-es, 102 tests)  - [ ] review and merge [repalash/cannon-es#1](https://github.com/repalash/cannon-es/pull/1), then publish (user)  - [ ] 6
   plugin  - [ ] 7 upstream
 - Checked before the switch: threepipe's unit tests pass with the fork's dist in place of cannon-es 0.20.0
   (feat/cannon-package 1683, feat/soft-damage-fit 1797).
