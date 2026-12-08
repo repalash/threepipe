@@ -29,6 +29,8 @@ All notable changes to this package will be documented in this file.
 
 ### Changed
 
+- `DamageState` holds the hardening as each edge's yield over its zone's (`hardeningCompression`, `hardeningTension`, in place of the absolute `yieldCompression` and `yieldTension`), and `encodeState` strings are `vd2:`. A state restored on the same lattice with other zone yields is as hardened on those: new zones on a dented car while it plays keep the dent and take the new yields (they kept the old ones).
+
 - Settings relative to the body's mass and size replace the absolute ones, so a truck and a bike behave like the car
   with the same defaults: the solver's `minImpulse` (600 N s) is `minSpeedChange` (0.75 m/s of the lattice's mass), its
   `maxDisplacement` (0.85 m) is `maxDisplacementShare` (0.85 / 4.2 of the body's length), and the adapters' and the

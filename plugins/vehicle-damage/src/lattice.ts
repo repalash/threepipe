@@ -1094,7 +1094,9 @@ function shapeExit(sh: IntruderShape, px: number, py: number, pz: number, floor:
 
 /**
  * A damage lattice's state, for {@link DamageLattice.snapshot} and {@link DamageLattice.restore}: the node positions
- * and everything plastic (rest lengths and volumes, hardened yields, tears, crease strain). Plain typed arrays and
+ * and everything plastic (rest lengths and volumes, hardening, tears, crease strain). The hardening is each edge's yield
+ * over its zone's (1: not hardened), so a state restored on the same lattice with other zone yields (a stiffer nose) is
+ * as hardened on those. Plain typed arrays and
  * numbers: structured-clone friendly (a Worker, IndexedDB); `Array.from` each for JSON. Take it asleep for the exact
  * state (awake, the positions carry the elastic motion of the moment).
  */
@@ -1106,12 +1108,21 @@ export interface DamageState {
     plasticStrain: Float32Array
     edgeActive: Uint8Array
     restVolume6: Float64Array
-    yieldCompression: Float32Array
-    yieldTension: Float32Array
+    /** Each edge's compression yield over the lattice's ({@link ShellLattice.edgeYieldCompression}): 1 not hardened. */
+    hardeningCompression: Float64Array
+    /** Each edge's tension yield over the lattice's ({@link ShellLattice.edgeYieldTension}): 1 not hardened. */
+    hardeningTension: Float64Array
     crush: Float32Array
     compressionTensor: Float32Array
     tetCompacted: Uint8Array
     brokenEdges: number
+}
+
+/** Each yield over its base (1 where they are equal, and for a zero base). */
+function ratio(y: Float32Array, base: Float32Array) {
+    const r = new Float64Array(y.length)
+    for (let i = 0; i < y.length; i++) r[i] = y[i] === base[i] ? 1 : y[i] / base[i]
+    return r
 }
 
 /** FNV-1a over the bytes of typed arrays, as hex. */
@@ -1353,8 +1364,8 @@ export class DamageLattice {
             plasticStrain: Float32Array.from(this.plasticStrain),
             edgeActive: Uint8Array.from(this.edgeActive),
             restVolume6: Float64Array.from(this.restVolume6),
-            yieldCompression: Float32Array.from(this._yieldC),
-            yieldTension: Float32Array.from(this._yieldT),
+            hardeningCompression: ratio(this._yieldC, this.lattice.edgeYieldCompression),
+            hardeningTension: ratio(this._yieldT, this.lattice.edgeYieldTension),
             crush: Float32Array.from(this.crush),
             compressionTensor: Float32Array.from(this.compressionTensor),
             tetCompacted: Uint8Array.from(this._tetCompacted),
@@ -1364,7 +1375,8 @@ export class DamageLattice {
 
     /**
      * Puts the lattice in a {@link snapshot}'s state, asleep (no motion; pending impacts, intruders and pressed
-     * obstacles end). Throws for a state of another lattice (see {@link DamageState.fingerprint}).
+     * obstacles end), its hardening on this lattice's yields. Throws for a state of another lattice (see
+     * {@link DamageState.fingerprint}).
      */
     restore(state: DamageState) {
         if (state.fingerprint !== this.fingerprint) throw new Error(`DamageLattice.restore: the state is of another lattice (${state.fingerprint}, this one ${this.fingerprint})`)
@@ -1374,8 +1386,13 @@ export class DamageLattice {
         this.plasticStrain.set(state.plasticStrain)
         this.edgeActive.set(state.edgeActive)
         this.restVolume6.set(state.restVolume6)
-        this._yieldC.set(state.yieldCompression)
-        this._yieldT.set(state.yieldTension)
+        // the yield the edge hardened to, on this lattice's (the same to the bit when the yields are those of the snapshot:
+        // a float32 times the double ratio of two float32s rounds back to it)
+        const yc = this.lattice.edgeYieldCompression, yt = this.lattice.edgeYieldTension
+        for (let e = 0; e < this.numEdges; e++) {
+            this._yieldC[e] = yc[e] * state.hardeningCompression[e]
+            this._yieldT[e] = yt[e] * state.hardeningTension[e]
+        }
         this.crush.set(state.crush)
         this.compressionTensor.set(state.compressionTensor)
         this._tetCompacted.set(state.tetCompacted)
@@ -1390,8 +1407,8 @@ export class DamageLattice {
         const l = this.lattice
         return [
             [state.positions, l.restPos], [state.restLength, this._origLength], [state.plasticStrain, 0],
-            [state.edgeActive, 1], [state.restVolume6, this._origVolume6], [state.yieldCompression, l.edgeYieldCompression],
-            [state.yieldTension, l.edgeYieldTension], [state.crush, 0], [state.compressionTensor, 0], [state.tetCompacted, 0],
+            [state.edgeActive, 1], [state.restVolume6, this._origVolume6], [state.hardeningCompression, 1],
+            [state.hardeningTension, 1], [state.crush, 0], [state.compressionTensor, 0], [state.tetCompacted, 0],
         ] as [Float64Array | Float32Array | Uint8Array, ArrayLike<number> | number][]
     }
 
@@ -1425,14 +1442,14 @@ export class DamageLattice {
         }
         let bin = ''
         for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode(...out.slice(i, i + 0x8000))
-        return `vd1:${state.fingerprint}:${state.brokenEdges}:${btoa(bin)}`
+        return `vd2:${state.fingerprint}:${state.brokenEdges}:${btoa(bin)}`
     }
 
     /** The {@link DamageState} of an {@link encodeState} string ('' : undamaged). Throws for another lattice's. */
     decodeState(text: string): DamageState {
         const state = this._freshState()
         if (!text) return state
-        const m = /^vd1:([^:]+:[^:]+:[^:]+:[^:]+):(\d+):(.*)$/s.exec(text)
+        const m = /^vd2:([^:]+:[^:]+:[^:]+:[^:]+):(\d+):(.*)$/s.exec(text)
         if (!m) throw new Error('DamageLattice.decodeState: not an encoded damage state')
         if (m[1] !== this.fingerprint) throw new Error(`DamageLattice.decodeState: the state is of another lattice (${m[1]}, this one ${this.fingerprint})`)
         state.brokenEdges = Number(m[2])
@@ -1463,8 +1480,8 @@ export class DamageLattice {
         return {
             fingerprint: this.fingerprint, positions: Float64Array.from(l.restPos), restLength: Float64Array.from(this._origLength),
             plasticStrain: new Float32Array(this.numEdges), edgeActive: new Uint8Array(this.numEdges).fill(1),
-            restVolume6: Float64Array.from(this._origVolume6), yieldCompression: Float32Array.from(l.edgeYieldCompression),
-            yieldTension: Float32Array.from(l.edgeYieldTension), crush: new Float32Array(this.numNodes),
+            restVolume6: Float64Array.from(this._origVolume6), hardeningCompression: new Float64Array(this.numEdges).fill(1),
+            hardeningTension: new Float64Array(this.numEdges).fill(1), crush: new Float32Array(this.numNodes),
             compressionTensor: new Float32Array(6 * this.numNodes), tetCompacted: new Uint8Array(this.numTets), brokenEdges: 0,
         }
     }
