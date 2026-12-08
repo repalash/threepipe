@@ -5,7 +5,7 @@
  * the minImpulse deadband).
  */
 import {describe, expect, test} from 'vitest'
-import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, LatticeBinding, seededRandom, ShellLattice, SpatialHash, standInBody, XYZ} from '../../plugins/vehicle-damage/src'
+import {buildShellLattice, DamageLattice, DEFAULT_SOLVER, fitBody, LatticeBinding, seededRandom, ShellLattice, SpatialHash, STAND_IN_BODY, standInBody, XYZ} from '../../plugins/vehicle-damage/src'
 
 /** A check with its detail as the failure message. */
 const check = (name: string, ok: boolean, detail: string) => expect(ok, `${name}: ${detail}`).toBe(true)
@@ -586,5 +586,14 @@ describe('rigid blocks', () => {
         let moved = 0
         for (let i = 0; i < 3 * lat.numNodes; i++) moved = Math.max(moved, Math.abs(L.positions[i] - X[i]))
         expect(moved).toBeLessThan(1e-6)
+    })
+})
+
+describe('body descriptions', () => {
+    test('fitBody gives data: no key set to undefined (endLift only when the description has one), the same after a JSON round trip', () => {
+        const fitted = fitBody(STAND_IN_BODY, {length: 5, width: 1.8, height: 1.4})
+        expect('endLift' in fitted).toBe(false)
+        expect(JSON.parse(JSON.stringify(fitted))).toEqual(fitted)
+        expect(fitBody({...STAND_IN_BODY, endLift: 0.1}, {length: 4.2, width: 1.7, height: 2 * 1.3}).endLift).toBeCloseTo(0.2, 12)
     })
 })
