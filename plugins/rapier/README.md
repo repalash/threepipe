@@ -145,7 +145,15 @@ re-creating bodies does not reset. Each fresh viewer gives the same result every
 - **Characters**: a `CharacterControllerComponent` in 'kinematic' mode runs on Rapier's KinematicCharacterController (collide and slide, autostep, snap to ground, pushing dynamic bodies; `engineCharacters: false` for the core mover), in 'dynamic' mode on the core floating rigid body.
 - **Rapier-only options** from code: `rapier.bodyOptions = c => ({dominance: 1})`, `rapier.colliderOptions = c => ({impactThreshold: 20000})` (impacts through `rapier.physics.onImpact`).
 - **One system loop** on the viewer's `preFrame` (order -1): it steps the world, moves the objects of awake bodies, and calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when something moved (no per-object `setDirty`).
-- **The code API feeds the same loop**: make bodies with `rapier.physics` and `rapier.bind(object, body)`.
+- **The code API feeds the same loop**: make bodies with `rapier.physics` and `rapier.bind(object, body)` (the object follows the body, nothing more).
+- **Bodies made with Rapier's API in the contract**: `rapier.adoptBody(object, body, {contactEvents, hitEvents, hitThreshold, follow})` makes the body take part as if a component made it: `object` gets the body methods (`hasBody`, `getVelocity`, `applyImpulse`...), its colliders' touch, hit and sensor events (none unless asked; a sensor's always; touches it is in already begin with the next step) and the queries name `object`, and it follows the body (`follow: false` to leave it). The body stays yours: `rapier.releaseBody(object)` gives it back (its touches end, it stays in the world, its colliders' active events are restored); `reset()` and the play's stop leave it. Colliders added or removed later: call `adoptBody` again. A vehicle body, a damage hull:
+
+  ```ts
+  const {body} = rapier.physics!.addBox({x: 1, y: 0.5, z: 2}, {position: {x: 0, y: 2, z: 0}})
+  rapier.adoptBody(car, body, {contactEvents: true, hitEvents: true, hitThreshold: 2})
+  rapier.addEventListener('hit', e => { if (e.objectA === car || e.objectB === car) console.log('crash', e.speed) })
+  rapier.applyImpulse(car, {x: 0, y: 0, z: 500})
+  ```
 - **The clock** follows threepipe's converge-mode recording (`CanvasRecorderPlugin`): no time while a frame converges, one video frame after. Set `rapier.clock` to use your own.
 - **UI and serialization**: running, gravity, step rate, max steps per frame, budget, length units per metre, Rapier's character controller and the debug view are in the plugin's UI and saved with the viewer config.
 

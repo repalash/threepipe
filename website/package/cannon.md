@@ -59,6 +59,20 @@ physics.reset()
   values averaged, as Rapier does by default).
 - **Mass from density**: cannon-es takes a mass; the plugin sums the colliders' volumes x densities.
 - **`bodyOf(object)`, `shapesOf(component)`, `constraintOf(component)`, `world`** for cannon-es code.
+- **Bodies made with cannon-es in the contract**: `cannon.adoptBody(object, body, {contactEvents, hitEvents, hitThreshold,
+  follow})` with a `CANNON.Body` added to `cannon.world` makes it take part as if a component made it: `object` gets the
+  body methods (`hasBody`, `getVelocity`, `applyImpulse`...), its shapes' touch, hit and sensor events (none unless
+  asked; a shape without `collisionResponse` is a sensor; touches it is in already begin with the next step) and the
+  queries name `object` (a shape's collision filter group and mask are its layer and mask), and it follows the body
+  (`follow: false` to leave it). The body stays yours: `cannon.releaseBody(object)` gives it back (its touches end, it
+  stays in the world); `reset()` and the play's stop leave it. Shapes added or removed later: call `adoptBody` again.
+
+  ```ts
+  const body = new CANNON.Body({mass: 800, shape: new CANNON.Box(new CANNON.Vec3(1, 0.5, 2))})
+  body.position.set(0, 2, 0)
+  cannon.world!.addBody(body)
+  cannon.adoptBody(car, body, {contactEvents: true, hitEvents: true, hitThreshold: 2})
+  ```
 - **A debug view** (`debug`): lines along every shape, ported from cannon-es-debugger.
 - **The editor's old components**: `Cannon3DBodyComponent` and `Cannon3DShapeComponent` in a saved scene load as the
   core components (and are saved as them from then on).
