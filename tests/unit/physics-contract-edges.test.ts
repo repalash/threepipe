@@ -662,6 +662,28 @@ describe.each(engines)('contract edges on $name', engine => {
         expect((5 - p.y) / sag).toBeCloseTo(1, 1)
     })
 
+    test('raycast and shapeCast write into `out` when given (the same object back, its vectors set), else a new hit', () => {
+        const ctx = setup(engine)
+        ctx.frames(2)
+        const ray = tp.createPhysicsRayHit(), point = ray.point
+        const a = ctx.plugin.raycast({x: 0, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10, undefined, ray)
+        expect(a).toBe(ray)
+        expect(ray.point).toBe(point)
+        expect(ray.object).toBe(ctx.ground)
+        expect(ray.point.y).toBeCloseTo(0, 3)
+        expect(ray.normal.y).toBeCloseTo(1, 3)
+        const fresh = ctx.plugin.raycast({x: 0, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10)
+        expect(fresh).not.toBe(ray)
+        expect(fresh!.distance).toBeCloseTo(ray.distance, 5)
+        const cast = tp.createPhysicsShapeHit()
+        const s = ctx.plugin.shapeCast({type: 'sphere', radius: 0.5}, {x: 0, y: 5, z: 0}, {x: 0, y: 0, z: 0, w: 1}, {x: 0, y: -10, z: 0}, undefined, cast)
+        expect(s).toBe(cast)
+        expect(cast.object).toBe(ctx.ground)
+        expect(cast.fraction).toBeCloseTo(0.45, 2)
+        expect(cast.startedInside).toBe(false)
+        expect(ctx.plugin.raycast({x: 0, y: 5, z: 0}, {x: 0, y: 1, z: 0}, 1, undefined, ray)).toBe(null)
+    })
+
     test('a material or event setting changed on a resting box: no touchEnd/sensorExit, no new begin, it sleeps on', () => {
         const {ctx, b, c} = restingBoxInSensor(engine)
         expect(ctx.plugin.isSleeping(b)).toBe(true)

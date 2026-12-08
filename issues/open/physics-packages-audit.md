@@ -134,7 +134,9 @@ sync. In order, each its own commit with the engines moved onto it and the tests
    `jointMaxForce` and `broadphase` (serialized), `broadphaseFactory` + `updateBroadphase()`. Tests in
    physics-extension-hooks.test.ts. Found on the way: cannon-es caps an impulse with a force,
    `cannon-equation-bounds-per-step.md`.)
-7. Optional `out` parameters for the queries (moved here from step 2).
+7. [x] Optional `out` parameters for `raycast` and `shapeCast` (`createPhysicsRayHit`, `createPhysicsShapeHit`), used by the
+   core movers and cannon's CCD sweep. Not for `raycastAll` and `overlap` (arrays of hits); cannon's ray still allocates
+   inside cannon-es (`out` spares the result only).
 
 Divergences the map found, decided in the helpers:
 - [x] Rapier kept removed bodies in the world for the rest of a frame's steps (removals were flushed per frame):

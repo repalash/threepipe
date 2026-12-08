@@ -374,13 +374,14 @@ export interface IPhysicsPlugin {
 
     /**
      * The first hit along a ray. Rays are solid: one that starts inside a collider hits it at distance 0, at the
-     * origin, with the normal against the ray.
+     * origin, with the normal against the ray. With `out` (from `createPhysicsRayHit`) the hit is written into it and
+     * returned, nothing allocated: code that queries every step reuses one (copy what it keeps before the next query).
      */
-    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit | null
+    raycast(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions, out?: PhysicsRayHit): PhysicsRayHit | null
     /** Every hit along the ray, nearest first. */
     raycastAll(origin: V3Like, direction: V3Like, maxDistance: number, options?: PhysicsQueryOptions): PhysicsRayHit[]
-    /** Sweeps a shape (at a world pose) along `translation`; the first hit. */
-    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions): PhysicsShapeHit | null
+    /** Sweeps a shape (at a world pose) along `translation`; the first hit (written into `out` when given, as raycast). */
+    shapeCast(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, translation: V3Like, options?: PhysicsQueryOptions, out?: PhysicsShapeHit): PhysicsShapeHit | null
     /** The contact planes of a shape (at a world pose) with the colliders it overlaps (or is within `margin` of). */
     overlap(shape: PhysicsShape, position: V3Like, quaternion: Q4Like, options?: PhysicsOverlapOptions): PhysicsContactPlane[]
 
