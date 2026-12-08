@@ -73,7 +73,6 @@ import type {CANNON, CannonModule} from './types'
 import {cannonShapes, CannonShapePart, inflateShape} from './cannonShapes'
 import {CannonConstraintClasses, CannonJoint, createCannonJoint, createConstraintClasses, JointFrame} from './cannonJoints'
 import {CannonDebugView} from './CannonDebugView'
-import {WideOverlapKeeper} from './overlapKeeper'
 import {legacyCannonComponents} from './legacyComponents'
 
 type BodyType = 'dynamic' | 'static' | 'kinematic'
@@ -289,8 +288,8 @@ export interface CannonPhysicsPluginEventMap extends PhysicsPluginEventMap {
     colliderBuilt: {component: PhysicsColliderComponent | null, object: IObject3D, body: CANNON.Body | null, shapes: CANNON.Shape[]}
     /**
      * A joint of a joint component was made: its constraint and/or spring (`joint.constraint`, `joint.spring`). A force
-     * cap of this joint alone: set its equations' `maxForce` (and `minForce` to minus it for two-sided ones) here (see
-     * {@link CannonPhysicsPlugin.jointMaxForce} for what cannon-es makes of it).
+     * cap of this joint alone: set its equations' `maxForce` (N; and `minForce` to minus it for two-sided ones) here (see
+     * {@link CannonPhysicsPlugin.jointMaxForce}).
      */
     jointBuilt: {component: PhysicsJointComponent, joint: CannonJoint}
 }
@@ -319,6 +318,9 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  * CharacterControllerComponent). Implements `IPhysicsPlugin`: switching to another engine (`@threepipe/rapier`) is
  * removing this plugin and adding the other; the scene's components stay the same data.
  *
+ * The module is `@threepipe/cannon-es`, threepipe's fork of cannon-es 0.20: forces in N (joint caps, motors), Coulomb
+ * friction (mu times each contact's normal force, as on Rapier), contact events that don't stop past 32,767 shapes.
+ *
  * - The same loop as `@threepipe/rapier`'s: a fixed step (core FixedStepClock), objects of awake bodies drawn between the
  *   last two steps, nothing allocated per frame, the viewer marked dirty and the shadows reset once, only when
  *   something moved; the converge-mode recording clock.
@@ -334,7 +336,7 @@ const cannonDamping = (d: number) => 1 - Math.exp(-Math.max(0, d))
  *   the body) through {@link adoptBody}.
  *
  * ```ts
- * import * as CANNON from 'cannon-es'
+ * import * as CANNON from '@threepipe/cannon-es'
  * const physics = viewer.addPluginSync(new CannonPhysicsPlugin(CANNON))
  * ecp.addComponent(mesh, PhysicsBodyComponent)
  * ```
@@ -389,10 +391,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         lengthUnitsPerMeter = 1
 
     /**
-     * The `maxForce` of each joint's constraint equations (cannon-es's default 1e6): a joint pulled harder gives, so
-     * weaker joints stretch under heavy loads. cannon-es's solver caps each step's impulse with it, so the force a joint
-     * holds is about this times the step rate (1e6 at 120 Hz: 1.2e8 N). Not the motors' (the components'
-     * `motorMaxForce`) nor the springs'. 0 or less: the default. One joint alone: the `jointBuilt` event.
+     * The `maxForce` of each joint's constraint equations in N (cannon-es's default 1e6): a joint pulled harder gives, so
+     * weaker joints stretch under heavy loads. Not the motors' (the components' `motorMaxForce`, also in N) nor the
+     * springs'. 0 or less: the default. One joint alone: the `jointBuilt` event.
      */
     @serialize()
     @onChange(CannonPhysicsPlugin.prototype._rebuildJoints)
@@ -493,7 +494,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     private _debugView: CannonDebugView | null = null
 
     /**
-     * @param cannon - the cannon-es module (`import * as CANNON from 'cannon-es'`), or nothing and {@link init} later.
+     * @param cannon - the cannon-es module, threepipe's fork (`import * as CANNON from '@threepipe/cannon-es'`), or
+     *   nothing and {@link init} later.
      */
     constructor(cannon?: CannonModule) {
         super()
@@ -506,9 +508,6 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         ;(this as {C: CannonModule | null}).C = cannon
         const world = this.world = new cannon.World({gravity: new cannon.Vec3(this.gravity.x, this.gravity.y, this.gravity.z)})
         world.allowSleep = true
-        // pair keys that don't overflow: cannon-es's stop its contact events once a page made 32,768 shapes (see WideOverlapKeeper)
-        ;(world as unknown as {shapeOverlapKeeper: WideOverlapKeeper, bodyOverlapKeeper: WideOverlapKeeper}).shapeOverlapKeeper = new WideOverlapKeeper()
-        ;(world as unknown as {shapeOverlapKeeper: WideOverlapKeeper, bodyOverlapKeeper: WideOverlapKeeper}).bodyOverlapKeeper = new WideOverlapKeeper()
         this.updateBroadphase()
         // friction and restitution come from the per-pair contact materials (the colliders' values averaged)
         world.defaultContactMaterial.friction = 0.5
@@ -2062,7 +2061,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             s.material = material
             s.collisionFilterGroup = c?.filterLayer ?? 1
             s.collisionFilterMask = c?.filterMask ?? 0xffff
-            // the constructor's option is ignored for false (cannon-es 0.20)
+            // the constructor's option is ignored for false (cannon-es 0.20, and @threepipe/cannon-es 0.21)
             s.collisionResponse = options?.collisionResponse ?? !c?.sensor
             // cannon-es's Body.addShape without its per-shape mass and bounds update
             body.shapes.push(s)

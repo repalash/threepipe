@@ -3,7 +3,7 @@ import {RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
 import {CannonPhysicsPlugin} from '@threepipe/cannon'
 // your own engine modules: the plugins never import them
 import RAPIER from '@dimforge/rapier3d-compat'
-import * as CANNON from 'cannon-es'
+import * as CANNON from '@threepipe/cannon-es'
 
 export type PhysicsEngineName = 'rapier' | 'cannon'
 export type EnginePlugin = (RapierPhysicsPlugin | CannonPhysicsPlugin) & IPhysicsPlugin

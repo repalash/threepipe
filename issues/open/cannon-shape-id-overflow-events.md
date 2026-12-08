@@ -1,8 +1,10 @@
 # cannon: touch and sensor events stop once 32,768 cannon-es shapes were made in the page
 
-Fixed in the plugin (2026-12-08): its world gets `WideOverlapKeeper` (plugins/cannon/src/overlapKeeper.ts), the same
-keeper with keys `i * 2^26 + j`, for shapes and bodies; regression test in physics-contract-edges (40,000 shapes made
-first). Left open for the upstream report (pmndrs/cannon-es is not in this session's scope).
+**Fixed** in the fork `@threepipe/cannon-es` 0.21.0 (its `OverlapKeeper` keys are `i * 2^26 + j`), the plugin's
+dependency since 2026-12-08; the plugin's `WideOverlapKeeper` (plugins/cannon/src/overlapKeeper.ts, the same keeper set on
+its world for shapes and bodies, the first fix) is gone. Regression test in physics-contract-edges (40,000 shapes made
+first; it checks that the world's own keepers have the wide keys): passes on the fork, fails on cannon-es 0.20 (no
+touch or sensor event). Left open for the upstream report (see [cannon-es-fork.md](cannon-es-fork.md), item 7).
 
 Found 2026-12-08 while adding `adoptBody` (audit step 3 item 5): the new adopted-body tests passed alone and failed in
 the full `physics-contract-edges.test.ts` run, after the 9,800-triangle mesh test. Not caused by `adoptBody`: every

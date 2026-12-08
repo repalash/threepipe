@@ -5,7 +5,7 @@ import {commonPlugins, globalsReplacePlugin, declarations} from '../../scripts/v
 const isProd = process.env.NODE_ENV === 'production'
 
 // cannon-es is never imported at runtime (the user passes their module in), only its types.
-const external = ['three', 'threepipe', 'cannon-es']
+const external = ['three', 'threepipe', '@threepipe/cannon-es']
 
 export default defineConfig({
     optimizeDeps: {
