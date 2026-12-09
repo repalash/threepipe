@@ -35,6 +35,7 @@
 - Use judgement to see which changes should go to which branch and which PR. 
 - Read CONTRIBUTING.md when contributing or making PRs
 - Every PR that changes or adds an example has a preview link to that example's page in its description (see threepipe cloud below)
+- Procedural models (props, vehicles, generators, anything in the asset inventory): use the `procedural-models` skill (.claude/skills/procedural-models) before writing, changing or reviewing one, and again after a context summary. A spec and parts list are approved before any geometry, and measured checks pass before a model is called done.
 
 ## threepipe cloud
 
