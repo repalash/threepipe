@@ -26,6 +26,8 @@ export class TransmissionSorter {
     private _objects: Object3D[] = []
     private readonly _projScreen = new Matrix4()
     private readonly _cameraPosition = new Vector3()
+    private readonly _cameraDirection = new Vector3()
+    private _orthographic = false
 
     private _containers = new Map<Object3D, Object3D | undefined>()
     private _containersKey = ''
@@ -49,6 +51,8 @@ export class TransmissionSorter {
         camera.updateMatrixWorld()
         this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         this._cameraPosition.setFromMatrixPosition(camera.matrixWorld)
+        camera.getWorldDirection(this._cameraDirection)
+        this._orthographic = !!(camera as any).isOrthographicCamera
         const objects: Object3D[] = []
         collectTransmissive(scene, camera, objects)
         if (groupOf) for (const o of objects) {
@@ -240,13 +244,17 @@ export class TransmissionSorter {
     private readonly _dirty = new Box2()
 
     /**
-     * The distance from the camera to the nearest point of the bounding sphere of `object` (0 inside it).
+     * The distance from the camera to the nearest point of the bounding sphere of `object` (0 inside it). For an
+     * orthographic camera, the depth of that point along the view direction (the rays are parallel: an object to the
+     * side is not farther), negative in front of the camera plane.
      */
     nearDistanceOf(object: Object3D): number {
         let d = this._near.get(object)
         if (d === undefined) {
             const sphere = this._worldSphere(object)
-            d = sphere ? Math.max(0, sphere.center.distanceTo(this._cameraPosition) - sphere.radius) : 0
+            d = !sphere ? 0 : this._orthographic
+                ? tempVec3.subVectors(sphere.center, this._cameraPosition).dot(this._cameraDirection) - sphere.radius
+                : Math.max(0, sphere.center.distanceTo(this._cameraPosition) - sphere.radius)
             this._near.set(object, d)
         }
         return d
@@ -426,5 +434,6 @@ const tempBox = new Box3()
 const tempMatrix = new Matrix4()
 const tempVec4 = new Vector4()
 const tempVec2 = new Vector2()
+const tempVec3 = new Vector3()
 const fullMin = new Vector2(-1, -1)
 const fullMax = new Vector2(1, 1)
