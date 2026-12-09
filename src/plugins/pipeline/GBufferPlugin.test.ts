@@ -192,6 +192,82 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         pass.postprocessObject(s)
     })
 
+    test('a variant per extension cache key of the source; the extensions read the source material of the draw', () => {
+        const {pass} = plugin()
+        const seen: any[] = []
+        // an extension with a per-material setting: read from the source material, in the G-buffer pass too
+        const ext = {
+            uuid: 'ext-k', isCompatible: () => true,
+            computeCacheKey: (m: any) => String((m.sourceMaterial ?? m).userData.k ?? ''),
+            onObjectRender: (_o: any, m: any) => seen.push(m.sourceMaterial),
+            onAfterRender: (_o: any, m: any) => seen.push(m.sourceMaterial),
+        }
+        const a = opaque({}, {k: 1}), b = opaque({}, {k: 2}), a2 = opaque({}, {k: 1})
+        for (const m of [a, b, a2]) m.registerMaterialExtensions([ext])
+        const oa = mesh(a), ob = mesh(b), oa2 = mesh(a2)
+        const va = pass.preprocessObject(oa), vb = pass.preprocessObject(ob), va2 = pass.preprocessObject(oa2)
+        // another setting: another program, so another variant; the same setting: the same one
+        expect(vb).not.toBe(va)
+        expect(va2).toBe(va)
+        // the key of the variant's program is the source's key while it draws it
+        draw(ob)
+        expect(seen).toEqual([b, b])
+        expect(vb.sourceMaterial).toBeUndefined()
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        vb.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), ob.geometry, ob, null)
+        expect(vb.sourceMaterial).toBe(b)
+        expect(vb.customProgramCacheKey()).toContain(ext.computeCacheKey(b))
+        expect(vb.customProgramCacheKey()).not.toBe(va.customProgramCacheKey())
+        vb.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), ob.geometry, ob, null)
+        expect(vb.sourceMaterial).toBeUndefined()
+        for (const o of [oa, ob, oa2]) pass.postprocessObject(o)
+        // a setting changed with needsUpdate (as three.js reads the cache key): another variant
+        a.userData.k = 2
+        a.needsUpdate = true
+        expect(pass.preprocessObject(oa)).toBe(pass.preprocessObject(ob))
+    })
+
+    test('the shared material calls the extensions of the source in the draw, with the source, and removes them after', () => {
+        const {p} = plugin()
+        p.materialVariants = false
+        const calls: string[] = []
+        const ext = {
+            uuid: 'ext-shared', isCompatible: () => true,
+            onObjectRender: (_o: any, m: any) => calls.push('before:' + m.sourceMaterial?.uuid),
+            onAfterRender: (_o: any, m: any) => calls.push('after:' + m.sourceMaterial?.uuid),
+        }
+        const source = opaque()
+        source.registerMaterialExtensions([ext])
+        const shared = p.material, o = mesh(source)
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        for (let i = 0; i < 2; i++) {
+            shared.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            shared.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        }
+        expect(calls).toEqual(['before:' + source.uuid, 'after:' + source.uuid, 'before:' + source.uuid, 'after:' + source.uuid])
+        expect(shared.materialExtensions.includes(ext)).toBe(false)
+        expect(shared.sourceMaterial).toBeUndefined()
+
+        // a GBuffer material set on the object (customGBufferMaterial): the source is the object's own material, and
+        // its extensions are removed after the draw too (they were left on it)
+        const custom = p.createMaterial()
+        o.forcedOverrideMaterial = custom
+        calls.length = 0
+        custom.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        custom.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        expect(calls).toEqual(['before:' + source.uuid, 'after:' + source.uuid])
+        expect(custom.materialExtensions.includes(ext)).toBe(false)
+
+        // an extension the GBuffer material has itself stays after the draw of a material with the same extension
+        const own = {uuid: 'ext-own', isCompatible: () => true}
+        custom.registerMaterialExtensions([own])
+        source.registerMaterialExtensions([own])
+        custom.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        custom.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        expect(custom.materialExtensions.includes(own)).toBe(true)
+        expect(custom.materialExtensions.includes(ext)).toBe(false)
+    })
+
     test('the key of a material is cached until its version changes', () => {
         const {p} = plugin()
         const m = opaque()

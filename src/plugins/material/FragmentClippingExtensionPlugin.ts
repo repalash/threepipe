@@ -58,23 +58,21 @@ export class FragmentClippingExtensionPlugin extends AViewerPluginSync {
     private _v4 = new Vector4()
 
     readonly materialExtension: MaterialExtension = {
-        parsFragmentSnippet: (_, material: PhysicalMaterial)=>{
-            if (!this.enabled || !material?.userData._fragmentClippingExt?.clipEnabled) return ''
+        // the settings are read from the source material, in the G-buffer pass too (`sourceMaterial`)
+        parsFragmentSnippet: (_, material?: IMaterial)=>{
+            if (!this.enabled || !(material?.sourceMaterial ?? material)?.userData._fragmentClippingExt?.clipEnabled) return ''
             return Object.entries(FragmentClippingMode)
                 .map(v=>['FragmentClippingMode.' + v[0], '' + v[1]])// replace enum with integer values in the shader
                 .reduce((a, v)=>a.replace(v[0], v[1]), FragmentClippingExtensionPluginPars)
         },
-        shaderExtender: (shader, material: PhysicalMaterial) => {
-            if (!this.enabled || !material?.userData._fragmentClippingExt?.clipEnabled) return
+        shaderExtender: (shader, material) => {
+            if (!this.enabled || !(material?.sourceMaterial ?? material)?.userData._fragmentClippingExt?.clipEnabled) return
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker mainStart', Object.entries(FragmentClippingMode)
                 .map(v=>['FragmentClippingMode.' + v[0], '' + v[1]]) // replace enum with integer values in the shader
                 .reduce((a, v)=>a.replace(v[0], v[1]), '\n' + FragmentClippingExtensionPluginPatch), {append: true})
         },
-        onObjectRender: (object: IObject3D, material) => {
-            let tfUd = material.userData._fragmentClippingExt
-            if (material.userData.isGBufferMaterial && object && object.material && !Array.isArray(object.material)) { // todo isGBufferMaterial
-                tfUd = object.material?.userData._fragmentClippingExt
-            }
+        onObjectRender: (_object: IObject3D, material) => {
+            const tfUd = (material.sourceMaterial ?? material).userData._fragmentClippingExt
             if (!tfUd?.clipEnabled) return
 
             if (Array.isArray(tfUd.clipPosition))
@@ -110,8 +108,8 @@ export class FragmentClippingExtensionPlugin extends AViewerPluginSync {
         extraUniforms: {
             // ...this._uniforms, // done in constructor
         },
-        computeCacheKey: (material1: PhysicalMaterial) => {
-            return (this.enabled ? '1' : '0') + (material1.userData._fragmentClippingExt?.clipEnabled ? '1' : '0')
+        computeCacheKey: (material1) => {
+            return (this.enabled ? '1' : '0') + ((material1.sourceMaterial ?? material1).userData._fragmentClippingExt?.clipEnabled ? '1' : '0')
         },
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial || material1.userData.isGBufferMaterial // todo isGBufferMaterial
