@@ -178,6 +178,7 @@ export class TransmissionPeelPass {
 
         const layers = Math.max(2, Math.min(8, Math.round(this.layers / 2) * 2))
         const atlas = this._getAtlas(renderer, width, height, layers)
+        this.material.uniforms.peelHalfFloat.value = atlas.texture.type === HalfFloatType ? 1 : 0
         const layerTarget = this._layerTarget!
         const lastTarget = renderer.getRenderTarget()
         const lastCubeFace = renderer.getActiveCubeFace()
@@ -304,6 +305,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 peelLayer: {value: 0},
                 tPeelPrevious: {value: null},
                 peelPreviousTile: {value: new Vector4()},
+                peelHalfFloat: {value: 0}, // the atlas is HalfFloat
                 ...displacementUniforms(),
                 ...alphaCutUniforms(),
             },
@@ -355,6 +357,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 uniform float peelLayer;
                 uniform sampler2D tPeelPrevious;
                 uniform vec4 peelPreviousTile; // the tile of the previous layer in tPeelPrevious, in texels
+                uniform float peelHalfFloat;
                 varying vec3 vPeelNormal;
                 varying float vPeelViewZ;
                 #ifdef FLAT_SHADED
@@ -369,12 +372,16 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                 void main() {
                     #include <clipping_planes_fragment>
                     ${alphaCutFragment}
+                    // the view z at the precision of the atlas, compared and written: a HalfFloat atlas keeps 11 bits,
+                    // so the stored z of a surface is its own z rounded, and the unrounded one would be behind it
+                    // (the same surface in every layer)
+                    float peelViewZ = peelHalfFloat > 0.5 ? unpackHalf2x16(packHalf2x16(vec2(vPeelViewZ, 0.))).x : vPeelViewZ;
                     if (peelLayer > 0.5) {
                         vec4 previous = texelFetch(tPeelPrevious, ivec2(peelPreviousTile.xy) + ivec2(gl_FragCoord.xy), 0);
                         // nothing in the previous layer: nothing behind it either; else keep only what is behind it.
                         // The same fragment has the same view z in every layer (same vertices, same interpolation),
                         // the epsilon only keeps nearly coplanar surfaces from flickering
-                        if (previous.a < 0.5 || vPeelViewZ >= previous.b - max(1e-6, abs(previous.b) * 1e-6)) discard;
+                        if (previous.a < 0.5 || peelViewZ >= previous.b - max(1e-6, abs(previous.b) * 1e-6)) discard;
                     }
                     #include <logdepthbuf_fragment>
                     #ifdef FLAT_SHADED
@@ -382,7 +389,7 @@ export class TransmissionPeelMaterial extends ShaderMaterial {
                     #else
                     vec3 peelNormal = normalize(vPeelNormal);
                     #endif
-                    gl_FragColor = vec4(peelOctEncode(peelNormal), vPeelViewZ, peelMaterial + 1.);
+                    gl_FragColor = vec4(peelOctEncode(peelNormal), peelViewZ, peelMaterial + 1.);
                 }
             `,
             side: DoubleSide,
