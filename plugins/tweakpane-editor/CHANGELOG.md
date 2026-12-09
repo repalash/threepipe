@@ -13,6 +13,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `SelectionOutlinePlugin`: a selected fat line (`Line2`, `LineSegments2` with a `LineMaterial`, like a line of `GeometryGeneratorPlugin`) showed the outline and the selection box of the `PickingPlugin` together. The box stayed for every line, but a fat line gets the outline. Now only a selection with no outline keeps the box: a thin line (`Line`, `LineSegments`), a camera, a light, a group without meshes. A fat line with another material is not drawn in the mask (its quads are not line-shaped) and keeps the box
 - `editorTooltip`: the key after the label has its gap and its dimmed colour (`Hide  H`, not `HideH`) also when no `UiConfigForm` is on the page; the style of the key came only with the styles of the form.
 - `LayersPanelPlugin`: an object selected inside a mesh (or a line, points, a camera or a light, the `leafTypes`) has its row. A click in the viewport can select a mesh that is the child of another mesh, as in many glTF files; the list marked the parent but had no row for the selection, and the parent could not be opened. The children of such an object still show only when they are or hold the selection (`showLeafChildren` shows all)
 
