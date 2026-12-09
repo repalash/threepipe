@@ -5,19 +5,31 @@ import {DataTexture, FloatType, Material, NearestFilter, RGBAFormat} from 'three
  */
 export function transmissionMediumKey(mat: Material): string {
     const m = mat as any
-    return mat.uuid + '.' + m.ior + '.' + m.dispersion + '.' + m.attenuationDistance + '.' + m.attenuationColor?.getHexString?.() + '.' + m.transmission + '.' + m.color?.getHexString?.() + '.' + m.roughness
+    return mat.uuid + '.' + m.ior + '.' + m.dispersion + '.' + m.attenuationDistance + '.' + m.attenuationColor?.getHexString?.() + '.' + m.transmission + '.' + m.color?.getHexString?.() + '.' + m.roughness +
+        '.' + (m.transparent ? m.opacity : 1)
+}
+
+/**
+ * Whether a ray of 'traced' or 'peeled' that enters `material` ends there, as on an opaque surface: partly diffuse
+ * (transmission < 1: its diffuse light is not in the table) or blended (transparent, opacity < 1: the ray can't go
+ * through only a part of it). The glass in front samples it in the scene drawn before, where it is shaded and blended.
+ */
+export function transmissionEndsRays(material: Material): boolean {
+    const m = material as any
+    return (m.transmission ?? 1) < 1 || !!m.transparent && (m.opacity ?? 1) < 1
 }
 
 /**
  * The media of the glass for the refraction models that follow a ray through several glass surfaces ('traced':
  * TransmissionGlassTracer, 'peeled': TransmissionPeelPass): an index per material, and a texture with three RGBA texels
  * per material, read by transmissionRefraction.glsl (tTransmissionTraceMaterials):
- * - (mi * 3, 0): (ior, attenuation distance or -1 for none, dispersion, 1 when partly diffuse: transmission < 1);
+ * - (mi * 3, 0): (ior, attenuation distance or -1 for none, dispersion, 1 when the ray ends there: {@link transmissionEndsRays});
  * - (mi * 3 + 1, 0): (attenuation colour, roughness): the roughness widens the blur of what is seen through it;
  * - (mi * 3 + 2, 0): (base colour, 0): the tint of the light through it, three's diffuseColor in getIBLVolumeRefraction.
  * The ray keeps a stack of these indices: the index ratio at a surface and the absorption between two surfaces come
- * from the media it is in, and it takes the tint of each medium it enters. A ray that enters a partly diffuse material ends there (its diffuse light is not in the
- * table): the glass in front samples it in the scene drawn before (sortedTransmission).
+ * from the media it is in, and it takes the tint of each medium it enters. A ray that enters a partly diffuse or blended
+ * material ends there ({@link transmissionEndsRays}): the glass in front samples it in the scene drawn before
+ * (sortedTransmission).
  */
 export class TransmissionMediaTable {
     /**
@@ -38,7 +50,7 @@ export class TransmissionMediaTable {
 
     /**
      * Sets the materials of the table, in this order (duplicates are skipped). The texture is rebuilt only when a
-     * material, its order or its ior, dispersion, absorption, transmission, colour or roughness changed. Returns whether it was rebuilt.
+     * material, its order or its ior, dispersion, absorption, transmission, colour, roughness or blended opacity changed. Returns whether it was rebuilt.
      */
     update(materials: Iterable<Material>): boolean {
         const list: Material[] = []
@@ -59,7 +71,7 @@ export class TransmissionMediaTable {
             table[i * 12] = m.ior ?? 1.5
             table[i * 12 + 1] = isFinite(d) && d > 0 ? d : -1
             table[i * 12 + 2] = m.dispersion > 0 ? m.dispersion : 0
-            table[i * 12 + 3] = (m.transmission ?? 1) < 1 ? 1 : 0
+            table[i * 12 + 3] = transmissionEndsRays(mat) ? 1 : 0
             table[i * 12 + 4] = m.attenuationColor?.r ?? 1
             table[i * 12 + 5] = m.attenuationColor?.g ?? 1
             table[i * 12 + 6] = m.attenuationColor?.b ?? 1

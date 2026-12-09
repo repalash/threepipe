@@ -121,6 +121,21 @@ test('a partly diffuse material (transmission < 1) is in no group of the sorter,
     clear.roughness = 0.4
     expect(media.update([clear, partly])).toBe(true)
     expect(media.texture.image.data[7]).toBe(Math.fround(0.4))
+    // a blended material (transparent, opacity < 1) ends the rays too: they can't go through a part of it
+    const faded = new tp.PhysicalMaterial({transmission: 1, thickness: 1, transparent: true, opacity: 0.3})
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), faded))).toBe(undefined)
+    media.update([clear, faded])
+    expect(media.texture.image.data[15]).toBe(1)
+    // opaque again: a medium, and in the group
+    faded.opacity = 1
+    expect(media.update([clear, faded])).toBe(true)
+    expect(media.texture.image.data[15]).toBe(0)
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), faded))).toBe('peeled')
+    // the opacity of a material that is not transparent is not blended
+    faded.opacity = 0.3
+    faded.transparent = false
+    media.update([clear, faded])
+    expect(media.texture.image.data[15]).toBe(0)
 })
 
 test('a traced material is drawn with sphere where its surfaces are not in the BVH (an instanced mesh, a displaced group), also while the BVH is ready', async() => {

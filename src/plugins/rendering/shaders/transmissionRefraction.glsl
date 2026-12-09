@@ -336,7 +336,7 @@ vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const
 //   BVH, its structs and bvhIntersectFirstHit are inserted above);
 // - 'peeled' (TransmissionPeelPass): the depth-peeled layers of the glass on the screen (depth
 //   peeling, Everitt 2001); the ray marches to the next layer.
-uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, partly diffuse), (attenuation colour, roughness), (base colour, 0)
+uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, ends rays), (attenuation colour, roughness), (base colour, 0)
 uniform float transmissionTraceSelf; // the index of the drawn material: its ior is the one of this call (dispersion)
 #ifndef TRANSMISSION_TRACE_BOUNCES
 #define TRANSMISSION_TRACE_BOUNCES 8
@@ -642,9 +642,9 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         }
 #endif
         if (!hit) break; // left all glass
-        // a material that is partly diffuse (transmission < 1) is not a medium the ray goes through: it ends there as
-        // on an opaque surface, and samples it in the scene drawn before (in no group of the sorter, it is refreshed
-        // into what the glass in front samples, shaded)
+        // a material that is partly diffuse (transmission < 1) or blended (transparent, opacity < 1) is not a medium the
+        // ray goes through: it ends there as on an opaque surface, and samples it in the scene drawn before (in no group
+        // of the sorter, it is refreshed into what the glass in front samples, shaded and blended)
         if (!leaving && m0.w > 0.5) {
             vec3 hitView = (viewMatrix * vec4(ro + rd * dist, 1.)).xyz;
             transmissionTracedOpaque = true;
@@ -736,10 +736,10 @@ vec4 transmissionEnvironmentSample(const in vec3 direction, const in float rough
 
 // The level of three's transmission shader, from the roughness only (getTransmissionSample).
 vec4 transmissionSampleRoughness(const in vec2 uv, const in float roughness, const in float ior) {
-    // getTransmissionSample, with the rough glass on the path (transmissionRoughnessWithPath)
+    // getTransmissionSample, with the rough glass on the path (transmissionRoughnessWithPath); smooth glass at level 0
+    // explicitly, as there (not texture2D: its level from the screen derivatives of the refracted uv, which jump at edges)
     bool noBlur = roughness == 0. && transmissionPathAlpha2 == 0.;
     transmissionDebugLod = noBlur ? 0. : log2(transmissionSamplerSize.x) * transmissionRoughnessWithPath(roughness, ior);
-    if (noBlur) return transmissionSamplerMapTexelToLinear(texture2D(transmissionSamplerMap, uv));
     // sampled: the blur scaled as in transmissionSampleDepthAwareAt (a level is twice the blur of the one above)
     if (transmissionBlurScale < 1.) transmissionDebugLod = max(0., transmissionDebugLod + log2(transmissionBlurScale));
     return transmissionSamplerMapTexelToLinear(textureBicubic(transmissionSamplerMap, uv, transmissionDebugLod));

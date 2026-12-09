@@ -94,7 +94,7 @@ export {type TransmissionRefractionModel, TRANSMISSION_REFRACTION_MODELS, type T
 export {TransmissionSorter} from './rendering/transmission/TransmissionSorter'
 export {TransmissionGlassDepthPass, TransmissionGlassDepthMaterial, type TransmissionGlassDepthMode, TRANSMISSION_GLASS_DEPTH_MODES} from './rendering/transmission/TransmissionGlassDepthPass'
 export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './rendering/transmission/TransmissionGlassTracer'
-export {TransmissionMediaTable, transmissionMediumKey} from './rendering/transmission/TransmissionMediaTable'
+export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
 export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
 export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
 export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
