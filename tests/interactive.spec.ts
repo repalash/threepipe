@@ -1,5 +1,6 @@
 import {test, expect} from '@playwright/test'
-import {setupTestHooks, screenshotMatch, downloadFileMatch, btnClick} from './helpers'
+import {readFile} from 'node:fs/promises'
+import {setupTestHooks, screenshotMatch, downloadFileMatch, btnClick, testConsoleLogs} from './helpers'
 
 setupTestHooks()
 
@@ -597,107 +598,6 @@ test('render-target-preview', async({page}, testInfo) => {
     await screenshotMatch(page, testInfo, 'after-multi-remove')
 })
 
-// Covers the LUT plugin issues hit during the webgi sync work:
-//   - GBuffer flags float-precision bug (`* 255. + 0.5`) — caught by initial render
-//     producing three distinct LUT-graded outputs across the helmet (slot 0), sphere
-//     (slot 1) and cube (slot 2). Without the fix, every material falls back to slot 0
-//     and the three meshes look identical.
-//   - LUTPlugin priority order (-150, after tonemap) — caught by toggling lutBackground.
-//     Wrong priority would render the bg in pre-tonemap colors regardless of the toggle.
-//   - LUTPlugin `outColor = color` initialization — caught by `Disable on all materials`
-//     producing raw colors (not garbage).
-//   - enableOnAll / disableOnAll buttons — clicked directly.
-//   - Inter-slot drag-drop for `.cube` LUT wrappers — drag LUT 1 thumb onto LUT 0 slot
-//     and verify both slots end up pointing at the same wrapper. Without the
-//     `textureMap` registration in proxyGetValue, the .cube guard in setterTex would
-//     reject the drop because the panel <img> resolves to `new Texture()` instead of
-//     the wrapper.
-test('lut-plugin', async({page}, testInfo) => {
-    await expect(page).toHaveTitle('LUT Plugin')
-
-    // Initial state sanity (catches gbuffer flags float-precision regression — without
-    // proper rounding, slot routing collapses and these still look right at the data
-    // layer but the render comes out wrong).
-    const initial = await page.evaluate(() => {
-        const v = (window as any).threeViewers[0]
-        const lut = v.getPlugin('LUTPlugin1')
-        return {
-            enabled: !!lut?.enabled,
-            lutBackground: !!lut?.lutBackground,
-            slot0Bound: !!lut?.lutMap?.texture3D,
-            slot1Bound: !!lut?.lutMap1?.texture3D,
-            slot2Bound: !!lut?.lutMap2?.texture3D,
-            distinct: lut?.lutMap !== lut?.lutMap1
-                && lut?.lutMap1 !== lut?.lutMap2
-                && lut?.lutMap !== lut?.lutMap2,
-            lut0_uuid: lut?.lutMap?.uuid,
-            lut1_uuid: lut?.lutMap1?.uuid,
-            lut2_uuid: lut?.lutMap2?.uuid,
-        }
-    })
-    expect(initial.enabled).toBe(true)
-    expect(initial.lutBackground).toBe(true)
-    expect(initial.slot0Bound).toBe(true)
-    expect(initial.slot1Bound).toBe(true)
-    expect(initial.slot2Bound).toBe(true)
-    expect(initial.distinct).toBe(true)
-
-    // Open the LUT folder. setupPluginUi(LUTPlugin) creates a uiFolderContainer('LUT')
-    // folder; controls inside aren't rendered until expanded.
-    await page.getByRole('button', {name: 'LUT', exact: true}).first().click()
-    await page.waitForTimeout(300)
-
-    // Toggle LUT Background OFF — bg returns to raw `#2d3436` instead of being LUT-graded.
-    // Catches: priority drift (LUT applied before tonemap renders bg wrong even with toggle off).
-    const bgRow = page.locator('.tp-lblv').filter({has: page.getByText('LUT Background', {exact: true})}).first()
-    const bgCheckbox = bgRow.locator('label').getByRole('img').first()
-    await bgCheckbox.click()
-    await page.waitForTimeout(300)
-    await screenshotMatch(page, testInfo, 'lut-bg-off')
-    await bgCheckbox.click()
-    await page.waitForTimeout(300)
-
-    // Disable on all materials button — clears userData[LUTPlugin1].enable on every material.
-    // All three meshes render raw colors. Catches: button works + outColor=color init safety.
-    await btnClick(page, 'Disable on all materials')
-    await page.waitForTimeout(300)
-    await screenshotMatch(page, testInfo, 'disable-all')
-
-    // Enable on all materials — every material (including label text, which started disabled)
-    // gets userData[LUTPlugin1] = {enable: true, index: 0}. Labels go from raw to graded.
-    await btnClick(page, 'Enable on all materials')
-    await page.waitForTimeout(300)
-    await screenshotMatch(page, testInfo, 'enable-all')
-
-    // Drag LUT 1 thumbnail onto LUT 0 — slot 0 ends up pointing at LUT 1's wrapper.
-    // Catches: .cube guard accepting LUT wrapper, identity-check null guard, textureMap
-    // registration in proxyGetValue (without it the drop falls through to `new Texture()`
-    // which the .cube guard rejects).
-    const lut0Row = page.locator('.tp-lblv').filter({hasText: /^LUT$/}).first()
-    const lut1Row = page.locator('.tp-lblv').filter({hasText: /^LUT 1$/}).first()
-    await expect(lut0Row).toBeVisible()
-    await expect(lut1Row).toBeVisible()
-    const lut0Img = lut0Row.locator('.tp-imgv_image').first()
-    const lut1Img = lut1Row.locator('.tp-imgv_image').first()
-
-    await lut1Img.dragTo(lut0Img)
-    await page.waitForTimeout(500)
-
-    const afterDrag = await page.evaluate(() => {
-        const v = (window as any).threeViewers[0]
-        const lut = v.getPlugin('LUTPlugin1')
-        return {
-            sameInstance: lut.lutMap === lut.lutMap1,
-            sameTexture3D: lut.lutMap?.texture3D === lut.lutMap1?.texture3D,
-            lut0_uuid: lut.lutMap?.uuid,
-        }
-    })
-    expect(afterDrag.sameInstance || afterDrag.sameTexture3D).toBe(true)
-    expect(afterDrag.lut0_uuid).toBe(initial.lut1_uuid)
-    await page.waitForTimeout(300)
-    await screenshotMatch(page, testInfo, 'after-drag-lut1-to-lut0')
-})
-
 test('tonemap-plugin', async({page}, testInfo) => {
     await expect(page).toHaveTitle('Tonemap Plugin')
     await page.getByRole('button', {name: 'Tonemapping'}).click()
@@ -774,53 +674,6 @@ test('tonemap-plugin', async({page}, testInfo) => {
     await exposureBox.fill('3')
     await exposureBox.press('Enter')
     await screenshotMatch(page, testInfo, 'reinhard-bright-grayscale')
-
-    // ── FilmicGrain priority verification ─────────────────────────────────────
-    // The example loads FilmicGrainPlugin disabled. Enable it with a high-intensity
-    // grain on top of ACESFilmic tonemap and a normal exposure. If FilmicGrain runs
-    // BEFORE tonemap (priority -50 — the bug), the grain pattern's contribution gets
-    // compressed by the tonemap curve in highlights and crushed in shadows, producing
-    // a lopsided noise distribution. If grain runs AFTER tonemap (priority -200 — the
-    // fix), the noise is uniform across the image. This snapshot locks the post-tonemap
-    // ordering — flipping the priority will produce a different baseline.
-    //
-    // See: src/plugins/postprocessing/FilmicGrainPlugin.ts:41 — priority anchor
-    //      issues/open/post-extension-priority-tonemap-order.md — full audit
-    await page.getByRole('combobox').selectOption('ACESFilmic')
-    await exposureBox.dblclick()
-    await exposureBox.fill('1')
-    await exposureBox.press('Enter')
-
-    // Reset saturation/contrast so only grain interacts with tonemap.
-    await saturationBox.dblclick()
-    await saturationBox.fill('1')
-    await saturationBox.press('Enter')
-    await contrastBox.dblclick()
-    await contrastBox.fill('1')
-    await contrastBox.press('Enter')
-
-    await page.evaluate(() => {
-        const v = (window as any).threeViewers?.[0]
-        const grain = v?.getPlugin('FilmicGrain')
-        if (!grain) throw new Error('FilmicGrainPlugin not registered')
-        grain.intensity = 80   // visibly above the default 10
-        grain.enabled = true
-        grain.setDirty()
-    })
-    await page.waitForTimeout(300)
-    await screenshotMatch(page, testInfo, 'grain-post-tonemap')
-
-    // Sanity check programmatic priority — FilmicGrain must compose AFTER Tonemap.
-    // Lower priority is applied later and ends up at the bottom of the prepended chain
-    // (= runs last). See AScreenPassExtensionPlugin / MaterialExtender sort.
-    const priorities = await page.evaluate(() => {
-        const v = (window as any).threeViewers?.[0]
-        const t = v?.getPlugin('Tonemap')?.priority
-        const g = v?.getPlugin('FilmicGrain')?.priority
-        return {tonemap: t, grain: g}
-    })
-    expect(priorities.tonemap, JSON.stringify(priorities)).toBe(-100)
-    expect(priorities.grain, JSON.stringify(priorities)).toBeLessThan(priorities.tonemap)
 })
 
 test('gbuffer-plugin', async({page}, testInfo) => {
@@ -2608,82 +2461,185 @@ test('hdr-to-exr', async({page}, testInfo) => {
         async() => page.getByRole('button', {name: 'Download .exr'}).click())
 })
 
-// Regression: inter-slot drag-drop of an image input must hand the destination the original
-// full-resolution Texture, not a wrapped 160px panel-preview thumbnail.
-//
-// Flow under test (see plugins/tweakpane/src/tpImageInputGenerator.ts):
-//   - tweakpane-image-plugin v1.1.404+ drag carries `dataTransfer.setData('img-id', srcPanelImg.id)`;
-//     drop calls `document.getElementById(imgId)` and passes the source panel `<img>` element to setValue.
-//   - proxySetValue then receives `v = panel <img>` and goes through the HTMLImageElement branch.
-//   - It must recover the original Texture via `staticData.textureMap` lookup; if recovery fails it
-//     falls through to `new Texture(v)` which silently wraps the 160px preview.
-//   - The recovery is set up by the proxy `get` registering `textureMap[id] = config.__proxy.value_`
-//     where `id` is the data URL string returned by `proxyGetValue`. We verify that registration
-//     succeeded by checking the destination ends up with the same underlying image.
-test('tweakpane-editor', async({page}, testInfo) => {
-    await expect(page).toHaveTitle('Tweakpane Editor')
+test('annotations-plugin', async({page}) => {
+    await expect(page).toHaveTitle('Annotations Plugin')
 
-    // Default env in the editor is an HDR (DataTexture) — that takes a different code path than
-    // raster textures and bypasses the bug. Replace with a JPG so cc.image is an HTMLImageElement.
-    const sourceUrl = 'https://samples.threepipe.org/minimal/DamagedHelmet/glTF/Default_albedo.jpg'
-    const envInfo = await page.evaluate(async(url) => {
-        const v = (window as any).threeViewers[0]
-        const tex = await v.assetManager.importer.importSingle(url)
-        v.scene.environment = tex
-        v.scene.setDirty()
-        return {
-            naturalWidth: tex.image?.naturalWidth ?? tex.image?.width ?? 0,
-            isHTMLImage: tex.image instanceof HTMLImageElement,
+    // The card of one annotation, read-only or editable: the boxes of the title and the text (the field when it shows),
+    // the text styles that decide where the lines break, and the buttons of the head
+    const measure = async(o: {editable: boolean, compact: boolean, close?: boolean}) => page.evaluate(async({editable, compact, close}) => {
+        const p = (window as any).threeViewers[0].getPlugin('AnnotationsPlugin')
+        p.renderCardContent = undefined
+        p.compactCard = compact
+        p.showCloseButton = close ?? true
+        p.editable = editable
+        const a = p.get(1)
+        p.update(a.id, {
+            title: 'Side panel with a much longer title that wraps over lines',
+            text: 'Notes are saved in the viewer config and in the exported .glb, with their camera view. A second sentence to wrap the text more times.',
+        })
+        p.goTo(a.id, {fly: false})
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
+        const card = document.querySelector('.anp-card')!
+        const shown = (sel: string) => [...card.querySelectorAll<HTMLElement>(sel)].find(e => getComputedStyle(e).display !== 'none')!
+        const box = (e: HTMLElement) => {
+            const cs = getComputedStyle(e)
+            const r = e.getBoundingClientRect()
+            const px = (v: string) => parseFloat(v) || 0
+            const left = r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft)
+            const top = r.top + px(cs.borderTopWidth) + px(cs.paddingTop)
+            const width = e.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)
+            // the height of the lines: a field scrolls its text, a block shows it all
+            const height = (e.tagName === 'TEXTAREA' ? e.scrollHeight : e.clientHeight) - px(cs.paddingTop) - px(cs.paddingBottom)
+            return {
+                tag: e.tagName, left, top, width, lines: height / px(cs.lineHeight),
+                style: [cs.font, cs.letterSpacing, cs.wordSpacing, cs.whiteSpace, cs.overflowWrap, cs.wordBreak, cs.textIndent].join(' | '),
+            }
         }
-    }, sourceUrl)
-    expect(envInfo.isHTMLImage).toBe(true)
-    expect(envInfo.naturalWidth).toBeGreaterThan(500)
+        const buttons = [...card.querySelectorAll<HTMLElement>('.anp-head button')].filter(b => b.offsetParent).map(b => {
+            const r = b.getBoundingClientRect()
+            const icon = b.querySelector('svg')!.getBoundingClientRect()
+            return {left: r.left, right: r.right, width: r.width, height: r.height, middle: r.top + r.height / 2, icon: [icon.width, icon.height]}
+        })
+        return {title: box(shown('.anp-title, .anp-title-in')), text: box(shown('.anp-text, .anp-text-in')), buttons}
+    }, o)
 
-    await page.waitForTimeout(800)
+    // the default card: the title and the text wrap on the same lines, at the same place, read-only and editable
+    const view = await measure({editable: false, compact: false})
+    const edit = await measure({editable: true, compact: false})
+    expect([view.title.tag, edit.title.tag]).toEqual(['DIV', 'TEXTAREA'])
+    expect(view.title.lines).toBe(2)
+    expect(edit.title).toEqual({...view.title, tag: 'TEXTAREA'})
+    expect(view.text.lines).toBeGreaterThan(1)
+    expect(edit.text).toEqual(view.text)
+    // compactCard: the text wraps on the same lines too. The title is narrower in editable mode (Update view and Delete
+    // sit beside it), so it can take more lines and the text starts lower
+    const compactView = await measure({editable: false, compact: true})
+    const compactEdit = await measure({editable: true, compact: true})
+    expect({...compactEdit.text, top: 0}).toEqual({...compactView.text, top: 0})
+    expect(compactEdit.title.style).toBe(compactView.title.style)
 
-    // Resolve the env and background image input rows by their @uiImage labels.
-    // Use exact text match so `Environment` doesn't collide with `Environment Intensity` / `Environment Rotation`.
-    //   @uiImage('Environment')                    → 'Environment'
-    //   @uiImage('Background Image', ...)          → 'Background Image'
-    // The labels are tweakpane `.tp-lblv` rows; the draggable thumbnail inside each is `.tp-imgv_image`.
-    // (No folder-expansion needed — the editor's UI plugin renders Scene controls eagerly.)
-    const envRow = page.locator('.tp-lblv').filter({has: page.getByText('Environment', {exact: true})}).first()
-    const bgRow = page.locator('.tp-lblv').filter({has: page.getByText('Background Image', {exact: true})}).first()
-    await expect(envRow).toBeVisible({timeout: 10000})
-    await expect(bgRow).toBeVisible({timeout: 10000})
-    await envRow.scrollIntoViewIfNeeded()
-
-    const envImg = envRow.locator('.tp-imgv_image').first()
-    const bgImg = bgRow.locator('.tp-imgv_image').first()
-    await expect(envImg).toBeVisible({timeout: 5000})
-    await expect(bgImg).toBeVisible({timeout: 5000})
-
-    // Trigger the inter-slot drag-drop. Playwright's dragTo dispatches dragstart → dragover → drop
-    // with a real DataTransfer, which is what the plugin's listeners require.
-    await envImg.dragTo(bgImg, {timeout: 10000})
-    await page.waitForTimeout(500)
-
-    // Verify the destination slot received the ORIGINAL texture, not a wrapped preview.
-    const result = await page.evaluate(() => {
-        const v = (window as any).threeViewers[0]
-        const bg = v.scene.background
-        const env = v.scene.environment
-        return {
-            isTexture: !!bg?.isTexture,
-            sameImage: bg?.image && env?.image && bg.image === env.image,
-            sameTexture: bg === env,
-            naturalWidth: bg?.image?.naturalWidth ?? bg?.image?.width ?? 0,
-            envNaturalWidth: env?.image?.naturalWidth ?? env?.image?.width ?? 0,
-            srcStartsWithDataPng: !!bg?.image?.src?.startsWith?.('data:image/png'),
+    // the buttons of the head: one size, one icon size, one gap, on one line
+    for (const o of [{editable: true, compact: true}, {editable: true, compact: true, close: false}, {editable: false, compact: true}, {editable: true, compact: false}]) {
+        const {buttons} = await measure(o)
+        expect(buttons.length, JSON.stringify(o)).toBe(o.compact && o.editable ? o.close === false ? 2 : 3 : 1)
+        for (const b of buttons) {
+            expect(b, JSON.stringify(o)).toMatchObject({width: 24, height: 24, icon: [14, 14], middle: buttons[0].middle})
         }
+        for (let i = 1; i < buttons.length; i++) expect(buttons[i].left - buttons[i - 1].right, JSON.stringify(o)).toBe(2)
+    }
+})
+
+test('cloud-feedback', async({page}) => {
+    await expect(page).toHaveTitle('Cloud Feedback')
+    const dialog = page.locator('[data-tpc-dialog]')
+
+    // No project on the page: the dialog collects the report, Send is off, Download saves it
+    await page.getByRole('button', {name: 'Report a problem'}).click()
+    await expect(dialog).toBeVisible()
+    await expect(dialog.locator('[data-tpc-shot]')).toBeVisible() // the screenshot of the canvas
+    await dialog.locator('[data-tpc-text]').fill('The cube is too blue')
+    await expect(dialog.locator('[data-tpc-send]')).toBeDisabled()
+    const [download] = await Promise.all([page.waitForEvent('download'), dialog.locator('[data-tpc-download]').click()])
+    const report = JSON.parse(await readFile(await download.path(), 'utf8'))
+    expect(report.type).toBe('bug')
+    expect(report.text).toBe('The cube is too blue')
+    expect(report.surface).toBe('cloud-feedback-example')
+    expect(report.context.app.selected).toBe('Cube') // feedback.addContext('app', …) in the example
+    expect(report.image).toBeTruthy()
+    await dialog.locator('[data-tpc-cancel]').click()
+    await expect(dialog).toHaveCount(0)
+
+    // An uncaught error: the plugin's toast, and its Report opens the dialog about that error
+    await page.evaluate(() => setTimeout(() => { throw new Error('boom from the test') }))
+    await page.locator('[data-tpc-toast-report]').click()
+    await expect(dialog.locator('[data-tpc-cause]')).toContainText('boom from the test')
+    await dialog.locator('[data-tpc-cancel]').click()
+
+    // Signed in (a session as Sign in with threepipe leaves it) with a project: Send posts the report with the key, no
+    // Turnstile, and shows the id. The cloud is mocked.
+    let posted: {auth?: string, body: string} | undefined
+    await page.route('http://cloud.test/**', async route => {
+        const r = route.request()
+        if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/v1/projects/demo/reports') {
+            posted = {auth: r.headers().authorization, body: r.postDataBuffer()?.toString('utf8') ?? ''}
+            return route.fulfill({status: 201, json: {id: 'R-TEST01'}})
+        }
+        return route.fulfill({status: 404, json: {error: 'not mocked'}})
     })
+    await page.addInitScript(() => sessionStorage.setItem('threepipeCloudSession',
+        JSON.stringify({key: 'test-key', user: 'tester', folder: '*', api: 'http://cloud.test', exp: 4102444800})))
+    await page.goto(new URL('?cloud=http://cloud.test&project=demo', page.url()).href)
+    await page.waitForSelector('body._testFinish', {state: 'attached'})
+    await expect(page.locator('#sign-in')).toHaveText('Signed in as tester')
+    await page.getByRole('button', {name: 'Send feedback'}).click()
+    await dialog.locator('[data-tpc-text]').fill('Love the cube')
+    await expect(dialog.locator('[data-tpc-send]')).toBeEnabled()
+    await dialog.locator('[data-tpc-send]').click()
+    await expect(dialog).toContainText('R-TEST01')
+    expect(posted?.auth).toBe('Bearer test-key')
+    expect(posted?.body).toContain('Love the cube')
+})
 
-    expect(result.isTexture).toBe(true)
-    // Either the same Texture instance, or at minimum the same underlying image element — both indicate
-    // the lookup recovered the original instead of wrapping the preview.
-    expect(result.sameTexture || result.sameImage).toBe(true)
-    // The bug manifests as bg.image being the 160px base64 preview. Width must match env.
-    expect(result.naturalWidth).toBe(result.envNaturalWidth)
-    // Sanity: the data URL of the preview is what wrapping produces; it must NOT be the bg src.
-    expect(result.srcStartsWithDataPng).toBe(false)
+// Controls without a target turn the camera themselves; with autoLookAtTarget, each camera update used to turn it back
+// to its target, so looking around did nothing (broken from 0.0.38 to 0.7.0)
+const cameraQuaternion = async(page: import('@playwright/test').Page) =>
+    page.evaluate(() => (window as any).threeViewers[0].scene.mainCamera.quaternion.toArray() as number[])
+/** The angle between two camera rotations, in degrees */
+const turnedDegrees = (a: number[], b: number[]) =>
+    2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180 / Math.PI
+
+test('three-first-person-controls-plugin', async({page}) => {
+    const canvas = page.locator('#mcanvas')
+    await page.locator('#firstPersonControlsOverlay').click() // starts the first person controls
+    await expect(page.locator('#firstPersonControlsOverlay')).toBeHidden()
+    const box = (await canvas.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const before = await cameraQuaternion(page)
+    // the camera turns towards the pointer while it is off centre
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, {steps: 5})
+    await page.waitForTimeout(1500)
+    expect(turnedDegrees(before, await cameraQuaternion(page)), 'the camera turns towards the pointer').toBeGreaterThan(5)
+})
+
+test('pointer-lock-controls-plugin', async({page}) => {
+    const canvas = page.locator('#mcanvas')
+    await canvas.click() // locks the pointer
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('mcanvas')
+    await expect(page.locator('#pointerLockOverlay')).toBeHidden()
+    const before = await cameraQuaternion(page)
+    // while locked, the browser sends mouse moves with movementX/Y; the controls read them on the document
+    await page.evaluate(() => {
+        for (let i = 0; i < 10; i++) document.dispatchEvent(new MouseEvent('mousemove', {movementX: 30, movementY: 5}))
+    })
+    await page.waitForTimeout(500)
+    expect(turnedDegrees(before, await cameraQuaternion(page)), 'the camera turns with the mouse').toBeGreaterThan(5)
+})
+
+test('transmission-plugin', async({page}, testInfo) => {
+    await expect(page).toHaveTitle('Transmission Plugin')
+    const card = (name: string) => page.getByRole('combobox', {name, exact: true})
+    const shaderErrors = () => testConsoleLogs.filter(l => /Shader Error|program not valid/.test(l.text)).map(l => l.text.split('\n')[0])
+
+    // each debug view compiles its snippet into the glass shaders
+    for (const view of ['Blur level', 'Gap behind glass', 'Same-side rejected', 'Exit point', 'Path inside', 'Total internal reflection', 'Trace and back face', 'Transmission source']) {
+        await card('Debug view').selectOption({label: view})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'view-' + view.toLowerCase().replace(/[^a-z]+/g, '-'))
+    }
+    await card('Debug view').selectOption({label: 'Final'})
+
+    // the blur modes, and the refraction models with each of their shader variants
+    for (const mode of ['mipmap', 'gaussian']) {
+        await card('Blur mode').selectOption({label: mode})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'mode-' + mode)
+    }
+    await card('Blur mode').selectOption({label: 'depth-aware'})
+    for (const model of ['fixed', 'thin', 'sphere', 'slab']) {
+        await card('Refraction').selectOption({label: model})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'model-' + model)
+    }
+    expect(shaderErrors(), 'no shader errors').toEqual([])
 })

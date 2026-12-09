@@ -40,11 +40,15 @@ Run them in the repository root, unless the table says otherwise.
 | `npm run build:all` | Builds the core, every plugin and the examples (turbo, cached) | To test everything as it is deployed |
 | `npm run build-examples` / `npm run watch-examples` | Compiles the examples to JavaScript (once / on change), for `npm run serve` | To test the examples as they are deployed |
 | `npm run serve` | Static server for the built files on http://localhost:9229 | With `build:all`, `build-examples` or `watch-examples` |
+| `npm run lint` | Oxlint with the rules in `.oxlintrc.json` (every rule is an error, the code passes them all) | Before a pull request |
+| `npm run typecheck` | Type-checks the core (TypeScript 7) | Before a pull request |
 | `npm run test:unit` | Unit tests (vitest) | Before a pull request |
 | `npm run test:e2e` | Browser tests (playwright), against the built files | Before a pull request that changes rendering |
 | `npm run check-bundles` | Checks the built bundles: every import is declared, no package is bundled twice | After `build:all`, when a vite config or a dependency changes |
 | `npm run website:dev` | The website (vitepress) | Docs changes |
 | `npm run docs` / `npm run docs-all` | API docs of the core and the website build / the same plus the API docs of every plugin | Docs changes |
+
+Check manually, the linter cannot: a function that returns a Promise is `async` (a sync `throw` in it then rejects the Promise instead of throwing to the caller).
 
 Different from other projects:
 - `dev` starts the dev server (as in vite projects); the watch build of the library is `watch`. Before this change,
@@ -72,8 +76,18 @@ To add a dependency to a plugin, run `npm install <package> -w plugins/<plugin-n
   package bundled twice from different `node_modules` folders (fix: `resolve.dedupe` in that plugin's vite config).
   After a cache restore, a stale file from an earlier build can remain in `dist/`; `npx turbo run build --force` rebuilds.
 
-Every pull request runs `.github/workflows/pr-checks.yml`: `npm ci`, `test:unit`, `build:all` (with the turbo cache),
-`check-bundles` and `test:types`.
+No workflow runs on pull requests. Before a pull request, run `test:unit`, and for build or dependency changes
+`build:all`, `check-bundles` and `test:types`.
+
+Every pull request that changes or adds an example has a preview link to that example's page in its description. So does one that changes rendering. Two separate steps:
+
+1. `npm run build:all`: builds the core, the plugins and the examples (nothing is uploaded).
+2. `npm run cloud:upload-preview -- pr-<number>`: uploads what step 1 built (`dist/`, `examples/`, `plugins/*/dist/`)
+   to threepipe cloud and prints the link; put the link to the example in the pull request
+   (`https://files.threepipe.org/b/threepipe/pr-<number>/examples/<example>/index.html`). The preview stays until cleaned up.
+
+Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access
+link, and follow it. See `services/cloud/README.md`.
 
 ## Building
 
@@ -92,7 +106,24 @@ Turbo options can be passed through, for example `npx turbo run build --filter=@
 
 For core and for each package -
 - Update the package version in `package.json` and add a `## [<version>]` entry to its `CHANGELOG.md`.
-- Merge to `master` on github. The "Publish packages to npm" workflow builds and checks every package whose version is not on npm, waits for the `npm-publish` environment approval, publishes, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+- Merge to `master` on github. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review, waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+- Each package builds with its docs (`npm run build && npm run docs`), in dependency order. A package whose build fails is left out of that release, with the packages that depend on it; the notice lists them and the others are published. `npm run test:types` must pass for any release (it checks the core with plugin-tweakpane); the examples' type check only warns.
+
+### Prereleases
+
+Two branches publish prereleases through the same workflow, with the same checks and approval, under their own npm dist-tag. `latest` does not change, and a range like `^0.6.0` never picks a prerelease.
+
+| Branch | Version | `publishConfig.tag` | Install |
+| --- | --- | --- | --- |
+| `next` | `0.7.0-next.0`, `0.7.0-next.1`, ... | `next` | `npm i threepipe@next` |
+| `lane/rNNN` (a three.js upgrade) | `0.7.0-r172.1`, ... | `three-r172` | `npm i threepipe@three-r172` |
+
+- A prerelease of `dev`: merge `dev` into `next`, set the prerelease version and `"publishConfig": {"tag": "next"}` in each package to publish, add a `## [<version>]` section to that package's own `CHANGELOG.md` (the root one for the core, `plugins/<name>/CHANGELOG.md` for a plugin; the workflow checks it), and push `next`.
+- Every package whose version is not on npm yet must fit the branch, or the run stops before the build: a prerelease with the branch's tag on `next` and `lane/rNNN`, a release version without `publishConfig.tag` on `master`. So `next` and the lanes are never merged back: their version bumps and tags would stop the next release from `master`.
+- A merge of `dev` brings along every version bump of `dev` that `master` has not released yet. Each such package has to become a prerelease with the branch's tag in the same push (or be `private`), else the run stops.
+- Any other branch (a manual run on `dev`) publishes nothing.
+- npm never counts a prerelease as matching a range like `>=0.6.0`, and every plugin has such a peer range on `threepipe`. A project that installs `threepipe@next` (or a lane) with a plugin needs `"overrides": {"threepipe": "$threepipe"}` in its `package.json`, else `npm install` fails with `ERESOLVE` (pnpm and yarn install it as is). See the [FAQ](https://threepipe.org/guide/faq.html#prereleases).
+- After a release from `master`, the dist-tag `next` still points at the last prerelease, which is now older than `latest`. Publish the next prerelease (`0.8.0-next.0`) or move the tag: `npm dist-tag add threepipe@0.7.0 next` (and for each plugin that has a `next`).
 
 See [the Publishing guide](./website/guide/publishing.md) ([live](https://threepipe.org/guide/publishing.html)) for what the workflow does, trusted publishing and common pitfalls.
 
@@ -103,7 +134,9 @@ Checklist
 - Inherit from `AViewerPluginSync`
 - Set a unique `PluginType`
 - Write plugin
+- If the plugin adds DOM UI over the canvas, pick its `z-index` from [UI layers](#ui-layers-z-index)
 - Add jsdoc comments to the class
+- If the plugin loads a library or a file at runtime from a URL (a CDN), keep the URL in a static property that a user can set (like `DRACOLoader2.DRACO_LIBRARY_PATH`), and add it to `./website/notes/dynamically-loaded-files.md`
 - Export classes, functions in `./src/plugins/index.ts`
 - Optionally, use plugin in `./examples/tweakpane-editor/script.ts`
 - Optionally, use plugin in `./examples/model-viewer/script.ts`
@@ -117,6 +150,24 @@ Checklist
 - Add entry to sidebar in `./website/.vitepress/config.ts`
 - Update CHANGELOG.md
 
+## UI layers (z-index)
+
+Plugins that add DOM elements over the canvas use these layers, so the UI stacks the same way with any set of plugins. Use the lowest layer that fits, and do not go above the menu layer.
+
+| z-index | Layer | Examples |
+|---|---|---|
+| `auto` to 49 | Overlays drawn on the canvas | selection overlay, `Object3DWidgetsPlugin` DOM icons (8), `PerfPanelPlugin` pill (12), editor camera frame (40) |
+| 50 | Loading screen | `LoadingScreenPlugin` |
+| 100 to 199 | Viewer UI over the scene | `GridItemList` (100), editor camera pill and card (120), toasts of the viewer dialog in the editor (130), sticky notes and open `PerfPanelPlugin` card (150 + `--ui-raise`: the one pressed last is in front, see `raiseOnPress`) |
+| 200 to 999 | Panels and bars | tweakpane editor `.button-bar` (200), editor frame mode bar (200) and title or status bar (210) |
+| 1000 to 1999 | Floating tools | `TimelineUiPlugin`, `RenderTargetPreviewPlugin`, `GeometryUVPreviewPlugin` (1000) |
+| 2000 to 9998 | Popups and dropdown menus | editor layout menu (2000), sticky notes menus (2000) |
+| 9999 and up | Context menus | `CustomContextMenu` |
+
+Floating panels in the same layer that can overlap (the sticky notes and the open perf card in the same corner) register with `raiseOnPress(element)` (core `utils`) and use `z-index: calc(<layer base> + var(--ui-raise, 0))` in their CSS: a press on one brings it in front of the others, and all stay in their layer.
+
+A layer counts only between elements in the same stacking context: an element inside a parent with its own `z-index` (or `transform`, `filter`, `opacity` below 1) stacks inside that parent.
+
 ## Creating a Package/Plugin package
 
 Checklist
@@ -127,7 +178,9 @@ Checklist
 - Update link in plugin's `CHANGELOG.md` and `README.md`
 - Check `globals` in `vite.config.js`
 - Write plugin/package
+- If the plugin adds DOM UI over the canvas, pick its `z-index` from [UI layers](#ui-layers-z-index)
 - Add jsdoc comments to the classes
+- If the plugin loads a library or a file at runtime from a URL (a CDN), keep the URL in a static property that a user can set (like `DRACOLoader2.DRACO_LIBRARY_PATH`), and add it to `./website/notes/dynamically-loaded-files.md`
 - Export classes, functions in `index.ts`
 - Optionally, use plugin in `./examples/tweakpane-editor/script.ts`
 - Optionally, use plugin in `./examples/model-viewer/script.ts`

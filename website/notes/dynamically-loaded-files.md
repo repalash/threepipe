@@ -22,6 +22,8 @@ By default, these files are loaded from one of the reliable CDNs, or from [three
 
 ### Core
 
+- `BVHPlugin.LIBRARY_MODULE` - The module specifier the BVHPlugin's default loader imports three-mesh-bvh from (a native `import()`, not bundled). Map it in an import map, set a full URL, or pass the module to the plugin instead (`{lib}` or `{load: () => import('three-mesh-bvh')}`).
+  - Default: `three-mesh-bvh`
 - `DRACOLoader2.DRACO_LIBRARY_PATH` - The URL to the Draco decoder/encoder library used for loading compressed 3D models.
   - Default: `https://cdn.jsdelivr.net/gh/google/draco@1.5.6/javascript/`
   - Alternatives:
@@ -48,8 +50,9 @@ DRACOLoader2.SetDecoderWasmBinary(draco_wasm_wrapper, draco_decoder_wasm)
 // sets DRACOLoader2.LibraryValueMap['draco_wasm_wrapper.js'] and ['draco_decoder.wasm']
 ```
 - `Rhino3dmLoader2.LIBRARY_PATH` - The URL to the Rhino3dm library used for loading Rhino 3D models.
-  - Default: `https://cdn.jsdelivr.net/npm/rhino3dm@8.0.1`
+  - Default: `https://cdn.jsdelivr.net/npm/rhino3dm@8.0.1/`
   - Note - Versions since 8.4.0 has issues with several files. Use 8.0.1 for stability.
+  - Note - The `rhino3dm` query parameter of the page URL sets the version in the default URL, e.g. `?rhino3dm=8.4.0`. It is read when the class loads.
 - `MeshOptSimplifyModifierPlugin.SIMPLIFIER_URL` - The URL to the MeshOptimizer library's simplifier module used for mesh simplification.
   - Default: `https://unpkg.com/meshoptimizer@0.20.0/meshopt_simplifier.module.js`
   - Alternative: `https://cdn.jsdelivr.net/gh/zeux/meshoptimizer@master/js/meshopt_simplifier.module.js`
@@ -58,6 +61,11 @@ DRACOLoader2.SetDecoderWasmBinary(draco_wasm_wrapper, draco_decoder_wasm)
   - Alternative: `https://cdn.jsdelivr.net/gh/zeux/meshoptimizer@master/js/meshopt_decoder.module.js`
 - `KTX2LoadPlugin.TRANSCODER_LIBRARY_PATH` - The URL to the Basis Universal transcoder library used for loading KTX2 textures.
   - Default: `https://cdn.jsdelivr.net/gh/BinomialLLC/basis_universal@1.16.4/webgl/transcoder/build/`
+- `FFMPEGRecorder.LIBRARY_PATH` - The folder of the ffmpeg.js worker (`ffmpeg-worker-mp4.js` and `.wasm`) used by `CanvasRecorderPlugin` to encode MP4 videos.
+  - Default: `https://cdn.jsdelivr.net/npm/@repalash/ffmpeg.js@4.2.9005/dist/`
+  - Note - It is read when the MP4 recorder is created. With the default `mimeType` (`video/mp4`), that is when `CanvasRecorderPlugin` is added, so set it before adding the plugin.
+- `TailwindCSSCDNPlugin.CDN_URL` - The URL of the Tailwind CSS script that `TailwindCSSCDNPlugin` adds to the page.
+  - Default: `https://cdn.tailwindcss.com`
 
 ### Packages 
 
@@ -66,6 +74,7 @@ DRACOLoader2.SetDecoderWasmBinary(draco_wasm_wrapper, draco_decoder_wasm)
   - Alternative:
     - `https://cdn.jsdelivr.net/gh/repalash/assimpjs@fbx/`
     - `https://cdn.jsdelivr.net/npm/assimpjs@$0.10.0`
+  - Note - The `assimpjs` query parameter of the page URL sets the git ref in the default URL, e.g. `?assimpjs=fbx`. It is read when the class loads.
 - `AWSClientPlugin.PROXY_URL` - To proxy AWS requests through a CORS proxy. (Required For Cloudflare)
   - Note - Requires setting `AWSClientPlugin.USE_PROXY` to true to enable.
 

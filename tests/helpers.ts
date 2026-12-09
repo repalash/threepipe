@@ -51,6 +51,7 @@ const cachedHosts = [
     'https://cdn.jsdelivr.net/', 'https://raw.githubusercontent.com/',
     'https://demo-assets.pixotronics.com/', 'https://dist.pixotronics.com/',
     'https://dl.polyhaven.org/',
+    'https://api.polyhaven.com/', 'https://acg-download.struffelproductions.com/',
 ]
 
 function cacheKey(url: string) { return url.replace(/[^a-zA-Z0-9._-]/g, '_') }
@@ -334,7 +335,7 @@ export function setupTestHooks() {
             gltfAnim && gltfAnim.setTime(0)
         })
 
-        await page.addStyleTag({content: '#stats-js {display: none !important;} .show-code-btn {display: none !important;} .code-block {display: none !important;}'})
+        await page.addStyleTag({content: '#stats-js, #tp-example-info {display: none !important;}'})
 
         if (timedOut) {
             const screenshotPath = resolve(snapDir + 'timeout-state.png')
