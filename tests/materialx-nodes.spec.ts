@@ -101,6 +101,38 @@ test('materialx-nodes compile', async({page}) => {
             if (msgs.length) r.messages = msgs.map(m => m.slice(0, 500))
             results.push(r)
         }
+        // every input of each surface from a varying: every target of the surface is generated
+        for (const category of mx.mxSupportedSurfaces) {
+            const nd = [...(lib.nodedefsByCategory.get(category) ?? [])].find(n => n.children.some(c => c.tag === 'output' && c.attrs.type === 'surfaceshader'))
+            if (!nd) {
+                results.push({nodedef: 'surface ' + category, error: 'no nodedef', generated: false})
+                continue
+            }
+            const inputs = lib.getNodedefInputs(nd).map(i => {
+                const t = i.attrs.type
+                if (i.attrs.uniform === 'true' || i.attrs.enum || !(t in {float: 1, vector2: 1, vector3: 1, color3: 1})) return ''
+                return `<input name="${i.name}" type="${t}" nodename="s_${t}" />`
+            }).join('')
+            const doc = `<?xml version="1.0"?>
+<materialx version="1.39">${sources}
+  <${category} name="ss" type="surfaceshader" nodedef="${nd.name}">${inputs}</${category}>
+  <surfacematerial name="M_${category}" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+            messages.length = 0
+            shaderError = ''
+            const material = await viewer.load<any>(new File([doc], 'surface_' + category + '.mtlx'))
+            const r: typeof results[number] = {nodedef: 'surface ' + category, generated: !!material?.userData?._materialX}
+            if (!material) r.error = 'not loaded'
+            else {
+                renderer.render(new tp.Mesh(geometry, material), camera)
+                if (shaderError) r.error = shaderError.slice(0, 2000)
+                material.dispose()
+            }
+            // the displacement input of UsdPreviewSurface: a procedural displacement is a known limit
+            const msgs = messages.filter(m => !/GPU stall|with no material property are not used|procedural displacement is not generated/.test(m))
+            if (msgs.length) r.messages = msgs.map(m => m.slice(0, 500))
+            results.push(r)
+        }
         console.warn = origWarn
         console.error = origError
         return results

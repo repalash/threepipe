@@ -184,6 +184,44 @@ describe('surface mappings and material plans', () => {
         expect(Object.keys(sheen.generated)).toEqual(['sheenRoughness'])
     })
 
+    it('keeps the thin film IOR: a property when constant, generated when procedural', () => {
+        const doc = (ior: string, nodes = '') => `<?xml version="1.0"?>
+<materialx version="1.39">
+  ${nodes}
+  <open_pbr_surface name="s" type="surfaceshader">
+    <input name="thin_film_weight" type="float" value="1" />
+    <input name="thin_film_thickness" type="float" value="0.4" />
+    ${ior}
+  </open_pbr_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="s" /></surfacematerial>
+</materialx>`
+        const c = load(doc('<input name="thin_film_ior" type="float" value="1.8" />')).plan
+        expect(c.params).toMatchObject({iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [400, 400]})
+        // the default of open_pbr_surface is 1.4, not the 1.3 of three.js
+        expect(load(doc('')).plan.params.iridescenceIOR).toBeCloseTo(1.4)
+        const p = load(doc('<input name="thin_film_ior" type="float" nodename="t" />', '<time name="tm" type="float" /><add name="t" type="float"><input name="in1" type="float" nodename="tm" /><input name="in2" type="float" value="1" /></add>')).plan
+        expect(Object.keys(p.generated)).toEqual(['iridescenceIOR'])
+        // standard_surface clamps it to the range of three.js
+        const ss = load(`<?xml version="1.0"?>
+<materialx version="1.39">
+  <standard_surface name="s" type="surfaceshader"><input name="thin_film_thickness" type="float" value="300" /><input name="thin_film_IOR" type="float" value="3" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="s" /></surfacematerial>
+</materialx>`).plan
+        expect(ss.params.iridescenceIOR).toBe(2.333)
+    })
+
+    it('blends a surface_unlit with opacity as premultiplied: its colour carries the opacity', () => {
+        const doc = (inputs: string) => `<?xml version="1.0"?>
+<materialx version="1.39">
+  <surface_unlit name="s" type="surfaceshader">${inputs}</surface_unlit>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="s" /></surfacematerial>
+</materialx>`
+        const half = load(doc('<input name="opacity" type="float" value="0.5" />')).plan
+        expect(half.premultipliedAlpha).toBe(true)
+        expect(half.params).toMatchObject({transparent: true, color: [0.5, 0.5, 0.5], opacity: 0.5})
+        expect(load(doc('<input name="emission_color" type="color3" value="1, 0, 0" />')).plan.premultipliedAlpha).toBeUndefined()
+    })
+
     it('a texture in a colour space the GPU cannot decode is generated', () => {
         const {plan} = load(surfaceDoc('<image name="n" type="color3"><input name="file" type="filename" value="a.exr" colorspace="acescg" /></image>'))
         expect(plan.maps).toEqual([])
@@ -306,6 +344,26 @@ describe('MaterialXLoader', () => {
         expect(m.map.source).toBe(m.emissiveMap.source)
         expect(m.map.colorSpace).toBe(tp.SRGBColorSpace)
         expect(m.emissiveMap.colorSpace).toBe(tp.NoColorSpace)
+    })
+
+    it('blends a premultiplied surface_unlit with (One, OneMinusSrcAlpha), not the shader premultiplication', async() => {
+        const {loader} = makeLoader()
+        const doc = (inputs: string) => `<?xml version="1.0"?>
+<materialx version="1.39">
+  <surface_unlit name="s" type="surfaceshader">${inputs}</surface_unlit>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="s" /></surfacematerial>
+</materialx>`
+        const [m] = await loader.parseMaterials(doc('<input name="opacity" type="float" value="0.5" />'), 'x.mtlx') as any[]
+        expect(m).toBeInstanceOf(tp.UnlitMaterial)
+        expect(m.color.toArray()).toEqual([0.5, 0.5, 0.5])
+        expect(m.opacity).toBe(0.5)
+        expect(m.transparent).toBe(true)
+        expect(m.blending).toBe(tp.CustomBlending)
+        // over black: 0.5 * 1 + 0 * (1 - 0.5) = 0.5, the colour of MaterialX (emission * opacity)
+        expect([m.blendSrc, m.blendDst]).toEqual([tp.OneFactor, tp.OneMinusSrcAlphaFactor])
+        expect(m.premultipliedAlpha).toBe(false)
+        const [o] = await loader.parseMaterials(doc(''), 'x.mtlx') as any[]
+        expect(o.blending).toBe(tp.NormalBlending)
     })
 
     it('picks a material by name', async() => {

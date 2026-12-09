@@ -1,5 +1,6 @@
 import {
     ClampToEdgeWrapping,
+    CustomBlending,
     FileLoader,
     FloatType,
     HalfFloatType,
@@ -14,6 +15,8 @@ import {
     NearestFilter,
     NearestMipmapNearestFilter,
     NoColorSpace,
+    OneFactor,
+    OneMinusSrcAlphaFactor,
     PhysicalMaterial,
     RedFormat,
     RepeatWrapping,
@@ -207,6 +210,12 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
             if (cur?.isColor && Array.isArray(value)) cur.setRGB(value[0], value[1], value[2]) // linear, the working colour space
             else if (cur?.isVector2 && Array.isArray(value)) cur.set(value[0], value[1])
             else material[key] = value
+        }
+        if (plan.premultipliedAlpha) {
+            // the colour is multiplied by the opacity in the plan: (One, OneMinusSrcAlpha), for the alpha too
+            material.blending = CustomBlending
+            material.blendSrc = OneFactor
+            material.blendDst = OneMinusSrcAlphaFactor
         }
         await Promise.all(plan.maps.map(async m => {
             if (!(m.slot in material)) return

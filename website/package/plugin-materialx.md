@@ -63,7 +63,7 @@ A `.mtlx` dropped with its textures, or in a zip, finds its textures by their pa
 | MaterialX surface | Material |
 |---|---|
 | `standard_surface`, `open_pbr_surface`, `gltf_pbr`, `UsdPreviewSurface` | `PhysicalMaterial` |
-| `surface_unlit` | `UnlitMaterial` |
+| `surface_unlit` | `UnlitMaterial`; below opacity 1 its colour carries the opacity, blended with (One, OneMinusSrcAlpha) |
 | `displacement` (the `displacementshader` of the material) | `displacementMap`, `displacementScale`, `displacementBias` |
 
 The surface inputs are mapped onto three.js's physical material, as the three.js `MaterialXLoader` of `WebGPURenderer` does: base colour, metalness, roughness, specular, IOR, transmission (with attenuation), coat, sheen, thin film (iridescence), anisotropy, emission, opacity and normals. An input that the material has no property for (like `subsurface`) is reported in the console when its value is not the default. MaterialX BSDF graphs (`layer`, `dielectric_bsdf`, ...) and lights are not loaded.
