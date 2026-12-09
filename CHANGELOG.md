@@ -57,7 +57,7 @@ All notable changes to this project will be documented in this file.
 - `Box3B.expandByObject` passes `ignoreObject` on to the children, so an object it leaves out is left out at any depth, not only at the top (`expandByObjects` takes it too). `RootScene.getBounds` and `getModelBounds` skip nested widgets now; scenes whose bounds included them get tighter bounds and auto near and far planes
 - `AssetManager.unregisterGltfExtension` removes the export hook of the extension from the glTF exporters (it compared the hook's function name with the extension name, so the hook stayed), and `registerGltfExtension` with a name already registered replaces the hook instead of adding a second one
 - `Object3DManager.registerObjectExtension` calls `onRegister` for the objects that were already registered and get the extension, as its documentation says; before, only objects registered later got it
-- threepipe exports `Controls` and `TextureUtils` from three.js, so code that imports them from `three` works with `three` mapped to threepipe. A unit test checks that every three.js export is re-exported
+- threepipe exports `Controls`, `TextureUtils` and `TextureSource` from three.js, so code that imports them from `three` works with `three` mapped to threepipe. A unit test checks that every three.js export is re-exported
 
 
 ### Changed
