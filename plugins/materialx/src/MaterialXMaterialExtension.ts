@@ -1,11 +1,42 @@
-import {type IMaterial, type MaterialExtension, type MaterialExtensionShader, shaderReplaceString} from 'threepipe'
-import {type MxCompiledMaterial, mxCompileMaterial, type MxMaterialUserData, mxSamplerKey} from './glsl/mxCompile'
+import {type IMaterial, type MaterialExtension, type MaterialExtensionShader, ShaderChunk, shaderReplaceString} from 'threepipe'
+import {type MxCompiledMaterial, mxCompileMaterial, type MxMaterialFlags, type MxMaterialUserData, mxSamplerKey} from './glsl/mxCompile'
 import type {MxTarget} from './surfaces'
 
 /** The `userData._materialX` of a material, if it has generated targets */
 export function getMaterialXUserData(material: IMaterial): MxMaterialUserData | undefined {
     const ud = material.userData?._materialX as MxMaterialUserData | undefined
     return ud && typeof ud.document === 'string' && typeof ud.material === 'string' ? ud : undefined
+}
+
+/** If the normal maps of a material read (0, 0, 0) as the flat normal, see {@link MxMaterialFlags.flatZeroNormals} */
+export function mxFlatZeroNormals(material: IMaterial): boolean {
+    return (material.userData?._materialX as MxMaterialFlags | undefined)?.flatZeroNormals === true
+}
+
+/**
+ * The tangent space normal map reads of three.js (`normal_fragment_maps`, `clearcoat_normal_fragment_maps`), and the
+ * same with the check of `mx_normalmap` in MaterialX (libraries/stdlib/genglsl/mx_normalmap.glsl): a sample of
+ * (0, 0, 0) is the flat normal (0, 0, 1).
+ */
+const normalMapReads = (['normal_fragment_maps', 'clearcoat_normal_fragment_maps'] as const).map(chunk => {
+    const [v, map] = chunk === 'normal_fragment_maps' ? ['mapN', 'normalMap'] : ['clearcoatMapN', 'clearcoatNormalMap']
+    const uv = 'v' + map[0].toUpperCase() + map.slice(1) + 'Uv'
+    return {
+        chunk,
+        read: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz * 2.0 - 1.0;`,
+        flat: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz;\n\t${v} = dot( ${v}, ${v} ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : ${v} * 2.0 - 1.0; // as mx_normalmap`,
+    }
+})
+
+/** Adds the check of `mx_normalmap` for a sample of (0, 0, 0) to the normal map reads, see {@link normalMapReads} */
+function flatZeroNormals(fs: string) {
+    for (const {chunk, read, flat} of normalMapReads) {
+        // the chunk may be in the shader already (another extension put it there)
+        fs = fs.replace(`#include <${chunk}>`, () => (ShaderChunk as Record<string, string>)[chunk])
+        if (fs.includes(read)) fs = fs.replace(read, () => flat)
+        else console.warn(`MaterialXMaterialExtension: the normal map read of ${chunk} is not in the shader, a sample of (0, 0, 0) is not the flat normal`)
+    }
+    return fs
 }
 
 /**
@@ -43,6 +74,9 @@ const uniformTargets: Partial<Record<MxTarget, [type: string, name: string]>> = 
  * - `emissive`: `totalEmissiveRadiance`
  * - `ao`: as `aomap_fragment`
  * - the other targets hide their uniform (see `uniformTargets`)
+ *
+ * With `flatZeroNormals` in the user data (see {@link MxMaterialFlags}), the normal maps of three.js read a sample of
+ * (0, 0, 0) as the flat normal, as MaterialX.
  *
  * The code is generated once per document and material (see {@link mxCompileMaterial}) and is the program cache key.
  */
@@ -82,13 +116,14 @@ export class MaterialXMaterialExtension implements MaterialExtension {
         if (p && (p.usesTime || p.usesFrame)) this.usesTime = true
     }
 
-    computeCacheKey = (material: IMaterial) => this._compiled(material)?.key ?? ''
+    computeCacheKey = (material: IMaterial) => (this._compiled(material)?.key ?? '') + (mxFlatZeroNormals(material) ? ':flat0' : '')
 
     parsVertexSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.vertexPars ?? ''
 
     parsFragmentSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.fragmentPars ?? ''
 
     shaderExtender = (shader: MaterialExtensionShader, material: IMaterial) => {
+        if (mxFlatZeroNormals(material) && (material as any).isMeshPhysicalMaterial) shader.fragmentShader = flatZeroNormals(shader.fragmentShader)
         const c = this._compiled(material)
         const p = c?.program
         if (!p) return

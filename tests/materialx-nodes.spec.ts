@@ -64,7 +64,7 @@ test('materialx-nodes compile', async({page}) => {
             messages.length = 0
             shaderError = ''
             const material = await viewer.load<any>(new File([doc], nd.name + '.mtlx'))
-            const r: typeof results[number] = {nodedef: nd.name, generated: !!material?.userData?._materialX}
+            const r: typeof results[number] = {nodedef: nd.name, generated: !!material?.userData?._materialX?.document}
             if (!material) r.error = 'not loaded'
             else {
                 const mesh = new tp.Mesh(geometry, material)
@@ -92,7 +92,7 @@ test('materialx-nodes compile', async({page}) => {
             messages.length = 0
             shaderError = ''
             const material = await viewer.load<any>(new File([doc], 'cs_' + cs + '_' + uv + '.mtlx'))
-            const r: typeof results[number] = {nodedef: 'colorspace ' + cs + ' ' + uv, generated: !!material?.userData?._materialX}
+            const r: typeof results[number] = {nodedef: 'colorspace ' + cs + ' ' + uv, generated: !!material?.userData?._materialX?.document}
             if (!material) r.error = 'not loaded'
             else {
                 renderer.render(new tp.Mesh(geometry, material), camera)
@@ -123,7 +123,7 @@ test('materialx-nodes compile', async({page}) => {
             messages.length = 0
             shaderError = ''
             const material = await viewer.load<any>(new File([doc], 'surface_' + category + '.mtlx'))
-            const r: typeof results[number] = {nodedef: 'surface ' + category, generated: !!material?.userData?._materialX}
+            const r: typeof results[number] = {nodedef: 'surface ' + category, generated: !!material?.userData?._materialX?.document}
             if (!material) r.error = 'not loaded'
             else {
                 renderer.render(new tp.Mesh(geometry, material), camera)

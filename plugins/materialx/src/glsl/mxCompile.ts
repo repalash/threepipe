@@ -24,6 +24,20 @@ export interface MxMaterialUserData {
      * (see `MaterialXLoader.GreyRGBA`), a dropped clamp of a float texture (see `MxMapBinding.unit`)
      */
     generate?: MxTarget[]
+    /** See {@link MxMaterialFlags.flatZeroNormals} */
+    flatZeroNormals?: boolean
+}
+
+/**
+ * The `userData._materialX` of a material from MaterialX with no generated targets: only these flags, read by the
+ * material extension
+ */
+export interface MxMaterialFlags {
+    /**
+     * `normalMap` and `clearcoatNormalMap` read a sample of (0, 0, 0) as the flat normal, as `mx_normalmap` in
+     * MaterialX does (three.js decodes it as (-1, -1, -1)). Set by the loader on a material with one of these maps.
+     */
+    flatZeroNormals?: boolean
 }
 
 /** A material compiled from a document: its plan and the GLSL of its generated targets */

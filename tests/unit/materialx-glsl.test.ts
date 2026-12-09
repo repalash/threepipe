@@ -235,6 +235,48 @@ describe('MaterialXLoader with generated targets', () => {
         // the extension adds the generated code to the program
         const ext = new mx.MaterialXMaterialExtension()
         expect(ext.isCompatible(m)).toBe(true)
-        expect(ext.computeCacheKey!(m)).toBe(compiled.key)
+        expect(ext.computeCacheKey!(m)).toBe(compiled.key + ':flat0') // the normal map reads 0 as the flat normal
+        expect(data.flatZeroNormals).toBe(true)
+    })
+
+    it('reads a normal map sample of (0, 0, 0) as the flat normal, as mx_normalmap', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="i" type="vector3"><input name="file" type="filename" value="n.png" /></image>
+  <normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="i" /></normalmap>
+  <standard_surface name="ss" type="surfaceshader"><input name="normal" type="vector3" nodename="nm" /><input name="coat" type="float" value="1" /><input name="coat_normal" type="vector3" nodename="nm" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(m.normalMap).toBeInstanceOf(tp.Texture)
+        expect(m.clearcoatNormalMap).toBe(m.normalMap)
+        expect(m.userData._materialX).toEqual({flatZeroNormals: true}) // no generated code, only the flag
+        expect(mx.getMaterialXUserData(m)).toBeUndefined()
+
+        const ext = new mx.MaterialXMaterialExtension()
+        expect(ext.computeCacheKey!(m)).toBe(':flat0')
+        const fragmentShader = 'void main() {\n#include <normal_fragment_maps>\n#include <clearcoat_normal_fragment_maps>\n}'
+        const shader = {fragmentShader, vertexShader: '', uniforms: {}} as any
+        ext.shaderExtender!(shader, m, undefined as any)
+        const out: string = shader.fragmentShader
+        expect(out).not.toContain('#include')
+        expect(out).not.toContain('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0')
+        expect(out).toContain('mapN = dot( mapN, mapN ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : mapN * 2.0 - 1.0;')
+        expect(out).toContain('clearcoatMapN = dot( clearcoatMapN, clearcoatMapN ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : clearcoatMapN * 2.0 - 1.0;')
+        expect(out).toContain('mapN.xy *= normalScale;') // the rest of the chunk stays
+
+        // the chunk already in the shader (another extension put it there)
+        const expanded = {fragmentShader: (tp.ShaderChunk as any).normal_fragment_maps, vertexShader: '', uniforms: {}} as any
+        ext.shaderExtender!(expanded, m, undefined as any)
+        expect(expanded.fragmentShader).toContain('mapN = dot( mapN, mapN ) == 0.0')
+
+        // without the flag the shader is not changed
+        const plain = new tp.PhysicalMaterial()
+        const s2 = {fragmentShader, vertexShader: '', uniforms: {}} as any
+        ext.shaderExtender!(s2, plain, undefined as any)
+        expect(s2.fragmentShader).toBe(fragmentShader)
+        expect(ext.computeCacheKey!(plain)).toBe('')
     })
 })

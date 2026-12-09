@@ -33,7 +33,7 @@ import {MxGraph, type MxNode} from './MxGraph'
 import {type MxAddressMode, MxLifter} from './MxExpr'
 import {mxSupportedSurfaces, type MxTarget} from './surfaces'
 import {type MxMaterialPlan, mxUvToThree, type MxTexExpr, texColorSpaceKind} from './MxBinder'
-import {type MxCompiledMaterial, mxCompileNode, type MxMaterialUserData, mxSamplerKey, mxSetCompiledMaterial} from './glsl/mxCompile'
+import {type MxCompiledMaterial, mxCompileNode, type MxMaterialFlags, type MxMaterialUserData, mxSamplerKey, mxSetCompiledMaterial} from './glsl/mxCompile'
 
 /**
  * Options of {@link MaterialXLoader}, passed as `materialx` in the import options:
@@ -192,16 +192,19 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
             const c = generate.length ? mxCompileNode(lifter, node, generate) ?? planned : planned
             const material = await this._createMaterial(c.plan, textures, options)
             material.name = node.name
+            // a normal map reads (0, 0, 0) as the flat normal, as mx_normalmap: the material extension adds that check
+            const flatZeroNormals = c.plan.maps.some(m => (m.target === 'normal' || m.target === 'clearcoatNormal') && (material as any)[m.slot]?.isTexture)
             if (c.program) {
                 // generated targets: the material extension adds the code, its samplers read these textures
                 const ud: MxMaterialUserData = {document: text, material: node.name, url, textures: {}}
                 if (generate.length) ud.generate = generate
+                if (flatZeroNormals) ud.flatZeroNormals = true
                 await Promise.all(c.program.samplers.map(async s => {
                     ud.textures[mxSamplerKey(s)] = await textures.get({...s, uv: identityUv}) ?? null
                 }))
                 material.userData._materialX = ud
                 mxSetCompiledMaterial(text, node.name, c, ud.generate)
-            }
+            } else if (flatZeroNormals) material.userData._materialX = {flatZeroNormals: true} satisfies MxMaterialFlags
             materials.push(material)
         }
         for (const m of doc.messages) (m.level === 'error' ? console.error : console.warn)('MaterialXLoader:', m.message, url)

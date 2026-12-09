@@ -63,6 +63,12 @@ Done: Stage 1 and Stage 2, the `materialx-load` example. Changes from the plan a
   EXRs, `Y`; a packed file through a canvas, read with no colour space conversion as WebGL reads it). Without it the
   Poly Haven materials rendered with roughness 0. When the pixels can't be read (compressed, Node.js) the target is
   generated: the targets are kept in `userData._materialX.generate`, part of the compile cache key.
+- **Zero normal map samples.** `mx_normalmap` (genglsl and genosl) reads a sample of (0, 0, 0) as the flat normal (an
+  unresolved image gives its default, 0), three.js decodes it as (-1, -1, -1). The loader sets
+  `userData._materialX.flatZeroNormals` on a material with `normalMap` or `clearcoatNormalMap`, and the extension
+  replaces the tangent space read of `normal_fragment_maps` and `clearcoat_normal_fragment_maps` with the checked one
+  (part of the program cache key). Scanning the texels at load was not taken: costly for large maps, and compressed
+  normal maps can't be read.
 - **`convert` and `transformmatrix`** go through their nodegraph or `genglsl` implementation, not lifted ops
   (`convert` vector3 to vector4 sets w to 1 in 1.39).
 - **`time`, `frame`.** `time` is `viewer.timeline.time`; `frame` counts the frames in which the timeline time
