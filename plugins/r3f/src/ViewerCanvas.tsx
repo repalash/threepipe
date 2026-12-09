@@ -16,6 +16,7 @@ import {
     PerspectiveCamera2,
     PhysicalMaterial,
     PointLight2,
+    PointsMaterial2,
     RectAreaLight2,
     RootScene,
     SpotLight2,
@@ -233,6 +234,7 @@ declare module '@react-three/fiber' {
         object3D2: ThreeElement<typeof Object3D2>
         physicalMaterial: ThreeElement<typeof PhysicalMaterial>
         unlitMaterial: ThreeElement<typeof UnlitMaterial>
+        pointsMaterial2: ThreeElement<typeof PointsMaterial2>
         directionalLight2: ThreeElement<typeof DirectionalLight2>
         pointLight2: ThreeElement<typeof PointLight2>
         spotLight2: ThreeElement<typeof SpotLight2>
@@ -247,7 +249,7 @@ declare module '@react-three/fiber' {
 // eslint-disable-next-line @typescript-eslint/naming-convention
 const ExtendedThree = {
     Mesh2, MeshLine, LineMaterial2, MeshLineMaterial, BufferGeometry2, Object3D2,
-    PhysicalMaterial, UnlitMaterial,
+    PhysicalMaterial, UnlitMaterial, PointsMaterial2,
     DirectionalLight2, PointLight2, SpotLight2, AmbientLight2, HemisphereLight2, RectAreaLight2,
     PerspectiveCamera2, OrthographicCamera2,
 }

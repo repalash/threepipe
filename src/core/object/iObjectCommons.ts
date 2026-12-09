@@ -1,4 +1,4 @@
-import {Event, Matrix4, Mesh, Vector3} from 'three'
+import {Event, Material, Matrix4, Mesh, Vector3} from 'three'
 import {IMaterial} from '../IMaterial'
 import {IEvent, objectHasOwn} from 'ts-browser-helpers'
 import {IObject3D, IObject3DEventMap, IObjectSetDirtyOptions} from '../IObject'
@@ -12,6 +12,7 @@ import {iMaterialCommons} from '../material/iMaterialCommons'
 import {ILight} from '../light/ILight'
 import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
+import {createPointsGBufferMaterial, pointsRaycastThreshold} from '../../utils/points-material'
 import {ThreeViewer} from '../../viewer'
 
 export const iObjectCommons = {
@@ -324,6 +325,45 @@ export const iObjectCommons = {
                 },
             })
             // todo createNormalMaterial
+        }
+        if (this.isPoints) {
+            // one set before the upgrade (a data property) is kept
+            const own = Object.getOwnPropertyDescriptor(this, 'customGBufferMaterial')
+            if (own && 'value' in own && own.value) this._customGBufferMaterial = own.value
+            // the depth, normal and flags of points as they are drawn (size, shape), see createPointsGBufferMaterial
+            Object.defineProperty(this, 'customGBufferMaterial', {
+                configurable: true,
+                enumerable: true,
+                get: () => {
+                    if (this._customGBufferMaterial) return this._customGBufferMaterial
+                    this._customGBufferMaterial = createPointsGBufferMaterial(this as any)
+                    ownMaterial(this, this._customGBufferMaterial)
+                    return this._customGBufferMaterial
+                },
+                set: (val) => {
+                    this._customGBufferMaterial = val
+                    if (val) val.needsUpdate = true
+                    this.setDirty && this.setDirty({change: 'customGBufferMaterial'})
+                },
+            })
+            // picking: three.js uses one threshold for all points, in world units (1 by default); each threepipe Points
+            // object uses the size of its own points while it's tested, see pointsRaycastThreshold
+            if (!(this as any).__pointsRaycast) {
+                (this as any).__pointsRaycast = true
+                const raycast = this.raycast
+                this.raycast = function(this: IObject3D, raycaster, intersects) {
+                    const params = raycaster.params.Points ??= {threshold: 1}
+                    const threshold = pointsRaycastThreshold(this as any, raycaster)
+                    if (threshold === undefined) return raycast.call(this, raycaster, intersects)
+                    const saved = params.threshold
+                    params.threshold = threshold
+                    try {
+                        raycast.call(this, raycaster, intersects)
+                    } finally {
+                        params.threshold = saved
+                    }
+                }
+            }
         }
 
 
@@ -732,6 +772,28 @@ export const object3DTextureProperties: Set<string> = new Set<string>([])
  * Converts three.js Object3D to IObject3D, setup object events, adds utility methods, and runs objectProcessor.
  * @param parent
  */
+/**
+ * The materials an object made for itself (the GBuffer and shadow materials of Points, made when first used): disposed
+ * with the object (see disposeOwnMaterials). One set on the object from outside isn't in it.
+ */
+const ownMaterials = new WeakMap<IObject3D, Set<Material>>()
+function ownMaterial(object: IObject3D, material: Material) {
+    let set = ownMaterials.get(object)
+    if (!set) ownMaterials.set(object, set = new Set())
+    set.add(material)
+}
+/** Disposes the materials of {@link ownMaterial} that the object still uses, and forgets them (made again if used) */
+function disposeOwnMaterials(object: IObject3D) {
+    const set = ownMaterials.get(object)
+    if (!set) return
+    for (const key of ['_customGBufferMaterial', '_customDepthMaterial', '_customDistanceMaterial'] as const) {
+        const m = (object as any)[key]
+        if (m && set.has(m)) (object as any)[key] = undefined
+    }
+    set.forEach(m => m.dispose())
+    ownMaterials.delete(object)
+}
+
 function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objectProcessor?: IObjectProcessor*/): IObject3D {
     if (!this) return this
     if (!this.userData) this.userData = {}
@@ -794,7 +856,9 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
     if (this.isLineSegments2 || this.isLine2) {
         this.isMesh = true // required for shadows etc
     }
-    if ((this.isMesh || this.isLine) && !this.__meshSetup) {
+    // points too: their material and geometry are set up like those of meshes and lines (forcedOverrideMaterial, the
+    // GBuffer material of createPointsGBufferMaterial, disposal)
+    if ((this.isMesh || this.isLine || this.isPoints) && !this.__meshSetup) {
         this.__meshSetup = true
 
         // todo move this to object3dmanager and remove
@@ -805,7 +869,8 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
         iObjectCommons.initGeometry.call(this)
 
         // from GLTFObject3DExtrasExtension
-        if (!this.userData.__keepShadowDef) {
+        // not for points: three.js draws the shadow map with a depth material that doesn't size points
+        if (!this.userData.__keepShadowDef && !this.isPoints) {
             const mat = Array.isArray(this.material) ? this.material[0] : this.material
             this.castShadow = !mat || !mat.transparent && !mat.transmission
             this.receiveShadow = true
@@ -816,6 +881,7 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
 
             (this.materials || [<IMaterial> this.material]).forEach(m => m?.dispose(false))
             this.geometry?.dispose(false)
+            disposeOwnMaterials(this)
 
             // if (this.material) {
             //     // const oldMats = Array.isArray(this.material) ? [...(this.material as IMaterial[])] : [this.material!]

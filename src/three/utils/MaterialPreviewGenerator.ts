@@ -9,6 +9,7 @@ import {
     Light,
     Mesh,
     PerspectiveCamera,
+    Points,
     Scene,
     SphereGeometry,
     SRGBColorSpace,
@@ -138,6 +139,7 @@ export class MaterialPreviewGenerator implements IDisposable {
     private _resources = new SnapObjectResources()
     private _emptyGeometry = new BufferGeometry()
     private _mesh = new Mesh(this._emptyGeometry)
+    private _points = new Points(this._emptyGeometry)
 
     /**
      * Camera of the offscreen previews (one camera, since three.js keeps some state per camera).
@@ -170,6 +172,7 @@ export class MaterialPreviewGenerator implements IDisposable {
         Object.values(this.shapes).forEach(shape => {
             if (shape.geometry) shape.geometry.dispose()
         })
+        Object.values(this.pointShapes).forEach(geometry => geometry.dispose())
         this._emptyGeometry.dispose()
         this._resources.dispose()
     }
@@ -179,6 +182,21 @@ export class MaterialPreviewGenerator implements IDisposable {
         sphere: new Mesh(withWhiteColors(new SphereGeometry(1, 64, 32))), // smooth at the size of a large preview
         cube: new Mesh(withWhiteColors(new BoxGeometry(1, 1, 1))),
         cylinder: new Mesh(withWhiteColors(new CylinderGeometry(0.5, 0.5, 1))),
+    }
+
+    /**
+     * The geometries of the shapes for a points material (`isPointsMaterial`, as PointsMaterial2): their vertices are the
+     * points, so the cube and the cylinder have more segments than their meshes. Made when first used.
+     */
+    pointShapes: Record<string, BufferGeometry> = {}
+    private _pointShape(shape: string) {
+        let geometry = this.pointShapes[shape]
+        if (!geometry) {
+            geometry = withWhiteColors(shape === 'cube' ? new BoxGeometry(1, 1, 1, 14, 14, 14) :
+                shape === 'cylinder' ? new CylinderGeometry(0.5, 0.5, 1, 48, 14) : new SphereGeometry(1, 64, 32))
+            this.pointShapes[shape] = geometry
+        }
+        return geometry
     }
 
     /**
@@ -198,7 +216,7 @@ export class MaterialPreviewGenerator implements IDisposable {
     generate(material: IMaterial, renderer: IWebGLRenderer, environment?: ITexture|null, shape = 'sphere', options?: Omit<MaterialPreviewOptions, 'environment' | 'shape'>): string {
         if (options?.size) return this.renderToCanvas(material, renderer, {...options, environment, shape}).toDataURL('image/png')
 
-        const object = this._getObject({shape})
+        const object = this._getObject({shape}, material)
         object.material = material
 
         this._scene.add(object)
@@ -236,8 +254,8 @@ export class MaterialPreviewGenerator implements IDisposable {
      * @param options - see {@link MaterialPreviewOptions}
      */
     renderPixels(material: IMaterial, renderer: IWebGLRenderer | WebGLRenderer, options: MaterialPreviewOptions = {}): SnapObjectPixels {
-        const object = this._getObject(options)
-        const isMesh = object === this._mesh
+        const object = this._getObject(options, material)
+        const isMesh = object === this._mesh || object === this._points && options.shape === 'mesh'
         object.material = material
 
         this._scene.add(object)
@@ -281,7 +299,13 @@ export class MaterialPreviewGenerator implements IDisposable {
         return snapPixelsToCanvas(this.renderPixels(material, renderer, options), canvas)
     }
 
-    private _getObject({shape = 'sphere', geometry}: Pick<MaterialPreviewOptions, 'shape' | 'geometry'>): Mesh {
+    private _getObject({shape = 'sphere', geometry}: Pick<MaterialPreviewOptions, 'shape' | 'geometry'>, material?: IMaterial): Mesh | Points {
+        // a points material is drawn as points: the vertices of the shape (or of the given geometry)
+        if ((material as {isPointsMaterial?: boolean} | undefined)?.isPointsMaterial) {
+            if (shape === 'mesh' && geometry) this._points.geometry = geometry
+            else this._points.geometry = this._pointShape(shape === 'mesh' ? 'sphere' : shape in this.shapes ? shape : 'sphere')
+            return this._points
+        }
         if (shape === 'mesh') {
             if (geometry) {
                 this._mesh.geometry = geometry
@@ -295,7 +319,7 @@ export class MaterialPreviewGenerator implements IDisposable {
     }
 
     // the camera distance that fits the bounding sphere of the geometry, in units of the largest side of its bounds (see snapObject camOffset)
-    private _meshCamOffset(object: Mesh, direction = this.meshCameraDirection) {
+    private _meshCamOffset(object: Mesh | Points, direction = this.meshCameraDirection) {
         const geometry = object.geometry
         if (!geometry.boundingBox) geometry.computeBoundingBox()
         if (!geometry.boundingSphere) geometry.computeBoundingSphere()

@@ -7,12 +7,13 @@ import {
     Group,
     ILoader,
     ImportAddOptions,
+    Material,
     Importer,
     Mesh,
     Object3D,
     PhysicalMaterial,
     Points,
-    PointsMaterial,
+    PointsMaterial2,
     Scene,
     estimatePointSize,
     PointCloudLoadOptions,
@@ -190,7 +191,13 @@ export class PCDLoadPlugin extends BaseImporterPlugin {
             const up = options.pcdUpAxis ?? '-y'
             if (up === '-y') points.geometry.rotateX(Math.PI)
             else if (up === 'z') points.geometry.rotateX(-Math.PI / 2)
-            ;(points.material as PointsMaterial).size = options.pointSize ?? estimatePointSize(points.geometry)
+            const loaded = points.material as Material & {vertexColors: boolean}
+            points.material = new PointsMaterial2({
+                size: options.pointSize ?? estimatePointSize(points.geometry),
+                sizeMode: 'world',
+                vertexColors: loaded.vertexColors,
+            })
+            loaded.dispose()
             return points
         }
     }, ['pcd'], ['application/pcd'], false)
@@ -258,8 +265,9 @@ export class XYZLoadPlugin extends BaseImporterPlugin {
         transform(res: BufferGeometry, options: ImportAddOptions & PointCloudLoadOptions): Points|undefined {
             if (!res) return undefined
             if (options.autoCenter) res.center()
-            return new Points(res, new PointsMaterial({
+            return new Points(res, new PointsMaterial2({
                 size: options.pointSize ?? estimatePointSize(res),
+                sizeMode: 'world',
                 vertexColors: res.hasAttribute('color'),
             }))
         }

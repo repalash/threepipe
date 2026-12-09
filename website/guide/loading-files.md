@@ -333,7 +333,8 @@ Adding plugin support for additional formats:
 viewer.addPluginSync(Rhino3dmLoadPlugin)
 const rhinoModel = await viewer.load<IObject3D>('./model.3dm')
 
-// Add support for point clouds
+// Add support for point clouds: a PLY file without faces loads as Points with a PointsMaterial2,
+// its points sized in world units so that neighbouring points about touch (or set pointSize)
 viewer.addPluginSync(PLYLoadPlugin)
 const pointCloud = await viewer.load<IObject3D>('./points.ply')
 

@@ -1,8 +1,8 @@
 import {ILoader, Importer} from '../../assetmanager'
 import {PLYLoader} from 'three/examples/jsm/loaders/PLYLoader.js'
 import {AnyOptions} from 'ts-browser-helpers'
-import {BufferGeometry, Color, Mesh, Points, PointsMaterial} from 'three'
-import {PhysicalMaterial} from '../../core'
+import {BufferGeometry, Color, Mesh, Points} from 'three'
+import {PhysicalMaterial, PointsMaterial2} from '../../core'
 import {estimatePointSize, PointCloudLoadOptions} from '../../three/utils/points'
 import {BaseImporterPlugin} from '../base/BaseImporterPlugin'
 
@@ -25,8 +25,9 @@ export class PLYLoadPlugin extends BaseImporterPlugin {
         transform(res: BufferGeometry, options: AnyOptions & PointCloudLoadOptions): Mesh|Points|undefined {
             if (!res) return undefined
             if (!geometriesWithFaces.has(res) && !res.index) {
-                return new Points(res, new PointsMaterial({
+                return new Points(res, new PointsMaterial2({
                     size: options.pointSize ?? estimatePointSize(res),
+                    sizeMode: 'world',
                     vertexColors: res.hasAttribute('color'),
                 }))
             }
