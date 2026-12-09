@@ -64,7 +64,7 @@ paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pe
 |---|---|
 | Click | Add a corner point at the active end of the path |
 | Click and drag | Add a smooth point and pull out its Bezier handles (symmetric) |
-| Click the other end | Close the path |
+| Click the other end | Close the path (it stays closed in a saved file: `autoClose`) |
 | Click the line | Add a point there |
 | Drag a point or a handle | Move it |
 | Click (a closed path, no active end) | Start a new path |

@@ -410,10 +410,12 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     /** Move a point of the curve being edited to a local position (one undo step) */
     movePoint(index: number, position: Vector3) {
-        const object = this._object, curve = curveOf(object)
-        if (!object || !curve || !getCurveEditPoints(curve)[index]) return
+        const object = this._object, curve = curveOf(object), point = getCurveEditPoints(curve)[index]
+        if (!object || !curve || !point) return
         const before = this._snapshot(object)
+        const from = this._world(object, point.vec)
         setCurveEditPoint(curve, index, position)
+        this._movePending(object, index, from, this._world(object, position))
         this._changed(object, 'move')
         this._record(before, this._snapshot(object))
     }
@@ -568,6 +570,13 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         this.dispatchEvent({type: 'pointChange', object, change})
     }
 
+    /** A move of the active end with the pen on: its free handle (the one of the next point) moves with it (world) */
+    private _movePending(object: IObject3D, index: number, from: Vector3, to: Vector3) {
+        const ends = getCurveEnds(curveOf(object))
+        if (!this._pending || object !== this._object || !ends || index !== (this._activeEnd === 'start' ? ends.start : this._activeEnd === 'end' ? ends.end : -1)) return
+        this._pending.add(to).sub(from)
+    }
+
     private _snapshot(object: IObject3D): CurveState {
         const curve = curveOf(object)!
         return {object, curve, values: snapshotCurve(curve)}
@@ -582,7 +591,9 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         if (this.selectedPoint !== null && this.selectedPoint >= n) this.selectedPoint = null
         if (s.object === this._object) {
             this._pending = null
+            // an undo of a close with the pen on: the pen goes on from the end again
             if (this._closed()) this._activeEnd = null
+            else if (this._pen && !this._activeEnd) this._activeEnd = 'end'
         }
         this._changed(s.object, 'restore')
         if (s.object === this._object) this._update()
@@ -695,17 +706,19 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
      * the release would make it. On a level plane, so a path on the floor stays on it; on a plane facing the camera when
      * the camera looks along the floor.
      */
-    private _pull(p: Vector3, start: Vector2, set: (out: Vector3 | null) => void, undo?: {before: CurveState, object: IObject3D}): ScreenHandleDrag<CurveState> {
+    private _pull(p: Vector3, start: Vector2, set: (out: Vector3 | null) => void, undo?: {before: CurveState, object: IObject3D}): ScreenHandleDrag<CurveState | null> {
         const view = this._viewer!.scene.mainCamera.getWorldDirection(new Vector3())
         const n = Math.abs(view.y) > 0.25 ? UP.clone() : view.negate()
         this._pulling = true
         return {
             origin: p,
             plane: new Plane().setFromNormalAndCoplanarPoint(n, p),
-            before: undo?.before,
+            // with no undo step (the first point, the second one that made the object): a cancel (Esc) puts back the
+            // corner of the press, null
+            before: undo ? undo.before : null,
             record: undo ? 'always' : undefined,
             snapshot: undo ? () => this._snapshot(undo.object) : undefined,
-            restore: undo ? this._restore : undefined,
+            restore: (s) => s ? this._restore(s) : set(null),
             move: (hit, e) => {
                 set(this._layer.pointer(e).distanceTo(start) < CORNER_DRAG ? null : hit.clone())
                 this._layer.redraw()
@@ -724,7 +737,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     }
 
     /** A pen point on the empty canvas: the first one of a new path, the second one (the object), or one more */
-    private _penPoint(e: PointerEvent, s: Vector2): ScreenHandleDrag<CurveState> | boolean {
+    private _penPoint(e: PointerEvent, s: Vector2): ScreenHandleDrag<CurveState | null> | boolean {
         if (!this._activeEnd && this._object) {
             // no end to add to (a closed path): a new path
             this.draw()
@@ -764,7 +777,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     }
 
     /** The drag after a new end point: its handles (a cubic), or the point itself (a spline) */
-    private _pullIn(object: IObject3D, curve: Curve<any>, index: number, p: Vector3, s: Vector2, before?: CurveState): ScreenHandleDrag<CurveState> | boolean {
+    private _pullIn(object: IObject3D, curve: Curve<any>, index: number, p: Vector3, s: Vector2, before?: CurveState): ScreenHandleDrag<CurveState | null> | boolean {
         const handle = this._inHandle(curve, index)
         const undo = before ? {before, object} : undefined
         if (!handle) return this._pointDrag(object, index, before) ?? true
@@ -970,6 +983,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
                 new Plane().setFromNormalAndCoplanarPoint(UP, current) : undefined
         }
         let lastY = origin.y, keepY: number | null = null
+        const last = origin.clone()
         const is3 = (point.vec as Vector3).isVector3
         if (is3) this._dragOrigin = origin
         this._setHint()
@@ -988,6 +1002,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
                 } else keepY = null
                 lastY = p.y
                 mover(this._local(object, p))
+                this._movePending(object, index, last, p)
+                last.copy(p)
                 this._changed(object, 'move', false)
             },
             end: () => {
@@ -1064,7 +1080,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     }
 
     /** A left press on the canvas that no handle took: the pen takes it (a point, or a point on the line) */
-    private _pressCanvas(e: PointerEvent, s: Vector2): ScreenHandleDrag<CurveState> | boolean | undefined {
+    private _pressCanvas(e: PointerEvent, s: Vector2): ScreenHandleDrag<CurveState | null> | boolean | undefined {
         if (!this._pen || !this._viewer) return undefined
         // Space or Alt: the orbit controls rotate, until the button is released
         this._orbit = this._orbitKey(e)

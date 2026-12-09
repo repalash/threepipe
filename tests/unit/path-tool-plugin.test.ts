@@ -770,6 +770,65 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(modelRoot.children).toHaveLength(2)
         })
 
+        test('an undo of the close, with the pen on: the pen goes on from the end of the open path', () => {
+            const {plugin, modelRoot, click, undoManager} = setup({top: true})
+            plugin.draw()
+            click([-2, 0, 0])
+            click([0, 0, 2])
+            click([2, 0, 0])
+            click([-2, 0, 0])
+            expect(plugin.activeEnd).toBe(null)
+            undoManager.undo()
+            const obj = modelRoot.children[0] as any
+            expect(curveOf(obj).curves).toHaveLength(2)
+            expect(plugin.activeEnd).toBe('end')
+            // the next click extends the path, it does not start a new one
+            click([0, 0, -3])
+            expect(modelRoot.children).toHaveLength(1)
+            expect(plugin.editing).toBe(obj)
+            expect(curveOf(obj).curves).toHaveLength(3)
+        })
+
+        test('Esc during the pull of the first and the second point puts back a corner; the pen stays on', async() => {
+            const {plugin, modelRoot, press, ev, screen, key, click} = setup({top: true})
+            plugin.draw()
+            for (const [from, to] of [[[-2, 0, 0], [-2, 0, -1]], [[0, 0, 0], [1, 0, 0]]]) {
+                press(from)
+                win.fire('pointermove', ev(screen(to), {buttons: 1}))
+                await key('Escape')
+                win.fire('pointerup', ev(screen(to)))
+                expect(plugin.pen).toBe(true)
+            }
+            click([2, 0, 2])
+            const obj = modelRoot.children[0] as any
+            const [c0, c1] = curveOf(obj).curves
+            const w = (v: Vector3) => arr(v.clone().add(obj.position))
+            expect(w(c0.v1)).toEqual([-2, 0, 0])
+            expect(w(c0.v2)).toEqual([0, 0, 0])
+            // no free handle left from the cancelled pull
+            expect(w(c1.v1)).toEqual([0, 0, 0])
+        })
+
+        test('a move of the active end moves its free handle too, so the next curve keeps the point smooth', () => {
+            const {plugin, modelRoot, click, drag} = setup({top: true})
+            plugin.draw()
+            click([-2, 0, 0])
+            drag([0, 0, 0], [1, 0, 0])
+            // the active end, at the same height (Shift)
+            drag([0, 0, 0], [0, 0, 1], {shiftKey: true})
+            const obj = modelRoot.children[0] as any
+            const w = (v: Vector3) => arr(v.clone().add(obj.position))
+            expect(w(curveOf(obj).curves[0].v3)).toEqual([0, 0, 1])
+            // and with movePoint
+            const end = tp.getCurveEnds(curveOf(obj))!.end
+            plugin.movePoint(end, new Vector3(0, 0, 2).sub(obj.position))
+            click([2, 0, 3])
+            const [c0, c1] = curveOf(obj).curves
+            expect(w(c0.v2)).toEqual([-1, 0, 2])
+            expect(w(c1.v0)).toEqual([0, 0, 2])
+            expect(w(c1.v1)).toEqual([1, 0, 2])
+        })
+
         test('a click on the line adds a point there (one undo step)', () => {
             const {plugin, modelRoot, click, undoManager} = setup({top: true})
             plugin.draw()

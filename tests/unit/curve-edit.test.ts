@@ -410,6 +410,28 @@ describe('getCurveEnds, extendCurve, closeCurve (the pen)', () => {
         expect(tp.closeCurve(closed)).toBeNull()
     })
 
+    test('closeCurve: a closed path is still closed when loaded from a file (autoClose); an open path whose ends meet is not', () => {
+        const closed = tp.closeCurve(penPath(), {endHandle: v(5, 0, 0), startHandle: v(-1, 0, 0)}) as InstanceType<typeof tp.CurvePath3>
+        expect(closed.autoClose).toBe(true)
+        // the line of a closed path gets no extra point from autoClose: it ends at its start
+        const points = closed.getPoints(4)
+        near(points[points.length - 1], [0, 0, 0])
+        expect(points.filter(p => p.equals(points[0]))).toHaveLength(2)
+        // a file shares no vector
+        const loaded = new tp.CurvePath3().fromJSON(JSON.parse(JSON.stringify(closed.toJSON())))
+        expect(loaded.curves[2]).not.toBe(closed.curves[2])
+        expect(tp.getCurveEnds(loaded)?.closed).toBe(true)
+        const edit = tp.getCurveEditPoints(loaded)
+        expect(edit.filter(p => p.kind === 'anchor')).toHaveLength(3)
+        // the closing joint is one point: a move moves both curves
+        tp.setCurveEditPoint(loaded, 0, v(0, 1, 0))
+        near((loaded.curves[0] as CubicBezierCurve3).v0, [0, 1, 0])
+        near((loaded.curves[2] as CubicBezierCurve3).v3, [0, 1, 0])
+        // an open path with its end on its start (no autoClose) stays open
+        const open = new tp.CurvePath3().fromJSON(JSON.parse(JSON.stringify({...closed.toJSON(), autoClose: false})))
+        expect(tp.getCurveEnds(open)?.closed).toBe(false)
+    })
+
     test('closeCurve: a spline of 3 points is closed; a straight close of 2 anchors is null', () => {
         const spline = tp.closeCurve(new CatmullRomCurve3([v(0, 0, 0), v(1, 1, 0), v(2, 0, 0)])) as CatmullRomCurve3
         expect(spline.closed).toBe(true)

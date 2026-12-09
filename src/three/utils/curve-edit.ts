@@ -20,8 +20,9 @@ export type CurveVector = Vector2 | Vector3
  *
  * The joint of two curves of a path is one point: the end of a curve and the start of the next one. They can be the
  * same `Vector3` (as `PathToolPlugin` makes them) or two equal vectors (a path loaded from a file), `vecs` has each.
- * The end of the last curve and the start of the first one are one point only when they are the same vector (a
- * closed path): an open path whose ends are at the same position stays open.
+ * The end of the last curve and the start of the first one are one point only when they are the same vector, or two
+ * equal vectors of a path with `autoClose` (a closed path, also loaded from a file; {@link closeCurve} sets it): an open
+ * path whose ends are at the same position stays open.
  */
 export interface CurveEditPoint {
     /** The position, in the space of the curve. The first of `vecs` */
@@ -59,7 +60,7 @@ export interface CurveEnds {
     start: number
     /** Index of the last anchor; the same as `start` for a closed path */
     end: number
-    /** A closed spline, or a path whose last curve ends at the start of its first one (the same vector) */
+    /** A closed spline, or a path whose last curve ends at the start of its first one (the same vector, or an equal one with `autoClose`) */
     closed: boolean
 }
 
@@ -172,12 +173,14 @@ function analyze(curve: Curve<any> | undefined | null): Analysis {
         part.segments = kind === 'spline' ? leaf.curve.closed ? n : n - 1 : kind === 'other' ? 0 : 1
         parts.push(part)
     }
-    // a closed path: the end of the last curve is the start of the first one. Only the same vector: an open path
-    // whose end is moved onto its start stays open (an equal position is not a joint here)
+    // a closed path: the end of the last curve is the start of the first one. The same vector, or an equal one in a path
+    // with `autoClose` (a file shares no vector): an open path whose end is moved onto its start stays open
     if (parts.length > 1) {
         const first = parts[0], last = parts[parts.length - 1]
         const a = first.anchorIdx[0], b = last.anchorIdx[last.anchorIdx.length - 1]
-        if (a !== undefined && b !== undefined && a !== b && points[b].vecs.some(v => points[a].vecs.includes(v))) merge(points, parts, b, a)
+        const joint = a !== undefined && b !== undefined && a !== b &&
+            (points[b].vecs.some(v => points[a].vecs.includes(v)) || isPath(curve) && curve.autoClose && same(points[a].vec, points[b].vec))
+        if (joint) merge(points, parts, b, a)
     }
     return {points, parts}
 }
@@ -602,7 +605,8 @@ export interface CloseCurveOptions {
 /**
  * Close an open curve: a spline (3 or more points) becomes closed, a path gets a curve from its last anchor to its
  * first one that shares both vectors (a line when its end curves are lines and there are no handles, else a cubic
- * Bezier with the handles of {@link CloseCurveOptions}). A curve that is not a path becomes a path. The result is a new
+ * Bezier with the handles of {@link CloseCurveOptions}), and `autoClose`, so it is still closed when loaded from a file.
+ * A curve that is not a path becomes a path. The result is a new
  * curve, as with {@link addCurvePoint}. Null for a closed curve, a curve with fewer than 2 anchors (3 for a straight
  * close), or a spline that is part of a path.
  */
@@ -637,6 +641,8 @@ export function closeCurve<T extends Curve<any>>(curve: T, options: CloseCurveOp
         result = path
     }
     path.curves.push(joint)
+    // saved with the path (CurvePath.toJSON), so a loaded path is closed too; it adds no line, as the path ends at its start
+    ;(result as CurvePath<any>).autoClose = true
     updateCurveArcLengths(result)
     return result
 }
