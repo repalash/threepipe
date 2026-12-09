@@ -15,7 +15,7 @@ next:
 [Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/geometry/PathToolPlugin.ts) &mdash;
 [API Reference](https://threepipe.org/docs/classes/PathToolPlugin.html)
 
-PathToolPlugin draws and edits 3D paths on the screen, like the vector edit of Figma: one tool with two states, **edit** (move, add and remove points) and **pen** (draw). It works on any object whose geometry has a curve in `geometry.userData.generationParams.curve`: a `line` of [GeometryGeneratorPlugin](./GeometryGeneratorPlugin), a path that the pen drew, a camera path. A new path is a `line` object with a `CurvePath3` of cubic Bezier curves, so it stays editable as a generated geometry and is saved in a glb.
+PathToolPlugin draws and edits 3D paths on the screen, like the vector edit of Figma: one tool with two states, **edit** (move, add and remove points, make them smooth or sharp) and **pen** (draw). It works on any object whose geometry has a curve in `geometry.userData.generationParams.curve`: a `line` of [GeometryGeneratorPlugin](./GeometryGeneratorPlugin), a path that the pen drew, a camera path. A new path is a `line` object with a `CurvePath3` of cubic Bezier curves, so it stays editable as a generated geometry and is saved in a glb.
 
 ```typescript
 import {ThreeViewer, GeometryGeneratorPlugin, PathToolPlugin, UndoManagerPlugin, PickingPlugin} from 'threepipe'
@@ -39,9 +39,12 @@ paths.active // the tool is on
 paths.pen // the pen is on
 paths.editing // the object, or null (also while a new path has one point)
 
+paths.setPointSmooth(3, true) // an anchor gets handles on one line through it (false: a corner); one undo step
+paths.setSmooth(false) // each anchor a corner: straight segments, the points stay
+
 paths.addEventListener('created', ({object}) => console.log('new path', object.name)) // not on undo or redo
-paths.addEventListener('pointChange', ({object, change}) => {}) // 'move' | 'add' | 'remove' | 'close' | 'restore'
-paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pen))
+paths.addEventListener('pointChange', ({object, change}) => {}) // 'move' | 'add' | 'remove' | 'smooth' | 'close' | 'restore'
+paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pen, paths.selectedPoint))
 ```
 
 ## Edit (the pen off)
@@ -55,6 +58,8 @@ paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pe
 | Click a `+` between two points | Add a point there (a Bezier is split, the shape stays); drag it in the same gesture |
 | <kbd>Alt</kbd> + click a point | Remove it (a Bezier handle goes back to its anchor) |
 | Click a point, then <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Remove it |
+| Double-click a point | Make it smooth (handles on one line through it, parallel to the line between its neighbours, a third of the distance to each), or a corner (sharp: the handles on the point) |
+| <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) + drag a point | Pull out new handles, like the bend tool of Figma: the handle towards the next point follows the pointer, the other one is its mirror. A <kbd>Ctrl</kbd>-click makes the point a corner |
 | <kbd>P</kbd> | Turn the pen on |
 | <kbd>Enter</kbd>, <kbd>Esc</kbd>, or a click away from the line | Done |
 
@@ -66,7 +71,7 @@ paths.addEventListener('stateChange', () => updateToolbar(paths.active, paths.pe
 | Click and drag | Add a smooth point and pull out its Bezier handles (symmetric) |
 | Click the other end | Close the path (it stays closed in a saved file: `autoClose`) |
 | Click the line | Add a point there |
-| Drag a point or a handle | Move it |
+| Drag a point or a handle | Move it; <kbd>Ctrl</kbd> (<kbd>⌘</kbd>) + drag a point pulls out new handles, as in the edit |
 | Click (a closed path, no active end) | Start a new path |
 | <kbd>Shift</kbd> while clicking | Keep the height of the active end (draw in the air) |
 | <kbd>Space</kbd> or <kbd>Alt</kbd> + drag | Rotate the camera (the pen adds no point) |
@@ -90,13 +95,20 @@ The keys are actions in `viewer.actions` (group `Path`), so a UI lists them and 
 | `pathTool.done` | <kbd>Enter</kbd> | The tool is on |
 | `pathTool.back` | <kbd>Esc</kbd> | The tool is on: cancel a drag, else turn the pen off, else done |
 | `pathTool.removePoint` | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | The tool is on |
+| `pathTool.smoothPoint` | none (a double-click on the point) | The tool is on and an anchor is selected: smooth or sharp |
 | `pathTool.axisX`, `pathTool.axisY`, `pathTool.axisZ` | <kbd>X</kbd>, <kbd>Y</kbd>, <kbd>Z</kbd> (also with <kbd>Shift</kbd>) | During the drag of a point of a 3D curve |
 
 While the tool is on, its keys are above the keys of the selection and of the pivot edit (`priority: 2`); the axis locks are also above the axis keys of a gizmo (`priority: 3`, only during a drag). <kbd>Space</kbd> and <kbd>Alt</kbd> are held keys, not actions. A key typed in a text field does nothing.
 
+## Smooth and sharp points
+
+A point is smooth when it has a handle off it; a corner (sharp) has its handles on it, and they are not drawn. The pen makes a corner with a click and a smooth point with a drag; a `+` keeps the shape, so its point is smooth. To change a point, double-click it, <kbd>Ctrl</kbd>-drag it, or select it and use the **Smooth point** / **Sharp point** button in the UI of the plugin (no keyboard needed, so it works on a phone; `pathTool.smoothPoint` for a toolbar). **Smooth all points** and **Sharp all points** change each point of the path and keep the points: sharp makes straight segments.
+
+A line, a quadratic Bezier or a spline has no handles of its own, so a change of a point makes the curve cubic Beziers first, with the same anchors (`curveToBezier`): a line keeps its shape, a quadratic Bezier too, and a spline gets handles along its tangents. The functions are also in `threepipe` for any curve: `isCurvePointSmooth`, `setCurvePointSmooth`, `setCurveSmooth`, `curveToBezier` and `getCurvePointHandles`.
+
 ## Overlay, undo and touch
 
-The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, the axis arrows of the selected point (a 3D curve, the pen off), a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen; the CSS variable `--sh-hint-bottom` on the viewer container puts it above a bar at the bottom). Each drag, add, remove and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
+The overlay is SVG in the viewer container: the line, the points (squares with the pen), the handles, the `+` markers, the axis arrows of the selected point (a 3D curve, the pen off), a preview of the next segment, and a hint at the bottom of the viewer that names the keys of the state (it wraps on a narrow screen; the CSS variable `--sh-hint-bottom` on the viewer container puts it above a bar at the bottom). Each drag, add, remove, smooth or sharp change and close is one undo step with `UndoManagerPlugin`, and the new path object is one too (undo removes it). An undo during a drag ends the drag first. A finger hits a point from at least 22 px. The curve is in the local space of the object, so the object can be moved, rotated and scaled.
 
 The dots of `LineHelper` ([Object3DWidgetsPlugin](./Object3DWidgetsPlugin): the points of a line in the scene) are pickable: a click on one picks the line, so it can be selected and edited.
 

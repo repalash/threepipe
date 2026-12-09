@@ -134,7 +134,7 @@ function setupToolbar(paths: PathToolPlugin) {
         return !!action && (!action.enabled || action.enabled())
     }
 
-    // a line icon like the Lucide icons of the UI (lucideIcon), for the two that it does not have
+    // a line icon like the Lucide icons of the UI (lucideIcon), for the three that it does not have
     const icon = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
     interface Tool {
         label: string,
@@ -154,6 +154,11 @@ function setupToolbar(paths: PathToolPlugin) {
         label: 'Edit', icon: icon('<path d="M4 4l7 17 2.5-7.5L21 11z"/>'),
         action: () => !paths.active ? 'pathTool.editSelected' : paths.pen ? 'pathTool.pen' : 'pathTool.done',
         pressed: () => paths.active && !paths.pen,
+    }, {
+        // the selected point: smooth (pressed) or sharp, as a double-click on it
+        label: 'Smooth', icon: icon('<path d="M3 18C7 10 17 10 21 18"/><path d="M6 12h12"/><circle cx="12" cy="12" r="2"/>'),
+        action: () => 'pathTool.smoothPoint',
+        pressed: () => paths.selectedPoint !== null && paths.isPointSmooth(paths.selectedPoint),
     }, {
         label: 'Delete', icon: lucideIcon('trash-2')!,
         action: () => 'pathTool.removePoint',

@@ -12,16 +12,21 @@ import {
     CurveEditPoint,
     curvePointMover,
     CurveSnapshot,
+    curveToBezier,
     extendCurve,
     getCurveEditPoints,
     getCurveEnds,
+    getCurvePointHandles,
     getCurveSegments,
+    isCurvePointSmooth,
     removeCurvePoint,
     restoreCurve,
     setCurveEditPoint,
+    setCurvePointSmooth,
+    setCurveSmooth,
     snapshotCurve,
 } from '../../three/utils/curve-edit'
-import {formatShortcut} from '../../utils/shortcuts'
+import {formatShortcut, isMacPlatform} from '../../utils/shortcuts'
 import {GeometryGeneratorPlugin} from './GeometryGeneratorPlugin'
 import type {PickingPlugin} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
@@ -34,12 +39,13 @@ export interface PathToolPluginEventMap extends AViewerPluginEventMap {
     editEnd: {object: IObject3D}
     /**
      * The curve of the object changed: a point moved (each pointer move of a drag), was added (also by the pen) or
-     * removed, the path was closed, or an undo, a redo or an Esc put a state back (`restore`)
+     * removed, a point or the path was made smooth or sharp, the path was closed, or an undo, a redo or an Esc put a state
+     * back (`restore`)
      */
-    pointChange: {object: IObject3D, change: 'move' | 'add' | 'remove' | 'close' | 'restore'}
+    pointChange: {object: IObject3D, change: 'move' | 'add' | 'remove' | 'smooth' | 'close' | 'restore'}
     /** The pen made a new path object (at its second point; not on undo or redo) */
     created: {object: IObject3D}
-    /** The tool started or ended, or the pen was turned on or off (for a UI) */
+    /** The tool started or ended, the pen was turned on or off, or the selected point changed (for a UI) */
     stateChange: object
 }
 
@@ -123,7 +129,7 @@ function isVisible(o: Object3D | null): boolean {
 
 /**
  * PathToolPlugin draws and edits 3D paths on the screen, like the vector edit of Figma: one tool with an edit state
- * (move, add and remove points) and a pen (draw). It works on any object whose geometry has a curve in
+ * (move, add and remove points, make them smooth or sharp) and a pen (draw). It works on any object whose geometry has a curve in
  * `geometry.userData.generationParams.curve`: a `line` of {@link GeometryGeneratorPlugin}, a path it drew, a camera path.
  *
  * Start it with {@link draw} (a new path, with the pen on) or {@link edit} (an object), or double-click a line
@@ -140,6 +146,9 @@ function isVisible(o: Object3D | null): boolean {
  * - click a `+` between two points to add one there (and drag it),
  * - <kbd>Alt</kbd> + click a point to remove it, or select it and press <kbd>Delete</kbd> (a Bezier handle goes back to
  *   its anchor),
+ * - double-click a point to make it smooth or sharp (a corner; also {@link toggleSmoothPoint}, a UI button), and
+ *   <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac) + drag a point to pull out new handles; {@link smoothAll} and
+ *   {@link sharpAll} change each point. A line or a spline becomes cubic Beziers, with the same points,
  * - a click away from the line ends the tool.
  *
  * Pen (the pen on):
@@ -193,7 +202,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         linewidth: number
 
     /** The selected point (an index in {@link getPoints}), removed with Delete */
-    selectedPoint: number | null = null
+    @onChange(PathToolPlugin.prototype._selectedChanged)
+        selectedPoint: number | null = null
 
     /**
      * The keys of the tool, as actions (registered in `viewer.actions`, where a UI lists them and the app changes their
@@ -223,6 +233,11 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         id: 'pathTool.removePoint', label: 'Remove the selected point', group: 'Path', shortcut: ['Delete', 'Backspace'], priority: 2,
         enabled: () => this._active,
         run: () => this._removeKey(),
+    }, {
+        // no key: a double-click on the point does it, and a UI button
+        id: 'pathTool.smoothPoint', label: 'Make the selected point smooth or sharp', group: 'Path', priority: 2,
+        enabled: () => this._active && this._selectedAnchor() !== null,
+        run: () => this.toggleSmoothPoint(),
     }, ...(['x', 'y', 'z'] as Axis[]).map((a): ViewerAction => {
         const A = a.toUpperCase()
         return {
@@ -238,6 +253,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     private _pen = false
     /** The object of the path; null while a new path has fewer than 2 points */
     private _object: IObject3D | null = null
+    /** The point of the last press on a handle, for a double-click on it */
+    private _pressedPoint: number | null = null
     /** The end of the path that the pen adds points to */
     private _activeEnd: 'start' | 'end' | null = null
     /** The first point of a new path, before its object (world), and its handle */
@@ -455,7 +472,88 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         return true
     }
 
+    /** True when the point of the curve being edited is smooth (has a handle off it, see `isCurvePointSmooth`) */
+    isPointSmooth(index: number): boolean {
+        return isCurvePointSmooth(curveOf(this._object), index)
+    }
+
+    /**
+     * Make an anchor of the curve being edited smooth (handles on one line through it, from its neighbours) or sharp
+     * (a corner: handles on it), see `setCurvePointSmooth`; one undo step. A line or a spline becomes cubic Beziers.
+     * @returns false when the point is already so, or is not an anchor
+     */
+    setPointSmooth(index: number, smooth: boolean): boolean {
+        const object = this._object, curve = curveOf(object)
+        const res = curve && setCurvePointSmooth(curve, index, smooth)
+        if (!object || !res) return false
+        const before = this._snapshot(object)
+        this._setCurve(object, res.curve)
+        this.selectedPoint = res.index
+        this._syncPending(object)
+        this._changed(object, 'smooth')
+        this._record(before, this._snapshot(object))
+        return true
+    }
+
+    /**
+     * Make each anchor of the curve being edited smooth or sharp (straight segments), see `setCurveSmooth`; the points
+     * stay. One undo step.
+     * @returns false when each anchor is already so
+     */
+    setSmooth(smooth: boolean): boolean {
+        const object = this._object, curve = curveOf(object)
+        const next = curve && setCurveSmooth(curve, smooth)
+        if (!object || !next) return false
+        const before = this._snapshot(object)
+        // the same anchors: the selected one keeps its place among them
+        const anchor = this._selectedAnchor()
+        const res = anchor === null ? null : curveToBezier(curve, anchor)
+        this._setCurve(object, next)
+        this.selectedPoint = res && res.index >= 0 ? res.index : null
+        this._syncPending(object)
+        this._changed(object, 'smooth')
+        this._record(before, this._snapshot(object))
+        return true
+    }
+
+    /** Make the selected point smooth or sharp (the UI button; a double-click on a point does it too) */
+    @uiButton('Smooth point', (p: PathToolPlugin) => ({
+        label: () => p._selectedAnchor() !== null && p.isPointSmooth(p.selectedPoint!) ? 'Sharp point' : 'Smooth point',
+        hidden: () => !p._active || p._selectedAnchor() === null,
+    }))
+    toggleSmoothPoint() {
+        const i = this._selectedAnchor()
+        if (i === null) return
+        this.setPointSmooth(i, !this.isPointSmooth(i))
+        this._update()
+    }
+
+    /** Make each point of the path smooth (the UI button) */
+    @uiButton('Smooth all points', (p: PathToolPlugin) => ({hidden: () => !p._active || !p._object}))
+    smoothAll() {
+        this.setSmooth(true)
+        this._update()
+    }
+
+    /** Make each point of the path sharp: straight segments (the UI button) */
+    @uiButton('Sharp all points', (p: PathToolPlugin) => ({hidden: () => !p._active || !p._object}))
+    sharpAll() {
+        this.setSmooth(false)
+        this._update()
+    }
+
     // region state
+
+    /** The selected point when it is an anchor, else null */
+    private _selectedAnchor() {
+        const i = this.selectedPoint
+        return i !== null && this.getPoints()[i]?.kind === 'anchor' ? i : null
+    }
+
+    private _selectedChanged() {
+        this.uiConfig?.uiRefresh?.(true, 'postFrame')
+        this.dispatchEvent({type: 'stateChange'})
+    }
 
     private _selected(): IObject3D | null {
         return this._viewer?.getPlugin<PickingPlugin>('PickingPlugin')?.getSelectedObject() ?? null
@@ -528,7 +626,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
                 `On the ${this._lock.toUpperCase()} axis · ${k('pathTool.axis' + this._lock.toUpperCase())}Unlock · ${axes}Another axis · ${k('pathTool.back')}Cancel` :
                 `${axes}Lock an axis · <kbd>Shift</kbd> Keep the height · ${k('pathTool.back')}Cancel` :
             !this._pen ?
-                `Drag a point to move it${this._arrowPoint() !== null ? ', or an arrow along its axis' : ''} · Click <b>+</b> to add a point · <kbd>Alt</kbd>-click a point to remove it · ${k('pathTool.pen')}Pen · ${k('pathTool.done')}Done` :
+                `Drag a point to move it${this._arrowPoint() !== null ? ', or an arrow along its axis' : ''} · Click <b>+</b> to add a point · <kbd>Alt</kbd>-click a point to remove it · Double-click a point: smooth or sharp · ${k('pathTool.pen')}Pen · ${k('pathTool.done')}Done` :
                 drawing ?
                     `Click to add a point, drag to curve it · ${this._object ? 'Click the first point to close · ' : ''}<kbd>Shift</kbd> Keep the height · <kbd>Space</kbd>-drag Rotate the view · ${k('pathTool.back')}Stop drawing` :
                     `Click the line to add a point · Click elsewhere for a new path · ${k('pathTool.back')}Stop drawing`
@@ -575,6 +673,14 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const ends = getCurveEnds(curveOf(object))
         if (!this._pending || object !== this._object || !ends || index !== (this._activeEnd === 'start' ? ends.start : this._activeEnd === 'end' ? ends.end : -1)) return
         this._pending.add(to).sub(from)
+    }
+
+    /** With the pen on: the free handle of the active end is the mirror of its handle in the curve, none for a corner */
+    private _syncPending(object: IObject3D) {
+        const curve = curveOf(object), ends = getCurveEnds(curve)
+        if (!this._pen || object !== this._object || !ends || !this._activeEnd) return
+        const m = this._mirror(getCurveEditPoints(curve), this._activeEnd === 'start' ? ends.start : ends.end)
+        this._pending = m ? this._world(object, m) : null
     }
 
     private _snapshot(object: IObject3D): CurveState {
@@ -1015,9 +1121,10 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         }
     }
 
-    private _press(h: ScreenHandle<PathHandle>, e: PointerEvent): ScreenHandleDrag<CurveState> | boolean | undefined {
+    private _press(h: ScreenHandle<PathHandle>, e: PointerEvent): ScreenHandleDrag<CurveState | null> | boolean | undefined {
         const object = this._object
         const d = h.data
+        this._pressedPoint = d.kind === 'point' ? d.index : null
         if (this._pen && this._orbitKey(e)) return undefined
         // the first point of a new path: a press on it does nothing (the second click of a double-click)
         if (d.kind === 'draft') return true
@@ -1038,6 +1145,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
             this._update()
             return true
         }
+        // Cmd on a Mac (Ctrl-click is the context menu there)
+        if ((isMacPlatform() ? e.metaKey : e.ctrlKey) && this.getPoints()[d.index]?.kind === 'anchor') return this._bend(object, d.index, this._layer.pointer(e))
         const curve = curveOf(object), ends = getCurveEnds(curve)
         if (this._pen && ends && !this._closed()) {
             const active = this._activeEnd === 'start' ? ends.start : this._activeEnd === 'end' ? ends.end : -1
@@ -1064,6 +1173,47 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         return this._pointDrag(object, d.index)
     }
 
+    /**
+     * Ctrl-drag (Cmd on a Mac) of an anchor: pull out new handles, as the bend tool of Figma. The handle towards the next
+     * anchor follows the pointer, the other one is its mirror; a click makes the point a corner. One undo step; a line
+     * or a spline becomes cubic Beziers first.
+     */
+    private _bend(object: IObject3D, index: number, s: Vector2): ScreenHandleDrag<CurveState | null> | boolean {
+        const curve = curveOf(object)
+        const res = curve && curveToBezier(curve, index)
+        if (!res || res.index < 0) return true
+        const before = this._snapshot(object)
+        if (res.curve !== curve) this._setCurve(object, res.curve)
+        const points = getCurveEditPoints(res.curve)
+        const {next, prev} = getCurvePointHandles(res.curve, res.index)
+        const a = points[res.index].vec
+        const anchor = new Vector3(a.x, a.y, (a as Vector3).z ?? 0)
+        this.selectedPoint = res.index
+        this._changed(object, 'smooth')
+        this._update()
+        const set = (out: Vector3 | null) => {
+            const o = out ? this._local(object, out) : anchor
+            const m = anchor.clone().multiplyScalar(2).sub(o)
+            if (next !== null) points[next].vecs.forEach(v => v.copy(o as any))
+            if (prev !== null) points[prev].vecs.forEach(v => v.copy(m as any))
+            this._syncPending(object)
+            this._changed(object, 'move', false)
+        }
+        const drag = this._pull(this._world(object, a), s, set, {before, object})
+        const {end, restore} = drag
+        // a cancel (Esc, an undo) restores the press state first: no corner then
+        let cancelled = false
+        drag.restore = (state) => {
+            cancelled = true
+            restore?.(state)
+        }
+        drag.end = (moved) => {
+            if (!moved && !cancelled) set(null)
+            end?.(moved)
+        }
+        return drag
+    }
+
     /** Add a point at `t` of a segment and drag it: one undo step for both, from the state before the add */
     private _insertAt(object: IObject3D, segment: number, t: number, e?: PointerEvent): ScreenHandleDrag<CurveState> | boolean {
         const curve = curveOf(object)
@@ -1081,6 +1231,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     /** A left press on the canvas that no handle took: the pen takes it (a point, or a point on the line) */
     private _pressCanvas(e: PointerEvent, s: Vector2): ScreenHandleDrag<CurveState | null> | boolean | undefined {
+        this._pressedPoint = null
         if (!this._pen || !this._viewer) return undefined
         // Space or Alt: the orbit controls rotate, until the button is released
         this._orbit = this._orbitKey(e)
@@ -1162,7 +1313,16 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     private _onDbl = (e: MouseEvent) => {
         const viewer = this._viewer
-        if (!viewer || this.isDisabled() || !this.editOnDoubleClick || this._pen) return
+        if (!viewer || this.isDisabled() || this._pen) return
+        // on a point of the edited path (its second press, no hover on a touch screen): smooth or sharp
+        const i = this._pressedPoint
+        this._pressedPoint = null
+        if (this._active && i !== null && this.getPoints()[i]?.kind === 'anchor') {
+            this.setPointSmooth(i, !this.isPointSmooth(i))
+            this._update()
+            return
+        }
+        if (!this.editOnDoubleClick) return
         const s = this._layer.pointer(e)
         const found = {object: null as IObject3D | null, d: PICK_DISTANCE}
         viewer.scene.modelRoot.traverseVisible((o) => {

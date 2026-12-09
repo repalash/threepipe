@@ -646,3 +646,185 @@ export function closeCurve<T extends Curve<any>>(curve: T, options: CloseCurveOp
     updateCurveArcLengths(result)
     return result
 }
+
+/** The index of the anchor `index` among the anchors of `points`; -1 for a control point */
+function anchorOrdinal(points: CurveEditPoint[], index: number) {
+    if (points[index]?.kind !== 'anchor') return -1
+    let n = 0
+    for (let i = 0; i < index; i++) if (points[i].kind === 'anchor') n++
+    return n
+}
+
+function anchorAt(points: CurveEditPoint[], ordinal: number) {
+    for (let i = 0, n = 0; i < points.length; i++) if (points[i].kind === 'anchor' && n++ === ordinal) return i
+    return -1
+}
+
+/** The cubic Beziers of a spline: each point gets handles along its Catmull-Rom tangent, so the shape stays close */
+function splineToCubics(c: any, is3: boolean): Curve<any>[] {
+    const pts = c.points as CurveVector[], n = pts.length, closed = !!c.closed
+    // the end of an open spline: a point mirrored past it, as CatmullRomCurve3 does
+    const at = (i: number) => closed ? pts[(i + n) % n] : i < 0 ? lerp(pts[0], pts[1], -1) : i >= n ? lerp(pts[n - 1], pts[n - 2], -1) : pts[i]
+    const C = is3 ? CubicBezierCurve3 : CubicBezierCurve
+    const res: Curve<any>[] = []
+    for (let i = 0; i < (closed ? n : n - 1); i++) {
+        const a = pts[i], b = pts[(i + 1) % n]
+        const h1 = (a.clone() as any).addScaledVector((at(i + 1).clone() as any).sub(at(i - 1)), 1 / 6)
+        const h2 = (b.clone() as any).addScaledVector((at(i + 2).clone() as any).sub(at(i)), -1 / 6)
+        res.push(new (C as any)(a, h1, h2, b))
+    }
+    return res
+}
+
+/**
+ * The curve with each segment as a cubic Bezier, so each anchor has handles: a line gets handles on its anchors (a
+ * corner, the same shape), a quadratic Bezier is elevated (the same shape), a spline gets handles along its tangents
+ * (a close shape). The anchors stay, in the same order. `index` (an anchor of {@link getCurveEditPoints}) gives the
+ * index of the same anchor in the result (-1 for a control point).
+ *
+ * The curve itself when it has only cubic Beziers, else a new curve (a path when it has more than one segment).
+ * Null for a curve with a part of another type (an ellipse).
+ */
+export function curveToBezier<T extends Curve<any>>(curve: T, index = -1): {curve: Curve<any>, index: number} | null {
+    const {points, parts} = analyze(curve)
+    if (!parts.length || parts.some(q => q.kind === 'other' || q.kind === 'spline' && q.curve.points.length < 2)) return null
+    if (parts.every(q => q.kind === 'cubic')) return {curve, index: points[index]?.kind === 'anchor' ? index : -1}
+    const ordinal = anchorOrdinal(points, index)
+    const closed = !!getCurveEnds(curve)?.closed
+    const next = cloneCurve(curve)
+    const a = analyze(next)
+    const is3 = (a.points[0].vec as Vector3).isVector3 === true
+    const C = (is3 ? CubicBezierCurve3 : CubicBezierCurve) as any
+    const convert = (part: Part): Curve<any>[] => {
+        const c = part.curve
+        if (part.kind === 'cubic') return [c]
+        if (part.kind === 'line') return [new C(c.v1, c.v1.clone(), c.v2.clone(), c.v2)]
+        if (part.kind === 'quad') return [new C(c.v0, lerp(c.v0, c.v1, 2 / 3), lerp(c.v2, c.v1, 2 / 3), c.v2)]
+        return splineToCubics(c, is3)
+    }
+    let result: Curve<any>
+    if (isPath(next)) {
+        // from the last part, so the index of each part in its path stays right
+        for (let i = a.parts.length - 1; i >= 0; i--) {
+            const part = a.parts[i]
+            part.parent!.curves.splice(part.indexInParent, 1, ...convert(part))
+        }
+        result = next
+    } else {
+        const curves = convert(a.parts[0])
+        if (curves.length === 1) result = curves[0]
+        else {
+            const path = newPath(is3)
+            path.curves.push(...curves)
+            result = path
+        }
+    }
+    if (closed && isPath(result)) result.autoClose = true
+    updateCurveArcLengths(result)
+    return {curve: result, index: ordinal < 0 ? -1 : anchorAt(getCurveEditPoints(result), ordinal)}
+}
+
+/** The handles of an anchor in {@link getCurveEditPoints}: towards the next anchor and towards the previous one */
+export interface CurvePointHandles {
+    /** The handle towards the next anchor (the first control point of the cubic Bezier after it); null when none */
+    next: number | null
+    /** The handle towards the previous anchor (the second control point of the cubic Bezier before it); null when none */
+    prev: number | null
+}
+
+function partsAt(parts: Part[], index: number) {
+    const ends = (q: Part) => q.anchorIdx[0] !== q.anchorIdx[q.anchorIdx.length - 1]
+    return {
+        after: parts.find(q => q.anchorIdx[0] === index && ends(q)),
+        before: parts.find(q => q.anchorIdx[q.anchorIdx.length - 1] === index && ends(q)),
+    }
+}
+
+/**
+ * The cubic Bezier handles of the anchor `index` of {@link getCurveEditPoints}: one on each side in a path, one at an
+ * end. Both null for a control point, or an anchor of a line or a spline (see {@link curveToBezier}).
+ */
+export function getCurvePointHandles(curve: Curve<any> | undefined | null, index: number): CurvePointHandles {
+    const {points, parts} = analyze(curve)
+    if (points[index]?.kind !== 'anchor') return {next: null, prev: null}
+    const {after, before} = partsAt(parts, index)
+    return {
+        next: after?.kind === 'cubic' ? after.pointIdx[1] : null,
+        prev: before?.kind === 'cubic' ? before.pointIdx[2] : null,
+    }
+}
+
+function isSmooth(points: CurveEditPoint[], parts: Part[], index: number) {
+    if (points[index]?.kind !== 'anchor') return false
+    const a = points[index].vec
+    return parts.some(q => q.kind === 'spline' && q.anchorIdx.includes(index)) ||
+        points.some(c => c.kind === 'control' && c.anchors.includes(index) && !same(c.anchors.length === 1 ? c.vec : lerp(a, c.vec, 2 / 3), a))
+}
+
+/**
+ * True when the anchor `index` of {@link getCurveEditPoints} is smooth: it has a handle that is not on it (a cubic
+ * Bezier handle, or the control point of a quadratic Bezier), or it is a point of a spline. False for a corner (a line,
+ * or handles on the anchor) and for a control point.
+ */
+export function isCurvePointSmooth(curve: Curve<any> | undefined | null, index: number): boolean {
+    const {points, parts} = analyze(curve)
+    return isSmooth(points, parts, index)
+}
+
+/** Set the handles of an anchor (in place): on it (`smooth` false), else on one line through it, see {@link setCurvePointSmooth} */
+function smoothAnchor(points: CurveEditPoint[], parts: Part[], index: number, smooth: boolean) {
+    const {after, before} = partsAt(parts, index)
+    const out = after?.kind === 'cubic' ? after : undefined, inn = before?.kind === 'cubic' ? before : undefined
+    const set = (i: number, p: Vector3) => points[i].vecs.forEach(v => setVec(v, p))
+    const a = toV3(points[index].vec)
+    const n = out && toV3(points[out.anchorIdx[1]].vec), p = inn && toV3(points[inn.anchorIdx[0]].vec)
+    const d = smooth && n && p ? n.clone().sub(p) : null
+    if (d && d.lengthSq() > 1e-18) {
+        d.normalize()
+        set(out!.pointIdx[1], a.clone().addScaledVector(d, n!.distanceTo(a) / 3))
+        set(inn!.pointIdx[2], a.clone().addScaledVector(d, -p!.distanceTo(a) / 3))
+        return
+    }
+    if (n) set(out!.pointIdx[1], smooth ? a.clone().lerp(n, 1 / 3) : a)
+    if (p) set(inn!.pointIdx[2], smooth ? a.clone().lerp(p, 1 / 3) : a)
+}
+
+/**
+ * Make the anchor `index` of {@link getCurveEditPoints} smooth or a corner (sharp):
+ * - smooth: its handles go on one line through it, parallel to the line from the previous anchor to the next one, a
+ *   third of the distance to each of them (at an end of an open curve: towards its neighbour),
+ * - sharp: its handles go on it.
+ *
+ * A curve with a line, a quadratic Bezier or a spline becomes cubic Beziers first (see {@link curveToBezier}). Like
+ * {@link addCurvePoint}, the result is a new curve and the curve is not changed; `index` is the index of the anchor in
+ * the new curve. Null when the anchor is already so ({@link isCurvePointSmooth}), for a control point, or for a curve
+ * that cannot become cubic Beziers.
+ */
+export function setCurvePointSmooth<T extends Curve<any>>(curve: T, index: number, smooth: boolean): {curve: Curve<any>, index: number} | null {
+    if (isCurvePointSmooth(curve, index) === smooth || getCurveEditPoints(curve)[index]?.kind !== 'anchor') return null
+    const res = curveToBezier(curve, index)
+    if (!res || res.index < 0) return null
+    const next = res.curve === curve ? cloneCurve(curve) : res.curve
+    const {points, parts} = analyze(next)
+    smoothAnchor(points, parts, res.index, smooth)
+    updateCurveArcLengths(next)
+    return {curve: next, index: res.index}
+}
+
+/**
+ * Make each anchor of the curve smooth or sharp, see {@link setCurvePointSmooth}; the anchors stay. Sharp makes each
+ * segment straight. The result is a new curve; null when each anchor is already so, or for a curve that cannot become
+ * cubic Beziers.
+ */
+export function setCurveSmooth<T extends Curve<any>>(curve: T, smooth: boolean): Curve<any> | null {
+    const a = analyze(curve)
+    if (!a.points.some((q, i) => q.kind === 'anchor' && isSmooth(a.points, a.parts, i) !== smooth)) return null
+    const res = curveToBezier(curve)
+    if (!res) return null
+    const next = res.curve === curve ? cloneCurve(curve) : res.curve
+    const {points, parts} = analyze(next)
+    // from the positions of the anchors, which do not move: the order does not matter
+    points.forEach((q, i) => q.kind === 'anchor' && smoothAnchor(points, parts, i, smooth))
+    updateCurveArcLengths(next)
+    return next
+}

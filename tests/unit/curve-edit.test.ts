@@ -443,3 +443,109 @@ describe('getCurveEnds, extendCurve, closeCurve (the pen)', () => {
         expect(triangle.curves.map(c => c.type)).toEqual(['LineCurve3', 'LineCurve3', 'LineCurve3'])
     })
 })
+
+describe('corners: sharp and smooth points', () => {
+    /** A pen path of 3 corners: handles on their anchors */
+    function corners() {
+        const a = v(0, 0, 0), b = v(2, 2, 0), c = v(4, 0, 0)
+        const path = new tp.CurvePath3()
+        path.add(new CubicBezierCurve3(a, a.clone(), b.clone(), b))
+        path.add(new CubicBezierCurve3(b, b.clone(), c.clone(), c))
+        return path
+    }
+
+    test('isCurvePointSmooth: corners, handles, splines, quads, lines', () => {
+        const path = corners()
+        expect([0, 3, 6].map(i => tp.isCurvePointSmooth(path, i))).toEqual([false, false, false])
+        expect(tp.isCurvePointSmooth(path, 1)).toBe(false) // a control point
+        expect(tp.isCurvePointSmooth(penPath(), 0)).toBe(true)
+        expect(tp.isCurvePointSmooth(new CatmullRomCurve3([v(0, 0, 0), v(1, 1, 0), v(2, 0, 0)]), 1)).toBe(true)
+        expect(tp.isCurvePointSmooth(new QuadraticBezierCurve3(v(0, 0, 0), v(1, 1, 0), v(2, 0, 0)), 0)).toBe(true)
+        expect(tp.isCurvePointSmooth(new LineCurve3(v(0, 0, 0), v(1, 0, 0)), 0)).toBe(false)
+    })
+
+    test('setCurvePointSmooth: a middle corner gets handles parallel to its neighbours, a third of each distance', () => {
+        const path = corners()
+        const before = tp.getCurveVectors(path).map(arr)
+        const res = tp.setCurvePointSmooth(path, 3, true)!
+        expect(res.index).toBe(3)
+        // the curve is not changed
+        expect(tp.getCurveVectors(path).map(arr)).toEqual(before)
+        const pts = tp.getCurveEditPoints(res.curve)
+        const h = tp.getCurvePointHandles(res.curve, 3)
+        const d = Math.sqrt(8) / 3
+        near(pts[h.next!].vec, [2 + d, 2, 0])
+        near(pts[h.prev!].vec, [2 - d, 2, 0])
+        expect(tp.isCurvePointSmooth(res.curve, 3)).toBe(true)
+        // the other corners stay
+        expect(tp.isCurvePointSmooth(res.curve, 0)).toBe(false)
+        // and back: the handles on the anchor, the same shape as before
+        const sharp = tp.setCurvePointSmooth(res.curve, 3, false)!
+        expect(tp.getCurveVectors(sharp.curve).map(arr)).toEqual(before)
+        // already so: null
+        expect(tp.setCurvePointSmooth(path, 3, false)).toBeNull()
+        expect(tp.setCurvePointSmooth(path, 1, true)).toBeNull()
+    })
+
+    test('setCurvePointSmooth: an end of an open path gets a handle towards its neighbour', () => {
+        const res = tp.setCurvePointSmooth(corners(), 0, true)!
+        const h = tp.getCurvePointHandles(res.curve, 0)
+        expect(h.prev).toBeNull()
+        near(tp.getCurveEditPoints(res.curve)[h.next!].vec, [2 / 3, 2 / 3, 0])
+    })
+
+    test('setCurvePointSmooth: lines become cubic Beziers, the anchors stay', () => {
+        const lines = tp.addCurvePoint(new LineCurve3(v(0, 0, 0), v(4, 0, 0)), 0)!.curve
+        tp.setCurveEditPoint(lines, 1, v(2, 2, 0))
+        const res = tp.setCurvePointSmooth(lines, 1, true)!
+        const curve = res.curve as InstanceType<typeof tp.CurvePath3>
+        expect(curve.curves.map(c => c.type)).toEqual(['CubicBezierCurve3', 'CubicBezierCurve3'])
+        // the joint is still one vector
+        expect((curve.curves[0] as CubicBezierCurve3).v3).toBe((curve.curves[1] as CubicBezierCurve3).v0)
+        const anchors = tp.getCurveEditPoints(curve).filter(p => p.kind === 'anchor').map(p => arr(p.vec))
+        expect(anchors).toEqual([[0, 0, 0], [2, 2, 0], [4, 0, 0]])
+        expect(tp.getCurveEditPoints(curve)[res.index].vec).toBe((curve.curves[0] as CubicBezierCurve3).v3)
+        // the end anchors stay corners
+        expect(tp.isCurvePointSmooth(curve, 0)).toBe(false)
+    })
+
+    test('curveToBezier: a quadratic Bezier keeps its shape; a spline keeps its points; an ellipse is null', () => {
+        const quad = new QuadraticBezierCurve3(v(0, 0, 0), v(1, 2, 0), v(2, 0, 0))
+        const cubic = tp.curveToBezier(quad, 2)!
+        expect(cubic.curve.type).toBe('CubicBezierCurve3')
+        expect(cubic.index).toBe(3)
+        for (const t of [0.2, 0.5, 0.8]) near(cubic.curve.getPoint(t), arr(quad.getPoint(t)))
+        const spline = new CatmullRomCurve3([v(0, 0, 0), v(1, 1, 0), v(2, 0, 0), v(3, 1, 0)], true, 'catmullrom', 0.5)
+        const res = tp.curveToBezier(spline, 2)!
+        const path = res.curve as InstanceType<typeof tp.CurvePath3>
+        expect(path.curves).toHaveLength(4)
+        expect(tp.getCurveEnds(path)?.closed).toBe(true)
+        expect(path.autoClose).toBe(true)
+        expect(arr(tp.getCurveEditPoints(path)[res.index].vec)).toEqual([2, 0, 0])
+        // a uniform Catmull-Rom spline is the same curve as its Beziers
+        near(path.curves[1].getPoint(0.5), arr(spline.getPoint(1.5 / 4)), 1e-4)
+        // only cubics: the same curve
+        const pen = penPath()
+        expect(tp.curveToBezier(pen)!.curve).toBe(pen)
+        expect(tp.curveToBezier(new EllipseCurve(0, 0, 1, 1) as any)).toBeNull()
+    })
+
+    test('setCurveSmooth: each anchor, the closed joint too; sharp makes straight segments', () => {
+        const closed = tp.closeCurve(corners())!
+        const smooth = tp.setCurveSmooth(closed, true)!
+        const anchors = tp.getCurveEditPoints(smooth).map((p, i) => ({p, i})).filter(({p}) => p.kind === 'anchor')
+        expect(anchors).toHaveLength(3)
+        expect(anchors.every(({i}) => tp.isCurvePointSmooth(smooth, i))).toBe(true)
+        // the joint of the close: a handle on each side
+        const h = tp.getCurvePointHandles(smooth, 0)
+        expect(h.next).not.toBeNull()
+        expect(h.prev).not.toBeNull()
+        const sharp = tp.setCurveSmooth(smooth, false)!
+        expect(tp.getCurveEditPoints(sharp).filter(p => p.kind === 'control').every(p => p.vec.equals(tp.getCurveEditPoints(sharp)[p.anchors[0]].vec))).toBe(true)
+        expect(tp.setCurveSmooth(sharp, false)).toBeNull()
+        // 2D: a line path of SplineCurve points
+        const flat = tp.setCurveSmooth(new SplineCurve([new Vector2(0, 0), new Vector2(1, 1), new Vector2(2, 0)]), false)!
+        expect(tp.getCurveEditPoints(flat).filter(p => p.kind === 'anchor')).toHaveLength(3)
+        expect((tp.getCurveEditPoints(flat)[0].vec as any).isVector2).toBe(true)
+    })
+})

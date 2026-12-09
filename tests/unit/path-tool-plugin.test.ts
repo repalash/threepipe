@@ -240,10 +240,17 @@ describe('PathToolPlugin', {timeout}, () => {
             const children = (plugin.uiConfig.children ?? []).map((c: any) => typeof c === 'function' ? c() : c).flat()
             const label = (c: any) => typeof c.label === 'function' ? c.label() : c.label
             expect(plugin.uiConfig.label).toBe('Path Tool')
-            expect(children.map(label)).toEqual(['Enabled', 'Edit on double-click', 'New path color', 'New path width', 'Draw path', 'Edit selected line'])
-            const [draw, edit] = [children[4], children[5]]
+            expect(children.map(label)).toEqual(['Enabled', 'Edit on double-click', 'New path color', 'New path width', 'Draw path', 'Edit selected line', 'Smooth point', 'Smooth all points', 'Sharp all points'])
+            const [draw, edit, smooth, smoothAll] = [children[4], children[5], children[6], children[7]]
+            const hidden = (c: any) => !!c.hidden?.()
+            expect([hidden(smooth), hidden(smoothAll)]).toEqual([true, true])
             plugin.edit(line(spline()))
             expect([label(draw), label(edit)]).toEqual(['Pen', 'Done'])
+            // the point buttons with a selected anchor, the path buttons while editing
+            expect([hidden(smooth), hidden(smoothAll)]).toEqual([true, false])
+            plugin.selectedPoint = 1
+            expect(hidden(smooth)).toBe(false)
+            expect(label(smooth)).toBe('Sharp point') // a point of a spline is smooth
             plugin.setPen(true)
             expect(label(draw)).toBe('Stop drawing')
             plugin.enabled = false
@@ -254,7 +261,7 @@ describe('PathToolPlugin', {timeout}, () => {
         test('the keys are actions of the viewer, removed with the plugin', () => {
             const {plugin, viewer} = setup()
             const ids = viewer.actions.list('Path').map((a: any) => a.id)
-            const tool = ['pathTool.pen', 'pathTool.done', 'pathTool.back', 'pathTool.removePoint']
+            const tool = ['pathTool.pen', 'pathTool.done', 'pathTool.back', 'pathTool.removePoint', 'pathTool.smoothPoint']
             const axes = ['pathTool.axisX', 'pathTool.axisY', 'pathTool.axisZ']
             expect(ids).toEqual(['pathTool.draw', 'pathTool.editSelected', ...tool, ...axes])
             expect(viewer.actions.shortcutOf('pathTool.draw')).toBe('Shift+KeyP')
@@ -620,6 +627,88 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(plugin.active).toBe(true)
             click(new Vector3(0, -3, 0))
             expect(plugin.active).toBe(false)
+        })
+
+        test('double-click a point: smooth, again: sharp; lines become cubic Beziers; one undo step each', () => {
+            const {plugin, viewer, line, click, canvas, ev, screen, undoManager, hint} = setup()
+            const lines = twoLines()
+            const o = line(lines)
+            plugin.edit(o)
+            expect(hint().innerHTML).toContain('Double-click a point: smooth or sharp')
+            const changes: string[] = []
+            plugin.addEventListener('pointChange', ({change}) => changes.push(change))
+            const dbl = (p: number[]) => {
+                click(p)
+                click(p)
+                canvas.fire('dblclick', ev(screen(p)))
+            }
+            dbl([0, 0, 0])
+            expect(changes).toEqual(['smooth'])
+            const curve = curveOf(o)
+            expect(curve.curves.map((c: any) => c.type)).toEqual(['CubicBezierCurve3', 'CubicBezierCurve3'])
+            expect(plugin.selectedPoint).toBe(3)
+            expect(plugin.isPointSmooth(3)).toBe(true)
+            const {next, prev} = tp.getCurvePointHandles(curve, 3)
+            expect(arr(plugin.getPoints()[next!].vec)).toEqual([1, 0, 0])
+            expect(arr(plugin.getPoints()[prev!].vec)).toEqual([-1, 0, 0])
+            // the action of the selected point (a UI button, the toolbar of the example)
+            expect(viewer.actions.get('pathTool.smoothPoint').enabled()).toBe(true)
+            dbl([0, 0, 0])
+            expect(plugin.isPointSmooth(3)).toBe(false)
+            undoManager.undo()
+            expect(plugin.isPointSmooth(3)).toBe(true)
+            undoManager.undo()
+            // the lines come back
+            expect(curveOf(o)).toBe(lines)
+            expect(anchors(o)).toEqual([[-3, 0, 0], [0, 0, 0], [3, 0, 0]])
+            // a double-click away from the points: no change, the tool stays on the line
+            canvas.fire('dblclick', ev(screen([1.5, 0, 0])))
+            expect(curveOf(o)).toBe(lines)
+            expect(plugin.editing).toBe(o)
+        })
+
+        test('Ctrl-drag a point pulls out mirrored handles, one undo step; a Ctrl-click makes it a corner', () => {
+            const {plugin, line, drag, click, undoManager} = setup()
+            const lines = twoLines()
+            const o = line(lines)
+            plugin.edit(o)
+            drag([0, 0, 0], [1, 1, 0], {ctrlKey: true})
+            const curve = curveOf(o)
+            expect(curve).not.toBe(lines)
+            const {next, prev} = tp.getCurvePointHandles(curve, 3)
+            // on the plane facing the camera (it looks along z)
+            expect(near(plugin.getPoints()[next!].vec as Vector3, [1, 1, 0])).toBe(true)
+            expect(near(plugin.getPoints()[prev!].vec as Vector3, [-1, -1, 0])).toBe(true)
+            expect(anchors(o)).toEqual([[-3, 0, 0], [0, 0, 0], [3, 0, 0]])
+            click([0, 0, 0], {ctrlKey: true})
+            expect(plugin.isPointSmooth(3)).toBe(false)
+            undoManager.undo()
+            expect(plugin.isPointSmooth(3)).toBe(true)
+            undoManager.undo()
+            expect(curveOf(o)).toBe(lines)
+        })
+
+        test('Smooth all and Sharp all: each point, the points stay; Esc cancels a Ctrl-drag', async() => {
+            const {plugin, line, press, ev, screen, key, undoManager} = setup()
+            const o = line(bezierPath())
+            plugin.edit(o)
+            plugin.selectedPoint = 3
+            plugin.sharpAll()
+            const pts = plugin.getPoints()
+            expect(pts.filter(p => p.kind === 'control').every(p => p.vec.equals(pts[p.anchors[0]].vec))).toBe(true)
+            expect(plugin.selectedPoint).toBe(3)
+            expect(plugin.setSmooth(false)).toBe(false)
+            plugin.smoothAll()
+            expect([0, 3, 6].map(i => plugin.isPointSmooth(i))).toEqual([true, true, true])
+            expect(anchors(o)).toEqual([[-3, 0, 0], [0, 0, 0], [3, 0, 0]])
+            const smooth = tp.snapshotCurve(curveOf(o)).map(([, v]) => arr(v))
+            press([0, 0, 0], {ctrlKey: true})
+            win.fire('pointermove', ev(screen([1, 2, 0]), {buttons: 1, ctrlKey: true}))
+            await key('Escape')
+            expect(tp.snapshotCurve(curveOf(o)).map(([, v]) => arr(v))).toEqual(smooth)
+            undoManager.undo()
+            undoManager.undo()
+            expect(arr(plugin.getPoints()[1].vec)).toEqual([-3, 1.5, 0])
         })
 
         test('double-click on a line edits it', () => {
