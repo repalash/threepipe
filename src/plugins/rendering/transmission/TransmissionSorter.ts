@@ -161,8 +161,8 @@ export class TransmissionSorter {
     private _isVolume: (material: Material) => boolean = () => false
 
     // The containment only changes with the objects, their geometry (its buffers and topology: transmissionGeometryKey),
-    // their transforms (and instances), which ones are volumes and the clipping (not the camera): it is found again only
-    // then. A centre is inside a closed mesh when the rays from it cross the mesh an odd number of times, and not cut away
+    // their transforms (and instances, the pose of a skinned mesh, the reach of a displacement: what moves their
+    // spheres), which ones are volumes and the clipping (not the camera): it is found again only then. A centre is inside a closed mesh when the rays from it cross the mesh an odd number of times, and not cut away
     // there by the clipping of the volume's material. An instanced or batched mesh is not a container (the test is of the
     // base geometry).
     private _updateContainers(objects: Object3D[], isVolume: (material: Material) => boolean, clipping?: TransmissionTracerClipping) {
@@ -176,7 +176,8 @@ export class TransmissionSorter {
             return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && wallOf(m, isVolume) ?
                 'v' + (transmissionDisplaces(m) ? 'd' : '') + (local && m.clippingPlanes?.length ? (m.clipIntersection ? 'i' : 'u') + planesKey(m.clippingPlanes) : '') : '-').join('') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') +
-                (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + o.matrixWorld.elements.join(',')
+                (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + (mesh.isSkinnedMesh ? sphereKey(this._posed.get(o)) : '') +
+                'r' + displacementReach(o) + ':' + o.matrixWorld.elements.join(',')
         }).join(';')
         if (key === this._containersKey) return
         this._containersKey = key
