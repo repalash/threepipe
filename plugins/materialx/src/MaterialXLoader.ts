@@ -350,13 +350,12 @@ function greyCopy(texture: ITexture, data: unknown): ITexture {
 }
 
 /**
- * Loads each file once and gives one texture per use (file and settings), cloning the loaded texture (the image is
- * shared) when a file is used with different settings.
+ * Loads each file once and gives one texture per use (file and settings): a clone of the loaded texture (the image is
+ * shared), which is never changed.
  */
 class TextureCache {
     private readonly _files = new Map<string, Promise<ITexture | undefined>>()
     private readonly _uses = new Map<string, ITexture>()
-    private readonly _configured = new Set<ITexture>()
     private readonly _greys = new Map<string, Promise<ITexture | null | undefined>>()
 
     constructor(readonly loader: MaterialXLoader, readonly url: string, readonly options: MaterialXImportOptions) {}
@@ -421,8 +420,9 @@ class TextureCache {
         if (!base) return undefined
         const again = this._uses.get(key) // set while loading
         if (again) return again
-        const texture = this._configured.has(base) ? base.clone() as ITexture : base
-        this._configured.add(texture)
+        // a clone per use (the image is shared): the importer caches the loaded texture by url, so it is also the
+        // texture of other documents, which configure it for their own use
+        const texture = base.clone() as ITexture
         MaterialXLoader.ConfigureTexture(texture, tex)
         this._uses.set(key, texture)
         return texture

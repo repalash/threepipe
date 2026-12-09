@@ -372,6 +372,21 @@ describe('MaterialXLoader', () => {
         expect(wood.anisotropy).toBe(0.5)
     })
 
+    it('does not change a texture the importer caches: two documents with one file and different tiling', async() => {
+        const cache = new Map<string, any>()
+        const {loader} = makeLoader([], url => {
+            if (!cache.has(url)) cache.set(url, new tp.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1))
+            return cache.get(url) // the same object for a url, as AssetImporter.importPath gives
+        })
+        const tiled = (n: number) => surfaceDoc(`<tiledimage name="n" type="color3"><input name="file" type="filename" value="a.png" /><input name="uvtiling" type="vector2" value="${n}, ${n}" /></tiledimage>`)
+        const [a] = await loader.parseMaterials(tiled(2), 'x.mtlx') as any[]
+        const [b] = await loader.parseMaterials(tiled(5), 'x.mtlx') as any[]
+        expect(a.map.repeat.toArray()).toEqual([2, 2])
+        expect(b.map.repeat.toArray()).toEqual([5, 5])
+        expect(a.map.source).toBe(b.map.source) // one image
+        expect(cache.get('a.png').repeat.toArray()).toEqual([1, 1]) // the importer's texture is not changed
+    })
+
     it('one file in two colour spaces gives two textures', async() => {
         const {loader, loaded} = makeLoader()
         const [m] = await loader.parseMaterials(surfaceDoc(`<image name="n" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture" /></image>
