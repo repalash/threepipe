@@ -16,7 +16,7 @@ pageClass: webgi-plugins-page
 
 # @threepipe/webgi-plugins
 
-<p class="tagline">Realtime photo-realistic 3D rendering <span class="badge">Free Forever</span></p>
+<p class="tagline">Realtime photo-realistic 3D rendering <span class="badge">Apache 2.0</span></p>
 
 `webgi` enables 3D rendering directly in the browser with advanced post-processing effects, global illumination, and easy-to-use APIs for building interactive 3D model viewers, configurators, and editors, making it ideal for e-commerce, product showcases, and creative applications.
 
@@ -32,7 +32,7 @@ The plugins are added to a [threepipe](../guide/introduction) viewer. The viewer
 npm install threepipe @threepipe/webgi-plugins
 ```
 
-License: webgi Free Forever License from version 1.0.0, see the package LICENSE. Earlier releases keep the license they shipped with.
+License: Apache 2.0 from the release after 0.8.0, like threepipe; see the package LICENSE. Earlier releases keep the license they shipped with.
 
 ## Plugins
 
