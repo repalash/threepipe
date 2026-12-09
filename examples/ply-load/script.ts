@@ -13,7 +13,7 @@ import {
 } from 'threepipe'
 import {createExampleCard} from '../examples-utils/example-card.js'
 import {modelStats} from '../examples-utils/model-stats.js'
-import {arrange, setupStage} from '../examples-utils/stage.js'
+import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
 // Scans of primate skulls from the Smithsonian's National Museum of Natural History (CC0), as binary PLY
 const base = 'https://samples.threepipe.org/loaders/ply/'
@@ -79,7 +79,7 @@ async function init() {
     viewer.scene.mainCamera.position.set(0, 1.3, 2.6)
     viewer.scene.mainCamera.target.set(0, 0.3, 0)
     viewer.scene.mainCamera.setDirty()
-    await viewer.fitToView(undefined, 1.1)
+    frame(viewer, 1)
 
     const stats = modelStats(viewer)
     createExampleCard(viewer, {

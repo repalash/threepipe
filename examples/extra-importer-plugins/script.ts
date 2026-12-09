@@ -1,8 +1,8 @@
 import {
     _testFinish, _testStart,
+    DropzonePlugin,
     GLTFAnimationPlugin,
     HemisphereLight,
-    ImportAddOptions,
     IObject3D,
     LoadingScreenPlugin,
     ThreeViewer,
@@ -23,6 +23,8 @@ import {
     VTKLoadPlugin,
     XYZLoadPlugin,
 } from '@threepipe/plugins-extra-importers'
+import {createExampleCard} from '../examples-utils/example-card.js'
+import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
 async function init() {
 
@@ -59,9 +61,7 @@ async function init() {
 
     viewer.getPlugin(GLTFAnimationPlugin)!.autoplayOnLoad = true
 
-    viewer.scene.mainCamera.autoNearFar = false
-
-    viewer.scene.setBackgroundColor('#555555')
+    setupStage(viewer, {background: '#dcd8d0'})
     // in the root, not the model root: replacing the model (a drop, disposeSceneObjects) keeps the light
     viewer.scene.addObject(new HemisphereLight(0xffffff, 0x444444, 2), {addToRoot: true})
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
@@ -90,23 +90,47 @@ async function init() {
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vrml/meshWithTexture.wrl',
     ]
 
-    const options: ImportAddOptions = {
-        autoScale: true,
-        autoCenter: true,
-        autoScaleRadius: 0.5,
-        clearSceneObjects: false,
+    // all at once, each one the same size, in rows on the ground
+    const loadStart = performance.now()
+    const results = await Promise.allSettled(urls.map(async url => viewer.load<IObject3D>(url, {autoScale: false, autoCenter: false})))
+    const loadMs = Math.round(performance.now() - loadStart)
+    const models = results.map((r, i) => {
+        const object = r.status === 'fulfilled' ? r.value : undefined
+        const file = urls[i].split('/').pop()!
+        if (object) object.name = file
+        return {file, ext: file.split('.').pop()!.replace(/_Packed$/, ''), object}
+    }).filter(m => m.object)
+    arrange(models.map(m => m.object), {size: 1, gap: 0.6, columns: 5})
+
+    viewer.scene.mainCamera.position.set(0, 4, 6)
+    viewer.scene.mainCamera.target.set(0, 0, 0)
+    viewer.scene.mainCamera.setDirty()
+    frame(viewer, 1)
+
+    // fly to one model, or back to all of them
+    const state = {focus: 'All'}
+    const focus = async(name: string) => {
+        state.focus = name
+        const model = models.find(m => m.file === name)
+        await viewer.fitToView(model ? model.object : undefined, model ? 2 : 1.1, 800)
     }
-    const models = await Promise.allSettled(urls.map(async url =>
-        viewer.load<IObject3D>(url, options).then(res => {
-            if (!res) return
-            const i = urls.indexOf(url)
-            res.position.set(i % 4 - 1.5, 0, Math.floor(i / 4) - 1.5).multiplyScalar(1)
-            res.setDirty && res.setDirty()
-            return res
-        })))
 
-    console.log(models)
-
+    createExampleCard(viewer, {
+        description: [
+            'The importers of @threepipe/plugins-extra-importers: 14 more formats, from 3D printing (3MF, AMF, G-code), scanning (PCD, XYZ, VTK) and older tools (3DS, Collada, VRML, LDraw, MagicaVoxel, Tilt Brush), to motion (BVH, MDD).',
+            'One model of each, side by side. Pick one to fly to it, or drop any of these formats on the page.',
+        ],
+        actions: [
+            {
+                type: 'dropdown', label: 'Look at', icon: 'eye',
+                children: ['All', ...models.map(m => m.file)].map(label => ({label, value: label})),
+                getValue: () => state.focus, setValue: focus,
+            },
+            {type: 'button', label: 'Open file…', icon: 'file-code', value: () => viewer.getPlugin(DropzonePlugin)?.promptForFile()},
+            {type: 'monitor', label: 'Files', getValue: () => models.length.toLocaleString()},
+            {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
+        ],
+    })
 
 }
 

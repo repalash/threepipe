@@ -27,12 +27,19 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, DropzonePlugin, LoadingScreenPlugin, ThreeViewer} from 'threepipe'
+        import {_testFinish, _testStart, DropzonePlugin, LoadingScreenPlugin, SRGBColorSpace, ThreeViewer} from 'threepipe'
         import {createExampleCard} from '../examples-utils/example-card.js'
         import {modelStats} from '../examples-utils/model-stats.js'
+        import {setupStage} from '../examples-utils/stage.js'
+
+        // The life mask of Abraham Lincoln, cast by Clark Mills in 1865 (Smithsonian National Portrait Gallery, CC0).
+        // The scan's 150,000 triangles are 15.4 MB as OBJ and 0.43 MB as Draco: the .drc holds the geometry (positions,
+        // normals, uvs), its textures are separate images
+        const base = 'https://samples.threepipe.org/loaders/drc/smithsonian-lincoln-life-mask'
 
         const viewer = new ThreeViewer({
             canvas: document.getElementById('mcanvas'),
+            msaa: true,
             // drop a file on the page (or Open file in the card) to load it in place of this one
             dropzone: {allowedExtensions: ['drc'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
         })
@@ -40,21 +47,64 @@
 
         async function init() {
 
-            await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+            setupStage(viewer, {background: '#24211e', shadow: '#000000'})
             const loadStart = performance.now()
-            const result = await viewer.load('https://threejs.org/examples/models/draco/bunny.drc', {
-                autoCenter: true,
-                autoScale: true,
-            })
+            const [, mask, map, normalMap, aoMap] = await Promise.all([
+                viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'),
+                viewer.load(base + '.drc', {autoCenter: false, autoScale: false}),
+                viewer.load(base + '-diffuse.jpg'),
+                viewer.load(base + '-normals.jpg'),
+                viewer.load(base + '-occlusion.jpg'),
+            ])
             const loadMs = Math.round(performance.now() - loadStart)
-            console.log(result)
+            if (!mask) return
+            mask.name = 'Lincoln life mask'
+            // the scan is in millimetres, away from the origin: centre its geometry, scale it to about one unit and
+            // stand it up, facing the camera
+            mask.geometry.center()
+            mask.geometry.computeBoundingBox()
+            const size = mask.geometry.boundingBox.getSize(mask.position.clone())
+            mask.scale.setScalar(1 / Math.max(size.x, size.y, size.z))
+            mask.rotation.x = Math.PI
+            mask.position.set(0, 0.5, 0)
+
+            // the maps of the scan go on the material that the Draco loader made
+            const material = mask.material
+            if (map) map.colorSpace = SRGBColorSpace
+            const textured = {map, normalMap, aoMap}
+            const setTextures = on => {
+                for (const [key, texture] of Object.entries(textured)) material[key] = on ? texture : null
+                material.roughness = 0.75
+                material.setDirty()
+                viewer.setDirty()
+            }
+            const state = {textures: true, sway: true}
+            setTextures(true)
+
+            // a slow sway, so the light rakes across the face
+            let time = 0
+            viewer.addEventListener('preFrame', e => {
+                if (!state.sway) return
+                time += (e.deltaTime ?? 16) / 1000
+                mask.rotation.y = Math.sin(time * 0.6) * 0.7
+                mask.setDirty?.()
+                viewer.setDirty()
+            })
+
+            viewer.scene.mainCamera.position.set(0, 0.55, 2.4)
+            viewer.scene.mainCamera.target.set(0, 0.5, 0)
+            viewer.scene.mainCamera.setDirty()
 
             const stats = modelStats(viewer)
             createExampleCard(viewer, {
-                description: 'Loads a Draco-compressed mesh (.drc) with the Draco decoder: the Stanford bunny. glTF files compressed with Draco load the same way. Drop or open another .drc.',
+                description: [
+                    'Loads a Draco-compressed mesh (.drc) with the Draco decoder: the life mask of Abraham Lincoln, cast in 1865, scanned by the Smithsonian.',
+                    'Its 150,000 triangles take 15.4 MB as OBJ and 0.43 MB as Draco. A .drc file holds only geometry: the colour, normal and occlusion maps load as images. Turn Textures off to see the bare scan.',
+                ],
                 actions: [
+                    {type: 'checkbox', label: 'Textures', icon: 'layers', getValue: () => state.textures, setValue: v => (state.textures = v, setTextures(v))},
+                    {type: 'checkbox', label: 'Sway', icon: 'rotate-ccw', getValue: () => state.sway, setValue: v => state.sway = v},
                     {type: 'button', label: 'Open file…', icon: 'file-code', value: () => viewer.getPlugin(DropzonePlugin)?.promptForFile()},
-                    {type: 'monitor', label: 'Meshes', getValue: () => stats.meshes.toLocaleString()},
                     {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles.toLocaleString()},
                     {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
                 ],

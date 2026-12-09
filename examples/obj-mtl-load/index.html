@@ -30,7 +30,7 @@
         import {_testFinish, _testStart, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
         import {createExampleCard} from '../examples-utils/example-card.js'
         import {modelStats} from '../examples-utils/model-stats.js'
-        import {arrange, setupStage} from '../examples-utils/stage.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
         // the Animated Monster pack by Quaternius (CC0), as OBJ files with their MTL materials next to them
         const base = 'https://samples.threepipe.org/loaders/obj/'
@@ -60,7 +60,7 @@
             ])
             const loadMs = Math.round(performance.now() - loadStart)
             loaded.forEach((o, i) => o && (o.name = monsters[i]))
-            arrange(loaded, {size: 1, gap: 0.35, columns: innerWidth < innerHeight ? 2 : undefined}) // two by two on a portrait screen
+            arrange(loaded, {size: 1, gap: 0.35})
 
             // the colours of the MTL files, to shuffle and put back
             const materials = []
@@ -97,7 +97,7 @@
             viewer.scene.mainCamera.position.set(0, 0.9, 4)
             viewer.scene.mainCamera.target.set(0, 0.45, 0)
             viewer.scene.mainCamera.setDirty()
-            await viewer.fitToView(undefined, 1.6)
+            frame(viewer, 1)
 
             const stats = modelStats(viewer)
             createExampleCard(viewer, {

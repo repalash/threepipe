@@ -8,27 +8,30 @@ import {
     ThreeViewer,
 } from 'threepipe'
 import {createExampleCard} from '../examples-utils/example-card.js'
+import {dressPistons} from '../examples-utils/pistons.js'
+import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
 const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [LoadingScreenPlugin, Rhino3dmLoadPlugin],
 })
 
 async function init() {
 
-    viewer.scene.mainCamera.position.set(5, 0.14, 3)
-    viewer.scene.mainCamera.target.set(-0.2, 0, 0)
-
-    viewer.addPluginSync(Rhino3dmLoadPlugin)
+    setupStage(viewer, {background: '#26282c', shadow: '#000000'})
+    // metals reflect their surroundings: a studio environment
+    await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/studio_small_03_1k.hdr')
 
     // load a 3dm file
     const result = await viewer.load<IObject3D>('https://samples.threepipe.org/minimal/Pistons.3dm', {
         autoCenter: true,
         autoScale: true,
     })
-    // await viewer.load<IObject3D>('https://threejs.org/examples/models/3dm/Rhino_Logo.3dm')
+    if (!result) return
+    // the file has no materials: give its parts metals before the export, so the GLB has them
+    dressPistons(result)
 
     // export to glb
     const blob = await viewer.export(result)
@@ -42,17 +45,23 @@ async function init() {
     // clear scene
     viewer.scene.disposeSceneModels()
 
-    // load environment map and glb
-    await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-    await viewer.load({
-        path: 'file.glb',
-        file: blob,
-    })
+    // load the glb
+    const glb = await viewer.load<IObject3D>({path: 'Pistons.glb', file: blob}, {autoCenter: false, autoScale: false})
+    arrange([glb], {size: 2}) // standing on the ground
+
+    viewer.scene.mainCamera.position.set(3.2, 1.8, 3.6)
+    viewer.scene.mainCamera.target.set(0, 0.4, 0)
+    viewer.scene.mainCamera.setDirty()
+    frame(viewer, 1)
 
     createExampleCard(viewer, {
-        description: 'Loads a Rhino .3dm file (Rhino3dmLoadPlugin), converts it to GLB in the browser and shows the GLB. Download the converted file.',
+        description: [
+            'Loads a Rhino .3dm file (Rhino3dmLoadPlugin), converts it to GLB in the browser and shows the GLB: the pistons, rods and crankshaft of an engine.',
+            'The example gives the parts metals before the export, so the GLB keeps them as glTF materials. Download the converted file.',
+        ],
         actions: [
-            {type: 'button', label: 'Download .glb', icon: 'download', value: () => downloadBlob(blob, 'file.glb')},
+            {type: 'button', label: 'Download .glb', icon: 'download', value: () => downloadBlob(blob, 'Pistons.glb')},
+            {type: 'monitor', label: 'GLB', getValue: () => `${(blob.size / 1024).toFixed(1)} KB`},
         ],
     })
 

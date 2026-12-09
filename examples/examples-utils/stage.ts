@@ -50,7 +50,9 @@ export function arrange(objects: (IObject3D | undefined)[], {size = 1, gap = 0.3
     const largest = Math.max(...items.map(o => Math.max(...sizeOf(o).toArray())))
     items.forEach(o => {
         const s = sizeOf(o)
-        o.scale.multiplyScalar(size / (keepScale ? largest : Math.max(s.x, s.y, s.z)))
+        const side = keepScale ? largest : Math.max(s.x, s.y, s.z)
+        // an object with nothing to measure (no geometry, like a skeleton alone) keeps its scale
+        if (side > 0 && isFinite(side)) o.scale.multiplyScalar(size / side)
     })
     const cols = columns ?? items.length
     const rows = Math.ceil(items.length / cols)
@@ -59,18 +61,43 @@ export function arrange(objects: (IObject3D | undefined)[], {size = 1, gap = 0.3
         o.updateMatrixWorld(true)
         return new Box3B().expandByObject(o)
     })
-    const colWidth = Array.from({length: cols}, (_, c) => Math.max(0, ...boxes.filter((_, i) => i % cols === c).map(b => b.max.x - b.min.x)))
-    const rowDepth = Array.from({length: rows}, (_, r) => Math.max(0, ...boxes.filter((_, i) => Math.floor(i / cols) === r).map(b => b.max.z - b.min.z)))
+    const extent = (b: Box3B, axis: 'x' | 'z') => b.isEmpty() ? 0 : b.max[axis] - b.min[axis]
+    const colWidth = Array.from({length: cols}, (_, c) => Math.max(0, ...boxes.filter((_b, i) => i % cols === c).map(b => extent(b, 'x'))))
+    const rowDepth = Array.from({length: rows}, (_, r) => Math.max(0, ...boxes.filter((_b, i) => Math.floor(i / cols) === r).map(b => extent(b, 'z'))))
     const width = colWidth.reduce((a, b) => a + b, 0) + gap * (cols - 1)
     const depth = rowDepth.reduce((a, b) => a + b, 0) + gap * (rows - 1)
     items.forEach((o, i) => {
         const c = i % cols, r = Math.floor(i / cols)
         const x = -width / 2 + colWidth.slice(0, c).reduce((a, b) => a + b, 0) + gap * c + colWidth[c] / 2
         const z = -depth / 2 + rowDepth.slice(0, r).reduce((a, b) => a + b, 0) + gap * r + rowDepth[r] / 2
-        const box = boxes[i], center = box.getCenter(new Vector3())
-        o.position.add(new Vector3(x - center.x, -box.min.y, z - center.z))
+        const box = boxes[i]
+        if (box.isEmpty()) {
+            o.position.set(x, 0, z)
+        } else {
+            const center = box.getCenter(new Vector3())
+            o.position.add(new Vector3(x - center.x, -box.min.y, z - center.z))
+        }
         o.updateMatrixWorld(true)
         o.setDirty?.()
     })
     return {width, depth}
+}
+
+/**
+ * Moves the camera back along its current direction until the whole scene fits, on any screen: it fits the bounding
+ * sphere of the models in the narrower field of view (the width on a phone held upright), so the models also stay in
+ * view as they turn. `margin` > 1 leaves space around them.
+ */
+export function frame(viewer: ThreeViewer, margin = 1.1) {
+    const camera = viewer.scene.mainCamera as any
+    const box = new Box3B().expandByObject(viewer.scene.modelRoot)
+    const center = box.getCenter(new Vector3())
+    const radius = box.getSize(new Vector3()).length() / 2
+    const vfov = (camera.fov ?? 50) * Math.PI / 180
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * (camera.aspect || 1))
+    const distance = radius * margin / Math.sin(Math.min(vfov, hfov) / 2)
+    const direction = camera.position.clone().sub(camera.target).normalize()
+    camera.target.copy(center)
+    camera.position.copy(center).addScaledVector(direction, distance)
+    camera.setDirty()
 }

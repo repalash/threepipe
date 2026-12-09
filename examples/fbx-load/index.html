@@ -30,7 +30,7 @@
         import {_testFinish, _testStart, AnimationMixer, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
         import {createExampleCard} from '../examples-utils/example-card.js'
         import {modelStats} from '../examples-utils/model-stats.js'
-        import {arrange, setupStage} from '../examples-utils/stage.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
         // the Farm Animals pack by Quaternius (CC0): rigged FBX files, each with its own animation clips
         const base = 'https://samples.threepipe.org/loaders/fbx/quaternius-farm-'
@@ -59,8 +59,7 @@
             const loadMs = Math.round(performance.now() - loadStart)
             // a parade from the pug to the horse, side on, at the sizes the pack gives them
             loaded.forEach((o, i) => o && (o.name = animals[i], o.rotation.y = Math.PI / 2))
-            // in rows of three on a portrait screen (a phone)
-            arrange(loaded, {size: 1.6, gap: 0.25, keepScale: true, columns: innerWidth < innerHeight ? 3 : undefined})
+            arrange(loaded, {size: 1.6, gap: 0.25, keepScale: true})
 
             // the clips come with each model (object.animations), named like "Armature|Walk": a mixer plays them
             const herd = loaded.filter(Boolean).map(o => ({object: o, mixer: new AnimationMixer(o), clips: o.animations}))
@@ -87,7 +86,7 @@
             viewer.scene.mainCamera.position.set(0.4, 0.9, 4)
             viewer.scene.mainCamera.target.set(0, 0.35, 0)
             viewer.scene.mainCamera.setDirty()
-            await viewer.fitToView(undefined, 1.3)
+            frame(viewer, 1)
 
             const stats = modelStats(viewer)
             createExampleCard(viewer, {

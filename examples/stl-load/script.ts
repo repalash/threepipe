@@ -14,7 +14,7 @@ import {
 } from 'threepipe'
 import {createExampleCard} from '../examples-utils/example-card.js'
 import {modelStats} from '../examples-utils/model-stats.js'
-import {arrange, setupStage} from '../examples-utils/stage.js'
+import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
 // Four NASA 3D-printing files (https://github.com/nasa/NASA-3D-Resources): two print plates as binary STL with
 // colours, a capsule as ASCII STL and an asteroid as plain binary STL
@@ -115,7 +115,7 @@ async function init() {
     viewer.scene.mainCamera.position.set(0, 2.4, 3.4)
     viewer.scene.mainCamera.target.set(0, 0.2, 0)
     viewer.scene.mainCamera.setDirty()
-    await viewer.fitToView(undefined, 1.25)
+    frame(viewer, 1)
 
     const stats = modelStats(viewer)
     createExampleCard(viewer, {
