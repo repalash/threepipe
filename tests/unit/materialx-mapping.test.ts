@@ -156,6 +156,31 @@ describe('surface mappings and material plans', () => {
         expect(usd.plan.params).toEqual({color: [1, 1, 1], roughness: 1, metalness: 1})
     })
 
+    it('UsdPreviewSurface specular workflow: specularColor is F0, three.js multiplies it by 0.04 (ior 1.5)', () => {
+        const usd = (inputs: string, nodes = '') => load(`<?xml version="1.0"?>
+<materialx version="1.39">
+  ${nodes}
+  <UsdPreviewSurface name="ss" type="surfaceshader">${inputs}</UsdPreviewSurface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`)
+        const spec = usd('<input name="useSpecularWorkflow" type="integer" value="1" /><input name="specularColor" type="color3" value="0.04, 0.02, 1" /><input name="ior" type="float" value="1.3" />')
+        expect(spec.doc.messages).toEqual([])
+        // three.js: F0 = ((1.5 - 1) / (1.5 + 1))^2 * specularColor = the authored 0.04, 0.02, 1; F90 = specularIntensity = 1
+        expect(round(spec.plan.params.specularColor as number[])).toEqual([1, 0.5, 25])
+        expect(spec.plan.params.metalness).toBe(0)
+        expect(spec.plan.params.ior).toBeUndefined() // only the refraction of the transmission in this workflow
+        expect(spec.plan.params.specularIntensity).toBeUndefined()
+        // a specular texture: the map with the factor
+        const tex = usd('<input name="useSpecularWorkflow" type="integer" value="1" /><input name="specularColor" type="color3" nodename="i" />',
+            '<image name="i" type="color3"><input name="file" type="filename" value="s.png" /></image>')
+        expect(tex.maps).toEqual({specularColorMap: 's.png'})
+        expect(round(tex.plan.params.specularColor as number[])).toEqual([25, 25, 25])
+        // the metallic workflow keeps the ior (F0 of the dielectric)
+        const metal = usd('<input name="metallic" type="float" value="0.5" /><input name="ior" type="float" value="1.3" />')
+        expect(metal.plan.params.ior).toBeCloseTo(1.3)
+        expect(metal.plan.params.specularColor).toBeUndefined()
+    })
+
     it('tiledimage offsets and real world sizes, place2d rotation about a pivot', () => {
         const tiled = load(surfaceDoc(`<tiledimage name="n" type="color3">
     <input name="file" type="filename" value="a.png" />

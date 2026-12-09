@@ -258,14 +258,20 @@ function mapUsdPreviewSurface(i: Inputs, authored: string[]): MxSurfaceMapping {
     tg.roughness = i.roughness
     const specularWorkflow = constNumber(i.useSpecularWorkflow) === 1
     if (specularWorkflow) {
+        // the implementation (bxdf/usd_preview_surface.mtlx): F0 = specularColor, F90 = 1 (generalized_schlick_bsdf).
+        // three.js: F0 = ((ior - 1) / (ior + 1))^2 * specularColor * specularIntensity, F90 = specularIntensity. The ior
+        // of this workflow is only the refraction of the transmission (opacity here, an alpha), so three.js keeps 1.5:
+        // F0 = 0.04 * specularColor, and the colour is divided by 0.04.
         tg.metalness = f(0)
-        tg.specularColor = i.specularColor
-    } else if (isMeaningful(i.metallic)) tg.metalness = i.metallic
+        tg.specularColor = mul(i.specularColor, f(25))
+    } else {
+        if (isMeaningful(i.metallic)) tg.metalness = i.metallic
+        if (isMeaningful(i.ior, 1.5)) tg.ior = i.ior // F0 of the dielectric: ((ior - 1) / (ior + 1))^2, as three.js
+    }
     if (isMeaningful(i.clearcoat)) {
         tg.clearcoat = i.clearcoat
         tg.clearcoatRoughness = i.clearcoatRoughness
     }
-    if (isMeaningful(i.ior, 1.5)) tg.ior = i.ior
     const threshold = constNumber(i.opacityThreshold) ?? 0
     if (isMeaningful(i.opacity, 1)) {
         tg.opacity = i.opacity

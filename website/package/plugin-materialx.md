@@ -62,7 +62,7 @@ A `.mtlx` dropped with its textures, or in a zip, finds its textures by their pa
 
 | MaterialX surface | Material |
 |---|---|
-| `standard_surface`, `open_pbr_surface`, `gltf_pbr`, `UsdPreviewSurface` | `PhysicalMaterial` |
+| `standard_surface`, `open_pbr_surface`, `gltf_pbr`, `UsdPreviewSurface` | `PhysicalMaterial`; in the `UsdPreviewSurface` specular workflow, `specularColor` (the reflectance, F0) is divided by 0.04, the F0 of three.js at IOR 1.5 |
 | `surface_unlit` | `UnlitMaterial`; below opacity 1 its colour carries the opacity, blended with (One, OneMinusSrcAlpha) |
 | `displacement` (the `displacementshader` of the material) | `displacementMap`, `displacementScale`, `displacementBias` |
 
