@@ -4,6 +4,7 @@ import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex} from './env'
 import {assertScope, CloudUser, isStaff, requireUserAndScope, ScopeRow} from './auth'
 import {sizeText, UPLOAD_BATCH_BYTES, UPLOAD_BATCH_FILES, UPLOAD_MAX_BYTES} from './limits'
+import {purgeCache, scopeTag} from './cache'
 
 
 // the drive (d/) has its own routes: src/drive.ts
@@ -222,6 +223,9 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         const reason = (c.req.query('reason') || (mine ? 'deleted by owner' : 'removed by staff')).slice(0, 200)
         // a small tombstone object at the path, so the link answers 410
         await c.env.CLOUD_BUCKET.put(key, '', {customMetadata: {deleted: reason, deleted_at: new Date().toISOString(), deleted_by: user.id}})
+        // an a/ file is kept a year at the edge (src/files.ts): a removal (staff only, rare) purges it. Other files show the
+        // 410 within a minute without one (src/limits.ts: purges are limited per account).
+        if (asset) await purgeCache(c, [await scopeTag(key)])
         return c.json({deleted: key, reason})
     })
 }
