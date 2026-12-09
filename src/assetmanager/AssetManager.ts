@@ -61,7 +61,6 @@ import {legacySeparateMapSamplerUVFix} from '../utils/legacy'
 import type {GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {GLTFExporterPlugin} from 'three/examples/jsm/exporters/GLTFExporter.js'
 import {ThreeSerialization} from '../utils'
-import {PolyhavenMaterialGLTFLoader} from './import/PolyhavenMaterialGLTFLoader'
 
 // todo rename to AssetImporterCacheOptions
 export interface AssetManagerOptions{
@@ -92,7 +91,12 @@ export interface ImportAddOptions extends ImportAssetOptions, AddAssetOptions{}
 export interface AddRawOptions extends ProcessRawOptions, AddAssetOptions{}
 
 export interface AssetManagerEventMap{
-    loadAsset: {data: ImportResult}
+    /**
+     * An asset was loaded and added. `options` are the add options given to {@link AssetManager.loadImported}, without
+     * `autoSetEnvironment` and `autoSetBackground`. A listener can read `importConfig: false` there: a viewer config in
+     * the asset was not imported.
+     */
+    loadAsset: {data: ImportResult, options?: AddAssetOptions}
     processStateUpdate: object
 }
 
@@ -201,7 +205,7 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
                 }
                 break
             }
-            this.dispatchEvent({type: 'loadAsset', data: obj})
+            this.dispatchEvent({type: 'loadAsset', data: obj, options})
             if (Array.isArray(ret)) ret.push(r)
             else ret = r as T
         }
@@ -362,7 +366,7 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
 
             new Importer(VideoTextureLoader, ['mp4', 'ogg', 'mov', 'webm', 'data:video'], ['video/mp4', 'video/ogg', 'video/quicktime', 'video/webm'], true),
 
-            new Importer(PolyhavenMaterialGLTFLoader, ['phmatgltf'], [], true),
+
         ]
 
         this.importer.addImporter(...importers)
