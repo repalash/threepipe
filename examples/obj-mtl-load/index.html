@@ -27,36 +27,94 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
+        import {_testFinish, _testStart, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
         import {createExampleCard} from '../examples-utils/example-card.js'
         import {modelStats} from '../examples-utils/model-stats.js'
+        import {arrange, setupStage} from '../examples-utils/stage.js'
 
+        // the Animated Monster pack by Quaternius (CC0), as OBJ files with their MTL materials next to them
+        const base = 'https://samples.threepipe.org/loaders/obj/'
+        const monsters = ['Slime', 'Bat', 'Skeleton', 'Dragon']
 
         const viewer = new ThreeViewer({
             canvas: document.getElementById('mcanvas'),
             msaa: true,
-            // drop a file on the page (or Open file in the card) to load it in place of this one, with its .mtl and textures
+            // drop a file on the page (or Open file in the card) to load it in place of these, with its .mtl and textures
             dropzone: {allowedExtensions: ['obj', 'mtl', 'png', 'jpg', 'jpeg', 'webp'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
         })
 
         async function init() {
 
-            // in the root, not the model root: replacing the model (a drop, disposeSceneObjects) keeps the light
-            viewer.scene.addObject(new HemisphereLight(0xffffff, 0x444444, 10), {addToRoot: true})
+            setupStage(viewer, {background: '#3a2f52', shadow: '#120d1f'})
+            // MTL materials are Phong materials: lit by lights, not by the environment map. In the root, not the model
+            // root: replacing the models (a drop, disposeSceneObjects) keeps the lights
+            viewer.scene.addObject(new HemisphereLight(0xfff4e8, 0x3a2f52, 2.5), {addToRoot: true})
+            const sun = new DirectionalLight(0xffffff, 2.5)
+            sun.position.set(2, 4, 3)
+            viewer.scene.addObject(sun, {addToRoot: true})
             const loadStart = performance.now()
-            const result = await viewer.load('https://threejs.org/examples/models/obj/male02/male02.obj', {
-                autoCenter: true,
-                autoScale: true,
-            })
+            const [, ...loaded] = await Promise.all([
+                viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'),
+                // the loader reads the mtllib line of each .obj and loads that .mtl from the same folder
+                ...monsters.map(name => viewer.load(base + name + '.obj', {autoCenter: false, autoScale: false})),
+            ])
             const loadMs = Math.round(performance.now() - loadStart)
-            console.log(result)
+            loaded.forEach((o, i) => o && (o.name = monsters[i]))
+            arrange(loaded, {size: 1, gap: 0.35, columns: innerWidth < innerHeight ? 2 : undefined}) // two by two on a portrait screen
+
+            // the colours of the MTL files, to shuffle and put back
+            const materials = []
+            loaded.forEach(o => o?.traverse(m => {
+                if (!m.isMesh) return
+                for (const material of Array.isArray(m.material) ? m.material : [m.material]) {
+                    if (!materials.some(x => x.material === material)) materials.push({material, color: material.color.clone()})
+                }
+            }))
+            const setColors = shuffle => {
+                materials.forEach(({material, color}) => {
+                    if (shuffle) material.color.setHSL(Math.random(), 0.65, 0.5)
+                    else material.color.copy(color)
+                    material.setDirty?.()
+                })
+            }
+
+            // OBJ has no animation: the example makes them hop
+            const state = {dance: true}
+            const baseY = loaded.map(o => o?.position.y ?? 0)
+            let time = 0
+            viewer.addEventListener('preFrame', e => {
+                if (!state.dance) return
+                time += (e.deltaTime ?? 16) / 1000
+                loaded.forEach((o, i) => {
+                    if (!o) return
+                    o.position.y = baseY[i] + Math.abs(Math.sin(time * 3 + i * 1.3)) * 0.15
+                    o.rotation.y = Math.sin(time * 1.5 + i) * 0.5
+                    o.setDirty?.()
+                })
+                viewer.setDirty()
+            })
+
+            viewer.scene.mainCamera.position.set(0, 0.9, 4)
+            viewer.scene.mainCamera.target.set(0, 0.45, 0)
+            viewer.scene.mainCamera.setDirty()
+            await viewer.fitToView(undefined, 1.6)
 
             const stats = modelStats(viewer)
             createExampleCard(viewer, {
-                description: 'Loads an OBJ file with its MTL materials and their textures, found next to the .obj (a model from the three.js examples). Drop or open another .obj.',
+                description: [
+                    'Loads OBJ files with their MTL materials: four monsters by Quaternius. The loader finds each .mtl from the mtllib line of the .obj, in the same folder, with any textures it names.',
+                    'OBJ holds meshes and material names only, no animation: Dance makes them hop. Shuffle colours to see which parts each material covers.',
+                ],
                 actions: [
+                    {type: 'checkbox', label: 'Dance', icon: 'sparkles', getValue: () => state.dance, setValue: v => {
+                        state.dance = v
+                        if (!v) loaded.forEach((o, i) => o && (o.position.y = baseY[i], o.rotation.y = 0, o.setDirty?.()))
+                        viewer.setDirty()
+                    }},
+                    {type: 'button', label: 'Shuffle colours', icon: 'palette', value: () => (setColors(true), viewer.setDirty())},
+                    {type: 'button', label: 'MTL colours', icon: 'rotate-ccw', value: () => (setColors(false), viewer.setDirty())},
                     {type: 'button', label: 'Open file…', icon: 'file-code', value: () => viewer.getPlugin(DropzonePlugin)?.promptForFile()},
-                    {type: 'monitor', label: 'Meshes', getValue: () => stats.meshes.toLocaleString()},
+                    {type: 'monitor', label: 'Materials', getValue: () => materials.length.toLocaleString()},
                     {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles.toLocaleString()},
                     {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
                 ],
