@@ -37,6 +37,10 @@ const {values: args} = parseArgs({options: {
     // `launch` elsewhere: the Chromium at this path (e.g. /opt/pw-browsers/chromium in a cloud session), with SwiftShader on the
     // CPU: slow, so for the stills (`--video 0`) only
     chromium: {type: 'string'},
+    // render on SwiftShader (the CPU) without stopping: only for stills where no GPU exists (`--browser launch --chromium`).
+    // Otherwise a SwiftShader renderer ends the run: the GPU is gone (a VM's paravirtual GPU crashes after hours and
+    // Chrome falls back to software silently)
+    'allow-software': {type: 'boolean', default: false},
     ffmpeg: {type: 'string', default: 'ffmpeg'}, // one with libx264 and libvpx
     timeout: {type: 'string', default: '600'},
     pw: {type: 'string', default: '/tmp/pw'}, // Playwright of the server's version: npm i --prefix /tmp/pw playwright@<version>
@@ -245,6 +249,9 @@ const only = args.only?.split(',')
 const decode = url => Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
 const failed = []
 let rendererChecked = false
+/** A render on SwiftShader: the GPU is gone (see --allow-software) */
+class SoftwareRenderer extends Error { constructor(renderer) { super(`software renderer: ${renderer}`) } }
+let softwareRenderer = false
 const sizes = args['video-sizes'].split(',').map(Number)
 const frames = path.join(os.tmpdir(), 'render-catalog-frames')
 let done = 0
@@ -325,6 +332,7 @@ for (const row of catalog.rows) {
                 timer = setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000)
             })]).finally(() => { clearTimeout(timer); contextLost = undefined })
             if (result.error) throw new Error(result.error)
+            if (/SwiftShader/i.test(result.renderer ?? '') && !args['allow-software'] && !args.chromium) throw new SoftwareRenderer(result.renderer)
             const still = decode(result.still)
             for (const t of THUMBS) await sharp(still).resize(t, t, {kernel: 'lanczos3'}).webp({quality: 85, alphaQuality: 100}).toFile(path.join(dir, `thumb-${t}.webp`))
             const renderedAt = Date.now()
@@ -356,6 +364,7 @@ for (const row of catalog.rows) {
             }
             failed.push(row.name)
             console.log(`${row.name}: FAILED ${String(e.message ?? e).slice(0, 240)}`)
+            if (e instanceof SoftwareRenderer) { softwareRenderer = true; break }
             refusedInARow = serverGone(e) ? refusedInARow + 1 : 0
             // a lost GPU context or a hung page stays with this browser: the next asset gets a new one (it failed in a row
             // for the rest of the run before)
@@ -365,6 +374,10 @@ for (const row of catalog.rows) {
             }
             break
         }
+    }
+    if (softwareRenderer) {
+        console.log('the browser renders with SwiftShader (no GPU): ending the run. Restart the GPU (the VM), check the WebGL renderer, rerun')
+        break
     }
     if (refusedInARow >= 5) {
         console.log(`the page server at ${args.page} stopped answering: ending the run (rerun it to continue)`)
