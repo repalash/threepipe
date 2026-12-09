@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
-import {setupTestHooks, screenshotMatch, downloadFileMatch, btnClick} from './helpers'
+import {setupTestHooks, screenshotMatch, downloadFileMatch, btnClick, testConsoleLogs} from './helpers'
 
 setupTestHooks()
 
@@ -2614,4 +2614,32 @@ test('pointer-lock-controls-plugin', async({page}) => {
     })
     await page.waitForTimeout(500)
     expect(turnedDegrees(before, await cameraQuaternion(page)), 'the camera turns with the mouse').toBeGreaterThan(5)
+})
+
+test('transmission-plugin', async({page}, testInfo) => {
+    await expect(page).toHaveTitle('Transmission Plugin')
+    const card = (name: string) => page.getByRole('combobox', {name, exact: true})
+    const shaderErrors = () => testConsoleLogs.filter(l => /Shader Error|program not valid/.test(l.text)).map(l => l.text.split('\n')[0])
+
+    // each debug view compiles its snippet into the glass shaders
+    for (const view of ['Blur level', 'Gap behind glass', 'Same-side rejected', 'Exit point', 'Path inside', 'Total internal reflection', 'Trace and back face', 'Transmission source']) {
+        await card('Debug view').selectOption({label: view})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'view-' + view.toLowerCase().replace(/[^a-z]+/g, '-'))
+    }
+    await card('Debug view').selectOption({label: 'Final'})
+
+    // the blur modes, and the refraction models with each of their shader variants
+    for (const mode of ['mipmap', 'gaussian']) {
+        await card('Blur mode').selectOption({label: mode})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'mode-' + mode)
+    }
+    await card('Blur mode').selectOption({label: 'depth-aware'})
+    for (const model of ['fixed', 'thin', 'sphere', 'slab']) {
+        await card('Refraction').selectOption({label: model})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'model-' + model)
+    }
+    expect(shaderErrors(), 'no shader errors').toEqual([])
 })
