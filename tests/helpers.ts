@@ -133,7 +133,8 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
                     // With software WebGL a heavy example (SSGI) renders a frame every second or two, and a screenshot
                     // taken before maxFrameCount frames changes between attempts and runs. So wait up to 60 s (real
                     // time) while frames accumulate, but only 5 s when the frame count resets (an animation that never
-                    // converges). Polled: convergedPromise waits for one more frame when already converged, which never comes.
+                    // converges). Polled, not convergedPromise: that one never resolves for such an animation, so it can't
+                    // tell an animation from a slow frame.
                     const rm = viewer.renderManager
                     // the real clock, deterministic-injection.js fakes Date.now and performance.now
                     const realNow = () => ((performance as any)._now ?? performance.now).call(performance)
