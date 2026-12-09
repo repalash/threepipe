@@ -41,6 +41,12 @@ export interface MxMaterialFlags {
      * opacity by its alpha. Set by the loader on a material with a colour map.
      */
     colorMapRGB?: boolean
+    /**
+     * Reads texture coordinates (maps, or generated code): they are flipped in V on a geometry whose uv origin is the
+     * top left (glTF, see `IGeometryUserData.uvOrigin`), as MaterialX reads them from the bottom left (MaterialXView
+     * flips the uvs of glTF meshes). Set by the loader on a material with a map or generated code.
+     */
+    texcoords?: boolean
 }
 
 /** A material compiled from a document: its plan and the GLSL of its generated targets */

@@ -3,7 +3,7 @@
  * generated from the genglsl implementations of the MaterialX standard library.
  * Shader compilation itself is checked in the browser by the materialx-load example.
  */
-import {beforeAll, describe, expect, it} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {MxDocument} from '../../plugins/materialx/src/MxDocument'
@@ -235,7 +235,7 @@ describe('MaterialXLoader with generated targets', () => {
         // the extension adds the generated code to the program
         const ext = new mx.MaterialXMaterialExtension()
         expect(ext.isCompatible(m)).toBe(true)
-        expect(ext.computeCacheKey!(m)).toBe(compiled.key + ':flatZeroNormals') // the normal map reads 0 as the flat normal
+        expect(ext.computeCacheKey!(m)).toBe(compiled.key + ':flatZeroNormals:texcoords') // the normal map reads 0 as the flat normal
         expect(data.flatZeroNormals).toBe(true)
     })
 
@@ -252,11 +252,11 @@ describe('MaterialXLoader with generated targets', () => {
         const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
         expect(m.normalMap).toBeInstanceOf(tp.Texture)
         expect(m.clearcoatNormalMap).toBe(m.normalMap)
-        expect(m.userData._materialX).toEqual({flatZeroNormals: true}) // no generated code, only the flag
+        expect(m.userData._materialX).toEqual({flatZeroNormals: true, texcoords: true}) // no generated code, only the flag
         expect(mx.getMaterialXUserData(m)).toBeUndefined()
 
         const ext = new mx.MaterialXMaterialExtension()
-        expect(ext.computeCacheKey!(m)).toBe(':flatZeroNormals')
+        expect(ext.computeCacheKey!(m)).toBe(':flatZeroNormals:texcoords')
         const fragmentShader = 'void main() {\n#include <normal_fragment_maps>\n#include <clearcoat_normal_fragment_maps>\n}'
         const shader = {fragmentShader, vertexShader: '', uniforms: {}} as any
         ext.shaderExtender!(shader, m, undefined as any)
@@ -295,7 +295,7 @@ describe('MaterialXLoader with generated targets', () => {
         const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
         const ud = mx.getMaterialXUserData(m)!
         expect(ud).toBeTruthy()
-        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: true, colorMapRGB: true})
+        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: true, colorMapRGB: true, texcoords: true})
         const program = mx.mxCompileMaterial(ud.document, ud.material)!.program!
         expect(program.targets).toEqual({roughness: 'float'})
         // the fragment shader of MeshPhysicalMaterial, its includes not expanded (as onBeforeCompile gets it)
@@ -329,9 +329,9 @@ describe('MaterialXLoader with generated targets', () => {
         const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
         expect(m.map).toBeInstanceOf(tp.Texture)
         expect(m.opacity).toBeCloseTo(0.5)
-        expect(m.userData._materialX).toEqual({colorMapRGB: true})
+        expect(m.userData._materialX).toEqual({colorMapRGB: true, texcoords: true})
         const ext = new mx.MaterialXMaterialExtension()
-        expect(ext.computeCacheKey!(m)).toBe(':colorMapRGB')
+        expect(ext.computeCacheKey!(m)).toBe(':colorMapRGB:texcoords')
         const shader = {fragmentShader: 'void main() {\n#include <map_fragment>\n}', vertexShader: '', uniforms: {}} as any
         ext.shaderExtender!(shader, m, undefined as any)
         expect(shader.fragmentShader).not.toContain('diffuseColor *= sampledDiffuseColor;')
@@ -342,5 +342,67 @@ describe('MaterialXLoader with generated targets', () => {
         const s2 = {fragmentShader: 'void main() {\n#include <map_fragment>\n}', vertexShader: '', uniforms: {}} as any
         ext.shaderExtender!(s2, unlit, undefined as any)
         expect(s2.fragmentShader).toContain('diffuseColor.rgb *= sampledDiffuseColor.rgb;')
+    })
+
+    it('flips the texture coordinates in V on a glTF mesh (uv origin top-left), as MaterialXView flips glTF uvs', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="i" type="color3"><input name="file" type="filename" value="c.png" /></image>
+  <image name="r" type="float"><input name="file" type="filename" value="r.png" /></image>
+  <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" nodename="i" /><input name="specular_roughness" type="float" nodename="r" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(mx.getMaterialXFlags(m).texcoords).toBe(true)
+        const ext = new mx.MaterialXMaterialExtension()
+
+        // the maps: every uv of uv_vertex goes through mx_texcoord, before its transform
+        expect(ext.parsVertexSnippet!(undefined as any, m)).toContain('vec2 mx_texcoord( vec2 uv )')
+        const shader = {fragmentShader: 'void main() {}', vertexShader: 'void main() {\n#include <uv_vertex>\n}', uniforms: {}} as any
+        ext.shaderExtender!(shader, m, undefined as any)
+        const vs: string = shader.vertexShader
+        const uvs = (tp.ShaderChunk.uv_vertex.match(/vec3\( (uv|[A-Z_]+_UV), 1 \)/g) ?? []).length
+        expect(uvs).toBeGreaterThan(20)
+        expect(vs).not.toContain('#include <uv_vertex>')
+        expect(vs.match(/vec3\( mx_texcoord\( (uv|[A-Z_]+_UV) \), 1 \)/g)?.length).toBe(uvs)
+        expect(vs).toContain('vMapUv = ( mapTransform * vec3( mx_texcoord( MAP_UV ), 1 ) ).xy;')
+        expect(vs).not.toMatch(/vec3\( (uv|[A-Z_]+_UV), 1 \)/)
+
+        // the define follows the geometry of the mesh rendered
+        const gltfMesh = new tp.Mesh2(new tp.BufferGeometry2(), m)
+        gltfMesh.geometry.userData.uvOrigin = 'top-left'
+        const mesh = new tp.Mesh2(new tp.BufferGeometry2(), m)
+        m.appliedMeshes = new Set([gltfMesh])
+        const version = m.version
+        ext.onObjectRender!(gltfMesh, m, undefined as any)
+        expect(m.defines.MX_UV_TOP_LEFT).toBe(1)
+        expect(m.version).toBeGreaterThan(version) // recompiled
+        m.appliedMeshes = new Set([mesh]) // moved to a three.js geometry
+        ext.onObjectRender!(mesh, m, undefined as any)
+        expect(m.defines.MX_UV_TOP_LEFT).toBeUndefined()
+
+        // meshes of both origins: the define is kept, warned once
+        m.appliedMeshes = new Set([mesh, gltfMesh])
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+        ext.onObjectRender!(gltfMesh, m, undefined as any)
+        ext.onObjectRender!(gltfMesh, m, undefined as any)
+        expect(m.defines.MX_UV_TOP_LEFT).toBeUndefined()
+        expect(warn).toHaveBeenCalledTimes(1)
+        warn.mockRestore()
+
+        // a material with no texture coordinates is not changed
+        const plain = new tp.PhysicalMaterial()
+        ext.onObjectRender!(gltfMesh, plain, undefined as any)
+        expect(plain.defines?.MX_UV_TOP_LEFT).toBeUndefined()
+    })
+
+    it('reads the texture coordinates of generated code through mx_texcoord', () => {
+        const {program: p} = compile(read('standard_surface_brick_procedural.mtlx'))
+        expect(p.vertexPars).toContain('vec2 mx_texcoord( vec2 uv )')
+        expect(p.vertexPars).toContain('#ifdef MX_UV_TOP_LEFT')
+        expect(p.vertexMain).toContain('mxv_uv0 = mx_texcoord( uv );')
+        expect(p.vertexMain).not.toMatch(/mxv_uv\d = uv\d?;/)
     })
 })

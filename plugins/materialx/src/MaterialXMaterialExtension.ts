@@ -1,6 +1,6 @@
-import {type IMaterial, type MaterialExtension, type MaterialExtensionShader, ShaderChunk, shaderReplaceString} from 'threepipe'
+import {type IMaterial, type IObject3D, type MaterialExtension, type MaterialExtensionShader, ShaderChunk, shaderReplaceString, updateMaterialDefines} from 'threepipe'
 import {type MxCompiledMaterial, mxCompileMaterial, type MxMaterialFlags, type MxMaterialUserData, mxSamplerKey} from './glsl/mxCompile'
-import type {MxGlslProgram} from './glsl/MxGlslGenerator'
+import {MX_TEXCOORD_GLSL, type MxGlslProgram} from './glsl/MxGlslGenerator'
 import type {MxTarget} from './surfaces'
 
 /** The `userData._materialX` of a material, if it has generated targets */
@@ -12,7 +12,7 @@ export function getMaterialXUserData(material: IMaterial): MxMaterialUserData | 
 /** The flags of a material from MaterialX, see {@link MxMaterialFlags} */
 export function getMaterialXFlags(material: IMaterial): MxMaterialFlags {
     const ud = material.userData?._materialX as MxMaterialFlags | undefined
-    return {flatZeroNormals: ud?.flatZeroNormals === true, colorMapRGB: ud?.colorMapRGB === true}
+    return {flatZeroNormals: ud?.flatZeroNormals === true, colorMapRGB: ud?.colorMapRGB === true, texcoords: ud?.texcoords === true}
 }
 
 /** A line of a three.js chunk and the line that replaces it */
@@ -38,7 +38,7 @@ function normalMapPatch(chunk: string, v: string, map: string): ChunkPatch {
  *   (libraries/stdlib/genglsl/mx_normalmap.glsl)
  * - `colorMapRGB`: `map` multiplies the colour only, as `mx_image_color3` reads `.rgb`
  */
-const chunkPatches: Record<keyof MxMaterialFlags, {physical: boolean, patches: ChunkPatch[]}> = {
+const chunkPatches: Record<'flatZeroNormals' | 'colorMapRGB', {physical: boolean, patches: ChunkPatch[]}> = {
     flatZeroNormals: {physical: true, patches: [
         normalMapPatch('normal_fragment_maps', 'mapN', 'normalMap'),
         normalMapPatch('clearcoat_normal_fragment_maps', 'clearcoatMapN', 'clearcoatNormalMap'),
@@ -56,6 +56,25 @@ function patchChunks(fs: string, flag: string, patches: ChunkPatch[]) {
         else console.warn(`MaterialXMaterialExtension: "${line}" of ${chunk} is not in the shader, ${flag} is not applied`)
     }
     return fs
+}
+
+/**
+ * `uv_vertex` with the texture coordinates of the maps through `mx_texcoord` (see {@link MX_TEXCOORD_GLSL}), before
+ * their transform
+ */
+function patchUvVertex(vs: string) {
+    const chunk = (ShaderChunk as Record<string, string>).uv_vertex
+    const patched = chunk.replace(/vec3\( (uv|[A-Z_]+_UV), 1 \)/g, 'vec3( mx_texcoord( $1 ), 1 )')
+    if (!vs.includes('#include <uv_vertex>')) {
+        console.warn('MaterialXMaterialExtension: uv_vertex is not in the shader, the texture coordinates are not flipped for glTF meshes')
+        return vs
+    }
+    return vs.replace('#include <uv_vertex>', () => patched)
+}
+
+/** The uv origin of the geometry of an object, see `IGeometryUserData.uvOrigin` */
+function isUvTopLeft(object?: IObject3D) {
+    return object?.geometry?.userData?.uvOrigin === 'top-left'
 }
 
 /**
@@ -95,7 +114,8 @@ const uniformTargets: Partial<Record<MxTarget, [type: string, name: string]>> = 
  * - the other targets hide their uniform (see `uniformTargets`)
  *
  * With the flags in the user data (see {@link MxMaterialFlags}), it changes the three.js chunks to read the maps as
- * MaterialX: the normal maps read a sample of (0, 0, 0) as the flat normal, the colour map does not change the opacity.
+ * MaterialX: the normal maps read a sample of (0, 0, 0) as the flat normal, the colour map does not change the opacity,
+ * the texture coordinates are flipped in V on a glTF mesh (`MX_UV_TOP_LEFT`, see {@link MX_TEXCOORD_GLSL}).
  *
  * The code is generated once per document and material (see {@link mxCompileMaterial}) and is the program cache key.
  */
@@ -130,17 +150,46 @@ export class MaterialXMaterialExtension implements MaterialExtension {
         return compiled
     }
 
-    onObjectRender = (_: unknown, material: IMaterial) => {
+    private readonly _mixedUvWarned = new WeakSet<IMaterial>()
+
+    onObjectRender = (object: IObject3D, material: IMaterial) => {
         const p = this._compiled(material)?.program
         if (p && (p.usesTime || p.usesFrame)) this.usesTime = true
+        if (p || getMaterialXFlags(material).texcoords) this._updateUvOrigin(object, material)
+    }
+
+    /**
+     * `MX_UV_TOP_LEFT` (see {@link MX_TEXCOORD_GLSL}) from the geometry of the object rendered: a define of the
+     * material, so the meshes of a material must have the same uv origin. When a mesh differs from the define, the
+     * define changes if all the meshes of the material (`appliedMeshes`) have its uv origin, else it is kept (warned
+     * once): three.js uploads the uniforms of a material again only when another material was drawn in between, a
+     * uniform set per object would not reach the second of two meshes that share the material.
+     */
+    private _updateUvOrigin(object: IObject3D, material: IMaterial) {
+        const topLeft = isUvTopLeft(object)
+        if (!!material.defines?.MX_UV_TOP_LEFT === topLeft) return
+        const meshes = [...(material.appliedMeshes ?? [])] as IObject3D[]
+        if (meshes.some(m => isUvTopLeft(m) !== topLeft)) {
+            if (!this._mixedUvWarned.has(material)) {
+                this._mixedUvWarned.add(material)
+                console.warn(`MaterialXMaterialExtension: the meshes of the material "${material.name}" have uvs with different origins (glTF and three.js geometries), the textures are flipped in V on some`)
+            }
+            return
+        }
+        updateMaterialDefines({MX_UV_TOP_LEFT: topLeft ? 1 : undefined}, material)
     }
 
     computeCacheKey = (material: IMaterial) => {
         const flags = getMaterialXFlags(material)
-        return (this._compiled(material)?.key ?? '') + Object.keys(chunkPatches).filter(f => flags[f as keyof MxMaterialFlags]).map(f => ':' + f).join('')
+        return (this._compiled(material)?.key ?? '') + Object.keys(chunkPatches).filter(f => flags[f as keyof MxMaterialFlags]).map(f => ':' + f).join('') +
+            (flags.texcoords ? ':texcoords' : '')
     }
 
-    parsVertexSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.vertexPars ?? ''
+    parsVertexSnippet = (_?: unknown, material?: IMaterial) => {
+        const p = material && this._compiled(material)?.program
+        if (p) return p.vertexPars // with mx_texcoord
+        return material && getMaterialXFlags(material).texcoords ? MX_TEXCOORD_GLSL : ''
+    }
 
     parsFragmentSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.fragmentPars ?? ''
 
@@ -153,6 +202,7 @@ export class MaterialXMaterialExtension implements MaterialExtension {
         for (const [flag, patch] of Object.entries(chunkPatches)) {
             if (flags[flag as keyof MxMaterialFlags] && (physical || !patch.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, patch.patches)
         }
+        if (flags.texcoords) shader.vertexShader = patchUvVertex(shader.vertexShader)
     }
 
     private _addGenerated(shader: MaterialExtensionShader, material: IMaterial, p: MxGlslProgram, physical: boolean) {

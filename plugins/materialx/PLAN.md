@@ -115,10 +115,19 @@ r186 `MaterialXLoader`, `WebGPURenderer`) 27.8 dB.
   `WebGLRenderer` with the same `MeshPhysicalMaterial` (no threepipe) gives the threepipe render (44.8 dB on
   `gltf_pbr_sweep_metallic_0_00`, 50.5 dB on `_0_50`, 22.3 dB against the reference like threepipe). Not a plugin
   issue; a WebGL renderer in the comparison would be the fair baseline.
-- **Texture V orientation (open).** Every image renders flipped in V: MaterialX reads texcoords with the origin at the
-  bottom left (its glTF loader flips V, `CgltfLoader.cpp`: `1.0f - v`), glTF meshes in three.js have it at the top left.
-  three.js `MaterialXLoader` sets `flipY = false`; the textures here keep the three.js default (`flipY = true`, right
-  for three.js primitives). `nodes/image*` are at about 10 dB, `boombox` 14.7 dB.
+- **Texture V orientation (fixed).** Every image rendered flipped in V: MaterialX reads texcoords with the origin at
+  the bottom left (its glTF loader flips V, `CgltfLoader.cpp`: `1.0f - v`; it keeps the glTF tangents and bitangents),
+  glTF meshes in three.js have it at the top left. Fix (approved, a core part): `geometry.userData.uvOrigin`, set to
+  `top-left` by `GLTFLoader2` and saved by `GLTFExporter2` (`bottom-left` written for three.js geometries); the
+  extension flips the texture coordinates with `MX_UV_TOP_LEFT` (`mx_texcoord` in `uv_vertex` for the maps and in the
+  generated vertex code), a define of the material set in `onObjectRender` from the mesh. Derivative tangent frames
+  follow the flipped uvs; tangent attributes are kept, as MaterialXView keeps them. Not a uniform per object: three.js
+  uploads the uniforms of a material again only when another material was drawn in between. Meshes of both origins
+  sharing a material keep the first define (warned). After: `nodes/image*` 9.6 -> 27.6 dB, `boombox` 14.7 -> 26.3 dB
+  (three.js-current 28.8), `nodes` (43 textured materials) 25.8 dB against three.js-current 22.1.
+- **`constant` address mode (open).** All reference renderers show the default colour on `image_addressmode_constant`
+  (the visible uvs are outside the image); the maps use clamp to edge (WebGL 2 has no border colour), 10.5 dB.
+  MaterialXView gets it from the sampler (`GL_CLAMP_TO_BORDER`); here it needs the bounds check in the shader.
 
 To do: the full library on a GPU host, the V orientation, then the next outliers.
 

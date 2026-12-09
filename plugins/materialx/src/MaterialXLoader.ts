@@ -197,6 +197,7 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
             const flags: MxMaterialFlags = {}
             if (bound(['normal', 'clearcoatNormal'])) flags.flatZeroNormals = true
             if (bound(['color'])) flags.colorMapRGB = true
+            if (c.program || c.plan.maps.some(m => (material as any)[m.slot]?.isTexture)) flags.texcoords = true
             if (c.program) {
                 // generated targets: the material extension adds the code, its samplers read these textures
                 const ud: MxMaterialUserData = {document: text, material: node.name, url, textures: {}, ...flags}

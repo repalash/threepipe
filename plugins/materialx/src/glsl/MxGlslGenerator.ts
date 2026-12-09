@@ -4,6 +4,19 @@ import {type MxAddressMode, type MxExpr, MxLifter} from '../MxExpr'
 import type {MxTarget} from '../surfaces'
 import {texColorSpaceKind} from '../MxBinder'
 
+/**
+ * The texture coordinates of MaterialX from a uv attribute: (0, 0) at the bottom left of the images. Flipped in V with
+ * `MX_UV_TOP_LEFT`, defined by the material extension for a geometry whose uv origin is the top left (glTF), as
+ * MaterialXView flips the uvs of glTF meshes (`CgltfLoader.cpp`).
+ */
+export const MX_TEXCOORD_GLSL = `vec2 mx_texcoord( vec2 uv ) {
+#ifdef MX_UV_TOP_LEFT
+    return vec2( uv.x, 1.0 - uv.y );
+#else
+    return uv;
+#endif
+}`
+
 /** A texture sampled by the generated code: one `sampler2D` uniform */
 export interface MxGlslSampler {
     /** The uniform name */
@@ -511,7 +524,7 @@ void mx_tangent_frame(vec3 pos, vec3 N, vec2 uv, out vec3 T, out vec3 B) {
 
     private _vertexPars(): string {
         const g = this._geom
-        const lines = this._varyings()
+        const lines = [...this._varyings(), MX_TEXCOORD_GLSL]
         for (let i = 1; i < 4; i++) if (g.has('uv' + i)) lines.push(`#ifndef USE_UV${i}`, `attribute vec2 uv${i};`, '#endif')
         if (g.has('color0')) lines.push('#if !defined( USE_COLOR ) && !defined( USE_COLOR_ALPHA )', 'attribute vec4 color;', '#endif')
         return lines.join('\n')
@@ -536,8 +549,8 @@ void mx_tangent_frame(vec3 pos, vec3 N, vec2 uv, out vec3 T, out vec3 B) {
             if (g.has('Tworld') || g.has('Bworld')) lines.push('mxv_Tworld = normalize( ( modelMatrix * vec4( tangent.xyz, 0.0 ) ).xyz );')
             lines.push('mxv_tangentW = tangent.w;', '#endif')
         }
-        if (g.has('uv0')) lines.push('mxv_uv0 = uv;')
-        for (let i = 1; i < 4; i++) if (g.has('uv' + i)) lines.push(`mxv_uv${i} = uv${i};`)
+        if (g.has('uv0')) lines.push('mxv_uv0 = mx_texcoord( uv );')
+        for (let i = 1; i < 4; i++) if (g.has('uv' + i)) lines.push(`mxv_uv${i} = mx_texcoord( uv${i} );`)
         if (g.has('color0')) lines.push('#if defined( USE_COLOR_ALPHA )', 'mxv_color0 = color;', '#elif defined( USE_COLOR )', 'mxv_color0 = vec4( color, 1.0 );', '#else', 'mxv_color0 = color;', '#endif')
         return lines.join('\n')
     }

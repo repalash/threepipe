@@ -83,12 +83,19 @@ A `clamp` of a texture to a range that holds [0, 1] is dropped for an 8-bit text
 
 A float image (roughness, metalness) is read by MaterialX from `.r`, where three.js maps read `.g` or `.b`. For those maps the loader gives the texture with its red channel in r, g and b (`MaterialXLoader.GreyRGBA`): a greyscale file saved as RGB is used as it is (it keeps its url), a single-channel texture (like a Poly Haven roughness EXR, `RedFormat`) or a file whose channels differ is copied (saved with its data). When its pixels can't be read (a compressed KTX2 texture, or an image in Node.js), the input is generated instead. The alpha of a greyscale image is not its value, so `sheen_roughness` and `specular` weights (read from alpha by three.js) from a float image are generated too.
 
-Two maps are read differently by MaterialX and three.js. The loader sets flags in `userData._materialX` (`MxMaterialFlags`), and `MaterialXMaterialExtension` changes the three.js chunks to match MaterialX:
+Some maps are read differently by MaterialX and three.js. The loader sets flags in `userData._materialX` (`MxMaterialFlags`), and `MaterialXMaterialExtension` changes the three.js chunks to match MaterialX:
 
 - `flatZeroNormals`: a normal map sample of (0, 0, 0) is the flat normal in MaterialX (`mx_normalmap`), where three.js decodes it as (-1, -1, -1).
 - `colorMapRGB`: a colour image gives its rgb only (`mx_image_color3`), where three.js's `map` also multiplies the opacity by its alpha.
+- `texcoords`: the texture coordinates are flipped in V on a glTF mesh, see below.
 
-The result is a normal material: it saves to JSON and glTF, and works without the plugin (without it, these two flags are not applied).
+The result is a normal material: it saves to JSON and glTF, and works without the plugin (without it, these flags are not applied).
+
+### UV origin
+
+MaterialX reads texture coordinates with (0, 0) at the bottom left of the images, as three.js geometries (`SphereGeometry`, `PlaneGeometry`) have them. glTF has (0, 0) at the top left: MaterialXView flips the uvs of the glTF meshes it loads, three.js loads glTF textures with `flipY = false` instead. threepipe marks the geometries `GLTFLoader2` loads with `geometry.userData.uvOrigin = 'top-left'`, and on such a mesh the extension flips the texture coordinates of the material in V (`MX_UV_TOP_LEFT`, for the maps and the generated code), so a MaterialX material looks the same on a glTF model as in MaterialXView, and on a three.js geometry.
+
+The flip is a define of the material, set from the mesh rendered: the meshes that share a material need the same uv origin (a material on both a glTF mesh and a three.js geometry is flipped on one of them, with a warning). Clone the material for the other mesh. glTF export saves `uvOrigin` in the extras of the primitives (`bottom-left` for a geometry with uvs that does not have it), so a geometry keeps its origin when loaded again.
 
 ## Procedural graphs
 
