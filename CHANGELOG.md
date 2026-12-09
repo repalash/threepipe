@@ -21,7 +21,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - `DropzonePlugin.promptForUrl()` returns what `load()` returns (the loaded assets), since it sends no `drop` event; it returned nothing
-- **Breaking:** a component's array state is a value. The default of an array state property and an array assigned to one are frozen (an assigned array is kept as a frozen copy, so the caller's array can still change): an edit in place, such as `this.items.push(x)` or `this.size[0] = 1`, throws a `TypeError` instead of changing the default of every instance, or the state, without a change handler or a save. Assign a new array instead (`this.items = [...this.items, x]`)
+- **Breaking:** a component's array state is a value. The default of an array state property, an array assigned to one and an array of a loaded state (`setState`, a saved scene) are frozen (an assigned or loaded array is kept as a frozen copy, so the caller's array can still change): an edit in place, such as `this.items.push(x)` or `this.size[0] = 1`, throws a `TypeError` instead of changing the default of every instance, or the state, without a change handler or a save. Assign a new array instead (`this.items = [...this.items, x]`)
 - glTF export no longer writes `asset.subversion` (not a glTF property: glTF validators reported `UNEXPECTED_PROPERTY /asset/subversion`). The legacy bump scale is known per material from the `legacyBumpScale` flag in `WEBGI_material_extras`; files that have `asset.subversion` are still read. `GLTFWriter2.TPAssetVersion` is deprecated
 
 ### Fixed
