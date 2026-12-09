@@ -96,6 +96,32 @@ default (warned), `transform*` nodes ignore instancing, the G-buffer normal of a
   onyx hex tiling), an inline graph with `time`, a Poly Haven `.mtlx`, an ambientCG zip, a tiled wood, an OpenPBR car
   paint.
 
+## Fidelity against MaterialXView (`npm run materialx:fidelity`)
+
+`plugins/materialx/scripts/fidelity.mjs` renders the [MTLX Fidelity](https://material-fidelity.ben3d.ca/) sample
+library ([bhouston/mtlx-sample-library](https://github.com/bhouston/mtlx-sample-library), MIT, cloned in `.repos/`)
+with threepipe on the setup of its three.js renderer (`packages/renderer-threejs/viewer/src/main.tsx` of
+bhouston/mtlx-fidelity): 512 x 512, `ShaderBall.glb` baked and normalized to a radius of 2, a 45 degree camera at
+(0, 0, 5), `san_giuseppe_bridge_2k.hdr` as environment and background rotated -90 degrees, no tone mapping. It writes
+`beauty/threepipe.png` and `.json` per material (fidelity-kit's folder contract); `--compare` makes a suite with the
+reference (`materialx-glsl`, MaterialXView) and `--with` renderers, runs `fidelity-kit process` (PSNR over RGB 0-255,
+delta images) and prints a summary; `npm run materialx:fidelity:view` opens it in fidelity-kit's viewer.
+
+First numbers (SwiftShader, `surfaces/gltf_pbr`, 85 materials): threepipe 24.9 dB mean, `threejs-current` (three.js
+r186 `MaterialXLoader`, `WebGPURenderer`) 27.8 dB.
+
+- The background matches `threejs-current` (46 dB): same setup.
+- About 5 dB of the gap on the plain sweeps is three.js WebGL shading against its WebGPU node shading: a plain
+  `WebGLRenderer` with the same `MeshPhysicalMaterial` (no threepipe) gives the threepipe render (44.8 dB on
+  `gltf_pbr_sweep_metallic_0_00`, 50.5 dB on `_0_50`, 22.3 dB against the reference like threepipe). Not a plugin
+  issue; a WebGL renderer in the comparison would be the fair baseline.
+- **Texture V orientation (open).** Every image renders flipped in V: MaterialX reads texcoords with the origin at the
+  bottom left (its glTF loader flips V, `CgltfLoader.cpp`: `1.0f - v`), glTF meshes in three.js have it at the top left.
+  three.js `MaterialXLoader` sets `flipY = false`; the textures here keep the three.js default (`flipY = true`, right
+  for three.js primitives). `nodes/image*` are at about 10 dB, `boombox` 14.7 dB.
+
+To do: the full library on a GPU host, the V orientation, then the next outliers.
+
 ## Follow-ups (not in this PR)
 
 - glTF extension for the graph (or read and write `NEEDLE_materials_mtlx`), baking procedural graphs to textures for

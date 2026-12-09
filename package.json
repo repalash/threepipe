@@ -64,6 +64,8 @@
     "check-test-coverage": "node scripts/check-test-coverage.mjs",
     "test:types": "node scripts/check-consumer-types.mjs",
     "check-bundles": "node scripts/check-bundles.mjs",
+    "materialx:fidelity": "node plugins/materialx/scripts/fidelity.mjs",
+    "materialx:fidelity:view": "npx -y fidelity-kit@2.4.0 dev .repos/mtlx-fidelity-threepipe",
     "dev:cloud": "npm run dev --prefix services/cloud",
     "build:cloud": "npm run build:dev -w plugins/cloud",
     "test:cloud": "npm run test -w plugins/cloud && npm run typecheck --prefix services/cloud && npm run test:unit --prefix services/cloud && npm run test --prefix services/cloud",
