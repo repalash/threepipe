@@ -355,9 +355,10 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         this._peelPass.isPeeledMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && (m as any).thickness > 0 &&
             this.refractionModelOf(m) === 'peeled'
         this._denoisePass = new TransmissionDenoisePass(viewer.renderManager)
-        // smooth glass (roughness 0) has one ray per pixel and nothing to denoise: the spatial filter would only blur it
-        this._denoisePass.isDenoisedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && this.refractionModelOf(m) !== 'fixed' &&
-            (m as any).roughness > 0
+        // smooth glass (roughness 0) has one ray per pixel and nothing to denoise: the spatial filter would only blur it.
+        // Not a material with plugins disabled: it gets no model (refractionDefines), so its raw render is its shaded colour
+        this._denoisePass.isDenoisedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && !m.userData?.pluginsDisabled &&
+            this.refractionModelOf(m) !== 'fixed' && (m as any).roughness > 0
         viewer.renderManager.renderPass.transmissionHook = this
         this.setDirty()
     }

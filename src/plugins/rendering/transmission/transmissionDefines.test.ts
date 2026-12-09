@@ -44,3 +44,16 @@ test('the depth uniforms and the camera type are of the camera of this render (a
     expect(uniforms.cameraNearFar.value.toArray()).toEqual([0.5, 50])
     expect(uniforms.projection.value.equals(virtual.projectionMatrix)).toBe(true)
 })
+
+test('a material with plugins disabled is not denoised: its raw render is its shaded colour, not the raw transmission sample', () => {
+    const plugin = new tp.TransmissionPlugin()
+    // the parts of a viewer that onAdded uses
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    const rough = () => new tp.PhysicalMaterial({transmission: 1, thickness: 1, roughness: 0.5})
+    const on = rough(), off = rough()
+    off.userData.pluginsDisabled = true
+    expect(plugin.refractionDefines(off, {userData: {}}).model).toBe(0)
+    expect(plugin._denoisePass.isDenoisedMaterial(on)).toBe(true)
+    expect(plugin._denoisePass.isDenoisedMaterial(off)).toBe(false)
+})
