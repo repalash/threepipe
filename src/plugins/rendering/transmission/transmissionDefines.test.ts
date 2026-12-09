@@ -91,7 +91,7 @@ test('the media table keeps the dispersion; glass in front of a medium with disp
     expect(media.dispersive).toBe(true)
     // texel 0 of each material: (ior, attenuation distance, dispersion, partly diffuse)
     const data = media.texture.image.data
-    expect([data[2], data[8], data[10]]).toEqual([0, Math.fround(1.6), 4])
+    expect([data[2], data[12], data[14]]).toEqual([0, Math.fround(1.6), 4])
     draw()
     expect(clear.defines.TRANSMISSION_MEDIA_DISPERSION).toBe(1)
 })
@@ -108,9 +108,13 @@ test('a partly diffuse material (transmission < 1) is in no group of the sorter,
     expect(plugin._peelPass.isPeeledMaterial(partly)).toBe(true)
     expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), clear))).toBe('peeled')
     expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), partly))).toBe(undefined)
-    // the flag the shader reads (texel 0 .w)
+    // the flag the shader reads (texel 0 .w), and the base colour (texel 2), linear
     const media = plugin.peelPass.media
     media.update([clear, partly])
     const data = media.texture.image.data
-    expect([data[3], data[11]]).toEqual([0, 1])
+    expect([data[3], data[15]]).toEqual([0, 1])
+    expect([data[20], data[21], data[22]]).toEqual([partly.color.r, partly.color.g, partly.color.b].map(Math.fround))
+    // a change of colour rebuilds the table
+    partly.color.set('#2020e0')
+    expect(media.update([clear, partly])).toBe(true)
 })

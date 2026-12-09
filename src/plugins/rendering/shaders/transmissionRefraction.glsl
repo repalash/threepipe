@@ -336,7 +336,7 @@ vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const
 //   BVH, its structs and bvhIntersectFirstHit are inserted above);
 // - 'peeled' (TransmissionPeelPass): the depth-peeled layers of the glass on the screen (depth
 //   peeling, Everitt 2001); the ray marches to the next layer.
-uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, 0), (attenuation colour, 0)
+uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, partly diffuse), (attenuation colour, 0), (base colour, 0)
 uniform float transmissionTraceSelf; // the index of the drawn material: its ior is the one of this call (dispersion)
 #ifndef TRANSMISSION_TRACE_BOUNCES
 #define TRANSMISSION_TRACE_BOUNCES 8
@@ -610,13 +610,13 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         int exited = depth;
         if (leaving) for (int j = 1; j < 5; j++) if (j <= depth && matStack[j] == int(materialIndex + 0.5)) exited = j;
         vec4 m0 = vec4(1.5, -1., 0., 0.);
-        if (hit) m0 = texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 2, 0), 0);
+        if (hit) m0 = texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3, 0), 0);
         // the medium travelled through on this segment (absorption): the innermost
         vec4 c0 = vec4(1.5, -1., 0., 0.);
         vec4 c1 = vec4(1.);
         if (matStack[depth] >= 0) {
-            c0 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 2, 0), 0);
-            c1 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 2 + 1, 0), 0);
+            c0 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 3, 0), 0);
+            c1 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 3 + 1, 0), 0);
         }
         bool inMedium = depth > 0;
 #if TRANSMISSION_HAS_DEPTH == 1
@@ -689,6 +689,9 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 #endif
             transmissionTracedWeight *= 1. - fresnel;
             rd = normalize(next);
+            // the tint of a medium entered, as three multiplies the light through a material by its diffuseColor (the
+            // drawn material's own by three, after this sample)
+            if (!leaving) transmissionTracedTransmittance *= texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3 + 2, 0), 0).rgb;
             if (leaving) {
                 // the medium left is removed, the ones above it move down
                 for (int j = 1; j < 4; j++) if (j >= exited && j < depth) {
