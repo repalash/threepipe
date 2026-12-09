@@ -17,7 +17,8 @@
 //
 // Never uploaded: dotfiles and dot folders (.git, .env), node_modules, and, for a folder git tracks, what .gitignore
 // excludes (a folder that is itself ignored, like a build output, is uploaded as it is). A build (--preview) uploads
-// all of its files, gitignored outputs too (examples/*/script.js); its examples/globals.js gets empty values.
+// all of its files, gitignored outputs too (examples/*/script.js), except the source maps (*.map: they hold the
+// sources, and are most of the size); its examples/globals.js gets empty values.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -121,6 +122,7 @@ function buildFiles(prefix) {
         usage('build first: npm run build:all')
     // a build: everything in it, also what .gitignore excludes (examples/*/script.js are build outputs)
     const out = dirs.flatMap(d => listFiles(path.join(root, d), `${prefix}${d}/`, {gitignore: false}))
+        .filter(f => !f.remote.endsWith('.map')) // the source maps: the sources themselves, not needed to run the examples
     const globals = out.find(f => f.remote === `${prefix}examples/globals.js`)
     if (globals) globals.content = Buffer.from(fs.readFileSync(globals.local, 'utf8')
         .replace(/^export const (\w+) = .*$/gm, (_, k) => `export const ${k} = ${JSON.stringify(k === 'DUMMY' ? '1' : '')}`))

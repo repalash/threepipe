@@ -27,8 +27,11 @@ import {
     Texture,
     TextureDataType,
     ThreeViewer,
+    onChange,
+    serialize,
     uiFolderContainer,
     uiImage,
+    uiSlider,
     Group,
     UnsignedByteType,
     Vector2,
@@ -60,6 +63,27 @@ export class VelocityBufferPlugin
     target?: VelocityBufferPluginTarget
     @uiImage('Velocity Buffer', {readOnly: true}) texture?: Texture
     readonly material: SSVelocityMaterial = new SSVelocityMaterial()
+
+    /**
+     * Debug: a split of the screen at this x (0 to 1, 0 is off). Left of it the buffer holds the camera's motion only,
+     * as if there were no velocity buffer, so TAA and the screen-space reflections and GI smear moving objects there;
+     * right of it, the full motion. Off (0), the shader is as without it.
+     */
+    @uiSlider('Split', [0, 1], 0.01, {tags: ['debug']})
+    @onChange(VelocityBufferPlugin.prototype._splitChanged)
+    @serialize() split = 0
+
+    protected _splitChanged() {
+        const m = this.material, on = this.split > 0
+        m.uniforms.velocitySplitX.value = this.split
+        if (!!m.defines.VELOCITY_SPLIT !== on) {
+            if (on) m.defines.VELOCITY_SPLIT = 1
+            else delete m.defines.VELOCITY_SPLIT
+            m.needsUpdate = true
+        }
+        // (also set while constructing, before the extension below exists)
+        if (this._viewer) this.setDirty()
+    }
 
     // @onChange2(VelocityBufferPlugin.prototype._createTarget)
     // @uiDropdown('Buffer Type', threeConstMappings.TextureDataType.uiConfig)
@@ -217,6 +241,7 @@ export class SSVelocityMaterial extends ShaderMaterial {
                 alphaMapTransform: {value: /* @__PURE__*/ new Matrix3()},
                 currentProjectionViewMatrix: {value: new Matrix4()},
                 lastProjectionViewMatrix: {value: new Matrix4()},
+                velocitySplitX: {value: 0},
             },
             blending: NoBlending, // todo?
         })
