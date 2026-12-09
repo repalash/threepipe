@@ -16,6 +16,19 @@ at the repo root, or point `BLEND_FIXTURES_DIR` at wherever they already are:
 BLEND_FIXTURES_DIR=/path/to/blend-files npm run test:unit:blend-importer
 ```
 
+The Blender 5.3 files made with `bpy` for these tests (the `*-5.3.blend` rows below) are on threepipe cloud, with
+the scripts that made them under `bpy/`:
+
+```sh
+mkdir -p tmp/blend-fixtures && cd tmp/blend-fixtures
+for f in collection-instances default-cube-blender external-images hidden instanced-lights light-children \
+         scenes-lights shared-collections solidify-topology texture-nodes; do
+    curl -fsSLO "https://files.threepipe.org/p/blend-importer-fixtures/$f-5.3.blend"
+done
+```
+
+The others are Blender's demo files and older saves; their rows say where they come from.
+
 `tests/fixtures.ts` walks up from this package looking for `tmp/blend-fixtures`, so a git worktree
 finds the main checkout's copy without any configuration.
 
