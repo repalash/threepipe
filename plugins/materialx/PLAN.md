@@ -69,6 +69,10 @@ Done: Stage 1 and Stage 2, the `materialx-load` example. Changes from the plan a
   replaces the tangent space read of `normal_fragment_maps` and `clearcoat_normal_fragment_maps` with the checked one
   (part of the program cache key). Scanning the texels at load was not taken: costly for large maps, and compressed
   normal maps can't be read.
+- **Colour map alpha.** `mx_image_color3` reads `.rgb`; three.js `map_fragment` multiplies `diffuseColor` (with its
+  alpha) by the texel. The loader sets `userData._materialX.colorMapRGB` on a material with `map`, and the extension
+  multiplies the colour only. The flags (`MxMaterialFlags`) are in `chunkPatches` of the extension, one cache key part
+  each.
 - **`convert` and `transformmatrix`** go through their nodegraph or `genglsl` implementation, not lifted ops
   (`convert` vector3 to vector4 sets w to 1 in 1.39).
 - **`time`, `frame`.** `time` is `viewer.timeline.time`; `frame` counts the frames in which the timeline time

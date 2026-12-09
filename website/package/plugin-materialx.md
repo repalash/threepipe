@@ -83,9 +83,12 @@ A `clamp` of a texture to a range that holds [0, 1] is dropped for an 8-bit text
 
 A float image (roughness, metalness) is read by MaterialX from `.r`, where three.js maps read `.g` or `.b`. For those maps the loader gives the texture with its red channel in r, g and b (`MaterialXLoader.GreyRGBA`): a greyscale file saved as RGB is used as it is (it keeps its url), a single-channel texture (like a Poly Haven roughness EXR, `RedFormat`) or a file whose channels differ is copied (saved with its data). When its pixels can't be read (a compressed KTX2 texture, or an image in Node.js), the input is generated instead. The alpha of a greyscale image is not its value, so `sheen_roughness` and `specular` weights (read from alpha by three.js) from a float image are generated too.
 
-A normal map sample of (0, 0, 0) is the flat normal in MaterialX (`mx_normalmap`), where three.js decodes it as (-1, -1, -1). The loader sets `userData._materialX.flatZeroNormals` on a material with a normal map (or a coat normal map), and `MaterialXMaterialExtension` adds that check to the normal map reads of three.js.
+Two maps are read differently by MaterialX and three.js. The loader sets flags in `userData._materialX` (`MxMaterialFlags`), and `MaterialXMaterialExtension` changes the three.js chunks to match MaterialX:
 
-The result is a normal material: it saves to JSON and glTF, and works without the plugin (without the plugin, a black normal map texel is not the flat normal).
+- `flatZeroNormals`: a normal map sample of (0, 0, 0) is the flat normal in MaterialX (`mx_normalmap`), where three.js decodes it as (-1, -1, -1).
+- `colorMapRGB`: a colour image gives its rgb only (`mx_image_color3`), where three.js's `map` also multiplies the opacity by its alpha.
+
+The result is a normal material: it saves to JSON and glTF, and works without the plugin (without it, these two flags are not applied).
 
 ## Procedural graphs
 

@@ -235,7 +235,7 @@ describe('MaterialXLoader with generated targets', () => {
         // the extension adds the generated code to the program
         const ext = new mx.MaterialXMaterialExtension()
         expect(ext.isCompatible(m)).toBe(true)
-        expect(ext.computeCacheKey!(m)).toBe(compiled.key + ':flat0') // the normal map reads 0 as the flat normal
+        expect(ext.computeCacheKey!(m)).toBe(compiled.key + ':flatZeroNormals') // the normal map reads 0 as the flat normal
         expect(data.flatZeroNormals).toBe(true)
     })
 
@@ -256,7 +256,7 @@ describe('MaterialXLoader with generated targets', () => {
         expect(mx.getMaterialXUserData(m)).toBeUndefined()
 
         const ext = new mx.MaterialXMaterialExtension()
-        expect(ext.computeCacheKey!(m)).toBe(':flat0')
+        expect(ext.computeCacheKey!(m)).toBe(':flatZeroNormals')
         const fragmentShader = 'void main() {\n#include <normal_fragment_maps>\n#include <clearcoat_normal_fragment_maps>\n}'
         const shader = {fragmentShader, vertexShader: '', uniforms: {}} as any
         ext.shaderExtender!(shader, m, undefined as any)
@@ -278,5 +278,32 @@ describe('MaterialXLoader with generated targets', () => {
         ext.shaderExtender!(s2, plain, undefined as any)
         expect(s2.fragmentShader).toBe(fragmentShader)
         expect(ext.computeCacheKey!(plain)).toBe('')
+    })
+
+    it('does not multiply the opacity by the alpha of a colour map, as mx_image_color3 reads rgb', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="i" type="color3"><input name="file" type="filename" value="c.png" /></image>
+  <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" nodename="i" /><input name="opacity" type="color3" value="0.5, 0.5, 0.5" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(m.map).toBeInstanceOf(tp.Texture)
+        expect(m.opacity).toBeCloseTo(0.5)
+        expect(m.userData._materialX).toEqual({colorMapRGB: true})
+        const ext = new mx.MaterialXMaterialExtension()
+        expect(ext.computeCacheKey!(m)).toBe(':colorMapRGB')
+        const shader = {fragmentShader: 'void main() {\n#include <map_fragment>\n}', vertexShader: '', uniforms: {}} as any
+        ext.shaderExtender!(shader, m, undefined as any)
+        expect(shader.fragmentShader).not.toContain('diffuseColor *= sampledDiffuseColor;')
+        expect(shader.fragmentShader).toContain('diffuseColor.rgb *= sampledDiffuseColor.rgb;')
+        // an unlit material too
+        const unlit = new tp.UnlitMaterial()
+        unlit.userData._materialX = {colorMapRGB: true}
+        const s2 = {fragmentShader: 'void main() {\n#include <map_fragment>\n}', vertexShader: '', uniforms: {}} as any
+        ext.shaderExtender!(s2, unlit, undefined as any)
+        expect(s2.fragmentShader).toContain('diffuseColor.rgb *= sampledDiffuseColor.rgb;')
     })
 })

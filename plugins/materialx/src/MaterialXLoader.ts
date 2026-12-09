@@ -192,19 +192,21 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
             const c = generate.length ? mxCompileNode(lifter, node, generate) ?? planned : planned
             const material = await this._createMaterial(c.plan, textures, options)
             material.name = node.name
-            // a normal map reads (0, 0, 0) as the flat normal, as mx_normalmap: the material extension adds that check
-            const flatZeroNormals = c.plan.maps.some(m => (m.target === 'normal' || m.target === 'clearcoatNormal') && (material as any)[m.slot]?.isTexture)
+            // the maps as MaterialX reads them: the material extension changes the three.js chunks (see MxMaterialFlags)
+            const bound = (targets: MxTarget[]) => c.plan.maps.some(m => targets.includes(m.target) && (material as any)[m.slot]?.isTexture)
+            const flags: MxMaterialFlags = {}
+            if (bound(['normal', 'clearcoatNormal'])) flags.flatZeroNormals = true
+            if (bound(['color'])) flags.colorMapRGB = true
             if (c.program) {
                 // generated targets: the material extension adds the code, its samplers read these textures
-                const ud: MxMaterialUserData = {document: text, material: node.name, url, textures: {}}
+                const ud: MxMaterialUserData = {document: text, material: node.name, url, textures: {}, ...flags}
                 if (generate.length) ud.generate = generate
-                if (flatZeroNormals) ud.flatZeroNormals = true
                 await Promise.all(c.program.samplers.map(async s => {
                     ud.textures[mxSamplerKey(s)] = await textures.get({...s, uv: identityUv}) ?? null
                 }))
                 material.userData._materialX = ud
                 mxSetCompiledMaterial(text, node.name, c, ud.generate)
-            } else if (flatZeroNormals) material.userData._materialX = {flatZeroNormals: true} satisfies MxMaterialFlags
+            } else if (Object.keys(flags).length) material.userData._materialX = flags
             materials.push(material)
         }
         for (const m of doc.messages) (m.level === 'error' ? console.error : console.warn)('MaterialXLoader:', m.message, url)

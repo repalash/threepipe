@@ -389,7 +389,7 @@ describe('MaterialXLoader', () => {
         // a readable texture stays a map
         const [r] = await makeLoader().loader.parseMaterials(doc, 'x.mtlx') as any[]
         expect(r.roughnessMap.userData.rootPath).toBe('r.ktx2')
-        expect(r.userData._materialX).toBeUndefined()
+        expect(r.userData._materialX).toEqual({colorMapRGB: true}) // no generated code
     })
 
     it('shares a texture between slots with the same settings, sets the tiling', async() => {
@@ -412,7 +412,7 @@ describe('MaterialXLoader', () => {
         expect(mx.mxCompileMaterial(f.userData._materialX.document, 'm', ['color'])!.program!.fragmentMain).toContain('clamp(')
         const [u] = await makeLoader().loader.parseMaterials(doc, 'x.mtlx') as any[]
         expect(u.map.isTexture).toBe(true)
-        expect(u.userData._materialX).toBeUndefined()
+        expect(u.userData._materialX).toEqual({colorMapRGB: true}) // no generated code
     })
 
     it('does not change a texture the importer caches: two documents with one file and different tiling', async() => {

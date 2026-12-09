@@ -8,33 +8,51 @@ export function getMaterialXUserData(material: IMaterial): MxMaterialUserData | 
     return ud && typeof ud.document === 'string' && typeof ud.material === 'string' ? ud : undefined
 }
 
-/** If the normal maps of a material read (0, 0, 0) as the flat normal, see {@link MxMaterialFlags.flatZeroNormals} */
-export function mxFlatZeroNormals(material: IMaterial): boolean {
-    return (material.userData?._materialX as MxMaterialFlags | undefined)?.flatZeroNormals === true
+/** The flags of a material from MaterialX, see {@link MxMaterialFlags} */
+export function getMaterialXFlags(material: IMaterial): MxMaterialFlags {
+    const ud = material.userData?._materialX as MxMaterialFlags | undefined
+    return {flatZeroNormals: ud?.flatZeroNormals === true, colorMapRGB: ud?.colorMapRGB === true}
 }
 
-/**
- * The tangent space normal map reads of three.js (`normal_fragment_maps`, `clearcoat_normal_fragment_maps`), and the
- * same with the check of `mx_normalmap` in MaterialX (libraries/stdlib/genglsl/mx_normalmap.glsl): a sample of
- * (0, 0, 0) is the flat normal (0, 0, 1).
- */
-const normalMapReads = (['normal_fragment_maps', 'clearcoat_normal_fragment_maps'] as const).map(chunk => {
-    const [v, map] = chunk === 'normal_fragment_maps' ? ['mapN', 'normalMap'] : ['clearcoatMapN', 'clearcoatNormalMap']
+/** A line of a three.js chunk and the line that replaces it */
+interface ChunkPatch {
+    chunk: string
+    line: string
+    patched: string
+}
+
+/** The tangent space normal map read of a three.js chunk, with the check of `mx_normalmap` for a sample of (0, 0, 0) */
+function normalMapPatch(chunk: string, v: string, map: string): ChunkPatch {
     const uv = 'v' + map[0].toUpperCase() + map.slice(1) + 'Uv'
     return {
         chunk,
-        read: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz * 2.0 - 1.0;`,
-        flat: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz;\n\t${v} = dot( ${v}, ${v} ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : ${v} * 2.0 - 1.0; // as mx_normalmap`,
+        line: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz * 2.0 - 1.0;`,
+        patched: `vec3 ${v} = texture2D( ${map}, ${uv} ).xyz;\n\t${v} = dot( ${v}, ${v} ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : ${v} * 2.0 - 1.0; // as mx_normalmap`,
     }
-})
+}
 
-/** Adds the check of `mx_normalmap` for a sample of (0, 0, 0) to the normal map reads, see {@link normalMapReads} */
-function flatZeroNormals(fs: string) {
-    for (const {chunk, read, flat} of normalMapReads) {
+/**
+ * The changes to the three.js chunks for each flag:
+ * - `flatZeroNormals`: a normal map sample of (0, 0, 0) is the flat normal (0, 0, 1), as `mx_normalmap`
+ *   (libraries/stdlib/genglsl/mx_normalmap.glsl)
+ * - `colorMapRGB`: `map` multiplies the colour only, as `mx_image_color3` reads `.rgb`
+ */
+const chunkPatches: Record<keyof MxMaterialFlags, {physical: boolean, patches: ChunkPatch[]}> = {
+    flatZeroNormals: {physical: true, patches: [
+        normalMapPatch('normal_fragment_maps', 'mapN', 'normalMap'),
+        normalMapPatch('clearcoat_normal_fragment_maps', 'clearcoatMapN', 'clearcoatNormalMap'),
+    ]},
+    colorMapRGB: {physical: false, patches: [
+        {chunk: 'map_fragment', line: 'diffuseColor *= sampledDiffuseColor;', patched: 'diffuseColor.rgb *= sampledDiffuseColor.rgb; // as mx_image_color3'},
+    ]},
+}
+
+function patchChunks(fs: string, flag: string, patches: ChunkPatch[]) {
+    for (const {chunk, line, patched} of patches) {
         // the chunk may be in the shader already (another extension put it there)
         fs = fs.replace(`#include <${chunk}>`, () => (ShaderChunk as Record<string, string>)[chunk])
-        if (fs.includes(read)) fs = fs.replace(read, () => flat)
-        else console.warn(`MaterialXMaterialExtension: the normal map read of ${chunk} is not in the shader, a sample of (0, 0, 0) is not the flat normal`)
+        if (fs.includes(line)) fs = fs.replace(line, () => patched)
+        else console.warn(`MaterialXMaterialExtension: "${line}" of ${chunk} is not in the shader, ${flag} is not applied`)
     }
     return fs
 }
@@ -75,8 +93,8 @@ const uniformTargets: Partial<Record<MxTarget, [type: string, name: string]>> = 
  * - `ao`: as `aomap_fragment`
  * - the other targets hide their uniform (see `uniformTargets`)
  *
- * With `flatZeroNormals` in the user data (see {@link MxMaterialFlags}), the normal maps of three.js read a sample of
- * (0, 0, 0) as the flat normal, as MaterialX.
+ * With the flags in the user data (see {@link MxMaterialFlags}), it changes the three.js chunks to read the maps as
+ * MaterialX: the normal maps read a sample of (0, 0, 0) as the flat normal, the colour map does not change the opacity.
  *
  * The code is generated once per document and material (see {@link mxCompileMaterial}) and is the program cache key.
  */
@@ -116,18 +134,24 @@ export class MaterialXMaterialExtension implements MaterialExtension {
         if (p && (p.usesTime || p.usesFrame)) this.usesTime = true
     }
 
-    computeCacheKey = (material: IMaterial) => (this._compiled(material)?.key ?? '') + (mxFlatZeroNormals(material) ? ':flat0' : '')
+    computeCacheKey = (material: IMaterial) => {
+        const flags = getMaterialXFlags(material)
+        return (this._compiled(material)?.key ?? '') + Object.keys(chunkPatches).filter(f => flags[f as keyof MxMaterialFlags]).map(f => ':' + f).join('')
+    }
 
     parsVertexSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.vertexPars ?? ''
 
     parsFragmentSnippet = (_?: unknown, material?: IMaterial) => this._compiled(material)?.program!.fragmentPars ?? ''
 
     shaderExtender = (shader: MaterialExtensionShader, material: IMaterial) => {
-        if (mxFlatZeroNormals(material) && (material as any).isMeshPhysicalMaterial) shader.fragmentShader = flatZeroNormals(shader.fragmentShader)
+        const physical = !!(material as any).isMeshPhysicalMaterial
+        const flags = getMaterialXFlags(material)
+        for (const [flag, c] of Object.entries(chunkPatches)) {
+            if (flags[flag as keyof MxMaterialFlags] && (physical || !c.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, c.patches)
+        }
         const c = this._compiled(material)
         const p = c?.program
         if (!p) return
-        const physical = !!(material as any).isMeshPhysicalMaterial
 
         shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>', p.vertexMain + '\n', {prepend: true})
         let fs = shaderReplaceString(shader.fragmentShader, '#include <map_fragment>', p.fragmentMain + '\n', {prepend: true})

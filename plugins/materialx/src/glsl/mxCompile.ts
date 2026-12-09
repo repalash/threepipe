@@ -10,7 +10,7 @@ import {MxGlslGenerator, type MxGlslProgram, type MxGlslSampler} from './MxGlslG
  * What a material made from a MaterialX document keeps in `userData._materialX` when some of its targets are generated
  * GLSL (procedural graphs). Saved with the material in JSON (the textures as textures), not in glTF (`_` keys).
  */
-export interface MxMaterialUserData {
+export interface MxMaterialUserData extends MxMaterialFlags {
     /** The MaterialX document */
     document: string
     /** The name of the material in the document (a `surfacematerial`) */
@@ -24,13 +24,11 @@ export interface MxMaterialUserData {
      * (see `MaterialXLoader.GreyRGBA`), a dropped clamp of a float texture (see `MxMapBinding.unit`)
      */
     generate?: MxTarget[]
-    /** See {@link MxMaterialFlags.flatZeroNormals} */
-    flatZeroNormals?: boolean
 }
 
 /**
- * The `userData._materialX` of a material from MaterialX with no generated targets: only these flags, read by the
- * material extension
+ * Flags in the `userData._materialX` of a material from MaterialX, read by the material extension: changes to the
+ * three.js chunks for MaterialX behaviour. A material with no generated targets has only these.
  */
 export interface MxMaterialFlags {
     /**
@@ -38,6 +36,11 @@ export interface MxMaterialFlags {
      * MaterialX does (three.js decodes it as (-1, -1, -1)). Set by the loader on a material with one of these maps.
      */
     flatZeroNormals?: boolean
+    /**
+     * `map` gives the colour only (`.rgb`), as `mx_image_color3` in MaterialX does; three.js also multiplies the
+     * opacity by its alpha. Set by the loader on a material with a colour map.
+     */
+    colorMapRGB?: boolean
 }
 
 /** A material compiled from a document: its plan and the GLSL of its generated targets */
