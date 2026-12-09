@@ -395,9 +395,11 @@ function setTransform(object: any, obj: IObject3D, ctx: Ctx) {
         if (pinv) m.premultiply(pinv) // parentinv · localTRS
     }
     m.premultiply(zupToYup(ctx)).multiply(yupToZup(ctx)) // C · m · C⁻¹
+    // The turn after the scale (m · F), so a non-uniform scale stays on Blender's axes: F swaps Y and Z, and
+    // m · F = T (R F) (F⁻¹ S F) with F⁻¹ S F the scale with y and z swapped, which decompose gives exactly.
+    if (forwardsDown(object)) m.multiply(new ctx.Matrix4().makeRotationFromQuaternion(forwardFix(ctx)))
     m.decompose(obj.position, obj.quaternion, obj.scale)
     if (forwardsDown(object.parent)) undoForwardFix(obj, ctx)
-    if (forwardsDown(object)) obj.quaternion.multiply(forwardFix(ctx))
 
     obj.updateMatrix()
     if (obj.setDirty) obj.setDirty()

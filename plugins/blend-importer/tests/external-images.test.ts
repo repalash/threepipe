@@ -58,4 +58,17 @@ describe.skipIf(!FILE)('external images', () => {
         expect(tex.colorSpace).toBe(THREE.NoColorSpace)
         expect(material.color.r).toBe(1)
     })
+
+    it('keep a texture given synchronously when another of the material loads asynchronously', async() => {
+        const base = new THREE.Texture({width: 1, height: 1} as any)
+        let calls = 0
+        const material = await load((url) => {
+            if (url.endsWith('.png')) { calls++; return base } // three-style, filling in later
+            return Promise.resolve(new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType))
+        })
+        expect(material.map).toBe(base) // as given, not a clone that wouldn't get the image
+        expect(material.map.colorSpace).toBe(THREE.SRGBColorSpace)
+        expect(material.metalnessMap.isDataTexture).toBe(true)
+        expect(calls).toBe(2) // asked again for the rebuilt material, as for each use
+    })
 })
