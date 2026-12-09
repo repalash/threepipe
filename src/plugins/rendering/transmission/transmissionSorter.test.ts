@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, Bone, BoxGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
+import {BatchedMesh, Bone, BoxGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
@@ -367,6 +367,31 @@ test('a volume the GPU deforms (skinned, morphed) contains nothing: its position
     scene.updateMatrixWorld()
     sorter.begin(camera, scene, isVolume)
     expect(sorter.outerIorOf(liquid)).toBe(1)
+})
+
+test('a skinned glass is sorted where its bones put it, not in its bind pose', () => {
+    const {scene, camera, ball} = makeScene()
+    const geometry = new BoxGeometry(0.5, 0.5, 0.5)
+    const count = geometry.attributes.position.count
+    geometry.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(count * 4), 4))
+    geometry.setAttribute('skinWeight', new Float32BufferAttribute(new Float32Array(count * 4).map((_, i) => i % 4 === 0 ? 1 : 0), 4))
+    const skinned = new SkinnedMesh(geometry, glass(1.5))
+    const bone = new Bone()
+    skinned.add(bone)
+    skinned.position.set(3, 0, 2) // in front of the ball (at x = 3) in its bind pose
+    scene.add(skinned)
+    scene.updateMatrixWorld()
+    skinned.bind(new Skeleton([bone]))
+    skinned.boundingSphere = new Sphere(new Vector3(), 50) // set for culling, as apps do for skinned meshes
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.nearDistanceOf(skinned)).toBeLessThan(sorter.nearDistanceOf(ball))
+    // the bone moves it behind the ball
+    bone.position.z = -4
+    scene.updateMatrixWorld()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.nearDistanceOf(skinned)).toBeGreaterThan(sorter.nearDistanceOf(ball))
+    expect(skinned.boundingSphere.radius).toBe(50) // the mesh's own sphere is left as it was
 })
 
 test('a volume with a displacement map contains nothing: its position buffer is not its shape', () => {
