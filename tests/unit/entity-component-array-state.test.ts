@@ -11,7 +11,7 @@ beforeAll(async() => {
     tp = await import('threepipe')
 })
 
-function setup() {
+function setup(state?: Record<string, unknown>) {
     class Arrays extends tp.Object3DComponent {
         static ComponentType = 'TestArrays'
         static StateProperties = [{key: 'size', type: tp.numberArray}, {key: 'flags', type: tp.booleanArray}]
@@ -35,7 +35,7 @@ function setup() {
     scene.add(o)
     objects.push(o)
     viewer.object3dManager.dispatchEvent({type: 'objectAdd', object: o})
-    const comp = ecp.addComponent(o as any, Arrays).component as InstanceType<typeof Arrays>
+    const comp = ecp.addComponent(o as any, state ? {type: Arrays.ComponentType, state} : Arrays).component as InstanceType<typeof Arrays>
     return {comp}
 }
 
@@ -61,6 +61,36 @@ describe('component state arrays', () => {
         expect(Object.isFrozen(comp.size)).toBe(true)
         expect(() => { comp.size[1] = 0 }).toThrow(TypeError)
         expect(comp.stateRef.size).toEqual([4, 5, 6])
+    })
+
+    test('an array of a loaded state is kept as a frozen copy (a component added with its saved state)', () => {
+        // the state object is kept as the component's state; the loaded array in it is replaced by a frozen copy
+        const size = [7, 8, 9]
+        const {comp} = setup({size, flags: [false, true]})
+        expect(comp.size).toEqual([7, 8, 9])
+        expect(Object.isFrozen(comp.size)).toBe(true)
+        expect(() => { comp.size[0] = 0 }).toThrow(TypeError)
+        expect(Object.isFrozen(size)).toBe(false)
+        size[0] = 1
+        expect(comp.size).toEqual([7, 8, 9])
+        expect(Object.isFrozen(comp.flags)).toBe(true)
+    })
+
+    test('an array of a state set on a live component is kept as a frozen copy, with no change call when unchanged', () => {
+        const {comp} = setup()
+        const changes: unknown[] = []
+        comp.onStateChange('size', v => changes.push(v))
+        const size = [4, 5, 6]
+        comp.setState({size})
+        expect(comp.size).toEqual([4, 5, 6])
+        expect(Object.isFrozen(comp.size)).toBe(true)
+        expect(() => { comp.size[0] = 0 }).toThrow(TypeError)
+        size[0] = 1
+        expect(comp.size).toEqual([4, 5, 6])
+        // a second state with another array: frozen too, and the change handler runs
+        comp.setState({size: [1, 1, 1]})
+        expect(Object.isFrozen(comp.size)).toBe(true)
+        expect(changes).toEqual([[1, 1, 1]])
     })
 
     test('the generated UI of an array assigns a new array (numbers and checkboxes)', () => {
