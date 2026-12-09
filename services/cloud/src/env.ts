@@ -20,6 +20,16 @@ export function randomCode(bytes = 24): string {
     return base64url(crypto.getRandomValues(new Uint8Array(bytes)))
 }
 
+/** The /64 of an IPv6 address — one home or one server gets that much — or the IPv4 address. */
+export function ipSender(ip: string): string {
+    if (!ip.includes(':')) return ip
+    const [head, tail = ''] = ip.split('::')
+    const left = head ? head.split(':') : []
+    const right = tail ? tail.split(':') : []
+    const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left
+    return full.slice(0, 4).map(g => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64'
+}
+
 /** The request's JSON body, or `{}` when there is none (every field is then checked as missing). */
 export const jsonBody = <T>(c: Context<CloudEnv>) => c.req.json<T>().catch(() => ({} as Partial<T>))
 
@@ -76,7 +86,11 @@ export function logError(what: string, data: Record<string, unknown> = {}) {
     console.error(redactLog(JSON.stringify({alert: `[cloud] ${what}`, ...data})))
 }
 
-/** Credentials in a URL, an access code (src/access.ts) and a signed drive URL's signature (src/drive.ts): logs show them as `…`. */
+/**
+ * Credentials in a URL, an access code (src/access.ts) and a signed drive URL's signature (src/drive.ts): logs show them as `…`.
+ * An access link is /api/v1/access/agents.md#<code> (before: /api/v1/access/<code>/…); the code after # never reaches the Worker
+ * in a request, but a link pasted into a field that is logged (logError) would. The same pattern as reports.ts redactTokens.
+ */
 export const redactLog = (line: string) => line
-    .replace(/(\/api\/v1\/access\/)[\w-]{16,}/g, '$1…')
+    .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1…')
     .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1…')

@@ -74,8 +74,10 @@ export default defineConfig(async ({command})=>{
 
     return {
         optimizeDeps: {
+            // tweakpane 3 ships only a UMD build: served as is, its named exports don't exist for the ESM importers
+            // (uiconfig-tweakpane imports TabPageApi and others), so it is pre-bundled, one copy for all of them
+            include: ['tweakpane'],
             exclude: ['uiconfig.js',
-                'tweakpane',
                 '@threepipe/tweakpane-image-plugin',
                 'ts-browser-helpers',
                 'uiconfig-tweakpane',
