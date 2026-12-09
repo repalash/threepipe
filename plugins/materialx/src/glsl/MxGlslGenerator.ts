@@ -364,8 +364,10 @@ export class MxGlslGenerator {
         case 'time': this._usesTime = true; return one('mx_time')
         case 'frame': this._usesFrame = true; return one('mx_frame')
         case 'transformpoint': case 'transformvector': case 'transformnormal': {
-            const from = this._stringInput(node, 'fromspace') || 'object'
-            const to = this._stringInput(node, 'tospace') || 'world'
+            // HwTransformNode: the values as given, the nodedef defaults are empty (no matrix, a pass-through)
+            const str = (n: string) => this._stringInput(node, n) || node.nodedef && this.doc.getNodedefInput(node.nodedef, n)?.attrs.value || ''
+            const from = str('fromspace')
+            const to = str('tospace')
             const inE = this.lifter.input(node, 'in')
             const v = cast(this.emit(inE), inE.type, 'vector3')
             const w = node.category === 'transformpoint' ? '1.0' : '0.0'

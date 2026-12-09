@@ -124,6 +124,21 @@ describe('MxGlslGenerator', () => {
         expect(program.fragmentMain).toContain('mx_Nworld')
     })
 
+    it('transforms between spaces as HwTransformNode: a matrix only from object to world and back', () => {
+        const tf = (category: string, spaces: string) => compile(surfaceDoc(`<position name="p" type="vector3" />
+  <${category} name="t" type="vector3"><input name="in" type="vector3" nodename="p" />${spaces}</${category}>
+  <convert name="n" type="color3"><input name="in" type="vector3" nodename="t" /></convert>`)).program
+        const sp = (from: string, to: string) => `<input name="fromspace" type="string" value="${from}" /><input name="tospace" type="string" value="${to}" />`
+        // unset spaces: the empty defaults, a pass-through
+        expect(tf('transformpoint', '').fragmentMain).not.toContain('modelMatrix')
+        expect(tf('transformpoint', '').usesModelMatrix).toBe(false)
+        expect(tf('transformpoint', sp('object', 'world')).fragmentMain).toContain('(modelMatrix * vec4(')
+        expect(tf('transformvector', sp('world', 'model')).fragmentMain).toContain('(inverse(modelMatrix) * vec4(')
+        expect(tf('transformnormal', sp('object', 'world')).fragmentMain).toContain('normalize((transpose(inverse(modelMatrix)) * vec4(')
+        // still normalized with no matrix
+        expect(tf('transformnormal', '').fragmentMain).toMatch(/normalize\(\(vec4\(/)
+    })
+
     it('generates scalar targets as floats', () => {
         const {program} = compile(surfaceDoc(`
   <noise2d name="n" type="float"><input name="amplitude" type="float" value="0.5" /></noise2d>`, 'specular_roughness', 'float'))
