@@ -63,6 +63,9 @@ export function setupComponent(comp: Object3DComponent, ctx: ComponentCtx) {
             console.error('Object3DComponent: state property default value must be set', stateProp, comp)
             return
         }
+        // an array is a value: the getter returns the default while nothing is assigned, and an edit in place would
+        // change the default (of every instance, for a StateProperties default) without a save or a change handler
+        if (Array.isArray(defaultValue)) Object.freeze(defaultValue)
         const defaultValueType = TypeSystem.GetType(defaultValue)
         if (!defaultValueType) {
             console.error('Object3DComponent: unsupported type for state property', stateProp, defaultValue)
@@ -253,6 +256,10 @@ function setStateProperty(v: any, comp: Object3DComponent, propKey: keyof typeof
 
     ReferenceManager.RemoveOp(oldValueRaw, comp)
 
+    // an array is kept as a frozen copy: the caller's array can change after, and an edit in place of the state's
+    // throws instead of being lost (assign a new array to change it)
+    if (Array.isArray(v) && !Object.isFrozen(v)) v = Object.freeze(v.slice())
+
     assignVal(valType, v, defaultValue, comp, propKey)
 
     if (oldValue !== undefined && oldValue !== v) {
@@ -318,6 +325,26 @@ function generateComponentPropertyUi(comp: Object3DComponent, prop: PropMeta) {
         : undefined).filter(t=>t !== undefined)
 
     const uiC = ()=> {
+        // an array of numbers or booleans: inputs that assign a new array (the state's is frozen)
+        const current = comp[propKey] as unknown
+        if (Array.isArray(current) && current.length && current.every(e => typeof e === 'number' || typeof e === 'boolean')) {
+            const config: UiObjectConfig = {
+                type: 'folder', label: stateProp.label ?? propKey + '', uuid: propKey + '',
+                children: current.map((e, i) => ({
+                    type: typeof e === 'number' ? 'number' : 'checkbox',
+                    label: i + '',
+                    getValue: () => (comp[propKey] as unknown as unknown[])[i],
+                    setValue: (value: unknown) => {
+                        const next = [...comp[propKey] as unknown as unknown[]]
+                        next[i] = value;
+                        (comp as any)[propKey] = next
+                    },
+                    dispatchMode: 'immediate',
+                })),
+            }
+            if (prop.config.uiConfig) Object.assign(config, prop.config.uiConfig)
+            return config
+        }
         // should we bind to stateRef? but it could be changed, also it could be deleted when default value is set
         const config = generateValueConfig(comp, propKey, stateProp.label, undefined, false)
         // todo use other metadata like description, hooks
