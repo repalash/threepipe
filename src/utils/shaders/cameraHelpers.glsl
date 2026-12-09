@@ -10,6 +10,7 @@ uniform vec3 cameraPositionWorld;
 #define THREE_PACKING_INCLUDED
 #include <packing>
 #endif
+#include <projectionHelpers>
 
 float linstep(float edge0, float edge1, float value) {
     return clamp((value-edge0)/(edge1-edge0), 0.0, 1.0);
@@ -33,10 +34,13 @@ vec4 viewToScreen3(const in vec3 pos) {
 }
 
 vec3 screenToView3(const in vec2 uv, const in float viewZ) {
-    vec2 uv_ = 2. * uv - 1.;
-    float xe = -(uv_.x + projection[2][0]) * viewZ / projection[0][0];
-    float ye = -(uv_.y + projection[2][1]) * viewZ / projection[1][1];
-    return vec3(xe, ye, viewZ);
+    return screenToViewProjection(projection, uv, viewZ);
+}
+
+// The direction from a view position towards the camera: the camera's axis (view +z) in orthographic projections
+// (P[2][3] is 0 there, -1 in perspective, as three's isOrthographic check).
+vec3 viewDirectionToCamera(const in vec3 viewPos) {
+    return projection[2][3] == 0. ? vec3(0., 0., 1.) : -normalize(viewPos);
 }
 
 float viewZFromNDCZ(const in float depth) {

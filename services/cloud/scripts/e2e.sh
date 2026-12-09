@@ -1,6 +1,7 @@
 #!/bin/bash
 # End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
-# deletes, staff removal, revoking, the drive (items, folders, signed URLs, links, quota) and app sign-in (connect). Starts `teeny dev` (port 8787) and stops it at the end.
+# deletes, staff removal, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in (connect), the cache
+# headers and the rate limits. Starts `teeny dev` (port 8787), then again with the rate limits enforced, and stops it at the end.
 # Usage: npm test
 set -u
 # the local environment of wrangler.jsonc (no custom-domain routes)
@@ -59,6 +60,16 @@ printf '<h1>page</h1>' > $TMP/index.html
 R=$(curl -s -X PUT -H "$H" -H 'content-type: text/html' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/index.html"); PURL=$(echo "$R" | j "['url']") && ok "upload p/" || bad "upload p/: $R"
 HDR=$(curl -sI "${PURL%index.html}"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ok "p/ folder serves index.html with sandbox CSP" || bad "p/ headers: $HDR"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "${PURL%/index.html}")" = "301" ] && ok "folder without slash redirects" || bad "folder redirect"
+# conditional writes: If-Match <etag> / If-None-Match * (src/uploads.ts writeCondition)
+CU="$A/api/v1/uploads/p/$U-cond/inv.json"; echo v1 > $TMP/v1.txt; echo v2 > $TMP/v2.txt; echo v3 > $TMP/v3.txt
+R=$(curl -s -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v1.txt "$CU"); E1=$(echo "$R" | j "['etag']"); CURL=$(echo "$R" | j "['url']")
+[ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v2.txt "$CU")" = "412" ] && [ -n "$E1" ] && ok "if-none-match *: writes a new file, 412 over an existing one" || bad "if-none-match: $R"
+[ "$(curl -sI "$CURL?fresh=1" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)" = "$E1" ] && ok "the files host serves the same etag" || bad "served etag"
+E2=$(curl -s -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v2.txt "$CU" | j "['etag']")
+[ -n "$E2" ] && [ "$E2" != "$E1" ] && [ "$(code -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v3.txt "$CU")" = "412" ] && [ "$(curl -s "$CURL?fresh=2")" = "v2" ] && ok "if-match: writes over that version only; a stale etag gets 412 and changes nothing" || bad "if-match ($E1 -> $E2)"
+[ "$(code -X PUT -H "$H" -H 'if-none-match: "x"' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && [ "$(code -X PUT -H "$H" -H 'if-match: abc' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && ok "bad condition headers -> 400" || bad "condition headers"
+curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-match: *' --data-binary @$TMP/v3.txt "$CU")" = "412" ] && ok "if-match *: a removed file counts as none" || bad "if-match * over a tombstone"
+[ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
 R=$(curl -s -X PUT -H "$H" -H 'content-type: Text/HTML' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/noext"); NURL=$(echo "$R" | j "['url']")
 HDR=$(curl -sI "$NURL"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ! curl -sI "$SURL" | grep -qi "content-security-policy" && ok "a type given at upload (Text/HTML, no extension) gets the sandbox; text/plain does not" || bad "given type sandbox: $HDR"
 # media, fonts and models are passive, but any +xml type parses as XML, which can run scripts
@@ -342,9 +353,103 @@ LINK="{\"values\":{\"from_asset\":\"e2e-$U/big\",\"relation\":\"uses\",\"to_asse
 [ "$(code -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$LINK" "$A/api/v1/table/threepipe_asset_links/insert")" != "200" ] && ok "a member cannot add a link" || bad "assets: member link"
 MQ=$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1]}))" "to_asset == 'e2e-$U/external'")
 R=$(curl -s "$A/api/v1/table/threepipe_asset_links/select?$MQ"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);r=d if isinstance(d,list) else d.get('items',d);sys.exit(0 if len(r)==1 and r[0]['from_asset'].endswith('/big') else 1)" && ok "anyone can read what uses an asset" || bad "assets: reverse link: $R"
+# --- the edge cache (Workers Cache works only deployed; these check the headers it acts on: src/cache.ts, src/files.ts) ---
+hdr() { curl -s -o /dev/null -D - "$@" | tr -d '\r'; }
+hv() { grep -i "^$1:" | head -1 | cut -d' ' -f2-; }
+HP=$(hdr "$PURL")
+[ "$(echo "$HP" | hv cache-control)" = "public, max-age=60" ] && [ "$(echo "$HP" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] && [ "$(echo "$HP" | hv cache-tag)" = "p/$U-page" ] && echo "$HP" | hv vary | grep -qi '\bHost\b' \
+  && ok "p/ file: a minute in browsers and at the edge, tagged with its scope, Vary: Host" || bad "p/ headers: $HP"
+echo "edge" > $TMP/edge.txt; ESHA=$(sha256sum $TMP/edge.txt | cut -d' ' -f1)
+EURL=$(curl -s -X PUT -H "Authorization: Bearer $TS" -H "x-content-sha256: $ESHA" --data-binary @$TMP/edge.txt "$A/api/v1/uploads/a/$U-edge.txt" | j "['url']"); HA2=$(hdr "$EURL")
+[ "$(echo "$HA2" | hv cache-control)" = "public, max-age=31536000, immutable" ] && [ -z "$(echo "$HA2" | hv cloudflare-cdn-cache-control)" ] && [ "$(echo "$HA2" | hv cache-tag)" = "a/${ESHA:0:8}/$U-edge.txt" ] \
+  && ok "a/ file: a year, tagged with its key" || bad "a/ headers: $HA2"
+[ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/${ESHA:0:8}/$U-edge.txt")" = "200" ] && [ "$(code "$EURL")" = "410" ] && ok "staff removes an a/ file (purges it at the edge)" || bad "a/ removal"
+H404=$(hdr "$A/_files/p/$U-page/missing.txt")
+echo "$H404" | head -1 | grep -q 404 && [ "$(echo "$H404" | hv cache-control)" = "no-store" ] && [ "$(echo "$H404" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] && [ "$(echo "$H404" | hv cache-tag)" = "p/$U-page" ] && echo "$H404" | hv vary | grep -qi host \
+  && ok "404 of a public path: not in browsers, a minute at the edge" || bad "404 headers: $H404"
+H410=$(hdr "$A/_files/s/$U-share/a.txt")
+echo "$H410" | head -1 | grep -q 410 && [ "$(echo "$H410" | hv cache-control)" = "no-store" ] && [ "$(echo "$H410" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] && [ "$(echo "$H410" | hv cache-tag)" = "s/$U-share" ] \
+  && ok "410 of a deleted file: the same" || bad "410 headers: $H410"
+HMD=$(hdr "$MURL"); HMDR=$(hdr -H 'sec-fetch-dest: document' "$MURL")
+echo "$HMD" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HMD" | hv vary | grep -qi host && echo "$HMDR" | hv cache-control | grep -q '^private' \
+  && ok ".md: the file varies on Accept and Sec-Fetch-Dest; the rendered page is private" || bad ".md headers: $HMD / $HMDR"
+# an HTML Accept without Sec-Fetch-Dest is decided by the User-Agent: that raw answer is not stored at the edge
+HMDU=$(hdr -H 'accept: text/html' -A 'curl/8' "$MURL")
+echo "$HMDU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' && ! (echo "$HMD" | hv cloudflare-cdn-cache-control | grep -q 'no-store') \
+  && ok ".md: an answer decided by the User-Agent is not stored at the edge" || bad ".md UA-decided headers: $HMDU"
+HSG=$(hdr "$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$NL/sign" | j "['url']")scene.gltf")
+echo "$HSG" | head -1 | grep -q 200 && [ "$(echo "$HSG" | hv cache-control)" = "private, max-age=60" ] && [ -z "$(echo "$HSG" | hv cache-tag)$(echo "$HSG" | hv cloudflare-cdn-cache-control)" ] \
+  && ok "signed drive file: private, never at the edge" || bad "signed drive headers: $HSG"
+[ "$(hdr "$A/_files/nothing-here" | hv cache-control)" = "private" ] && ok "files host, not a file path: private" || bad "files host other path"
+UNI=$(python3 -c "import urllib.parse;print(urllib.parse.quote('$U-café'))")
+UNIURL=$(curl -s -X PUT -H "Authorization: Bearer $TOK" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$UNI/a.txt" | j "['url']")
+[ "$(hdr "$UNIURL" | hv cache-tag)" = "s/$U-caf%C3%A9" ] && ok "a tag is printable ASCII (the scope percent-encoded)" || bad "unicode tag: $(hdr "$UNIURL" | hv cache-tag)"
+# no Cache-Control -> private (never stored at the edge for others), the cookie's own answers included
+HC1=$(hdr -H "$CK" "$A/api/v1/drive"); HC2=$(hdr -H "$CK" "$A/api/v1/table/access_links/select"); HC3=$(hdr "$A/api/v1/me")
+[ "$(echo "$HC1" | hv cache-control)" = "private" ] && [ "$(echo "$HC2" | hv cache-control)" = "private" ] && [ "$(echo "$HC3" | hv cache-control)" = "private" ] && ! echo "$HC1$HC2" | hv vary | grep -qi host \
+  && ok "a response without Cache-Control is private (cookie GETs of /drive and the table API, a 401)" || bad "private default: $HC1 / $HC2 / $HC3"
+# the catalog: anonymous reads at the edge for a day (purged on write), a minute in browsers; with a key or a cookie: private
+CQ="$A/api/v1/table/threepipe_assets/select?$(python3 -c "import urllib.parse,sys;print(urllib.parse.urlencode({'where':sys.argv[1]}))" "set_name == 'e2e-$U'")"
+HCA=$(hdr "$CQ")
+[ "$(echo "$HCA" | hv cache-control)" = "public, max-age=60" ] && [ "$(echo "$HCA" | hv cloudflare-cdn-cache-control)" = "max-age=86400, stale-while-revalidate=3600" ] && [ "$(echo "$HCA" | hv cache-tag)" = "catalog" ] && echo "$HCA" | hv vary | grep -qi host \
+  && [ "$(hdr "$A/api/v1/table/threepipe_asset_links/select" | hv cache-tag)" = "catalog" ] \
+  && ok "catalog reads: a minute in browsers, a day at the edge, tag catalog" || bad "catalog headers: $HCA"
+[ "$(hdr -H "$CK" "$CQ" | hv cache-control)" = "private" ] && [ "$(hdr -H "Authorization: Bearer $ADMIN_TOKEN" "$CQ" | hv cache-control)" = "private" ] && [ "$(hdr "$A/api/v1/table/threepipe_assets/select?where=nope%20%3D%3D" | hv cache-control)" = "private" ] \
+  && ok "catalog reads with a cookie or the admin token, and errors: private" || bad "catalog private"
+C1=$(code -X POST "$A/api/v1/catalog/purge"); C2=$(code -X POST -H "$H0" "$A/api/v1/catalog/purge"); C3=$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/purge")
+R=$(curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/purge")
+[ "$C1 $C2 $C3" = "401 403 403" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token only (anonymous 401, member and staff 403)" || bad "catalog purge: $C1 $C2 $C3 $R"
+# what purges the catalog (a `cache_purge` log line each, also locally with no cache): a write in the admin panel (not the
+# admin token), the purge route; not the admin token's batch writes, not a POST /select (a read anyone may send)
+curl -s -o /dev/null -c $TMP/pocket.jar -X POST -H 'content-type: application/json' -d '{"username":"editor","password":"editor"}' "$A/api/v1/pocket/login"
+PC=$(code -b $TMP/pocket.jar -X POST -H 'content-type: application/json' -d "{\"where\":\"set_name == 'e2e-$U' & name == 'small'\",\"setValues\":{\"label\":\"Small one\"}}" "$A/api/v1/table/threepipe_assets/update")
+code -X POST -H 'content-type: application/json' -d "{\"where\":\"set_name == 'e2e-$U'\"}" "$A/api/v1/table/threepipe_assets/select" > /dev/null; sleep 1
+grep -q '"cache_purge":\["catalog"\],"purged":false,"path":"/api/v1/table/threepipe_assets/update"' "$TMP/dev.log" && [ "$PC" = "200" ] \
+  && grep -q '"cache_purge":\["catalog"\],"purged":false,"path":"/api/v1/catalog/purge"' "$TMP/dev.log" && grep -q "\"cache_purge\":\[\"a/${ESHA:0:8}/$U-edge.txt\"\]" "$TMP/dev.log" \
+  && ! grep '"cache_purge"' "$TMP/dev.log" | grep -q '/insert\|/select' \
+  && ok "purges: an admin panel write, the purge route and an a/ removal; not admin token writes or POST /select" || bad "purges ($PC): $(grep cache_purge "$TMP/dev.log" | tail -5)"
+# rate limits in log mode (the default): a burst over AUTH_RL (20 a minute) goes through and is logged
+BURST=""; for i in $(seq 1 24); do BURST="$BURST $(printf 'nope' | code --data-binary @- "$A/api/v1/access/key")"; done
+! echo "$BURST" | grep -q 429 && sleep 1 && grep -q '"rate_limit":"AUTH_RL","mode":"log"' "$TMP/dev.log" && ok "log mode: a burst over a limit is logged, not refused" || bad "log mode:$BURST / $(grep rate_limit "$TMP/dev.log" | tail -2)"
 # no log line, wrangler's own request lines included, holds a code sent the new way
 ! grep -qF "$CODE" "$TMP/dev.log" && ok "logs never hold the code of a new link" || bad "access code in the logs: $(grep -F "$CODE" "$TMP/dev.log" | head -2)"
 grep -q "GET /api/v1/access/…/key" "$TMP/dev.log" && ! grep -F "$OLDCODE" "$TMP/dev.log" | grep -qv '\[wrangler:' && ok "logs show a code in a path as …" || bad "access code in the logs: $(grep -F "$OLDCODE" "$TMP/dev.log" | grep -v '\[wrangler:' | head -2)"
+# --- rate limits in enforce mode: the worker again with RATE_LIMITS=enforce and a limit of 5 a minute for every binding ---
+# wrangler takes a few seconds to stop (and restarts its runtime meanwhile): wait until its whole process group is gone
+kill -- -$DEV 2>/dev/null
+for i in $(seq 1 60); do kill -0 -- -$DEV 2>/dev/null || break; sleep 0.5; done
+kill -9 -- -$DEV 2>/dev/null
+E2E_CONFIG=.tmp.wrangler-e2e.json
+node --input-type=module -e "
+import fs from 'node:fs'
+import {experimental_readRawConfig as read} from 'wrangler'
+const {rawConfig: config} = read({config: 'wrangler.jsonc'})
+config.vars.RATE_LIMITS = 'enforce'
+for (const r of config.ratelimits) r.simple.limit = 5
+fs.writeFileSync(process.argv[1], JSON.stringify(config, null, 2))
+" "$E2E_CONFIG"
+setsid npx teenybase dev -w "$E2E_CONFIG" > "$TMP/dev2.log" 2>&1 &
+DEV=$!
+trap 'kill -- -$DEV 2>/dev/null; rm -rf "$TMP" "$E2E_CONFIG"' EXIT
+# waits with the admin token: it has no limit
+AH="Authorization: Bearer $ADMIN_TOKEN"
+for i in $(seq 1 60); do curl -s -o /dev/null -H "$AH" "$A/api/v1/health" && break; sleep 1; done
+# the answers below come from this server (another dev server could have taken the port meanwhile)
+grep -q 'Ready on http://localhost:8787' "$TMP/dev2.log" && grep -q 'RATE_LIMITS ("enforce")' "$TMP/dev2.log" || bad "the enforce server is not on port 8787: $(tail -5 "$TMP/dev2.log")"
+burst() { local n=$1; shift; for i in $(seq 1 $n); do code "$@"; echo; done | tr '\n' ' '; }
+# local counters are kept with the database (.local-persist) in windows of the clock's minute: the requests of the first
+# server count until the minute ends, so the bursts start in a new one
+sleep $((61 - $(date +%s) % 60))
+B=$(burst 6 "$CQ")
+[ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: anonymous reads over PUBLIC_DB_RL -> 429" || bad "enforce anonymous: $B"
+H429=$(hdr "$CQ")
+echo "$H429" | head -1 | grep -q 429 && [ "$(echo "$H429" | hv retry-after)" = "60" ] && [ "$(echo "$H429" | hv cache-control)" = "no-store" ] && [ "$(echo "$H429" | hv access-control-allow-origin)" = "*" ] \
+  && ok "429: Retry-After 60, no-store, CORS" || bad "429 headers: $H429"
+B=$(burst 8 -H "$AH" "$CQ"); [ "$B" = "200 200 200 200 200 200 200 200 " ] && ok "enforce: the admin token has no limit" || bad "enforce admin: $B"
+B=$(burst 6 -H "$H0" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: a member over USER_RL -> 429" || bad "enforce member: $B"
+B=$(burst 11 -H "Authorization: Bearer $TS" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 200 200 200 200 200 429 " ] && ok "enforce: staff get STAFF_RL after USER_RL" || bad "enforce staff: $B"
+B=$(burst 6 "$PURL"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: the files host over FILES_RL -> 429" || bad "enforce files: $B"
+grep -q '"rate_limit":"PUBLIC_DB_RL","mode":"enforce"' "$TMP/dev2.log" && ok "enforce: logged too" || bad "enforce log: $(grep rate_limit "$TMP/dev2.log" | tail -2)"
 echo "failures: $FAILS"
 # what the worker logged, to see why a check failed
 [ $FAILS -eq 0 ] || grep -E '\[cloud\]|ERROR|Error' "$TMP/dev.log" | tail -20
