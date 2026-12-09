@@ -113,6 +113,31 @@ async function claimScope(env: CloudflareBindings, scope: string, user: CloudUse
     if (won?.owner_id !== user.id) throw taken()
 }
 
+/**
+ * The condition of a PUT to an `s/`, `b/` or `p/` file, from the request: `If-Match: <etag>` writes only over the file
+ * with that ETag (the one files.threepipe.org sent with it), `If-Match: *` only over a file that is there,
+ * `If-None-Match: *` only where there is no file, so two
+ * clients that read, change and write the same file can't overwrite each other unseen (a failed condition is a 412).
+ * A removed file's tombstone counts as no file. None without those headers.
+ */
+async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Headers | undefined> {
+    const ifMatch = c.req.header('if-match')?.trim(), ifNoneMatch = c.req.header('if-none-match')?.trim()
+    if (ifMatch && ifNoneMatch) throw new HTTPException(400, {message: 'send if-match or if-none-match, not both'})
+    if (ifNoneMatch !== undefined && ifNoneMatch !== '*') throw new HTTPException(400, {message: 'if-none-match takes only *'})
+    if (ifMatch !== undefined && !/^(?:W\/)?"[^"]*"$|^\*$/.test(ifMatch)) throw new HTTPException(400, {message: 'if-match takes a quoted etag, as the file was served with'})
+    if (ifMatch && ifMatch !== '*') return new Headers({'if-match': ifMatch})
+    if (!ifMatch && !ifNoneMatch) return undefined
+    // a tombstone (src/uploads.ts delete) is an object in R2, so `*` can't go to R2 as it is: write over the version
+    // seen here (if-match *: a live file; if-none-match *: no file or that same tombstone)
+    const existing = await c.env.CLOUD_BUCKET.head(key)
+    const live = existing && !existing.customMetadata?.deleted
+    if (ifMatch) {
+        if (!live) throw new HTTPException(412, {message: 'if-match: * and there is no file'})
+        return new Headers({'if-match': existing.httpEtag})
+    }
+    return existing && !live ? new Headers({'if-match': existing.httpEtag}) : new Headers({'if-none-match': '*'})
+}
+
 interface Stored {key: string, size: number, sha256: string, expiresAt: string | null}
 
 /** Runs `fn` on every item, `n` at a time; the results in the order of the items. */
@@ -155,18 +180,21 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
             }
         }
 
+        const onlyIf = prefix === 'a' ? new Headers({'if-none-match': '*'}) : await writeCondition(c, t.key)
         const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, t.key, body, size, {
             httpMetadata: {contentType},
             customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}},
-            ...prefix === 'a' ? {onlyIf: new Headers({'if-none-match': '*'})} : {},
+            ...onlyIf ? {onlyIf} : {},
         })
+        if (!stored && prefix !== 'a') throw new HTTPException(412, {message: 'the file changed since you read it (if-match or if-none-match did not hold): read it again'})
         if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
         if (t.sha256 && sha256 !== t.sha256) {
             await c.env.CLOUD_BUCKET.delete(t.key)
             throw new HTTPException(400, {message: 'x-content-sha256 does not match the uploaded bytes'})
         }
 
-        return c.json({url: fileUrl(c, t.key), path: t.key, size, sha256, expires_at: t.expiresAt})
+        c.header('etag', stored.httpEtag)
+        return c.json({url: fileUrl(c, t.key), path: t.key, size, sha256, etag: stored.httpEtag, expires_at: t.expiresAt})
     })
 
     // Many files in one request, like ij-share's folder upload: multipart/form-data, each part a file whose field name
