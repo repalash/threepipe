@@ -82,16 +82,17 @@ async function load() {
     render(); openFromHash()
     readTexts()
 }
-/* the text of every text file, F_CONCURRENCY at a time; the list and the open file draw again as they come */
+/* the text of every text file, F_CONCURRENCY at a time; the list and the open file draw again as they come. A file read
+ * before is read again when its etag in the list changed (overwritten at the same path) */
 async function readTexts() {
-    const todo = (S.files || []).filter(f => f.text && !S.texts.has(f.path))
+    const todo = (S.files || []).filter(f => f.text && S.texts.get(f.path)?.etag !== f.etag)
     S.loading = todo.length; S.loaded = 0; S.failed = 0
     let i = 0, last = 0
     const one = async f => {
         try {
             const b = await api(textUrl(f.path), {cache: 'no-cache'})
             const text = await b.text()
-            S.texts.set(f.path, {text, lower: text.toLowerCase(), info: null})
+            S.texts.set(f.path, {text, lower: text.toLowerCase(), info: null, etag: f.etag})
         } catch (e) { S.failed++ }
         S.loaded++
         if (S.loaded === S.loading || Date.now() - last > 250) { last = Date.now(); render(); if (S.open === f.path) drawFile() }
