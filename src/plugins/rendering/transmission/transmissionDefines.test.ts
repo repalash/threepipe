@@ -170,4 +170,17 @@ test('a traced material is drawn with sphere where its surfaces are not in the B
     expect(plugin.tracer.traces(both)).toBe(true)
     expect(plugin.refractionDefines(glass, {userData: {}}, both).model).toBe(traced)
     expect(plugin.refractionDefines(displaced, {userData: {}}, both).model).toBe(sphere)
+    // the group of the sorter: from the materials the mesh draws, not an entry of the array that no group draws
+    const slab = new tp.PhysicalMaterial({transmission: 1, thickness: 1})
+    slab.userData.transmissionRefractionModel = 'slab'
+    const unused = new tp.Mesh(new tp.BoxGeometry(), [glass, slab])
+    unused.geometry.clearGroups()
+    unused.geometry.addGroup(0, Infinity, 0)
+    unused.position.x = -3
+    scene.add(unused)
+    scene.updateMatrixWorld()
+    plugin.tracer.update(scene, camera)
+    expect(plugin._groupOf(unused)).toBe('traced')
+    unused.geometry.addGroup(0, 6, 1) // drawn now: not all traced
+    expect(plugin._groupOf(unused)).toBe(undefined)
 })
