@@ -322,8 +322,7 @@ export class TransmissionSorter {
 function deformed(object: Object3D, isVolume: (material: Material) => boolean): boolean {
     const o = object as Object3D & {isSkinnedMesh?: boolean, geometry?: BufferGeometry, material?: Material | Material[]}
     if (o.isSkinnedMesh || o.geometry?.morphAttributes.position) return true
-    const material = o.material
-    return (Array.isArray(material) ? material : material ? [material] : []).some(m => wallOf(m, isVolume) && transmissionDisplaces(m))
+    return drawnMaterials(o).some(m => wallOf(m, isVolume) && transmissionDisplaces(m))
 }
 
 // the bounding sphere of a skinned mesh in its current pose, in the mesh's space (three's SkinnedMesh.computeBoundingSphere)
@@ -355,9 +354,30 @@ function collectTransmissive(object: Object3D, camera: Camera, out: Object3D[]) 
     for (const child of object.children) collectTransmissive(child, camera, out)
 }
 
-function volumeMaterialOf(object: Object3D, isVolume: (material: Material) => boolean): Material | undefined {
+// The materials the renderer draws `object` with: a single material, or those of the groups of a material array that
+// have triangles within the draw range (as WebGLRenderer.renderBufferDirect), in the order of the groups. An entry of
+// the array that no group draws has no surface.
+function drawnMaterials(object: Object3D): Material[] {
     const material = (object as any).material as Material | Material[] | undefined
-    return (Array.isArray(material) ? material : material ? [material] : []).find(m => wallOf(m, isVolume))
+    if (!Array.isArray(material)) return material ? [material] : []
+    const geometry = (object as any).geometry as BufferGeometry | undefined
+    const position = geometry?.getAttribute('position')
+    if (!geometry || !position) return []
+    const count = geometry.index ? geometry.index.count : position.count
+    const range = geometry.drawRange
+    const out: Material[] = []
+    for (const group of geometry.groups) {
+        const m = material[group.materialIndex ?? 0]
+        const start = Math.max(group.start, range.start, 0)
+        const end = Math.min(group.start + group.count, range.start + range.count, count)
+        if (m && end > start && !out.includes(m)) out.push(m)
+    }
+    return out
+}
+
+// the material of the walls of `object` as a volume: the first drawn one that is a wall
+function volumeMaterialOf(object: Object3D, isVolume: (material: Material) => boolean): Material | undefined {
+    return drawnMaterials(object).find(m => wallOf(m, isVolume))
 }
 
 // Whether the surfaces of `material` are walls of a volume (`isVolume`) that can contain another object: visible, and
@@ -379,8 +399,7 @@ function planesKey(planes: readonly Plane[]): string {
 // clips (a point is cut away where dot(normal, point) + constant < 0).
 function keptAt(object: Object3D, point: Vector3, isVolume: (material: Material) => boolean, global: readonly Plane[], local: boolean): boolean {
     if (global.some(p => p.distanceToPoint(point) < 0)) return false
-    const material = (object as any).material as Material | Material[] | undefined
-    return (Array.isArray(material) ? material : material ? [material] : []).some(m => {
+    return drawnMaterials(object).some(m => {
         if (!wallOf(m, isVolume)) return false
         const own = local ? m.clippingPlanes ?? [] : []
         if (!own.length) return true

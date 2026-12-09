@@ -309,6 +309,16 @@ test('the containers are found again when a volume changes between a material an
     expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
 })
 
+test('the medium of a volume with a material array is a material its groups draw, not an unused entry', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    outer.geometry.clearGroups()
+    outer.geometry.addGroup(0, Infinity, 1) // every triangle with the entry 1
+    outer.material = [glass(1.1), glass(1.5)] as any
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+
 test('a volume does not contain an object where its clipping cuts it away', () => {
     const {scene, camera, outer, liquid} = makeScene()
     const sorter = new TransmissionSorter()

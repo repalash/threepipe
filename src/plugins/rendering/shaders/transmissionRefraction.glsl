@@ -677,10 +677,12 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         float n2;
         if (leaving) n2 = exited < depth ? n1 : depth > 0 ? iorStack[depth - 1] : 1.;
         else n2 = mIor;
-        // the roughness of other glass entered (its own surfaces are the drawn glass's roughness): through a sampled
-        // microfacet when sampling, and its lobe added to the blur (transmissionPathAlpha2) once the ray is in
+        // the roughness of each glass entered: through a sampled microfacet when sampling, and its lobe added to the blur
+        // (transmissionPathAlpha2) once the ray is in. Any entry here is another pass through glass (the drawn glass's
+        // own first one, at its front surface, is its roughness): another object, also of the same material, or the
+        // drawn object entered again (a hollow glass)
         float hitAlpha = 0.;
-        if (!leaving && abs(materialIndex - transmissionTraceSelf) >= 0.5)
+        if (!leaving)
             hitAlpha = pow2(applyIorToRoughness(texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3 + 1, 0), 0).w, m0.x));
         vec3 nRefract = against;
         if (transmissionSampleAlpha > 0. && hitAlpha > 0.) {
