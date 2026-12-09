@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, Bone, BoxGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
+import {BatchedMesh, Bone, BoxGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {TransmissionSorter} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
@@ -234,6 +234,32 @@ test('an object behind the camera plane covers the whole screen', () => {
     expect(rect.min.toArray()).toEqual([-1, -1])
     expect(rect.max.toArray()).toEqual([1, 1])
     expect(sorter.nearDistanceOf(outer)).toBe(0)
+})
+
+test('with an orthographic camera, glass is sorted by its depth along the view, not its distance', () => {
+    // camera at the origin looking down -z: the box at x = 10 is in front of the one at x = 9 (z -5 against -6), but
+    // farther from the camera position
+    const scene = new Scene()
+    const front = new Mesh(new BoxGeometry(2, 2, 0.1), glass(1.5))
+    const back = new Mesh(new BoxGeometry(2, 2, 0.1), glass(1.5))
+    front.position.set(10, 0, -5)
+    back.position.set(9, 0, -6)
+    scene.add(front, back)
+    scene.updateMatrixWorld()
+    const camera = new OrthographicCamera(5, 15, 5, -5, -10, 100) // a negative near: it sees behind its position
+    camera.updateMatrixWorld()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.objects.length).toBe(2)
+    expect(sorter.nearDistanceOf(back)).toBeGreaterThan(sorter.nearDistanceOf(front))
+    expect(sorter.layerOf(back)).toBe(0)
+    expect(sorter.layerOf(front)).toBe(1)
+    // the front box behind the camera position (seen, the near is negative): a negative depth, still drawn last
+    front.position.z = 0.5
+    scene.updateMatrixWorld()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.nearDistanceOf(front)).toBeLessThan(0)
+    expect(sorter.layerOf(front)).toBe(1)
 })
 
 test('the bounds of a displaced object are grown by the reach of its displacement', () => {
