@@ -40,11 +40,9 @@ export class MxElement {
 
     /** The attribute on this element or the closest ancestor that has it (`fileprefix`, `colorspace`, ...) */
     getInheritedAttr(name: string): string | undefined {
-        for (let e: MxElement | undefined = this; e; e = e.parent) {
-            const v = e.attrs[name]
-            if (v !== undefined && v !== '') return v
-        }
-        return undefined
+        const v = this.attrs[name]
+        if (v !== undefined && v !== '') return v
+        return this.parent?.getInheritedAttr(name)
     }
 
     getChild(name: string): MxElement | undefined {
@@ -79,7 +77,7 @@ export class MxElement {
         for (let i = 1; ; i++) if (!this.getChild(base + i)) return base + i
     }
 
-    /** The closest ancestor (or this) that is a graph: a `nodegraph` or the document root */
+    /** The closest ancestor that is a graph: a `nodegraph` or the document root */
     get graph(): MxElement | undefined {
         for (let e: MxElement | undefined = this.parent; e; e = e.parent) if (e.tag === 'nodegraph' || e.tag === 'materialx') return e
         return undefined
@@ -87,9 +85,9 @@ export class MxElement {
 
     /** The path of names from the root, like `NG_brick/diff/file` */
     get namePath(): string {
-        const names: string[] = []
-        for (let e: MxElement | undefined = this; e && e.tag !== 'materialx'; e = e.parent) names.unshift(e.name)
-        return names.join('/')
+        if (this.tag === 'materialx') return ''
+        const parent = this.parent?.namePath
+        return parent ? parent + '/' + this.name : this.name
     }
 
     /** All the elements below this one, depth first */

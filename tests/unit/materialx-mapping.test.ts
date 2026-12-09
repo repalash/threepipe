@@ -1,0 +1,289 @@
+/**
+ * Unit tests for the Stage 1 mapping of @threepipe/plugin-materialx (Node): MaterialX graphs lifted to expressions,
+ * surface shaders mapped to material targets, and the targets planned as material properties and maps.
+ */
+import {beforeAll, describe, expect, it} from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+import {MxDocument} from '../../plugins/materialx/src/MxDocument'
+import {MxGraph, type MxNode} from '../../plugins/materialx/src/MxGraph'
+import {mxConst, MxLifter, mxExprToString, mxOp} from '../../plugins/materialx/src/MxExpr'
+import {mapSurface} from '../../plugins/materialx/src/surfaces'
+import {evalLin, planMaterial} from '../../plugins/materialx/src/MxBinder'
+
+const fixtures = path.resolve(import.meta.dirname, 'fixtures/materialx')
+const read = (name: string) => fs.readFileSync(path.join(fixtures, name), 'utf8')
+
+function load(text: string) {
+    const doc = MxDocument.Parse(text)
+    const graph = new MxGraph(doc)
+    const lifter = new MxLifter(graph)
+    const mat = graph.getMaterialNodes()[0]
+    const s = mat.input('surfaceshader') as {node: MxNode}
+    const d = mat.input('displacementshader') as {node: MxNode} | undefined
+    const mapping = mapSurface(lifter, s.node, d?.node)!
+    const plan = planMaterial(mapping)
+    const maps = Object.fromEntries(plan.maps.map(m => [m.slot, m.tex.file]))
+    return {doc, graph, lifter, mapping, plan, maps}
+}
+const loadFixture = (name: string) => load(read(name))
+const round = (a: number[]) => a.map(x => +x.toFixed(6) + 0)
+
+/** A document with one standard_surface whose base_color is the given node (named `n`) */
+function surfaceDoc(nodes: string): string {
+    return `<?xml version="1.0"?>
+<materialx version="1.39">
+  ${nodes}
+  <standard_surface name="ss" type="surfaceshader">
+    <input name="base_color" type="color3" nodename="n" />
+  </standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+}
+
+describe('MxExpr', () => {
+    it('folds constants and simplifies identities', () => {
+        const a = mxConst('color3', [0.2, 0.4, 0.6])
+        expect(mxExprToString(mxOp('multiply', 'color3', [a, mxConst('float', 2)]))).toBe('(0.4, 0.8, 1.2)')
+        expect(mxExprToString(mxOp('extract', 'float', [a], 2))).toBe('0.6')
+        expect(mxExprToString(mxOp('combine', 'vector2', [mxConst('float', 1), mxConst('float', 2)]))).toBe('(1, 2)')
+        const tex = loadFixture('PavingStones151_1K-JPG.mtlx').mapping.targets.color!
+        expect(mxOp('multiply', 'color3', [tex, mxConst('float', 1)])).toBe(tex)
+        expect(mxOp('add', 'color3', [mxConst('color3', 0), tex])).toBe(tex)
+        expect(mxOp('mix', 'color3', [tex, a, mxConst('float', 0)])).toBe(tex)
+    })
+
+    it('converts colour constants to the working colour space with the cmlib graphs', () => {
+        const {mapping} = load(surfaceDoc('<constant name="n" type="color3"><input name="value" type="color3" value="0.5, 0.5, 0.5" colorspace="srgb_texture" /></constant>'))
+        // sRGB 0.5 is linear 0.214041
+        expect(round((mapping.targets.color as {v: number[]}).v)).toEqual([0.214041, 0.214041, 0.214041])
+    })
+})
+
+describe('surface mappings and material plans', () => {
+    it('ambientCG (open_pbr_surface, tiledimage, normalmap, displacement)', () => {
+        const {plan, maps, mapping} = loadFixture('PavingStones151_1K-JPG.mtlx')
+        expect(maps).toEqual({
+            map: './PavingStones151_1K-JPG_Color.jpg',
+            roughnessMap: './PavingStones151_1K-JPG_Roughness.jpg',
+            normalMap: './PavingStones151_1K-JPG_NormalGL.jpg',
+            displacementMap: './PavingStones151_1K-JPG_Displacement.jpg',
+        })
+        expect(plan.params).toEqual({color: [1, 1, 1], roughness: 1, normalScale: [1, 1], displacementScale: 1, displacementBias: 0})
+        expect(plan.generated).toEqual({})
+        expect(plan.maps.find(m => m.slot === 'map')!.tex.colorspace).toBe('srgb_texture')
+        expect(plan.maps.find(m => m.slot === 'roughnessMap')!.tex.uv).toEqual({channel: 0, matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1]})
+        expect(mapping.ignored).toEqual([])
+    })
+
+    it('Poly Haven (1.38 standard_surface, image, float exr roughness, displacement scale)', () => {
+        const {plan, maps, mapping} = loadFixture('brick_wall_001_1k.mtlx')
+        expect(maps).toEqual({
+            map: 'textures/brick_wall_001_diff_1k.jpg',
+            roughnessMap: 'textures/brick_wall_001_rough_1k.exr',
+            normalMap: 'textures/brick_wall_001_nor_gl_1k.exr',
+            displacementMap: 'textures/brick_wall_001_disp_1k.png',
+        })
+        expect(plan.params).toMatchObject({roughness: 1, displacementScale: 0.01, displacementBias: 0})
+        expect(plan.generated).toEqual({})
+        expect(mapping.ignored).toEqual([]) // every input is authored, the ones with no property at their defaults
+    })
+
+    it('glTF packed occlusion/roughness/metallic channels', () => {
+        const {plan, maps} = loadFixture('gltf_pbr_boombox.mtlx')
+        expect(maps.roughnessMap).toBe('boombox/BoomBox_occlusionRoughnessMetallic.png')
+        expect(maps.metalnessMap).toBe(maps.roughnessMap)
+        expect(maps.aoMap).toBe(maps.roughnessMap)
+        expect(maps.emissiveMap).toBe('boombox/BoomBox_emissive.png')
+        expect(plan.params).toMatchObject({roughness: 1, metalness: 1, aoMapIntensity: 1, emissive: [1, 1, 1], emissiveIntensity: 1})
+        expect(plan.generated).toEqual({})
+    })
+
+    it('constant surfaces (glass, carpaint, velvet)', () => {
+        expect(loadFixture('standard_surface_glass.mtlx').plan.params).toEqual({color: [1, 1, 1], roughness: 0.01, ior: 1.52, transmission: 1, attenuationColor: [1, 1, 1], thickness: 1})
+        expect(loadFixture('gltf_pbr_glass.mtlx').plan.params).toEqual({color: [1, 1, 1], roughness: 0.01, metalness: 0, ior: 1.52, transmission: 1, thickness: 1})
+        // coat F0 of ior 1.6 is above 0.04: the clearcoat clamps to 1
+        expect(loadFixture('open_pbr_carpaint.mtlx').plan.params).toEqual({color: [0.1, 0.6, 0.9], roughness: 0.3, ior: 1.6, clearcoat: 1, clearcoatRoughness: 0.02})
+        const velvet = loadFixture('open_pbr_velvet.mtlx').plan.params
+        expect(velvet.sheen).toBe(1)
+        expect(velvet.sheenColor).toEqual([0.4, 0.4, 0.4])
+        expect(velvet.sheenRoughness).toBeCloseTo(Math.pow(0.5, 1.5)) // fuzz_roughness^1.5
+        expect(loadFixture('standard_surface_carpaint.mtlx').plan.params).toMatchObject({anisotropy: 0.5, clearcoat: 1})
+    })
+
+    it('tiledimage repeats, and the same roughness texture in two slots', () => {
+        const wood = loadFixture('standard_surface_wood_tiled.mtlx')
+        expect(wood.plan.maps.find(m => m.slot === 'map')!.tex.uv.matrix).toEqual([4, 0, 0, 0, 4, 0, 0, 0, 1])
+        expect(wood.mapping.ignored).toEqual(['coat_anisotropy'])
+        const brass = loadFixture('standard_surface_brass_tiled.mtlx')
+        expect(brass.maps).toEqual({map: '../../../Images/brass_color.jpg', roughnessMap: '../../../Images/brass_roughness.jpg', clearcoatRoughnessMap: '../../../Images/brass_roughness.jpg'})
+        const usd = loadFixture('usd_preview_surface_brass_tiled.mtlx')
+        expect(usd.maps).toEqual({map: '../../../Images/brass_color.jpg', roughnessMap: '../../../Images/brass_roughness.jpg'})
+        expect(usd.plan.params).toEqual({color: [1, 1, 1], roughness: 1, metalness: 1})
+    })
+
+    it('tiledimage offsets and real world sizes, place2d rotation about a pivot', () => {
+        const tiled = load(surfaceDoc(`<tiledimage name="n" type="color3">
+    <input name="file" type="filename" value="a.png" />
+    <input name="uvtiling" type="vector2" value="2, 3" />
+    <input name="uvoffset" type="vector2" value="0.1, 0.2" />
+    <input name="realworldtilesize" type="vector2" value="2, 2" />
+  </tiledimage>`))
+        // ((uv * tiling - offset) / realworldimagesize) * realworldtilesize
+        expect(round(tiled.plan.maps[0].tex.uv.matrix)).toEqual([4, 0, -0.2, 0, 6, -0.4, 0, 0, 1])
+
+        // the texcoord of place2d defaults to (0, 0), not UV0 (stdlib_defs.mtlx)
+        const placed = load(surfaceDoc(`<texcoord name="t" type="vector2" />
+  <place2d name="p" type="vector2">
+    <input name="texcoord" type="vector2" nodename="t" />
+    <input name="pivot" type="vector2" value="0.5, 0.5" />
+    <input name="scale" type="vector2" value="2, 2" />
+    <input name="rotate" type="float" value="90" />
+  </place2d>
+  <image name="n" type="color3">
+    <input name="file" type="filename" value="a.png" />
+    <input name="texcoord" type="vector2" nodename="p" />
+  </image>`))
+        // ((uv - pivot) / scale) rotated by 90 degrees (x, y) -> (y, -x), plus pivot
+        expect(round(placed.plan.maps[0].tex.uv.matrix)).toEqual([0, 0.5, 0.25, -0.5, 0, 0.75, 0, 0, 1])
+    })
+
+    it('a second uv set', () => {
+        const {plan} = load(surfaceDoc(`<texcoord name="t" type="vector2"><input name="index" type="integer" value="1" /></texcoord>
+  <image name="n" type="color3"><input name="file" type="filename" value="a.png" /><input name="texcoord" type="vector2" nodename="t" /></image>`))
+        expect(plan.maps[0].tex.uv.channel).toBe(1)
+    })
+
+    it('procedural values are left for generated GLSL', () => {
+        const marble = loadFixture('standard_surface_marble_solid.mtlx')
+        expect(Object.keys(marble.plan.generated)).toEqual(['color'])
+        expect(marble.plan.params).toEqual({roughness: 0.1})
+        const brick = loadFixture('standard_surface_brick_procedural.mtlx')
+        expect(Object.keys(brick.plan.generated).sort()).toEqual(['color', 'roughness'])
+        // the normal map is a plain texture with a repeat
+        expect(brick.plan.maps.map(m => [m.slot, m.tex.uv.matrix])).toEqual([['normalMap', [3, 0, 0, 0, 3, 0, 0, 0, 1]]])
+        const onyx = loadFixture('standard_surface_onyx_hextiled.mtlx')
+        expect(Object.keys(onyx.plan.generated).sort()).toEqual(['color', 'roughness'])
+    })
+
+    it('a texture in a colour space the GPU cannot decode is generated', () => {
+        const {plan} = load(surfaceDoc('<image name="n" type="color3"><input name="file" type="filename" value="a.exr" colorspace="acescg" /></image>'))
+        expect(plan.maps).toEqual([])
+        expect(Object.keys(plan.generated)).toEqual(['color'])
+    })
+
+    it('every fixture maps without messages', () => {
+        for (const f of fs.readdirSync(fixtures).filter(n => n.endsWith('.mtlx'))) {
+            const {doc, mapping} = loadFixture(f)
+            expect(mapping, f).toBeDefined()
+            expect(doc.messages, f).toEqual([])
+        }
+    })
+})
+
+describe('evalLin', () => {
+    it('reads affine functions of one texture', () => {
+        const tex = loadFixture('PavingStones151_1K-JPG.mtlx').mapping.targets.roughness!
+        const e = mxOp('add', 'float', [mxOp('multiply', 'float', [tex, mxConst('float', 0.5)]), mxConst('float', 0.25)])
+        expect(evalLin(e)).toMatchObject({kind: 'lin', ch: [0], scale: [0.5], bias: [0.25], grey: true})
+        const inv = mxOp('subtract', 'float', [mxConst('float', 1), tex])
+        expect(evalLin(inv)).toMatchObject({kind: 'lin', scale: [-1], bias: [1]})
+        expect(evalLin(mxOp('power', 'float', [tex, mxConst('float', 2)]))).toEqual({kind: 'opaque'})
+    })
+})
+
+describe('MaterialXLoader', () => {
+    let tp: typeof import('threepipe')
+    let mx: typeof import('../../plugins/materialx/src/index')
+    beforeAll(async() => {
+        tp = await import('threepipe')
+        mx = await import('../../plugins/materialx/src/index')
+    })
+
+    /** A loader with an importer that gives an empty texture per url, and a set of registered files (a zip) */
+    function makeLoader(files: string[] = []) {
+        const loaded: string[] = []
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {
+            resolveURL: (u: string) => files.includes(u) ? 'blob:http://localhost/1#' + u : u,
+            importSingle: async(url: string) => {
+                loaded.push(url)
+                const t = new tp.Texture()
+                t.userData.rootPath = url
+                return t
+            },
+        } as any
+        return {loader, loaded}
+    }
+
+    it('resolves file names relative to the document', () => {
+        expect(mx.mxResolveFileUrl('../../../Images/a.jpg', 'resources/Materials/Examples/StandardSurface/x.mtlx')).toBe('resources/Images/a.jpg')
+        expect(mx.mxResolveFileUrl('./a.jpg', 'x.mtlx')).toBe('a.jpg')
+        expect(mx.mxResolveFileUrl('textures/a.jpg', 'https://h.com/m/x.mtlx?v=1')).toBe('https://h.com/m/textures/a.jpg')
+        expect(mx.mxResolveFileUrl('https://o.com/a.jpg', 'x.mtlx')).toBe('https://o.com/a.jpg')
+        expect(mx.mxResolveFileUrl('/a.jpg', 'm/x.mtlx')).toBe('/a.jpg')
+    })
+
+    it('maps Poly Haven files to their CDN folders', () => {
+        const doc = 'https://dl.polyhaven.org/file/ph-assets/Textures/mtlx/1k/brick_wall_001/brick_wall_001_1k.mtlx'
+        expect(mx.polyhavenMaterialXFileUrl('textures/brick_wall_001_rough_1k.exr', doc)).toBe('https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/brick_wall_001/brick_wall_001_rough_1k.exr')
+        expect(mx.polyhavenMaterialXFileUrl('textures/a.jpg', 'https://example.com/a.mtlx')).toBeUndefined()
+    })
+
+    it('loads an ambientCG material from a zip', async() => {
+        const names = ['Color.jpg', 'Roughness.jpg', 'NormalGL.jpg', 'Displacement.jpg'].map(n => 'PavingStones151_1K-JPG_' + n)
+        const {loader, loaded} = makeLoader(names)
+        const [m] = await loader.parseMaterials(read('PavingStones151_1K-JPG.mtlx'), 'PavingStones151_1K-JPG.mtlx') as any[]
+        expect(m).toBeInstanceOf(tp.PhysicalMaterial)
+        expect(loaded.sort()).toEqual(names.sort())
+        expect(m.map.colorSpace).toBe(tp.SRGBColorSpace)
+        expect(m.roughnessMap.colorSpace).toBe(tp.NoColorSpace)
+        expect(m.normalMap.colorSpace).toBe(tp.NoColorSpace)
+        expect(m.map.wrapS).toBe(tp.RepeatWrapping)
+        expect(m.map.userData.rootPath).toBeUndefined() // a file of the zip: embedded when saved
+        expect(m.color.getHex()).toBe(0xffffff)
+        expect(m.roughness).toBe(1)
+        expect(m.normalScale.toArray()).toEqual([1, 1])
+        expect(m.displacementScale).toBe(1)
+    })
+
+    it('loads Poly Haven textures from the CDN and keeps their urls', async() => {
+        const {loader, loaded} = makeLoader()
+        const url = 'https://dl.polyhaven.org/file/ph-assets/Textures/mtlx/1k/brick_wall_001/brick_wall_001_1k.mtlx'
+        const [m] = await loader.parseMaterials(read('brick_wall_001_1k.mtlx'), url, {displacementFactor: 0}) as any[]
+        expect(loaded).toContain('https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/brick_wall_001/brick_wall_001_rough_1k.exr')
+        expect(m.roughnessMap.userData.rootPath).toBe('https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/brick_wall_001/brick_wall_001_rough_1k.exr')
+        expect(m.displacementScale).toBe(0)
+    })
+
+    it('shares a texture between slots with the same settings, sets the tiling', async() => {
+        const {loader, loaded} = makeLoader()
+        const [brass] = await loader.parseMaterials(read('standard_surface_brass_tiled.mtlx'), 'a/b/c/x.mtlx') as any[]
+        expect(brass.roughnessMap).toBe(brass.clearcoatRoughnessMap)
+        expect(loaded.length).toBe(2)
+        const [wood] = await makeLoader().loader.parseMaterials(read('standard_surface_wood_tiled.mtlx'), 'x.mtlx') as any[]
+        expect(wood.map.repeat.toArray()).toEqual([4, 4])
+        expect(wood.anisotropy).toBe(0.5)
+    })
+
+    it('one file in two colour spaces gives two textures', async() => {
+        const {loader, loaded} = makeLoader()
+        const [m] = await loader.parseMaterials(surfaceDoc(`<image name="n" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture" /></image>
+  <image name="e" type="color3"><input name="file" type="filename" value="a.png" /></image>`).replace('</standard_surface>', '<input name="emission" type="float" value="1" /><input name="emission_color" type="color3" nodename="e" /></standard_surface>'), 'x.mtlx') as any[]
+        expect(loaded).toEqual(['a.png'])
+        expect(m.map).not.toBe(m.emissiveMap)
+        expect(m.map.source).toBe(m.emissiveMap.source)
+        expect(m.map.colorSpace).toBe(tp.SRGBColorSpace)
+        expect(m.emissiveMap.colorSpace).toBe(tp.NoColorSpace)
+    })
+
+    it('picks a material by name', async() => {
+        const {loader} = makeLoader()
+        expect((await loader.parseMaterials(read('standard_surface_glass.mtlx'), 'x.mtlx', {material: 'nope'})).length).toBe(0)
+        const all = await loader.parseMaterials(read('standard_surface_glass.mtlx'), 'x.mtlx')
+        expect(all.length).toBe(1)
+        expect(all[0].name).toBe('Glass')
+        expect((await loader.parseMaterials(read('standard_surface_glass.mtlx'), 'x.mtlx', {material: 'Glass'})).length).toBe(1)
+        expect((all[0] as any).transmission).toBe(1)
+    })
+})

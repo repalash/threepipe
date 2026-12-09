@@ -114,6 +114,12 @@ const header = `/* eslint-disable */
 // MaterialX: Copyright Contributors to the MaterialX Project, SPDX-License-Identifier: Apache-2.0
 // https://github.com/AcademySoftwareFoundation/MaterialX
 `
+
+/** A JavaScript string literal in single quotes (JSON has many double quotes, these need no escape) */
+function singleQuoted(text) {
+    return "'" + text.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + "'"
+}
+
 const body = `${header}
 /** A library element in compact form: tag, attributes, children */
 export type MxLibraryElement = [string, Record<string, string>, MxLibraryElement[]?]
@@ -124,8 +130,11 @@ export const mxLibraryRelease = ${JSON.stringify(mxVersion)}
 /** The document version of the library */
 export const mxLibraryVersion = ${JSON.stringify(version)}
 
-/** The nodedefs, typedefs, geompropdefs, nodegraph implementations and genglsl implementations */
-export const mxLibraryElements: MxLibraryElement[] = ${JSON.stringify(elements)}
+/**
+ * The nodedefs, typedefs, geompropdefs, nodegraph implementations and genglsl implementations.
+ * A JSON string: an array literal this large is a type TypeScript can not represent (TS2590), and JSON parses faster.
+ */
+export const mxLibraryElements: MxLibraryElement[] = JSON.parse(${singleQuoted(JSON.stringify(elements))})
 
 /** The GLSL sources of the genglsl implementations, by path in \`libraries/\` */
 export const mxLibraryGlsl: Record<string, string> = ${JSON.stringify(glsl, null, 0)}

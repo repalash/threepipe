@@ -43,6 +43,11 @@ export class MxNode {
         this.nodedef = graph.doc.getNodedefFor(element)
     }
 
+    /** The name of the node element (not unique across scopes, see {@link id}) */
+    get name(): string {
+        return this.element.name
+    }
+
     /** The node category, like `image` */
     get category(): string {
         return this.element.tag
