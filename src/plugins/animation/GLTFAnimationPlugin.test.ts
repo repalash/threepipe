@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {AnimationClip, EventDispatcher, NumberKeyframeTrack, Object3D} from 'three'
 import {GLTFAnimationPlugin} from './GLTFAnimationPlugin'
 import {FrameFadePlugin} from '../pipeline/FrameFadePlugin'
@@ -88,6 +88,31 @@ describe('GLTFAnimationPlugin frame fade', () => {
         expect(frameFade.isDisabled()).toBe(true)
         plugin._animationState = 'paused'
         plugin._postFrame()
+        expect(frameFade.isDisabled()).toBe(false)
+    })
+
+    test('removing the plugin while the animation plays turns the frame fade on again', () => {
+        const root = new Object3D()
+        root.animations = [clip('a')]
+        const plugin = new GLTFAnimationPlugin() as any
+        const viewer = fakeViewer(root)
+        const frameFade = new FrameFadePlugin()
+        viewer.getPlugin = (t: string) => t === FrameFadePlugin.PluginType ? frameFade : undefined
+        viewer.renderManager = {resetShadows: () => undefined}
+        viewer.setDirty = () => undefined
+        viewer.object3dManager = Object.assign(new EventDispatcher<any>(), {getObjects: () => []})
+        plugin._viewer = viewer
+        Object.defineProperty(plugin, 'pageScrollTime', {get: () => 0}) // reads the page, which the node setup has not
+        plugin._sceneUpdate({})
+        plugin._animationState = 'playing'
+        plugin._postFrame()
+        expect(frameFade.isDisabled()).toBe(true)
+        vi.stubGlobal('window', {removeEventListener: () => undefined}) // onRemove removes its page scroll listeners
+        try {
+            plugin.onRemove(viewer)
+        } finally {
+            vi.unstubAllGlobals()
+        }
         expect(frameFade.isDisabled()).toBe(false)
     })
 })

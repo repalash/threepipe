@@ -66,4 +66,19 @@ describe('PopmotionPlugin frame fade', () => {
         viewer.dispatchEvent({type: 'postFrame'})
         expect(frameFade.isDisabled()).toBe(false)
     })
+
+    test('removing the plugin while an animation runs turns the frame fade on again and stops the animation', async() => {
+        const viewer = fakeViewer()
+        const frameFade = new FrameFadePlugin()
+        viewer.getPlugin = (t: string) => t === FrameFadePlugin.PluginType ? frameFade : undefined
+        const pop = new PopmotionPlugin()
+        pop.onAdded(viewer)
+        const anim = pop.animateNumber({from: 0, to: 1, duration: 1000})
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(frameFade.isDisabled()).toBe(true)
+        pop.onRemove(viewer)
+        expect(frameFade.isDisabled()).toBe(false)
+        await anim.promise // settles, nothing drives it anymore
+        expect(Object.keys(pop.animations)).toHaveLength(0)
+    })
 })
