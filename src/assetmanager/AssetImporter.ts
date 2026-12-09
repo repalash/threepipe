@@ -418,6 +418,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             else
                 this._logger('AssetImporter: downloaded', path)
 
+            // loaded from its object url: itemEnd says done for that url, not this path
+            if (file || this._fileDatabase.has(path.replace(/\?.*$/, '')))
+                this.dispatchEvent({type: 'importFile', path, state: 'done'})
+
             if (file)
                 this.unregisterFile(path)
 
@@ -461,6 +465,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
             const f = file || this._fileDatabase.get(path)
             if (f) res.__rootBlob = f
+            // the file's name, not a url: saved, it would be fetched on load (a 404)
+            if (isInternal && res.isTexture && res.userData?.rootPath === path) delete res.userData.rootPath
         }
         return res
     }
@@ -494,7 +500,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             this._fileDatabase.set(path, file)
         }
 
-        return loader || this._getLoader(path, ext, mime) || this._createLoader(path, ext, mime)
+        // a given fileExtension picks the loader by that extension only, not by the path
+        return loader || this._getLoader(extension ? undefined : path, ext, mime) || this._createLoader(path, ext, mime)
     }
 
     /**
@@ -552,14 +559,12 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                 userData.rootPath = rootPath
                 if (rootPathOptions) userData.rootPathOptions = rootPathOptions
             }
-        }
-        if (rootBlob) {
-            // Source bytes / blob live at top level on the asset (ImportResultExtras), not in userData.
-            // userData is for user-facing string config — internal byte buffers don't belong there.
-            res.__sourceBlob = rootBlob
-            if (res.__needsSourceBuffer) { // can be set in asset loaders to request raw-byte caching for serialization/re-export
-                res.__sourceBuffer = await rootBlob.arrayBuffer()
-                delete res.__needsSourceBuffer
+            if (rootBlob) {
+                userData.__sourceBlob = rootBlob
+                if (userData.__needsSourceBuffer) { // set __sourceBuffer here if required during serialize later on, __needsSourceBuffer can be set in asset loaders
+                    userData.__sourceBuffer = await rootBlob.arrayBuffer()
+                    delete userData.__needsSourceBuffer
+                }
             }
         }
 
@@ -732,11 +737,23 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
 
     private _cacheStoreInitPromise?: Promise<void>
     private _initCacheStorage(simpleCache?: boolean, storage?: Cache | Storage | boolean) {
-        if (storage === true && window?.caches) {
-            this._cacheStoreInitPromise = window.caches.open?.('threepipe-assetmanager').then(c => {
+        let caches: CacheStorage | undefined
+        try {
+            caches = window?.caches
+        } catch {
+            // a sandboxed document (opaque origin, e.g. an iframe or a page served with `CSP: sandbox` without
+            // allow-same-origin) throws a SecurityError on any access to window.caches
+            caches = undefined
+        }
+        if (storage === true && caches) {
+            this._cacheStoreInitPromise = caches.open?.('threepipe-assetmanager').then(c => {
                 this._initCacheStorage(simpleCache, c)
                 this._storage = c
                 this._cacheStoreInitPromise = undefined
+            }, () => {
+                // no Cache Storage (private mode, storage blocked): downloads are not cached
+                this._cacheStoreInitPromise = undefined
+                this._initCacheStorage(simpleCache, false)
             })
             return
         }

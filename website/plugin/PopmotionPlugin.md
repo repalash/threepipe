@@ -76,7 +76,7 @@ Note: The animation is started when the animate or animateAsync function is call
 
 ### Camera Animation
 
-`animateCamera` and `animateCameraAsync` animate the camera to a target [CameraView](../guide/viewer-api#camera), interpolating position, target, and zoom using either spherical or linear interpolation.
+`animateCamera` and `animateCameraAsync` animate the camera to a target [CameraView](https://threepipe.org/docs/classes/CameraView.html), interpolating position, target, and zoom using either spherical or linear interpolation.
 
 ```typescript
 const popmotion = viewer.getPlugin(PopmotionPlugin)

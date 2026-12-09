@@ -7,23 +7,88 @@ import {IMaterial} from '../../core'
 
 export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
+    /**
+     * @deprecated not written any more: `asset.subversion` is not a glTF property (validators warn about it), and every bump
+     * mapped material has its own `legacyBumpScale` flag in `WEBGI_material_extras`. Files that have it are still read
+     * (GLTFMaterialExtrasExtension.IsLegacyBumpScaleFile).
+     */
     readonly TPAssetVersion = 1
     serializationMeta = getEmptyMeta()
-
-    constructor() {
-        super()
-        // todo: remove asset.subversion after Jun 2026 — normalizedScale in bump extension replaces it
-        this.json.asset.subversion = this.TPAssetVersion
-    }
-
-    // Hook for deterministic-injection.js to patch processBufferViewImage/write for testing.
-    // Guarded by import.meta.env.DEV — stripped from production builds by Vite.
-    static { if (import.meta.env.DEV) (globalThis as any).testing_patchGLTFWriter2?.(GLTFWriter2) }
 
     declare options: GLTFExporterOptions & {
         externalImagesInExtras: boolean,
         exporterOptions: GLTFExporter2Options
     }
+    declare byteOffset: number
+    declare processBuffer: (buffer: ArrayBuffer) => number
+
+    // region deterministic image order
+
+    /**
+     * Image data waiting for its bufferView, see {@link processBufferViewImage}
+     */
+    private _imageBuffers: Promise<ArrayBuffer>[] = []
+    private _imagesWritten = false
+
+    /**
+     * Images are encoded asynchronously and finish in any order. three.js gives each one the next bufferView when it
+     * finishes, so the same scene exported twice gives different files. Here each image gets a placeholder index
+     * instead (negative), and the bufferViews are written in the order of `json.images` once everything is encoded.
+     */
+    processBufferViewImage(blob: Blob): Promise<number> {
+        if (this._imagesWritten) return super.processBufferViewImage(blob) // after the others, written when it is read
+        const placeholder = -1 - this._imageBuffers.length
+        this._imageBuffers.push(blob.arrayBuffer())
+        return Promise.resolve(placeholder)
+    }
+
+    processInput(input: Object3D | Object3D[]) {
+        // @ts-expect-error not in the three.js types
+        super.processInput(input)
+        // write() waits for everything in pending before it merges the buffers, so the bufferViews are written before that
+        this.pending.push(this._writeAfterPending(this.pending.length))
+    }
+
+    /**
+     * Waits for all the pending work, also the work added while it waits (like an image encoded by a pending
+     * extension), then writes the image bufferViews.
+     * @param self - index of this promise in pending, it does not wait for itself
+     */
+    private async _writeAfterPending(self: number) {
+        for (let waited = 0; waited < this.pending.length;) {
+            const next = this.pending.slice(waited).filter((_, i) => waited + i !== self)
+            waited = this.pending.length
+            await Promise.all(next)
+        }
+        await this._writeImageBufferViews()
+    }
+
+    private async _writeImageBufferViews() {
+        this._imagesWritten = true
+        if (!this._imageBuffers.length) return
+        const buffers = await Promise.all(this._imageBuffers)
+        this._imageBuffers = []
+        const json = this.json
+        if (!json.bufferViews) json.bufferViews = []
+        for (const imageDef of json.images || []) {
+            if (!(imageDef.bufferView < 0)) continue
+            let buffer = buffers[-1 - imageDef.bufferView]
+            if (buffer.byteLength % 4) { // bufferViews are 4-byte aligned
+                const padded = new Uint8Array(Math.ceil(buffer.byteLength / 4) * 4)
+                padded.set(new Uint8Array(buffer))
+                buffer = padded.buffer
+            }
+            imageDef.bufferView = json.bufferViews.push({
+                buffer: this.processBuffer(buffer),
+                byteOffset: this.byteOffset,
+                byteLength: buffer.byteLength,
+            }) - 1
+            this.byteOffset += buffer.byteLength
+        }
+    }
+
+    // endregion
+
     serializeUserData(object: Object3D | Material | BufferGeometry | AnimationClip | Texture, objectDef: any): void {
 
         const userData = object.userData
@@ -193,43 +258,6 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
         const hasRootPath = !map.isRenderTargetTexture && map.userData.rootPath && typeof map.userData.rootPath === 'string' &&
             isNonRelativeUrl(map.userData.rootPath)
-
-        // Fast path: preserved source bytes available — emit them directly and skip
-        // three.js's canvas re-encode (`ctx.drawImage` + `canvas.toBlob`). Deterministic
-        // across runs/Chromium builds, preserves original quality, avoids GPU readback.
-        // Only used when we're actually going to embed image bytes in the GLB —
-        // if the user asked for URL-reference export, fall through to the existing
-        // rootPath handling below.
-        // Also only when the source bytes are what the canvas would produce - the canvas path
-        // flips the pixels of flipY textures and resizes images larger than maxTextureSize.
-        const srcBuf = (map.source as any)?._sourceImgBuffer as ArrayBuffer | Uint8Array | undefined
-        const preferUriRef = hasRootPath && !this.options.exporterOptions.embedUrlImages
-        const fastMimeOk = mimeType === 'image/jpeg' || mimeType === 'image/png' || mimeType === 'image/jpg'
-        const maxSize = this.options.maxTextureSize ?? Infinity
-        const sameAsCanvas = !map.flipY && !!map.image && map.image.width <= maxSize && map.image.height <= maxSize
-        if (srcBuf && fastMimeOk && sameAsCanvas && !preferUriRef && !map.isRenderTargetTexture) {
-            if (!json.textures) json.textures = []
-            const fastMime = mimeType === 'image/jpg' ? 'image/jpeg' : mimeType
-            const blob = new Blob([srcBuf], {type: fastMime})
-            const sourceIndex = this.processImageBlob(blob, map)
-            const textureDef: any = {
-                sampler: this.processSampler(map),
-                source: sourceIndex,
-            }
-            if (map.name) textureDef.name = map.name
-            ;(this as any)._invokeAll((ext: any) => {
-                ext.writeTexture && ext.writeTexture(map, textureDef)
-            })
-            const index = json.textures.push(textureDef) - 1
-            cache.textures.set(map, index)
-            const imageDef = json.images ? json.images[sourceIndex] : null
-            if (imageDef) {
-                if (!imageDef.extras) imageDef.extras = {}
-                if (map.source) imageDef.extras.uuid = map.source.uuid
-                imageDef.extras.t_uuid = map.uuid
-            }
-            return index
-        }
 
         if (hasRootPath && !this.options.exporterOptions.embedUrlImages) {
             if (map.source.data) { // handled below in GLTFWriter2.processImage
