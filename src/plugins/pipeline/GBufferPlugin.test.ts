@@ -5,6 +5,8 @@
  * directly, with the parts of a renderer they use.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
+import type {WebGLProgramParametersWithUniforms, WebGLRenderer} from 'three'
+import type {GBufferMaterial} from './GBufferMaterial'
 
 let tp: any
 
@@ -290,9 +292,10 @@ describe('GBufferMaterial of fat lines', {timeout}, () => {
     test('the merged fragment shader declares opacity once', async() => {
         const {createLineGBufferMaterial} = await import('../../utils/line-material')
         const line = new tp.LineSegments2(new tp.LineSegmentsGeometry(), new tp.LineMaterial2())
-        const m = createLineGBufferMaterial(line)
+        const m = createLineGBufferMaterial(line) as GBufferMaterial
         const shader = {vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: {...m.uniforms}, defines: {...m.defines}}
-        m.onBeforeCompile(shader, {} as any)
+        // the parts of the program parameters that the merge reads and writes
+        m.onBeforeCompile(shader as WebGLProgramParametersWithUniforms, {} as WebGLRenderer)
         expect(shader.fragmentShader).toContain('IS_DEPTH_MATERIAL') // merged
         expect(shader.fragmentShader.match(/uniform\s+float\s+opacity\s*;/g)).toHaveLength(1)
     })
