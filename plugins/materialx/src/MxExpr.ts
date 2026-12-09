@@ -92,7 +92,13 @@ export function mxOp(op: MxExprOp, type: string, args: MxExpr[], index?: number)
         const f = componentWise[op]
         if (f) return mxConst(type, Array.from({length: size}, (_, i) => f(...cv.map(v => broadcast(v, size)[i]))))
         switch (op) {
-        case 'extract': return mxConst(type, [cv[0][index ?? 0] ?? 0])
+        case 'extract': {
+            // a matrix gives a column (ND_extract_matrix33/44, `{{in}}[{{index}}]` in GLSL): the literal takes the
+            // values in document order (see MxGlslGenerator), so column i is the values i * n to i * n + n - 1
+            const i = index ?? 0
+            const n = args[0].type === 'matrix33' ? 3 : args[0].type === 'matrix44' ? 4 : 0
+            return mxConst(type, n ? broadcast(cv[0], n * n).slice(i * n, i * n + n) : [cv[0][i] ?? 0])
+        }
         case 'combine': return mxConst(type, cv.flat().slice(0, size))
         case 'dot': return mxConst(type, [cv[0].reduce((s, x, i) => s + x * (cv[1][i] ?? 0), 0)])
         case 'ifgreater': return mxConst(type, (cv[0][0] > cv[1][0] ? cv[2] : cv[3]).slice())

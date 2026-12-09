@@ -73,6 +73,20 @@ describe('MxExpr', () => {
         expect(sw(12)).toBe(0)
     })
 
+    it('folds the extract of a constant matrix to its column, as ND_extract_matrix33/44 (`in[index]` in GLSL)', () => {
+        const col = (type: 'matrix33' | 'matrix44', value: string, index: number) => {
+            const out = type === 'matrix33' ? 'vector3' : 'vector4'
+            const r = load(surfaceDoc(`<constant name="c" type="${type}"><input name="value" type="${type}" value="${value}" /></constant>
+  <extract name="e" type="${out}"><input name="in" type="${type}" nodename="c" /><input name="index" type="integer" value="${index}" /></extract>
+  <convert name="n" type="color3"><input name="in" type="${out}" nodename="e" /></convert>`))
+            expect(r.doc.messages).toEqual([])
+            return (r.mapping.targets.color as {v: number[]}).v
+        }
+        expect(col('matrix33', '1,0,0, 0,1,0, 0,0,1', 1)).toEqual([0, 1, 0]) // green, not black
+        expect(col('matrix33', '1,2,3, 4,5,6, 7,8,9', 2)).toEqual([7, 8, 9])
+        expect(col('matrix44', '1,2,3,4, 5,6,7,8, 9,10,11,12, 13,14,15,16', 1)).toEqual([5, 6, 7]) // vector4 to color3
+    })
+
     it('converts colour constants to the working colour space with the cmlib graphs', () => {
         const {mapping} = load(surfaceDoc('<constant name="n" type="color3"><input name="value" type="color3" value="0.5, 0.5, 0.5" colorspace="srgb_texture" /></constant>'))
         // sRGB 0.5 is linear 0.214041
