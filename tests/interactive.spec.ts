@@ -687,7 +687,12 @@ test('ssgi-plugin', async({page}) => {
         const viewer = (window as any).threeViewers[0]
         const rm = viewer.renderManager
         const pass = viewer.getPlugin('SSGIPlugin').pass
-        // true when no frame rendered for 2 s, false if frames still render after 60 s
+        // Fewer still frames and warm-up frames: with software WebGL a frame with two cameras takes seconds, and this
+        // test checks the history per camera, not the converged image.
+        viewer.getPlugin('ProgressivePlugin').maxFrameCount = 4
+        pass.warmupFrames = 4
+        // true when no frame rendered for 2 s, false if frames still render after 60 s (the page's clock: the test
+        // harness advances it 16 ms per animation frame, so 2 s is 125 animation frames without a render)
         const settle = async() => {
             const start = performance.now()
             let last = -1, since = start

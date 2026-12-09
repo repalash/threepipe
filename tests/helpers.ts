@@ -129,8 +129,23 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (o.waitConvergence) {
                 const timeout = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
                 const progressive = viewer.getPlugin('ProgressivePlugin')
-                if (progressive?.convergedPromise) {
-                    await Promise.race([progressive.convergedPromise, timeout(5000)])
+                if (progressive?.isConverged) {
+                    // With software WebGL a heavy example (SSGI) renders a frame every second or two, and a screenshot
+                    // taken before maxFrameCount frames changes between attempts and runs. So wait up to 60 s (real
+                    // time) while frames accumulate, but only 5 s when the frame count resets (an animation that never
+                    // converges). Polled: convergedPromise waits for one more frame when already converged, which never comes.
+                    const rm = viewer.renderManager
+                    // the real clock, deterministic-injection.js fakes Date.now and performance.now
+                    const realNow = () => ((performance as any)._now ?? performance.now).call(performance)
+                    const start = realNow()
+                    let last = rm.frameCount, reset = false
+                    while (!progressive.isConverged(true)) {
+                        const elapsed = realNow() - start
+                        if (elapsed > 60000 || reset && elapsed > 5000) break
+                        await timeout(100)
+                        if (rm.frameCount < last) reset = true
+                        last = rm.frameCount
+                    }
                 } else {
                     await Promise.race([
                         new Promise<void>(r => viewer.doOnce('postFrame', () => r())),
