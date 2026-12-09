@@ -2159,14 +2159,14 @@ test('picking-plugin', async({page}, testInfo) => {
 
     const canvas = page.locator('#mcanvas')
 
-    // Helper: click at center of canvas (where the DamagedHelmet model is)
+    // Helper: click at center of canvas (on the desk)
     const clickCenter = async() => {
         const box = await canvas.boundingBox()
         if (!box) throw new Error('Canvas bounding box not found')
         await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     }
 
-    // Helper: click at top-left corner of canvas (empty space, away from model)
+    // Helper: click at top-left corner of canvas (the background, away from the desk)
     const clickEmpty = async() => {
         const box = await canvas.boundingBox()
         if (!box) throw new Error('Canvas bounding box not found')
@@ -2323,8 +2323,8 @@ test('picking-plugin', async({page}, testInfo) => {
     await page.evaluate(() => {
         const v = (window as any).threeViewers?.[0]
         const p = v?.getPlugin('Picking')
-        const model = v?.scene.modelRoot.children?.[0]
-        if (p && model) p.setSelectedObject(model)
+        const lamp = v?.scene.getObjectByName('Lamp')
+        if (p && lamp) p.setSelectedObject(lamp)
     })
     await page.waitForTimeout(300)
 
@@ -2345,25 +2345,6 @@ test('picking-plugin', async({page}, testInfo) => {
 
     // --- 11. Multi-select ---
 
-    // Add a second object to the scene so we can actually test multi-select
-    await page.evaluate(() => {
-        const v = (window as any).threeViewers?.[0]
-        if (!v) return
-        // Access three.js constructors from the scene's existing objects
-        const existingMesh = v.scene.modelRoot.children[0]?.children?.[0]
-        if (!existingMesh) return
-        const geo = existingMesh.geometry.clone()
-        const mat = existingMesh.material.clone()
-        mat.color.set(0xff0000)
-        const box = new existingMesh.constructor(geo, mat)
-        box.name = 'test-box'
-        box.position.set(2, 0, 0)
-        box.scale.set(0.3, 0.3, 0.3)
-        v.scene.addObject(box)
-        v.setDirty()
-    })
-    await page.waitForTimeout(500)
-
     const getSelectedCount = async(): Promise<number> => {
         return page.evaluate(() => {
             const v = (window as any).threeViewers?.[0]
@@ -2371,7 +2352,7 @@ test('picking-plugin', async({page}, testInfo) => {
         })
     }
 
-    // Select all via Ctrl+A — should select both the helmet AND the box (≥2)
+    // Select all via Ctrl+A — selects the parts of the desk (≥2)
     await page.keyboard.down('Control')
     await page.keyboard.press('a')
     await page.keyboard.up('Control')
@@ -2446,6 +2427,65 @@ test('picking-plugin', async({page}, testInfo) => {
     await page.waitForTimeout(300)
 
     // Clear selection
+    await clickEmpty()
+    await page.waitForTimeout(500)
+
+    // --- 13. The card: material mode, whole groups, select the parent, duplicate and undo ---
+    // the screen position of a named part
+    const screenOf = async(name: string) => page.evaluate((name) => {
+        const v = (window as any).threeViewers?.[0]
+        const o = v.scene.getObjectByName(name)
+        const r = v.canvas.getBoundingClientRect()
+        o.geometry.computeBoundingBox()
+        const c = o.geometry.boundingBox.getCenter(o.position.clone())
+        o.localToWorld(c).project(v.scene.mainCamera)
+        return {x: r.left + (c.x + 1) / 2 * r.width, y: r.top + (1 - c.y) / 2 * r.height}
+    }, name)
+    const clickPart = async(name: string) => {
+        const {x, y} = await screenOf(name)
+        await page.mouse.click(x, y)
+        await page.waitForTimeout(500)
+    }
+    const card = page.locator('.example-card')
+    const selectedOf = async() => page.evaluate(() => {
+        const o = (window as any).threeViewers?.[0]?.getPlugin('Picking')?.getSelectedObject()
+        return o ? `${o.name}:${o.isMaterial ? 'material' : o.type}` : null
+    })
+    const meshCount = async() => page.evaluate(() => {
+        let n = 0
+        ;(window as any).threeViewers?.[0]?.scene.modelRoot.traverse((o: any) => { if (o.isMesh) n++ })
+        return n
+    })
+
+    await clickPart('Base')
+    expect(await selectedOf()).toBe('Base:Mesh')
+    await expect(card).toContainText('Brass · on 3 meshes')
+
+    await card.locator('select').selectOption({label: 'Materials'})
+    await clickPart('Base')
+    expect(await selectedOf()).toBe('Brass:material')
+    await card.locator('select').selectOption({label: 'Objects'})
+
+    await card.getByRole('button', {name: 'Pick whole groups'}).click()
+    await clickPart('Shade')
+    expect(await selectedOf()).toBe('Lamp:Group')
+    await screenshotMatch(page, testInfo, 'card-whole-group')
+    await card.getByRole('button', {name: 'Pick whole groups'}).click()
+
+    await clickPart('Shade')
+    expect(await selectedOf()).toBe('Shade:Mesh')
+    await card.getByRole('button', {name: 'Select the parent'}).click()
+    await page.waitForTimeout(300)
+    expect(await selectedOf()).toBe('Lamp:Group')
+
+    const meshes = await meshCount()
+    await card.getByRole('button', {name: 'Duplicate'}).click()
+    await page.waitForTimeout(300)
+    expect(await meshCount()).toBe(meshes + 3) // the base, the arm and the shade
+    await card.getByRole('button', {name: 'Undo'}).click()
+    await page.waitForTimeout(300)
+    expect(await meshCount()).toBe(meshes)
+
     await clickEmpty()
     await page.waitForTimeout(500)
 })
