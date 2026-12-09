@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-01
+
 ### Fixed
 
 - A text geometry made before any font has loaded threw (`FontLibrary.GetFont` returned a font without data). It is empty now (`FontLibrary.EmptyFont`), until the font loads

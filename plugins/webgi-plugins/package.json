@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/webgi-plugins",
     "description": "WebGi - Realistic Rendering Plugins for ThreePipe.",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "devDependencies": {
         "rand-seed": "^2.1.7"
     },
@@ -44,7 +44,7 @@
         "docs": "rimraf docs && npx typedoc --skipErrorChecking"
     },
     "author": "repalash <palash@shaders.app> (https://repalash.com)",
-    "license": "SEE LICENSE IN LICENSE",
+    "license": "Apache-2.0",
     "keywords": [
         "3d",
         "three.js",
