@@ -261,13 +261,14 @@ export function render(doc) {
         const ids = new Set([l.id, ...ancestry(l.id)])
         return [l.id, doc.genres.filter(g => g.needs.some(n => ids.has(n))).map(g => g.id)]
     }))
-    // priority: per genre 4 when the asset is a signature asset, 3 when needs names it, 2 when it names its group, 1 a wider branch
+    // priority: per genre 4 when the asset is a signature asset, 3 when needs names it, 1 when it names its group, 0.5 a
+    // wider branch (naming a whole group says less about each of its assets)
     const scoreOf = new Map(leaves.map(l => [l.id, doc.genres.reduce((sum, g) => {
         if (g.signature?.includes(l.id)) return sum + 4
         if (g.needs.includes(l.id)) return sum + 3
         const up = ancestry(l.id)
-        if (g.needs.includes(up[0])) return sum + 2
-        return sum + (up.slice(1).some(id => g.needs.includes(id)) ? 1 : 0)
+        if (g.needs.includes(up[0])) return sum + 1
+        return sum + (up.slice(1).some(id => g.needs.includes(id)) ? 0.5 : 0)
     }, 0)]))
     const statusOf = n => n.status || 'idea'
     const mark = n => ({done: ' ✅', wip: ' 🚧', planned: ' 📌'})[statusOf(n)] || ''
@@ -301,7 +302,7 @@ export function render(doc) {
             const mine = leaves.filter(l => genresOf.get(l.id).includes(g.id))
             return `| [${g.name}](genres/${g.id}.md) | ${g.games.map(x => x.name).join(', ')} | ${(g.styles || []).map(s => styleName.get(s)).join(', ')} | ${counts(mine)} |`
         }),
-        `\n## Most needed, not done yet\n`, 'Make these first. Score: for each genre, 4 when it is one of its signature assets, 3 when the genre names the asset, 2 when it names the asset\'s group, 1 a wider branch.\n',
+        `\n## Most needed, not done yet\n`, 'Make these first. Score: for each genre, 4 when it is one of its signature assets, 3 when the genre names the asset, 1 when it names the asset\'s group, 0.5 a wider branch.\n',
         '| Asset | Group | Score | Genres | Variants |', '|---|---|---|---|---|',
         ...leaves.filter(l => statusOf(l) !== 'done').sort((a, b) => scoreOf.get(b.id) - scoreOf.get(a.id) || genresOf.get(b.id).length - genresOf.get(a.id).length).slice(0, 80)
             .map(l => `| ${l.name} \`${l.id}\` | ${ancestry(l.id).reverse().map(id => findName(doc, id)).join(' › ')} | ${scoreOf.get(l.id)} | ${genresOf.get(l.id).length} | ${(l.variants || []).join(', ')} |`),
