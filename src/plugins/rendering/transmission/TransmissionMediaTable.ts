@@ -5,7 +5,7 @@ import {DataTexture, FloatType, Material, NearestFilter, RGBAFormat} from 'three
  */
 export function transmissionMediumKey(mat: Material): string {
     const m = mat as any
-    return mat.uuid + '.' + m.ior + '.' + m.dispersion + '.' + m.attenuationDistance + '.' + m.attenuationColor?.getHexString?.() + '.' + m.transmission + '.' + m.color?.getHexString?.()
+    return mat.uuid + '.' + m.ior + '.' + m.dispersion + '.' + m.attenuationDistance + '.' + m.attenuationColor?.getHexString?.() + '.' + m.transmission + '.' + m.color?.getHexString?.() + '.' + m.roughness
 }
 
 /**
@@ -13,7 +13,7 @@ export function transmissionMediumKey(mat: Material): string {
  * TransmissionGlassTracer, 'peeled': TransmissionPeelPass): an index per material, and a texture with three RGBA texels
  * per material, read by transmissionRefraction.glsl (tTransmissionTraceMaterials):
  * - (mi * 3, 0): (ior, attenuation distance or -1 for none, dispersion, 1 when partly diffuse: transmission < 1);
- * - (mi * 3 + 1, 0): (attenuation colour, 0);
+ * - (mi * 3 + 1, 0): (attenuation colour, roughness): the roughness widens the blur of what is seen through it;
  * - (mi * 3 + 2, 0): (base colour, 0): the tint of the light through it, three's diffuseColor in getIBLVolumeRefraction.
  * The ray keeps a stack of these indices: the index ratio at a surface and the absorption between two surfaces come
  * from the media it is in, and it takes the tint of each medium it enters. A ray that enters a partly diffuse material ends there (its diffuse light is not in the
@@ -38,7 +38,7 @@ export class TransmissionMediaTable {
 
     /**
      * Sets the materials of the table, in this order (duplicates are skipped). The texture is rebuilt only when a
-     * material, its order or its ior, dispersion, absorption, transmission or colour changed. Returns whether it was rebuilt.
+     * material, its order or its ior, dispersion, absorption, transmission, colour or roughness changed. Returns whether it was rebuilt.
      */
     update(materials: Iterable<Material>): boolean {
         const list: Material[] = []
@@ -63,6 +63,7 @@ export class TransmissionMediaTable {
             table[i * 12 + 4] = m.attenuationColor?.r ?? 1
             table[i * 12 + 5] = m.attenuationColor?.g ?? 1
             table[i * 12 + 6] = m.attenuationColor?.b ?? 1
+            table[i * 12 + 7] = m.roughness ?? 0
             table[i * 12 + 8] = m.color?.r ?? 1 // linear (three's working colour space), as the material uses it
             table[i * 12 + 9] = m.color?.g ?? 1
             table[i * 12 + 10] = m.color?.b ?? 1

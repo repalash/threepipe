@@ -336,7 +336,7 @@ vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const
 //   BVH, its structs and bvhIntersectFirstHit are inserted above);
 // - 'peeled' (TransmissionPeelPass): the depth-peeled layers of the glass on the screen (depth
 //   peeling, Everitt 2001); the ray marches to the next layer.
-uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, partly diffuse), (attenuation colour, 0), (base colour, 0)
+uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, partly diffuse), (attenuation colour, roughness), (base colour, 0)
 uniform float transmissionTraceSelf; // the index of the drawn material: its ior is the one of this call (dispersion)
 #ifndef TRANSMISSION_TRACE_BOUNCES
 #define TRANSMISSION_TRACE_BOUNCES 8
@@ -654,6 +654,10 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
                 if (c0.y > 0.) transmissionTracedTransmittance *= exp(log(max(c1.rgb, vec3(1e-4))) / c0.y * dist);
                 e.inside += dist;
             }
+#if TRANSMISSION_HAS_DEPTH != 1
+            // the opaque hit is read with the depth only: without it the exit point is sampled, so it is the hit
+            ro += rd * dist;
+#endif
             break;
         }
         transmissionDebugSurfaces += 1.;
@@ -673,7 +677,17 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         float n2;
         if (leaving) n2 = exited < depth ? n1 : depth > 0 ? iorStack[depth - 1] : 1.;
         else n2 = mIor;
-        vec3 next = refract(rd, against, n1 / n2);
+        // the roughness of other glass entered (its own surfaces are the drawn glass's roughness): through a sampled
+        // microfacet when sampling, and its lobe added to the blur (transmissionPathAlpha2) once the ray is in
+        float hitAlpha = 0.;
+        if (!leaving && abs(materialIndex - transmissionTraceSelf) >= 0.5)
+            hitAlpha = pow2(applyIorToRoughness(texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3 + 1, 0), 0).w, m0.x));
+        vec3 nRefract = against;
+        if (transmissionSampleAlpha > 0. && hitAlpha > 0.) {
+            vec3 mf = transmissionSampleGgx(against, hitAlpha, vec2(transmissionNoise(transmissionSampleFrame * 17.3 + float(i) * 3.7 + 11.), transmissionNoise(transmissionSampleFrame * 19.1 + float(i) * 5.3 + 13.)));
+            if (dot(mf, rd) < 0.) nRefract = mf;
+        }
+        vec3 next = refract(rd, nRefract, n1 / n2);
         ro += rd * dist;
         vec3 reflected = reflect(rd, against);
         if (dot(next, next) < 1e-8) {
@@ -692,6 +706,7 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
             // the tint of a medium entered, as three multiplies the light through a material by its diffuseColor (the
             // drawn material's own by three, after this sample)
             if (!leaving) transmissionTracedTransmittance *= texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3 + 2, 0), 0).rgb;
+            transmissionPathAlpha2 += hitAlpha * hitAlpha;
             if (leaving) {
                 // the medium left is removed, the ones above it move down
                 for (int j = 1; j < 4; j++) if (j >= exited && j < depth) {
@@ -715,19 +730,19 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
 // The environment in a world direction, blurred for the roughness (as getIBLRadiance reads it).
 vec4 transmissionEnvironmentSample(const in vec3 direction, const in float roughness, const in float ior) {
-    return vec4(textureCubeUV(envMap, envMapRotation * direction, applyIorToRoughness(roughness, ior)).rgb * envMapIntensity, 1.);
+    return vec4(textureCubeUV(envMap, envMapRotation * direction, transmissionRoughnessWithPath(roughness, ior)).rgb * envMapIntensity, 1.);
 }
 #endif
 
 // The level of three's transmission shader, from the roughness only (getTransmissionSample).
 vec4 transmissionSampleRoughness(const in vec2 uv, const in float roughness, const in float ior) {
-    transmissionDebugLod = roughness == 0. ? 0. : log2(transmissionSamplerSize.x) * applyIorToRoughness(roughness, ior);
-    if (transmissionBlurScale < 1. && roughness > 0.) {
-        // sampled: the blur scaled as in transmissionSampleDepthAwareAt (a level is twice the blur of the one above)
-        transmissionDebugLod = max(0., transmissionDebugLod + log2(transmissionBlurScale));
-        return transmissionSamplerMapTexelToLinear(textureBicubic(transmissionSamplerMap, uv, transmissionDebugLod));
-    }
-    return getTransmissionSample(uv, roughness, ior);
+    // getTransmissionSample, with the rough glass on the path (transmissionRoughnessWithPath)
+    bool noBlur = roughness == 0. && transmissionPathAlpha2 == 0.;
+    transmissionDebugLod = noBlur ? 0. : log2(transmissionSamplerSize.x) * transmissionRoughnessWithPath(roughness, ior);
+    if (noBlur) return transmissionSamplerMapTexelToLinear(texture2D(transmissionSamplerMap, uv));
+    // sampled: the blur scaled as in transmissionSampleDepthAwareAt (a level is twice the blur of the one above)
+    if (transmissionBlurScale < 1.) transmissionDebugLod = max(0., transmissionDebugLod + log2(transmissionBlurScale));
+    return transmissionSamplerMapTexelToLinear(textureBicubic(transmissionSamplerMap, uv, transmissionDebugLod));
 }
 
 // getTransmissionSample for the models 1-4: where the ray leaves the glass (transmissionExit), then where it meets the
@@ -738,6 +753,7 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
 
+    transmissionPathAlpha2 = 0.; // the rough glass on the path, only 'traced' and 'peeled' add to it
     vec3 entryView = (viewMatrix * vec4(position, 1.)).xyz;
     bool perspective = isPerspectiveMatrix(projMatrix);
     // towards the camera along the view ray: three's v is from the camera position, which is wrong in orthographic

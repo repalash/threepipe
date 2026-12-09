@@ -67,10 +67,20 @@ vec2 transmissionViewToScreen(const in vec3 viewPosition, const in mat4 projMatr
 // Scales the blur of transmissionSampleDepthAwareAt: < 1 for the sampled rough glass of transmissionRefraction.glsl,
 // where each frame keeps only part of the blur and the accumulated GGX samples make the rest.
 float transmissionBlurScale = 1.;
+// The GGX alpha squared of the rough glass a 'traced' or 'peeled' ray entered on its way (transmissionRefraction.glsl):
+// their lobes widen the one of the drawn glass (the variances add); 0 for the other models.
+float transmissionPathAlpha2 = 0.;
+
+// The roughness of the drawn glass with its ior applied (three's applyIorToRoughness), widened by the rough glass on
+// the path (transmissionPathAlpha2). The same as applyIorToRoughness without it.
+float transmissionRoughnessWithPath(const in float roughness, const in float ior) {
+    float r = applyIorToRoughness(roughness, ior);
+    return transmissionPathAlpha2 > 0. ? sqrt(sqrt(r * r * r * r + transmissionPathAlpha2)) : r;
+}
 
 vec4 transmissionSampleDepthAwareAt(const in vec2 uv, const in float roughness, const in float ior, const in bool background,
         const in float dist, const in float surfaceViewZ, const in mat4 projMatrix) {
-    if (roughness == 0.0) {
+    if (roughness == 0.0 && transmissionPathAlpha2 == 0.) {
         transmissionDebugLod = 0.;
         // level 0, not texture2D's level from the screen derivatives: the refracted uv jumps where the refraction is
         // discontinuous (facet edges, the helper pixels of a quad over a triangle edge), and a derivative there picks
@@ -78,7 +88,7 @@ vec4 transmissionSampleDepthAwareAt(const in vec2 uv, const in float roughness, 
         return transmissionSamplerMapTexelToLinear(textureLod(transmissionSamplerMap, uv, 0.));
     }
 
-    float alpha = pow2(applyIorToRoughness(roughness, ior));
+    float alpha = pow2(transmissionRoughnessWithPath(roughness, ior));
     float sigmaTan = alpha * 0.70710678; // a / sqrt(2)
     // projMatrix[1][1] * H / 2: pixels per world unit at view depth 1 (perspective), or everywhere (orthographic)
     float pixelsPerUnit = projMatrix[1][1] * transmissionSamplerSize.y * 0.5;

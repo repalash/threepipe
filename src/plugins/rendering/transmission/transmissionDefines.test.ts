@@ -117,4 +117,8 @@ test('a partly diffuse material (transmission < 1) is in no group of the sorter,
     // a change of colour rebuilds the table
     partly.color.set('#2020e0')
     expect(media.update([clear, partly])).toBe(true)
+    // the roughness (texel 1 .w), which widens the blur of what is seen through the glass
+    clear.roughness = 0.4
+    expect(media.update([clear, partly])).toBe(true)
+    expect(media.texture.image.data[7]).toBe(Math.fround(0.4))
 })
