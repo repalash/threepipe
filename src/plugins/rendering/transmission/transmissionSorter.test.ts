@@ -394,6 +394,41 @@ test('a skinned glass is sorted where its bones put it, not in its bind pose', (
     expect(skinned.boundingSphere.radius).toBe(50) // the mesh's own sphere is left as it was
 })
 
+test('the medium around a skinned glass follows its pose, and around a displaced one its reach', () => {
+    const {scene, camera, ball} = makeScene()
+    // a small skinned glass beside the big glass (at x = 3, as the ball), moved into it by its bone
+    const geometry = new BoxGeometry(0.2, 0.2, 0.2)
+    const count = geometry.attributes.position.count
+    geometry.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(count * 4), 4))
+    geometry.setAttribute('skinWeight', new Float32BufferAttribute(new Float32Array(count * 4).map((_, i) => i % 4 === 0 ? 1 : 0), 4))
+    const skinned = new SkinnedMesh(geometry, glass(1.333))
+    const bone = new Bone()
+    skinned.add(bone)
+    skinned.position.set(3, 0, 0)
+    ball.removeFromParent()
+    scene.add(skinned)
+    scene.updateMatrixWorld()
+    skinned.bind(new Skeleton([bone]))
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(skinned)).toBe(1)
+    bone.position.x = -3 // into the liquid in the big glass, the mesh not moved
+    scene.updateMatrixWorld()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(skinned)).toBeCloseTo(1.333)
+    // a thin glass (not a volume) in the liquid: its displacement grows its sphere out of the liquid, into the big glass
+    const thin = new Mesh(new SphereGeometry(0.05), glass(1.5, 0))
+    thin.material.displacementMap = new Texture()
+    thin.material.displacementScale = 0.1 // radius 0.15, inside the liquid's 0.52
+    scene.add(thin)
+    scene.updateMatrixWorld()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(thin)).toBeCloseTo(1.333)
+    thin.material.displacementScale = 0.6 // radius 0.65: above the liquid's, inside the glass's 0.87
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(thin)).toBeCloseTo(1.5)
+})
+
 test('a volume with a displacement map contains nothing: its position buffer is not its shape', () => {
     const {scene, camera, outer, liquid} = makeScene()
     const sorter = new TransmissionSorter()
