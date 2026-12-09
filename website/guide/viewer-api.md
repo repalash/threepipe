@@ -183,8 +183,8 @@ const exportedTexture = await viewer.export(texture)
 // Export viewer and plugins configurations
 const exportedConfig = await viewer.export(viewer)
 
-// Export plugin configuration
-const exportedPlugin = await viewer.exportPlugin(viewer.getPlugin(PluginClass))
+// Export plugin configuration (a Blob; viewer.exportPluginConfig gives the JSON object)
+const exportedPlugin = await viewer.export(viewer.getPlugin(PluginClass))
 
 // Set Background Image
 await viewer.setBackgroundMap('https://example.com/file.png')
@@ -196,21 +196,21 @@ await viewer.setEnvironmentMap('https://example.com/file.hdr')
 viewer.addSceneObject(imported)
 ```
 
-[`viewer.load`](https://threepipe.org/docs/classes/ThreeViewer.html#load) - Loads a single asset by path or [IAsset](https://threepipe.org/docs/interfaces/IAsset.html) object, and adds to the scene if its 3d object or loads it if it's a configuration It is the same as [AssetManager.addAssetSingle](https://threepipe.org/docs/classes/AssetManager.html#addAssetSingle). Use [AssetManager.addAsset](https://threepipe.org/docs/classes/AssetManager.html#addAsset) to load multiple assets from the same path as in case of zip bundles.
+[`viewer.load`](https://threepipe.org/docs/classes/ThreeViewer.html#load) - Loads a single asset by path or [IAsset](https://threepipe.org/docs/interfaces/IAsset.html) object, and adds to the scene if its 3d object or loads it if it's a configuration It is the same as [AssetManager.addAssetSingle](https://threepipe.org/docs/classes/AssetManager.html#addassetsingle). Use [AssetManager.addAsset](https://threepipe.org/docs/classes/AssetManager.html#addasset) to load multiple assets from the same path as in case of zip bundles.
 
-[`viewer.import`](https://threepipe.org/docs/classes/ThreeViewer.html#import) - Load a single asset but does not add to the scene or load the configuration. It is the same as [AssetManager.importer.importSingle](https://threepipe.org/docs/classes/AssetImporter.html#importSingle). Use [AssetManager.importer.import](https://threepipe.org/docs/classes/AssetImporter.html#import) to import multiple assets from the same path as in case of zip bundles.
+[`viewer.import`](https://threepipe.org/docs/classes/ThreeViewer.html#import) - Load a single asset but does not add to the scene or load the configuration. It is the same as [AssetManager.importer.importSingle](https://threepipe.org/docs/classes/AssetImporter.html#importsingle). Use [AssetManager.importer.import](https://threepipe.org/docs/classes/AssetImporter.html#import) to import multiple assets from the same path as in case of zip bundles.
 
-[`viewer.export`](https://threepipe.org/docs/classes/ThreeViewer.html#export) - Exports an object, material, texture, render target or plugin configuration and returns a Blob. It is similar to [AssetManager.exporter.exportObject](https://threepipe.org/docs/classes/AssetExporter.html#exportObject) but adds support for exporting plugin and self(viewer) configs.
+[`viewer.export`](https://threepipe.org/docs/classes/ThreeViewer.html#export) - Exports an object, material, texture, render target or plugin configuration and returns a Blob. It is similar to [AssetManager.exporter.exportObject](https://threepipe.org/docs/classes/AssetExporter.html#exportobject) but adds support for exporting plugin and self(viewer) configs.
 
-[`viewer.exportScene`](https://threepipe.org/docs/classes/ThreeViewer.html#exportScene) - Exports the scene model root and all configurations into a bundled `glb` file and returns a blob.
+[`viewer.exportScene`](https://threepipe.org/docs/classes/ThreeViewer.html#exportscene) - Exports the scene model root and all configurations into a bundled `glb` file and returns a blob.
 
-[`viewer.exportPlugin`](https://threepipe.org/docs/classes/ThreeViewer.html#exportPlugin) - Exports a plugin configuration and returns a blob.
+[`viewer.exportPluginConfig`](https://threepipe.org/docs/classes/ThreeViewer.html#exportpluginconfig) - Exports the configuration of a plugin as a JSON object. `viewer.export(plugin)` gives it as a Blob.
 
-[`viewer.setBackgroundMap`](https://threepipe.org/docs/classes/ThreeViewer.html#setBackgroundMap) - Sets the background map to the given texture or url. Also sets it as environment map if `setEnvironment` is `true` in the options.
+[`viewer.setBackgroundMap`](https://threepipe.org/docs/classes/ThreeViewer.html#setbackgroundmap) - Sets the background map to the given texture or url. Also sets it as environment map if `setEnvironment` is `true` in the options.
 
-[`viewer.setEnvironmentMap`](https://threepipe.org/docs/classes/ThreeViewer.html#setEnvironmentMap) - Sets the environment map to the given texture or url. Also sets it as background if `setBackground` is `true` in the options.
+[`viewer.setEnvironmentMap`](https://threepipe.org/docs/classes/ThreeViewer.html#setenvironmentmap) - Sets the environment map to the given texture or url. Also sets it as background if `setBackground` is `true` in the options.
 
-[`viewer.addSceneObject`](https://threepipe.org/docs/classes/ThreeViewer.html#addSceneObject) - Adds an imported object or a created three.js object to the scene model root. If an imported scene model root is passed, it will be loaded with viewer configuration, unless `importConfig` is `false` in the options.
+[`viewer.addSceneObject`](https://threepipe.org/docs/classes/ThreeViewer.html#addsceneobject) - Adds an imported object or a created three.js object to the scene model root. If an imported scene model root is passed, it will be loaded with viewer configuration, unless `importConfig` is `false` in the options.
 
 ### Frame/Rendering Events
 
@@ -260,6 +260,9 @@ viewer.removeEventListener('preFrame', callback)
 // Add a callback to be called only once for an event
 viewer.doOnce('postFrame', () => viewer.canvas.toDataURL('image/png'))
 
+// Wait for the next frame. It resolves false when the viewer is disabled or disposed before it (no frame comes then)
+if (await viewer.nextFrame()) console.log(viewer.canvas.toDataURL('image/png'))
+
 // Enable/disable rendering in the viewer
 viewer.renderEnabled = false
 // do something with the canvas or load assets 
@@ -272,11 +275,11 @@ viewer.renderEnabled = true // all the assets will be rendered together in the n
 
 Check the [IViewerEvent](https://threepipe.org/docs/interfaces/IViewerEvent.html) interface for all the event types.
 
-[`viewer.addEventListener`](https://threepipe.org/docs/classes/ThreeViewer.html#addEventListener) - Adds a callback to be called on the given event. The callback is called with an [IViewerEvent](https://threepipe.org/docs/interfaces/IViewerEvent.html) object.
+[`viewer.addEventListener`](https://threepipe.org/docs/classes/ThreeViewer.html) - Adds a callback to be called on the given event. The callback is called with an [IViewerEvent](https://threepipe.org/docs/interfaces/IViewerEvent.html) object.
 
-[`viewer.removeEventListener`](https://threepipe.org/docs/classes/ThreeViewer.html#removeEventListener) - Removes a callback from the given event.
+[`viewer.removeEventListener`](https://threepipe.org/docs/classes/ThreeViewer.html) - Removes a callback from the given event.
 
-[`viewer.doOnce`](https://threepipe.org/docs/classes/ThreeViewer.html#doOnce) - Adds a callback to be called only once for the given event. The listener will be added and automatically removed after the first call.
+[`viewer.doOnce`](https://threepipe.org/docs/classes/ThreeViewer.html#doonce) - Adds a callback to be called only once for the given event. The listener will be added and automatically removed after the first call.
 
 ### Utility Functions
 
@@ -318,23 +321,23 @@ viewer.dispose()
 
 ```
 
-[`viewer.setRenderSize`](https://threepipe.org/docs/classes/ThreeViewer.html#setRenderSize) - Sets the rendering resolution and fits the canvas in container based on the mode. The modes are `cover`, `contain`, `fill`, `scale-down` and `none`. The canvas size and render scale is calculated automatically to match the render.
+[`viewer.setRenderSize`](https://threepipe.org/docs/classes/ThreeViewer.html#setrendersize) - Sets the rendering resolution and fits the canvas in container based on the mode. The modes are `cover`, `contain`, `fill`, `scale-down` and `none`. The canvas size and render scale is calculated automatically to match the render.
 
-[`viewer.setSize`](https://threepipe.org/docs/classes/ThreeViewer.html#setSize) - Sets the size of the canvas and updates the renderer and the camera. If no width/height is passed, canvas is set to 100% of the container.
+[`viewer.setSize`](https://threepipe.org/docs/classes/ThreeViewer.html#setsize) - Sets the size of the canvas and updates the renderer and the camera. If no width/height is passed, canvas is set to 100% of the container.
 
-[`viewer.traverseSceneObjects`](https://threepipe.org/docs/classes/ThreeViewer.html#traverseSceneObjects) - Loop through all the objects in the scene model root hierarchy and calls the callback function with each object.
+[`viewer.traverseSceneObjects`](https://threepipe.org/docs/classes/ThreeViewer.html#traversesceneobjects) - Loop through all the objects in the scene model root hierarchy and calls the callback function with each object.
 
 [`viewer.resize`](https://threepipe.org/docs/classes/ThreeViewer.html#resize) - Mark that the canvas is resized. If the size is changed, the renderer and all render targets are resized.
 
-[`viewer.setDirty`](https://threepipe.org/docs/classes/ThreeViewer.html#setDirty) - Triggers re-render on next `requestAnimationFrame` call.
+[`viewer.setDirty`](https://threepipe.org/docs/classes/ThreeViewer.html#setdirty) - Triggers re-render on next `requestAnimationFrame` call.
 
-[`viewer.getScreenshotBlob`](https://threepipe.org/docs/classes/ThreeViewer.html#getScreenshotBlob) - Returns a blob of the canvas screenshot. The blob can be used to download the screenshot or upload to a server.
+[`viewer.getScreenshotBlob`](https://threepipe.org/docs/classes/ThreeViewer.html#getscreenshotblob) - Returns a blob of the canvas screenshot. The blob can be used to download the screenshot or upload to a server.
 
-[`viewer.getScreenshotDataUrl`](https://threepipe.org/docs/classes/ThreeViewer.html#getScreenshotDataUrl) - Returns a data url of the canvas screenshot. The data url can be used to display the screenshot in an image element.
+[`viewer.getScreenshotDataUrl`](https://threepipe.org/docs/classes/ThreeViewer.html#getscreenshotdataurl) - Returns a data url of the canvas screenshot. The data url can be used to display the screenshot in an image element.
 
 [`viewer.dispose`](https://threepipe.org/docs/classes/ThreeViewer.html#dispose) - Disposes the viewer and all its resources. Use this to dispose the viewer when it is no longer needed. Note: the canvas element is not removed from the DOM and needs to be removed separately.
 
-[`viewer.fitToView`](https://threepipe.org/docs/classes/ThreeViewer.html#fitToView) - Fits the camera to frame the selected objects (or the entire scene if none provided). Pass `duration=0` for an instant (non-animated) view change. Accepts `Object3D`, materials, textures, or geometries. Uses [CameraViewPlugin](../plugin/CameraViewPlugin) internally.
+[`viewer.fitToView`](https://threepipe.org/docs/classes/ThreeViewer.html#fittoview) - Fits the camera to frame the selected objects (or the entire scene if none provided). Pass `duration=0` for an instant (non-animated) view change. Accepts `Object3D`, materials, textures, or geometries. Uses [CameraViewPlugin](../plugin/CameraViewPlugin) internally.
 
 ```typescript
 // Animate camera to fit the whole scene (default duration from CameraViewPlugin)
@@ -350,9 +353,186 @@ await viewer.fitToView(myObject, 1.5, 0)
 await viewer.fitToView([obj1, obj2], 1.5, 1000, 'easeInOutSine')
 ```
 
+### Dialogs and toasts
+
+[`viewer.dialog`](https://threepipe.org/docs/classes/ThreeViewer.html#dialog) shows messages and asks questions for the viewer and its plugins: `alert`, `confirm`, `prompt`, `choose` and `toast`. It is [`ThreeViewer.Dialog`](https://threepipe.org/docs/classes/ThreeViewer.html#dialog), one for all the viewers on the page. The default (`windowDialogWrapper` of `ts-browser-helpers`) uses the dialogs of the browser and writes a toast to the console. The UI plugins (`TweakpaneUiPlugin`, `BlueprintJsUiPlugin`) set `htmlDialogWrapper`, which shows HTML dialogs and toasts. An app can set its own dialog, for example one made with its UI library.
+
+```typescript
+import {htmlDialogWrapper, ThreeViewer} from 'threepipe'
+
+ThreeViewer.Dialog = htmlDialogWrapper // done by the UI plugins
+
+if (await viewer.dialog.confirm('Delete the model?')) viewer.scene.clearSceneModels()
+
+// a short message in a chip that goes after some seconds; toast is optional in a custom dialog, so call it with ?.
+viewer.dialog.toast?.('Link copied', {container: viewer.container})
+viewer.dialog.toast?.('Export failed: no write access', {kind: 'error', container: viewer.container})
+viewer.dialog.toast?.('Click to close', {duration: 0}) // on the page, until a click
+```
+
+The options of `toast`:
+- `kind`: `'info'` (default), `'warn'` (an amber dot) or `'error'` (a red dot, and `role="alert"` for screen readers).
+- `duration`: the time on the screen, in ms. Default: 4000, an error 8000; with an `action` 8000, an error 10000. `0` keeps the toast until a click.
+- `container`: the element to show it in, like `viewer.container` (at the top centre of the element). Default: the page (fixed at the top centre of the window).
+- `action`: a button after the message, like Retry or Report (`{label, onClick}`); a click calls `onClick` and closes the toast. The browser's dialog leaves it out.
+- `source` and `error`: who shows the toast and the error it is about. They are not shown; an app that wraps `toast` reads them (below). `viewer.actions` sends the id of the action (`'picking.delete'`) and, for an error, what the action threw; `CanvasRecorderPlugin` sends `'CanvasRecorder'` and the error of the recorder.
+
+With `htmlDialogWrapper`, a click on a toast closes it, its time stops while the pointer is on it or it has the focus, and a container shows three toasts at most (a new one takes out the oldest one without an action first). The place and the look are CSS: the variables `--dialog-toast-top` (the offset from the top, 12px), `--dialog-toast-bg`, `--dialog-toast-shadow` and `--dialog-toast-z`, set on the container or the page. Other places need a CSS rule over the classes `.dialog-toasts` (the element of the toasts) and `.dialog-toast` (each toast). For example, at the bottom:
+
+```css
+.dialog-toasts { top: auto; bottom: 12px; }
+```
+
+An app wraps `toast` once to change the message of one source or one error, add a button, or show nothing:
+
+```typescript
+const base = ThreeViewer.Dialog
+ThreeViewer.Dialog = {...base, toast: (message, options) => {
+    if (options?.source === 'CanvasRecorder') message = 'The recording failed. Contact support@example.com'
+    if (options?.source === 'picking.delete' && options.kind === 'warn') return // no warning for this action
+    base.toast?.(message, options)
+}}
+```
+
+[`viewer.actions`](#actions-and-shortcuts) shows the `error` and the `warn` of each action in a toast of the viewer. The [Dialog Toasts example](https://threepipe.org/examples/#dialog-toasts/) shows all of this.
+
+### Actions and shortcuts
+
+[Example](https://threepipe.org/examples/#viewer-actions/) &mdash;
+[Source Code](https://github.com/repalash/threepipe/blob/master/src/viewer/ViewerActions.ts) &mdash;
+[API Reference](https://threepipe.org/docs/classes/ViewerActions.html)
+
+`viewer.actions` (`ViewerActions`) holds the actions of the viewer and its plugins: the commands that a person runs from a key, a toolbar, a context menu or a command palette. Plugins register their actions and keys once, and any UI lists and runs them. Each viewer has one; it adds no element to the page, so a plain viewer gets the shortcuts too. The tweakpane editor has a sheet of all the shortcuts (`ShortcutsSheet` of [`@threepipe/plugin-tweakpane-editor`](../package/plugin-tweakpane-editor), `?` in the editor).
+
+An action (`ViewerAction`) has:
+
+| Field | What it is |
+|---|---|
+| `id` | A unique id, like `'undo'`. A new action with the same id replaces the old one. |
+| `label` | The name in a menu or a tooltip |
+| `icon` | Optional. An SVG string or an icon name, for a UI |
+| `shortcut` | Optional. The key, like `'Mod+Z'`, `'Shift+D'` or `'Delete'`, or a list of keys (see below) |
+| `group` | Optional. A group for a UI, like `'Edit'` or `'Camera'` |
+| `repeat` | Optional. A held key runs the action again on each repeat. Default: once per press |
+| `priority` | Optional. When two enabled actions have the same key, the higher one runs. Default: `0` |
+| `capture` | Optional. The key runs before the handlers of the element with the focus (see below) |
+| `enabled()` | Optional. The action can run now. Default: always |
+| `run()` | Runs the action. It can return (or resolve to) `{error?: string, warn?: string}` for the person |
+
+```typescript
+import {ThreeViewer, formatShortcut, shortcutsOf} from 'threepipe'
+
+const viewer = new ThreeViewer({...})
+
+const unregister = viewer.actions.register([{
+    id: 'autoRotate', label: 'Auto rotate', group: 'View', shortcut: 'Shift+R',
+    run: () => {
+        const controls = viewer.scene.mainCamera.controls
+        if (!controls) return {warn: 'The camera has no controls'}
+        controls.autoRotate = !controls.autoRotate
+    },
+}, {
+    id: 'upload', label: 'Upload', group: 'File', shortcut: 'Shift+U',
+    run: async() => (await upload()) ? undefined : {error: 'The upload failed'},
+}])
+
+viewer.actions.list('View') // the actions of a group, in the order they were registered
+viewer.actions.get('upload') // one action
+await viewer.actions.run('upload') // runs it, resolves to its result ({} when it told nothing)
+shortcutsOf(viewer.actions.shortcutOf('upload')).map(k => formatShortcut(k)) // ['⇧U'] on a Mac, ['Shift+U'] on other platforms
+
+viewer.actions.addEventListener('actionRun', ({action, result}) => {
+    if (result.error) showError(result.error)
+})
+viewer.actions.addEventListener('actionsChange', () => rebuildMenus())
+
+viewer.actions.unregister('upload')
+unregister() // removes the actions of that register call
+```
+
+#### Shortcuts
+
+A shortcut is modifiers and a key, joined with `+`: `Mod+Z`, `Shift+D`, `Alt+Shift+T`, `Delete`, `Escape`, `Mod++`.
+
+- `Mod` is Cmd on a Mac (also an iPhone or an iPad with a keyboard) and Ctrl on other platforms. The other one of the two matches no shortcut: Ctrl+Z on a Mac is not `Mod+Z`. The other modifiers are `Shift` and `Alt`. A key press must have the same modifiers: `Mod+Z` does not run on Ctrl+Shift+Z.
+- The key is a key name (`Z`, `Delete`, `Escape`, `\`) or a [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code) (`KeyC`, `Digit1`, `Backslash`).
+- A key name matches the character of the key in any case, or the place of that key on a US keyboard: for a digit or a sign always, for a letter only when the key types no Latin letter. So `Mod+Z` also works on a keyboard with other letters (Cyrillic, Greek), `Alt+T` works on a Mac, where Alt changes the character, and on a QWERTZ keyboard the Z key is `Z`, not `Y`.
+- A code matches only that place on the keyboard: `KeyC` is the key at the place of C, whatever it types.
+- A sign that needs Shift names Shift: `Shift+/` for `?`.
+
+A `keydown` listener on the window runs the shortcuts of the actions, while the viewer has actions:
+
+- It leaves a key typed in a text field (an input that takes text, a text area, a select, an editable element) and a key that another handler used (`defaultPrevented`). A checkbox, a radio button or a button keeps the focus after a click: it keeps Space and Enter (they press it), and the other keys (Delete, a letter) run the shortcuts. A focused widget that moves with the arrow keys (a range input, or an element with an ARIA role like `tree`, `listbox`, `menu`, `tablist` or `toolbar`) keeps the arrows, Home, End, PageUp and PageDown, also from a capture action (`isTargetKey`).
+- It runs an action only when `enabled()` is not `false`, and calls `preventDefault` only when an action runs.
+- An action can have more keys: `shortcut: ['Delete', 'Backspace']`.
+- A focused element (a list, a field) has its keys first. An action with `capture: true` runs before it, in the capture phase on the window, and the key stops there: the arrows of an open annotation win over the arrow keys of the camera controls on the canvas. It runs only while the focus is in its viewer (the canvas, a card) or on the page, so a focused panel keeps its keys.
+- When two enabled actions have the same key, the one with the higher `priority` runs (default `0`), then the one registered last. An action that ends a mode (Escape that ends the pivot edit, `priority: 1`) is above one that acts on the selection (Escape that clears it).
+- With more viewers on the page, a key is for the viewer that has the focus (the target is its canvas or in its container). When the focus is in no viewer (the page, a side panel), the viewer with the last pointer press takes it. A viewer that left the page, or that has no actions, takes no key while another one is on it (`viewerTakesKey(viewer, event)`).
+
+**The app sets the keys in one place.** `setShortcut(id, keys)` changes the key of an action (also of one that is registered later or again): another key, more keys, or `null` for none; `undefined` gives the action its own key again. `shortcutOf(id)` is the key now. `enabled = false` turns all the keys off, for an app with its own keymap; `run(id)` still runs an action.
+
+```typescript
+viewer.actions.setShortcut('picking.delete', 'Delete') // not Backspace too
+viewer.actions.setShortcut('transformControls.toggleEnabled', null) // Space does nothing
+viewer.actions.enabled = false // no key runs an action
+```
+
+**Modals.** While the page has an open modal `<dialog>` (opened with `showModal()`), no key runs an action of a viewer behind it, so a key in the dialog does not edit the scene; a viewer inside the dialog keeps its keys. A modal UI that is not a `<dialog>` turns the keys off with `suspend()` and back on with `resume()` (the calls are counted). `suspended` tells if the keys are off now. In Safari before 15.6 (no `:modal`), only `suspend()` works.
+
+```typescript
+viewer.actions.suspend() // my modal opens
+viewer.actions.resume() // it closes
+```
+
+**Toasts.** The `error` and the `warn` of each run show in a toast of the viewer dialog (`viewer.dialog.toast`, in the viewer container), while `toastResults` is on (default). The toast options have `source`, the id of the action, and for an error `error`, what the action threw (else the `error` of its result), so an app that wraps `toast` can change the message of one action. See [Dialogs and toasts](#dialogs-and-toasts).
+
+**A settings folder.** `viewer.actions.uiConfig` is an `Actions` folder: the keys on or off, the toasts on or off, and a button for each action with its key. It shows only where a UI adds it: the Tweakpane editor (`TweakpaneEditorPlugin`) shows it in its settings, and an app can add it to any panel (`ui.appendChild(viewer.actions.uiConfig)`).
+
+The helpers `parseShortcut`, `matchShortcut`, `formatShortcut`, `isTextTarget`, `isTargetKey`, `shortcutsOf` and `viewerTakesKey` are exported for other UIs. `new ViewerActions()` without a viewer is a registry for a UI that is not part of one: it takes every key and shows no toast.
+
+#### The actions of a plugin
+
+A plugin registers its actions in `onAdded`, and removes them in `onRemove`:
+
+```typescript
+import {AViewerPluginSync, ThreeViewer, ViewerAction} from 'threepipe'
+
+class MyPlugin extends AViewerPluginSync {
+    static readonly PluginType = 'MyPlugin'
+    enabled = true
+    readonly actions: ViewerAction[] = [
+        {id: 'my.toggle', label: 'Toggle', shortcut: 'KeyT', enabled: () => !this.isDisabled(), run: () => this.toggle()},
+    ]
+    private _unregister?: () => void
+    onAdded(viewer: ThreeViewer) {
+        super.onAdded(viewer)
+        this._unregister = viewer.actions.register(this.actions)
+    }
+    onRemove(viewer: ThreeViewer) {
+        this._unregister?.()
+        super.onRemove(viewer)
+    }
+}
+```
+
+These plugins register their keys this way (the ids, for `setShortcut`):
+
+| Plugin | Actions | Keys |
+|---|---|---|
+| `PickingPlugin` | `picking.selectAll`, `duplicate`, `duplicateOther`, `copy`, `cut`, `paste`, `clearSelection`, `delete`, `toggleVisibility`, `unhideAll`, `focus`, `resetPosition`, `resetRotation`, `resetScale` | Mod+A, Mod+D, Mod+Shift+D, Mod+C, Mod+X, Mod+V, Escape, Delete or Backspace, H, Shift+H, F, Alt+G, Alt+R, Alt+S |
+| `UndoManagerPlugin` | `undo`, `redo` | Mod+Z; Mod+Shift+Z or Mod+Y |
+| `TransformControlsPlugin` (`TransformControls2.actions`) | `transformControls.translate`, `rotate`, `scale`, `toggleSpace`, `larger`, `smaller`, `toggleX`, `toggleY`, `toggleZ`, `toggleEnabled` | W, E, R, Q, + or =, -, X, Y, Z, Space |
+| `PivotControlsPlugin` (`PivotControls.actions`) | `pivotControls.toggleSpace`, `larger`, `smaller`, `toggleX`, `toggleY`, `toggleZ`, `toggleEnabled` | Q, + or =, -, X, Y, Z, Space |
+| `PivotEditPlugin` | `pivotEdit.toggle`, `pivotEdit.end` | P, Escape |
+| `AnnotationsPlugin` | `annotations.next`, `annotations.prev` | →, ← (while a card is open) |
+| `EditorFrame` (tweakpane editor) | `editorFrame.toggleTheme`, `editorFrame.cycleModeBar` | Shift+T, Mod+\\ |
+| `EditorCameraPlugin` (tweakpane editor) | `editorCamera.toggleEditing` | C |
+
+The edit keys (undo, redo, select all, copy, cut, paste, duplicate) are letters, as in other apps; the other keys are places on the keyboard. The keys of a gizmo work while it is enabled and attached, also while Shift is held down (to snap); with both gizmos on, the one whose handle was pressed last takes the keys they share, else the transform gizmo. The keys of the selection need a selection, except select all, paste, show all and focus (F frames everything with no selection). Keys that belong to an open popup (Escape that closes a card or a menu) and held keys (Shift that snaps a gizmo) stay with their element. A gizmo made without its plugin (`TransformControls2`, `PivotControls`) has its `actions` too: register them yourself (`viewer.actions.register(controls.actions)`).
+
 ## RenderManager
 
-Source Code: [src/viewer/ViewerRenderManager.ts](https://github.com/repalash/threepipe/blob/master/src/viewer/ViewerRenderManager.ts), [src/rendering/RenderManager.ts](https://github.com/repalash/threepipe/blob/master/src/rendering/RenderManager.ts), [src/rendering/RenderTargetManager.ts](.https://github.com/repalash/threepipe/blob/master/src/rendering/RenderTargetManager.ts)
+Source Code: [src/viewer/ViewerRenderManager.ts](https://github.com/repalash/threepipe/blob/master/src/viewer/ViewerRenderManager.ts), [src/rendering/RenderManager.ts](https://github.com/repalash/threepipe/blob/master/src/rendering/RenderManager.ts), [src/rendering/RenderTargetManager.ts](https://github.com/repalash/threepipe/blob/master/src/rendering/RenderTargetManager.ts)
 
 API Reference: [ViewerRenderManager](https://threepipe.org/docs/classes/ViewerRenderManager.html), [RenderManager](https://threepipe.org/docs/classes/RenderManager.html), [RenderTargetManager](https://threepipe.org/docs/classes/RenderTargetManager.html)
 
@@ -401,6 +581,10 @@ console.log(renderManager.frameCount)
 
 // Force reset shadows when some object is moved
 renderManager.resetShadows()
+
+// Keep rendering while the browser tab is hidden (until stopRenderingWhenHidden with the same key)
+renderManager.keepRenderingWhenHidden('my-task')
+renderManager.stopRenderingWhenHidden('my-task')
 
 // Render Target Management
 
@@ -475,6 +659,8 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 
 [`renderManager.resetShadows`](https://threepipe.org/docs/classes/RenderManager.html#resetshadows) - Resets all shadow maps in the scene. This is useful when some object is moved and the shadows need to be updated. This is automatically called when `scene.setDirty` or any `object.setDirty` is called, and during animation with plugins.
 
+[`renderManager.keepRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#keeprenderingwhenhidden) - Keeps the viewer rendering while its browser tab is hidden. A browser stops `requestAnimationFrame` in a hidden tab, so the viewer normally stops there. While a key holds it, a clock in a worker brings the frames instead, about 60 a second, until the tab is visible again ([HiddenPageClock](https://threepipe.org/docs/classes/HiddenPageClock.html)). [`stopRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#stoprenderingwhenhidden) with the same key lets go; it stops when the last key does. Use it for a task that has to finish in the background: it uses the CPU and GPU while hidden. [CanvasRecorderPlugin](../plugin/CanvasRecorderPlugin) holds it during a recording. It does nothing in WebXR or in Node.js. Browsers (as of November 2026): works in Chrome and other Chromium browsers. Safari still pauses a hidden tab (a recording waits until the tab is visible again). Firefox and phones are not tested yet. Chrome can still freeze a tab hidden for long (Energy Saver). [Example](https://threepipe.org/examples/#hidden-tab-rendering/)
+
 ### Rendering Pipeline
 
 [`renderManager.registerPass`](https://threepipe.org/docs/classes/RenderManager.html#registerpass) - Registers a custom composer pass to the render pipeline. See [IPipelinePass](https://threepipe.org/docs/interfaces/IPipelinePass.html) interface.
@@ -491,7 +677,7 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 
 ### Render Targets management
 
-[`renderManager.composerTarget`](https://threepipe.org/docs/classes/RenderManager.html#composertarget), [`renderManager.composerTarget1`](https://threepipe.org/docs/classes/RenderManager.html#composertarget1) - The main targets used in [EffectComposer2](https://threepipe.org/docs/classes/EffectComposer2)
+[`renderManager.composerTarget`](https://threepipe.org/docs/classes/RenderManager.html#composertarget), [`renderManager.composerTarget2`](https://threepipe.org/docs/classes/RenderManager.html#composertarget2) - The main targets used in [EffectComposer2](https://threepipe.org/docs/classes/EffectComposer2)
 
 [`renderManager.createTarget`](https://threepipe.org/docs/classes/RenderTargetManager.html#createtarget) - Creates a render target with the given options. The render target is automatically resized when the canvas is resized if `sizeMultiplier` is used. See [CreateRenderTargetOptions](https://threepipe.org/docs/interfaces/CreateRenderTargetOptions.html) for options
 
@@ -511,7 +697,7 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 
 [`renderManager.exportRenderTarget`](https://threepipe.org/docs/classes/RenderManager.html#exportrendertarget) - Exports a render target to a blob. The type is automatically picked from exr to png based on the render target.
 
-[`renderManager.renderTargetToDataUrl`](https://threepipe.org/docs/classes/RenderManager.html#rendertargettodataurl) - Exports a render target to png/jpeg data url string. This will clamp any floating point targets to fit in png/jpeg. See [RenderTargetToDataUrlOptions](https://threepipe.org/docs/interfaces/RenderTargetToDataUrlOptions.html) for options.
+[`renderManager.renderTargetToDataUrl`](https://threepipe.org/docs/classes/RenderManager.html#rendertargettodataurl) - Exports a render target to png/jpeg data url string. This will clamp any floating point targets to fit in png/jpeg. Arguments: the target, the `mimeType` (default `image/png`), the `quality` (default 90) and the `textureIndex` of a target with more textures (default 0).
 
 [`renderManager.renderTargetToBuffer`](https://threepipe.org/docs/classes/RenderManager.html#rendertargettobuffer) - Reads render target pixels to a Uint8Array|Uint16Array|Float32Array array buffer.
 
@@ -613,7 +799,7 @@ scene.setDirty({refreshScene: true})
 scene.refreshScene({geometryChanged: false})
 
 // refresh active near far. (in most cases this is done automatically and need not be called)
-scene.refreshActiveNearFar()
+scene.refreshActiveCameraNearFar()
 ```
 
 [`scene.modelRoot`](https://threepipe.org/docs/classes/RootScene.html#modelroot) - The root object. All the objects loaded in the viewer are added to this object. And this is exported when exporting the gltf. Everything else like meta or UI objects can be added outside this.
@@ -626,13 +812,15 @@ scene.refreshActiveNearFar()
 
 [`scene.backgroundIntensity`](https://threepipe.org/docs/classes/RootScene.html#backgroundintensity) - The background intensity of the scene. This is the same as `scene.backgroundIntensity` in three.js.
 
+[`scene.backgroundBlurriness`](https://threepipe.org/docs/classes/RootScene.html#backgroundblurriness) - Blurs a background texture or environment map (0 to 1), as in three.js. The environment light does not change.
+
 [`scene.environment`](https://threepipe.org/docs/classes/RootScene.html#environment) - The environment map of the scene. This is the same as `scene.environment` in three.js.
 
 `scene.environment.rotation` - The rotation of the environment map around the y-axis(number).
 
 [`scene.environmentIntensity`](https://threepipe.org/docs/classes/RootScene.html#environmentintensity) - The environment intensity of the scene.
 
-[`scene.fixedEnvMapDirection`](https://threepipe.org/docs/classes/RootScene.html#fixedEnvMapDirection) - If `true`, the environment map is rotated according to the camera. This is the same as `scene.fixedEnvMapDirection` in three.js.
+[`scene.fixedEnvMapDirection`](https://threepipe.org/docs/classes/RootScene.html#fixedenvmapdirection) - If `true`, the environment map is rotated according to the camera. This is the same as `scene.fixedEnvMapDirection` in three.js.
 
 [`scene.mainCamera`](https://threepipe.org/docs/classes/RootScene.html#maincamera) - The main camera used for rendering. This is the same as `scene.mainCamera` in three.js.
 
@@ -652,7 +840,7 @@ scene.refreshActiveNearFar()
 
 [`scene.refreshScene`](https://threepipe.org/docs/classes/RootScene.html#refreshscene) - Notifies that some object has changed in the scene for scene refresh(like shadow refresh, ground etc.) and re-render. Slower than `setDirty`, as it refreshes shadows, updates bounds, etc.
 
-[`scene.refreshActiveNearFar`](https://threepipe.org/docs/classes/RootScene.html#refreshactivenearfar) - Refreshes active near far. (in most cases this is done automatically and need not be called)
+[`scene.refreshActiveCameraNearFar`](https://threepipe.org/docs/classes/RootScene.html#refreshactivecameranearfar) - Refreshes active near far. (in most cases this is done automatically and need not be called)
 
 [`scene.loadModelRoot`](https://threepipe.org/docs/classes/RootScene.html#loadmodelroot) - Loads an imported model root from the asset importer. This is used internally and in most cases, you don't need to call this.
 
@@ -688,7 +876,7 @@ RootScene dispatches many events that are useful when writing app logic or plugi
 
 `'materialChanged'` - When a material is changed on any mesh
 
-Check [IObject3DEventTypes](https://threepipe.org/docs/interfaces/IObject3DEventTypes.html) and[ISceneEventTypes](https://threepipe.org/docs/interfaces/ISceneEventTypes.html) for more information.
+Check [IObject3DEventMap](https://threepipe.org/docs/interfaces/IObject3DEventMap.html) and [ISceneEventMap](https://threepipe.org/docs/interfaces/ISceneEventMap.html) for more information.
 
 
 ## ICamera
@@ -778,37 +966,37 @@ camera.deactivateMain()
 
 [`camera.target`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#target) - The target of the camera. This is the same as `controls.target` in three.js. The target is always in world-space coordinates, as opposed to position, rotation, and scale which are always relative to their parent.
 
-[`camera.autoAspect`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#autoAspect) - If `true`, the aspect ratio is automatically calculated based on the canvas size.
+[`camera.autoAspect`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#autoaspect) - If `true`, the aspect ratio is automatically calculated based on the canvas size.
 
 [`camera.aspect`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#aspect) - The aspect ratio of the camera. This is the same as `camera.aspect` in three.js. This is only used when `camera.autoAspect` is `false`.
 
-[`camera.minNearPlane`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#minNearPlane) - The minimum near plane of the camera. This is the same as `camera.near` in three.js when `camera.autoNearFar` is `false`, otherwise it is the minimum near plane distance from the camera allowed when computing automatically
+[`camera.minNearPlane`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#minnearplane) - The minimum near plane of the camera. This is the same as `camera.near` in three.js when `camera.autoNearFar` is `false`, otherwise it is the minimum near plane distance from the camera allowed when computing automatically
 
-[`camera.maxFarPlane`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#maxFarPlane) - The maximum far plane of the camera. This is the same as `camera.far` in three.js when `camera.autoNearFar` is `false`, otherwise it is the maximum far plane distance from the camera allowed when computing automatically
+[`camera.maxFarPlane`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#maxfarplane) - The maximum far plane of the camera. This is the same as `camera.far` in three.js when `camera.autoNearFar` is `false`, otherwise it is the maximum far plane distance from the camera allowed when computing automatically
 
-[`camera.autoNearFar`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#autoNearFar) - If `true` (default), the near and far planes are automatically calculated based on the scene bounds.
+[`camera.autoNearFar`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#autonearfar) - If `true` (default), the near and far planes are automatically calculated based on the scene bounds.
 
-[`camera.setDirty`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#setDirty) - Notifies that something has changed in the camera for re-render.
+[`camera.setDirty`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#setdirty) - Notifies that something has changed in the camera for re-render.
 
-[`camera.canUserInteract`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#canUserInteract) - Checks if user can interact with the camera. Also checks if it's the main camera.
+[`camera.canUserInteract`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#canuserinteract) - Checks if user can interact with the camera. Also checks if it's the main camera.
 
 [`camera.controls`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#controls) - Get the current camera controls set on the camera. This can be changed by changing `controlsMode`
 
-[`camera.controlsMode`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#controlsMode) - Get or set the current controls that are attached to the camera. More modes can be registered with `setControlsCtor`. Default for the default camera is `orbit` and `none` for any new cameras.
+[`camera.controlsMode`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#controlsmode) - Get or set the current controls that are attached to the camera. More modes can be registered with `setControlsCtor`. Default for the default camera is `orbit` and `none` for any new cameras.
 
-[`camera.setControlsCtor`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#setControlsCtor) - Register a custom camera controls constructor. The controls can be set by setting `controlsMode` to the key/name of the controls.
+[`camera.setControlsCtor`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#setcontrolsctor) - Register a custom camera controls constructor. The controls can be set by setting `controlsMode` to the key/name of the controls.
 
-[`camera.setInteractions`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#setInteractions) - If `true`, the camera can be interacted with. This is useful when animating the camera or using the window scroll or programmatically automating the viewer. Using this multiple plugins can disable interactions, and it will be enabled again when all of them enable it back.
+[`camera.setInteractions`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#setinteractions) - If `true`, the camera can be interacted with. This is useful when animating the camera or using the window scroll or programmatically automating the viewer. Using this multiple plugins can disable interactions, and it will be enabled again when all of them enable it back.
 
-[`camera.refreshAspect`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#refreshAspect) - Force refresh aspect ratio (this is done automatically with a ResizeObserver on the canvas in the viewer or when `viewer.resize()` is called)
+[`camera.refreshAspect`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#refreshaspect) - Force refresh aspect ratio (this is done automatically with a ResizeObserver on the canvas in the viewer or when `viewer.resize()` is called)
 
-[`camera.activateMain`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#activateMain) - Set the camera as the main camera. This is the same as doing `scene.mainCamera = camera`. The camera needs to be in the scene hierarchy for this to work.
+[`camera.activateMain`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#activatemain) - Set the camera as the main camera. This is the same as doing `scene.mainCamera = camera`. The camera needs to be in the scene hierarchy for this to work.
 
-[`camera.deactivateMain`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#deactivateMain) - Deactivate the camera as the main camera.
+[`camera.deactivateMain`](https://threepipe.org/docs/classes/PerspectiveCamera2.html#deactivatemain) - Deactivate the camera as the main camera.
 
 [`OrbitControls3`](https://threepipe.org/docs/classes/OrbitControls3.html) - An extension of three.js orbit controls with several new features like scroll damping, room bounds, dolly zoom and more.
 
-[`camera.fitObject`](https://threepipe.org/docs/interfaces/ICamera.html#fitObject) - Instantly frames the camera to fit the given objects in the viewport. Computes the bounding box and fitting distance, then sets position and target while preserving the camera direction. See also [`viewer.fitToView`](#utility-functions) for the animated version.
+[`camera.fitObject`](https://threepipe.org/docs/interfaces/ICamera.html#fitobject) - Instantly frames the camera to fit the given objects in the viewport. Computes the bounding box and fitting distance, then sets position and target while preserving the camera direction. See also [`viewer.fitToView`](#utility-functions) for the animated version.
 
 See also [CameraViewPlugin](../plugin/CameraViewPlugin) for camera focus animation.
 
@@ -972,7 +1160,7 @@ const blob = materialManager.exportMaterial(mat)
 materialManager.dispose()
 ```
 
-[`assetManager.addAsset`](https://threepipe.org/docs/classes/AssetManager.html#addAsset) - Add an asset or an asset bundle. Returns a promise that resolves to an array of asset objects. An asset can contain multiple objects, hence an array is returned. Use shorthand `viewer.load(path)` to load a single asset from a single file.
+[`assetManager.addAsset`](https://threepipe.org/docs/classes/AssetManager.html#addasset) - Add an asset or an asset bundle. Returns a promise that resolves to an array of asset objects. An asset can contain multiple objects, hence an array is returned. Use shorthand `viewer.load(path)` to load a single asset from a single file.
 
 [`assetManager.storage`](https://threepipe.org/docs/classes/AssetManager.html#storage) - Get the storage used in the asset manager for caching. This is the storage that can be passed in the `ThreeViewer` constructor options.
 
@@ -982,55 +1170,53 @@ materialManager.dispose()
 
 ### AssetImporter
 
-[`importer.import`](https://threepipe.org/docs/classes/AssetImporter.html#import) - Import a file by asset or url. Returns a promise that resolves to a [File](https://threepipe.org/docs/classes/File.html) object.
+[`importer.import`](https://threepipe.org/docs/classes/AssetImporter.html#import) - Import a file by asset, url or `File`. Returns a promise that resolves to an array of [ImportResult](https://threepipe.org/docs/types/ImportResult.html) (the loaded objects, materials, textures...).
 
-[`importer.importFiles`](https://threepipe.org/docs/classes/AssetImporter.html#importFiles) - Import a Map<string, File> from drag and drop. Returns a promise that resolves to a Map<string, any[]> of imported object arrays.
+[`importer.importFiles`](https://threepipe.org/docs/classes/AssetImporter.html#importfiles) - Import a Map<string, File> from drag and drop. Returns a promise that resolves to a Map<string, any[]> of imported object arrays.
 
-[`importer.registerFile`](https://threepipe.org/docs/classes/AssetImporter.html#registerFile) - Register a custom path that maps to a File object. Useful when some file types have path references to other files. Like when importing a .zip with a .gltf file that references a .bin file, or when loading remote files from custom local cache implementation.
+[`importer.registerFile`](https://threepipe.org/docs/classes/AssetImporter.html#registerfile) - Register a custom path that maps to a File object. Useful when some file types have path references to other files. Like when importing a .zip with a .gltf file that references a .bin file, or when loading remote files from custom local cache implementation.
 
-[`importer.unregisterFile`](https://threepipe.org/docs/classes/AssetImporter.html#unregisterFile) - Unregister the path.
+[`importer.unregisterFile`](https://threepipe.org/docs/classes/AssetImporter.html#unregisterfile) - Unregister the path.
 
-[`importer.clearCache`](https://threepipe.org/docs/classes/AssetImporter.html#clearCache) - Unregister all the registered files and clear the loader cache(memory cache, not cache-storage).
+[`importer.clearCache`](https://threepipe.org/docs/classes/AssetImporter.html#clearcache) - Unregister all the registered files and clear the loader cache(memory cache, not cache-storage).
 
-[`importer.addImporter`](https://threepipe.org/docs/classes/AssetImporter.html#addImporter) - Add custom importers (check extra load plugins for more examples). This allows to pass a class to a ILoader, that is used to import assets. Loaders are only created when a file is being loaded of that type. And they remain in the loader cache until `clearCache` or `clearLoaderCache` is called.
+[`importer.addImporter`](https://threepipe.org/docs/classes/AssetImporter.html#addimporter) - Add custom importers (check extra load plugins for more examples). This allows to pass a class to a ILoader, that is used to import assets. Loaders are only created when a file is being loaded of that type. And they remain in the loader cache until `clearCache` or `clearLoaderCache` is called.
 
 ### AssetExporter
 
-[`exporter.exportObject`](https://threepipe.org/docs/classes/AssetExporter.html#exportObject) - Export any IObject3D, IMaterial, ITexture, IRenderTarget. Returns a promise that resolves to an exported object. Use `viewer.export` or `AssetExporterPlugin`, which provide more features and shortcuts to export viewer, scene and plugins as well.
+[`exporter.exportObject`](https://threepipe.org/docs/classes/AssetExporter.html#exportobject) - Export any IObject3D, IMaterial, ITexture, IRenderTarget. Returns a promise that resolves to an exported object. Use `viewer.export` or `AssetExporterPlugin`, which provide more features and shortcuts to export viewer, scene and plugins as well.
 
-[`exporter.addExporter`](https://threepipe.org/docs/classes/AssetExporter.html#addExporter) - Add a custom exporter for a custom file type.
+[`exporter.addExporter`](https://threepipe.org/docs/classes/AssetExporter.html#addexporter) - Add a custom exporter for a custom file type.
 
 ### MaterialManager
 
 [`materialManager.create`](https://threepipe.org/docs/classes/MaterialManager.html#create) - Create a new material of a given type and with passed properties. Returns an implementation of [IMaterial](https://threepipe.org/docs/interfaces/IMaterial.html).
 
-[`materialManager.findOrCreate`](https://threepipe.org/docs/classes/MaterialManager.html#findOrCreate) - Find or create a material by uuid. Returns an instance of [IMaterial](https://threepipe.org/docs/interfaces/IMaterial.html). If a material with the uuid exists, it is returned, else a new material is created with the passed properties.
+[`materialManager.findOrCreate`](https://threepipe.org/docs/classes/MaterialManager.html#findorcreate) - Find or create a material by uuid. Returns an instance of [IMaterial](https://threepipe.org/docs/interfaces/IMaterial.html). If a material with the uuid exists, it is returned, else a new material is created with the passed properties.
 
-[`materialManager.findTemplate`](https://threepipe.org/docs/classes/MaterialManager.html#findTemplate) - Find a material creation template. Returns an instance of [IMaterialTemplate](https://threepipe.org/docs/interfaces/IMaterialTemplate.html). Material templates are used to create materials of a given type with default properties.
+[`materialManager.findTemplate`](https://threepipe.org/docs/classes/MaterialManager.html#findtemplate) - Deprecated: use [ThreeSerialization.SerializableMaterials](https://threepipe.org/docs/classes/ThreeSerialization.html) directly. Finds the material class registered for a type (its `TYPE` or `TypeAlias`), which `create` uses to make materials of that type.
 
-[`materialManager.getAllMaterials`](https://threepipe.org/docs/classes/MaterialManager.html#getAllMaterials) - Get all materials registered with the manager.
+[`materialManager.getAllMaterials`](https://threepipe.org/docs/classes/MaterialManager.html#getallmaterials) - Get all materials registered with the manager.
 
-[`materialManager.getMaterialsOfType`](https://threepipe.org/docs/classes/MaterialManager.html#getMaterialsOfType) - Get all materials of a specific type. Pass in the typeslug from the class like `pmat` or `dmat` to identify the material.
+[`materialManager.getMaterialsOfType`](https://threepipe.org/docs/classes/MaterialManager.html#getmaterialsoftype) - Get all materials of a specific type. Pass in the typeslug from the class like `pmat` or `dmat` to identify the material.
 
-[`materialManager.registerMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#registerMaterial) - Register a new material to the manager for tracking and extensions. Note: all materials created in threepipe internally or any that are set to any object in the scene are registered automatically on creation or when used
+[`materialManager.registerMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#registermaterial) - Register a new material to the manager for tracking and extensions. Note: all materials created in threepipe internally or any that are set to any object in the scene are registered automatically on creation or when used
 
-[`materialManager.unregisterMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#unregisterMaterial) - Unregister a material from the manager.
+[`materialManager.unregisterMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#unregistermaterial) - Unregister a material from the manager.
 
-[`materialManager.clearMaterials`](https://threepipe.org/docs/classes/MaterialManager.html#clearMaterials) - Clear all registered material references.
+[`materialManager.clearMaterials`](https://threepipe.org/docs/classes/MaterialManager.html#clearmaterials) - Clear all registered material references.
 
-[`materialManager.registerTemplate`](https://threepipe.org/docs/classes/MaterialManager.html#registerTemplate) - Register a custom material template. Requires an instance of [IMaterialTemplate](https://threepipe.org/docs/interfaces/IMaterialTemplate.html). Material templates are used to create materials of a given type with default properties.
+[`materialManager.convertToIMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#converttoimaterial) - Convert/upgrade a standard three.js material to threepipe material, by making it conform to [IMaterial](https://threepipe.org/docs/interfaces/IMaterial.html).
 
-[`materialManager.convertToIMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#convertToIMaterial) - Convert/upgrade a standard three.js material to threepipe material, by making it conform to [IMaterial](https://threepipe.org/docs/interfaces/IMaterial.html).
+[`materialManager.registerMaterialExtension`](https://threepipe.org/docs/classes/MaterialManager.html#registermaterialextension) - Register a custom material extension for all materials in the viewer. Requires a [MaterialExtension](https://threepipe.org/docs/interfaces/MaterialExtension.html). Material extensions are used to add custom properties, methods, uniforms, defines, shader patches etc. to predefined materials. The extensions are added to the material when the material or extension is registered to the manager.
 
-[`materialManager.registerMaterialExtension`](https://threepipe.org/docs/classes/MaterialManager.html#registerMaterialExtension) - Register a custom material extension for all materials in the viewer. Requires an instance of [IMaterialExtension](https://threepipe.org/docs/interfaces/IMaterialExtension.html). Material extensions are used to add custom properties, methods, uniforms, defines, shader patches etc. to predefined materials. The extensions are added to the material when the material or extension is registered to the manager.
+[`materialManager.unregisterMaterialExtension`](https://threepipe.org/docs/classes/MaterialManager.html#unregistermaterialextension) - Unregister a material extension from the manager.
 
-[`materialManager.unregisterMaterialExtension`](https://threepipe.org/docs/classes/MaterialManager.html#unregisterMaterialExtension) - Unregister a material extension from the manager.
+[`materialManager.clearExtensions`](https://threepipe.org/docs/classes/MaterialManager.html#clearextensions) - Remove all material extensions from the manager.
 
-[`materialManager.clearExtensions`](https://threepipe.org/docs/classes/MaterialManager.html#clearExtensions) - Remove all material extensions from the manager.
+[`materialManager.applyMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#applymaterial) - Apply a material properties to other material(s) in the scene by name or uuid. This is useful when you want to change the properties of all materials with a given name or uuid. This can also be a regex, in that case a regex. Match will be performed on the material/object name.
 
-[`materialManager.applyMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#applyMaterial) - Apply a material properties to other material(s) in the scene by name or uuid. This is useful when you want to change the properties of all materials with a given name or uuid. This can also be a regex, in that case a regex. Match will be performed on the material/object name.
-
-[`materialManager.exportMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#exportMaterial) - Export a material as JSON. Note: use `viewer.export` or `AssetExporter` instead to export all the embedded assets properly.
+[`materialManager.exportMaterial`](https://threepipe.org/docs/classes/MaterialManager.html#exportmaterial) - Export a material as JSON. Note: use `viewer.export` or `AssetExporter` instead to export all the embedded assets properly.
 
 [`materialManager.dispose`](https://threepipe.org/docs/classes/MaterialManager.html#dispose) - Dispose manager and all materials.
 

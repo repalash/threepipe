@@ -4,8 +4,8 @@ prev:
     link: './MultiLayerRoughnessPlugin'
 
 next:
-    text: 'AssetExporterPlugin'
-    link: './AssetExporterPlugin'
+    text: 'CanvasRecorderPlugin'
+    link: './CanvasRecorderPlugin'
 
 ---
 
