@@ -367,7 +367,8 @@ async function init() {
     const debugExtension = makeDebugViewExtension()
     viewer.materialManager.registerMaterialExtension(debugExtension)
 
-    const transmission = viewer.addPluginSync(TransmissionPlugin)
+    // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
+    const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))
     const mode = params.get('mode')
     if (mode === 'mipmap' || mode === 'gaussian' || mode === 'depth-aware') transmission.mode = mode
     const model = TRANSMISSION_REFRACTION_MODELS.find(m => m === params.get('model'))

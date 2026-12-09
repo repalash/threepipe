@@ -44,3 +44,143 @@ test('the depth uniforms and the camera type are of the camera of this render (a
     expect(uniforms.cameraNearFar.value.toArray()).toEqual([0.5, 50])
     expect(uniforms.projection.value.equals(virtual.projectionMatrix)).toBe(true)
 })
+
+test('a material with plugins disabled is not denoised (its raw render is its shaded colour) and follows no rays', () => {
+    const plugin = new tp.TransmissionPlugin()
+    // the parts of a viewer that onAdded uses
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    const rough = () => new tp.PhysicalMaterial({transmission: 1, thickness: 1, roughness: 0.5})
+    const on = rough(), off = rough()
+    off.userData.pluginsDisabled = true
+    expect(plugin.refractionDefines(off, {userData: {}}).model).toBe(0)
+    expect(plugin._denoisePass.isDenoisedMaterial(on)).toBe(true)
+    expect(plugin._denoisePass.isDenoisedMaterial(off)).toBe(false)
+    // nor a ray-following model: the glass behind it is refreshed into what it samples (no group of the sorter)
+    for (const model of ['traced', 'peeled', 'backface'] as const) {
+        plugin.refractionModel = model
+        expect([plugin.tracer.isTracedMaterial(on), plugin._peelPass.isPeeledMaterial(on), plugin._backfacePass.isBackfaceMaterial(on)].filter(Boolean)).toHaveLength(1)
+        expect([plugin.tracer.isTracedMaterial(off), plugin._peelPass.isPeeledMaterial(off), plugin._backfacePass.isBackfaceMaterial(off)].filter(Boolean)).toHaveLength(0)
+    }
+    plugin.refractionModel = 'peeled'
+    plugin._peelPass.peels = () => true
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), on))).toBe('peeled')
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), off))).toBe(undefined)
+})
+
+test('the media table keeps the dispersion; glass in front of a medium with dispersion is traced per channel', () => {
+    const plugin = new tp.TransmissionPlugin()
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    plugin.refractionModel = 'peeled'
+    const camera = new tp.PerspectiveCamera2()
+    plugin._viewer = {...plugin._viewer, scene: {mainCamera: camera, renderCamera: camera}, getPlugin: () => undefined, setDirty: () => undefined}
+    const clear = new tp.PhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
+    const prism = new tp.PhysicalMaterial({transmission: 1, thickness: 1, ior: 1.6, dispersion: 4})
+    const media = plugin.peelPass.media
+    const object = new tp.Mesh(new tp.BoxGeometry(), clear)
+    const draw = () => plugin.refractionExtension.onObjectRender(object, clear, {userData: {}})
+
+    media.update([clear])
+    expect(media.dispersive).toBe(false)
+    draw()
+    expect(clear.defines.TRANSMISSION_MODEL).toBe(tp.TRANSMISSION_REFRACTION_MODELS.indexOf('peeled'))
+    expect(clear.defines.TRANSMISSION_MEDIA_DISPERSION).toBe(0)
+
+    media.update([clear, prism])
+    expect(media.dispersive).toBe(true)
+    // texel 0 of each material: (ior, attenuation distance, dispersion, partly diffuse)
+    const data = media.texture.image.data
+    expect([data[2], data[12], data[14]]).toEqual([0, Math.fround(1.6), 4])
+    draw()
+    expect(clear.defines.TRANSMISSION_MEDIA_DISPERSION).toBe(1)
+})
+
+test('a partly diffuse material (transmission < 1) is in no group of the sorter, and rays that enter it end there', () => {
+    const plugin = new tp.TransmissionPlugin()
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    plugin.refractionModel = 'peeled'
+    plugin._peelPass.peels = () => true
+    const clear = new tp.PhysicalMaterial({transmission: 1, thickness: 1})
+    const partly = new tp.PhysicalMaterial({transmission: 0.1, thickness: 1, color: '#e02020'})
+    // still peeled itself (its own ray goes through it), but refreshed into what the glass in front samples
+    expect(plugin._peelPass.isPeeledMaterial(partly)).toBe(true)
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), clear))).toBe('peeled')
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), partly))).toBe(undefined)
+    // the flag the shader reads (texel 0 .w), and the base colour (texel 2), linear
+    const media = plugin.peelPass.media
+    media.update([clear, partly])
+    const data = media.texture.image.data
+    expect([data[3], data[15]]).toEqual([0, 1])
+    expect([data[20], data[21], data[22]]).toEqual([partly.color.r, partly.color.g, partly.color.b].map(Math.fround))
+    // a change of colour rebuilds the table
+    partly.color.set('#2020e0')
+    expect(media.update([clear, partly])).toBe(true)
+    // the roughness (texel 1 .w), which widens the blur of what is seen through the glass
+    clear.roughness = 0.4
+    expect(media.update([clear, partly])).toBe(true)
+    expect(media.texture.image.data[7]).toBe(Math.fround(0.4))
+    // a blended material (transparent, opacity < 1) ends the rays too: they can't go through a part of it
+    const faded = new tp.PhysicalMaterial({transmission: 1, thickness: 1, transparent: true, opacity: 0.3})
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), faded))).toBe(undefined)
+    media.update([clear, faded])
+    expect(media.texture.image.data[15]).toBe(1)
+    // opaque again: a medium, and in the group
+    faded.opacity = 1
+    expect(media.update([clear, faded])).toBe(true)
+    expect(media.texture.image.data[15]).toBe(0)
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), faded))).toBe('peeled')
+    // the opacity of a material that is not transparent is not blended
+    faded.opacity = 0.3
+    faded.transparent = false
+    media.update([clear, faded])
+    expect(media.texture.image.data[15]).toBe(0)
+})
+
+test('a traced material is drawn with sphere where its surfaces are not in the BVH (an instanced mesh, a displaced group), also while the BVH is ready', async() => {
+    const bvhLib = await import('three-mesh-bvh')
+    const plugin = new tp.TransmissionPlugin()
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    plugin.refractionModel = 'traced'
+    const glass = new tp.PhysicalMaterial({transmission: 1, thickness: 1, attenuationDistance: 0.5})
+    const scene = new tp.Scene()
+    const mesh = new tp.Mesh(new tp.BoxGeometry(), glass)
+    const instanced = new tp.InstancedMesh(new tp.BoxGeometry(), glass, 1)
+    instanced.position.z = 2
+    scene.add(mesh, instanced)
+    scene.updateMatrixWorld()
+    const camera = new tp.PerspectiveCamera2()
+    plugin.tracer.setLib(bvhLib)
+    plugin.tracer.update(scene, camera)
+    expect(plugin.tracer.ready).toBe(true)
+    const traced = tp.TRANSMISSION_REFRACTION_MODELS.indexOf('traced')
+    const sphere = tp.TRANSMISSION_REFRACTION_MODELS.indexOf('sphere')
+    expect(plugin.refractionDefines(glass, {userData: {}}, mesh).model).toBe(traced)
+    expect(plugin.refractionDefines(glass, {userData: {}}, instanced).model).toBe(sphere)
+    // a mesh with a material array is in the BVH with its traced groups: a group whose material is left out of it
+    // (displaced) is drawn with sphere
+    const displaced = new tp.PhysicalMaterial({transmission: 1, thickness: 1, displacementMap: new tp.Texture(), displacementScale: 0.1})
+    const both = new tp.Mesh(new tp.BoxGeometry(), [glass, displaced, glass, glass, glass, glass])
+    both.position.x = 3
+    scene.add(both)
+    scene.updateMatrixWorld()
+    plugin.tracer.update(scene, camera)
+    expect(plugin.tracer.traces(both)).toBe(true)
+    expect(plugin.refractionDefines(glass, {userData: {}}, both).model).toBe(traced)
+    expect(plugin.refractionDefines(displaced, {userData: {}}, both).model).toBe(sphere)
+    // the group of the sorter: from the materials the mesh draws, not an entry of the array that no group draws
+    const slab = new tp.PhysicalMaterial({transmission: 1, thickness: 1})
+    slab.userData.transmissionRefractionModel = 'slab'
+    const unused = new tp.Mesh(new tp.BoxGeometry(), [glass, slab])
+    unused.geometry.clearGroups()
+    unused.geometry.addGroup(0, Infinity, 0)
+    unused.position.x = -3
+    scene.add(unused)
+    scene.updateMatrixWorld()
+    plugin.tracer.update(scene, camera)
+    expect(plugin._groupOf(unused)).toBe('traced')
+    unused.geometry.addGroup(0, 6, 1) // drawn now: not all traced
+    expect(plugin._groupOf(unused)).toBe(undefined)
+})

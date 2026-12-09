@@ -56,6 +56,29 @@ test('the objects\' and the camera\'s layers are restored, also for an object on
     expect(camera.layers.mask).toBe(1 << 2)
 })
 
+test('a mesh of the scene already on the layer but not in the list leaves it for the render (any material)', () => {
+    const layer = tp.TRANSMISSION_BACKFACE_LAYER
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    const listed = new tp.Mesh()
+    // on the layer of the pass only (the camera's layers exclude it), and on it and layer 0
+    const onLayer = new tp.Mesh()
+    onLayer.layers.set(layer)
+    const both = new tp.Mesh()
+    both.layers.enable(layer)
+    const light = new tp.PointLight()
+    light.layers.set(layer) // lights are not drawn: left as they are
+    scene.add(listed, onLayer, both, light)
+    let during: number[] = []
+    const renderer = fakeRenderer(() => {
+        during = [listed, onLayer, both, light].map(o => o.layers.mask & 1 << layer)
+    })
+    tp.renderTransmissiveObjects(renderer, scene, camera, [listed], {}, null, 0)
+    expect(during).toEqual([1 << layer, 0, 0, 1 << layer])
+    expect(onLayer.layers.mask).toBe(1 << layer)
+    expect(both.layers.mask).toBe(1 | 1 << layer)
+})
+
 test('the back-face material draws only the objects the pass collected, not another object on its layer', () => {
     const layer = tp.TRANSMISSION_BACKFACE_LAYER
     const glass = () => new tp.MeshPhysicalMaterial({transmission: 1, thickness: 1})
