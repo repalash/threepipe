@@ -89,23 +89,43 @@ async function init() {
         set maxPixelSize(v: number) {materials.forEach(m => {m.maxPixelSize = v; m.setDirty()})},
         get fov() {return camera.fov ?? 50},
         set fov(v: number) {camera.fov = v; camera.setDirty()},
-        bigger: false,
+        get cloudScale() {return cloudScale},
+        set cloudScale(v: number) {setCloudScale(v)},
     }
-    // ten times bigger clouds, seen from ten times farther: world sizes follow the objects' scale
-    const setBigger = () => {
-        const f = settings.bigger ? 10 : 0.1
-        modes.forEach(m => {
-            m.points!.scale.multiplyScalar(f)
-            m.points!.position.multiplyScalar(f)
+    // animations: a value from 0 to 1 over some seconds, applied each frame
+    let animation: {t: number, seconds: number, apply: (t: number) => void} | undefined
+    const animate = (seconds: number, apply: (t: number) => void) => {animation = {t: 0, seconds, apply}}
+    viewer.addEventListener('preFrame', (ev) => {
+        if (!animation) return
+        animation.t = Math.min(1, animation.t + (ev.deltaTime ?? 16) / 1000 / animation.seconds)
+        animation.apply(animation.t)
+        if (animation.t >= 1) animation = undefined
+    })
+    const ease = (t: number) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+    // bigger or smaller clouds, the camera where it is: world (and attenuated) sizes follow the object's scale, so the
+    // points grow with their cloud and it stays a surface; pixel points stay 4 px and gaps open between them
+    let cloudScale = 1
+    const setCloudScale = (v: number) => {
+        cloudScale = v
+        modes.forEach((m, i) => {
+            m.points!.scale.setScalar(v)
+            m.points!.position.set((i - 1) * 3 * v, 0, 0)
             m.points!.setDirty?.()
         })
-        camera.position.multiplyScalar(f)
-        camera.setDirty()
+    }
+    // fly close to the clouds and back: world points grow on screen, pixel points stay 4 px
+    const zoom = () => {
+        const start = camera.position.clone()
+        animate(4, t => {
+            const k = 1 - 0.8 * Math.sin(Math.PI * ease(t)) // 1 → 0.2 → 1 of the distance
+            camera.position.copy(start).multiplyScalar(k)
+            camera.setDirty()
+        })
     }
 
     createExampleCard(viewer, {
         description: [
-            'PointsMaterial2 in its three size modes. World: a length in world units, so points grow as you come closer and keep their size compared to the cloud (scale it ten times); pixels: the same on screen at any distance; attenuated: three.js\' own formula, which ignores the field of view.',
+            'PointsMaterial2 in its three size modes. World: a length in world units, so points grow as you come closer and keep their size compared to the cloud (change the cloud scale); pixels: the same on screen at any distance; attenuated: three.js\' own formula, which ignores the field of view.',
             'Zoom in and out, change the field of view, and show the GBuffer: the points are in its normal and depth at their size and shape.',
         ],
         actions: [
@@ -116,7 +136,8 @@ async function init() {
                 {type: 'slider', label: 'Min pixels', property: [settings, 'minPixelSize'], bounds: [0, 20], stepSize: 0.5},
                 {type: 'slider', label: 'Max pixels', property: [settings, 'maxPixelSize'], bounds: [1, 200], stepSize: 1},
             ]},
-            {type: 'checkbox', label: 'Scale ×10', icon: 'maximize', property: [settings, 'bigger'], onChange: setBigger},
+            {type: 'button', label: 'Zoom in and out', icon: 'zoom-in', value: zoom},
+            {type: 'slider', label: 'Cloud scale', property: [settings, 'cloudScale'], bounds: [0.5, 2], stepSize: 0.05},
             {type: 'button', label: 'Show the GBuffer (normal and depth)', icon: 'layers', value: () => {
                 const screenPass = viewer.renderManager.screenPass
                 const texture = gbuffer.normalDepthTexture
