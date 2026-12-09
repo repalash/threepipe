@@ -1,6 +1,7 @@
 import {bakeGeometry, geometryDataToBufferGeometry, MeshData} from '@threepipe/mesh-kernel'
 import {Ctx} from './ctx'
 import {buildGeometry, MeshSource, withEmptyPosition} from './meshBuilder'
+import {setMeshVertices} from './meshVertices'
 import {createMeshData, MESH_DATA_KEY} from './meshData'
 
 // Every datablock the n-gon path (`meshData.ts`) can transcribe becomes a kernel `MeshData`, baked by
@@ -460,6 +461,9 @@ function bakeMeshData(mesh: MeshData, meshData: any, name: string, ctx: Ctx, opt
     // half-JSONified copy in glTF `primitive.extras` would be worse than none. Binary persistence is
     // a glTF extension of its own (see issues/open/modelling-tools/00-synthesis.md 3.3).
     geometry.userData[MESH_DATA_KEY] = mesh
+    // Corner-indexed: output vertex c is corner c, so its mesh vertex is the corner's (for Solidify's topology).
+    if (geometry.attributes.position?.count === mesh.cornersNum)
+        setMeshVertices(geometry, {of: Int32Array.from(mesh.cornerVerts), count: mesh.vertsNum}, ctx)
     return geometry
 }
 
