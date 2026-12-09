@@ -101,7 +101,7 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
     forceObjectMaterial(object: IObject3D, material: Material | Material[]) {
         if (!this._savedForcedMaterials.has(object)) this._savedForcedMaterials.set(object, object.forcedOverrideMaterial)
         object.forcedOverrideMaterial = material
-        this._forcedMaterials.add(material)
+        for (const m of Array.isArray(material) ? material : [material]) this._forcedMaterials.add(m)
     }
 
     /** Puts back the `forcedOverrideMaterial` that the object had before {@link forceObjectMaterial} */

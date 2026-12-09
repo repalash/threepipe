@@ -53,11 +53,17 @@ All notable changes to this project will be documented in this file.
 - Fix the map being dropped on glTF export when `displacementScale` or `lightMapIntensity` is `0` but a map is set (`GLTFMaterialsDisplacementMapExtension`, `GLTFMaterialsLightMapExtension`)
 - Fix empty `WEBGI_materials_alphamap` / `WEBGI_materials_lightmap` / `WEBGI_materials_displacementmap` extensions being written to every material on glTF export
 - `GLTFDracoExportPlugin`(plugin-gltf-transform): register `EXT_materials_bump`, the bump map was dropped from materials in the glTF-Transform round-trip (draco export)
+- The GBuffer, depth and normal passes leave out a material with `allowOverride: false` (like the `ShaderMaterial` of a third-party renderer such as Spark's splats). three.js draws such a material with its own shader instead of the override material of the pass, so a transparent one with opacity 1 and no map, which the pass draws as opaque, wrote its colour into the depth and normal targets. A material is still drawn when it sets `userData.renderToGBuffer` or `renderToDepth` to `true`, or when the pass forces it on the object (`customDepthMaterial`, `customGBufferMaterial`)
+- `Box3B.expandByObject` passes `ignoreObject` on to the children, so an object it leaves out is left out at any depth, not only at the top (`expandByObjects` takes it too). `RootScene.getBounds` and `getModelBounds` skip nested widgets now; scenes whose bounds included them get tighter bounds and auto near and far planes
+- `AssetManager.unregisterGltfExtension` removes the export hook of the extension from the glTF exporters (it compared the hook's function name with the extension name, so the hook stayed), and `registerGltfExtension` with a name already registered replaces the hook instead of adding a second one
+- `Object3DManager.registerObjectExtension` calls `onRegister` for the objects that were already registered and get the extension, as its documentation says; before, only objects registered later got it
+- threepipe exports `Controls` and `TextureUtils` from three.js, so code that imports them from `three` works with `three` mapped to threepipe. A unit test checks that every three.js export is re-exported
 
 
 ### Changed
 
 - `PolyhavenMaterialGLTFLoader` (`fileExtension: 'phmatgltf'`) moved from core to `@threepipe/plugins-extra-importers` (`PolyhavenMaterialLoadPlugin`): an app that loads Poly Haven material glTFs adds that plugin
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
@@ -130,11 +136,6 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- The GBuffer, depth and normal passes leave out a material with `allowOverride: false` (like the `ShaderMaterial` of a third-party renderer such as Spark's splats). three.js draws such a material with its own shader instead of the override material of the pass, so a transparent one with opacity 1 and no map, which the pass draws as opaque, wrote its colour into the depth and normal targets. A material is still drawn when it sets `userData.renderToGBuffer` or `renderToDepth` to `true`, or when the pass forces it on the object (`customDepthMaterial`, `customGBufferMaterial`)
-- `Box3B.expandByObject` passes `ignoreObject` on to the children, so an object it leaves out is left out at any depth, not only at the top (`expandByObjects` takes it too). `RootScene.getBounds` and `getModelBounds` skip nested widgets now; scenes whose bounds included them get tighter bounds and auto near and far planes
-- `AssetManager.unregisterGltfExtension` removes the export hook of the extension from the glTF exporters (it compared the hook's function name with the extension name, so the hook stayed), and `registerGltfExtension` with a name already registered replaces the hook instead of adding a second one
-- `Object3DManager.registerObjectExtension` calls `onRegister` for the objects that were already registered and get the extension, as its documentation says; before, only objects registered later got it
-- threepipe exports `Controls` and `TextureUtils` from three.js, so code that imports them from `three` works with `three` mapped to threepipe. A unit test checks that every three.js export is re-exported
 - Transparent objects with `rgbm: true` (the viewer default) had their opacity applied twice: the transparent layer is already premultiplied by alpha, and `ExtendedRenderPass` multiplied it by alpha again when it put it over the opaque layer, so faint parts came out too dark (a white plane at opacity 0.5 over black was sRGB 137 instead of 188; 0.25 was 71 instead of 137). They now match `rgbm: false`. Scenes with transparent or transmissive objects with opacity below 1 look brighter there. Example: `examples/transparent-rgbm` (the same scene with rgbm on and off, side by side)
 - `autoScale` keeps the lighting of a model that brings its own lights. It scaled the object but not its point and spot lights, which fall off with distance^decay in world units, so a scaled-down scene came out 1/scale^decay too bright (an imported 30 m room scaled to radius 1 turned white). It now scales point and spot light intensity by scale^decay and their `distance`, the size of rect area lights, and the near/far of perspective shadow cameras; undo restores them
 - The shadow maps are drawn again after a material change that changes what casts: Side, Shadow Side, Visible, Wireframe, Alpha Test, the map and alpha map, the displacement map, scale and bias, and the clipping planes (the `change` of `setDirty`, listed in `ThreeViewer.ShadowMaterialChanges`), a `setDirty()` with no `change`, and an object getting another material. Before, the old shadows stayed until something else reset them: for the first frames of a change with `SSAAPlugin` (it draws them again from the second frame), and for good without it
