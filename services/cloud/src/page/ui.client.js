@@ -77,7 +77,7 @@ const UI = (() => {
         if (!r.ok) throw new Error('HTTP ' + r.status)
         return r.json()
     }
-    /* the side bar of `page` ('drive' | 'reports' | 'account'); `project` is the open project's slug. Fresh data with `reload`. */
+    /* the side bar of `page` ('drive' | 'reports' | 'findings' | 'account'); `project` is the open project's slug. Fresh data with `reload`. */
     async function side(pageName, project, reload) {
         page = pageName
         if (reload) { me = null; projects = null }
@@ -88,7 +88,8 @@ const UI = (() => {
         const a = (href, ic, label, on, cls) => '<a href="' + esc(href) + '" class="' + (on ? 'on ' : '') + (cls || '') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic) + '<span>' + esc(label) + '</span></a>'
         const d = me.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
         el('side').innerHTML = brand()
-            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project) + a('/account', 'grid', 'Apps & keys', page === 'account') + '</div>'
+            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
+                + (me.role === 'staff' || me.role === 'admin' ? a('/findings', 'search', 'Findings', page === 'findings') : '') + a('/account', 'grid', 'Apps & keys', page === 'account') + '</div>'
             + (projects.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projects.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
             + '<div class="side-foot">'
             + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')

@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
-# deletes, staff removal, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in (connect), the cache
+# deletes, staff removal, findings (s/report/), revoking, the drive (items, folders, signed URLs, links, quota), app sign-in (connect), the cache
 # headers and the rate limits. Starts `teeny dev` (port 8787), then again with the rate limits enforced, and stops it at the end.
 # Usage: npm test
 set -u
@@ -113,6 +113,22 @@ C1=$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/ap
 [ "$C1 $C2" = "403 403" ] && ok "lookalikes in another case (s/ThreePipe-…, b/THREEPIPE/…) are for staff too" || bad "reserved scopes, case: $C1 $C2"
 R=$(curl -s -X PUT -H "Authorization: Bearer $TS" --data-binary @$TMP/a.txt "$A/api/v1/uploads/b/threepipe/pr-$U/a.txt"); echo "$R" | grep -q '"url"' && ok "staff upload a PR build to b/threepipe/" || bad "staff b/threepipe: $R"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$AURL")" = "410" ] && ok "removed a/ -> 410" || bad "removed a/ status"
+# findings: the files under s/report/, listed and read as text by staff (src/findings.ts); the local database keeps
+# earlier runs' claim of s/report, so it goes first
+[ "$(admin scopes/delete "{\"where\":\"scope == 's/report'\"}")" = "200" ] || bad "fixture: free s/report"
+printf '# Finding %s\n\n**Status:** open, a test\n' "$U" > $TMP/f.md
+R=$(curl -s -X POST -H "Authorization: Bearer $TS" -F "$U-a.md=@$TMP/f.md" -F "$U-b.png=@$TMP/a.txt" "$A/api/v1/uploads/s/report/"); echo "$R" | grep -q "$U-a.md" || bad "findings fixture: $R"
+R=$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/findings"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);f={x['path']:x for x in d['files']};a=f['$U-a.md'];assert d['prefix']=='s/report/' and a['text'] and not f['$U-b.png']['text'] and a['url'].endswith('/s/report/$U-a.md') and a['size']>0" && ok "staff list the findings" || bad "findings list: ${R:0:300}"
+[ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/findings")" = "403" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/findings/text/$U-a.md")" = "403" ] && [ "$(code "$A/api/v1/findings")" = "401" ] && ok "findings: members 403, anonymous 401" || bad "findings access"
+R=$(curl -s -D $TMP/fh -H "Authorization: Bearer $TS" "$A/api/v1/findings/text/$U-a.md"); FE=$(grep -i '^etag:' $TMP/fh | cut -d' ' -f2- | tr -d '\r')
+[ "$R" = "$(cat $TMP/f.md)" ] && [ -n "$FE" ] && [ "$(code -H "Authorization: Bearer $TS" -H "If-None-Match: $FE" "$A/api/v1/findings/text/$U-a.md")" = "304" ] && ok "a finding as text, then 304 by its ETag" || bad "finding text: ${R:0:200}"
+[ "$(code -H "Authorization: Bearer $TS" "$A/api/v1/findings/text/$U-b.png")" = "415" ] && [ "$(code -H "Authorization: Bearer $TS" "$A/api/v1/findings/text/$U-none.md")" = "404" ] && [ "$(code -H "Authorization: Bearer $TS" "$A/api/v1/findings/text/..%2Fx.md")" = "400" ] && ok "findings text: not text 415, missing 404, bad path 400" || bad "finding text refusals"
+curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/s/report/$U-b.png"
+R=$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/findings"); R2=$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/findings?deleted=1")
+! echo "$R" | grep -q "$U-b.png" && echo "$R2" | grep -q "\"path\":\"$U-b.png\"" && ok "a deleted finding is listed only with ?deleted=1" || bad "findings deleted"
+SKL=$(curl -s -X POST $A/api/v1/access-links -H "Authorization: Bearer $TS" -H 'content-type: application/json' -d '{"name":"findings"}' | j "['url']"); SK=$(printf %s "${SKL#*#}" | curl -s --data-binary @- "$A/api/v1/access/key")
+[ "$(code -H "Authorization: Bearer $SK" "$A/api/v1/findings")" = "200" ] && ok "a staff access key lists the findings" || bad "findings with a key"
+[ "$(code "$A/findings")" = "200" ] && [ "$(code "$A/findings/page.js")" = "200" ] && ok "the findings page" || bad "findings page"
 [ "$(code -X PUT -H "Authorization: Bearer $TOK" -H "x-content-sha256: $SHA" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U.txt")" = "410" ] && ok "a removed a/ cannot be uploaded again -> 410" || bad "a/ over a removal"
 # staff buckets (write-once, content-addressed for e2e)
 BSHA=$(sha256sum $TMP/a.txt | cut -d' ' -f1)

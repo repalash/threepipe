@@ -231,6 +231,8 @@ details.sec > summary .n, .sec > .sh .n { color: var(--muted); font-weight: 400 
 .text { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5 }
 .note { font-size: 11px; color: var(--muted) }
 pre { margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 10.5px/1.55 var(--mono); background: var(--field); border-radius: var(--radius); padding: 8px 10px }
+pre.doc { max-height: none; font-size: 11px }
+mark { background: light-dark(#fff3a3, rgba(255, 214, 10, .35)); color: inherit; border-radius: 2px }
 img.shot { display: block; max-width: 100%; max-height: 280px; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); background: var(--canvas) }
 .files a { cursor: pointer }
 .share { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; background: var(--field) }
