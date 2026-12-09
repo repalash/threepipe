@@ -93,9 +93,9 @@ The result is a normal material: it saves to JSON and glTF, and works without th
 
 ### UV origin
 
-MaterialX reads texture coordinates with (0, 0) at the bottom left of the images, as three.js geometries (`SphereGeometry`, `PlaneGeometry`) have them. glTF has (0, 0) at the top left: MaterialXView flips the uvs of the glTF meshes it loads, three.js loads glTF textures with `flipY = false` instead. threepipe marks the geometries `GLTFLoader2` loads with `geometry.userData.uvOrigin = 'top-left'`, and on such a mesh the extension flips the texture coordinates of the material in V (`MX_UV_TOP_LEFT`, for the maps and the generated code), so a MaterialX material looks the same on a glTF model as in MaterialXView, and on a three.js geometry.
+MaterialX reads texture coordinates with (0, 0) at the bottom left of the images, as three.js geometries (`SphereGeometry`, `PlaneGeometry`) have them. glTF has (0, 0) at the top left: MaterialXView flips the uvs of the glTF meshes it loads, three.js loads glTF textures with `flipY = false` instead. threepipe marks the geometries `GLTFLoader2` loads with `geometry.userData.uvOrigin = 'top-left'`, and on such a mesh the extension flips the texture coordinates of the material in V (the `mx_uv_top_left` uniform, set for each mesh drawn, for the maps and the generated code), so a MaterialX material looks the same on a glTF model as in MaterialXView, and on a three.js geometry. One material can be on meshes of both kinds.
 
-The flip is a define of the material, set from the mesh rendered: the meshes that share a material need the same uv origin (a material on both a glTF mesh and a three.js geometry is flipped on one of them, with a warning). Clone the material for the other mesh. glTF export saves `uvOrigin` in the extras of the primitives (`bottom-left` for a geometry with uvs that does not have it), so a geometry keeps its origin when loaded again.
+glTF export saves `uvOrigin` in the extras of the primitives (`bottom-left` for a geometry with uvs that does not have it), so a geometry keeps its origin when loaded again.
 
 ## Procedural graphs
 

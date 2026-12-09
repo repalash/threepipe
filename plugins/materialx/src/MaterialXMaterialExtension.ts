@@ -1,4 +1,4 @@
-import {type IMaterial, type IObject3D, type MaterialExtension, type MaterialExtensionShader, ShaderChunk, shaderReplaceString, updateMaterialDefines} from 'threepipe'
+import {type IMaterial, type IObject3D, type IWebGLRenderer, type MaterialExtension, type MaterialExtensionShader, ShaderChunk, shaderReplaceString} from 'threepipe'
 import {type MxCompiledMaterial, mxCompileMaterial, type MxMaterialFlags, type MxMaterialUserData, mxSamplerKey} from './glsl/mxCompile'
 import {MX_TEXCOORD_GLSL, type MxGlslProgram} from './glsl/MxGlslGenerator'
 import type {MxTarget} from './surfaces'
@@ -115,7 +115,7 @@ const uniformTargets: Partial<Record<MxTarget, [type: string, name: string]>> = 
  *
  * With the flags in the user data (see {@link MxMaterialFlags}), it changes the three.js chunks to read the maps as
  * MaterialX: the normal maps read a sample of (0, 0, 0) as the flat normal, the colour map does not change the opacity,
- * the texture coordinates are flipped in V on a glTF mesh (`MX_UV_TOP_LEFT`, see {@link MX_TEXCOORD_GLSL}).
+ * the texture coordinates are flipped in V on a glTF mesh (`mx_uv_top_left`, see {@link MX_TEXCOORD_GLSL}).
  *
  * The code is generated once per document and material (see {@link mxCompileMaterial}) and is the program cache key.
  */
@@ -150,33 +150,24 @@ export class MaterialXMaterialExtension implements MaterialExtension {
         return compiled
     }
 
-    private readonly _mixedUvWarned = new WeakSet<IMaterial>()
+    /** 1 while a mesh whose geometry has its uv origin at the top left (glTF) is drawn, see {@link MX_TEXCOORD_GLSL} */
+    readonly uvTopLeftUniform = {value: 0}
+    /** The value of {@link uvTopLeftUniform} the material was last drawn with */
+    private readonly _uvTopLeft = new WeakMap<IMaterial, number>()
 
-    onObjectRender = (object: IObject3D, material: IMaterial) => {
+    onObjectRender = (object: IObject3D, material: IMaterial, renderer: IWebGLRenderer) => {
         const p = this._compiled(material)?.program
         if (p && (p.usesTime || p.usesFrame)) this.usesTime = true
-        if (p || getMaterialXFlags(material).texcoords) this._updateUvOrigin(object, material)
-    }
-
-    /**
-     * `MX_UV_TOP_LEFT` (see {@link MX_TEXCOORD_GLSL}) from the geometry of the object rendered: a define of the
-     * material, so the meshes of a material must have the same uv origin. When a mesh differs from the define, the
-     * define changes if all the meshes of the material (`appliedMeshes`) have its uv origin, else it is kept (warned
-     * once): three.js uploads the uniforms of a material again only when another material was drawn in between, a
-     * uniform set per object would not reach the second of two meshes that share the material.
-     */
-    private _updateUvOrigin(object: IObject3D, material: IMaterial) {
-        const topLeft = isUvTopLeft(object)
-        if (!!material.defines?.MX_UV_TOP_LEFT === topLeft) return
-        const meshes = [...(material.appliedMeshes ?? [])] as IObject3D[]
-        if (meshes.some(m => isUvTopLeft(m) !== topLeft)) {
-            if (!this._mixedUvWarned.has(material)) {
-                this._mixedUvWarned.add(material)
-                console.warn(`MaterialXMaterialExtension: the meshes of the material "${material.name}" have uvs with different origins (glTF and three.js geometries), the textures are flipped in V on some`)
+        if (p || getMaterialXFlags(material).texcoords) {
+            const v = isUvTopLeft(object) ? 1 : 0
+            this.uvTopLeftUniform.value = v
+            // three.js uploads the uniforms of a material when another material was drawn before it: for two meshes of
+            // one material drawn one after the other, the second needs the upload when its value differs
+            if (this._uvTopLeft.get(material) !== v) {
+                this._uvTopLeft.set(material, v)
+                ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void})?.resetCurrentMaterial?.()
             }
-            return
         }
-        updateMaterialDefines({MX_UV_TOP_LEFT: topLeft ? 1 : undefined}, material)
     }
 
     computeCacheKey = (material: IMaterial) => {
@@ -203,6 +194,7 @@ export class MaterialXMaterialExtension implements MaterialExtension {
             if (flags[flag as keyof MxMaterialFlags] && (physical || !patch.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, patch.patches)
         }
         if (flags.texcoords) shader.vertexShader = patchUvVertex(shader.vertexShader)
+        if (flags.texcoords || c?.program) shader.uniforms.mx_uv_top_left = this.uvTopLeftUniform
     }
 
     private _addGenerated(shader: MaterialExtensionShader, material: IMaterial, p: MxGlslProgram, physical: boolean) {

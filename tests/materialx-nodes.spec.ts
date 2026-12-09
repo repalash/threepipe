@@ -189,3 +189,112 @@ test('materialx-nodes compile', async({page}) => {
     const unexpected = withMessages.filter(r => r.messages!.some(m => !/geompropvalue ".*" is not read from the geometry/.test(m)))
     expect(unexpected.map(r => r.nodedef)).toEqual([])
 })
+
+// Per-object state of the generated code, read back from a render target: the world tangent of an instanced mesh, and
+// the uv origin of meshes that share one material.
+test('materialx per-object geometry', async({page}) => {
+    test.setTimeout(120000)
+    await page.route(/examples\/materialx-load\/script\.js/, r => r.fulfill({body: '', contentType: 'application/javascript'}))
+    await page.goto('examples/materialx-load/')
+    const res = await page.evaluate(async() => {
+        const tp: typeof import('threepipe') = await (0, eval)('import("threepipe")')
+        const mx: typeof import('@threepipe/plugin-materialx') = await (0, eval)('import("@threepipe/plugin-materialx")')
+        const viewer = new tp.ThreeViewer({canvas: document.getElementById('mcanvas') as HTMLCanvasElement, plugins: [mx.MaterialXPlugin]})
+        const renderer = viewer.renderManager.webglRenderer
+        let shaderError = ''
+        renderer.debug.checkShaderErrors = true
+        renderer.debug.onShaderError = (gl, program, vs, fs) => {
+            shaderError = (gl.getShaderInfoLog(fs) || '') + (gl.getShaderInfoLog(vs) || '') + (gl.getProgramInfoLog(program) || '')
+        }
+        const size = 64
+        const target = new tp.WebGLRenderTarget(size, size)
+        const camera = new tp.PerspectiveCamera(45, 1, 0.1, 10)
+        camera.position.set(0, 0, 3)
+        camera.lookAt(0, 0, 0)
+        const read = (scene: any) => {
+            renderer.setRenderTarget(target)
+            renderer.setClearColor(0x000000, 1)
+            renderer.clear()
+            renderer.render(scene, camera)
+            const px = new Uint8Array(size * size * 4)
+            renderer.readRenderTargetPixels(target, 0, 0, size, size, px)
+            renderer.setRenderTarget(null)
+            return px
+        }
+        const png = (draw: (ctx: CanvasRenderingContext2D) => void) => {
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = 4
+            draw(canvas.getContext('2d')!)
+            return canvas.toDataURL('image/png')
+        }
+        const load = async(nodes: string, name: string) => await viewer.load<any>(new File([`<?xml version="1.0"?>
+<materialx version="1.39">
+  ${nodes}
+  <surfacematerial name="M" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`], name + '.mtlx'))
+
+        // the world tangent as the emission (a normal map: three.js uses the tangent attribute only with one)
+        const flat = png(ctx => { ctx.fillStyle = 'rgb(128,128,255)'; ctx.fillRect(0, 0, 4, 4) })
+        const tangentMaterial = await load(`<image name="n" type="vector3"><input name="file" type="filename" value="${flat}" /></image>
+  <normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="n" /></normalmap>
+  <tangent name="t" type="vector3"><input name="space" type="string" value="world" /></tangent>
+  <multiply name="h" type="vector3"><input name="in1" type="vector3" nodename="t" /><input name="in2" type="float" value="0.5" /></multiply>
+  <add name="a" type="vector3"><input name="in1" type="vector3" nodename="h" /><input name="in2" type="float" value="0.5" /></add>
+  <convert name="c" type="color3"><input name="in" type="vector3" nodename="a" /></convert>
+  <standard_surface name="ss" type="surfaceshader"><input name="base" type="float" value="0" /><input name="specular" type="float" value="0" /><input name="emission" type="float" value="1" /><input name="emission_color" type="color3" nodename="c" /><input name="normal" type="vector3" nodename="nm" /></standard_surface>`, 'tangent')
+        const geometry = new tp.SphereGeometry(0.8, 32, 16)
+        geometry.computeTangents()
+        const rotation = new tp.Matrix4().makeRotationFromEuler(new tp.Euler(0.7, 1.1, 0.3))
+        const rotated = new tp.Mesh(geometry, tangentMaterial)
+        rotated.applyMatrix4(rotation)
+        const sceneA = new tp.Scene()
+        sceneA.add(rotated)
+        const instanced = new tp.InstancedMesh(geometry, tangentMaterial, 1)
+        instanced.setMatrixAt(0, rotation)
+        const sceneB = new tp.Scene()
+        sceneB.add(instanced)
+        const a = read(sceneA)
+        const b = read(sceneB)
+        let tangentDiff = 0, lit = 0
+        for (let i = 0; i < a.length; i += 4) {
+            if (a[i + 3] && (a[i] || a[i + 1] || a[i + 2])) lit++
+            for (let c = 0; c < 3; c++) tangentDiff = Math.max(tangentDiff, Math.abs(a[i + c] - b[i + c]))
+        }
+        const tangentError = shaderError
+
+        // one material on a glTF geometry (uv origin top-left) and a three.js one, drawn one after the other: red on the
+        // top half of the image, blue on the bottom
+        shaderError = ''
+        const halves = png(ctx => { ctx.fillStyle = '#f00'; ctx.fillRect(0, 0, 4, 2); ctx.fillStyle = '#00f'; ctx.fillRect(0, 2, 4, 2) })
+        const uvMaterial = await load(`<image name="i" type="color3"><input name="file" type="filename" value="${halves}" /><input name="filtertype" type="string" value="closest" /></image>
+  <surface_unlit name="ss" type="surfaceshader"><input name="emission_color" type="color3" nodename="i" /></surface_unlit>`, 'uv')
+        const plane = new tp.PlaneGeometry(1, 2)
+        const gltfPlane = new tp.PlaneGeometry(1, 2) // not a clone: BufferGeometry.copy shares the userData object
+        gltfPlane.userData.uvOrigin = 'top-left'
+        const left = new tp.Mesh(plane, uvMaterial)
+        left.position.x = -0.6
+        const right = new tp.Mesh(gltfPlane, uvMaterial)
+        right.position.x = 0.6
+        const sceneC = new tp.Scene()
+        sceneC.add(left, right)
+        const c = read(sceneC)
+        // the top of each plane (rows are bottom up in readPixels)
+        const at = (x: number, y: number) => Array.from(c.slice((y * size + x) * 4, (y * size + x) * 4 + 3))
+        const top = Math.round(size * 0.7), bottom = Math.round(size * 0.3)
+        const lx = Math.round(size * 0.37), rx = Math.round(size * 0.63)
+        return {lit, tangentDiff, tangentError, uvError: shaderError, leftTop: at(lx, top), leftBottom: at(lx, bottom), rightTop: at(rx, top), rightBottom: at(rx, bottom), mapped: !!uvMaterial.map}
+    })
+    console.log('materialx per-object geometry', JSON.stringify(res))
+    expect(res.tangentError).toBe('')
+    expect(res.lit).toBeGreaterThan(500)
+    // the instance rotation reaches the world tangent as the object rotation does
+    expect(res.tangentDiff).toBeLessThanOrEqual(3)
+    expect(res.uvError).toBe('')
+    expect(res.mapped).toBe(true)
+    // three.js geometry: the image as it is, red on top
+    expect(res.leftTop[0]).toBeGreaterThan(200)
+    expect(res.leftBottom[2]).toBeGreaterThan(200)
+    // glTF geometry, same material: flipped in V as MaterialXView, blue on top
+    expect(res.rightTop[2]).toBeGreaterThan(200)
+    expect(res.rightBottom[0]).toBeGreaterThan(200)
+})

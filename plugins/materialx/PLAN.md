@@ -119,11 +119,12 @@ r186 `MaterialXLoader`, `WebGPURenderer`) 27.8 dB.
   the bottom left (its glTF loader flips V, `CgltfLoader.cpp`: `1.0f - v`; it keeps the glTF tangents and bitangents),
   glTF meshes in three.js have it at the top left. Fix (approved, a core part): `geometry.userData.uvOrigin`, set to
   `top-left` by `GLTFLoader2` and saved by `GLTFExporter2` (`bottom-left` written for three.js geometries); the
-  extension flips the texture coordinates with `MX_UV_TOP_LEFT` (`mx_texcoord` in `uv_vertex` for the maps and in the
-  generated vertex code), a define of the material set in `onObjectRender` from the mesh. Derivative tangent frames
-  follow the flipped uvs; tangent attributes are kept, as MaterialXView keeps them. Not a uniform per object: three.js
-  uploads the uniforms of a material again only when another material was drawn in between. Meshes of both origins
-  sharing a material keep the first define (warned). After: `nodes/image*` 9.6 -> 27.6 dB, `boombox` 14.7 -> 26.3 dB
+  extension flips the texture coordinates with the `mx_uv_top_left` uniform (`mx_texcoord` in `uv_vertex` for the
+  maps and in the generated vertex code), set in `onObjectRender` for each mesh; three.js uploads the uniforms of a
+  material only when another material was drawn before it, so the extension calls `renderer.resetCurrentMaterial()`
+  (three-modded, as GBufferMaterial does) when the same material is drawn with another value. One material works on
+  meshes of both origins. Derivative tangent frames follow the flipped uvs; tangent attributes are kept, as
+  MaterialXView keeps them. After: `nodes/image*` 9.6 -> 27.6 dB, `boombox` 14.7 -> 26.3 dB
   (three.js-current 28.8), `nodes` (43 textured materials) 25.8 dB against three.js-current 22.1.
 - **`constant` address mode (open).** All reference renderers show the default colour on `image_addressmode_constant`
   (the visible uvs are outside the image); the maps use clamp to edge (WebGL 2 has no border colour), 10.5 dB.

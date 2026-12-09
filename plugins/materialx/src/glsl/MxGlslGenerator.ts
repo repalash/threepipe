@@ -5,16 +5,13 @@ import type {MxTarget} from '../surfaces'
 import {texColorSpaceKind} from '../MxBinder'
 
 /**
- * The texture coordinates of MaterialX from a uv attribute: (0, 0) at the bottom left of the images. Flipped in V with
- * `MX_UV_TOP_LEFT`, defined by the material extension for a geometry whose uv origin is the top left (glTF), as
- * MaterialXView flips the uvs of glTF meshes (`CgltfLoader.cpp`).
+ * The texture coordinates of MaterialX from a uv attribute: (0, 0) at the bottom left of the images. Flipped in V when
+ * `mx_uv_top_left` is 1, set by the material extension for each mesh whose geometry has its uv origin at the top left
+ * (glTF), as MaterialXView flips the uvs of glTF meshes (`CgltfLoader.cpp`).
  */
-export const MX_TEXCOORD_GLSL = `vec2 mx_texcoord( vec2 uv ) {
-#ifdef MX_UV_TOP_LEFT
-    return vec2( uv.x, 1.0 - uv.y );
-#else
-    return uv;
-#endif
+export const MX_TEXCOORD_GLSL = `uniform float mx_uv_top_left;
+vec2 mx_texcoord( vec2 uv ) {
+    return mx_uv_top_left > 0.5 ? vec2( uv.x, 1.0 - uv.y ) : uv;
 }`
 
 /** A texture sampled by the generated code: one `sampler2D` uniform */
@@ -546,7 +543,8 @@ void mx_tangent_frame(vec3 pos, vec3 N, vec2 uv, out vec3 T, out vec3 B) {
         if (['Tobject', 'Tworld', 'Bobject', 'Bworld'].some(n => g.has(n))) {
             lines.push('#ifdef USE_TANGENT')
             if (g.has('Tobject') || g.has('Bobject')) lines.push('mxv_Tobject = tangent.xyz;')
-            if (g.has('Tworld') || g.has('Bworld')) lines.push('mxv_Tworld = normalize( ( modelMatrix * vec4( tangent.xyz, 0.0 ) ).xyz );')
+            // as mxv_Nworld: the tangent of defaultnormal_vertex, with the batching, instancing and skinning transforms
+            if (g.has('Tworld') || g.has('Bworld')) lines.push(this.unlit ? 'mxv_Tworld = normalize( ( modelMatrix * vec4( tangent.xyz, 0.0 ) ).xyz );' : 'mxv_Tworld = inverseTransformDirection( transformedTangent, viewMatrix );')
             lines.push('mxv_tangentW = tangent.w;', '#endif')
         }
         if (g.has('uv0')) lines.push('mxv_uv0 = mx_texcoord( uv );')

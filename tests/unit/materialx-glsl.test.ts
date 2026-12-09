@@ -3,7 +3,7 @@
  * generated from the genglsl implementations of the MaterialX standard library.
  * Shader compilation itself is checked in the browser by the materialx-load example.
  */
-import {beforeAll, describe, expect, it, vi} from 'vitest'
+import {beforeAll, describe, expect, it} from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {MxDocument} from '../../plugins/materialx/src/MxDocument'
@@ -122,6 +122,14 @@ describe('MxGlslGenerator', () => {
         expect(program.vertexPars).toContain('varying vec3 mxv_Pworld;')
         expect(program.vertexMain).toContain('mxv_Pworld = ')
         expect(program.fragmentMain).toContain('mx_Nworld')
+    })
+
+    it('reads the world space tangent from the tangent of defaultnormal_vertex (instancing, batching, skinning)', () => {
+        const {program} = compile(surfaceDoc(`
+  <tangent name="tw" type="vector3"><input name="space" type="string" value="world" /></tangent>
+  <convert name="n" type="color3"><input name="in" type="vector3" nodename="tw" /></convert>`))
+        expect(program.vertexMain).toContain('mxv_Tworld = inverseTransformDirection( transformedTangent, viewMatrix );')
+        expect(program.vertexMain).not.toContain('modelMatrix * vec4( tangent.xyz')
     })
 
     it('transforms between spaces as HwTransformNode: a matrix only from object to world and back', () => {
@@ -370,38 +378,36 @@ describe('MaterialXLoader with generated targets', () => {
         expect(vs).toContain('vMapUv = ( mapTransform * vec3( mx_texcoord( MAP_UV ), 1 ) ).xy;')
         expect(vs).not.toMatch(/vec3\( (uv|[A-Z_]+_UV), 1 \)/)
 
-        // the define follows the geometry of the mesh rendered
+        expect(shader.uniforms.mx_uv_top_left).toBe(ext.uvTopLeftUniform)
+
+        // the uniform follows the geometry of each mesh drawn, one material on both
         const gltfMesh = new tp.Mesh2(new tp.BufferGeometry2(), m)
         gltfMesh.geometry.userData.uvOrigin = 'top-left'
         const mesh = new tp.Mesh2(new tp.BufferGeometry2(), m)
-        m.appliedMeshes = new Set([gltfMesh])
+        let resets = 0
+        const renderer = {resetCurrentMaterial: () => resets++} as any
         const version = m.version
-        ext.onObjectRender!(gltfMesh, m, undefined as any)
-        expect(m.defines.MX_UV_TOP_LEFT).toBe(1)
-        expect(m.version).toBeGreaterThan(version) // recompiled
-        m.appliedMeshes = new Set([mesh]) // moved to a three.js geometry
-        ext.onObjectRender!(mesh, m, undefined as any)
-        expect(m.defines.MX_UV_TOP_LEFT).toBeUndefined()
-
-        // meshes of both origins: the define is kept, warned once
-        m.appliedMeshes = new Set([mesh, gltfMesh])
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-        ext.onObjectRender!(gltfMesh, m, undefined as any)
-        ext.onObjectRender!(gltfMesh, m, undefined as any)
-        expect(m.defines.MX_UV_TOP_LEFT).toBeUndefined()
-        expect(warn).toHaveBeenCalledTimes(1)
-        warn.mockRestore()
+        ext.onObjectRender!(gltfMesh, m, renderer)
+        expect(ext.uvTopLeftUniform.value).toBe(1)
+        expect(resets).toBe(1) // uploaded again: the material was drawn with 0 before
+        ext.onObjectRender!(gltfMesh, m, renderer)
+        expect(resets).toBe(1) // same value: no upload
+        ext.onObjectRender!(mesh, m, renderer)
+        expect(ext.uvTopLeftUniform.value).toBe(0)
+        expect(resets).toBe(2)
+        expect(m.version).toBe(version) // not recompiled
 
         // a material with no texture coordinates is not changed
         const plain = new tp.PhysicalMaterial()
-        ext.onObjectRender!(gltfMesh, plain, undefined as any)
-        expect(plain.defines?.MX_UV_TOP_LEFT).toBeUndefined()
+        ext.onObjectRender!(gltfMesh, plain, renderer)
+        expect(ext.uvTopLeftUniform.value).toBe(0)
+        expect(resets).toBe(2)
     })
 
     it('reads the texture coordinates of generated code through mx_texcoord', () => {
         const {program: p} = compile(read('standard_surface_brick_procedural.mtlx'))
         expect(p.vertexPars).toContain('vec2 mx_texcoord( vec2 uv )')
-        expect(p.vertexPars).toContain('#ifdef MX_UV_TOP_LEFT')
+        expect(p.vertexPars).toContain('uniform float mx_uv_top_left;')
         expect(p.vertexMain).toContain('mxv_uv0 = mx_texcoord( uv );')
         expect(p.vertexMain).not.toMatch(/mxv_uv\d = uv\d?;/)
     })
