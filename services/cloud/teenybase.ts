@@ -67,6 +67,7 @@ export default {
             // who served the app when it was approved: the grant only applies while the same user owns that scope
             {name: 'app_owner', type: 'text', sqlType: 'text'},
         ],
+        indexes: [{fields: ['owner_id']}], // the account page lists a user's links
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
