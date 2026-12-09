@@ -409,3 +409,21 @@ test('a mesh with a material array traces its groups only: none, no triangles (a
     expect(tracer.triangleCount).toBe(sphere.index!.count / 3)
 })
 
+test('the BVH is built again when a mesh changes between a material and an array of it, with the same geometry', () => {
+    const scene = new Scene()
+    const traced = new MeshPhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
+    const sphere = new SphereGeometry(1, 8, 4) // no groups: [traced] draws nothing, traced the whole sphere
+    const mesh = new Mesh<SphereGeometry, Material | Material[]>(sphere, traced)
+    scene.add(mesh)
+    scene.updateMatrixWorld()
+    const tracer = new TransmissionGlassTracer(bvhLib as unknown as TransmissionTracerBVHLib)
+    tracer.isTracedMaterial = m => m === traced
+    tracer.update(scene, camera)
+    expect(tracer.triangleCount).toBe(sphere.index!.count / 3)
+    mesh.material = [traced]
+    tracer.update(scene, camera)
+    expect(tracer.triangleCount).toBe(0)
+    mesh.material = traced
+    tracer.update(scene, camera)
+    expect(tracer.triangleCount).toBe(sphere.index!.count / 3)
+})

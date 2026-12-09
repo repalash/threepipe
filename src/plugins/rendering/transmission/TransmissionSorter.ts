@@ -171,9 +171,10 @@ export class TransmissionSorter {
         const global = clipping?.clippingPlanes ?? []
         const key = planesKey(global) + (local ? 'l' : '') + '|' + objects.map(o => {
             const mesh = o as any
-            // which materials are volumes: with several, the surfaces of the groups of the others are not walls
+            // which materials are volumes: with several, the surfaces of the groups of the others are not walls. A
+            // material array ('[') has walls in its groups only, a single material in the whole geometry: [mat] is not mat
             const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material | undefined)[]
-            return o.uuid + transmissionGeometryKey(mesh.geometry) + mats.map(m => m && wallOf(m, isVolume) ?
+            return o.uuid + transmissionGeometryKey(mesh.geometry) + (Array.isArray(mesh.material) ? '[' : '') + mats.map(m => m && wallOf(m, isVolume) ?
                 'v' + (transmissionDisplaces(m) ? 'd' : '') + (local && m.clippingPlanes?.length ? (m.clipIntersection ? 'i' : 'u') + planesKey(m.clippingPlanes) : '') : '-').join('') +
                 (mesh.isInstancedMesh ? mesh.instanceMatrix.version + '.' + mesh.count : '') +
                 (mesh.isBatchedMesh ? sphereKey(mesh.boundingSphere) : '') + (mesh.isSkinnedMesh ? sphereKey(this._posed.get(o)) : '') +

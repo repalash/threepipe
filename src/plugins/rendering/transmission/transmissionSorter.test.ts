@@ -293,6 +293,22 @@ test('a mesh with a material array and no groups draws nothing (as three), and c
     expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
 })
 
+test('the containers are found again when a volume changes between a material and an array of it, with the same geometry', () => {
+    const {scene, camera, outer, liquid} = makeScene()
+    outer.geometry.clearGroups() // [material] has no walls then, the material alone the whole geometry
+    const material = glass(1.5)
+    outer.material = material
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+    outer.material = [material] as any
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBe(1)
+    outer.material = material
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
+})
+
 test('a volume does not contain an object where its clipping cuts it away', () => {
     const {scene, camera, outer, liquid} = makeScene()
     const sorter = new TransmissionSorter()
