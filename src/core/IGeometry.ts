@@ -32,6 +32,20 @@ export interface IGeometryUserData extends IImportResultUserData{
         type: string
     }
 
+    /**
+     * Where (0, 0) of the uv attributes is on an image. `bottom-left` (the default, when not set) is the convention of
+     * three.js geometries and of OpenGL; `top-left` is the convention of glTF (`GLTFLoader2` sets it on the geometries
+     * it loads, three.js loads glTF textures with `flipY = false` to match).
+     *
+     * three.js materials don't read it: the textures of a material are made for its geometry. A material whose
+     * textures follow a convention of their own reads it, e.g. a MaterialX material (bottom-left, as MaterialXView flips
+     * glTF uvs), to flip the texture coordinates on a `top-left` geometry.
+     *
+     * Saved in glTF (as `extras` of the primitives); `GLTFExporter2` writes `bottom-left` for a geometry with uvs that
+     * does not have it, so it is not read as `top-left` when loaded again.
+     */
+    uvOrigin?: 'top-left' | 'bottom-left'
+
     [key: string]: any
 }
 export interface IGeometry<Attributes extends NormalOrGLBufferAttributes = NormalBufferAttributes, TE extends IGeometryEventMap = IGeometryEventMap> extends BufferGeometry<Attributes, TE>, IUiConfigContainer {
