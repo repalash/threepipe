@@ -123,7 +123,7 @@ test('a partly diffuse material (transmission < 1) is in no group of the sorter,
     expect(media.texture.image.data[7]).toBe(Math.fround(0.4))
 })
 
-test('a traced material is drawn with sphere on an object that is not in the BVH (instanced), also while the BVH is ready', async() => {
+test('a traced material is drawn with sphere where its surfaces are not in the BVH (an instanced mesh, a displaced group), also while the BVH is ready', async() => {
     const bvhLib = await import('three-mesh-bvh')
     const plugin = new tp.TransmissionPlugin()
     plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
@@ -144,4 +144,15 @@ test('a traced material is drawn with sphere on an object that is not in the BVH
     const sphere = tp.TRANSMISSION_REFRACTION_MODELS.indexOf('sphere')
     expect(plugin.refractionDefines(glass, {userData: {}}, mesh).model).toBe(traced)
     expect(plugin.refractionDefines(glass, {userData: {}}, instanced).model).toBe(sphere)
+    // a mesh with a material array is in the BVH with its traced groups: a group whose material is left out of it
+    // (displaced) is drawn with sphere
+    const displaced = new tp.PhysicalMaterial({transmission: 1, thickness: 1, displacementMap: new tp.Texture(), displacementScale: 0.1})
+    const both = new tp.Mesh(new tp.BoxGeometry(), [glass, displaced, glass, glass, glass, glass])
+    both.position.x = 3
+    scene.add(both)
+    scene.updateMatrixWorld()
+    plugin.tracer.update(scene, camera)
+    expect(plugin.tracer.traces(both)).toBe(true)
+    expect(plugin.refractionDefines(glass, {userData: {}}, both).model).toBe(traced)
+    expect(plugin.refractionDefines(displaced, {userData: {}}, both).model).toBe(sphere)
 })

@@ -557,9 +557,11 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * @internal for the refraction extension: the defines of this render of a material (all 0: not patched, three's
      * shader). The G-buffer and the back faces are of the main view only, so only screen-space renders while the
      * plugin is enabled get a model or the depth. A 'traced' material is 'sphere' until the BVH can be read
-     * (three-mesh-bvh loaded, {@link TransmissionGlassTracer.ready}), and on an `object` whose surfaces are not in the
-     * BVH (instanced, batched, skinned, morphed: {@link TransmissionGlassTracer.traces}), even when the material is
-     * traced on other meshes: its ray would start inside the glass and find no surface to leave it by.
+     * (three-mesh-bvh loaded, {@link TransmissionGlassTracer.ready}), and where the drawn surfaces are not in the BVH,
+     * even when the material is traced on other meshes or groups: a material left out of it (alpha cut, displacement:
+     * {@link TransmissionGlassTracer.tracesMaterial}; on a mesh with a material array the other groups can still be in
+     * it), or an `object` that is not in it (instanced, batched, skinned, morphed: {@link TransmissionGlassTracer.traces}).
+     * Its ray would start inside the glass and find no surface to leave it by.
      */
     refractionDefines(material: Material, renderer: WebGLRenderer, object?: Object3D): {depthAware: 0 | 1, model: number, depth: 0 | 1} {
         const ud = (renderer as IWebGLRenderer).userData
@@ -572,7 +574,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const depthAware = depth && this.mode === 'depth-aware' && !!target && this._pass.enabled &&
             ud?.transmissionRenderTarget === target ? 1 : 0 // the chain is sampled, not the mipmaps
         let modelName = this.refractionModelOf(material)
-        if (modelName === 'traced' && !(object ? this.tracer.traces(object) : this.tracer.ready)) modelName = 'sphere'
+        if (modelName === 'traced' && (!this.tracer.ready || !this.tracer.tracesMaterial(material) || object && !this.tracer.traces(object)))
+            modelName = 'sphere'
         const model = TRANSMISSION_REFRACTION_MODELS.indexOf(modelName)
         return {depthAware, model, depth}
     }
