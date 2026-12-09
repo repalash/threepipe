@@ -2641,5 +2641,10 @@ test('transmission-plugin', async({page}, testInfo) => {
         await page.waitForTimeout(500)
         await screenshotMatch(page, testInfo, 'model-' + model)
     }
+    // an opaque ring inside a ball, close to other glass: the trace reads the depth at texel centres (no streaks)
+    await card('Refraction').selectOption({label: 'backface'})
+    await card('Scene').selectOption({label: 'Glass balls, ring and pillars'})
+    await page.waitForTimeout(1500)
+    await screenshotMatch(page, testInfo, 'scene-balls')
     expect(shaderErrors(), 'no shader errors').toEqual([])
 })
