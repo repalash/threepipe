@@ -53,6 +53,13 @@ describe('MxExpr', () => {
         expect(mxOp('mix', 'color3', [tex, a, mxConst('float', 0)])).toBe(tex)
     })
 
+    it('converts colour constants of a document whose root has a colour space (once, not again in the transform)', () => {
+        const {mapping, doc} = load(surfaceDoc('<constant name="n" type="color3"><input name="value" type="color3" value="0.5, 0.5, 0.5" /></constant>')
+            .replace('<materialx version="1.39">', '<materialx version="1.39" colorspace="srgb_texture">'))
+        expect(round((mapping.targets.color as {v: number[]}).v)).toEqual([0.214041, 0.214041, 0.214041])
+        expect(doc.messages).toEqual([])
+    })
+
     it('folds a switch with a constant selector as NG_switch: in1 below 1, 0 from 10', () => {
         const sw = (which: number) => {
             const ins = Array.from({length: 10}, (_, i) => `<input name="in${i + 1}" type="color3" value="${(i + 1) / 10}, 0, 0" />`).join('')

@@ -165,7 +165,9 @@ export class MxLifter {
     constructor(graph: MxGraph, options: MxLifterOptions = {}) {
         this.graph = graph
         this.workingColorSpace = options.workingColorSpace ?? 'lin_rec709'
-        this._synthetic = new MxElement('nodegraph', {name: '__mx_colorspace'}, graph.doc.root)
+        // in the working colour space: its values are converted already, they do not inherit the colour space of the
+        // document root (which would convert them again, endlessly)
+        this._synthetic = new MxElement('nodegraph', {name: '__mx_colorspace', colorspace: this.workingColorSpace}, graph.doc.root)
         this._syntheticScope = {graph: this._synthetic, parent: graph.rootScope, prefix: '__mx_colorspace/'}
     }
 
