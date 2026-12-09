@@ -45,6 +45,6 @@ material.attenuationDistance = 0.08 // a typical path through the object, in wor
 
 The colour then follows the path inside the glass: thick parts are deeper, thin parts lighter, and objects inside (a mosquito in amber, the stems in a vase) keep their contrast.
 
-The base colour (`color`, `map`) also tints transmitted light, but at the surface, and renderers disagree on how often: three.js (and threepipe and webgi in real time) tint once, while the path tracer (`@threepipe/plugin-path-tracing`, three-gpu-pathtracer) tints at every surface the light crosses, twice through a solid. Glass coloured with the base colour looks lighter in one and much darker in the other, and the light from inside is tinted like the light from behind.
+The base colour (`color`, `map`) also tints the light that passes through, but at the surface, and renderers disagree on how often: three.js and threepipe tint once, the path tracer (`@threepipe/plugin-path-tracing`) at every surface the light crosses, twice through a solid. Glass coloured with the base colour looks much darker path traced, and objects inside lose their contrast.
 
 `attenuationDistance` is measured in world units, and three.js measures the path inside in world units too: scaling the model (`autoScale` when loading, or the object's scale) changes how deep the colour is. Set it after scaling, or scale it with the model.
