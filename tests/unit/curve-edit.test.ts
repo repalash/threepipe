@@ -549,3 +549,76 @@ describe('corners: sharp and smooth points', () => {
         expect((tp.getCurveEditPoints(flat)[0].vec as any).isVector2).toBe(true)
     })
 })
+
+describe('convertCurve and the Curve Type dropdown', () => {
+    const anchors = (c: any) => tp.getCurveEditPoints(c).filter(p => p.kind === 'anchor').map(p => arr(p.vec))
+    const sameShape = (a: any, b: any, n = 8) => {
+        for (let i = 0; i <= n; i++) near(a.getPoint(i / n), arr(b.getPoint(i / n)), 1e-4)
+    }
+
+    test('a pen path: a spline through its points, a line from end to end, a cubic with its outer handles', () => {
+        const pen = penPath()
+        const spline = tp.convertCurve(pen, 'CatmullRomCurve3') as CatmullRomCurve3
+        expect(spline.type).toBe('CatmullRomCurve3')
+        expect(spline.points.map(arr)).toEqual([[0, 0, 0], [2, 0, 0], [4, 0, 0]])
+        expect(spline.closed).toBe(false)
+        expect((tp.convertCurve(penPath(true), 'CatmullRomCurve3') as CatmullRomCurve3).closed).toBe(true)
+        const line = tp.convertCurve(pen, 'LineCurve3') as LineCurve3
+        expect([arr(line.v1), arr(line.v2)]).toEqual([[0, 0, 0], [4, 0, 0]])
+        const cubic = tp.convertCurve(pen, 'CubicBezierCurve3') as CubicBezierCurve3
+        expect([cubic.v0, cubic.v1, cubic.v2, cubic.v3].map(arr)).toEqual([[0, 0, 0], [0, 1, 0], [4, -1, 0], [4, 0, 0]])
+        // the curve is not changed, and shares no vector with the result
+        expect(anchors(pen)).toEqual([[0, 0, 0], [2, 0, 0], [4, 0, 0]])
+        expect(tp.getCurveVectors(pen).some(x => tp.getCurveVectors(cubic).includes(x))).toBe(false)
+    })
+
+    test('the same shape where the type can keep it: a line as a cubic or a path, a quadratic and back, a spline as a path', () => {
+        const line = new LineCurve3(v(0, 0, 0), v(3, 1, 0))
+        // straight: each point on the line (handles on the anchors space the points differently along it)
+        const straight = (c: any) => {
+            for (let i = 0; i <= 8; i++) {
+                const q = c.getPoint(i / 8)
+                expect(Math.abs(q.x - 3 * q.y)).toBeLessThan(1e-6)
+                expect(q.x).toBeGreaterThanOrEqual(-1e-6)
+                expect(q.x).toBeLessThanOrEqual(3 + 1e-6)
+            }
+        }
+        straight(tp.convertCurve(line, 'CubicBezierCurve3'))
+        sameShape(tp.convertCurve(line, 'QuadraticBezierCurve3'), line)
+        const path = tp.convertCurve(line, 'CurvePath3') as InstanceType<typeof tp.CurvePath3>
+        expect(path.type).toBe('CurvePath3')
+        straight(path)
+        const quad = new QuadraticBezierCurve3(v(0, 0, 0), v(1, 2, 0), v(2, 0, 0))
+        const back = tp.convertCurve(tp.convertCurve(quad, 'CubicBezierCurve3')!, 'QuadraticBezierCurve3') as QuadraticBezierCurve3
+        expect(arr(back.v1)).toEqual([1, 2, 0])
+        const spline = new CatmullRomCurve3([v(0, 0, 0), v(1, 1, 0), v(2, 0, 0), v(3, 1, 0)], true, 'catmullrom', 0.5)
+        const loop = tp.convertCurve(spline, 'CurvePath3') as InstanceType<typeof tp.CurvePath3>
+        expect(loop.curves).toHaveLength(4)
+        expect(loop.autoClose).toBe(true)
+        // the joints stay shared
+        expect((loop.curves[0] as CubicBezierCurve3).v3).toBe((loop.curves[1] as CubicBezierCurve3).v0)
+        near(loop.curves[1].getPoint(0.5), arr(spline.getPoint(1.5 / 4)), 1e-4)
+    })
+
+    test('2D and 3D: a 3D path as a 2D spline loses z; an ellipse is null', () => {
+        const path = tp.convertCurve(penPath(), 'CurvePath') as any
+        expect(path.type).toBe('CurvePath')
+        expect((path.curves[0].v0 as any).isVector2).toBe(true)
+        const flat = tp.convertCurve(new LineCurve3(v(0, 0, 5), v(1, 1, 5)), 'SplineCurve') as SplineCurve
+        expect(flat.points.map(p => [p.x, p.y])).toEqual([[0, 0], [1, 1]])
+        expect(tp.convertCurve(new EllipseCurve(0, 0, 1, 1) as any, 'CurvePath3')).toBeNull()
+        expect(tp.convertCurve(penPath(), 'EllipseCurve')).toBeNull()
+    })
+
+    test('the Curve Type dropdown keeps the points of a pen path; an ellipse keeps its values by name', () => {
+        const changed: any[] = []
+        const dropdown = tp.createCurveTypeDropdown(penPath(), c => changed.push(c)) as any
+        expect(dropdown.getValue()).toBe('CurvePath3')
+        dropdown.setValue('CatmullRomCurve3')
+        expect(changed[0].type).toBe('CatmullRomCurve3')
+        expect(changed[0].points.map(arr)).toEqual([[0, 0, 0], [2, 0, 0], [4, 0, 0]])
+        const ellipse = new EllipseCurve(1, 2, 3, 4)
+        tp.createCurveTypeDropdown(ellipse as any, c => changed.push(c)).setValue!('ArcCurve' as any, undefined as any)
+        expect([changed[1].type, changed[1].aX, changed[1].aY, changed[1].xRadius]).toEqual(['ArcCurve', 1, 2, 3])
+    })
+})

@@ -1,4 +1,5 @@
 import {
+    CatmullRomCurve3,
     CubicBezierCurve,
     CubicBezierCurve3,
     Curve,
@@ -7,6 +8,7 @@ import {
     LineCurve3,
     QuadraticBezierCurve,
     QuadraticBezierCurve3,
+    SplineCurve,
     Vector2,
     Vector3,
 } from 'three'
@@ -827,4 +829,66 @@ export function setCurveSmooth<T extends Curve<any>>(curve: T, smooth: boolean):
     points.forEach((q, i) => q.kind === 'anchor' && smoothAnchor(points, parts, i, smooth))
     updateCurveArcLengths(next)
     return next
+}
+
+/** The curve types of {@link convertCurve} */
+export type ConvertCurveType = 'LineCurve' | 'LineCurve3' | 'QuadraticBezierCurve' | 'QuadraticBezierCurve3' |
+    'CubicBezierCurve' | 'CubicBezierCurve3' | 'SplineCurve' | 'CatmullRomCurve3' | 'CurvePath' | 'CurvePath3'
+
+/**
+ * The curve as another type, from its points (see {@link curveToBezier}), with its shape as far as the type can keep it:
+ * - a path (`CurvePath`, `CurvePath3`): the curve as cubic Beziers with shared joints, the same shape (closed stays
+ *   closed, `autoClose`),
+ * - a spline (`SplineCurve`, `CatmullRomCurve3`): through each anchor of the curve (a closed curve gives a closed
+ *   `CatmullRomCurve3`),
+ * - a cubic Bezier: from the first anchor to the last one, with the outer handles (the same shape for one segment: a
+ *   line stays straight, a quadratic Bezier stays the same),
+ * - a quadratic Bezier: from the first anchor to the last one, with the control point that is nearest to the cubic
+ *   (the same for a line, a quadratic Bezier, or a cubic that was one),
+ * - a line: from the first anchor to the last one.
+ *
+ * A type ending in `3` is 3D, else 2D (a 3D point loses `z`). The result is a new curve; null for a curve that has no
+ * anchors to convert (an ellipse, an arc) or another type.
+ */
+export function convertCurve(curve: Curve<any>, type: ConvertCurveType | string): Curve<any> | null {
+    const res = curveToBezier(curve)
+    if (!res) return null
+    const is3 = type.endsWith('3')
+    // the same vector for the same vector of the curve, so the joints stay shared
+    const map = new Map<CurveVector, any>()
+    const v = (p: CurveVector) => {
+        let q = map.get(p)
+        if (!q) map.set(p, q = is3 ? toV3(p) : new Vector2(p.x, p.y))
+        return q
+    }
+    const cubics: any[] = leaves(res.curve, '', []).map(l => l.curve)
+    const first = cubics[0], last = cubics[cubics.length - 1]
+    const a = v(first.v0), b = v(last.v3)
+    switch (type) {
+    case 'LineCurve': return new LineCurve(a, b)
+    case 'LineCurve3': return new LineCurve3(a, b)
+    case 'CubicBezierCurve': return new CubicBezierCurve(a, v(first.v1), v(last.v2), b)
+    case 'CubicBezierCurve3': return new CubicBezierCurve3(a, v(first.v1), v(last.v2), b)
+    case 'QuadraticBezierCurve':
+    case 'QuadraticBezierCurve3': {
+        // (3 (c1 + c2) - (a + b)) / 4: the control point of a cubic that is an elevated quadratic Bezier
+        const c = v(first.v1).clone().add(v(last.v2)).multiplyScalar(3).sub(a).sub(b).multiplyScalar(0.25)
+        return is3 ? new QuadraticBezierCurve3(a, c, b) : new QuadraticBezierCurve(a, c, b)
+    }
+    case 'SplineCurve':
+    case 'CatmullRomCurve3': {
+        const points = getCurveEditPoints(curve).filter(p => p.kind === 'anchor').map(p => v(p.vec))
+        if (points.length < 2) return null
+        return is3 ? new CatmullRomCurve3(points, !!getCurveEnds(curve)?.closed) : new SplineCurve(points)
+    }
+    case 'CurvePath':
+    case 'CurvePath3': {
+        const path = newPath(is3)
+        for (const c of cubics) path.curves.push(new ((is3 ? CubicBezierCurve3 : CubicBezierCurve) as any)(v(c.v0), v(c.v1), v(c.v2), v(c.v3)))
+        if (getCurveEnds(curve)?.closed) path.autoClose = true
+        updateCurveArcLengths(path)
+        return path
+    }
+    default: return null
+    }
 }
