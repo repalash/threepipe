@@ -74,7 +74,8 @@ async function init() {
     camA.addEventListener('cameraUpdate', syncCamera)
     syncCamera()
 
-    const state = {opacity: 0.5, spin: true}
+    // the knot stands still in the tests, so their screenshot does not depend on how many frames ran before it
+    const state = {opacity: 0.5, spin: !window.TESTING}
     const setOpacity = () => {
         for (const panel of [...a.panels, ...b.panels]) {
             panel.material.opacity = state.opacity
