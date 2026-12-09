@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - `TransmissionPlugin`: rough and thick glass for `PhysicalMaterial` with `transmission`. `mode`: the blur of the scene behind rough glass, three's mipmaps (`mipmap`), a Gaussian mip chain (`gaussian`, `TransmissionBlurPass`), or the chain with the level from the distance to the surface behind the glass (`depth-aware`, the default; G-buffer depth). `refractionModel`: refraction at the front and at the back surface of the object (`backface`, the default, from `TransmissionBackfacePass`), a sphere or slab proxy, no offset (`thin`) or three's step (`fixed`), and the exit ray traced to the opaque scene in screen space. A material can have its own model (`userData.transmissionRefractionModel`, Refraction model in its UI). Examples `transmission-plugin` (scenes, options and debug views), `transmission-test` and `transmission-models-test`
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
+- Add [Publishing guide](./website/guide/publishing.md), and `tests/SKILL.md`, `tests/SKILL-interactive-tests.md` — docs for the test setup and for writing interactive tests
 
 ### Changed
 
@@ -183,8 +184,6 @@ All notable changes to this project will be documented in this file.
 - Switch `three` and `@types/three` dependencies from GitHub Releases tgz URLs to npm packages using `npm:` aliases
   - [`three-modded`](https://www.npmjs.com/package/three-modded) ([GitHub](https://github.com/repalash/three.js-modded))
   - [`three-types-modded`](https://www.npmjs.com/package/three-types-modded) ([GitHub](https://github.com/repalash/three-ts-types))
-- Fix Playwright e2e runs crashing with `Cannot redefine property: Symbol($$jest-matchers-object)` when vitest tests exist in `tests/unit` — playwright's default `testMatch` also matches `.test.ts`, added `**/tests/unit/**` to `testIgnore` in `playwright.config.ts`
-- Add [Publishing guide](./website/guide/publishing.md), and `tests/SKILL.md`, `tests/SKILL-interactive-tests.md` — docs for the test setup and for writing interactive tests
 - Set up CI/CD with OIDC trusted publishing for both `three-modded` and `three-types-modded` npm packages
 - Upgrade `three` from v0.163.10003 to v0.168.10008 (see details below)
 - Fix `Iterator.forEach()` — use `Array.from()` for Map.keys() iteration (pre-node22 compat)
