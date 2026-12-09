@@ -30,7 +30,6 @@ import {
     RepeatWrapping,
     Scene,
     ShapeUtils,
-    Source,
     SpotLight2,
     SRGBColorSpace,
     Texture,
@@ -141,38 +140,6 @@ function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl
 }
 
 /**
- * Vertically flip a DataTexture's pixel rows into a PRIVATE copy and reseat its `source`.
- *
- * Why: EXR/HDR import as `DataTexture`s with `flipY=false`, while the blend importer's raster maps
- * (jpg/png via the AssetImporter) import as image textures with `flipY=true`. WebGL's `UNPACK_FLIP_Y`
- * only applies to DOM/ImageBitmap uploads, NOT to `ArrayBufferView` (DataTexture) uploads — so a data
- * map ends up sampled vertically mirrored relative to the raster maps on the SAME UVs. On a material
- * that mixes them (e.g. jpg base color + EXR normal/roughness) the normal/rough/displacement detail
- * lands upside-down and fights the diffuse — the normal map appears not to work. Pre-flipping the data
- * makes a `flipY=false` data texture sample identically to a `flipY=true` raster, restoring alignment;
- * three + Blender share the OpenGL (`nor_gl`) green-up convention, so `normalScale` stays positive.
- *
- * The flip goes into a fresh typed array + `Source` so we never mutate the AssetImporter-CACHED source
- * (the same EXR is reused across materials — Plane and Sphere here share one normal map).
- */
-function flipDataTextureRowsY(tex: DataTexture): void {
-    const img: any = tex.image
-    const data: any = img?.data
-    if (!data?.length || !img.width || !img.height) return
-    const {width, height} = img
-    const elemsPerRow = data.length / height // width * channels-per-pixel
-    if (!Number.isInteger(elemsPerRow)) return
-    const flipped = new (data.constructor as new (n: number) => typeof data)(data.length)
-    for (let y = 0; y < height; y++) {
-        flipped.set(data.subarray(y * elemsPerRow, (y + 1) * elemsPerRow), (height - 1 - y) * elemsPerRow)
-    }
-    const newImage = {data: flipped, width, height}
-    tex.image = newImage
-    tex.source = new Source(newImage)
-    tex.needsUpdate = true
-}
-
-/**
  * Import a resolved external texture through threepipe's {@link IAssetImporter} — which selects the correct
  * loader per format (EXR/HDR/KTX2/JPG/PNG/WebP/...) and applies its cache and progress tracking, so any
  * format threepipe supports works, not just browser-native rasters. Resolves with the texture, or null for a
@@ -210,10 +177,12 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
         }
         // The importer's texture is cached and may be shared: the materials get clones (of its class, so a
         // HalfFloat/Float DataTexture of an EXR/HDR keeps its upload path).
-        // Align flipY=false data textures (EXR/HDR) to the flipY=true raster convention — see helper.
+        // EXR/HDR import as DataTextures with flipY false, their rows bottom-up, while image maps are flipped on
+        // upload (flipY true): a clone with flipY true samples like them on the same UVs. WebGL's UNPACK_FLIP_Y
+        // flips typed-array uploads too (checked in Chromium, 8-bit and float), so no copy of the pixels.
         if (imported.isDataTexture && imported.flipY === false) {
             const flipped = imported.clone() as DataTexture
-            flipDataTextureRowsY(flipped)
+            flipped.flipY = true
             return flipped
         }
         return imported
@@ -407,14 +376,16 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
                 const srgbVariants = new Map<Texture, Texture>()
                 rebuildExternalMaterials(objects, ctx, placeholders, (p, srgb) => {
                     const tex = results.get(blenderImagePath(p))
-                    if (!tex || !srgb || tex.colorSpace === SRGBColorSpace) return tex ?? null
+                    // a clone per use (each takes its node's wrap and UV transform)
+                    if (!tex) return null
+                    if (!srgb || tex.colorSpace === SRGBColorSpace) return tex.clone()
                     let s = srgbVariants.get(tex)
                     if (!s) {
                         s = tex.clone()
                         s.colorSpace = SRGBColorSpace
                         srgbVariants.set(tex, s)
                     }
-                    return s
+                    return s.clone()
                 })
             }
             reportTextureIssues(issues, url)

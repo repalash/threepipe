@@ -118,6 +118,11 @@ export interface Ctx {
     cageSources?: WeakMap<object, any>
     /** Set by the loader: the Blender material of each material it built, for `rebuildExternalMaterials` (`mesh.ts`). */
     materialSources?: WeakMap<object, any>
+    /**
+     * Set by the loader: the mesh vertex of each render vertex of the geometries it built (the builder, Mirror,
+     * Array and Solidify), for Solidify's topology (`meshVertices.ts`). Lives as long as this import.
+     */
+    meshVertices?: WeakMap<object, {of: Int32Array, count: number}>
 }
 
 /**

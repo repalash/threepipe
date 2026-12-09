@@ -6,6 +6,11 @@ import {describe, expect, it} from 'vitest'
 import * as THREE from 'threepipe'
 import {solidifyGeometry} from '../src/loader/solidify'
 import {createCtx} from '../src/loader/ctx'
+import {buildGeometry, MeshSource} from '../src/loader/meshBuilder'
+import {mirrorGeometry, MOD_MIR_AXIS_X as MIR_X, MOD_MIR_NO_MERGE as MIR_NO_MERGE} from '../src/loader/mirror'
+import {arrayGeometry} from '../src/loader/array'
+import {createMesh} from '../src/loader/mesh'
+import {fixturePath, loadBlend} from './fixtures'
 
 const ctx = createCtx(THREE)
 const RIM = 1, FLIP = 1 << 5, NOSHELL = 1 << 6
@@ -98,5 +103,77 @@ describe('Solidify', () => {
         const z = [out.attributes.position.array[2], out.attributes.position.array[6 * 3 + 2]].sort()
         expect(z[0]).toBeCloseTo(-0.1)
         expect(z[1]).toBeCloseTo(0.1)
+    })
+})
+
+// Topology from the mesh, not from positions: Blender's Solidify sees mesh vertices, so faces that only touch keep
+// their own edges, and Mirror and Array copies join only where those modifiers merge them.
+describe('Solidify topology', () => {
+    // Quads in Blender space (z up) facing +z, given as rows of [x0, x1]; `shared` joins neighbours at their edge.
+    function quads(spans: [number, number][], shared: boolean): MeshSource {
+        const positions: number[] = [], cornerVerts: number[] = [], faceOffsets = [0]
+        const vert = (x: number, y: number) => {
+            if (shared) for (let v = 0; v < positions.length / 3; v++)
+                if (positions[v * 3] === x && positions[v * 3 + 1] === y) return v
+            positions.push(x, y, 0)
+            return positions.length / 3 - 1
+        }
+        for (const [x0, x1] of spans) {
+            cornerVerts.push(vert(x0, 0), vert(x1, 0), vert(x1, 1), vert(x0, 1))
+            faceOffsets.push(cornerVerts.length)
+        }
+        return {positions, vertCount: positions.length / 3, cornerVerts, faceOffsets, faceCount: spans.length, materialSlots: 1, normalMode: 'vertex'}
+    }
+    const rimEdges = (out: any, input: any) => (out.index.count - 2 * input.index.count) / 6
+    const solid = (g: any) => solidifyGeometry(g, {offset: 0.1, offset_fac: -1, flag: RIM}, ctx)
+
+    it('keeps the edges of faces that only touch', () => {
+        const joined = buildGeometry(quads([[0, 1], [1, 2]], true), 'joined', ctx)
+        const apart = buildGeometry(quads([[0, 1], [1, 2]], false), 'apart', ctx)
+        expect(joined.attributes.position.count).toBe(apart.attributes.position.count - 2) // same positions, 2 more vertices
+        expect(rimEdges(solid(joined), joined)).toBe(6)
+        expect(rimEdges(solid(apart), apart)).toBe(8) // a rim between them too, as in Blender
+    })
+
+    it('joins Mirror copies on the plane only when merging', () => {
+        const half = buildGeometry(quads([[0, 1]], true), 'half', ctx)
+        const merged = mirrorGeometry(half, {flag: MIR_X, tolerance: 0.001}, ctx)
+        const apart = mirrorGeometry(half, {flag: MIR_X | MIR_NO_MERGE, tolerance: 0.001}, ctx)
+        expect(rimEdges(solid(merged), merged)).toBe(6)
+        expect(rimEdges(solid(apart), apart)).toBe(8)
+    })
+
+    it('joins Array copies only with Merge, as MOD_array does', () => {
+        const one = buildGeometry(quads([[0, 1]], true), 'one', ctx)
+        const array = (flags: number) => arrayGeometry(one, {count: 3, offset_type: 1 << 1, scale: [1, 0, 0], flags, merge_dist: 0.01}, ctx)
+        expect(rimEdges(solid(array(0)), array(0))).toBe(12)
+        expect(rimEdges(solid(array(1)), array(1))).toBe(8) // a 3 × 1 strip
+        // First Last: the first copy joins the last. Quads at x 0..1 and 3..4, three copies 1.5 apart: the last
+        // copy's 0..1 quad lands on the first copy's 3..4 one, and only First Last joins them; the merge then drops
+        // the duplicate face (mesh_merge_verts), as Blender 5.3 does: 5 faces, 20 open edges (solidify-topology-5.3.blend).
+        const two = buildGeometry(quads([[0, 1], [3, 4]], true), 'two', ctx)
+        const spaced = (flags: number) => arrayGeometry(two, {count: 3, offset_type: 1, offset: [1.5, 0, 0], flags, merge_dist: 0.01}, ctx)
+        expect(rimEdges(solid(spaced(1)), spaced(1))).toBe(24)
+        expect(spaced(3).index.count).toBe(spaced(1).index.count - 6)
+        expect(rimEdges(solid(spaced(3)), spaced(3))).toBe(20)
+    })
+})
+
+// solidify-topology-5.3.blend (bpy 5.3): Solidify after touching faces, Mirror and Array, with and without merging.
+// The triangle counts are Blender's own evaluated meshes (`mesh.loop_triangles`), printed when the file was made.
+const TOPOLOGY = fixturePath('solidify-topology-5.3.blend')
+describe.skipIf(!TOPOLOGY)('Solidify topology, as Blender 5.3 evaluates it', () => {
+    const blender: Record<string, number> = {
+        Touching: 24, Joined: 20, MirrorMerge: 20, MirrorApart: 24,
+        ArrayMerge: 28, ArrayApart: 36, ArrayNoFinal: 72, ArrayFinal: 60,
+    }
+    it('makes the same number of triangles', async() => {
+        const blend = await loadBlend(TOPOLOGY!)
+        const got: Record<string, number> = {}
+        for (const name of Object.keys(blender)) {
+            const o = (blend.objects.Object ?? []).find((x: any) => x.id?.name === 'OB' + name)
+            got[name] = (createMesh(o, new WeakMap(), createCtx(THREE) as any) as any).geometry.index.count / 3
+        }
+        expect(got).toEqual(blender)
     })
 })

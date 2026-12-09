@@ -183,9 +183,10 @@ function tgaTexture(bytes: Uint8Array, img: any, srgb: boolean, ctx: Ctx): Textu
 // Load the packed image of an Image Texture node. `srgb` for color maps (base/emissive); false for data maps.
 // Returns undefined when the image isn't packed, null when it is but can't be decoded here.
 //
-// Each packed image is decoded once per import and color space: the next node using it gets a clone, which
-// shares the image (and, on three r138+, the upload to the GPU) but has its own wrap and UV transform. It used
-// to be decoded again for every use: 44 decodes for 37 images in Blender's Mr Elephant demo.
+// Each packed image is decoded once per import and color space, into a texture kept in `ctx.packedImages` that no
+// material uses: each node using the image gets a clone, which shares the image (and, on three r138+, the upload to
+// the GPU) but has its own wrap and UV transform. Cloning the first node's texture instead passed its Mapping on to
+// the next node. It used to be decoded again for every use: 44 decodes for 37 images in Blender's Mr Elephant demo.
 interface PackedImage {texture: Texture | null | undefined, users: Texture[], loaded: boolean}
 function packedTexture(imageNode: any, srgb: boolean, ctx: Ctx): Texture | null | undefined {
     const img = imageNode && imageNode.id
@@ -194,19 +195,17 @@ function packedTexture(imageNode: any, srgb: boolean, ctx: Ctx): Texture | null 
     let byColorSpace: Record<string, PackedImage> = ctx.packedImages.get(img)
     if (!byColorSpace) ctx.packedImages.set(img, byColorSpace = {})
     const key = srgb ? 'srgb' : 'linear'
-    const known = byColorSpace[key]
-    if (known) {
-        if (!known.texture) return known.texture
-        const clone = known.texture.clone()
-        known.users.push(clone)
-        if (known.loaded) clone.needsUpdate = true
-        return clone
+    let entry = byColorSpace[key]
+    if (!entry) {
+        entry = byColorSpace[key] = {texture: undefined, users: [], loaded: false}
+        entry.texture = decodePacked(img, srgb, ctx, entry)
+        if (entry.texture) entry.users.push(entry.texture)
     }
-    const entry: PackedImage = {texture: undefined, users: [], loaded: false}
-    byColorSpace[key] = entry
-    entry.texture = decodePacked(img, srgb, ctx, entry)
-    if (entry.texture) entry.users.push(entry.texture)
-    return entry.texture
+    if (!entry.texture) return entry.texture
+    const clone = entry.texture.clone()
+    entry.users.push(clone)
+    if (entry.loaded) clone.needsUpdate = true
+    return clone
 }
 
 function decodePacked(img: any, srgb: boolean, ctx: Ctx, entry: PackedImage): Texture | null | undefined {
@@ -378,9 +377,18 @@ function imageNodeFeeding(links: any[], socket: any, depth = 0): any {
     if (id.includes('TexImage')) return src
     if (!PASS_THROUGH_NODES.some(p => id.includes(p))) return null // unknown node → stop (don't grab a stray image)
     for (const link of links) {
-        if (link.tonode === src) { const r = imageNodeFeeding(links, link.tosock, depth + 1); if (r) return r }
+        if (link.tonode === src && carriesValue(id, link.tosock)) { const r = imageNodeFeeding(links, link.tosock, depth + 1); if (r) return r }
     }
     return null
+}
+// The inputs of a pass-through node that carry the value through: a Normal Map node's Color (not its Strength), and
+// not the Factor of a Mix, Hue/Saturation, Invert or RGB Curves node, which is a mask. Others: any input (a Color
+// Ramp's is its Fac; a Math or Map Range node passes any).
+function carriesValue(nodeId: string, socket: any): boolean {
+    const name = String(socket?.name ?? socket?.identifier ?? '')
+    if (nodeId.includes('NormalMap')) return name === 'Color'
+    if (nodeId.includes('ValToRGB') || nodeId.includes('Math') || nodeId.includes('MapRange')) return true
+    return name !== 'Fac' && name !== 'Factor'
 }
 // Trace a socket to its Image Texture node and load it.
 function textureFromSocket(links: any[], socket: any, srgb: boolean, ctx: Ctx): Texture | null {
