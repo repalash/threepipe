@@ -81,3 +81,38 @@ describe.skipIf(!TEST400)('blendViewport against a view Blender drew', () => {
         expectVec(toZup(new THREE.Vector3(...view.target)), [0.26537, -0.40846, 0.74439])
     })
 })
+
+// The README's recipe for a threepipe camera (position, target, and up from the view's rotation, then lookAt as the
+// camera does) gives back the view's rotation, roll included; without the up it keeps the camera's own (+Y).
+describe('applying a viewport to a camera, as the README does', () => {
+    const view = {
+        position: [3, 2, 5],
+        target: [0.5, 0.25, -1],
+        quaternion: [0, 0, 0, 1],
+    }
+    // a view down position → target, rolled 25° about its forward axis
+    const look = new THREE.Matrix4().lookAt(new THREE.Vector3().fromArray(view.position), new THREE.Vector3().fromArray(view.target), new THREE.Vector3(0, 1, 0))
+    const rolled = new THREE.Quaternion().setFromRotationMatrix(look).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 25 * Math.PI / 180))
+    view.quaternion = rolled.toArray() as number[]
+    const model = new THREE.Object3D()
+    model.position.set(1, -2, 0.5); model.scale.setScalar(2); model.rotation.set(0.3, 0.6, 0)
+    model.updateMatrixWorld()
+
+    function apply(withUp: boolean) {
+        const camera = new THREE.PerspectiveCamera()
+        const target = new THREE.Vector3()
+        camera.position.fromArray(view.position).applyMatrix4(model.matrixWorld)
+        target.fromArray(view.target).applyMatrix4(model.matrixWorld)
+        if (withUp) camera.up.set(0, 1, 0).applyQuaternion(new THREE.Quaternion().fromArray(view.quaternion)).transformDirection(model.matrixWorld)
+        camera.lookAt(target)
+        return camera.quaternion
+    }
+    const expected = new THREE.Quaternion().setFromRotationMatrix(model.matrixWorld.clone().extractRotation(model.matrixWorld)).multiply(rolled)
+
+    it('keeps the roll with the up from the view', () => {
+        expect(apply(true).angleTo(expected)).toBeLessThan(1e-5)
+    })
+    it('loses it without', () => {
+        expect(apply(false).angleTo(expected)).toBeGreaterThan(0.4)
+    })
+})
