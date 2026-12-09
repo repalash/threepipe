@@ -74,8 +74,10 @@ const absoluteUrl = /^[a-z][a-z0-9+.-]*:/i
  * (the name of a file in a zip or a dropped folder, a path on the same server).
  */
 export function mxResolveFileUrl(uri: string, documentUrl: string): string {
-    if (absoluteUrl.test(uri) || uri.startsWith('/')) return uri
+    if (absoluteUrl.test(uri)) return uri
+    // a path from the root (`/textures/a.png`) is on the host of the document
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(documentUrl)) return new URL(uri, documentUrl).href
+    if (uri.startsWith('/')) return uri
     const parts: string[] = []
     for (const p of (LoaderUtils.extractUrlBase(documentUrl) + uri).split('/')) {
         if (p === '.' || p === '' && parts.length) continue

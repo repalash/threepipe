@@ -53,6 +53,19 @@ describe('MxExpr', () => {
         expect(mxOp('mix', 'color3', [tex, a, mxConst('float', 0)])).toBe(tex)
     })
 
+    it('folds a switch with a constant selector as NG_switch: in1 below 1, 0 from 10', () => {
+        const sw = (which: number) => {
+            const ins = Array.from({length: 10}, (_, i) => `<input name="in${i + 1}" type="color3" value="${(i + 1) / 10}, 0, 0" />`).join('')
+            return (load(surfaceDoc(`<switch name="n" type="color3"><input name="which" type="float" value="${which}" />${ins}</switch>`)).mapping.targets.color as {v: number[]}).v[0]
+        }
+        expect(sw(-2)).toBeCloseTo(0.1)
+        expect(sw(0.5)).toBeCloseTo(0.1)
+        expect(sw(1)).toBeCloseTo(0.2)
+        expect(sw(9.5)).toBeCloseTo(1)
+        expect(sw(10)).toBe(0)
+        expect(sw(12)).toBe(0)
+    })
+
     it('converts colour constants to the working colour space with the cmlib graphs', () => {
         const {mapping} = load(surfaceDoc('<constant name="n" type="color3"><input name="value" type="color3" value="0.5, 0.5, 0.5" colorspace="srgb_texture" /></constant>'))
         // sRGB 0.5 is linear 0.214041
@@ -289,6 +302,8 @@ describe('MaterialXLoader', () => {
         expect(mx.mxResolveFileUrl('textures/a.jpg', 'https://h.com/m/x.mtlx?v=1')).toBe('https://h.com/m/textures/a.jpg')
         expect(mx.mxResolveFileUrl('https://o.com/a.jpg', 'x.mtlx')).toBe('https://o.com/a.jpg')
         expect(mx.mxResolveFileUrl('/a.jpg', 'm/x.mtlx')).toBe('/a.jpg')
+        // a path from the root is on the host of an absolute document url
+        expect(mx.mxResolveFileUrl('/textures/a.png', 'https://assets.example/materials/a.mtlx')).toBe('https://assets.example/textures/a.png')
     })
 
     it('maps Poly Haven files to their CDN folders', () => {

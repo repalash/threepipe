@@ -268,8 +268,9 @@ export class MxLifter {
         case 'switch': {
             const which = constNumber(this.input(node, 'which'))
             if (which === undefined) break
-            const i = Math.min(Math.max(Math.floor(which), 0), 9)
-            return this.input(node, 'in' + (i + 1))
+            // as NG_switch_<type>: ifgreater(k, which, in<k>, ...) for k = 1 to 10, then 0
+            if (which >= 10) return mxConst(outType, 0)
+            return this.input(node, 'in' + (Math.max(Math.floor(which), 0) + 1))
         }
         default: break
         }
@@ -361,8 +362,8 @@ export class MxLifter {
         }
         case 'switch': {
             const which = constNumber(this.input(node, 'which'))
-            if (which === undefined) return undefined
-            return this.uvTransform(node.input('in' + (Math.min(Math.max(Math.floor(which), 0), 9) + 1)))
+            if (which === undefined || which >= 10) return undefined // 10 and above: a constant 0 (NG_switch_vector2)
+            return this.uvTransform(node.input('in' + (Math.max(Math.floor(which), 0) + 1)))
         }
         case 'constant': return undefined
         default: break
