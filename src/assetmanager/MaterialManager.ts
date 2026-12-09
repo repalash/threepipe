@@ -96,6 +96,11 @@ export class MaterialManager<TEventMap extends object = object> extends EventDis
         material.addEventListener('__unregister', this._disposeMaterial)
         material.addEventListener('__register', this._registerMaterial)
         // material.addEventListener('materialUpdate', this._materialUpdate) // from set dirty
+        // extensions this manager gave the material before that are no longer registered (a plugin removed while the
+        // material was out of the scene, where unregisterMaterialExtension does not reach it) come off first: with the
+        // new instance's extension too, its shader would declare everything twice
+        const stale = material.materialExtensions?.filter(e => this._givenExtensions.has(e) && !this._materialExtensions.includes(e))
+        if (stale?.length) material.unregisterMaterialExtensions?.(stale)
         material.registerMaterialExtensions?.(this._materialExtensions)
         material.setDirty() // this is required to be done here, as it calls refreshTextureRefs
         this._materials.push(material)
@@ -173,10 +178,13 @@ export class MaterialManager<TEventMap extends object = object> extends EventDis
         if (material.iMaterial?.assetType) return material.iMaterial
         const uuid = material.userData?.uuid || material.uuid
         let mat = this.findMaterial(uuid)
+        // a three.js material with no threepipe class (PointsMaterial, RawShaderMaterial...) is upgraded in place below
+        let noTemplate = false
         if (!mat && createFromTemplate !== false) {
             const ignoreSource = useSourceMaterial === false || !material.isMaterial
             const template = materialTemplate || (!ignoreSource && material.type ? material.type || 'physical' : 'physical')
-            mat = this.create(template, ignoreSource ? undefined : material)
+            noTemplate = !materialTemplate && !ignoreSource && !this.findTemplate(template)
+            if (!noTemplate) mat = this.create(template, ignoreSource ? undefined : material)
         } else if (mat) {
             // if ((mat as any).iMaterial) mat = (mat as any).iMaterial
             console.warn('Material with the same uuid already exists, copying properties')
@@ -188,17 +196,20 @@ export class MaterialManager<TEventMap extends object = object> extends EventDis
             mat.userData.uuid = uuid
             material.iMaterial = mat
         } else {
-            console.warn('Failed to convert material to IMaterial, just upgrading', material, useSourceMaterial, materialTemplate)
+            if (!noTemplate) console.warn('Failed to convert material to IMaterial, just upgrading', material, useSourceMaterial, materialTemplate)
             mat = iMaterialCommons.upgradeMaterial.call(material)
         }
         return mat
     }
 
     protected _materialExtensions: MaterialExtension[] = []
+    /** every extension this manager has given to materials, also the ones unregistered since (see registerMaterial) */
+    protected _givenExtensions = new WeakSet<MaterialExtension>()
 
     registerMaterialExtension(extension: MaterialExtension): void {
         if (this._materialExtensions.includes(extension)) return
         this._materialExtensions.push(extension)
+        this._givenExtensions.add(extension)
         for (const mat of this._materials) mat.registerMaterialExtensions?.([extension])
     }
     unregisterMaterialExtension(extension: MaterialExtension): void {

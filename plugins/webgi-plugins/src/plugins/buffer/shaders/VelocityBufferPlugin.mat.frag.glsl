@@ -10,10 +10,18 @@ varying vec3 vWorldPosition;
 varying vec3 vWorldPositionPrevious;
 uniform mat4 currentProjectionViewMatrix;
 uniform mat4 lastProjectionViewMatrix;
+#ifdef VELOCITY_SPLIT
+// left of it (screen x, 0 to 1) the objects' own motion is left out: the camera's only, as without a velocity buffer
+uniform float velocitySplitX;
+#endif
 
 vec2 computeScreenSpaceVelocity2() {
     vec4 currentPositionClip = currentProjectionViewMatrix * vec4(vWorldPosition, 1.0);
-    vec4 prevPositionClip = lastProjectionViewMatrix * vec4(vWorldPositionPrevious, 1.0);
+    vec3 previousWorld = vWorldPositionPrevious;
+    #ifdef VELOCITY_SPLIT
+    if (currentPositionClip.x / currentPositionClip.w * 0.5 + 0.5 < velocitySplitX) previousWorld = vWorldPosition;
+    #endif
+    vec4 prevPositionClip = lastProjectionViewMatrix * vec4(previousWorld, 1.0);
 
     vec2 currentPositionNDC = currentPositionClip.xy / currentPositionClip.w;
     vec2 prevPositionNDC = prevPositionClip.xy / prevPositionClip.w;

@@ -246,11 +246,11 @@ export class LUTPlugin extends AScreenPassExtensionPlugin {
             }
             return ud[pluginType]
         }
-        const self = this
+        const setDirty = () => this.setDirty()
         const config: UiObjectConfig = {
             type: 'folder',
             label: 'LUT',
-            onChange: () => self.setDirty(),
+            onChange: setDirty,
             children: [
                 {
                     type: 'checkbox',
@@ -263,7 +263,7 @@ export class LUTPlugin extends AScreenPassExtensionPlugin {
                         if (v === d.enable) return
                         d.enable = v
                         if (material.setDirty) material.setDirty()
-                        self.setDirty()
+                        setDirty()
                         config.uiRefresh?.(true, 'postFrame')
                     },
                 },
@@ -286,7 +286,7 @@ export class LUTPlugin extends AScreenPassExtensionPlugin {
                         const d = ensureData()
                         if (v === d.index) return
                         d.index = v
-                        self.setDirty()
+                        setDirty()
                     },
                 },
             ],
