@@ -127,4 +127,34 @@ describe('AssetImporter loaders', () => {
         await importer.importFiles(new Map([['a.tex', new File([new Uint8Array(1)], 'a.tex')]]), {processRaw: false})
         expect(states.get('a.tex')).toBe('done')
     })
+
+    it('loads the files of a zip by their own names, not by the fileExtension of the zip', async() => {
+        // a zip loader: the files of the zip are in the map it gives
+        const files = new Map([['m/a.tex', new File([new Uint8Array(1)], 'm/a.tex')]])
+        class FakeZipLoader extends Loader {
+            async loadAsync() {
+                return files
+            }
+        }
+        class TexLoader extends Loader {
+            async loadAsync() {
+                return new Texture()
+            }
+        }
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(FakeZipLoader, ['fzip'], [], true))
+        importer.addImporter(new tp.Importer(TexLoader, ['tex'], [], true))
+        const res = await importer.import<any>('https://example.com/download?id=1', {fileExtension: 'fzip'})
+        expect(res.length).toBe(1)
+        expect(res[0]?.isTexture).toBe(true)
+    })
+})
+
+describe('ZipLoader', () => {
+    it('rejects data that is not a zip', async() => {
+        const url = URL.createObjectURL(new Blob(['not a zip']))
+        const loader = new tp.ZipLoader()
+        await expect(loader.loadAsync(url)).rejects.toThrow(/zip/)
+        URL.revokeObjectURL(url)
+    })
 })
