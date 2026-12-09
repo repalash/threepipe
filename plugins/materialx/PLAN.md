@@ -137,3 +137,9 @@ To do: the full library on a GPU host, the V orientation, then the next outliers
 - glTF extension for the graph (or read and write `NEEDLE_materials_mtlx`), baking procedural graphs to textures for
   glTF export and WebGPU, the node version for `WebGPURenderer` (#301), units (`unittype`), `<UDIM>`, `xi:include`,
   GBuffer normals of generated normal graphs.
+- **G-buffer pass (core PR).** `GBufferMaterial` registers the extensions of the source material, but the extension
+  callbacks get the GBufferMaterial, so the flags of the source (`colorMapRGB`, `texcoords`) and its program are not
+  applied there: an RGBA map under MASK cuts depth and normals by its file alpha, the maps are not flipped in V on glTF
+  meshes, and generated normals are missing. The variant key of `GBufferPlugin` compares extension uuids only, not
+  `computeCacheKey` of the source. Fix in a separate core PR: GBufferMaterial exposes the source material of the draw,
+  the variant key adds the extension cache keys, then the extension accepts GBufferMaterial (Codex finding on #316).

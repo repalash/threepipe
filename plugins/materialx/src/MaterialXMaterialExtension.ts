@@ -125,6 +125,8 @@ export class MaterialXMaterialExtension implements MaterialExtension {
     /** Frame number, for the `frame` node: the frames the timeline ran; set by the plugin */
     readonly frameUniform = {value: 0}
     priority = -10 // after the other extensions: the targets are the final values
+    // not GBufferMaterial: its extension callbacks get the GBufferMaterial, not the source material of the draw, so the
+    // flags and the program of the source cannot be read there yet (see PLAN.md, G-buffer pass)
     isCompatible = (material: IMaterial) => !!((material as any).isMeshPhysicalMaterial || (material as any).isMeshBasicMaterial)
     /** Set by MaterialExtender */
     __setDirty?: () => void

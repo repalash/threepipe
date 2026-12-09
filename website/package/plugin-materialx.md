@@ -130,5 +130,6 @@ Every node of the MaterialX 1.39.6 library with a value output is compiled in Ch
 - A procedural `displacement` (vertex stage): reported, not applied. A displacement texture works.
 - `geompropvalue` (named geometry attributes): its default is used, with a warning.
 - MaterialX `units`, `<UDIM>` file names, `xi:include`, MaterialX lights and BSDF graphs.
-- `transform*` nodes with instanced meshes (the instance matrix is not used), the G-buffer normal of a generated normal.
+- `transform*` nodes with instanced meshes (the instance matrix is not used).
+- The G-buffer pass (`GBufferPlugin`: depth and normals for SSAO, SSR and others) draws the material without the extension: no generated normal, no V flip of the maps on a glTF mesh, and the alpha of a `colorMapRGB` map is used for the alpha test. A core change gives the extensions the source material in that pass.
 - `WebGPURenderer`: three.js has its own `MaterialXLoader` there (TSL nodes).
