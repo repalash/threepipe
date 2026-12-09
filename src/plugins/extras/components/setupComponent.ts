@@ -159,7 +159,10 @@ export function refreshAllStateProperties(comp: Object3DComponent, lastState: Ob
         // console.log('[Object3DComponent] refresh state property', propKey)
         const oldValueRaw = lastState ? lastState[propKey] : undefined
 
-        const valRaw = comp.stateRef[propKey]
+        let valRaw = comp.stateRef[propKey]
+        // an array of a loaded state is a value as an assigned one is (see setStateProperty), normalized here: below,
+        // the getter already returns the loaded array, so setStateProperty sees no change and returns before its copy
+        if (Array.isArray(valRaw) && !Object.isFrozen(valRaw)) valRaw = comp.stateRef[propKey] = Object.freeze(valRaw.slice())
 
         let val
         const cc = ReferenceManager.GetCached(valRaw)
