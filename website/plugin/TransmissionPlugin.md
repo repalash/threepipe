@@ -85,7 +85,7 @@ import * as bvh from 'three-mesh-bvh'
 viewer.addPluginSync(new TransmissionPlugin(true, {lib: bvh}))
 ```
 
-Without options the plugin loads `three-mesh-bvh` with a native dynamic import, which needs an import map entry (CDN builds). Until it is loaded, traced materials render with `sphere`. The BVH is of the static geometry, in world space: it is built again only when the traced meshes, their geometry, transforms or materials change. Instanced, skinned and morphed meshes are not traced (use `peeled`).
+Without options the plugin loads `three-mesh-bvh` with a native dynamic import, which needs an import map entry (CDN builds). Until it is loaded, traced materials render with `sphere`. The BVH is of the static geometry, in world space: it is built again only when the traced meshes, their geometry, transforms or materials change. Instanced, skinned and morphed meshes are not traced: a `traced` material on them is drawn with `sphere`, also where it is traced on other meshes (use `peeled` for them).
 
 ## Glass through glass
 

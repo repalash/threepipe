@@ -557,9 +557,11 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * @internal for the refraction extension: the defines of this render of a material (all 0: not patched, three's
      * shader). The G-buffer and the back faces are of the main view only, so only screen-space renders while the
      * plugin is enabled get a model or the depth. A 'traced' material is 'sphere' until the BVH can be read
-     * (three-mesh-bvh loaded, {@link TransmissionGlassTracer.ready}).
+     * (three-mesh-bvh loaded, {@link TransmissionGlassTracer.ready}), and on an `object` whose surfaces are not in the
+     * BVH (instanced, batched, skinned, morphed: {@link TransmissionGlassTracer.traces}), even when the material is
+     * traced on other meshes: its ray would start inside the glass and find no surface to leave it by.
      */
-    refractionDefines(material: Material, renderer: WebGLRenderer): {depthAware: 0 | 1, model: number, depth: 0 | 1} {
+    refractionDefines(material: Material, renderer: WebGLRenderer, object?: Object3D): {depthAware: 0 | 1, model: number, depth: 0 | 1} {
         const ud = (renderer as IWebGLRenderer).userData
         if (!this._pass || this.isDisabled() || material.userData.pluginsDisabled || ud?.screenSpaceRendering === false)
             return {depthAware: 0, model: 0, depth: 0}
@@ -570,7 +572,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const depthAware = depth && this.mode === 'depth-aware' && !!target && this._pass.enabled &&
             ud?.transmissionRenderTarget === target ? 1 : 0 // the chain is sampled, not the mipmaps
         let modelName = this.refractionModelOf(material)
-        if (modelName === 'traced' && !this.tracer.ready) modelName = 'sphere'
+        if (modelName === 'traced' && !(object ? this.tracer.traces(object) : this.tracer.ready)) modelName = 'sphere'
         const model = TRANSMISSION_REFRACTION_MODELS.indexOf(modelName)
         return {depthAware, model, depth}
     }
@@ -745,7 +747,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             if (!((material as any).transmission > 0)) return
             // the sorted transmission render refreshes the chain and the back faces for this object
             plugin.beforeTransmissiveObject(object, renderer)
-            const {depthAware, model, depth} = plugin.refractionDefines(material, renderer)
+            const {depthAware, model, depth} = plugin.refractionDefines(material, renderer, object)
             const steps = [8, 16, 32].includes(plugin.traceSteps) ? plugin.traceSteps : 32
             // for cameraHelpers.glsl (viewZ from the depth), the camera the G-buffer was rendered with; a string as the
             // camera's updateShaderProperties sets it (an extension with the camera in its updaters writes it here too)
