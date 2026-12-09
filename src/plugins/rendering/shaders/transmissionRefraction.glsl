@@ -43,6 +43,9 @@ vec3 transmissionRawSample = vec3(0.);
 
 // The length of the path inside the glass, for volumeAttenuation (written by getTransmissionSampleRefraction).
 float transmissionPathLength = 0.;
+// the colour channel of this call in three's dispersion loop (getTransmissionSampleRefractionChannel), -1 outside it:
+// the ior of each other medium on the ray is the one of this channel, spread as three spreads the drawn one's
+int transmissionTraceChannel = -1;
 
 // Per-pixel noise of a frame (interleaved gradient noise, Jimenez 2014, as screen-space reflections use it).
 float transmissionNoise(const in float seed) {
@@ -332,7 +335,7 @@ vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const
 //   BVH, its structs and bvhIntersectFirstHit are inserted above);
 // - 'peeled' (TransmissionPeelPass): the depth-peeled layers of the glass on the screen (depth
 //   peeling, Everitt 2001); the ray marches to the next layer.
-uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, 0, 0), (attenuation colour, 0)
+uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, 0), (attenuation colour, 0)
 uniform float transmissionTraceSelf; // the index of the drawn material: its ior is the one of this call (dispersion)
 #ifndef TRANSMISSION_TRACE_BOUNCES
 #define TRANSMISSION_TRACE_BOUNCES 8
@@ -639,7 +642,8 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 #endif
         if (!hit) break; // left all glass
         transmissionDebugSurfaces += 1.;
-        float mIor = abs(materialIndex - transmissionTraceSelf) < 0.5 ? ior : m0.x;
+        float mIor = abs(materialIndex - transmissionTraceSelf) < 0.5 ? ior :
+            transmissionTraceChannel < 0 ? m0.x : m0.x + float(transmissionTraceChannel - 1) * (m0.x - 1.) * 0.025 * m0.z;
         // the shading normal facing against the ray (smooth normals can disagree with the face's side)
         vec3 against = dot(rd, normal) > 0. ? -normal : normal;
         // the segment travelled inside the current medium (Beer-Lambert, as volumeAttenuation)
@@ -977,7 +981,9 @@ vec4 getTransmissionSampleRefractionChannel(const in int channel, const in vec2 
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
     vec3 raw = transmissionRawSample;
+    transmissionTraceChannel = channel;
     vec4 c = getTransmissionSampleRefraction(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
+    transmissionTraceChannel = -1;
     raw[channel] = transmissionRawSample[channel];
     transmissionRawSample = raw;
     return c;

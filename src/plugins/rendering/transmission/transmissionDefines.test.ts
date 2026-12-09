@@ -57,3 +57,31 @@ test('a material with plugins disabled is not denoised: its raw render is its sh
     expect(plugin._denoisePass.isDenoisedMaterial(on)).toBe(true)
     expect(plugin._denoisePass.isDenoisedMaterial(off)).toBe(false)
 })
+
+test('the media table keeps the dispersion; glass in front of a medium with dispersion is traced per channel', () => {
+    const plugin = new tp.TransmissionPlugin()
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    plugin.refractionModel = 'peeled'
+    const camera = new tp.PerspectiveCamera2()
+    plugin._viewer = {...plugin._viewer, scene: {mainCamera: camera, renderCamera: camera}, getPlugin: () => undefined, setDirty: () => undefined}
+    const clear = new tp.PhysicalMaterial({transmission: 1, thickness: 1, ior: 1.5})
+    const prism = new tp.PhysicalMaterial({transmission: 1, thickness: 1, ior: 1.6, dispersion: 4})
+    const media = plugin.peelPass.media
+    const object = new tp.Mesh(new tp.BoxGeometry(), clear)
+    const draw = () => plugin.refractionExtension.onObjectRender(object, clear, {userData: {}})
+
+    media.update([clear])
+    expect(media.dispersive).toBe(false)
+    draw()
+    expect(clear.defines.TRANSMISSION_MODEL).toBe(tp.TRANSMISSION_REFRACTION_MODELS.indexOf('peeled'))
+    expect(clear.defines.TRANSMISSION_MEDIA_DISPERSION).toBe(0)
+
+    media.update([clear, prism])
+    expect(media.dispersive).toBe(true)
+    // texel 0 of each material: (ior, attenuation distance, dispersion, 0)
+    const data = media.texture.image.data
+    expect([data[2], data[8], data[10]]).toEqual([0, Math.fround(1.6), 4])
+    draw()
+    expect(clear.defines.TRANSMISSION_MEDIA_DISPERSION).toBe(1)
+})

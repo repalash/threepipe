@@ -705,6 +705,11 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 chunk = shaderReplaceString(chunk, callDispersion, 'getTransmissionSampleRefractionChannel( i, refractionCoords, roughness, iors[ i ], ' + args)
                 // after the sample in both branches: the path of the model for Beer's law
                 chunk = shaderReplaceString(chunk, 'volumeAttenuation( length( transmissionRay ),', 'volumeAttenuation( transmissionPathLength,', {replaceAll: true})
+                // glass without dispersion in front of glass with it ('traced', 'peeled'): three's loop over the channels
+                // with no spread of its own ior, so each channel follows its own path through the glass behind
+                chunk = shaderReplaceString(chunk, '#ifdef USE_DISPERSION', '#if defined( USE_DISPERSION ) || TRANSMISSION_MEDIA_DISPERSION == 1')
+                chunk = shaderReplaceString(chunk, 'float halfSpread = ( ior - 1.0 ) * 0.025 * dispersion;',
+                    '#ifdef USE_DISPERSION\nfloat halfSpread = ( ior - 1.0 ) * 0.025 * dispersion;\n#else\nfloat halfSpread = 0.0;\n#endif')
             } else {
                 const args = 'position, n, refractedRayExit, length( transmissionRay ), viewMatrix, projMatrix )'
                 chunk = shaderReplaceString(chunk, callSingle, 'getTransmissionSampleDepthAware( refractionCoords, roughness, ior, ' + args)
@@ -747,9 +752,13 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             // 'traced' with clipping planes: the shader skips the clipped hits
             const clipping = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') && plugin.tracer.clipped ? 1 : 0
             const denoised = model > 0 && !raw && denoisePass?.outputReady && denoisePass.isDenoisedMaterial(material) ? 1 : 0
+            // a medium with dispersion on the rays of 'traced' or 'peeled': the shader traces per colour channel
+            const media = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') ? plugin.tracer.media :
+                model === TRANSMISSION_REFRACTION_MODELS.indexOf('peeled') ? plugin.peelPass?.media : undefined
+            const mediaDispersion = media?.dispersive ? 1 : 0
             if (d.TRANSMISSION_DEPTH_AWARE !== depthAware || d.TRANSMISSION_MODEL !== model || d.TRANSMISSION_HAS_DEPTH !== depth ||
                 d.TRANSMISSION_MARCH_STEPS !== steps || d.TRANSMISSION_OUTPUT_RAW !== raw || d.TRANSMISSION_DENOISED !== denoised ||
-                d.PERSPECTIVE_CAMERA !== perspective || d.TRANSMISSION_TRACE_CLIPPING !== clipping) {
+                d.PERSPECTIVE_CAMERA !== perspective || d.TRANSMISSION_TRACE_CLIPPING !== clipping || d.TRANSMISSION_MEDIA_DISPERSION !== mediaDispersion) {
                 d.TRANSMISSION_DEPTH_AWARE = depthAware
                 d.TRANSMISSION_MODEL = model
                 d.TRANSMISSION_HAS_DEPTH = depth
@@ -758,6 +767,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 d.TRANSMISSION_DENOISED = denoised
                 d.PERSPECTIVE_CAMERA = perspective
                 d.TRANSMISSION_TRACE_CLIPPING = clipping
+                d.TRANSMISSION_MEDIA_DISPERSION = mediaDispersion
                 material.needsUpdate = true
             }
             if (denoised) uniforms.tTransmissionDenoised.value = denoisePass!.output ?? null
@@ -806,7 +816,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         },
         computeCacheKey: (material) => {
             const d = defines(material)
-            return isOn(material) ? `tr${d.TRANSMISSION_DEPTH_AWARE}${d.TRANSMISSION_MODEL}${d.TRANSMISSION_HAS_DEPTH}${d.TRANSMISSION_MARCH_STEPS}${d.TRANSMISSION_OUTPUT_RAW}${d.TRANSMISSION_DENOISED}${d.PERSPECTIVE_CAMERA}${d.TRANSMISSION_TRACE_CLIPPING}` : 'tr0'
+            return isOn(material) ? `tr${d.TRANSMISSION_DEPTH_AWARE}${d.TRANSMISSION_MODEL}${d.TRANSMISSION_HAS_DEPTH}${d.TRANSMISSION_MARCH_STEPS}${d.TRANSMISSION_OUTPUT_RAW}${d.TRANSMISSION_DENOISED}${d.PERSPECTIVE_CAMERA}${d.TRANSMISSION_TRACE_CLIPPING}${d.TRANSMISSION_MEDIA_DISPERSION}` : 'tr0'
         },
     }
 }

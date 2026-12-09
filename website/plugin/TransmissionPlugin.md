@@ -108,6 +108,8 @@ The blur chain is a good estimate of rough glass, but a single blur level per pi
 
 The plugin adds a pass only for what is visible: the blur chain in `gaussian` and `depth-aware` while a transmissive object is in view, the back faces while a material in view uses `backface` (one render of the glass objects), the peeled layers for `peeled`, the BVH for `traced` (built once for a static scene), the denoiser for rough glass, and the refreshes of the chain only where glass overlaps glass. Without glass in view it adds nothing and allocates no target. `mipmap` with `fixed` is three.js's own shader and render.
 
+With `traced` and `peeled`, a material with `dispersion` (three.js r163) splits each ray into its three colour channels, as three.js does; while a glass with dispersion is among the glass of the model, glass without it is traced per channel too (three traces instead of one), so the colours of the glass behind it stay apart.
+
 ## Disabling
 
 ```typescript

@@ -5,14 +5,14 @@ import {DataTexture, FloatType, Material, NearestFilter, RGBAFormat} from 'three
  */
 export function transmissionMediumKey(mat: Material): string {
     const m = mat as any
-    return mat.uuid + '.' + m.ior + '.' + m.attenuationDistance + '.' + m.attenuationColor?.getHexString?.() + '.' + m.transmission
+    return mat.uuid + '.' + m.ior + '.' + m.dispersion + '.' + m.attenuationDistance + '.' + m.attenuationColor?.getHexString?.() + '.' + m.transmission
 }
 
 /**
  * The media of the glass for the refraction models that follow a ray through several glass surfaces ('traced':
  * TransmissionGlassTracer, 'peeled': TransmissionPeelPass): an index per material, and a texture with two RGBA texels
  * per material, read by transmissionRefraction.glsl (tTransmissionTraceMaterials):
- * - (mi * 2, 0): (ior, attenuation distance or -1 for none, 0, 0);
+ * - (mi * 2, 0): (ior, attenuation distance or -1 for none, dispersion, 0);
  * - (mi * 2 + 1, 0): (attenuation colour, 0).
  * The ray keeps a stack of these indices: the index ratio at a surface and the absorption between two surfaces come
  * from the media it is in.
@@ -26,12 +26,17 @@ export class TransmissionMediaTable {
      * The index of each material in {@link texture}.
      */
     readonly index = new Map<Material, number>()
+    /**
+     * Whether a material of the table has dispersion: then a ray through it is traced per colour channel, also from
+     * glass without dispersion in front of it.
+     */
+    dispersive = false
 
     private _key = ''
 
     /**
      * Sets the materials of the table, in this order (duplicates are skipped). The texture is rebuilt only when a
-     * material, its order or its ior or absorption changed. Returns whether it was rebuilt.
+     * material, its order or its ior, dispersion or absorption changed. Returns whether it was rebuilt.
      */
     update(materials: Iterable<Material>): boolean {
         const list: Material[] = []
@@ -42,6 +47,7 @@ export class TransmissionMediaTable {
         this._key = key
         this.index.clear()
         list.forEach((m, i) => this.index.set(m, i))
+        this.dispersive = list.some(m => (m as any).dispersion > 0)
 
         const count = Math.max(1, list.length)
         const table = new Float32Array(count * 8)
@@ -50,6 +56,7 @@ export class TransmissionMediaTable {
             const d = m.attenuationDistance
             table[i * 8] = m.ior ?? 1.5
             table[i * 8 + 1] = isFinite(d) && d > 0 ? d : -1
+            table[i * 8 + 2] = m.dispersion > 0 ? m.dispersion : 0
             table[i * 8 + 4] = m.attenuationColor?.r ?? 1
             table[i * 8 + 5] = m.attenuationColor?.g ?? 1
             table[i * 8 + 6] = m.attenuationColor?.b ?? 1
@@ -64,6 +71,7 @@ export class TransmissionMediaTable {
     dispose(): void {
         this.texture.dispose()
         this.index.clear()
+        this.dispersive = false
         this._key = ''
     }
 }
