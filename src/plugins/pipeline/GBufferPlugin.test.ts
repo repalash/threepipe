@@ -283,3 +283,17 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(disposed2).toBe(1)
     })
 })
+
+describe('GBufferMaterial of fat lines', {timeout}, () => {
+    // createLineGBufferMaterial copies the declarations after `#glMarker importsEnd` into the line's own shader, which
+    // already has `uniform float opacity`: a second one does not compile (redefinition)
+    test('the merged fragment shader declares opacity once', async() => {
+        const {createLineGBufferMaterial} = await import('../../utils/line-material')
+        const line = new tp.LineSegments2(new tp.LineSegmentsGeometry(), new tp.LineMaterial2())
+        const m = createLineGBufferMaterial(line)
+        const shader = {vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, uniforms: {...m.uniforms}, defines: {...m.defines}}
+        m.onBeforeCompile(shader, {} as any)
+        expect(shader.fragmentShader).toContain('IS_DEPTH_MATERIAL') // merged
+        expect(shader.fragmentShader.match(/uniform\s+float\s+opacity\s*;/g)).toHaveLength(1)
+    })
+})

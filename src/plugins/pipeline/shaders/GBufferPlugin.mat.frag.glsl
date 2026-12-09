@@ -11,12 +11,13 @@
 #include <logdepthbuf_pars_fragment>
 #include <clipping_planes_pars_fragment>
 
+// before the marker: the fat line shader that createLineGBufferMaterial merges this into declares it already
+uniform float opacity;
+
 #glMarker importsEnd
 
 #define DEPTH_NORMAL
 #define IS_DEPTH_MATERIAL
-
-uniform float opacity;
 
 varying vec3 vViewPosition;
 
