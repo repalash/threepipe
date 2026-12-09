@@ -243,7 +243,9 @@ export class MxLifter {
         const outType = node.outputType(output) || type
         const lifted = liftedOps[cat]
         // (the boolean if* nodes output true or false, they have no in1 and in2)
-        if (lifted && outType !== 'boolean') return mxOp(lifted.op, outType, lifted.inputs.map(i => this.input(node, i)))
+        // a matrix product or quotient is not component-wise: its genglsl implementation (mx_matrix_mul, mx_inverse)
+        const matrixProduct = outType.startsWith('matrix') && (lifted?.op === 'multiply' || lifted?.op === 'divide')
+        if (lifted && outType !== 'boolean' && !matrixProduct) return mxOp(lifted.op, outType, lifted.inputs.map(i => this.input(node, i)))
         switch (cat) {
         case 'constant': return this.input(node, 'value')
         case 'dot': return this.input(node, 'in') // the pass-through node

@@ -79,6 +79,8 @@ The node graph of each input is reduced, with constant folding, to:
   - the uv set (`texcoord` index 0 to 3: `uv` to `uv3`) and the transform as `offset`, `repeat`, `rotation`.
   - packed channels (`extract` of a glTF ORM texture): the map reads the channel three.js reads (`.g` roughness, `.b` metalness, `.r` occlusion).
 
+A `clamp` of a texture to a range that holds [0, 1] is dropped for an 8-bit texture; for a float texture (EXR, HDR), whose values are not bounded, the input is generated with the clamp. Matrix products and quotients (`multiply`, `divide` of `matrix33`/`matrix44`) use the MaterialX GLSL implementations, not constant folding.
+
 A float image (roughness, metalness) is read by MaterialX from `.r`, where three.js maps read `.g` or `.b`. For those maps the loader gives the texture with its red channel in r, g and b (`MaterialXLoader.GreyRGBA`): a greyscale file saved as RGB is used as it is (it keeps its url), a single-channel texture (like a Poly Haven roughness EXR, `RedFormat`) or a file whose channels differ is copied (saved with its data). When its pixels can't be read (a compressed KTX2 texture, or an image in Node.js), the input is generated instead. The alpha of a greyscale image is not its value, so `sheen_roughness` and `specular` weights (read from alpha by three.js) from a float image are generated too.
 
 The result is a normal material: it saves to JSON and glTF, and works without the plugin.

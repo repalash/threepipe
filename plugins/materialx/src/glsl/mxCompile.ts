@@ -21,7 +21,7 @@ export interface MxMaterialUserData {
     textures: Record<string, ITexture | null | undefined>
     /**
      * Targets generated though they are a map: a greyscale read of a texture whose pixels the loader could not read
-     * (see `MaterialXLoader.GreyRGBA`)
+     * (see `MaterialXLoader.GreyRGBA`), a dropped clamp of a float texture (see `MxMapBinding.unit`)
      */
     generate?: MxTarget[]
 }

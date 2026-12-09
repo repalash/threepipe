@@ -222,6 +222,14 @@ describe('surface mappings and material plans', () => {
         expect(load(doc('<input name="emission_color" type="color3" value="1, 0, 0" />')).plan.premultipliedAlpha).toBeUndefined()
     })
 
+    it('marks a map whose clamp was dropped: it relies on the texture being in [0, 1]', () => {
+        const clamped = load(surfaceDoc(`<image name="i" type="color3"><input name="file" type="filename" value="e.exr" /></image>
+  <clamp name="n" type="color3"><input name="in" type="color3" nodename="i" /><input name="low" type="float" value="0" /><input name="high" type="float" value="1" /></clamp>`)).plan
+        expect(clamped.maps).toMatchObject([{slot: 'map', unit: true}])
+        const plain = load(surfaceDoc('<image name="n" type="color3"><input name="file" type="filename" value="e.exr" /></image>')).plan
+        expect(plain.maps[0].unit).toBeUndefined()
+    })
+
     it('a texture in a colour space the GPU cannot decode is generated', () => {
         const {plan} = load(surfaceDoc('<image name="n" type="color3"><input name="file" type="filename" value="a.exr" colorspace="acescg" /></image>'))
         expect(plan.maps).toEqual([])
@@ -370,6 +378,19 @@ describe('MaterialXLoader', () => {
         const [wood] = await makeLoader().loader.parseMaterials(read('standard_surface_wood_tiled.mtlx'), 'x.mtlx') as any[]
         expect(wood.map.repeat.toArray()).toEqual([4, 4])
         expect(wood.anisotropy).toBe(0.5)
+    })
+
+    it('generates a dropped clamp of a float texture, keeps it a map for an 8-bit one', async() => {
+        const doc = surfaceDoc(`<image name="i" type="color3"><input name="file" type="filename" value="e.exr" /></image>
+  <clamp name="n" type="color3"><input name="in" type="color3" nodename="i" /><input name="low" type="float" value="0" /><input name="high" type="float" value="1" /></clamp>`)
+        const float = makeLoader([], () => new tp.DataTexture(new Float32Array([4, 4, 4, 1]), 1, 1, tp.RGBAFormat, tp.FloatType))
+        const [f] = await float.loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(f.map).toBeFalsy()
+        expect(f.userData._materialX.generate).toEqual(['color'])
+        expect(mx.mxCompileMaterial(f.userData._materialX.document, 'm', ['color'])!.program!.fragmentMain).toContain('clamp(')
+        const [u] = await makeLoader().loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(u.map.isTexture).toBe(true)
+        expect(u.userData._materialX).toBeUndefined()
     })
 
     it('does not change a texture the importer caches: two documents with one file and different tiling', async() => {

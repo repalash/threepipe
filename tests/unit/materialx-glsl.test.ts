@@ -64,6 +64,19 @@ describe('MxGlslGenerator', () => {
         expect(doc.messages).toEqual([])
     })
 
+    it('multiplies matrices with their genglsl implementation, not component-wise', () => {
+        const mat = (name: string, v: string) => `<constant name="${name}" type="matrix44"><input name="value" type="matrix44" value="${v}" /></constant>`
+        const {program} = compile(surfaceDoc(`${mat('t', '1,0,0,0, 0,1,0,0, 0,0,1,0, 0.5,0,0,1')}
+  ${mat('i', '1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1')}
+  <multiply name="mm" type="matrix44"><input name="in1" type="matrix44" nodename="t" /><input name="in2" type="matrix44" nodename="i" /></multiply>
+  <divide name="d" type="matrix44"><input name="in1" type="matrix44" nodename="mm" /><input name="in2" type="matrix44" nodename="i" /></divide>
+  <transformmatrix name="x" type="vector3"><input name="in" type="vector3" value="0, 0, 0" /><input name="mat" type="matrix44" nodename="d" /></transformmatrix>
+  <convert name="n" type="color3"><input name="in" type="vector3" nodename="x" /></convert>`))
+        expect(program.fragmentMain).toContain('mx_matrix_mul(')
+        expect(program.fragmentMain).toContain('mx_inverse(')
+        expect(program.unsupported).toEqual([])
+    })
+
     it('generates images of the brick fixture with samplers and enum indices', () => {
         const {res, program} = compile(read('standard_surface_brick_procedural.mtlx'))
         expect(program.targets).toEqual({color: 'vec3', roughness: 'float'})

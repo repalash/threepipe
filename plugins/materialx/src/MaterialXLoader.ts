@@ -180,9 +180,13 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
         const textures = new TextureCache(this, url, options)
         const materials: IMaterial[] = []
         for (const {node, c: planned} of compiled) {
-            // a map that reads a float image as greyscale needs its pixels: generated when they can't be read
+            // generated instead of a map: a greyscale read of a texture whose pixels can't be read, a dropped clamp of a
+            // float texture (not bounded to [0, 1])
             const generate: MxTarget[] = []
-            for (const m of planned.plan.maps) if (m.grey && await textures.grey(m.tex) === null) generate.push(m.target)
+            for (const m of planned.plan.maps) {
+                const float = m.unit && isFloatTexture(await textures.get(m.tex))
+                if (float || m.grey && await textures.grey(m.tex) === null) generate.push(m.target)
+            }
             const c = generate.length ? mxCompileNode(lifter, node, generate) ?? planned : planned
             const material = await this._createMaterial(c.plan, textures, options)
             material.name = node.name
@@ -271,6 +275,11 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
         if (t.isDataTexture) return greyData(t)
         return greyImage(t)
     }
+}
+
+/** A texture whose values are not bounded to [0, 1] (half float or float: an EXR, an HDR) */
+function isFloatTexture(t: ITexture | undefined) {
+    return t?.type === FloatType || t?.type === HalfFloatType
 }
 
 const dataChannels: Record<number, number> = {[RedFormat]: 1, [RGFormat]: 2, [RGBAFormat]: 4}
