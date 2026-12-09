@@ -22,8 +22,9 @@ import {
     GLTFDracoExporter,
     GLTFViewerConfigExtensionGP,
 } from './GLTFDracoExporter'
+import {GLTFLightsAmbientExtensionGP} from './GLTFLightsAmbientExtensionGP'
 import {UiObjectConfig} from 'uiconfig.js'
-import type {EncoderOptions} from '@gltf-transform/extensions/dist/khr-draco-mesh-compression/encoder'
+import type {EncoderOptions} from './GLTFDracoExporterBase'
 import {Extension} from '@gltf-transform/core'
 
 export enum EncoderMethod {
@@ -49,6 +50,9 @@ export class GLTFDracoExportPlugin extends AViewerPluginSync {
      */
     extraExtensions = [ // its array because we want to keep the order of extensions
         [GLTFMaterialsBumpMapExtension.WebGiMaterialsBumpMapExtension, GLTFMaterialsBumpMapExtension.Textures],
+        // three.js writes bump maps as the standard EXT_materials_bump (the legacy WEBGI_materials_bumpmap writer was dropped in 0.17.0).
+        // Register it here too, else the glTF-Transform/Draco round-trip drops the binding. See WG-52.
+        [GLTFMaterialsBumpMapExtension.ExtMaterialsBumpExtension, GLTFMaterialsBumpMapExtension.Textures],
         [GLTFMaterialsLightMapExtension.WebGiMaterialsLightMapExtension, GLTFMaterialsLightMapExtension.Textures],
         [GLTFMaterialsAlphaMapExtension.WebGiMaterialsAlphaMapExtension, GLTFMaterialsAlphaMapExtension.Textures],
         [GLTFMaterialsDisplacementMapExtension.WebGiMaterialsDisplacementMapExtension, GLTFMaterialsDisplacementMapExtension.Textures],
@@ -75,7 +79,7 @@ export class GLTFDracoExportPlugin extends AViewerPluginSync {
     ] as [string, Record<string, string|number>|undefined][]
 
     get gltfTransformExtensions(): (typeof Extension)[] {
-        return [GLTFViewerConfigExtensionGP, ...this.extraExtensions.map(e => createGenericExtensionClass(e[0], e[1]))]
+        return [GLTFViewerConfigExtensionGP, GLTFLightsAmbientExtensionGP, ...this.extraExtensions.map(e => createGenericExtensionClass(e[0], e[1]))]
     }
 
     addExtension(name: string, textures?: Record<string, string|number>) {
@@ -162,7 +166,7 @@ export class GLTFDracoExportPlugin extends AViewerPluginSync {
         super.onRemove(viewer)
     }
 
-    protected _makeUi = (exporter: AssetExporterPlugin)=>[
+    protected _makeUi = (exporter: AssetExporterPlugin): UiObjectConfig[]=>[
         {
             type: 'checkbox',
             label: 'DRACO Compress',

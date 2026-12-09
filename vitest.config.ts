@@ -1,15 +1,16 @@
 import {configDefaults, defineConfig} from 'vitest/config'
-import glsl from 'rollup-plugin-glsl'
 import path from 'node:path'
+import {glsl} from './scripts/vite-utils.mjs'
 
 export default defineConfig({
     plugins: [
-        glsl({include: 'src/**/*.glsl'}),
+        // the core's shaders and the plugins' (their sources are tested from tests/unit too)
+        glsl({include: ['src/**/*.glsl', 'plugins/*/src/**/*.glsl']}),
     ],
     resolve: {
         alias: {
-            'threepipe': path.resolve(__dirname, './src/index.ts'),
-            'three': path.resolve(__dirname, './node_modules/three/'),
+            'threepipe': path.resolve(import.meta.dirname, './src/index.ts'),
+            'three': path.resolve(import.meta.dirname, './node_modules/three/'),
         },
     },
     test: {

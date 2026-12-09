@@ -32,6 +32,7 @@ import {
     uiToggle,
     uiVector,
 } from 'uiconfig.js'
+import {UiTags} from '../../ui/uiconfig'
 import {getFittingDistance} from '../../three/utils/camera'
 import {iCameraCommons} from './iCameraCommons'
 
@@ -76,7 +77,7 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
      */
     @uiButton<RootScene>(undefined, (s)=>({
         label: ()=>!s.backgroundColor ? 'Set Color Background' : 'Set Transparent BG',
-        tags: ['context-menu'],
+        tags: [UiTags.ContextMenu],
     }))
     toggleTransparentBackground() {
         if (!this.backgroundColor) {
@@ -94,7 +95,7 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
      */
     @uiButton<RootScene>(undefined, (s)=>({
         label: ()=>s.background === 'environment' ? 'Remove Env Background' : 'Set Env Background',
-        disabled: ()=>!s.environment, tags: ['context-menu'],
+        disabled: ()=>!s.environment, tags: [UiTags.ContextMenu],
     }))
     toggleEnvironmentBackground() {
         if (this.background === 'environment') {
@@ -113,8 +114,18 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         backgroundIntensity = 1
 
     /**
+     * Blurs the background when it is an environment map or a texture (0: sharp, 1: most blurred), as in three.js.
+     * It does not change the environment light of the materials.
+     */
+    @serialize() @onChange3(RootScene.prototype.setDirty)
+    @uiSlider('Background Blurriness', [0, 1], 0.01)
+        backgroundBlurriness = 0
+
+    /**
      * Enable/Disable tonemapping selectively for the background.
-     * Note - This requires both TonemapPlugin and GBufferPlugin or DepthBufferPlugin to be in the viewer to work.
+     * Note - This requires both TonemapPlugin and GBufferPlugin or DepthBufferPlugin to be in the viewer to work: the
+     * screen pass finds the background pixels from the depth. Without them the background is tone mapped, and the
+     * TonemapPlugin logs a warning.
      */
     @uiToggle('Background Tonemap'/* , (e)=>({e._viewer?.renderManager.gbufferTarget})*/) // todo let scene access the viewer
     @onChange3(RootScene.prototype.setDirty)
@@ -372,7 +383,7 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         this.setDirty({refreshScene: true})
     }
 
-    @uiButton('Center All Geometries', {sendArgs: false, tags: ['context-menu']})
+    @uiButton('Center All Geometries', {sendArgs: false, tags: [UiTags.ContextMenu]})
     centerAllGeometries(keepPosition = true, obj?: IObject3D) {
         return centerAllGeometries(obj ?? this.modelRoot, keepPosition)
     }
@@ -489,19 +500,20 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         }
     }
 
-    // cached values
+    // cached values, recomputed by flushSceneBounds when refreshScene marked them stale
     private _sceneBounds: Box3B = new Box3B
     private _sceneBoundingRadius = 0
+    private _sceneBoundsDirty = true
 
     refreshScene(event?: Partial<(ISceneEventMap['objectUpdate']|ISceneEventMap['geometryUpdate']|ISceneEventMap['geometryChanged'])> & ISceneSetDirtyOptions & {type?: keyof ISceneEventMap}): this {
         const fromSelf = event && event.type === 'objectUpdate' && (event.object === this || (event as any).target === this)
         // todo test the isCamera here. this is for animation object plugin
         if (event?.sceneUpdate === false || event?.refreshScene === false || event?.object?.isCamera) return fromSelf ? this : this.setDirty(event) // so that it doesn't trigger frame fade, shadow refresh etc
         // console.warn(event)
-        this.refreshActiveCameraNearFar()
-        // this.dollyActiveCameraFov()
-        this._sceneBounds = this.getBounds(false, true)
-        this._sceneBoundingRadius = this._sceneBounds.getSize(new Vector3()).length() / 2.
+        // the bounds and the camera's near/far are recomputed once, in flushSceneBounds (before the next render), not
+        // here: every object added or removed calls this (twice for an add), and each recompute walks the whole scene
+        // twice, so N objects spawned in a frame cost 4N scene walks instead of one
+        this._sceneBoundsDirty = true
         this.dispatchEvent({...event, type: 'sceneUpdate', hierarchyChanged: ['addedToParent', 'removedFromParent'].includes(event?.change || '')})
         if (!fromSelf) iObjectCommons.setDirty.call(this, {...event, scene: this})
         return this
@@ -574,7 +586,7 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         })
     }
 
-    @uiButton('Auto GPU Instance Meshes', {tags: ['context-menu']})
+    @uiButton('Auto GPU Instance Meshes', {tags: [UiTags.ContextMenu]})
     autoGPUInstanceMeshes() {
         const geoms = new Set<BufferGeometry>()
         this.modelRoot.traverseModels!((o) => {o.geometry && geoms.add(o.geometry)}, {visible: false, widgets: false})
@@ -686,7 +698,24 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         return true
     }
 
+    /**
+     * Recomputes the cached scene bounds and the main camera's near/far if {@link refreshScene} marked them stale since
+     * the last call. The viewer calls it once per frame before rendering; call it to read fresh values right after
+     * changing the scene outside the render loop, and while rendering is paused ({@link ThreeViewer.renderEnabled}
+     * false: no frame recomputes them then). Returns true if it recomputed.
+     */
+    flushSceneBounds(): boolean {
+        if (!this._sceneBoundsDirty) return false
+        this._sceneBoundsDirty = false
+        this.refreshActiveCameraNearFar()
+        // this.dollyActiveCameraFov()
+        this._sceneBounds = this.getBounds(false, true)
+        this._sceneBoundingRadius = this._sceneBounds.getSize(new Vector3()).length() / 2.
+        return true
+    }
+
     updateShaderProperties(material: {defines: Record<string, string|number|undefined>, uniforms: {[name: string]: IUniform}}): this {
+        this.flushSceneBounds()
         if (material.uniforms.sceneBoundingRadius) material.uniforms.sceneBoundingRadius.value = this._sceneBoundingRadius
         else console.warn('RootScene: no uniform: sceneBoundingRadius')
         return this
@@ -735,8 +764,10 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         return this
     }
 
-    // @ts-expect-error - intentionally narrowed from parent's wider TE constraint for deprecation checks
-    addEventListener<T extends keyof ISceneEventMap>(type: T, listener: EventListener<ISceneEventMap[T], T, this>): void {
+    addEventListener<T extends Extract<keyof (TE&ISceneEventMap), string>>(type: T, listener: EventListener<T extends keyof ISceneEventMap ? ISceneEventMap[T] : (TE&ISceneEventMap)[T], T, this>): void
+    // Preserve inference for existing built-in callbacks on generic scenes.
+    addEventListener<T extends keyof ISceneEventMap>(type: T, listener: EventListener<ISceneEventMap[T], T, this>): void
+    addEventListener<T extends Extract<keyof (TE&ISceneEventMap), string>>(type: T, listener: EventListener<(TE&ISceneEventMap)[T], T, this>): void {
         if (type === 'activeCameraChange') console.error('activeCameraChange is deprecated. Use mainCameraChange instead.')
         if (type === 'activeCameraUpdate') console.error('activeCameraUpdate is deprecated. Use mainCameraUpdate instead.')
         if (type === 'sceneMaterialUpdate') console.error('sceneMaterialUpdate is deprecated. Use materialUpdate instead.')

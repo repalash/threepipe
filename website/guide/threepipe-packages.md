@@ -4,8 +4,8 @@ prev:
     link: './core-plugins'
 
 next:
-    text: '3D Assets'
-    link: './3d-assets'
+    text: 'FAQ'
+    link: './faq'
 aside: false
 ---
 
@@ -19,7 +19,7 @@ Checkout the [model-viewer](https://threepipe.org/examples/#model-viewer) or [tw
 
 ## List of all the packages
 
-- [@threepipe/webgi-plugins](https://webgi.dev) - Web [Global Illumination](https://en.wikipedia.org/wiki/Global_illumination) - Realistic rendering plugin pack (SSR, SSRTAO, HDR Bloom, TAA, Depth of Field, SSGI, etc.)
+- [@threepipe/webgi-plugins](../package/webgi-plugins) - Web [Global Illumination](https://en.wikipedia.org/wiki/Global_illumination) - Realistic rendering plugin pack (SSR, SSRTAO, HDR Bloom, TAA, Depth of Field, SSGI, etc.)
 - [@threepipe/plugin-tweakpane](../package/plugin-tweakpane) Tweakpane UI Plugin. Renders a [tweakpane](https://tweakpane.github.io/docs/) UI attached to the viewer for any ui config object.
 - [@threepipe/plugin-blueprintjs](../package/plugin-blueprintjs) BlueprintJs UI Plugin. Renders a [blueprintjs](https://blueprintjs.com/) ([React](https://react.dev/)) UI attached to the viewer for any ui config object.
 - [@threepipe/plugin-tweakpane-editor](../package/plugin-tweakpane-editor) - Tweakpane Editor Plugin. Uses the tweakpane ui plugin to create a [full editor](https://threepipe.org/examples/tweakpane-editor). 
@@ -37,3 +37,4 @@ Checkout the [model-viewer](https://threepipe.org/examples/#model-viewer) or [tw
 - [@threepipe/plugin-timeline-ui](../package/plugin-timeline-ui) - A timeline UI component and plugin to manage global viewer timeline and animations.
 - [@threepipe/plugin-r3f](../package/plugin-r3f) - React Three Fiber integration. Provides React components for declarative 3D experiences with ThreePipe viewer context.
 - [@threepipe/plugin-troika-text](../package/plugin-troika-text) - [troika-three-text](https://protectwise.github.io/troika/troika-three-text/) integration plugin that provides high performance SDF Text
+- [@threepipe/plugin-annotations](../package/plugin-annotations) - 3D annotations (hotspots): numbered markers on objects with a title, a text and a camera view, saved in the scene

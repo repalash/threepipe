@@ -6,9 +6,19 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+## [0.3.4] - 2026-12-01
 
-- NA
+### Fixed
+
+- `TilesRendererPlugin`: `CesiumIonAuthPlugin: true` in the import options threw (the plugin needs `{apiToken}`); only the object form adds the plugin
+
+## [0.3.3] - 2026-10-23
+
+### Fixed
+
+- `3d-tiles-renderer` (`^0.4.9`, bundled) is an optional `peerDependency`: install it for full types with `skipLibCheck: false`; the declarations import only paths its `exports` map allows, and `DeepZoomImageLoadPlugin` / `SlippyMapTilesLoadPlugin` now augment `TilesImportOptions` ([#60](https://github.com/repalash/threepipe/pull/60))
+- Type declarations resolve in consumer projects with `moduleResolution: bundler`, `node16` and `nodenext` ([#60](https://github.com/repalash/threepipe/pull/60)): the `.d.ts` files imported `three/examples/jsm/loaders/GLTFLoader` without `.js`; relative imports carry `.js`
+- Guard the `setDirty` call in the `load-content`, `load-tile-set` and `needs-update` handlers of `TilesRendererLoader`, so a handler that runs while the tileset group has no `setDirty` does not throw
 
 ## [0.3.2] - 2025-09-03
 
@@ -17,4 +27,5 @@ All notable changes to this plugin will be documented in this file.
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
 [unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/3d-tiles-renderer
+[0.3.3]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-3d-tiles-renderer-0.3.3
 [0.3.2]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-3d-tiles-renderer-0.3.2

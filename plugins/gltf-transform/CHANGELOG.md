@@ -6,9 +6,19 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
 ### Added
 
-- NA
+- `GLTFLightsAmbientExtensionGP` and `AmbientLightGP`: the `WEBGI_lights_ambient` extension of threepipe (ambient and hemisphere lights) for gltf-transform, in `GLTFDracoExportPlugin.gltfTransformExtensions`, so the lights stay in compressed files. Its lights are at the root of the file, which the generic extension classes do not keep
+
+### Changed
+
+- `peerDependencies.threepipe` is `>=0.7.0-next.1` (was `>=0.1.0`): `GLTFLightsAmbientExtensionGP` imports `GLTFLightsAmbientExtension` from threepipe, which threepipe has from 0.7.0. With an older threepipe the plugin threw when it loaded
+
+### Fixed
+
+- `GLTFDracoExportPlugin`: register `EXT_materials_bump` as a generic extension. three.js exports bump maps as `EXT_materials_bump` which is not in glTF-Transform `ALL_EXTENSIONS`, so the bump map was dropped from every material in the draco export round-trip.
 
 ## [0.3.0] - 2026-04-19
 
@@ -18,6 +28,8 @@ All notable changes to this plugin will be documented in this file.
 - `GLTFSpecGlossinessConverterPluginBase` — base plugin class with abstract `_createIO()` for Node.js usage
 - `gltfKhrPbrSpecularGlossinessConverterBase` — IO-agnostic factory function for spec-gloss conversion
 - `lib/` build — unbundled ESM with externalized `@gltf-transform/*` dependencies, available via `@threepipe/plugin-gltf-transform/lib`
+- `@gltf-transform/core`, `@gltf-transform/extensions` and `@gltf-transform/functions` (`^4.2.0`) as optional `peerDependencies`: install them to use `/lib`; the default bundle includes them
+- `EncoderOptions` type, exported from `GLTFDracoExporterBase` (from `KHRDracoMeshCompression.setEncoderOptions`; the declarations imported `@gltf-transform/extensions/dist/...`, which that package does not export)
 
 ### Changed
 

@@ -17,7 +17,8 @@ float unpack16(vec2 value){
 vec3 unpackNormal(vec2 enc) {
     vec2 fenc = enc*4.0-2.0;
     float f = dot(fenc, fenc);
-    float g = sqrt(1.0-f/4.0);
+    // Quantization can push encoded normals outside the valid disk and make the square root negative.
+    float g = sqrt(max(0.0, 1.0-f/4.0));
     return vec3(fenc*g, 1.0-f/2.0);
 }
 float unpackDepth(vec2 uncodedDepth) {
@@ -43,7 +44,7 @@ uniform sampler2D tGBufferFlags;
 #endif
 ivec4 getGBufferFlags(const in vec2 uv){
     #if defined(GBUFFER_HAS_FLAGS) && GBUFFER_HAS_FLAGS == 1
-    return ivec4(texture2D(tGBufferFlags, uv) * 255.);
+    return ivec4(texture2D(tGBufferFlags, uv) * 255. + 0.5);
     #else
     return ivec4(1);
     #endif
