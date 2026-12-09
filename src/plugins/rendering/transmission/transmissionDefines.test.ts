@@ -45,7 +45,7 @@ test('the depth uniforms and the camera type are of the camera of this render (a
     expect(uniforms.projection.value.equals(virtual.projectionMatrix)).toBe(true)
 })
 
-test('a material with plugins disabled is not denoised: its raw render is its shaded colour, not the raw transmission sample', () => {
+test('a material with plugins disabled is not denoised (its raw render is its shaded colour) and follows no rays', () => {
     const plugin = new tp.TransmissionPlugin()
     // the parts of a viewer that onAdded uses
     plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
@@ -56,6 +56,16 @@ test('a material with plugins disabled is not denoised: its raw render is its sh
     expect(plugin.refractionDefines(off, {userData: {}}).model).toBe(0)
     expect(plugin._denoisePass.isDenoisedMaterial(on)).toBe(true)
     expect(plugin._denoisePass.isDenoisedMaterial(off)).toBe(false)
+    // nor a ray-following model: the glass behind it is refreshed into what it samples (no group of the sorter)
+    for (const model of ['traced', 'peeled', 'backface'] as const) {
+        plugin.refractionModel = model
+        expect([plugin.tracer.isTracedMaterial(on), plugin._peelPass.isPeeledMaterial(on), plugin._backfacePass.isBackfaceMaterial(on)].filter(Boolean)).toHaveLength(1)
+        expect([plugin.tracer.isTracedMaterial(off), plugin._peelPass.isPeeledMaterial(off), plugin._backfacePass.isBackfaceMaterial(off)].filter(Boolean)).toHaveLength(0)
+    }
+    plugin.refractionModel = 'peeled'
+    plugin._peelPass.peels = () => true
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), on))).toBe('peeled')
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), off))).toBe(undefined)
 })
 
 test('the media table keeps the dispersion; glass in front of a medium with dispersion is traced per channel', () => {
