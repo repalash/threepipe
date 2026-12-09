@@ -135,6 +135,43 @@ test('materialx-nodes compile', async({page}) => {
             if (msgs.length) r.messages = msgs.map(m => m.slice(0, 500))
             results.push(r)
         }
+        // texture maps and generated targets in one material: the chunk patches of the maps (colorMapRGB,
+        // flatZeroNormals) and the generated code together (the opacity of surface_unlit is in its colour, so its
+        // generated target is the transmission)
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 2
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = 'rgb(128,128,255)'
+        ctx.fillRect(0, 0, 2, 2)
+        const png = canvas.toDataURL('image/png')
+        const imageNode = (name: string, type: string) => `<image name="${name}" type="${type}"><input name="file" type="filename" value="${png}" /></image>`
+        const mixed: [string, string][] = [
+            ['standard_surface', `${imageNode('c', 'color3')}${imageNode('n', 'vector3')}<normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="n" /></normalmap><noise3d name="r" type="float" />
+  <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" nodename="c" /><input name="normal" type="vector3" nodename="nm" /><input name="coat" type="float" value="1" /><input name="coat_normal" type="vector3" nodename="nm" /><input name="specular_roughness" type="float" nodename="r" /></standard_surface>`],
+            ['surface_unlit', `${imageNode('c', 'color3')}<noise3d name="o" type="float" />
+  <surface_unlit name="ss" type="surfaceshader"><input name="emission_color" type="color3" nodename="c" /><input name="transmission" type="float" nodename="o" /></surface_unlit>`],
+        ]
+        for (const [category, nodes] of mixed) {
+            const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  ${nodes}
+  <surfacematerial name="M_mixed" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+            messages.length = 0
+            shaderError = ''
+            const material = await viewer.load<any>(new File([doc], 'mixed_' + category + '.mtlx'))
+            const r: typeof results[number] = {nodedef: 'maps and generated ' + category, generated: !!material?.userData?._materialX?.document}
+            if (!material) r.error = 'not loaded'
+            else if (!material.map) r.error = 'no colour map'
+            else {
+                renderer.render(new tp.Mesh(geometry, material), camera)
+                if (shaderError) r.error = shaderError.slice(0, 2000)
+                material.dispose()
+            }
+            const msgs = messages.filter(m => !/GPU stall/.test(m))
+            if (msgs.length) r.messages = msgs.map(m => m.slice(0, 500))
+            results.push(r)
+        }
         console.warn = origWarn
         console.error = origError
         return results

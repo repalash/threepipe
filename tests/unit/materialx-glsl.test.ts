@@ -280,6 +280,43 @@ describe('MaterialXLoader with generated targets', () => {
         expect(ext.computeCacheKey!(plain)).toBe('')
     })
 
+    it('adds the generated code and the chunk patches together: a colour map with a procedural roughness', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="i" type="color3"><input name="file" type="filename" value="c.png" /></image>
+  <image name="n" type="vector3"><input name="file" type="filename" value="n.png" /></image>
+  <normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="n" /></normalmap>
+  <noise3d name="r" type="float" />
+  <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" nodename="i" /><input name="specular_roughness" type="float" nodename="r" /><input name="normal" type="vector3" nodename="nm" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        const ud = mx.getMaterialXUserData(m)!
+        expect(ud).toBeTruthy()
+        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: true, colorMapRGB: true})
+        const program = mx.mxCompileMaterial(ud.document, ud.material)!.program!
+        expect(program.targets).toEqual({roughness: 'float'})
+        // the fragment shader of MeshPhysicalMaterial, its includes not expanded (as onBeforeCompile gets it)
+        const shader = {fragmentShader: tp.ShaderLib.physical.fragmentShader, vertexShader: tp.ShaderLib.physical.vertexShader, uniforms: {}} as any
+        const errors: unknown[] = []
+        const error = console.error
+        console.error = (...a: unknown[]) => errors.push(a)
+        try {
+            new mx.MaterialXMaterialExtension().shaderExtender!(shader, m, undefined as any)
+        } finally {
+            console.error = error
+        }
+        expect(errors).toEqual([])
+        const frag: string = shader.fragmentShader
+        expect(frag).toContain(program.fragmentMain)
+        expect(frag.indexOf(program.fragmentMain)).toBeLessThan(frag.indexOf('vec4 sampledDiffuseColor')) // before the map chunk
+        expect(frag).toContain('roughnessFactor = mx_out_roughness;')
+        expect(frag).toContain('diffuseColor.rgb *= sampledDiffuseColor.rgb;')
+        expect(frag).toContain('mapN = dot( mapN, mapN ) == 0.0')
+    })
+
     it('does not multiply the opacity by the alpha of a colour map, as mx_image_color3 reads rgb', async() => {
         const doc = `<?xml version="1.0"?>
 <materialx version="1.39">

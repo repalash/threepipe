@@ -1,5 +1,6 @@
 import {type IMaterial, type MaterialExtension, type MaterialExtensionShader, ShaderChunk, shaderReplaceString} from 'threepipe'
 import {type MxCompiledMaterial, mxCompileMaterial, type MxMaterialFlags, type MxMaterialUserData, mxSamplerKey} from './glsl/mxCompile'
+import type {MxGlslProgram} from './glsl/MxGlslGenerator'
 import type {MxTarget} from './surfaces'
 
 /** The `userData._materialX` of a material, if it has generated targets */
@@ -145,14 +146,16 @@ export class MaterialXMaterialExtension implements MaterialExtension {
 
     shaderExtender = (shader: MaterialExtensionShader, material: IMaterial) => {
         const physical = !!(material as any).isMeshPhysicalMaterial
-        const flags = getMaterialXFlags(material)
-        for (const [flag, c] of Object.entries(chunkPatches)) {
-            if (flags[flag as keyof MxMaterialFlags] && (physical || !c.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, c.patches)
-        }
         const c = this._compiled(material)
-        const p = c?.program
-        if (!p) return
+        if (c?.program) this._addGenerated(shader, material, c.program, physical)
+        // after the generated code: it goes before the includes of the chunks, which the patches expand
+        const flags = getMaterialXFlags(material)
+        for (const [flag, patch] of Object.entries(chunkPatches)) {
+            if (flags[flag as keyof MxMaterialFlags] && (physical || !patch.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, patch.patches)
+        }
+    }
 
+    private _addGenerated(shader: MaterialExtensionShader, material: IMaterial, p: MxGlslProgram, physical: boolean) {
         shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>', p.vertexMain + '\n', {prepend: true})
         let fs = shaderReplaceString(shader.fragmentShader, '#include <map_fragment>', p.fragmentMain + '\n', {prepend: true})
         const t = p.targets
