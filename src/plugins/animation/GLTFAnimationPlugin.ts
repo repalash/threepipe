@@ -409,7 +409,7 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         this._lastAnimId = ''
 
         if (this._viewer && this._fadeDisabled) {
-            this._viewer.getPlugin<FrameFadePlugin>('FrameFade')?.enable(this)
+            this._viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')?.enable(this)
             this._fadeDisabled = false
         }
 
@@ -443,7 +443,7 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
             this._lastFrameTime = 0
             // console.log('not anim')
             if (this._fadeDisabled) {
-                this._viewer.getPlugin<FrameFadePlugin>('FrameFade')?.enable(this)
+                this._viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')?.enable(this)
                 this._fadeDisabled = false
             }
             return
@@ -596,9 +596,9 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         this._viewer.setDirty()
 
         if (!this._fadeDisabled) {
-            const ff = this._viewer.getPlugin<FrameFadePlugin>('FrameFade')
+            const ff = this._viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')
             if (ff) {
-                ff.disable(GLTFAnimationPlugin.PluginType)
+                ff.disable(this)
                 this._fadeDisabled = true
             }
         }
