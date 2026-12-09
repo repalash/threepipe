@@ -34,6 +34,7 @@ test('parallel-asset-import', async({page}) => expect(page).toHaveTitle('Paralle
 test('ply-load', async({page}) => expect(page).toHaveTitle('PLY Load'))
 test('point-cloud-load', async({page}) => expect(page).toHaveTitle('Point Cloud Load'))
 test('points-material', async({page}) => expect(page).toHaveTitle('Points Material'))
+test('points-views-shadows', async({page}) => expect(page).toHaveTitle('Points Views and Shadows'))
 test('progressive-plugin', async({page}) => expect(page).toHaveTitle('Progressive Plugin'))
 test('rhino3dm-load', async({page}) => expect(page).toHaveTitle('Rhino 3DM Load'))
 test('scene-uiconfig', async({page}) => expect(page).toHaveTitle('Scene UiConfig'))
