@@ -1,5 +1,6 @@
 import type {Vector2} from 'threepipe'
 import {Ctx} from './ctx'
+import {setMeshVertices} from './meshVertices'
 
 /**
  * Format-independent polygon mesh, in Blender's own (Z-up) space, read out of a `.blend` by
@@ -275,7 +276,7 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
     // Weld corners into output vertices: same Blender vertex + same normal + same UV.
     const cornerOut = new Int32Array(loopCount).fill(-1)
     const perVert: number[][] = new Array(vertCount)
-    const outPos: number[] = [], outNor: number[] = [], outUv: number[] = []
+    const outPos: number[] = [], outNor: number[] = [], outUv: number[] = [], outVert: number[] = []
     const EPS = 1e-5
     for (let f = 0; f < faceCount; f++) {
         if (!valid[f]) continue
@@ -296,6 +297,7 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
                 list.push(found)
                 outPos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
                 outNor.push(nx, ny, nz)
+                outVert.push(v)
                 if (uv) outUv.push(Number.isFinite(u) ? u : 0, Number.isFinite(w) ? w : 0)
             }
             cornerOut[c] = found
@@ -338,5 +340,6 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
     // Blender and three.js share the same UV origin (bottom-left), so no V flip.
     if (uv) geometry.setAttribute('uv', new ctx.BufferAttribute(new Float32Array(outUv), 2))
     geometry.setIndex(new ctx.BufferAttribute(index, 1))
+    setMeshVertices(geometry, {of: Int32Array.from(outVert), count: vertCount}, ctx)
     return geometry
 }

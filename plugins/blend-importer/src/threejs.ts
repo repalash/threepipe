@@ -171,7 +171,7 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         const blend = await parseBlend(decompressBlend(data, gunzipSync)) as BlendFile
         const pending: Promise<void>[] = []
         const issues: TextureIssues = {missing: [], unsupported: [], packedUnsupported: []}
-        const ext: ExternalLoads = {loads: new Map(), results: new Map(), variants: new Map(), placeholders: new Set()}
+        const ext: ExternalLoads = {loads: new Map(), results: new Map(), variants: new Map(), placeholders: new Set(), sync: new Set()}
         const ctx = createCtx(three, {
             evaluationMode: this.evaluationMode,
             maxTextureSize: this.maxTextureSize,
@@ -185,7 +185,7 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         })
         const objects = await createObjects(blend, ctx)
         if (pending.length) await Promise.all(pending)
-        rebuildExternalMaterials(objects as any[], ctx, ext.placeholders, (p, srgb) => this._resolveExternal(p, srgb, ext))
+        rebuildExternalMaterials(objects as any[], ctx, ext.placeholders, (p, srgb) => this._resolveExternal(p, srgb, resourcePath, ext))
         reportTextureIssues(issues)
         const scene: Group = new three.Group()
         scene.name = 'Blend'
@@ -216,7 +216,9 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
             if (custom) {
                 const res = custom(url, {path, srgb})
                 if (!res || typeof (res as any).then !== 'function') {
-                    // a texture now: used as it is, the custom loader's call for each use
+                    // a texture now: used as it is, the custom loader's call for each use (again when the material is
+                    // rebuilt for another image of it that loads asynchronously, see _resolveExternal)
+                    ext.sync.add(path)
                     const tex = res as Texture | null
                     if (tex && srgb) setSRGB(tex)
                     return tex
@@ -260,12 +262,21 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         return placeholder
     }
 
-    // The loaded texture of an external image for rebuildExternalMaterials, in the colour space asked for; null if
-    // it failed.
-    private _resolveExternal(blenderPath: string, srgb: boolean, ext: ExternalLoads): Texture | null {
+    // The texture of an external image for one use in a material rebuildExternalMaterials builds again: a clone of
+    // the loaded texture, in the colour space asked for, or null if it failed. An image the custom loader gave
+    // synchronously is asked of it again, as for any use (not cloned: such a texture may still be filling in).
+    private _resolveExternal(blenderPath: string, srgb: boolean, resourcePath: string, ext: ExternalLoads): Texture | null {
         const path = blenderImagePath(blenderPath)
+        if (ext.sync.has(path)) {
+            const url = /^([a-z][a-z0-9+.-]*:|\/)/i.test(path) ? path : resourcePath + path
+            const res = this._textureLoader?.(url, {path, srgb})
+            if (!res || typeof (res as any).then === 'function') return null // a promise now: too late to wait for it
+            if (srgb) setSRGB(res as Texture)
+            return res as Texture
+        }
         const tex = ext.results.get(path)
-        if (!tex || !srgb) return tex ?? null
+        if (!tex) return null
+        if (!srgb) return tex.clone()
         const key = 'srgb|' + path
         let s = ext.variants.get(key)
         if (!s) {
@@ -273,7 +284,7 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
             setSRGB(s)
             ext.variants.set(key, s)
         }
-        return s
+        return s.clone()
     }
 }
 
@@ -288,6 +299,8 @@ interface ExternalLoads {
     results: Map<string, Texture | null>
     variants: Map<string, Texture>
     placeholders: Set<Texture>
+    /** Files the custom loader gave a texture for synchronously. */
+    sync: Set<string>
 }
 
 /** Images of one .blend that couldn't be used, reported in one warning. */

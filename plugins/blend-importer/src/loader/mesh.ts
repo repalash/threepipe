@@ -24,9 +24,9 @@ function blendMaterial(m: any, ctx: Ctx): Material {
  * An external image loads asynchronously, but what a material is depends on whether it has it: a base colour map
  * makes the colour factor white, a metallic map the metalness 1, and so on. The loader builds the materials with
  * a stand-in Texture from `loadExternalTexture` (in `placeholders`), waits for the images, then calls this:
- * each material holding a stand-in is built again from its Blender material, `resolve` giving the loaded texture
- * of an image (a clone per use, keeping its class: a DataTexture of an EXR, a CompressedTexture of a KTX2...) or
- * `null` for one that failed, which builds it as Blender's material without that image. The old materials are
+ * each material holding a stand-in is built again from its Blender material, `resolve` giving the texture for
+ * each use of an image (the loader's own, or a clone per use, of its class: a DataTexture of an EXR, a
+ * CompressedTexture of a KTX2...) or `null` for one that failed, which builds it as Blender's material without that image. The old materials are
  * disposed; meshes sharing one share its replacement.
  */
 export function rebuildExternalMaterials(roots: Object3D[], ctx: Ctx, placeholders: Set<Texture>, resolve: (blenderPath: string, srgb: boolean) => Texture | null): void {
@@ -41,10 +41,7 @@ export function rebuildExternalMaterials(roots: Object3D[], ctx: Ctx, placeholde
         const usesPlaceholder = Object.values(material).some(v => placeholders.has(v as Texture))
         out = material
         if (source && usesPlaceholder) {
-            ctx.loadExternalTexture = (p, srgb) => {
-                const t = resolve(p, srgb)
-                return t ? t.clone() : null
-            }
+            ctx.loadExternalTexture = resolve
             try {
                 out = blendMaterial(source, ctx)
             } finally {
