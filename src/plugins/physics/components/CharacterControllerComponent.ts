@@ -2,7 +2,7 @@ import {Vector3} from 'three'
 import type {IObject3D} from '../../../core'
 import {ComponentDefn, literalStrings} from '../../extras/components/componentTypes'
 import {APhysicsComponent} from './APhysicsComponent'
-import {numberArray} from './stateTypes'
+import {numberArray} from '../../extras/components/stateTypes'
 
 export const characterShapes = ['capsule', 'box'] as const
 export type CharacterShape = typeof characterShapes[number]

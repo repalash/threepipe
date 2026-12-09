@@ -2,7 +2,7 @@ import type {Object3D} from 'three'
 import {ComponentDefn, literalStrings} from '../../extras/components/componentTypes'
 import {physicsJointTypes, PhysicsJointType} from '../types'
 import {APhysicsComponent} from './APhysicsComponent'
-import {numberArray} from './stateTypes'
+import {numberArray} from '../../extras/components/stateTypes'
 
 export const physicsMotorModes = ['off', 'velocity', 'position'] as const
 export type PhysicsMotorMode = typeof physicsMotorModes[number]

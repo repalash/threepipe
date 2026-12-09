@@ -103,6 +103,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
               {text: 'ViewOverridesPlugin', link: 'plugin/ViewOverridesPlugin'},

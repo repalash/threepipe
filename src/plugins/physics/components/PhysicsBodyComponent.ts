@@ -1,6 +1,6 @@
 import {ComponentDefn, literalStrings} from '../../extras/components/componentTypes'
 import {APhysicsComponent} from './APhysicsComponent'
-import {booleanArray, numberArray} from './stateTypes'
+import {booleanArray, numberArray} from '../../extras/components/stateTypes'
 
 export const physicsBodyTypes = ['dynamic', 'static', 'kinematic'] as const
 export type PhysicsBodyType = typeof physicsBodyTypes[number]
