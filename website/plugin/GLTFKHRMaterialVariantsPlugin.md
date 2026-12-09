@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'ShapeTubeExtrudePlugin'
-    link: './ShapeTubeExtrudePlugin'
+    text: 'PathToolPlugin'
+    link: './PathToolPlugin'
 
 next:
     text: 'SimplifyModifierPlugin'

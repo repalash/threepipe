@@ -4,8 +4,8 @@ prev:
     link: './GeometryGeneratorPlugin'
 
 next:
-    text: 'GLTFKHRMaterialVariantsPlugin'
-    link: './GLTFKHRMaterialVariantsPlugin'
+    text: 'PathToolPlugin'
+    link: './PathToolPlugin'
 
 ---
 
