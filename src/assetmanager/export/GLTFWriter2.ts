@@ -267,7 +267,7 @@ export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
         // rootPath handling below.
         // Also only when the source bytes are what the canvas would produce - the canvas path
         // flips the pixels of flipY textures and resizes images larger than maxTextureSize.
-        const srcBuf = (map.source as any)?._sourceImgBuffer as ArrayBuffer | Uint8Array | undefined
+        const srcBuf = (map.source as any)?._sourceImgBuffer as ArrayBuffer | Uint8Array<ArrayBuffer> | undefined
         const preferUriRef = hasRootPath && !this.options.exporterOptions.embedUrlImages
         const fastMimeOk = mimeType === 'image/jpeg' || mimeType === 'image/png' || mimeType === 'image/jpg'
         const maxSize = this.options.maxTextureSize ?? Infinity
