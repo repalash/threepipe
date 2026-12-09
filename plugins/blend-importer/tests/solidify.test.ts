@@ -7,7 +7,7 @@ import * as THREE from 'threepipe'
 import {solidifyGeometry} from '../src/loader/solidify'
 import {createCtx} from '../src/loader/ctx'
 import {buildGeometry, MeshSource} from '../src/loader/meshBuilder'
-import {mirrorGeometry, MOD_MIR_AXIS_X as MIR_X, MOD_MIR_NO_MERGE as MIR_NO_MERGE} from '../src/loader/mirror'
+import {mirrorGeometry, MOD_MIR_AXIS_X as MIR_X, MOD_MIR_MIRROR_U as MIR_U, MOD_MIR_MIRROR_UDIM as MIR_UDIM, MOD_MIR_NO_MERGE as MIR_NO_MERGE} from '../src/loader/mirror'
 import {arrayGeometry} from '../src/loader/array'
 import {createMesh} from '../src/loader/mesh'
 import {fixturePath, loadBlend} from './fixtures'
@@ -143,6 +143,41 @@ describe('Solidify topology', () => {
         expect(rimEdges(solid(apart), apart)).toBe(8)
     })
 
+    it('keeps a mirrored UV apart on the plane, one mesh vertex for the topology', () => {
+        // UVs u = x / 2: the vertex on the plane has u 0, its flipped copy u 1 (mesh_mirror.cc: 1 - u + offset)
+        const src = quads([[0, 1]], true)
+        src.cornerUVs = [0, 0, 0.5, 0, 0.5, 1, 0, 1]
+        const half = buildGeometry(src, 'half', ctx)
+        const out = mirrorGeometry(half, {flag: MIR_X | MIR_U, tolerance: 0.001}, ctx)
+        const uvAt = (x: number) => {
+            const us = new Set<number>()
+            for (let v = 0; v < out.attributes.position.count; v++)
+                if (Math.abs(out.attributes.position.getX(v) - x) < 1e-6) us.add(out.attributes.uv.getX(v))
+            return [...us].sort()
+        }
+        expect(uvAt(0)).toEqual([0, 1]) // two render vertices on the plane
+        expect(uvAt(-1)).toEqual([0.5]) // the copy of u 0.5: 1 - 0.5
+        expect(rimEdges(solid(out), out)).toBe(6) // still joined on the plane
+        // uv_offset_copy moves every copied UV; MIRROR_UDIM flips within the tile (u 1.25 -> 1.75)
+        const tile = buildGeometry({...src, cornerUVs: [1.25, 0, 1.5, 0, 1.5, 1, 1.25, 1]}, 'tile', ctx)
+        const udim = mirrorGeometry(tile, {flag: MIR_X | MIR_U | MIR_UDIM | MIR_NO_MERGE, uv_offset_copy: [2, 0]}, ctx)
+        const us = [...new Set(Array.from({length: udim.attributes.uv.count}, (_, v) => udim.attributes.uv.getX(v)))].sort()
+        expect(us).toEqual([1.25, 1.5, 3.5, 3.75])
+    })
+
+    it('makes a big rim (more edges than a function call takes arguments)', () => {
+        // 40 000 separate triangles: 120 000 rim edges, 720 000 rim indices
+        const count = 40000, p = new Float32Array(count * 9), idx = new Uint32Array(count * 3)
+        for (let t = 0; t < count; t++) {
+            p.set([t * 2, 0, 0, t * 2 + 1, 0, 0, t * 2, 1, 0], t * 9)
+            idx.set([t * 3, t * 3 + 1, t * 3 + 2], t * 3)
+        }
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.BufferAttribute(p, 3))
+        g.setIndex(new THREE.BufferAttribute(idx, 1))
+        expect(rimEdges(solid(g), g)).toBe(count * 3)
+    })
+
     it('joins Array copies only with Merge, as MOD_array does', () => {
         const one = buildGeometry(quads([[0, 1]], true), 'one', ctx)
         const array = (flags: number) => arrayGeometry(one, {count: 3, offset_type: 1 << 1, scale: [1, 0, 0], flags, merge_dist: 0.01}, ctx)
@@ -159,13 +194,14 @@ describe('Solidify topology', () => {
     })
 })
 
-// solidify-topology-5.3.blend (bpy 5.3): Solidify after touching faces, Mirror and Array, with and without merging.
+// solidify-topology-5.3.blend (bpy 5.3): Solidify after touching faces, Mirror, Array and Subdivision, with and without merging.
 // The triangle counts are Blender's own evaluated meshes (`mesh.loop_triangles`), printed when the file was made.
 const TOPOLOGY = fixturePath('solidify-topology-5.3.blend')
 describe.skipIf(!TOPOLOGY)('Solidify topology, as Blender 5.3 evaluates it', () => {
     const blender: Record<string, number> = {
         Touching: 24, Joined: 20, MirrorMerge: 20, MirrorApart: 24,
         ArrayMerge: 28, ArrayApart: 36, ArrayNoFinal: 72, ArrayFinal: 60,
+        SubsurfTouching: 64, SubsurfJoined: 56, // Subdivision (level 1) before Solidify keeps the faces apart too
     }
     it('makes the same number of triangles', async() => {
         const blend = await loadBlend(TOPOLOGY!)

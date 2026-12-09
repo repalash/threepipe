@@ -110,6 +110,11 @@ export function unnormalizedArea(ldata: any, scale: {x: number, y: number}): num
     return 1
 }
 
+/** An area light with "Normalize" unticked: its power scales with its object's scale (`unnormalizedArea`). */
+export function isUnnormalizedArea(ldata: any): boolean {
+    return !!ldata && ldata.type === LA_AREA && !!((ldata.mode ?? 0) & LA_UNNORMALIZED)
+}
+
 /**
  * Convert a Blender Light datablock to a three.js light that lights the scene as Blender's renderers do
  * (see {@link BlendLightUnits}; checked against Cycles renders of each light type in Blender 5.3).

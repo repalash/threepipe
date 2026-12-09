@@ -1,3 +1,5 @@
+import {setMeshVertices} from './meshVertices'
+
 // Catmull-Clark subdivision of a polygon cage — a faithful port of gl-catmull-clark (the Wikipedia scheme),
 // with gl-vec3 / es6-set / gl-quads-to-tris inlined, plus boundary handling matching Blender's Subsurf
 // default. Operates on `positions` (number[][] of xyz) and `cells` (number[][] of n-gon vertex indices).
@@ -251,7 +253,7 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
 
     // Final geometry: vertices split at uv seams (key = posIdx|uvIdx), copying the smooth position-normal to
     // both copies; quads triangulated.
-    const finalPos: number[] = [], finalNrm: number[] = [], finalUv: number[] = []
+    const finalPos: number[] = [], finalNrm: number[] = [], finalUv: number[] = [], finalVert: number[] = []
     const finalIdxOf = new Map<string, number>()
     const outIdx: number[] = []
     // Material groups: each quad's 2 triangles tagged with its slot, coalesced into contiguous runs.
@@ -273,6 +275,7 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
                 finalPos.push(pos.positions[pIdx][0], pos.positions[pIdx][1], pos.positions[pIdx][2])
                 finalNrm.push(nrm[pIdx * 3], nrm[pIdx * 3 + 1], nrm[pIdx * 3 + 2])
                 if (uv) finalUv.push(uv.positions[uIdx][0], uv.positions[uIdx][1])
+                finalVert.push(pIdx)
                 finalIdxOf.set(key, fi)
             }
             fv.push(fi)
@@ -289,5 +292,7 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
     const vCount = finalPos.length / 3
     geom.setIndex(new ctx.BufferAttribute(vCount > 65535 ? new Uint32Array(outIdx) : new Uint16Array(outIdx), 1))
     if (cellMat) for (const g of groupRuns) geom.addGroup(g.start, g.count, g.mat)
+    // the subdivided mesh's vertex of each render vertex: separate cage vertices stay separate points (for Solidify)
+    setMeshVertices(geom, {of: Int32Array.from(finalVert), count: pos.positions.length}, ctx)
     return geom
 }
