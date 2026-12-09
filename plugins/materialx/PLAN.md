@@ -58,8 +58,11 @@ Done: Stage 1 and Stage 2, the `materialx-load` example. Changes from the plan a
   `cmlib` transform after it, as ShaderGen's `addColorTransformNode`.
 - **Greyscale reads.** MaterialX reads `.r` of a float image, three.js maps read `.g` (roughness) or `.b`
   (metalness). The binder marks those bindings `grey` (not for alpha: 1 in a greyscale image, those targets are
-  generated), and the loader gives a single-channel texture (`RedFormat`, the Poly Haven roughness EXRs, `Y`) as
-  greyscale RGBA (`MaterialXLoader.GreyRGBA`). Without it the Poly Haven materials rendered with roughness 0.
+  generated), and the loader gives the texture with its red channel in r, g and b (`MaterialXLoader.GreyRGBA`): the
+  texture itself when r, g and b are equal (it keeps its url), else a copy (`RedFormat` like the Poly Haven roughness
+  EXRs, `Y`; a packed file through a canvas, read with no colour space conversion as WebGL reads it). Without it the
+  Poly Haven materials rendered with roughness 0. When the pixels can't be read (compressed, Node.js) the target is
+  generated: the targets are kept in `userData._materialX.generate`, part of the compile cache key.
 - **`convert` and `transformmatrix`** go through their nodegraph or `genglsl` implementation, not lifted ops
   (`convert` vector3 to vector4 sets w to 1 in 1.39).
 - **`time`, `frame`.** `time` is `viewer.timeline.time`; `frame` counts the frames in which the timeline time

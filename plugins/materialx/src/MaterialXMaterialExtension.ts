@@ -61,17 +61,19 @@ export class MaterialXMaterialExtension implements MaterialExtension {
      */
     usesTime = false
 
-    private readonly _byMaterial = new WeakMap<IMaterial, {document: string, material: string, compiled?: MxCompiledMaterial}>()
+    private readonly _byMaterial = new WeakMap<IMaterial, {document: string, material: string, generate: string, compiled?: MxCompiledMaterial}>()
 
     private _compiled(material?: IMaterial): MxCompiledMaterial | undefined {
         const ud = material && getMaterialXUserData(material)
         if (!ud) return undefined
         // compiled once per document (a hash of the document): kept per material, the userData can be replaced
         const last = this._byMaterial.get(material)
-        if (last && last.document === ud.document && last.material === ud.material) return last.compiled
-        const c = mxCompileMaterial(ud.document, ud.material)
+        const targets = Array.isArray(ud.generate) ? ud.generate : undefined // from saved JSON
+        const generate = targets?.join(',') ?? ''
+        if (last && last.document === ud.document && last.material === ud.material && last.generate === generate) return last.compiled
+        const c = mxCompileMaterial(ud.document, ud.material, targets)
         const compiled = c?.program ? c : undefined
-        this._byMaterial.set(material, {document: ud.document, material: ud.material, compiled})
+        this._byMaterial.set(material, {document: ud.document, material: ud.material, generate, compiled})
         return compiled
     }
 

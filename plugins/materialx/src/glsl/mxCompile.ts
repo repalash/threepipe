@@ -2,7 +2,7 @@ import type {ITexture} from 'threepipe'
 import {MxDocument} from '../MxDocument'
 import {MxGraph, type MxNode} from '../MxGraph'
 import {MxLifter} from '../MxExpr'
-import {mapSurface, type MxSurfaceMapping} from '../surfaces'
+import {mapSurface, type MxSurfaceMapping, type MxTarget} from '../surfaces'
 import {type MxMaterialPlan, planMaterial} from '../MxBinder'
 import {MxGlslGenerator, type MxGlslProgram, type MxGlslSampler} from './MxGlslGenerator'
 
@@ -19,6 +19,11 @@ export interface MxMaterialUserData {
     url?: string
     /** The textures of the samplers of the generated code, by {@link mxSamplerKey} */
     textures: Record<string, ITexture | null | undefined>
+    /**
+     * Targets generated though they are a map: a greyscale read of a texture whose pixels the loader could not read
+     * (see `MaterialXLoader.GreyRGBA`)
+     */
+    generate?: MxTarget[]
 }
 
 /** A material compiled from a document: its plan and the GLSL of its generated targets */
@@ -54,16 +59,19 @@ export function mxFindMaterialNode(graph: MxGraph, name: string): MxNode | undef
 /**
  * Plans and generates a material of a lifted document. Used by the loader (with its lifter) and by
  * {@link mxCompileMaterial}.
+ * @param lifter
+ * @param node - the material node
+ * @param generate - targets to generate even when they are a map, see {@link MxMaterialUserData.generate}
  * @returns undefined when the material or its surface is not found or not supported
  */
-export function mxCompileNode(lifter: MxLifter, node: MxNode): MxCompiledMaterial | undefined {
+export function mxCompileNode(lifter: MxLifter, node: MxNode, generate?: MxTarget[]): MxCompiledMaterial | undefined {
     const doc = lifter.graph.doc
     const surface = node.category === 'surfacematerial' ? node.input('surfaceshader') : {kind: 'node', node, output: 'out'} as const
     if (surface?.kind !== 'node') return undefined
     const displacement = node.category === 'surfacematerial' ? node.input('displacementshader') : undefined
     const mapping = mapSurface(lifter, surface.node, displacement?.kind === 'node' ? displacement.node : undefined)
     if (!mapping) return undefined
-    const plan = planMaterial(mapping)
+    const plan = planMaterial(mapping, {generate})
     let program: MxGlslProgram | undefined
     const generated = Object.keys(plan.generated)
     if (generated.length) {
@@ -76,12 +84,16 @@ export function mxCompileNode(lifter: MxLifter, node: MxNode): MxCompiledMateria
 
 const compiled = new Map<string, MxCompiledMaterial | null>()
 
+function cacheKeyOf(document: string, material: string, generate?: MxTarget[]) {
+    return mxHash(document) + '\u0000' + material + (generate?.length ? '\u0000' + [...generate].sort().join(',') : '')
+}
+
 /**
- * Compiles a material of a document once (cached by document and name): the plan and the generated GLSL.
- * The messages of the compilation are printed once.
+ * Compiles a material of a document once (cached by document, name and the targets to generate): the plan and the
+ * generated GLSL. The messages of the compilation are printed once.
  */
-export function mxCompileMaterial(document: string, material: string): MxCompiledMaterial | undefined {
-    const cacheKey = mxHash(document) + '\u0000' + material
+export function mxCompileMaterial(document: string, material: string, generate?: MxTarget[]): MxCompiledMaterial | undefined {
+    const cacheKey = cacheKeyOf(document, material, generate)
     const cached = compiled.get(cacheKey)
     if (cached !== undefined) return cached ?? undefined
     let res: MxCompiledMaterial | undefined
@@ -90,7 +102,7 @@ export function mxCompileMaterial(document: string, material: string): MxCompile
         const graph = new MxGraph(doc)
         const lifter = new MxLifter(graph)
         const node = mxFindMaterialNode(graph, material)
-        res = node && mxCompileNode(lifter, node)
+        res = node && mxCompileNode(lifter, node, generate)
         if (!res) console.error(`MaterialX: material "${material}" is not found or not supported`)
         for (const m of doc.messages) (m.level === 'error' ? console.error : console.warn)('MaterialX:', m.message)
     } catch (e) {
@@ -101,8 +113,8 @@ export function mxCompileMaterial(document: string, material: string): MxCompile
 }
 
 /** Puts a compiled material in the cache of {@link mxCompileMaterial} (the loader compiles before the material exists) */
-export function mxSetCompiledMaterial(document: string, material: string, res: MxCompiledMaterial) {
-    compiled.set(mxHash(document) + '\u0000' + material, res)
+export function mxSetCompiledMaterial(document: string, material: string, res: MxCompiledMaterial, generate?: MxTarget[]) {
+    compiled.set(cacheKeyOf(document, material, generate), res)
 }
 
 /** Empties the cache of {@link mxCompileMaterial} */

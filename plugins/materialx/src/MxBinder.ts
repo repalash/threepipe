@@ -157,11 +157,14 @@ export function evalLin(e: MxExpr, workingColorSpace = 'lin_rec709'): Val {
 
 /** A map of a material: the texture, its slot and the factor (or scale) the binder set */
 export interface MxMapBinding {
+    /** The target the map gives */
+    target: MxTarget
     slot: string
     tex: MxTexExpr
     /**
-     * The map reads a channel of the texture other than the one MaterialX reads (`.r` of a float image): the file is
-     * taken as greyscale. A single-channel texture (like a `Y` EXR) is then given as RGB by the loader.
+     * The map reads a channel of the texture other than the one MaterialX reads (`.r` of a float image): the loader
+     * gives the texture with its red channel in r, g and b (see `MaterialXLoader.GreyRGBA`), or generates the target
+     * when it can't read the pixels.
      */
     grey?: boolean
 }
@@ -219,8 +222,16 @@ const slots: Partial<Record<MxTarget, Slot>> = {
 
 const eps = 1e-6
 
-function binding(slot: string, tex: MxTexExpr, grey: boolean): MxMapBinding {
-    return grey ? {slot, tex, grey} : {slot, tex}
+function binding(target: MxTarget, slot: string, tex: MxTexExpr, grey: boolean): MxMapBinding {
+    return grey ? {target, slot, tex, grey} : {target, slot, tex}
+}
+
+/** Options of {@link planMaterial} */
+export interface MxPlanOptions {
+    /** @default 'lin_rec709' */
+    workingColorSpace?: string
+    /** Targets to generate even when they are a map (a greyscale read of a texture whose pixels can't be read) */
+    generate?: MxTarget[]
 }
 
 /**
@@ -256,7 +267,8 @@ function colorMap(v: Lin): {scale: number[], grey: boolean} | undefined {
  * property, every target that is one texture times a factor becomes a map and the factor (with the texture transform
  * and the colour space set by the loader), every other target is left for generated GLSL.
  */
-export function planMaterial(mapping: MxSurfaceMapping, workingColorSpace = 'lin_rec709'): MxMaterialPlan {
+export function planMaterial(mapping: MxSurfaceMapping, options: MxPlanOptions = {}): MxMaterialPlan {
+    const workingColorSpace = options.workingColorSpace ?? 'lin_rec709'
     const plan: MxMaterialPlan = {kind: mapping.kind, params: {}, maps: [], generated: {}}
     const p = plan.params
     if (mapping.transparent) p.transparent = true
@@ -267,6 +279,12 @@ export function planMaterial(mapping: MxSurfaceMapping, workingColorSpace = 'lin
     for (const [target, expr] of Object.entries(tg) as [MxTarget, MxExpr][]) {
         if (!expr) continue
         const v = evalLin(expr, workingColorSpace)
+        if (options.generate?.includes(target)) {
+            plan.generated[target] = expr
+            const enable = slots[target]?.enable
+            if (enable !== undefined) p[slots[target]!.prop] = enable
+            continue
+        }
         if (target === 'normal' || target === 'clearcoatNormal') {
             const map = target === 'normal' ? 'normalMap' : 'clearcoatNormalMap'
             const scaleProp = target === 'normal' ? 'normalScale' : 'clearcoatNormalScale'
@@ -274,14 +292,14 @@ export function planMaterial(mapping: MxSurfaceMapping, workingColorSpace = 'lin
             const s = expr.op === 'normalmap' ? expr.args[1] : undefined
             const cm = n.kind === 'lin' ? colorMap(n) : undefined
             if (n.kind === 'lin' && cm && cm.scale.every(x => Math.abs(x - 1) < eps) && isConst(s)) {
-                plan.maps.push(binding(map, n.tex, cm.grey))
+                plan.maps.push(binding(target, map, n.tex, cm.grey))
                 p[scaleProp] = s.v.length >= 2 ? [s.v[0], s.v[1]] : [s.v[0], s.v[0]]
             } else plan.generated[target] = expr
             continue
         }
         if (target === 'displacement') {
             if (v.kind === 'lin' && readsChannel(v, 0)) {
-                plan.maps.push(binding('displacementMap', v.tex, false))
+                plan.maps.push(binding(target, 'displacementMap', v.tex, false))
                 p.displacementScale = v.scale[0]
                 p.displacementBias = v.bias[0]
             } else if (v.kind !== 'const' || Math.abs(v.v[0]) > eps) plan.generated[target] = expr
@@ -290,7 +308,7 @@ export function planMaterial(mapping: MxSurfaceMapping, workingColorSpace = 'lin
         if (target === 'ao') {
             // three.js: ao = 1 + aoMapIntensity * (tex.r - 1), so tex * s + (1 - s)
             if (v.kind === 'lin' && readsChannel(v, 0) && Math.abs(v.bias[0] - (1 - v.scale[0])) < eps) {
-                plan.maps.push(binding('aoMap', v.tex, false))
+                plan.maps.push(binding(target, 'aoMap', v.tex, false))
                 p.aoMapIntensity = v.scale[0]
             } else if (!(v.kind === 'const' && Math.abs(v.v[0] - 1) < eps)) plan.generated[target] = expr
             continue
@@ -299,7 +317,7 @@ export function planMaterial(mapping: MxSurfaceMapping, workingColorSpace = 'lin
             // three.js: thickness = mix(range[0], range[1], tex.g)
             if (v.kind === 'const') p.iridescenceThicknessRange = [v.v[0], v.v[0]]
             else if (v.kind === 'lin' && readsChannel(v, 1)) {
-                plan.maps.push(binding('iridescenceThicknessMap', v.tex, readsChannel(v, 1)!.grey))
+                plan.maps.push(binding(target, 'iridescenceThicknessMap', v.tex, readsChannel(v, 1)!.grey))
                 p.iridescenceThicknessRange = [v.bias[0], v.bias[0] + v.scale[0]]
             } else plan.generated[target] = expr
             continue
@@ -314,14 +332,14 @@ export function planMaterial(mapping: MxSurfaceMapping, workingColorSpace = 'lin
             if (slot.color) {
                 const s = colorMap(v)
                 if (s) {
-                    plan.maps.push(binding(slot.map, v.tex, s.grey))
+                    plan.maps.push(binding(target, slot.map, v.tex, s.grey))
                     p[slot.prop] = s.scale
                     continue
                 }
             } else if (slot.ch !== undefined) {
                 const s = scalarMap(v, slot.ch)
                 if (s) {
-                    plan.maps.push(binding(slot.map, v.tex, s.grey))
+                    plan.maps.push(binding(target, slot.map, v.tex, s.grey))
                     p[slot.prop] = s.scale
                     continue
                 }

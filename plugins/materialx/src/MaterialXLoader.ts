@@ -21,6 +21,7 @@ import {
     RedFormat,
     RepeatWrapping,
     RGBAFormat,
+    RGFormat,
     Source,
     SRGBColorSpace,
     UnlitMaterial,
@@ -30,7 +31,7 @@ import {
 import {MxDocument} from './MxDocument'
 import {MxGraph, type MxNode} from './MxGraph'
 import {type MxAddressMode, MxLifter} from './MxExpr'
-import {mxSupportedSurfaces} from './surfaces'
+import {mxSupportedSurfaces, type MxTarget} from './surfaces'
 import {type MxMaterialPlan, mxUvToThree, type MxTexExpr, texColorSpaceKind} from './MxBinder'
 import {type MxCompiledMaterial, mxCompileNode, type MxMaterialUserData, mxSamplerKey, mxSetCompiledMaterial} from './glsl/mxCompile'
 
@@ -178,17 +179,22 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
 
         const textures = new TextureCache(this, url, options)
         const materials: IMaterial[] = []
-        for (const {node, c} of compiled) {
+        for (const {node, c: planned} of compiled) {
+            // a map that reads a float image as greyscale needs its pixels: generated when they can't be read
+            const generate: MxTarget[] = []
+            for (const m of planned.plan.maps) if (m.grey && await textures.grey(m.tex) === null) generate.push(m.target)
+            const c = generate.length ? mxCompileNode(lifter, node, generate) ?? planned : planned
             const material = await this._createMaterial(c.plan, textures, options)
             material.name = node.name
             if (c.program) {
                 // generated targets: the material extension adds the code, its samplers read these textures
                 const ud: MxMaterialUserData = {document: text, material: node.name, url, textures: {}}
+                if (generate.length) ud.generate = generate
                 await Promise.all(c.program.samplers.map(async s => {
                     ud.textures[mxSamplerKey(s)] = await textures.get({...s, uv: identityUv}) ?? null
                 }))
                 material.userData._materialX = ud
-                mxSetCompiledMaterial(text, node.name, c)
+                mxSetCompiledMaterial(text, node.name, c, ud.generate)
             }
             materials.push(material)
         }
@@ -251,34 +257,96 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
     }
 
     /**
-     * A single-channel data texture (`RedFormat`, like a `Y` EXR) as a greyscale RGBA texture: a map of three.js may read
-     * `.g` or `.b` (roughness, metalness), which are 0 in a single-channel texture, where MaterialX reads `.r`.
-     * The copy has no `rootPath`: it is saved with its data.
-     * @returns undefined for any other texture
+     * A texture whose r, g and b are its red channel, for a map that reads `.g` or `.b` (roughness, metalness) of a float
+     * image, which MaterialX reads at `.r` (`mx_image_float`).
+     * - the texture itself when its r, g and b are equal (a greyscale file saved as RGB): it keeps its `rootPath`
+     * - else a copy, with no `rootPath` (saved with its data): of a data texture (`RedFormat` like a `Y` EXR, `RGFormat`,
+     *   `RGBAFormat`), or of an image, read as WebGL reads it (with no colour space conversion) through a canvas. The
+     *   colour of a pixel with alpha below 1 is read un-premultiplied by the canvas, so it may differ by a rounding.
+     * @returns undefined when the pixels can't be read: a compressed or video texture, an image with no canvas (Node.js)
      */
-    static GreyRGBA(texture: ITexture): ITexture | undefined {
-        const image = texture.image as {data?: ArrayLike<number> & {constructor: any}, width: number, height: number} | undefined
-        if (texture.format !== RedFormat || !(texture as any).isDataTexture || !image?.data) return undefined
-        const one = texture.type === HalfFloatType ? 0x3c00 : texture.type === FloatType ? 1 : texture.type === UnsignedByteType ? 255 : undefined
-        if (one === undefined) return undefined
-        const n = image.width * image.height
-        const src = image.data
-        const data = new image.data.constructor(n * 4)
-        for (let i = 0; i < n; i++) {
-            const v = src[i]
-            data[i * 4] = v
-            data[i * 4 + 1] = v
-            data[i * 4 + 2] = v
-            data[i * 4 + 3] = one
-        }
-        const res = texture.clone() as ITexture
-        res.source = new Source({data, width: image.width, height: image.height})
-        res.format = RGBAFormat
-        res.unpackAlignment = 4
-        delete res.userData.rootPath
-        res.needsUpdate = true
-        return res
+    static async GreyRGBA(texture: ITexture): Promise<ITexture | undefined> {
+        const t = texture as ITexture & {isDataTexture?: boolean, isCompressedTexture?: boolean, isVideoTexture?: boolean}
+        if (t.isCompressedTexture || t.isVideoTexture || !t.image) return undefined
+        if (t.isDataTexture) return greyData(t)
+        return greyImage(t)
     }
+}
+
+const dataChannels: Record<number, number> = {[RedFormat]: 1, [RGFormat]: 2, [RGBAFormat]: 4}
+
+function greyData(texture: ITexture): ITexture | undefined {
+    const image = texture.image as {data?: ArrayLike<number> & {constructor: any}, width: number, height: number}
+    const channels = dataChannels[texture.format]
+    const one = texture.type === HalfFloatType ? 0x3c00 : texture.type === FloatType ? 1 : texture.type === UnsignedByteType ? 255 : undefined
+    if (!image.data || !channels || one === undefined) return undefined
+    const n = image.width * image.height
+    const src = image.data
+    if (channels === 4 && isGrey(src, n)) return texture
+    const data = new src.constructor(n * 4)
+    for (let i = 0; i < n; i++) {
+        const v = src[i * channels]
+        data[i * 4] = v
+        data[i * 4 + 1] = v
+        data[i * 4 + 2] = v
+        data[i * 4 + 3] = channels === 4 ? src[i * 4 + 3] : one
+    }
+    return greyCopy(texture, {data, width: image.width, height: image.height})
+}
+
+async function greyImage(texture: ITexture): Promise<ITexture | undefined> {
+    const image = texture.image as ImageBitmapSource & {width?: number, height?: number, naturalWidth?: number, naturalHeight?: number}
+    const w = image.naturalWidth || image.width || 0
+    const h = image.naturalHeight || image.height || 0
+    if (!w || !h || typeof createImageBitmap === 'undefined') return undefined
+    const canvas = typeof document !== 'undefined' ? document.createElement('canvas') :
+        typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h) : undefined
+    if (!canvas) return undefined
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d', {willReadFrequently: true}) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null
+    if (!ctx) return undefined
+    let pixels: ImageData
+    try {
+        // the values WebGL reads: three.js unpacks with no colour space conversion (UNPACK_COLORSPACE_CONVERSION NONE
+        // for linear textures and for sRGB ones in the working primaries)
+        const bitmap = await createImageBitmap(image, {colorSpaceConversion: 'none', premultiplyAlpha: 'none'})
+        ctx.drawImage(bitmap, 0, 0)
+        bitmap.close()
+        pixels = ctx.getImageData(0, 0, w, h)
+    } catch (e) {
+        console.warn('MaterialXLoader: unable to read the pixels of a texture', e)
+        return undefined
+    }
+    const d = pixels.data
+    const n = w * h
+    if (isGrey(d, n)) return texture
+    for (let i = 0; i < n; i++) {
+        d[i * 4 + 1] = d[i * 4]
+        d[i * 4 + 2] = d[i * 4]
+        d[i * 4 + 3] = 255
+    }
+    ctx.putImageData(pixels, 0, 0)
+    return greyCopy(texture, canvas)
+}
+
+/** Whether r, g and b are equal in every pixel of RGBA data */
+function isGrey(d: ArrayLike<number>, n: number): boolean {
+    for (let i = 0; i < n; i++) {
+        const r = d[i * 4]
+        if (d[i * 4 + 1] !== r || d[i * 4 + 2] !== r) return false
+    }
+    return true
+}
+
+function greyCopy(texture: ITexture, data: unknown): ITexture {
+    const res = texture.clone() as ITexture
+    res.source = new Source(data)
+    res.format = RGBAFormat
+    res.unpackAlignment = 4
+    delete res.userData.rootPath
+    res.needsUpdate = true
+    return res
 }
 
 /**
@@ -289,6 +357,7 @@ class TextureCache {
     private readonly _files = new Map<string, Promise<ITexture | undefined>>()
     private readonly _uses = new Map<string, ITexture>()
     private readonly _configured = new Set<ITexture>()
+    private readonly _greys = new Map<string, Promise<ITexture | null | undefined>>()
 
     constructor(readonly loader: MaterialXLoader, readonly url: string, readonly options: MaterialXImportOptions) {}
 
@@ -325,22 +394,25 @@ class TextureCache {
     }
 
     /**
+     * The texture of an image node read as greyscale, see {@link MaterialXLoader.GreyRGBA}
+     * @returns undefined when the file did not load, null when its pixels can't be read (the target is generated)
+     */
+    grey(tex: MxTextureSettings): Promise<ITexture | null | undefined> {
+        const key = textureKey(tex, this.resolve(tex.file))
+        let p = this._greys.get(key)
+        if (!p) {
+            p = this.get(tex).then(async t => t && (await MaterialXLoader.GreyRGBA(t) ?? null))
+            this._greys.set(key, p)
+        }
+        return p
+    }
+
+    /**
      * @param tex - the settings of the image node
-     * @param grey - read as a greyscale file: a single-channel texture is given as RGB, see {@link MaterialXLoader.GreyRGBA}
+     * @param grey - read as greyscale, see {@link grey}
      */
     async get(tex: MxTextureSettings, grey = false): Promise<ITexture | undefined> {
-        if (grey) {
-            const key = textureKey(tex, this.resolve(tex.file)) + '|grey'
-            const used = this._uses.get(key)
-            if (used) return used
-            const texture = await this.get(tex)
-            if (!texture) return undefined
-            const again = this._uses.get(key) // set while loading
-            if (again) return again
-            const res = MaterialXLoader.GreyRGBA(texture) ?? texture
-            this._uses.set(key, res)
-            return res
-        }
+        if (grey) return await this.grey(tex) ?? undefined
         const url = this.resolve(tex.file)
         const key = textureKey(tex, url)
         const used = this._uses.get(key)

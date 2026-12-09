@@ -256,15 +256,18 @@ describe('MaterialXLoader', () => {
         mx = await import('../../plugins/materialx/src/index')
     })
 
-    /** A loader with an importer that gives an empty texture per url, and a set of registered files (a zip) */
-    function makeLoader(files: string[] = []) {
+    /**
+     * A loader with an importer that gives a grey 1x1 texture per url (or `make(url)`), and a set of registered files
+     * (a zip)
+     */
+    function makeLoader(files: string[] = [], make?: (url: string) => any) {
         const loaded: string[] = []
         const loader = new mx.MaterialXLoader()
         loader.importer = {
             resolveURL: (u: string) => files.includes(u) ? 'blob:http://localhost/1#' + u : u,
             importSingle: async(url: string) => {
                 loaded.push(url)
-                const t = new tp.Texture()
+                const t = make?.(url) ?? new tp.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1)
                 t.userData.rootPath = url
                 return t
             },
@@ -312,17 +315,51 @@ describe('MaterialXLoader', () => {
         expect(m.displacementScale).toBe(0)
     })
 
-    it('gives a single-channel texture read as greyscale as RGBA', () => {
+    it('gives a texture read as greyscale with its red channel in r, g and b', async() => {
         const t = new tp.DataTexture(new Uint16Array([0x3800, 0x3c00]), 2, 1, tp.RedFormat, tp.HalfFloatType)
         t.userData.rootPath = 'https://example.com/r.exr'
         t.wrapS = tp.RepeatWrapping
-        const g = mx.MaterialXLoader.GreyRGBA(t)!
+        const g = (await mx.MaterialXLoader.GreyRGBA(t))!
         expect(g.format).toBe(tp.RGBAFormat)
         expect([...g.image.data]).toEqual([0x3800, 0x3800, 0x3800, 0x3c00, 0x3c00, 0x3c00, 0x3c00, 0x3c00])
         expect(g.wrapS).toBe(tp.RepeatWrapping)
         expect(g.userData.rootPath).toBeUndefined() // saved with its data
         expect(t.format).toBe(tp.RedFormat) // the loaded texture is not changed
-        expect(mx.MaterialXLoader.GreyRGBA(new tp.DataTexture(new Uint8Array(4), 1, 1, tp.RGBAFormat))).toBeUndefined()
+        // a greyscale file saved as RGB is used as it is (it keeps its url)
+        const grey = new tp.DataTexture(new Uint8Array([7, 7, 7, 255, 9, 9, 9, 128]), 2, 1)
+        expect(await mx.MaterialXLoader.GreyRGBA(grey)).toBe(grey)
+        // channels that differ (a packed file): red in r, g and b, the alpha kept
+        const packed = new tp.DataTexture(new Uint8Array([10, 20, 30, 255, 40, 50, 60, 128]), 2, 1)
+        expect([...(await mx.MaterialXLoader.GreyRGBA(packed))!.image.data]).toEqual([10, 10, 10, 255, 40, 40, 40, 128])
+        const rg = new tp.DataTexture(new Float32Array([0.25, 0.5]), 1, 1, tp.RGFormat, tp.FloatType)
+        expect([...(await mx.MaterialXLoader.GreyRGBA(rg))!.image.data]).toEqual([0.25, 0.25, 0.25, 1])
+        // pixels that can't be read
+        expect(await mx.MaterialXLoader.GreyRGBA(new tp.CompressedTexture([], 4, 4) as any)).toBeUndefined()
+        expect(await mx.MaterialXLoader.GreyRGBA(new tp.Texture() as any)).toBeUndefined()
+    })
+
+    it('generates a greyscale read of a texture whose pixels can not be read, and keeps that in the user data', async() => {
+        const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <image name="n" type="float"><input name="file" type="filename" value="r.ktx2" /></image>
+  <image name="c" type="color3"><input name="file" type="filename" value="c.ktx2" /></image>
+  <standard_surface name="ss" type="surfaceshader"><input name="specular_roughness" type="float" nodename="n" /><input name="base_color" type="color3" nodename="c" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        const {loader} = makeLoader([], () => new tp.CompressedTexture([], 4, 4))
+        const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(m.roughnessMap).toBeFalsy()
+        expect(m.map?.isTexture).toBe(true) // read at rgb: a map
+        const ud = m.userData._materialX
+        expect(ud.generate).toEqual(['roughness'])
+        expect(Object.values(ud.textures).length).toBe(1) // the sampler of the generated roughness
+        const c = mx.mxCompileMaterial(ud.document, ud.material, ud.generate)!
+        expect(Object.keys(c.plan.generated)).toEqual(['roughness'])
+        expect(c.key).toBeTruthy()
+        // a readable texture stays a map
+        const [r] = await makeLoader().loader.parseMaterials(doc, 'x.mtlx') as any[]
+        expect(r.roughnessMap.userData.rootPath).toBe('r.ktx2')
+        expect(r.userData._materialX).toBeUndefined()
     })
 
     it('shares a texture between slots with the same settings, sets the tiling', async() => {
