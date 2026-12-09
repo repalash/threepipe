@@ -85,6 +85,7 @@ test('fat-lines', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Line
 test('fat-lines-ssr', async({page}) => expect(page).toHaveTitle('Fat/Mesh Lines SSR'))
 test('fbx-export', async({page}) => expect(page).toHaveTitle('FBX Export (Assimp)'))
 test('file-load', async({page}) => expect(page).toHaveTitle('File/Blob Load'))
+test('polyhaven-ambientcg-material-load', async({page}) => expect(page).toHaveTitle('Poly Haven and ambientCG Materials'))
 // test('flickity-carousel', async({page}) => expect(page).toHaveTitle('Threepipe + Flickity Carousel')) // not testFinish
 test('filmic-grain-plugin', async({page}) => expect(page).toHaveTitle('Filmic Grain Plugin'))
 test('follow-path-constraint', async({page}) => expect(page).toHaveTitle('Follow Path Constraint'))
@@ -162,6 +163,9 @@ test('three-gpu-pathtracer', async({page}) => expect(page).toHaveTitle('Three GP
 test('three-svg-renderer-plugin', async({page}) => expect(page).toHaveTitle('Three SVG Renderer'))
 test('timeline-ui-plugin', async({page}) => expect(page).toHaveTitle('Timeline UI Plugin'))
 test('transform-animation-plugin', async({page}) => expect(page).toHaveTitle('Transform Animation Plugin'))
+test('transmission-models-test', async({page}) => expect(page).toHaveTitle('Transmission Models Test'))
+// transmission-plugin — covered by interactive test
+test('transmission-test', async({page}) => expect(page).toHaveTitle('Transmission Test'))
 test('troika-text-plane', async({page}) => expect(page).toHaveTitle('Troika Three Text Plane'))
 test('troika-text-plugin', async({page}) => expect(page).toHaveTitle('Troika Text Plugin'))
 test('troika-text-shadow', async({page}) => expect(page).toHaveTitle('Troika Three Text With Shadow'))

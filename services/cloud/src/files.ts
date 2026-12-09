@@ -2,8 +2,10 @@ import type {Context, Next} from 'hono'
 import type {CloudEnv} from './env'
 import {verifySigned} from './drive'
 import config from 'virtual:teenybase'
-import {isMarkdownPath, markdownResponse, wantsRenderedMarkdown} from './markdown.js'
-import {MARKDOWN_RENDER_BYTES} from './limits'
+import {isMarkdownPath, markdownDecidedByUserAgent, markdownResponse, wantsRenderedMarkdown} from './markdown.js'
+import {ASSET_CACHE, FILES_BROWSER_CACHE, FILES_EDGE_CACHE, MARKDOWN_RENDER_BYTES, MISSING_EDGE_CACHE} from './limits'
+import {scopeTag} from './cache'
+import {checkLimits, clientIp} from './rateLimit'
 
 const HTML_SANDBOX = 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock allow-presentation'
 /**
@@ -23,6 +25,11 @@ const PASSIVE = /^(?:image\/(?:png|jpeg|gif|webp|avif|x-icon|ktx2)|(?:video|audi
  *   /<s|a|b|p>/<path>                  public
  *   /d/<handle>/<item>/<file>          a drive item shared as `link` (src/drive.ts)
  *   /t/<exp>.<sig>/d/<handle>/<item>/… a private drive item, signed (src/drive.ts)
+ *
+ * Caching (src/limits.ts): public files are kept a minute by browsers and by the edge cache in front of the Worker, a/ files
+ * a year; a 404 or 410 there a minute at the edge only. Each is tagged with its upload scope (`p/<name>`, `a/<hash>/<name>`)
+ * for a purge (only a/ removals purge: src/limits.ts). Drive files (d/, t/) are `private`: never stored at the edge.
+ * Requests that reach the Worker count towards FILES_RL (src/rateLimit.ts).
  */
 export async function filesHost(c: Context<CloudEnv>, next: Next) {
     const url = new URL(c.req.url)
@@ -34,11 +41,15 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
         if (!url.pathname.startsWith('/_files/')) return next()
         path = url.pathname.slice('/_files'.length)
     }
+    const limited = await checkLimits(c, [['FILES_RL', clientIp(c.req.raw)]])
+    if (limited) return limited
     if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return c.text('method not allowed', 405)
     // the files host's own address has no file: the cloud's pages
     if (c.env.FILES_HOST && path === '/') return c.redirect(`${config.appUrl}/drive`, 302)
-    // with the CORS header too: a sandboxed page (origin null) then sees the 404 itself, not a CORS error
-    const plain = (text: string, status: 404 | 410) => c.text(text, status, {'access-control-allow-origin': '*'})
+    // with the CORS header too: a sandboxed page (origin null) then sees the 404 itself, not a CORS error. A missing public
+    // file (`missing` is its key) is kept a minute at the edge.
+    let missing: string | undefined
+    const plain = async(text: string, status: 404 | 410) => c.text(text, status, {'access-control-allow-origin': '*', ...await missingCache(missing)})
     const notFound = () => plain('not found', 404)
     let key: string
     try {
@@ -58,6 +69,7 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     }
     if (!/^[sabpd]\/./.test(key)) return notFound()
     if (key.endsWith('/')) key += 'index.html'
+    if (!signed && /^[sabp]\//.test(key)) missing = key
     if (signed && !await verifySigned(c.env, signed, key)) return c.text('the signed URL expired or is not valid', 403)
     const allowed = (meta: Record<string, string>) => !key.startsWith('d/') || !!signed || meta.visibility === 'link'
 
@@ -91,8 +103,20 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     headers.set('accept-ranges', 'bytes')
     headers.set('access-control-allow-origin', '*')
     headers.set('x-content-type-options', 'nosniff')
-    headers.set('cache-control', key.startsWith('a/') ? 'public, max-age=31536000, immutable' :
-        key.startsWith('d/') ? 'private, max-age=60' : 'public, max-age=60, must-revalidate')
+    if (key.startsWith('d/')) headers.set('cache-control', 'private, max-age=60')
+    else {
+        headers.set('cache-control', key.startsWith('a/') ? ASSET_CACHE : FILES_BROWSER_CACHE)
+        if (!key.startsWith('a/')) headers.set('cloudflare-cdn-cache-control', FILES_EDGE_CACHE)
+        const tag = await keyTag(key)
+        if (tag) headers.set('cache-tag', tag)
+        // the file as it is; a browser opening it gets the rendered page (wantsRenderedMarkdown reads these two)
+        if (isMarkdownPath(key)) {
+            headers.set('vary', 'Accept, Sec-Fetch-Dest')
+            // without Sec-Fetch-Dest, an HTML Accept is decided by the User-Agent too: such a raw answer is not stored at
+            // the edge, or it would be served to a browser that falls back the same way (for a year on a/)
+            if (markdownDecidedByUserAgent(c.req.raw, url)) headers.set('cloudflare-cdn-cache-control', 'no-store')
+        }
+    }
     if (key.startsWith('d/')) headers.set('referrer-policy', 'no-referrer') // the item id and the signature are the secret part of the URL
     if (!PASSIVE.test((headers.get('content-type') || '').toLowerCase())) headers.set('content-security-policy', HTML_SANDBOX)
     // R2 answers a failed precondition without a body: If-None-Match/If-Modified-Since → 304, If-Match/If-Unmodified-Since → 412
@@ -107,4 +131,24 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     }
     headers.set('content-length', String(obj.size))
     return new Response(c.req.method === 'HEAD' ? null : obj.body, {headers})
+}
+
+/** The upload scope of a public key (src/uploads.ts scopeOf): `s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, `a/<hash>/<name>`. */
+export function keyScope(key: string): string | undefined {
+    const segs = key.split('/')
+    const n = segs[0] === 'b' || segs[0] === 'a' ? 3 : segs[0] === 's' || segs[0] === 'p' ? 2 : 0
+    return n && segs.length >= n ? segs.slice(0, n).join('/') : undefined
+}
+
+/** The cache tag of a public key: its scope's (src/cache.ts scopeTag). */
+const keyTag = async(key: string) => {
+    const scope = keyScope(key)
+    return scope ? scopeTag(scope) : undefined
+}
+
+/** A 404 or 410: never kept by browsers; a public path's a minute at the edge. */
+async function missingCache(key: string | undefined): Promise<Record<string, string>> {
+    if (!key) return {}
+    const tag = await keyTag(key)
+    return {'cache-control': 'no-store', 'cloudflare-cdn-cache-control': MISSING_EDGE_CACHE, ...tag ? {'cache-tag': tag} : {}}
 }
