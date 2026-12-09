@@ -26,9 +26,9 @@ npm install @threepipe/plugins-extra-importers
 This package exports several plugins to add support for several file types using the following plugins
 
 - [TDSLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/TDSLoadPlugin.html) - Load 3DS Max (.3ds) files
-- [ThreeMFLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/ThreeMFLoadPlugin.html) - Load 3MF (.3mf) files
+- [ThreeMFLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/ThreeMFLoadPlugin.html) - Load 3MF (.3mf) files (Z-up, turned upright)
 - [ColladaLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/ColladaLoadPlugin.html) - Load Collada (.dae) files
-- [AMFLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/AMFLoadPlugin.html) - Load AMF (.amf) files
+- [AMFLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/AMFLoadPlugin.html) - Load AMF (.amf) files (Z-up, turned upright)
 - [BVHLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/BVHLoadPlugin.html) - Load BVH (.bvh) files
 - [VOXLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/VOXLoadPlugin.html) - Load MagicaVoxel (.vox) files
 - [GCodeLoadPlugin](https://threepipe.org/plugins/extra-importers/docs/classes/GCodeLoadPlugin.html) - Load GCode (.gcode) files
@@ -58,3 +58,14 @@ const model1 = await viewer.load<IObject3D>('data:model/3mf;base64,...')
 ```
 
 Remove the `<IObject3D>` if using javascript and not typescript.
+
+### Point clouds
+
+PCD and XYZ files load as point clouds (`Points`). The points are sized so that neighbouring points about touch
+(`estimatePointSize` from threepipe, from the spacing of the points), at any scale; `pointSize` sets the size in world
+units instead. A PCD file doesn't say which way is up: by default it's taken as PCL's camera frame (Y down, as from
+depth cameras) and turned upright; `pcdUpAxis` says otherwise, `'z'` for Z-up scans (lidar, surveys) or `'y'`.
+
+```typescript
+const scan = await viewer.load<IObject3D>('scan.pcd', {pcdUpAxis: 'z', pointSize: 0.005})
+```

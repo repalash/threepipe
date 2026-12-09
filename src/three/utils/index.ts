@@ -18,5 +18,7 @@ export type {SnapObjectOptions, SnapObjectPixels, SnapObjectToneMapping} from '.
 export {ViewHelper2, type GizmoOrientation, type DomPlacement} from './ViewHelper2'
 export {CurvePath3} from './curve'
 export {getFittingDistance} from './camera'
+export {estimatePointSize} from './points'
+export type {PointCloudLoadOptions} from './points'
 
 // export {} from './constants'

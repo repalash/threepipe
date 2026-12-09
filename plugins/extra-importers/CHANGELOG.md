@@ -8,8 +8,19 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
+- `PCDLoadOptions.pcdUpAxis` (`'-y'`, the default, `'z'` or `'y'`): which way is up in a PCD file, which the file doesn't say. The default is PCL's camera frame (Y down), turned upright as before; `'z'` turns Z-up scans (lidar, surveys) upright
+- The load option `pointSize` for PCD and XYZ files
 - `AmbientCGLoadPlugin` with `AmbientCGZipLoader`: an [ambientCG](https://ambientcg.com) zip with `fileExtension: 'acgzip'`. A material zip (like `Fabric087_1K-JPG.zip`) loads as a `PhysicalMaterial` with its maps (Color, NormalGL, or NormalDX with the green channel flipped, Roughness, Metalness, AmbientOcclusion, Opacity, Emission, Displacement with `displacementScale` 0), repeating, with the colour spaces set; an HDRI zip (like `NightEnvironmentHDRI011_1K.zip`) loads as its equirectangular `_HDR.exr` texture, for `viewer.setEnvironmentMap(url, {fileExtension: 'acgzip'})` or `viewer.load`, and is saved as a reference to the zip. Ported from cc0textures-threejs. `PolyhavenMaterialGLTFLoader` and `AmbientCGZipLoader` are exported, and the website guide (Loading files) documents both. Example: `examples/polyhaven-ambientcg-material-load`
 - `PolyhavenMaterialLoadPlugin` with `PolyhavenMaterialGLTFLoader` (`phmatgltf`, moved from core): a material glTF from Poly Haven's CDN loads its textures (the CDN keeps them in `Textures/<jpg|png>/<res>/<id>/`, not in the `textures/` folder the glTF names; the loader maps each url by that rule)
+
+### Changed
+
+- Needs threepipe 0.7.1 (`estimatePointSize`)
+
+### Fixed
+
+- PCD and XYZ points are sized to the cloud (`estimatePointSize`: neighbouring points about touch), not a fixed 0.005 or 0.1 world units, which made small scans blobs and large ones nearly invisible. XYZ no longer adds normals computed as if the points were triangles
+- 3MF and AMF models open upright: both formats are Z-up, and the result is now turned to three.js' Y-up (-90° around X), as three.js' GCodeLoader does. They used to lie on their side
 
 ## [0.2.7] - 2026-10-23
 
