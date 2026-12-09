@@ -676,7 +676,8 @@ test('tonemap-plugin', async({page}, testInfo) => {
     await screenshotMatch(page, testInfo, 'reinhard-bright-grayscale')
 })
 
-test('ssgi-plugin', async({page}) => {
+// SSGI with two cameras on software WebGL: a frame every few seconds
+test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     await expect(page).toHaveTitle('SSGI Plugin')
 
     // With a virtual camera rendering before the main camera in each frame, each camera keeps its own GI history: the
