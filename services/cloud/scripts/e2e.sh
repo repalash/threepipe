@@ -60,6 +60,15 @@ printf '<h1>page</h1>' > $TMP/index.html
 R=$(curl -s -X PUT -H "$H" -H 'content-type: text/html' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/index.html"); PURL=$(echo "$R" | j "['url']") && ok "upload p/" || bad "upload p/: $R"
 HDR=$(curl -sI "${PURL%index.html}"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ok "p/ folder serves index.html with sandbox CSP" || bad "p/ headers: $HDR"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "${PURL%/index.html}")" = "301" ] && ok "folder without slash redirects" || bad "folder redirect"
+# conditional writes: If-Match <etag> / If-None-Match * (src/uploads.ts writeCondition)
+CU="$A/api/v1/uploads/p/$U-cond/inv.json"; echo v1 > $TMP/v1.txt; echo v2 > $TMP/v2.txt; echo v3 > $TMP/v3.txt
+R=$(curl -s -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v1.txt "$CU"); E1=$(echo "$R" | j "['etag']"); CURL=$(echo "$R" | j "['url']")
+[ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v2.txt "$CU")" = "412" ] && [ -n "$E1" ] && ok "if-none-match *: writes a new file, 412 over an existing one" || bad "if-none-match: $R"
+[ "$(curl -sI "$CURL?fresh=1" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)" = "$E1" ] && ok "the files host serves the same etag" || bad "served etag"
+E2=$(curl -s -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v2.txt "$CU" | j "['etag']")
+[ -n "$E2" ] && [ "$E2" != "$E1" ] && [ "$(code -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v3.txt "$CU")" = "412" ] && [ "$(curl -s "$CURL?fresh=2")" = "v2" ] && ok "if-match: writes over that version only; a stale etag gets 412 and changes nothing" || bad "if-match ($E1 -> $E2)"
+[ "$(code -X PUT -H "$H" -H 'if-none-match: "x"' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && [ "$(code -X PUT -H "$H" -H 'if-match: abc' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && ok "bad condition headers -> 400" || bad "condition headers"
+curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
 R=$(curl -s -X PUT -H "$H" -H 'content-type: Text/HTML' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/noext"); NURL=$(echo "$R" | j "['url']")
 HDR=$(curl -sI "$NURL"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ! curl -sI "$SURL" | grep -qi "content-security-policy" && ok "a type given at upload (Text/HTML, no extension) gets the sandbox; text/plain does not" || bad "given type sandbox: $HDR"
 # media, fonts and models are passive, but any +xml type parses as XML, which can run scripts

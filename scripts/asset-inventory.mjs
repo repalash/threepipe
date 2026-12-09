@@ -8,10 +8,12 @@
 //   npm run assets:inventory -- render [file] [--out d]  write the Markdown pages to d (default <file>-md/)
 //   npm run assets:inventory -- push [file] --note "…"   check, compare with the live file, revision + 1, upload JSON and pages
 //   Options: --by <name> (who edited, for the change log; default $USER), --create (first upload only), --dry-run
-//   TP_INVENTORY_REMOTE=p/<other> works on another copy (to try the tool); in this container also NODE_USE_ENV_PROXY=1
+//   TP_INVENTORY_REMOTE=p/<other> works on another copy (to try the tool); TP_CLOUD_API and TP_FILES_URL another cloud
+//   (a local worker: http://localhost:8787 and http://localhost:8787/_files); in a container whose network goes through a proxy, NODE_USE_ENV_PROXY=1
 //
 // Live: https://files.threepipe.org/p/asset-inventory/inventory.json and …/index.md (pages render in a browser).
-// The pulled text is kept next to the file as <file>.base: push compares the live file's sha256 with it, and pull
+// The pulled text is kept next to the file as <file>.base: push compares the live file's sha256 with it and writes
+// only over that version (If-Match with its ETag: a push in between gets a 412 and writes nothing), and pull
 // three-way merges local edits with the live file through `git merge-file` (conflicts are left as markers to fix).
 // The file is written in one canonical layout (short objects on one line) so merges work line by line.
 // The key: TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env (see services/cloud/README.md).
@@ -35,7 +37,7 @@ import {pathToFileURL} from 'node:url'
 
 const FORMAT = 'threepipe-asset-inventory/1'
 const REMOTE = process.env.TP_INVENTORY_REMOTE || 'p/asset-inventory'
-const FILES = 'https://files.threepipe.org'
+const FILES = (process.env.TP_FILES_URL || 'https://files.threepipe.org').replace(/\/+$/, '')
 const ENV_FILE = path.join(os.homedir(), '.config/threepipe-cloud/.env')
 const STATUS = ['idea', 'planned', 'wip', 'done']
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -134,7 +136,7 @@ async function push() {
         process.exit(1)
     }
     const base = read(baseFile)
-    const live = await fetchLive()
+    const {text: live, etag} = await fetchLive(true)
     if (!live) {
         if (!flag('--create') || base !== undefined) usage(`no live inventory at ${liveUrl('inventory.json')}${base !== undefined ? ', yet a base was pulled: is the URL right?' : ': pass --create for the first upload'}`)
     } else {
@@ -155,9 +157,15 @@ async function push() {
     if (flag('--dry-run')) return console.log(`dry run: would upload revision ${doc.revision} (${out.length} bytes) and ${Object.keys(pages).length} pages`)
 
     const key = readKey()
-    // the JSON last: it is what the next push compares with
+    // the JSON first, written only over the version compared above (If-Match; If-None-Match: * for the first): a push
+    // between that read and this write gets a 412 here instead of being overwritten. Then the pages.
+    if (live && !etag) throw new Error('the live file came without an ETag: cannot push safely')
+    const res = await put(key, 'inventory.json', out, 'application/json', live ? {'if-match': etag} : {'if-none-match': '*'})
+    if (res.status === 412) {
+        console.error('someone pushed while you were pushing: nothing was written. Run pull (it merges your edits), check, then push again.')
+        process.exit(1)
+    }
     for (const [name, page] of Object.entries(pages)) await put(key, name, page, 'text/markdown; charset=utf-8')
-    await put(key, 'inventory.json', out, 'application/json')
     const after = await fetchLive()
     write(file, out)
     if (sha(after) !== sha(out)) {
@@ -356,20 +364,22 @@ function liveUrl(name) {
     return `${FILES}/${REMOTE}/${name}`
 }
 
-/** The live JSON text, past the one-minute caches, or undefined when there is none */
-async function fetchLive() {
+/** The live JSON text, past the one-minute caches, or undefined when there is none; with withTag, {text, etag} */
+async function fetchLive(withTag = false) {
     const res = await fetch(`${liveUrl('inventory.json')}?fresh=${Date.now()}${crypto.randomBytes(4).toString('hex')}`, {headers: {'cache-control': 'no-cache'}})
-    if (res.status === 404 || res.status === 410) return undefined
-    if (!res.ok) throw new Error(`GET inventory.json: HTTP ${res.status}`)
-    return res.text()
+    const gone = res.status === 404 || res.status === 410
+    if (!gone && !res.ok) throw new Error(`GET inventory.json: HTTP ${res.status}`)
+    const text = gone ? undefined : await res.text()
+    return withTag ? {text, etag: res.headers.get('etag') ?? undefined} : text
 }
 
-async function put(key, name, body, type) {
+/** PUT one file under REMOTE; a 412 (a condition in headers did not hold) is returned, other errors throw */
+async function put(key, name, body, type, headers = {}) {
     const api = (process.env.TP_CLOUD_API || readEnv().TP_CLOUD_API || 'https://cloud.threepipe.org').replace(/\/+$/, '')
     const url = `${api}/api/v1/uploads/${REMOTE}/${name.split('/').map(encodeURIComponent).join('/')}`
     for (let attempt = 0; ; attempt++) {
-        const res = await fetch(url, {method: 'PUT', headers: {authorization: `Bearer ${key}`, 'content-type': type}, body}).catch(e => ({ok: false, status: 0, text: async() => String(e)}))
-        if (res.ok) return
+        const res = await fetch(url, {method: 'PUT', headers: {authorization: `Bearer ${key}`, 'content-type': type, ...headers}, body}).catch(e => ({ok: false, status: 0, text: async() => String(e)}))
+        if (res.ok || res.status === 412) return res
         if ((res.status === 0 || res.status >= 500) && attempt < 2) continue
         throw new Error(`PUT ${name}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
     }
@@ -426,6 +436,6 @@ function rel(f) {
 
 function usage(message) {
     if (message) console.error(message + '\n')
-    console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 11).map(l => l.slice(3)).join('\n'))
+    console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 13).map(l => l.slice(3)).join('\n'))
     process.exit(1)
 }
