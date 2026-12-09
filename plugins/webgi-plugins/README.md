@@ -12,13 +12,11 @@
 
 ## Licensing
 
-This project is licensed under a modified [GNU GPL-3.0-only](https://www.gnu.org/licenses/gpl-3.0.html) license, see LICENSE.
+All plugins in this package are free and open source under the [Apache License 2.0](https://github.com/repalash/threepipe/blob/dev/plugins/webgi-plugins/LICENSE), like threepipe: use, modify and ship them in any project, commercial and closed source included. Keep the license and notices (LICENSE, THIRD_PARTY_NOTICES.md) with copies of the package.
 
-The free set of plugins in this package can be used by everyone, both for personal and commercial purposes, without restrictions. The source code shall be used in accordance with the terms of the GNU General Public License (GPL) v3.0.
-
-Paid jewellery plugins (Diamond, gemstones, inclusions, bevel, rainbow diamond) are not in this
-package. They will be a separate package, `@ijewel3d/threepipe-plugins`, under the iJewel3D SDK
-License. See [ijewel3d.com/license](https://ijewel3d.com/license) and the
+Paid jewellery plugins (Diamond, gemstones, inclusions, bevel, rainbow diamond) will be a
+separate package, `@ijewel3d/threepipe-plugins`, under the iJewel3D SDK License. See
+[ijewel3d.com/license](https://ijewel3d.com/license) and the
 [licensing FAQ](https://developer.ijewel3d.com/introduction/licensing-faq.html).
 
-A new license for the free plugins is planned for version 1.0.0. Every release keeps the license it shipped with.
+Earlier releases keep the license they shipped with: up to 0.7.0 a GNU GPL v3 notice, 0.8.0 the webgi Free Forever License. Apache 2.0 applies from the release after 0.8.0.

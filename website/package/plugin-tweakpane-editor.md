@@ -183,6 +183,34 @@ editor.layout = 'classic'
 
 In the [Tweakpane Editor example](https://threepipe.org/examples/tweakpane-editor/), add `?layout=titlebar`, `?layout=statusbar`, `?layout=floating` or `?layout=classic` to the URL.
 
+## Actions, keys and toasts
+
+The keys of the editor are actions in [`viewer.actions`](../guide/viewer-api#actions-and-shortcuts) of threepipe, so a toolbar, a menu or a command palette lists and runs them, and the app changes their keys there (`setShortcut`). The settings of the editor (`TweakpaneEditorPlugin.uiConfig`) show the `Actions` folder of `viewer.actions`: the keys on or off, and a button for each action with its key.
+
+| Action | Key | Where |
+|---|---|---|
+| `editorFrame.toggleTheme` | Shift+T (the place of the T key) | `EditorFrame.actions` |
+| `editorFrame.cycleModeBar` | Ctrl+\ (Cmd+\ on a Mac) | `EditorFrame.actions` |
+| `editorFrame.shortcuts` | ? | `EditorFrame.actions` |
+| `editorCamera.toggleEditing` | C (`EditorCameraPlugin.hotkey`) | `EditorCameraPlugin.actions` |
+
+Shortcuts sheet: `?`, or the Shortcuts button of the mode bar, opens a sheet of all the keyboard shortcuts of the viewer (`EditorFrame.toggleShortcuts`). It lists the actions in `viewer.actions` that have a key, in their groups, with the keys as they are now (also the keys that the app set with `setShortcut`), and has a search field (a label, a key or a group). Escape, `?`, the close button or a click outside closes it; while it is open, the keys go to the sheet, not to the shortcuts of the viewer. An app without the frame uses the same sheet:
+
+```typescript
+import {ShortcutsSheet} from '@threepipe/plugin-tweakpane-editor'
+
+const sheet = new ShortcutsSheet(viewer.actions)
+sheet.open()
+```
+
+Toasts: `viewer.actions` shows the `error` and the `warn` of each run in a toast of the viewer dialog (`viewer.dialog.toast`). In the editor, a toast is a small chip at the top centre of the canvas, under the camera pill; the editor sets its place and its dark-theme colour with the CSS variables of the dialog (`--dialog-toast-top`, `--dialog-toast-bg`). Other UIs show their messages the same way: `viewer.dialog.toast?.(message, {kind, container: viewer.container})` (`kind`: `'info'`, `'warn'` or `'error'`). The Escape that closes the camera card or the layout menu does not also clear the selection.
+
+```typescript
+viewer.actions.list('Editor') // the actions of the frame
+viewer.actions.register({id: 'save', label: 'Save', shortcut: 'Mod+S', run: async() => (await save()) ? undefined : {error: 'Not saved'}})
+viewer.dialog.toast?.('Saved', {container: viewer.container})
+```
+
 ## LayersPanelPlugin
 
 [Example](https://threepipe.org/examples/#layers-panel-plugin/) &mdash;
@@ -201,7 +229,7 @@ In the [Tweakpane Editor example](https://threepipe.org/examples/tweakpane-edito
 - The search field shows the objects whose name has the text, with the groups that hold them. Escape or the × button at its end clears it (the button shows while the field has text).
 - Lights and cameras have the icon and the colour of their kind (`widgetKinds` of threepipe), as in the viewport.
 - The Objects tab starts with the scene and the default camera (`sceneRows`, on), dimmer: they are not in the model, so they have no eye, lock or arrow. A search shows them when their name has the text (`camera` finds the default camera). A click selects them, so the UI of the editor shows their settings.
-- Meshes, lines, points, cameras and lights show no children (their helpers, targets or parts): `leafTypes` lists the kinds (set a new list to change it), and `showLeafChildren` (off, in the UI) shows the children of all kinds.
+- Meshes, lines, points, cameras and lights show no children (their helpers, targets or parts): `leafTypes` lists the kinds (set a new list to change it), and `showLeafChildren` (off, in the UI) shows the children of all kinds. A child that is or holds the selection still shows, so a mesh selected in the viewport inside another mesh has its row (not a child of the default camera: its row at the top does not open).
 - A double-click on a row selects it and moves the camera to it (`doubleClickFocus`, on; the scene row frames the whole model). A double-click on the name renames it. With `clickToUnselect` (off), a click on a selected row unselects it.
 - **Tabs**: Objects, Materials, Textures and Geometry, each turned on or off with `objectsTab`, `materialsTab`, `texturesTab` and `geometryTab` (all on by default, in the UI folder). With one tab on, there is no tab bar. `layers.tabs` lists the tabs that are on, `layers.tab` is the open one, `layers.setTab('materials')` opens one. The counts are in the tooltips of the tabs and in the header.
 - A tab of assets lists the materials, textures or geometries that the objects in the scene use (from `viewer.object3dManager`). An asset row has a swatch (a material), a picture (a texture) or an icon, the name, and a short text: the size of a texture, the generator and the vertices of a geometry, and the number of objects that use it (`scene` for a texture of the scene). Its arrow lists those objects under it.
@@ -264,7 +292,8 @@ Not in the panel yet: drag and drop to move objects, and a context menu.
 `InspectorPlugin` shows the settings of the selection of the `PickingPlugin`, like the inspector of Unity or the properties panel of Blender. Try it in the [tweakpane editor example](https://threepipe.org/examples/#tweakpane-editor/) (`?inspector=swap|right|left`).
 
 - A head with the name of the selection (and `+N` for more selected objects), and tabs for its parts: Object, Material and Geometry, and Texture for a selected texture (`InspectorTab`, `tab`, `setTab`). One tab shows no tab bar. A pick of another object keeps the open tab when the new selection has it, so a click from mesh to mesh keeps the Material tab.
-- The open tab shows the uiConfig of that part, in a second Tweakpane renderer inside `element`, with the theme of the page. While the inspector is in the page and enabled, it turns off the selection UI of the `PickingPlugin` (`PickingPlugin.selectionUi`), since a uiConfig renders in one UI at a time; the Picker folder keeps the picking settings. Out of the page (the classic layout has no areas, or the app took it out), the Picker folder shows the selection again (checked at each change of the selection and at each viewer `update`). The actions that the Picker folder showed with the selection are in the inspector: Focus and Select Parent on the Object tab, Remove Material(s) and New … Material on the Material tab.
+- The open tab shows the uiConfig of that part, in a second Tweakpane renderer inside `element`, with the theme of the page. While the inspector is in the page and enabled, it turns off the selection UI of the `PickingPlugin` (`PickingPlugin.selectionUi`), since a uiConfig renders in one UI at a time; the Picker folder keeps the picking settings. Out of the page (the classic layout has no areas, or the app took it out), the Picker folder shows the selection again (checked at each change of the selection and at each viewer `update`). The material actions that the Picker folder showed with the selection are in the inspector: Remove Material(s) and New … Material on the Material tab.
+- The head, while an object is selected: the name, then the actions of `InspectorPlugin.BarActions` (Focus, Hide or show, Select the parent) as icons, with the label and the key in the tooltip (the key as the app set it in `viewer.actions`). The tooltip uses the tooltip hook of the renderer, `UiConfigRendererBase.Tooltip`: the `editorTooltip` of the editor (tippy.js) while the `TweakpaneEditorPlugin` is added, else the native `title`. An action that cannot run now is dimmed (`aria-disabled`); it keeps its tooltip and the keyboard focus, and a click runs nothing. Then the actions of the open tab: the buttons of its uiConfig with the `context-menu` tag (Duplicate Object, Delete Object, Auto Center, Scale to Radius…), drawn as in a folder header with `mountFolderActions` of uiconfig-tweakpane: buttons while they fit, the rest in a ⋮ menu. The inspector hides the title row of that folder, so the actions show once; a button that also has the `inline` tag (`UiTags.Inline`) stays in the settings. The panel has no "Configuration" header (`title: ''`). The icons have the size and the gap of the buttons of the bar over the canvas (28 px, 2 px apart). The actions run through `viewer.actions` (the toasts of their results).
 - The Object tab has a card for each material of the selected mesh: a small preview (`InspectorPlugin.CardPreviewSize`, 64 px for a 32 px card), the name and the type (a material with no name shows its type). A click opens the Material tab on that material. The previews follow the changes of their material (an edit, an undo), the environment map and the tone mapping of the viewer.
 - The Material tab has a large live preview of the material, from the `MaterialPreviewPlugin` (`preview`, on by default; a click on its head, Preview, folds it, so a short place has room for the settings): a sphere, a cube or the selected mesh alone (`previewShape`, also the buttons under it). A drag on it turns it, the wheel zooms, and a double-click resets the view; a finger drag turns it on a phone (`touch-action: none`, so the panel does not scroll under it). A mesh with more than one material has a list of its materials. The preview is `InspectorPlugin.PreviewSize` px (256). It follows the changes of the material, of the environment map (its intensity and rotation) and the tone mapping of the viewer, and of the selected geometry when it changes in place (a geometry generator; the This mesh shape).
 - The selected object takes another material or geometry: the inspector shows the new one. A rename updates the head.
@@ -411,7 +440,7 @@ editorCamera.copyStartView()
 editorCamera.addEventListener('editingChange', ({editing}) => {
     button.classList.toggle('on', editing)
 })
-// another key than C
+// another key than C (the action editorCamera.toggleEditing in viewer.actions takes it too)
 editorCamera.hotkey = 'KeyK'
 ```
 
@@ -480,10 +509,10 @@ The plugin is not saved with the viewer config (`serializeWithViewer = false`).
 ## UiConfigForm
 
 [Example](https://threepipe.org/examples/#ui-config-form/) &mdash;
-[Source Code](https://github.com/repalash/threepipe/blob/master/plugins/tweakpane-editor/src/ui/UiConfigForm.ts) &mdash;
-[API Reference](https://threepipe.org/plugins/tweakpane-editor/docs/classes/UiConfigForm.html)
+[Source Code](https://github.com/repalash/uiconfig.js/blob/master/packages/uiconfig.js/src/dom/UiConfigForm.ts) &mdash;
+[Docs](https://github.com/repalash/uiconfig.js/blob/master/packages/uiconfig.js/DOM.md)
 
-`UiConfigForm` draws a list of uiconfig.js configs (the same configs that the Tweakpane panels use) as a small plain-DOM form. Use it for a popup or a card next to an object, where a Tweakpane panel is too large.
+`UiConfigForm` is `uiconfig.js/dom`, exported by `threepipe` (the editor exports it too, for earlier imports). It draws a list of uiconfig.js configs (the same configs that the Tweakpane panels use) as a small plain-DOM form. Use it for a popup or a card next to an object, where a Tweakpane panel is too large.
 
 - Fields: number (drag the name to scrub, Shift for 10x), slider, checkbox, dropdown, vector, color, text, button, monitor, and folders (always open). An `input` bound to a boolean or a number gets a checkbox or a number field.
 - A button's function can return an undo function or `{action, undo, redo}`, as in uiconfig.js: the action runs, and with an `undoManager` it is one undo step.
@@ -494,8 +523,7 @@ The plugin is not saved with the viewer config (`serializeWithViewer = false`).
 - The form adds its stylesheet once (`UiConfigForm.InjectStyles`). The colours follow the Tweakpane theme variables (`--tp-...`) when the page sets them.
 
 ```typescript
-import {UiConfigMethods, UndoManagerPlugin} from 'threepipe'
-import {UiConfigForm} from '@threepipe/plugin-tweakpane-editor'
+import {UiConfigForm, UiConfigMethods, UndoManagerPlugin} from 'threepipe'
 
 const undo = viewer.addPluginSync(UndoManagerPlugin)
 
@@ -512,4 +540,32 @@ popup.appendChild(form.element)
 form.refresh()
 ```
 
-The form does not watch the values: call `refresh()` after a change from elsewhere (code, another panel). Its own undo and redo steps refresh it. A form made in `onStructureChange` takes the place of the old one: the undo and redo of edits made in the old form refresh the new one. A config that is `hidden` when the form is made is not drawn.
+The form does not watch the values: call `refresh()` after a change from elsewhere (code, another panel). Its own undo and redo steps refresh it. A form made in `onStructureChange` takes the place of the old one: the undo and redo of edits made in the old form refresh the new one. A config that is `hidden` when the form is made is not drawn. A refresh changes the DOM only when a value changes, so it can run after each frame (`viewer.addEventListener('postFrame', () => form.refresh())`).
+
+### Toolbar layouts: bar and stack
+
+The `layout` option draws the same configs as a toolbar, e.g. the buttons over a canvas: `bar` is a row, `stack` a column (`form`, the rows above, is the default). `form.layout` changes it later; between `bar` and `stack` the elements stay.
+
+- A button is a button, a checkbox a toggle button (pressed while the value is true, `aria-pressed`), a dropdown a select, and any other field (a slider, a number, a colour, a vector, a text) a button with its value that opens the field in a small popover. A folder is a group, with a line between groups.
+- `icon` (uiconfig.js 0.4.2): SVG markup (drawn in the text colour), an image URL, or the name of an icon of the set of the form, a part of [Lucide](https://lucide.dev) (`lucideIcons`, like `'camera'`, `'download'`, `'rotate-3d'`). The icon is in front of the label. In a bar on a narrow screen (640 px), a button with an icon shows the icon only, and the label in its tooltip. An `icon` and a `label` can be functions (play or pause): a refresh draws them again.
+- An async button (its function returns a promise) is disabled, with a spinner, until the promise settles; an error goes to `onError` (default `console.error`) and enables the button again. This is in all the layouts.
+- The tooltips show the label when only the icon shows, and the key that `shortcutOf(config)` gives (e.g. the key of an action in `viewer.actions`). They are the native `title` by default, and the editor look (tippy.js) while the `TweakpaneEditorPlugin` is added, which sets `UiConfigRendererBase.Tooltip` (`editorTooltip`). `UiConfigForm.Tooltips = false` turns them off.
+- The bar takes the panel colour of the Tweakpane theme of the page (`clean`, `clean-dark`, ...), else light, or dark when the system prefers it. The accessible name of each button is its label.
+
+```typescript
+const bar = new UiConfigForm([
+    {type: 'folder', label: 'Views', children: [
+        {type: 'button', label: 'Top', icon: 'arrow-up', value: async() => views.animateToView(top)},
+        {type: 'button', label: 'Reset', icon: 'house', value: async() => views.animateToView(start)},
+    ]},
+    {type: 'checkbox', label: 'Auto rotate', icon: 'rotate-3d', property: [controls, 'autoRotate']},
+    {type: 'slider', label: 'Exposure', icon: 'sun', property: [tonemap, 'exposure'], bounds: [0, 4]},
+    {type: 'button', label: 'Snapshot', icon: 'camera', value: async() => snapshot.downloadSnapshot('a.png')},
+], {layout: 'bar'})
+viewer.container.appendChild(bar.element) // the page places it, e.g. at the bottom centre
+viewer.addEventListener('postFrame', () => bar.refresh())
+```
+
+A monitor is a read-only row with its value (a live readout). In a stack, a button shows its key (`shortcutOf`) at the end of its row; in a bar the key is in the tooltip.
+
+The examples use the stack in their card (`createExampleCard` in `examples/examples-utils/example-card.ts`): a card at the top left of the canvas with the title of the example, what it shows, its controls, its own elements (`content`: a list of results, a table of stats) and a link to its source, collapsible, at the bottom on a phone (collapsed at first). `exampleAction` makes a button that is also an action in `viewer.actions`, with its key.

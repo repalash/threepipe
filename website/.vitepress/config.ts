@@ -38,6 +38,7 @@ export default defineConfig({
         items: [
           {text: '3D Assets', link: 'guide/3d-assets'},
           {text: 'Loading Files', link: 'guide/loading-files'},
+          {text: 'Sample Asset Catalog', link: 'guide/asset-catalog'},
           {text: 'Materials', link: 'guide/materials'},
           {text: 'Exporting Files', link: 'guide/exporting-files'},
           {text: 'Render Pipeline', link: 'guide/render-pipeline'},
@@ -64,6 +65,8 @@ export default defineConfig({
           {text: 'Widgets, Helpers & Gizmos', link: 'notes/widgets-and-helpers'},
           {text: 'Material Previews', link: 'notes/material-previews'},
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
+          {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
+          {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
           {text: 'Miniature Worlds with a Coding Agent', link: 'notes/miniature-worlds'},
         ]
       },
@@ -100,6 +103,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
               {text: 'ViewOverridesPlugin', link: 'plugin/ViewOverridesPlugin'},
