@@ -1,6 +1,6 @@
 import {ComponentDefn, literalStrings} from '../../extras/components/componentTypes'
 import {APhysicsComponent} from './APhysicsComponent'
-import {numberArray} from './stateTypes'
+import {numberArray} from '../../extras/components/stateTypes'
 
 export const physicsColliderShapes = ['auto', 'box', 'sphere', 'capsule', 'cylinder', 'cone', 'hull', 'trimesh', 'heightfield'] as const
 export type PhysicsColliderShape = typeof physicsColliderShapes[number]

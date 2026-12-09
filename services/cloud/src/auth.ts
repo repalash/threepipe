@@ -4,6 +4,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import type {UserLimits} from './limits'
 import {HANDLE_FREE, HandlePending} from './handle'
+import {limitApi} from './rateLimit'
 
 export type Role = 'member' | 'staff' | 'admin'
 
@@ -98,7 +99,7 @@ export async function mintKey(c: Context<CloudEnv>, user: {id: string, email: st
 }
 
 /** Our routes: they call requireUser and check scopes themselves. Everything else under /api/ is teenybase. */
-const OWN_ROUTES = /^\/api\/v1\/(uploads|access|access-links|connect|drive|buckets|projects|me|handle|sign-in-options)(\/|$)/
+const OWN_ROUTES = /^\/api\/v1\/(uploads|access|access-links|connect|drive|buckets|projects|me|handle|sign-in-options|catalog)(\/|$)/
 /**
  * teenybase's password accounts: local development only (DEV_LOGIN). Elsewhere accounts come from GitHub and Google,
  * which sign in to the account with the same email, so a password sign-up with someone's email would be waiting for them.
@@ -112,6 +113,7 @@ const PASSWORD_ROUTES = /^\/api\/v1\/table\/users\/(insert|auth\/(sign-up|login-
  * - Password accounts only with DEV_LOGIN (PASSWORD_ROUTES).
  * - Access and app keys never use teenybase's own routes (one could set a password there and become a session that
  *   outlives its link): our routes are their API.
+ * - Request rates (src/rateLimit.ts): logged, or a 429 in enforce mode.
  */
 export async function guardRequest(c: Context<CloudEnv>): Promise<Response | undefined> {
     const url = new URL(c.req.url)
@@ -123,6 +125,8 @@ export async function guardRequest(c: Context<CloudEnv>): Promise<Response | und
     const cookie = !!cookieName && !!getCookie(c, cookieName)
     if (!header && cookie && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.req.header('origin') !== url.origin)
         throw new HTTPException(403, {message: 'cross-origin request with the session cookie'})
+    const limited = await limitApi(c)
+    if (limited) return limited
     if (OWN_ROUTES.test(url.pathname) || !header && !cookie) return
     await db.initAuth()
     if (typeof db.auth?.meta?.link === 'string') throw new HTTPException(403, {message: 'a key works on /api/v1/uploads, /drive and the routes in its agents.md'})
