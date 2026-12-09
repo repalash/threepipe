@@ -42,6 +42,7 @@ All notable changes to this plugin will be documented in this file.
 - `SSGIPlugin`: the GI was always added to the specular reflection, also with SSR on: the patch tested `SSR_ENABLED`, which nothing defines since the port (SSR sets `SSREFL_ENABLED`). With SSR on, the reflections now come from SSR where it traces (roughness below 0.9); rougher surfaces keep the GI
 - `SSGIPlugin`: removing and adding the plugin again left the new pass without the G-buffer unpack extension
 - `SSGIPlugin`: orthographic cameras: the trace placed its ray origins and hit points with the perspective formula
+- `SSGIPlugin`: orthographic cameras: the material read the GI buffer at the point mirrored through the screen centre (it projected `vViewPosition`, which three.js stores negated), so surfaces showed the light and occlusion of other objects
 
 ### Removed
 

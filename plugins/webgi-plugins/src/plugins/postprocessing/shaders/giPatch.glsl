@@ -9,7 +9,9 @@ float ambientOcclusion = 1.;
 ambientOcclusion = ( texture2D( aoMap, vAoMapUv ).r - 1.0 ) * aoMapIntensity + 1.0;
 #endif
 
-vec3 screenPos_gi = viewToScreen(vViewPosition.xyz);
+// vViewPosition is the negated view position (three.js). With a perspective camera the sign cancels in the divide by w,
+// with an orthographic one (w = 1) it would mirror the lookup through the screen centre.
+vec3 screenPos_gi = viewToScreen(-vViewPosition.xyz);
 vec4 ssgi = vec4(0.);
 bool ssgiApply = true;
 #if SSRTAO_ENABLED == 2 // split mode: the left side shows the material without SSGI
