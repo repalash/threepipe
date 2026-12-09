@@ -13,12 +13,16 @@ import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
 import {guardRequest} from './auth'
+import {cacheDefaults, catalogCache} from './cache'
+import {catalogRoutes} from './catalog'
 
 /**
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
  * See README.md.
  */
 const app = new Hono<CloudEnv>()
+// first: `private` on every response without a Cache-Control, `Vary: Host` on those the edge cache may store (src/cache.ts)
+app.use('*', cacheDefaults)
 // Every 5xx, and every sign-in that failed at the provider (a wrong or expired client secret, the provider down, an
 // email it would not give), is logged for a person (logError). Cancelling at the provider is not an error.
 app.use('*', async(c, next) => {
@@ -31,6 +35,7 @@ app.use('*', async(c, next) => {
         exception: status >= 500 && c.error ? String(c.error.stack || c.error) : undefined, ray: c.req.header('cf-ray')})
 })
 app.use('*', filesHost) // before teenybase: file reads never touch the database
+app.use('/api/v1/table/*', catalogCache) // the catalog tables' reads cached at the edge, their writes purge it
 
 teenyHono<CloudEnv>(async(c) => {
     const db = new $Database(c, config, new D1Adapter(c.env.PRIMARY_DB))
@@ -49,5 +54,6 @@ devLoginRoutes(app)
 projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
+catalogRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>

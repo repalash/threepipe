@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
 ### Added
 
 - `three-gpu-pathtracer` (`^0.0.23`) as an optional `peerDependency`: its types (`WebGLPathTracer`) are in the declarations; install it for `skipLibCheck: false`. The bundle includes it.
