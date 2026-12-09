@@ -25,6 +25,7 @@ import {
     setCurvePointSmooth,
     setCurveSmooth,
     snapshotCurve,
+    updateCurveArcLengths,
 } from '../../three/utils/curve-edit'
 import {formatShortcut, isMacPlatform} from '../../utils/shortcuts'
 import {GeometryGeneratorPlugin} from './GeometryGeneratorPlugin'
@@ -58,6 +59,41 @@ export interface PathToolOptions {
 
 type Axis = 'x' | 'y' | 'z'
 type PathHandle = {kind: 'point', index: number} | {kind: 'add', segment: number} | {kind: 'axis', index: number, axis: Axis} | {kind: 'draft'}
+
+/** The handles of an anchor, as offsets from it (local); null: none, or on the anchor */
+interface HandleOffsets {
+    next: Vector3 | null
+    prev: Vector3 | null
+}
+
+/** The anchors of a curve, as indices in its edit points, in order */
+function anchorsOf(curve: Curve<any>) {
+    return getCurveEditPoints(curve).map((p, i) => p.kind === 'anchor' ? i : -1).filter(i => i >= 0)
+}
+
+const v3 = (v: {x: number, y: number, z?: number}) => new Vector3(v.x, v.y, v.z ?? 0)
+
+/** The cubic Bezier handles of an anchor as offsets from it; null when it has none off it (a corner) */
+function handleOffsets(curve: Curve<any>, index: number): HandleOffsets | null {
+    const points = getCurveEditPoints(curve), {next, prev} = getCurvePointHandles(curve, index)
+    const a = v3(points[index].vec)
+    const off = (i: number | null) => {
+        const d = i === null ? null : v3(points[i].vec).sub(a)
+        return d && d.lengthSq() > 1e-18 ? d : null
+    }
+    const res = {next: off(next), prev: off(prev)}
+    return res.next || res.prev ? res : null
+}
+
+/** Set the handles of an anchor from offsets (none: on the anchor) */
+function setHandleOffsets(curve: Curve<any>, index: number, offsets: HandleOffsets) {
+    const points = getCurveEditPoints(curve), {next, prev} = getCurvePointHandles(curve, index)
+    const a = v3(points[index].vec)
+    const set = (i: number | null, d: Vector3 | null) => i !== null && points[i].vecs.forEach(v => v.copy(d ? a.clone().add(d) : a as any))
+    set(next, offsets.next)
+    set(prev, offsets.prev)
+    updateCurveArcLengths(curve)
+}
 
 /** The state of a curve for undo: the curve object and each of its vectors with its value */
 interface CurveState {
@@ -255,6 +291,11 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     private _object: IObject3D | null = null
     /** The point of the last press on a handle, for a double-click on it */
     private _pressedPoint: number | null = null
+    /**
+     * The handles of a point before it was made sharp (local offsets from it), by the vector of the point: making it
+     * smooth again puts them back. Kept while the curve object stays (an add or a remove makes a new one)
+     */
+    private _corners = new WeakMap<object, HandleOffsets>()
     /** The end of the path that the pen adds points to */
     private _activeEnd: 'start' | 'end' | null = null
     /** The first point of a new path, before its object (world), and its handle */
@@ -480,6 +521,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     /**
      * Make an anchor of the curve being edited smooth (handles on one line through it, from its neighbours) or sharp
      * (a corner: handles on it), see `setCurvePointSmooth`; one undo step. A line or a spline becomes cubic Beziers.
+     * Sharp keeps the handles of the point, and smooth puts them back (a double-click by mistake loses nothing), while
+     * the curve object stays: an add or a remove of a point makes a new one.
      * @returns false when the point is already so, or is not an anchor
      */
     setPointSmooth(index: number, smooth: boolean): boolean {
@@ -487,6 +530,14 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const res = curve && setCurvePointSmooth(curve, index, smooth)
         if (!object || !res) return false
         const before = this._snapshot(object)
+        // sharp keeps the handles (of a spline too: its tangents), smooth puts back the ones it kept
+        const key = getCurveEditPoints(curve)[index].vec
+        const kept = smooth ? this._corners.get(key) : null
+        const bezier = smooth ? null : curveToBezier(curve, index)
+        const offsets = bezier && bezier.index >= 0 ? handleOffsets(bezier.curve, bezier.index) : null
+        const point = getCurveEditPoints(res.curve)[res.index].vec
+        if (kept) setHandleOffsets(res.curve, res.index, kept)
+        if (offsets) this._corners.set(point, offsets)
         this._setCurve(object, res.curve)
         this.selectedPoint = res.index
         this._syncPending(object)
@@ -497,7 +548,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
 
     /**
      * Make each anchor of the curve being edited smooth or sharp (straight segments), see `setCurveSmooth`; the points
-     * stay. One undo step.
+     * stay, and each one keeps or gets back its handles as with {@link setPointSmooth}. One undo step.
      * @returns false when each anchor is already so
      */
     setSmooth(smooth: boolean): boolean {
@@ -505,9 +556,18 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const next = curve && setCurveSmooth(curve, smooth)
         if (!object || !next) return false
         const before = this._snapshot(object)
-        // the same anchors: the selected one keeps its place among them
+        // the same anchors, in the same order: the selected one keeps its place among them, and each one its handles
+        // (as in setPointSmooth)
         const anchor = this._selectedAnchor()
         const res = anchor === null ? null : curveToBezier(curve, anchor)
+        const points = getCurveEditPoints(curve), bezier = smooth ? null : curveToBezier(curve)
+        const kept = smooth ? anchorsOf(curve).map(i => this._corners.get(points[i].vec)) : []
+        const offsets = bezier ? anchorsOf(bezier.curve).map(i => handleOffsets(bezier.curve, i)) : []
+        const nextPoints = getCurveEditPoints(next)
+        anchorsOf(next).forEach((i, k) => {
+            if (kept[k]) setHandleOffsets(next, i, kept[k]!)
+            if (offsets[k]) this._corners.set(nextPoints[i].vec, offsets[k]!)
+        })
         this._setCurve(object, next)
         this.selectedPoint = res && res.index >= 0 ? res.index : null
         this._syncPending(object)

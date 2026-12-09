@@ -667,6 +667,43 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(plugin.editing).toBe(o)
         })
 
+        test('sharp, then smooth again: the point gets back its handles (also after a move); Sharp all, then Smooth all too', () => {
+            const {plugin, line, click, canvas, ev, screen} = setup()
+            const o = line(bezierPath())
+            plugin.edit(o)
+            const vectors = () => tp.getCurveVectors(curveOf(o)).map(arr)
+            const start = vectors()
+            const dbl = (p: number[]) => {
+                click(p)
+                click(p)
+                canvas.fire('dblclick', ev(screen(p)))
+            }
+            dbl([0, 0, 0])
+            expect(plugin.isPointSmooth(3)).toBe(false)
+            dbl([0, 0, 0])
+            // not the handles from the neighbours (they would be level): the ones it had
+            expect(vectors()).toEqual(start)
+            dbl([0, 0, 0])
+            plugin.movePoint(3, new Vector3(0, 1, 0))
+            dbl([0, 1, 0])
+            const {next, prev} = tp.getCurvePointHandles(curveOf(o), 3)
+            expect(arr(plugin.getPoints()[next!].vec)).toEqual([1, -0.5, 0])
+            expect(arr(plugin.getPoints()[prev!].vec)).toEqual([-1, 2.5, 0])
+            plugin.movePoint(3, new Vector3(0, 0, 0))
+            expect(vectors()).toEqual(start)
+            plugin.sharpAll()
+            plugin.smoothAll()
+            expect(vectors()).toEqual(start)
+            // a spline: its tangents are kept too
+            const s = line(spline(), 's')
+            plugin.edit(s)
+            plugin.setPointSmooth(0, false)
+            const tangent = tp.getCurveVectors(curveOf(s)).map(arr)
+            plugin.setPointSmooth(3, false)
+            plugin.setPointSmooth(3, true)
+            expect(tp.getCurveVectors(curveOf(s)).map(arr)).toEqual(tangent)
+        })
+
         test('Ctrl-drag a point pulls out mirrored handles, one undo step; a Ctrl-click makes it a corner', () => {
             const {plugin, line, drag, click, undoManager} = setup()
             const lines = twoLines()

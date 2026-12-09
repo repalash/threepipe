@@ -104,6 +104,8 @@ While the tool is on, its keys are above the keys of the selection and of the pi
 
 A point is smooth when it has a handle off it; a corner (sharp) has its handles on it, and they are not drawn. The pen makes a corner with a click and a smooth point with a drag; a `+` keeps the shape, so its point is smooth. To change a point, double-click it, <kbd>Ctrl</kbd>-drag it, or select it and use the **Smooth point** / **Sharp point** button in the UI of the plugin (no keyboard needed, so it works on a phone; `pathTool.smoothPoint` for a toolbar). **Smooth all points** and **Sharp all points** change each point of the path and keep the points: sharp makes straight segments.
 
+Sharp keeps the handles of the point (as offsets from it), and smooth puts them back, also after the point moved: a double-click by mistake, then another one, loses nothing. Only a point with no kept handles (a corner from the pen) gets new ones from its neighbours. The handles are kept while the curve stays the same object: adding or removing a point makes a new curve, and its points start with nothing kept.
+
 A line, a quadratic Bezier or a spline has no handles of its own, so a change of a point makes the curve cubic Beziers first, with the same anchors (`curveToBezier`): a line keeps its shape, a quadratic Bezier too, and a spline gets handles along its tangents. The functions are also in `threepipe` for any curve: `isCurvePointSmooth`, `setCurvePointSmooth`, `setCurveSmooth`, `curveToBezier` and `getCurvePointHandles`.
 
 ## Overlay, undo and touch
