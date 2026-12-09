@@ -80,7 +80,10 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     vec3 viewPos = screenToView3(screenPos.xy, screenPos.z);
     normal = normalize(normal);
     vec2 E = GetRandomE(seed);
-    vec3 L = ComputeReflectionL(normal, E, -normalize(viewPos), roughness * ssrRoughnessFactor);
+    // towards the camera: its axis (view +z) in orthographic (projection[2][3] is 0 there, -1 in perspective). Written
+    // here and not with viewDirectionToCamera (cameraHelpers) so the plugin works with the threepipe of its peer range
+    vec3 V = projection[2][3] == 0. ? vec3(0., 0., 1.) : -normalize(viewPos);
+    vec3 L = ComputeReflectionL(normal, E, V, roughness * ssrRoughnessFactor);
 
     L = normalize(L);
 //    L *= sign(dot(L, normal));

@@ -52,13 +52,12 @@ export default defineConfig({
         glsl({ // todo: minify glsl.
             include: 'src/**/*.glsl',
         }),
-        // Custom banner instead of commonPlugins(): the license field is "SEE LICENSE IN LICENSE", so the banner names the license itself.
         license({
             banner: `
         @license
         ${name} v${version}
         Copyright 2023<%= moment().format('YYYY') > 2023 ? '-' + moment().format('YYYY') : null %> ${author}
-        webgi Free Forever License, see LICENSE
+        ${packageJson.license} License
         See ./dependencies.txt for any bundled third-party dependencies and licenses.
       `,
             thirdParty: {

@@ -65,7 +65,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
   (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
-- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
+- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). Reads are cached at the edge for a day: a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
   `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
   logs still record the full URL.
@@ -91,7 +91,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/access/key` with the code as the body | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
 | `GET /api/v1/access/<code>/agents.md`, `…/key` | anyone | the old form: 410, one line with the new form (same code) |
 | `GET /api/v1/access-links`, `DELETE /api/v1/access-links/<id>` | signed in (not with a key) | your agents' links and connected apps; revoke one (its keys stop at once). teenybase's `/api/v1/table/access_links/…` works too |
-| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, expires_at}` |
+| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
@@ -108,7 +108,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 
 | Prefix | Lifetime | Overwrite | Path |
 |---|---|---|---|
-| `s` | 7 days, `?ttl=<days>` up to 30 | owner | `s/<slug>/…` |
+| `s` | until deleted | owner | `s/<slug>/…` |
 | `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>` |
 | `b` | until cleaned up | owner | `b/<repo>/<pr or sha>/…` |
 | `p` | permanent | owner | `p/<name>/…` |
@@ -139,7 +139,7 @@ The server redacts every field again (query strings, tokens, home-folder user na
 ## Limits
 
 All in `src/limits.ts`: constants (a change is a deploy). agents.md quotes them; `@threepipe/plugin-cloud` keeps a copy of
-the report limits (`LIMITS`).
+the report limits (`LIMITS`). Request rates are the `ratelimits` bindings in `wrangler.jsonc` (below).
 
 One user can have other limits: an admin adds a row to `user_limits` (admin panel, or `POST /api/v1/table/user_limits/insert`
 with the admin token) with `user_id` and any of `drive_quota` (bytes), `projects` and `reports_daily`; a column left
@@ -151,7 +151,7 @@ rows they can edit).
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
-| `s/` share | 7 days, `?ttl=` up to 30 (410 on time; the R2 expiry rule removes it after 30) |
+| `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
 | Drive quota | 1 GB members, 50 GB staff and admins |
 | Signed drive URL | 1 hour by default, up to 7 days |
@@ -160,6 +160,21 @@ rows they can edit).
 | Projects a member owns | 5 (staff: any) |
 | A report | JSON 5 MB, screenshot 3 MB, text 10 000 characters, log 500 lines of 1000, environment 8 KB, context 16 KB, 3 files and 10 MB together |
 | Reports in 24 hours | 100 per sender, 10000 per project, 50000 in all, 20 GB of files in all |
+
+Request rates (`src/rateLimit.ts`, Workers Rate Limiting bindings in `wrangler.jsonc`): requests per minute, counted in
+each Cloudflare location and approximate. Answers from the edge cache never run the Worker and never count. The admin
+token (`ADMIN_SERVICE_TOKEN`, the admin panel) has no limit, so the catalog scripts send it on reads too.
+`RATE_LIMITS` (wrangler vars) is `log`: a request over a limit gets a `rate_limit` log line (Workers Logs) and goes
+through. `enforce` answers it with `429`, `Retry-After: 60` and `no-store`.
+
+| Binding | Counts | Per | Limit / minute |
+|---|---|---|---|
+| `FILES_RL` | the files host | IP (an IPv6 /64) | 600 |
+| `PUBLIC_DB_RL` | anonymous requests to `/api/` (the table API, the catalog) | IP | 120 |
+| `USER_RL` | signed-in requests to `/api/` (cookie or key) | user | 600 |
+| `STAFF_RL` | staff and admins, after their `USER_RL` | user | 5400 (6000 in all) |
+| `AUTH_RL` | sign-in (`/auth/oauth/*`), `POST /api/v1/access/key` (as well as the above) | IP | 20 |
+| `REPORT_RL` | `POST /api/v1/projects/<slug>/reports` (as well as the above) | user, or IP | 10 |
 
 ## Uploading from the repository
 
@@ -196,7 +211,7 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 
 ## How files are stored and served
 
-- R2 key = the URL path. Owner, expiry, deletion and visibility are in the object's custom metadata, so serving is one
+- R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
   R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
   2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw.
@@ -206,11 +221,30 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   lookup); a `link` item at its URL by anyone (the id cannot be guessed). Visibility is on the objects too. Quota per role.
 - `s/ b/ p/ a/` uploads: one D1 read per request (one query: the user, its limits, the key's link, so revoking works
   at once, and who owns the scope `s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, table `scopes`), and a D1 write only to claim
-  a new scope (one upsert; of two first claims one wins) or an expired share. No row per file: the owner, expiry and
-  deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
-  `last_used` is written at most once a day. The bucket's expiry rule (`npm run init-infra`) removes `s/` after 30
-  days; `b/` stays until cleaned up.
+  a new scope (one insert; of two first claims one wins). A scope stays its first owner's. No row per file: the owner
+  and deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
+  `last_used` is written at most once a day. Nothing expires: `s/`, `b/` and `p/` stay until deleted (until
+  2026-12-04 shares expired after 7 days, and an R2 rule removed `s/` after 30; both are gone).
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.
 - Deleting writes a tombstone object at the path (410). Drive items are deleted for real.
+- Edge cache (Workers Cache, `cache` in `wrangler.jsonc`, deployed only: `teeny dev` has none): Cloudflare serves a stored
+  response without running the Worker. Its key is the path and query, not the host or the cookie, so every response
+  without `Cache-Control` gets `private`, and every response it may store gets `Vary: Host` (`src/cache.ts`). Each deploy
+  starts with an empty cache (the Worker version is in the key).
+
+  | What | Browser (`Cache-Control`) | Edge (`Cloudflare-CDN-Cache-Control`) | `Cache-Tag` |
+  |---|---|---|---|
+  | `a/` files | a year, immutable | the same | `a/<hash>/<name>` |
+  | `s/ b/ p/` files | `public, max-age=60` | `max-age=60` | the scope: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` |
+  | a 404 or 410 there | `no-store` | `max-age=60` | the scope |
+  | `d/`, `t/` (drive) | `private` | not stored | |
+  | `.md` files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page) | | |
+  | catalog reads (`/api/v1/table/threepipe_asset*`, anonymous) | `public, max-age=60` | `max-age=86400, stale-while-revalidate=3600` | `catalog` |
+  | everything else without its own `Cache-Control` | `private` | not stored | |
+
+  A catalog write purges `catalog`, except writes with the admin token: the importer writes in batches, and calls
+  `POST /api/v1/catalog/purge` (the admin token, or a signed-in admin) once at the end. Cloudflare allows 5 purges a minute
+  (a burst of 25) per account for Workers Cache, so uploads and deletes don't purge: a changed file shows within a
+  minute. Only a staff removal of an `a/` file (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
 - Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).
   Access and app keys are checked against their link on our routes and can't use teenybase's; app keys only the drive.

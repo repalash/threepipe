@@ -372,13 +372,26 @@ viewer.dialog.toast?.('Click to close', {duration: 0}) // on the page, until a c
 
 The options of `toast`:
 - `kind`: `'info'` (default), `'warn'` (an amber dot) or `'error'` (a red dot, and `role="alert"` for screen readers).
-- `duration`: the time on the screen, in ms. Default: 4000, an error 8000. `0` keeps the toast until a click.
+- `duration`: the time on the screen, in ms. Default: 4000, an error 8000; with an `action` 8000, an error 10000. `0` keeps the toast until a click.
 - `container`: the element to show it in, like `viewer.container` (at the top centre of the element). Default: the page (fixed at the top centre of the window).
+- `action`: a button after the message, like Retry or Report (`{label, onClick}`); a click calls `onClick` and closes the toast. The browser's dialog leaves it out.
+- `source` and `error`: who shows the toast and the error it is about. They are not shown; an app that wraps `toast` reads them (below). `viewer.actions` sends the id of the action (`'picking.delete'`) and, for an error, what the action threw; `CanvasRecorderPlugin` sends `'CanvasRecorder'` and the error of the recorder.
 
-With `htmlDialogWrapper`, a click on a toast closes it, and a container shows three toasts at most (a new one takes out the oldest). The place and the look are CSS: the variables `--dialog-toast-top` (the offset from the top, 12px), `--dialog-toast-bg`, `--dialog-toast-shadow` and `--dialog-toast-z`, set on the container or the page. Other places need a CSS rule over the classes `.dialog-toasts` (the element of the toasts) and `.dialog-toast` (each toast). For example, at the bottom:
+With `htmlDialogWrapper`, a click on a toast closes it, its time stops while the pointer is on it or it has the focus, and a container shows three toasts at most (a new one takes out the oldest one without an action first). The place and the look are CSS: the variables `--dialog-toast-top` (the offset from the top, 12px), `--dialog-toast-bg`, `--dialog-toast-shadow` and `--dialog-toast-z`, set on the container or the page. Other places need a CSS rule over the classes `.dialog-toasts` (the element of the toasts) and `.dialog-toast` (each toast). For example, at the bottom:
 
 ```css
 .dialog-toasts { top: auto; bottom: 12px; }
+```
+
+An app wraps `toast` once to change the message of one source or one error, add a button, or show nothing:
+
+```typescript
+const base = ThreeViewer.Dialog
+ThreeViewer.Dialog = {...base, toast: (message, options) => {
+    if (options?.source === 'CanvasRecorder') message = 'The recording failed. Contact support@example.com'
+    if (options?.source === 'picking.delete' && options.kind === 'warn') return // no warning for this action
+    base.toast?.(message, options)
+}}
 ```
 
 [`viewer.actions`](#actions-and-shortcuts) shows the `error` and the `warn` of each action in a toast of the viewer. The [Dialog Toasts example](https://threepipe.org/examples/#dialog-toasts/) shows all of this.
@@ -471,7 +484,7 @@ viewer.actions.suspend() // my modal opens
 viewer.actions.resume() // it closes
 ```
 
-**Toasts.** The `error` and the `warn` of each run show in a toast of the viewer dialog (`viewer.dialog.toast`, in the viewer container), while `toastResults` is on (default). See [Dialogs and toasts](#dialogs-and-toasts).
+**Toasts.** The `error` and the `warn` of each run show in a toast of the viewer dialog (`viewer.dialog.toast`, in the viewer container), while `toastResults` is on (default). The toast options have `source`, the id of the action, and for an error `error`, what the action threw (else the `error` of its result), so an app that wraps `toast` can change the message of one action. See [Dialogs and toasts](#dialogs-and-toasts).
 
 **A settings folder.** `viewer.actions.uiConfig` is an `Actions` folder: the keys on or off, the toasts on or off, and a button for each action with its key. It shows only where a UI adds it: the Tweakpane editor (`TweakpaneEditorPlugin`) shows it in its settings, and an app can add it to any panel (`ui.appendChild(viewer.actions.uiConfig)`).
 

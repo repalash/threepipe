@@ -6,6 +6,29 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
+- `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
+- `VelocityBufferPlugin`: a debug `split` (0 to 1): left of it the buffer holds the camera's motion only, as without the plugin, so TAA and the screen-space reflections and GI smear moving objects there and the difference shows in one image. Off (0) it is not compiled in
+
+### Changed
+
+- License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
+
+### Fixed
+
+- Screen-space effects with an orthographic camera: `SSReflectionPlugin` takes the view direction from the projection (the camera axis in orthographic), `getWorldPositionFromViewZ` (TAA, SSR, SSRTAO) uses the general formula of `screenToView3`, and `traceRay` (`ssrt.glsl`: SSR, SSGI, SSRTAO, contact shadows) scales the depth of a ray clipped at the screen edge with its other components (the depth along it was wrong with an orthographic camera). No change with a perspective camera
+- `OutlinePlugin`: its pass still rendered the selection into the outline buffer every frame while the plugin was disabled (only the screen shader was off); the pass now follows the plugin's `enabled`
+- `OutlinePlugin`: listeners stayed after the plugin was removed. The PickingPlugin `selectedObjectChanged` listener is managed with `viewer.forPlugin`, and the `document` `mousemove` listener is a named handler removed in `onRemove`
+- `VelocityBufferPlugin`: instanced meshes get per-instance motion. The previous model matrix was kept per object, so
+  every instance moved with the mesh only (the camera's motion for a static mesh) and TAA and the SSGI/SSR history
+  smeared moving instances. The previous instance matrices are kept in a float texture per instanced mesh and read
+  in the vertex shader with `texelFetch(gl_InstanceID)`. Removing the plugin releases them (and its listeners on the
+  meshes), not only disposing each mesh.
+- `VelocityBufferPlugin`: an object with several material groups had no motion in every group after the first (the
+  previous matrix was copied at each group's draw); previous matrices now advance once per velocity render.
+
 ## [0.8.0] - 2026-12-01
 
 ### Changed
