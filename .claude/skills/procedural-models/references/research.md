@@ -65,3 +65,29 @@ reference data). Sources are linked; weak sources are marked. Verify a claim bef
   TripoSR (MIT). None gives metric scale or reports vehicle accuracy.
 - Use: a scaffold for starting values and unseen surfaces only, placed in metric space by the calibrated photos.
   Fit the model to the photos, not to the AI mesh.
+
+## Reference data (checked in the PDFs, 2026-12-09)
+- Rule: use manufacturer sheets; accept a figure only if overhangs + wheelbase add up to the length. Databases and
+  Wikipedia infoboxes contradict themselves (carsales' Camry XV80 overhangs do not add up; Wikipedia's Urbino 12
+  height matches no Solaris sheet).
+- Toyota Camry XV70 (Toyota UK sheet, 2021,
+  https://media.toyota.co.uk/wp-content/uploads/sites/5/2021/03/1614162882210222MCamryTechSpec.pdf): 4885 x 1840 x
+  1445 mm, wheelbase 2825, overhang 975 front / 1085 rear, track 1590/1615 (17 in) or 1580/1605 (18 in), ground
+  clearance 145, 215/55 R17.
+- Honda Accord 11th gen (Honda Canada 2023 sheet): 4971 long, 1449 high, wheelbase 2830, track 1600/1600 (17 in) or
+  1590/1613 (19 in), 225/50 R17 or 235/40 R19. VW Passat B8 saloon (GTE sheet 2015): 4767 x 1832 x 1456, wheelbase
+  2791, track 1549/1520.
+- Mercedes-Benz Citaro C2 12 m (facts sheet, https://www.mercedes-benz-bus.com/gb/en/models/citaro/facts-citaro.pdf):
+  12135 x 2550 x 3095 mm (2950 over the mirrors; 3120/3130 with air conditioning), wheelbase 5900, overhang 2805 /
+  3430, 275/70 R22.5, floor 370, entry 320, door clear width 1250, window sill (parapet) 952 above the ground, inner
+  standing height 2313, approach/departure 7 deg. Door positions are in no public source: measure them on calibrated
+  photos. MAN Lion's City 12: 12185 long, wheelbase 6005, overhang 2775/3405. Solaris Urbino 12: 12000 long,
+  wheelbase 5900, overhang 2700/3400, doors 1230 wide.
+- No accurate, freely licensed drawings or 3D models: blueprint sites disclaim accuracy and forbid republishing;
+  Sketchfab CC BY models of these vehicles have no stated provenance (some look extracted from games). Use them, if at
+  all, only to cross-check, and never put them in the repo or the cloud.
+- Photos: Wikimedia Commons model categories (e.g. Category:Toyota_Camry_(XV70), Category:Mercedes-Benz_Citaro_C2_(12_m));
+  pick long-lens shots from axle height with both hubs round; manufacturer press galleries are for measuring, not
+  republishing.
+- Car shapes can be protected by design registrations: keep models generic (a class, fitted across several cars),
+  never a trace of one car.
