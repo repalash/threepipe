@@ -156,7 +156,7 @@ describe('surface mappings and material plans', () => {
         expect(usd.plan.params).toEqual({color: [1, 1, 1], roughness: 1, metalness: 1})
     })
 
-    it('UsdPreviewSurface specular workflow: specularColor is F0, three.js multiplies it by 0.04 (ior 1.5)', () => {
+    it('UsdPreviewSurface: the specular workflow specularColor is F0 (three.js multiplies it by 0.04 at ior 1.5), a constant normal along -z is backward', () => {
         const usd = (inputs: string, nodes = '') => load(`<?xml version="1.0"?>
 <materialx version="1.39">
   ${nodes}
@@ -179,6 +179,13 @@ describe('surface mappings and material plans', () => {
         const metal = usd('<input name="metallic" type="float" value="0.5" /><input name="ior" type="float" value="1.3" />')
         expect(metal.plan.params.ior).toBeCloseTo(1.3)
         expect(metal.plan.params.specularColor).toBeUndefined()
+
+        // a constant normal along +z is the surface normal (no target), along -z the backward normal
+        expect(usd('<input name="normal" type="vector3" value="0, 0, 1" />').mapping.targets.normal).toBeUndefined()
+        expect(usd('<input name="normal" type="vector3" value="0, 0, 0.5" />').mapping.targets.normal).toBeUndefined()
+        const back = usd('<input name="normal" type="vector3" value="0, 0, -1" />')
+        expect(back.mapping.targets.normal?.op).toBe('normalmap')
+        expect(back.plan.generated.normal).toBeDefined()
     })
 
     it('tiledimage offsets and real world sizes, place2d rotation about a pivot', () => {

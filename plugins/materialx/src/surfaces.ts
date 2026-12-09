@@ -278,7 +278,9 @@ function mapUsdPreviewSurface(i: Inputs, authored: string[]): MxSurfaceMapping {
         if (threshold > 0) res.alphaTest = threshold
         else res.transparent = true
     }
-    if (!(isConst(i.normal) && isConstNear(extract(i.normal, 0), 0) && isConstNear(extract(i.normal, 1), 0))) {
+    // a constant (0, 0, z) is normalize(z N): the surface normal only for z > 0 (-N below 0)
+    const z = constNumber(extract(i.normal, 2))
+    if (!(isConst(i.normal) && isConstNear(extract(i.normal, 0), 0) && isConstNear(extract(i.normal, 1), 0) && z !== undefined && z > 0)) {
         // the UsdPreviewSurface implementation: normalmap(normal * 0.5 + 0.5)
         tg.normal = mxOp('normalmap', 'vector3', [add(mul(i.normal, f(0.5)), f(0.5)), f(1)])
     }
