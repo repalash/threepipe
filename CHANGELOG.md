@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Component state arrays: the state property types `numberArray` and `booleanArray` (a default like `[0, 0, 0]` otherwise types the property as an array of the literal `0`, and assigning `[1, 0, 0]` is refused), and the generated UI of an array of numbers or booleans (a folder with a number input or checkbox per element, which assigns a new array)
 - `Object3DComponent.ExecutionOrder` (static, default 0): the order components run in `start`, `preFrame` and `update`, lower first, the same value in the order they were added (as Unity's script execution order); `stop` runs in the reverse order
 - `ExtendedRenderPass.transmissionHook` (`TransmissionRenderHook`): a plugin can give three's transmission render the target it samples (`beforeTransmission`, for example a filtered copy of the scene instead of its mipmaps) and wrap the draw of the transmissive objects (`renderTransmission`), with the scene and the objects drawn so far from `sceneSoFar(rect)` (the rectangle resolved from MSAA, or blended from the transparent target with RGBM). Without a hook nothing changes.
 - Toasts say who shows them: `viewer.actions` sends `source` (the id of the action) and, with an error, `error` (what the action threw, else the `error` of its result); `CanvasRecorderPlugin` sends `source: 'CanvasRecorder'` and the error of the recorder. They are not shown: an app that wraps `ThreeViewer.Dialog.toast` changes the message of one source, adds a button (`action`) or shows nothing. Needs `ts-browser-helpers` 0.24.0 (the dependency is now `>=0.24.0`), which also adds the `action` button and the pause on hover of the toasts. threepipe exports the types `IDialogToastOptions`, `IDialogToastAction` and `DialogToastKind` for such a wrapper. The Dialog Toasts example uses the example card, with a toast with a button and a switch that wraps `toast`. See [Dialogs and toasts](https://threepipe.org/guide/viewer-api.html#dialogs-and-toasts).
@@ -20,6 +21,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - `DropzonePlugin.promptForUrl()` returns what `load()` returns (the loaded assets), since it sends no `drop` event; it returned nothing
+- **Breaking:** a component's array state is a value. The default of an array state property and an array assigned to one are frozen (an assigned array is kept as a frozen copy, so the caller's array can still change): an edit in place, such as `this.items.push(x)` or `this.size[0] = 1`, throws a `TypeError` instead of changing the default of every instance, or the state, without a change handler or a save. Assign a new array instead (`this.items = [...this.items, x]`)
 - glTF export no longer writes `asset.subversion` (not a glTF property: glTF validators reported `UNEXPECTED_PROPERTY /asset/subversion`). The legacy bump scale is known per material from the `legacyBumpScale` flag in `WEBGI_material_extras`; files that have `asset.subversion` are still read. `GLTFWriter2.TPAssetVersion` is deprecated
 
 ### Fixed
