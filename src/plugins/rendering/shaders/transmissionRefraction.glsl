@@ -40,6 +40,7 @@ uniform float transmissionSampleBlurScale; // the blur each sample keeps, a frac
 // which reads the denoised light at its pixel instead of tracing.
 uniform sampler2D tTransmissionDenoised;
 vec3 transmissionRawSample = vec3(0.);
+bool transmissionDenoisedSample = false; // getTransmissionSampleRefraction0 returned the denoised light
 
 // The length of the path inside the glass, for volumeAttenuation (written by getTransmissionSampleRefraction).
 float transmissionPathLength = 0.;
@@ -824,7 +825,10 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     // the denoised sampled light of this pixel (TransmissionDenoisePass); the path inside the glass above is this
     // pixel's own (the attenuation uses it), up to an opaque object inside it. Smooth pixels (a roughness map with
     // zeros) keep their own ray below.
-    if (roughness > 0.) return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
+    if (roughness > 0.) {
+        transmissionDenoisedSample = true;
+        return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
+    }
 #endif
 
     if (entryTir) {
@@ -964,14 +968,18 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 vec4 getTransmissionSampleRefraction(const in vec2 fragCoord, const in float roughness, const in float ior,
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
+    transmissionDenoisedSample = false;
     vec4 c = getTransmissionSampleRefraction0(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
-    // the raw sample is before the absorption, as for the other models (volumeAttenuation after the denoised sample):
-    // the denoised light then gets this pixel's own absorption once, not the one in the raw samples again
-    transmissionRawSample = c.rgb;
 #if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
-    // the refracted branch with its absorption and share, and the reflected shares of the surfaces it crossed
-    c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
+    // the refracted branch with its absorption and share, and the reflected shares of the surfaces it crossed. They
+    // change with each sampled ray (one crosses the glass behind, the next misses it), so the raw sample has them, and
+    // the denoised light already has them: not again on it. volumeAttenuation then has no path (in the traced one).
+    if (!transmissionDenoisedSample)
+        c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
 #endif
+    // the other models: the raw sample is before the absorption (volumeAttenuation after the denoised sample), so the
+    // denoised light gets this pixel's own absorption once, not the one in the raw samples again
+    transmissionRawSample = c.rgb;
     return c;
 }
 
