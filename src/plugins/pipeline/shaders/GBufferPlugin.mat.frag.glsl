@@ -11,8 +11,12 @@
 #include <logdepthbuf_pars_fragment>
 #include <clipping_planes_pars_fragment>
 
-// before the marker: the fat line shader that createLineGBufferMaterial merges this into declares it already
+// before the marker: the fat line shader that createLineGBufferMaterial merges this into declares them already
+// (opacity, and vPosition in its <common>)
 uniform float opacity;
+#ifdef USE_ALPHAHASH
+varying vec3 vPosition; // for alphahash_fragment (three declares it in common, not included here)
+#endif
 
 #glMarker importsEnd
 
@@ -20,10 +24,6 @@ uniform float opacity;
 #define IS_DEPTH_MATERIAL
 
 varying vec3 vViewPosition;
-
-#ifdef USE_ALPHAHASH
-varying vec3 vPosition; // for alphahash_fragment (declared in common)
-#endif
 
 #ifdef USE_ALPHAMAP
 #include <packing> // unpackRGBAToDepth for ALPHA_I_RGBA_PACKING
