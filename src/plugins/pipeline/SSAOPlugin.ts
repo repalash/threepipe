@@ -1,6 +1,5 @@
 import {
     LinearSRGBColorSpace,
-    MathUtils,
     Matrix4,
     Texture,
     TextureDataType,
@@ -20,7 +19,6 @@ import {
     IRenderManager,
     IScene,
     IWebGLRenderer,
-    PerspectiveCamera2,
     PhysicalMaterial,
 } from '../../core'
 import {getOrCall, glsl, onChange2, serialize, updateBit, ValOrFunc} from 'ts-browser-helpers'
@@ -132,7 +130,7 @@ export class SSAOPlugin
     target?: SSAOPluginTarget
 
     /** Debug texture preview of the SSAO buffer (read-only) */
-    @uiImage('SSAO Buffer', {readOnly: true, tags: ['debug']})
+    @uiImage('SSAO Buffer', {readOnly: true, tags: [UiTags.Debug]})
         texture?: Texture
 
     @uiConfig(undefined, {unwrapContents: true})
@@ -331,7 +329,7 @@ export class SSAOPluginPass extends ExtendedShaderPass implements IPipelinePass 
         falloff = 1.3
 
     @serialize()
-    @uiSlider('Num Samples', [1, 11], 1, {tags: ['performance']})
+    @uiSlider('Num Samples', [1, 11], 1, {tags: [UiTags.Performance]})
     @matDefine('NUM_SAMPLES', undefined, undefined, SSAOPluginPass.prototype.setDirty)
         numSamples = 8
 
@@ -349,7 +347,7 @@ export class SSAOPluginPass extends ExtendedShaderPass implements IPipelinePass 
     // @bindToValue({obj: 'bilateralPass', key: 'enabled', onChange: 'setDirty'})
     // smoothEdgeSharpness = true
 
-    @uiSlider('Split', [0, 1], 0.01, {tags: ['debug']})
+    @uiSlider('Split', [0, 1], 0.01, {tags: [UiTags.Debug]})
     @serialize() @uniform({propKey: 'ssaoSplitX', onChange: SSAOPluginPass.prototype.setDirty})
         split = 0
 
@@ -457,10 +455,10 @@ export class SSAOPluginPass extends ExtendedShaderPass implements IPipelinePass 
     beforeRender(scene: IScene, camera: ICamera, renderManager: IRenderManager) {
         if (!this.enabled) return
         this.updateShaderProperties([camera, renderManager, scene])
-        const fov = Math.max(1, (scene.mainCamera as PerspectiveCamera2).fov ?? 1)
+        // pixels per world unit at clip w = 1: P[1][1] * h / 2, which is h / (2 tan(fov / 2)) for a perspective camera
+        // (with its zoom) and h / (top - bottom) for an orthographic one (no fov)
         const h = renderManager?.webglRenderer.domElement.height || 1
-        const w = 1 // renderManager?.webglRenderer.domElement.width || 1
-        this._projScale = h / (2 * w * Math.tan(0.5 * fov * MathUtils.DEG2RAD))
+        this._projScale = camera.projectionMatrix.elements[5] * h / 2
     }
 
     readonly materialExtension: MaterialExtension = {

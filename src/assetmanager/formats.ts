@@ -17,7 +17,6 @@ import {
     VideoTextureLoader,
     ZipLoader,
 } from './import'
-import {PolyhavenMaterialGLTFLoader} from './import/PolyhavenMaterialGLTFLoader'
 import {getTextureDataType} from '../three'
 import {ThreeSerialization} from '../utils'
 
@@ -155,11 +154,6 @@ export const assetFormats = {
      * Videos as textures: mp4, ogg, mov, webm
      */
     video: (() => new Importer(VideoTextureLoader, ['mp4', 'ogg', 'mov', 'webm', 'data:video'], ['video/mp4', 'video/ogg', 'video/quicktime', 'video/webm'], true)) satisfies AssetFormat,
-
-    /**
-     * Materials from Poly Haven (`.phmatgltf`)
-     */
-    polyhavenMaterial: (() => new Importer(PolyhavenMaterialGLTFLoader, ['phmatgltf'], [], true)) satisfies AssetFormat,
 }
 
 /**
@@ -180,5 +174,4 @@ export const defaultAssetFormats: AssetFormat[] = [ // todo fix - loading manage
     assetFormats.gltf,
     assetFormats.draco,
     assetFormats.video,
-    assetFormats.polyhavenMaterial,
 ]

@@ -418,6 +418,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             else
                 this._logger('AssetImporter: downloaded', path)
 
+            // loaded from its object url: itemEnd says done for that url, not this path
+            if (file || this._fileDatabase.has(path.replace(/\?.*$/, '')))
+                this.dispatchEvent({type: 'importFile', path, state: 'done'})
+
             if (file)
                 this.unregisterFile(path)
 
@@ -461,6 +465,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
             const f = file || this._fileDatabase.get(path)
             if (f) res.__rootBlob = f
+            // the file's name, not a url: saved, it would be fetched on load (a 404)
+            if (isInternal && res.isTexture && res.userData?.rootPath === path) delete res.userData.rootPath
         }
         return res
     }
@@ -494,7 +500,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             this._fileDatabase.set(path, file)
         }
 
-        return loader || this._getLoader(path, ext, mime) || this._createLoader(path, ext, mime)
+        // a given fileExtension picks the loader by that extension only, not by the path
+        return loader || this._getLoader(extension ? undefined : path, ext, mime) || this._createLoader(path, ext, mime)
     }
 
     /**

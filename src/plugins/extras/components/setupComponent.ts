@@ -2,6 +2,7 @@ import {Object3DComponent} from './Object3DComponent'
 import {TypedType, TypeSystem} from './typeSystem'
 import {objectHasOwn} from 'ts-browser-helpers'
 import {generateUiConfig, generateValueConfig, UiObjectConfig} from 'uiconfig.js'
+import {UiTags} from '../../../ui/uiconfig'
 import {ReferenceManager} from './ReferenceManager'
 import {ComponentCtx, StatePropConfig} from './componentTypes'
 
@@ -13,18 +14,27 @@ export interface PropMeta {
     propKey: keyof Object3DComponent;
 }
 
-// const compType = /* @__PURE__ */ new WeakMap<typeof Object3DComponent, Set<string>>()
-export function getComponentTypes(comp: typeof Object3DComponent) {
-    // const cache = compType.get(comp)
-    // if (cache) return cache
+/** The types of each component class (classes don't change their ComponentType): GetComponent asks for them per component. */
+const compType = /* @__PURE__ */ new WeakMap<typeof Object3DComponent, ReadonlySet<string>>()
+
+/** The `ComponentType`s of a component class and its bases, their own (shared and cached per class: read only). */
+export function getComponentTypes(comp: typeof Object3DComponent): ReadonlySet<string> {
+    const cache = compType.get(comp)
+    if (cache) return cache
     const types = new Set<string>()
     let base = comp
     while (base && base !== Object3DComponent && base !== Function.prototype) {
-        if (base.ComponentType) types.add(base.ComponentType)
+        // its own type only: an abstract base without one inherits Object3DComponent's, and every component would match it
+        if (Object.prototype.hasOwnProperty.call(base, 'ComponentType') && base.ComponentType) types.add(base.ComponentType)
         base = Object.getPrototypeOf(base)
     }
-    // compType.set(comp, types)
+    compType.set(comp, types)
     return types
+}
+
+/** A component class's own `ComponentType` (not one it inherits: an abstract base without its own has none). */
+export function ownComponentType(comp: typeof Object3DComponent): string | undefined {
+    return Object.prototype.hasOwnProperty.call(comp, 'ComponentType') && comp.ComponentType ? comp.ComponentType : undefined
 }
 
 export function setupComponent(comp: Object3DComponent, ctx: ComponentCtx) {
@@ -108,7 +118,7 @@ export function setupComponent(comp: Object3DComponent, ctx: ComponentCtx) {
         type: 'button',
         label: 'Reset to Default',
         uuid: 'reset_to_default',
-        tags: ['context-menu'],
+        tags: [UiTags.ContextMenu],
         value: () => {
             const lastState = {} as any
             propsMeta.forEach(({propKey, defaultValue}) => {
@@ -128,7 +138,7 @@ export function setupComponent(comp: Object3DComponent, ctx: ComponentCtx) {
         type: 'button',
         label: 'Remove Component',
         uuid: 'remove_component',
-        tags: ['context-menu'],
+        tags: [UiTags.ContextMenu],
         value: () => {
             return ctx.ecp.removeComponent(comp.object, comp.uuid)
         },

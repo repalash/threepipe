@@ -30,6 +30,7 @@ import {
     TCameraControlsMode,
 } from '../core'
 import {ViewerRenderManager} from './ViewerRenderManager'
+import {ViewerActions} from './ViewerActions'
 import {
     convertArrayBufferToStringsInMeta,
     EasingFunctionType,
@@ -58,6 +59,7 @@ import {
 } from '../assetmanager'
 import {IViewerPlugin, IViewerPluginSync} from './IViewerPlugin'
 import {uiConfig, UiObjectConfig, uiPanelContainer, uiToggle} from 'uiconfig.js'
+import {UiTags} from '../ui/uiconfig'
 import {IRenderTarget} from '../rendering'
 import type {
     AssetExporterPlugin,
@@ -342,13 +344,22 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
      * When disabled, the animation loop is still running, but nothing is rendered.
      * This can be used to pause rendering when not needed, for example when the viewer is not visible.
      * Note: this does not pause plugins or the timeline, use {@link enabled} for that.
+     * While disabled, the scene bounds and the main camera's automatic near/far are not recomputed after scene changes
+     * (they are recomputed before the next rendered frame): call `scene.flushSceneBounds()` to read them then.
      */
     @onChange(ThreeViewer.prototype._renderEnabledChanged)
-    @uiToggle('Enable Rendering', {tags: ['advanced']})
+    @uiToggle('Enable Rendering', {tags: [UiTags.Advanced]})
         renderEnabled = true // todo add a separate animation loop enabled?
 
     readonly assetManager: AssetManager
     readonly object3dManager: Object3DManager
+
+    /**
+     * The actions of the viewer and its plugins (`ViewerAction`): the commands that a person runs from a key, a
+     * toolbar, a menu or a command palette. Plugins register theirs here; a UI lists and runs them, and the app changes
+     * their keys ({@link ViewerActions.setShortcut}) or turns the keys off ({@link ViewerActions.enabled}).
+     */
+    readonly actions: ViewerActions
 
     @uiConfig(undefined, {label: 'Rendering', expanded: true}) @serialize('renderManager')
     readonly renderManager: ViewerRenderManager
@@ -365,7 +376,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
      *
      * It's a WIP, API might change.
      */
-    @uiConfig(undefined, {label: 'Timeline', expanded: true, tags: ['advanced']})
+    @uiConfig(undefined, {label: 'Timeline', expanded: true, tags: [UiTags.Advanced]})
     @serialize('timeline')
     readonly timeline = new ViewerTimeline()
 
@@ -479,6 +490,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         if (!container) container = globalThis.document?.body
         if (!container) throw new Error('No container(or canvas).')
         this._container = container // todo listen to canvas container change
+        this.actions = new ViewerActions(this)
         // if (getComputedStyle(this._container).position === 'static') {
         //     this.console.warn('ThreeViewer - The canvas container has static position, it must be set to relative or absolute for some plugins to work properly.')
         // }
@@ -550,12 +562,16 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         this._scene.setBackgroundColor(options.backgroundColor ?? '#ffffff')
         this._scene.addEventListener('setView', this._setActiveCameraView)
         this._scene.addEventListener('activateMain', this._setActiveCameraView)
-        this._scene.addEventListener('materialUpdate', (e) => this.setDirty(this._scene, e))
-        this._scene.addEventListener('materialChanged', (e) => this.setDirty(this._scene, e)) // why? todo if needed use geometryChanged also
-        this._scene.addEventListener('objectUpdate', (e) => this.setDirty(this._scene, e))
+        this._scene.addEventListener('materialUpdate', (e) => this._onMaterialUpdate(e))
+        this._scene.addEventListener('materialChanged', (e) => this._onMaterialChanged(e))
+        this._scene.addEventListener('objectUpdate', (e) => {
+            this.setDirty(this._scene, e)
+            if ((e as any).object?.isLight) this.renderManager?.shadowBudgetNeedsUpdate() // castShadow or intensity changed
+        })
         this._scene.addEventListener('textureUpdate', (e) => this.setDirty(this._scene, e))
         this._scene.addEventListener('sceneUpdate', (e) => {
             this.setDirty(this._scene, e)
+            this.renderManager?.shadowBudgetNeedsUpdate()
             if (e.geometryChanged === false) return
             this.renderManager.resetShadows()
         })
@@ -802,6 +818,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
 
         this._scene.dispose(clear)
         this.renderManager.dispose(clear)
+        this.actions.dispose()
 
         if (clear) {
             this.object3dManager.dispose()
@@ -892,6 +909,9 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             })
 
             if (this.renderEnabled) {
+
+                // the scene bounds and the camera near/far, once for all the scene changes since the last frame
+                this._scene.flushSceneBounds()
 
                 const dirtyPlugins = Object.entries(this.plugins).filter(([key, plugin]) => plugin.dirty && key !== plugin.constructor.OldPluginType)
                 if (dirtyPlugins.length > 0) {
@@ -1589,6 +1609,30 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             return
         }
         await tr.exportFile(blob, name)
+    }
+
+    /**
+     * The material properties that three.js reads when it draws the shadow maps (`WebGLShadowMap.getDepthMaterial`).
+     * The maps are drawn again only after `renderManager.resetShadows()`, so a `materialUpdate` with one of these as
+     * its `change`, or with no `change`, resets them. Add a key for a material property or extension that changes
+     * the shadow casters.
+     */
+    static ShadowMaterialChanges = new Set<string>([
+        'side', 'shadowSide', 'visible', 'wireframe',
+        'alphaTest', 'map', 'alphaMap',
+        'displacementMap', 'displacementScale', 'displacementBias',
+        'clipShadows', 'clippingPlanes', 'clipIntersection',
+    ])
+
+    protected _onMaterialUpdate(e: Parameters<EventListener2<'materialUpdate', ISceneEventMap, RootScene>>[0]) {
+        this.setDirty(this._scene, e)
+        if (!e.change || ThreeViewer.ShadowMaterialChanges.has(e.change)) this.renderManager.resetShadows()
+    }
+
+    // an object got another material, which can cast another shadow (side, alpha, displacement)
+    protected _onMaterialChanged(e: Parameters<EventListener2<'materialChanged', ISceneEventMap, RootScene>>[0]) {
+        this.setDirty(this._scene, e)
+        this.renderManager.resetShadows()
     }
 
     private _setActiveCameraView: EventListener2<'setView'|'activateMain', ISceneEventMap, RootScene> = (event) => {

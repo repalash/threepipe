@@ -1,0 +1,86 @@
+{
+    // Deploy, migrate and run the dev server with 'npx teenybase' (it wraps wrangler: generates migrations, creates the D1 database, uploads secrets). 'npx wrangler login' / 'whoami' are fine to run directly.
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "threepipe-cloud",
+    "account_id": "3c4cf55a12810e878be2349f1411ca08",
+    "main": "src/index.ts",
+    "compatibility_date": "2026-10-30",
+    "compatibility_flags": ["nodejs_compat"],
+    // Workers Logs (7 days in the dashboard) and traces; logpush sends the trace events (console.error lines and
+    // exceptions included) to the account's Workers Logpush job, kept in its bucket. Failures that need a person
+    // (sign-in provider errors, Discord, Turnstile, cron, 5xx) are console.error lines starting with "[cloud]".
+    "observability": {
+        "enabled": true,
+        "logs": {
+            "invocation_logs": true,
+            "head_sampling_rate": 1
+        },
+        "traces": {
+            "enabled": true
+        }
+    },
+    // the API and pages, and the files host (FILES_HOST): custom domains, sent by npm run deploy (CI leaves them out: README, Deploy)
+    "routes": [
+        { "pattern": "cloud.threepipe.org", "custom_domain": true },
+        { "pattern": "files.threepipe.org", "custom_domain": true }
+    ],
+    // only the custom domains: no <name>.<subdomain>.workers.dev address and no preview URLs
+    "workers_dev": false,
+    "preview_urls": false,
+    "logpush": true,
+    // Workers Cache: Cloudflare's cache in front of the Worker (wrangler >= 4.69). It stores what the response headers allow
+    // (src/cache.ts: no Cache-Control -> private, Vary: Host); its key is the path, not the host or the cookie. Works only
+    // deployed, not in `teeny dev`. The Worker version is in the key, so a deploy starts with an empty cache.
+    "cache": { "enabled": true },
+    "upload_source_maps": true,
+    // Keep "false" in production: "true" adds internal error details to API responses.
+    // For local debugging, set RESPOND_WITH_ERRORS=true in .dev.vars instead (local dev only).
+    "vars": {
+        "RESPOND_WITH_ERRORS": "false",
+        // Host that serves uploaded files (src/files.ts). Empty (FILES_HOST= in .dev.vars): served under /_files/ on the API host.
+        "FILES_HOST": "files.threepipe.org",
+        // public URLs of the staff buckets (src/buckets.ts); R2 serves them on these domains
+        "SAMPLES_URL": "https://samples.threepipe.org",
+        "E2E_URL": "https://e2e-snapshots.threepipe.org",
+        // anonymous reports: the hostnames our Turnstile widget is solved on (src/turnstile.ts)
+        "TURNSTILE_HOSTNAMES": "threepipe.org,files.threepipe.org,cloud.threepipe.org,editor.threepipe.org",
+        // the ratelimits below: `log` writes a `rate_limit` line for each request over a limit and lets it through;
+        // `enforce` answers it with 429 (src/rateLimit.ts)
+        "RATE_LIMITS": "log"
+    },
+    // Request rates (src/rateLimit.ts): `limit` requests per `period` seconds (10 or 60) per IP or user, counted in each
+    // Cloudflare location (approximate). namespace_id: a number unique in the Cloudflare account.
+    "ratelimits": [
+        // the files host, per IP (an IPv6 /64); hits from the edge cache don't run the Worker and don't count
+        { "name": "FILES_RL", "namespace_id": "1101", "simple": { "limit": 600, "period": 60 } },
+        // anonymous requests to /api/ (the table API, the catalog), per IP; the admin token has no limit
+        { "name": "PUBLIC_DB_RL", "namespace_id": "1102", "simple": { "limit": 120, "period": 60 } },
+        // signed-in requests to /api/, per user
+        { "name": "USER_RL", "namespace_id": "1103", "simple": { "limit": 600, "period": 60 } },
+        // staff and admins, after their USER_RL: 600 + 5400, 10x a member's
+        { "name": "STAFF_RL", "namespace_id": "1104", "simple": { "limit": 5400, "period": 60 } },
+        // sign-in (/auth/oauth/*) and POST /api/v1/access/key, per IP
+        { "name": "AUTH_RL", "namespace_id": "1105", "simple": { "limit": 20, "period": 60 } },
+        // POST /api/v1/projects/<slug>/reports, per user or IP (the daily caps are in src/limits.ts)
+        { "name": "REPORT_RL", "namespace_id": "1106", "simple": { "limit": 10, "period": 60 } }
+    ],
+    // the pages and their scripts are imported as strings (src/page.ts)
+    "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.client.js", "**/*.css", "**/*.svg"], "fallthrough": true }],
+    // no cron (nothing expires: s/, b/ and p/ stay until deleted); an empty list removes the daily one deployed before
+    "triggers": { "crons": [] },
+    "r2_buckets": [
+        { "binding": "CLOUD_BUCKET", "bucket_name": "threepipe-cloud" },
+        // served by R2 on samples.threepipe.org and asset-samples.threepipe.org (SAMPLES_URL)
+        { "binding": "SAMPLES_BUCKET", "bucket_name": "threepipe-sample-assets-1" },
+        // served by R2 on e2e-snapshots.threepipe.org (E2E_URL)
+        { "binding": "E2E_BUCKET", "bucket_name": "threepipe-e2e-snapshots" }
+    ],
+    "d1_databases": [
+        {
+            "binding": "PRIMARY_DB",
+            "database_name": "threepipe-cloud",
+            "database_id": "4e1e4c21-81fe-4f1d-89b0-d56f8aa87231",
+            "migrations_dir": "migrations"
+        }
+    ]
+}
