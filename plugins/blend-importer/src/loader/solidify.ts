@@ -1,28 +1,11 @@
 import {Ctx} from './ctx'
+import {getMeshVertices, setMeshVertices} from './meshVertices'
 
 // SolidifyModifierData.flag bits — DNA_modifier_types.h.
 const MOD_SOLIDIFY_RIM = 1 << 0
 const MOD_SOLIDIFY_FLIP = 1 << 5
 const MOD_SOLIDIFY_NOSHELL = 1 << 6
 const MOD_SOLIDIFY_MODE_NONMANIFOLD = 1
-
-/**
- * The mesh vertex of each render vertex. The geometry builder splits a vertex at UV seams and hard edges (one
- * render vertex per distinct corner), so its copies have the same position: they are welded back by position for
- * the topology (boundary edges, offset normals), as Blender's Solidify sees the mesh.
- */
-function meshVertices(pos: Float32Array): {of: Int32Array, count: number} {
-    const n = pos.length / 3
-    const of = new Int32Array(n)
-    const ids = new Map<string, number>()
-    for (let v = 0; v < n; v++) {
-        const key = pos[v * 3] + ',' + pos[v * 3 + 1] + ',' + pos[v * 3 + 2]
-        let id = ids.get(key)
-        if (id === undefined) ids.set(key, id = ids.size)
-        of[v] = id
-    }
-    return {of, count: ids.size}
-}
 
 // Blender's vertex normals of the mesh (BKE mesh_normals: face normals weighted by the corner angle), per mesh vertex.
 function meshVertexNormals(pos: Float32Array, index: ArrayLike<number>, of: Int32Array, count: number): Float32Array {
@@ -89,7 +72,7 @@ export function solidifyGeometry(geometry: any, smd: any, ctx: Ctx): any {
     const ofsA = aTakesNew ? ofsNew : ofsOrig, ofsB = aTakesNew ? ofsOrig : ofsNew
 
     const n = pos.length / 3
-    const {of, count} = meshVertices(pos)
+    const {of, count} = getMeshVertices(geometry, ctx)
     const vn = meshVertexNormals(pos, index, of, count)
     const triCount = index.length / 3
 
@@ -188,6 +171,11 @@ export function solidifyGeometry(geometry: any, smd: any, ctx: Ctx): any {
             start += len
         }
     }
+    // Mesh vertices: shell A as the input, shell B the copies, each rim corner the vertex it copies.
+    const outOf = new Int32Array(total)
+    for (let v = 0; v < n; v++) { outOf[v] = of[v]; outOf[n + v] = count + of[v] }
+    rim.forEach(({x, y}, r) => [y, x, n + x, n + y].forEach((src, i) => { outOf[2 * n + r * 4 + i] = outOf[src] }))
+    setMeshVertices(out, {of: outOf, count: 2 * count}, ctx)
     out.name = geometry.name
     return out
 }

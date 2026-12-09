@@ -1,4 +1,5 @@
 import {Ctx} from './ctx'
+import {getMeshVertices, setMeshVertices} from './meshVertices'
 
 // MirrorModifierData.flag bits — DNA_modifier_types.h (MirrorModifierFlag).
 export const MOD_MIR_CLIPPING = 1 << 0
@@ -44,6 +45,9 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
     const merge = !(flag & MOD_MIR_NO_MERGE)
     const flipU = !!(flag & MOD_MIR_MIRROR_U), flipV = !!(flag & MOD_MIR_MIRROR_V)
     const uOff = mmd.uv_offset?.[0] || 0, vOff = mmd.uv_offset?.[1] || 0
+    // Mesh vertices: a copy is a new one, except on the plane when merging, where Blender welds it to its original
+    // (also where the render vertex stays split for a flat corner).
+    let {of: vertOf, count: vertCount} = getMeshVertices(geometry, ctx)
 
     for (const axis of axes) {
         const comp = AXIS_TO_THREE_COMP[axis]
@@ -91,6 +95,10 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
                 outUv[d * 2] = u; outUv[d * 2 + 1] = w
             }
         }
+        const outOf = new Int32Array(n + extra)
+        outOf.set(vertOf)
+        for (let v = 0; v < n; v++) if (!onPlane[v]) outOf[copyOf[v]] = merge && Math.abs(pos[v * 3 + comp]) <= tol ? vertOf[v] : vertCount + vertOf[v]
+        vertOf = outOf; vertCount *= 2
         // Faces: originals + reflected copies with REVERSED winding (a,b,c) -> (a',c',b').
         const triCount = index.length / 3
         const Ctor = (n + extra) > 65535 ? Uint32Array : Uint16Array
@@ -116,6 +124,7 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
     if (uv) out.setAttribute('uv', new ctx.BufferAttribute(uv, 2))
     out.setIndex(new ctx.BufferAttribute(index, 1))
     if (groups) for (const g of groups) out.addGroup(g.start, g.count, g.materialIndex)
+    setMeshVertices(out, {of: vertOf, count: vertCount}, ctx)
     if (!nor) out.computeVertexNormals()
     out.name = geometry.name
     return out

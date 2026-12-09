@@ -84,8 +84,8 @@ describe.skipIf(!SHARED)('collections linked in two places', () => {
     })
 })
 
-// `light-children-5.3.blend` (Blender 5.3, `bpy`): a point light, a spot light and a camera, moved and turned, each
-// with a child triangle at local (0.2, 1, -0.5) turned (0.1, 0.4, 0). The world transforms are Blender's
+// `light-children-5.3.blend` (Blender 5.3, `bpy`): a point light, a spot light and a camera, moved and turned, and a
+// point light scaled (1, 2, 3), each with a child triangle at local (0.2, 1, -0.5) turned (0.1, 0.4, 0). The world transforms are Blender's
 // `matrix_world` of the children. Lights and cameras get a quarter turn (Blender's -Z forward); their children don't.
 const CHILDREN = fixturePath('light-children-5.3.blend')
 
@@ -94,6 +94,7 @@ describe.skipIf(!CHILDREN)('children of lights and cameras', () => {
         CamChild: {loc: [-0.138373, -4.15913, 1.75086], quat: [0.744033, 0.547651, 0.28383, 0.256777]},
         PointChild: {loc: [1.048902, 3.113542, 2.781749], quat: [0.934813, 0.180849, 0.301998, 0.047076]},
         SpotChild: {loc: [-1.662157, 0.921898, 2.040634], quat: [0.847013, 0.190943, 0.292126, 0.400964]},
+        ScaledChild: {loc: [0.2, 2, -1.5], quat: []}, // sheared by the parent's scale: its position only
     }
     it('stay where Blender puts them', async() => {
         const roots = await createObjects(await loadBlend(CHILDREN!), createCtx(THREE))
@@ -105,6 +106,7 @@ describe.skipIf(!CHILDREN)('children of lights and cameras', () => {
             const o = scene.getObjectByName(name)!
             const p = o.getWorldPosition(new THREE.Vector3())
             expect([p.x, p.y, p.z].map(x => +x.toFixed(4))).toEqual([loc[0], loc[2], -loc[1]].map(x => +x.toFixed(4)))
+            if (!quat.length) continue
             const q = o.getWorldQuaternion(new THREE.Quaternion())
             const want = C.clone().multiply(new THREE.Quaternion(quat[1], quat[2], quat[3], quat[0])).multiply(C.clone().invert())
             expect(Math.abs(q.dot(want))).toBeCloseTo(1, 5)
