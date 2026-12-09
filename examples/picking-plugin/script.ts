@@ -52,11 +52,12 @@ async function init() {
     ui.setupPluginUi(TransformControlsPlugin)
 
     // "Pick whole groups": a click on a part selects the group it belongs to (the Lamp, the Books...). A `hitObject`
-    // listener can change what a click selects (`selectedObject`), or set it to null to select nothing.
+    // listener can change what a click selects (`selectedObject`), or set it to null to select nothing. Only in Objects
+    // mode: a group has no material or geometry to select.
     const groups = {enabled: false}
     picking.addEventListener('hitObject', (e) => {
         const hit = e.intersects.selectedObject as IObject3D | null
-        if (!groups.enabled || !hit) return
+        if (!groups.enabled || !hit || picking.selectionMode !== 'object') return
         let o = hit
         while (o.parent && o.parent !== deskScene && o.parent.userData.group) o = o.parent as IObject3D
         e.intersects.selectedObject = o.userData.group ? o : hit

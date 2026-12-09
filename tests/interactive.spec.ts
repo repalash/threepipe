@@ -2470,6 +2470,11 @@ test('picking-plugin', async({page}, testInfo) => {
     await clickPart('Shade')
     expect(await selectedOf()).toBe('Lamp:Group')
     await screenshotMatch(page, testInfo, 'card-whole-group')
+    // the groups only apply to Objects: Materials still selects the material of the base
+    await card.locator('select').selectOption({label: 'Materials'})
+    await clickPart('Base')
+    expect(await selectedOf()).toBe('Brass:material')
+    await card.locator('select').selectOption({label: 'Objects'})
     await card.getByRole('button', {name: 'Pick whole groups'}).click()
 
     await clickPart('Shade')
