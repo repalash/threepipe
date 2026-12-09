@@ -462,10 +462,12 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     // The group of a transmissive object in the sorted render (TransmissionSorter.groupOf): 'traced' when it is in the
     // BVH and all its transmissive materials are traced, 'peeled' when it is in the layers of this frame and all are
     // peeled. Their rays follow every glass of the group, so the group's glass is not refreshed into what they sample.
+    // An object with a partly diffuse material (transmission < 1) is in none: the rays end on it (the media table has
+    // no diffuse light), so it is refreshed into what the glass in front samples.
     private _groupOf(object: Object3D): string | undefined {
         const material = (object as any).material as Material | Material[] | undefined
         const materials = (Array.isArray(material) ? material : material ? [material] : []).filter(m => m.visible && (m as any).transmission > 0)
-        if (!materials.length) return undefined
+        if (!materials.length || materials.some(m => (m as any).transmission < 1)) return undefined
         if (this.tracer.traces(object) && materials.every(m => this.tracer.tracesMaterial(m))) return 'traced'
         const peelPass = this._peelPass
         if (peelPass?.peels(object) && materials.every(m => peelPass.drawsMaterial(m))) return 'peeled'

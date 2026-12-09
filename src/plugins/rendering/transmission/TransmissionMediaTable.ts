@@ -12,10 +12,11 @@ export function transmissionMediumKey(mat: Material): string {
  * The media of the glass for the refraction models that follow a ray through several glass surfaces ('traced':
  * TransmissionGlassTracer, 'peeled': TransmissionPeelPass): an index per material, and a texture with two RGBA texels
  * per material, read by transmissionRefraction.glsl (tTransmissionTraceMaterials):
- * - (mi * 2, 0): (ior, attenuation distance or -1 for none, dispersion, 0);
+ * - (mi * 2, 0): (ior, attenuation distance or -1 for none, dispersion, 1 when partly diffuse: transmission < 1);
  * - (mi * 2 + 1, 0): (attenuation colour, 0).
  * The ray keeps a stack of these indices: the index ratio at a surface and the absorption between two surfaces come
- * from the media it is in.
+ * from the media it is in. A ray that enters a partly diffuse material ends there (its diffuse light is not in the
+ * table): the glass in front samples it in the scene drawn before (sortedTransmission).
  */
 export class TransmissionMediaTable {
     /**
@@ -57,6 +58,7 @@ export class TransmissionMediaTable {
             table[i * 8] = m.ior ?? 1.5
             table[i * 8 + 1] = isFinite(d) && d > 0 ? d : -1
             table[i * 8 + 2] = m.dispersion > 0 ? m.dispersion : 0
+            table[i * 8 + 3] = (m.transmission ?? 1) < 1 ? 1 : 0
             table[i * 8 + 4] = m.attenuationColor?.r ?? 1
             table[i * 8 + 5] = m.attenuationColor?.g ?? 1
             table[i * 8 + 6] = m.attenuationColor?.b ?? 1

@@ -642,6 +642,20 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         }
 #endif
         if (!hit) break; // left all glass
+        // a material that is partly diffuse (transmission < 1) is not a medium the ray goes through: it ends there as
+        // on an opaque surface, and samples it in the scene drawn before (in no group of the sorter, it is refreshed
+        // into what the glass in front samples, shaded)
+        if (!leaving && m0.w > 0.5) {
+            vec3 hitView = (viewMatrix * vec4(ro + rd * dist, 1.)).xyz;
+            transmissionTracedOpaque = true;
+            transmissionTracedOpaqueHit = vec3(transmissionViewToScreen(hitView, projMatrix), hitView.z);
+            transmissionTracedOpaqueGap = dist;
+            if (inMedium) {
+                if (c0.y > 0.) transmissionTracedTransmittance *= exp(log(max(c1.rgb, vec3(1e-4))) / c0.y * dist);
+                e.inside += dist;
+            }
+            break;
+        }
         transmissionDebugSurfaces += 1.;
         float mIor = abs(materialIndex - transmissionTraceSelf) < 0.5 ? ior :
             transmissionTraceChannel < 0 ? m0.x : m0.x + float(transmissionTraceChannel - 1) * (m0.x - 1.) * 0.025 * m0.z;

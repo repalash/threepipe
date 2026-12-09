@@ -89,9 +89,28 @@ test('the media table keeps the dispersion; glass in front of a medium with disp
 
     media.update([clear, prism])
     expect(media.dispersive).toBe(true)
-    // texel 0 of each material: (ior, attenuation distance, dispersion, 0)
+    // texel 0 of each material: (ior, attenuation distance, dispersion, partly diffuse)
     const data = media.texture.image.data
     expect([data[2], data[8], data[10]]).toEqual([0, Math.fround(1.6), 4])
     draw()
     expect(clear.defines.TRANSMISSION_MEDIA_DISPERSION).toBe(1)
+})
+
+test('a partly diffuse material (transmission < 1) is in no group of the sorter, and rays that enter it end there', () => {
+    const plugin = new tp.TransmissionPlugin()
+    plugin.onAdded({materialManager: {registerMaterialExtension: () => undefined}, renderManager: {renderPass: {}},
+        addEventListener: () => undefined, removeEventListener: () => undefined, setDirty: () => undefined, getPlugin: () => undefined})
+    plugin.refractionModel = 'peeled'
+    plugin._peelPass.peels = () => true
+    const clear = new tp.PhysicalMaterial({transmission: 1, thickness: 1})
+    const partly = new tp.PhysicalMaterial({transmission: 0.1, thickness: 1, color: '#e02020'})
+    // still peeled itself (its own ray goes through it), but refreshed into what the glass in front samples
+    expect(plugin._peelPass.isPeeledMaterial(partly)).toBe(true)
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), clear))).toBe('peeled')
+    expect(plugin._groupOf(new tp.Mesh(new tp.BoxGeometry(), partly))).toBe(undefined)
+    // the flag the shader reads (texel 0 .w)
+    const media = plugin.peelPass.media
+    media.update([clear, partly])
+    const data = media.texture.image.data
+    expect([data[3], data[11]]).toEqual([0, 1])
 })

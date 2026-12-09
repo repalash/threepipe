@@ -95,6 +95,8 @@ Without options the plugin loads `three-mesh-bvh` with a native dynamic import, 
 
 It needs a blur mode other than `mipmap`, and works with MSAA and RGBM.
 
+A `traced` or `peeled` ray goes through glass with `transmission` 1 only. A partly diffuse material (`transmission` below 1) stops it like an opaque surface: the glass in front samples that object, shaded, in the scene drawn before it. Without `sortedTransmission`, that scene doesn't have the object yet.
+
 Known limit: `traced` (or `peeled`) glass behind glass of another model, with more of its own model in front, is counted twice. With traced glass A at the back, glass B of another model in the middle and traced glass C in front, drawing B puts A into the scene behind, and C then sees A both in that scene and along its own ray. Use one model for glass that overlaps this way.
 
 ## Sampled rough glass
