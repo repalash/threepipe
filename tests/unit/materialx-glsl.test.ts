@@ -146,6 +146,25 @@ describe('MxGlslGenerator', () => {
         expect(program.fragmentMain).not.toContain(`vec3 mx_out_color = ${raw};`)
     })
 
+    it('converts the colour space of an image with procedural texture coordinates', () => {
+        const {program, doc} = compile(surfaceDoc(`<position name="p" type="vector3" />
+  <convert name="uv" type="vector2"><input name="in" type="vector3" nodename="p" /></convert>
+  <image name="n" type="color3"><input name="file" type="filename" value="a.exr" colorspace="acescg" /><input name="texcoord" type="vector2" nodename="uv" /></image>`))
+        expect(doc.messages).toEqual([])
+        expect(program.samplers).toMatchObject([{file: 'a.exr', colorspace: 'acescg'}])
+        const lines = program.fragmentMain.split('\n')
+        const image = lines.findIndex(l => l.startsWith('mx_image_color3('))
+        expect(image).toBeGreaterThanOrEqual(0)
+        expect(program.fragmentMain).toMatch(/1\.70505/)
+        const raw = lines[image].match(/, (mx\d+)\);$/)![1]
+        expect(program.fragmentMain).not.toContain(`vec3 mx_out_color = ${raw};`)
+        // an sRGB one is decoded by the GPU: no transform
+        const srgb = compile(surfaceDoc(`<position name="p" type="vector3" />
+  <convert name="uv" type="vector2"><input name="in" type="vector3" nodename="p" /></convert>
+  <image name="n" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture" /><input name="texcoord" type="vector2" nodename="uv" /></image>`)).program
+        expect(srgb.fragmentMain).not.toMatch(/pow\(|1\.70505/)
+    })
+
     it('reads an sRGB texture in generated code as decoded by the GPU', () => {
         const {program} = compile(surfaceDoc(`<image name="i" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture" /></image>
   <multiply name="n" type="color3"><input name="in1" type="color3" nodename="i" /><input name="in2" type="color3" nodename="i" /></multiply>`))

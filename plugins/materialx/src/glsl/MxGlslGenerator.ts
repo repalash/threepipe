@@ -174,7 +174,16 @@ export class MxGlslGenerator {
             }
             break
         }
-        case 'node': res = this._nodeOutput(e.node, e.output); break
+        case 'node': {
+            res = this._nodeOutput(e.node, e.output)
+            const cs = this._rawImageColorSpace(e.node)
+            if (cs) {
+                // an image node with procedural texture coordinates (not a tex), same as a tex above
+                this._vars.set(e, res)
+                res = this.emit(this.lifter.convertColorSpace(e, cs))
+            }
+            break
+        }
         default: res = this._declare(e.type, this._op(e)); break
         }
         this._vars.set(e, res)
@@ -215,6 +224,18 @@ export class MxGlslGenerator {
         }
         }
         throw new Error(`MaterialX: operator ${e.op} has no GLSL`)
+    }
+
+    /**
+     * The colour space of the file of a color3/color4 image node when the GPU does not decode it (the texture is raw), as
+     * ShaderGen's addColorTransformNode
+     */
+    private _rawImageColorSpace(node: MxNode): string | undefined {
+        if (node.category !== 'image') return undefined
+        const type = node.outputType('out') || node.type
+        const file = node.input('file')
+        const cs = (type === 'color3' || type === 'color4') && file?.kind === 'filename' ? file.colorspace : undefined
+        return cs && !texColorSpaceKind(cs, this.lifter.workingColorSpace) ? cs : undefined
     }
 
     /** The variable of an output of a node, emitting the node once */

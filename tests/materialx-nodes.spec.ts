@@ -76,21 +76,23 @@ test('materialx-nodes compile', async({page}) => {
             if (msgs.length) r.messages = msgs.map(m => m.slice(0, 500))
             results.push(r)
         }
-        // an image in each colour space of cmlib: the transforms of the textures the GPU does not decode
-        for (const category of lib.nodedefsByCategory.keys()) {
+        // an image in each colour space of cmlib: the transforms of the textures the GPU does not decode, with a uv set
+        // (a tex) and with procedural texture coordinates (the image node)
+        for (const [category, uv] of [...lib.nodedefsByCategory.keys()].flatMap(c => [[c, 's_vector2'], [c, 'p_uv']])) {
             if (!category.endsWith('_to_lin_rec709')) continue
             const cs = category.slice(0, -'_to_lin_rec709'.length)
             const doc = `<?xml version="1.0"?>
 <materialx version="1.39">${sources}
-  <image name="n" type="color3"><input name="file" type="filename" value="${image}" colorspace="${cs}" /><input name="texcoord" type="vector2" nodename="s_vector2" /></image>
+  <convert name="p_uv" type="vector2"><input name="in" type="vector3" nodename="s_vector3" /></convert>
+  <image name="n" type="color3"><input name="file" type="filename" value="${image}" colorspace="${cs}" /><input name="texcoord" type="vector2" nodename="${uv}" /></image>
   <multiply name="m" type="color3"><input name="in1" type="color3" nodename="n" /><input name="in2" type="color3" nodename="s_color3" /></multiply>
   <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" nodename="m" /></standard_surface>
   <surfacematerial name="M_${cs}" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
 </materialx>`
             messages.length = 0
             shaderError = ''
-            const material = await viewer.load<any>(new File([doc], 'cs_' + cs + '.mtlx'))
-            const r: typeof results[number] = {nodedef: 'colorspace ' + cs, generated: !!material?.userData?._materialX}
+            const material = await viewer.load<any>(new File([doc], 'cs_' + cs + '_' + uv + '.mtlx'))
+            const r: typeof results[number] = {nodedef: 'colorspace ' + cs + ' ' + uv, generated: !!material?.userData?._materialX}
             if (!material) r.error = 'not loaded'
             else {
                 renderer.render(new tp.Mesh(geometry, material), camera)

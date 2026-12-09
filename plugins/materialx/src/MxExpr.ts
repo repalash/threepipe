@@ -208,7 +208,7 @@ export class MxLifter {
             doc.warn(`colour space "${from}" is not supported, the value is used as it is`)
             return e
         }
-        if (e.op === 'tex') {
+        if (e.op === 'tex' || e.op === 'node' && e.node.category === 'image') {
             const image = e.node
             const scope = image.scope
             let name = '__mx_cs_' + image.element.name
