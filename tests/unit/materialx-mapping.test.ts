@@ -166,6 +166,24 @@ describe('surface mappings and material plans', () => {
         expect(Object.keys(onyx.plan.generated).sort()).toEqual(['color', 'roughness'])
     })
 
+    it('marks maps that read a float image at another channel as greyscale, not alpha', () => {
+        const img = '<image name="n" type="float"><input name="file" type="filename" value="r.exr" /></image>'
+        const doc = (input: string, extra = '') => `<?xml version="1.0"?>
+<materialx version="1.39">
+  ${img}
+  <standard_surface name="ss" type="surfaceshader"><input name="${input}" type="float" nodename="n" />${extra}</standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+        // three.js reads roughness from .g, MaterialX reads .r of a float image
+        expect(load(doc('specular_roughness')).plan.maps).toMatchObject([{slot: 'roughnessMap', grey: true}])
+        // the coat weight is read from .r
+        expect(load(doc('coat')).plan.maps[0].grey).toBeUndefined()
+        // sheen roughness is read from .a: 1 in a greyscale image, generated
+        const sheen = load(doc('sheen_roughness', '<input name="sheen" type="float" value="1" />')).plan
+        expect(sheen.maps).toEqual([])
+        expect(Object.keys(sheen.generated)).toEqual(['sheenRoughness'])
+    })
+
     it('a texture in a colour space the GPU cannot decode is generated', () => {
         const {plan} = load(surfaceDoc('<image name="n" type="color3"><input name="file" type="filename" value="a.exr" colorspace="acescg" /></image>'))
         expect(plan.maps).toEqual([])
@@ -254,6 +272,19 @@ describe('MaterialXLoader', () => {
         expect(loaded).toContain('https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/brick_wall_001/brick_wall_001_rough_1k.exr')
         expect(m.roughnessMap.userData.rootPath).toBe('https://dl.polyhaven.org/file/ph-assets/Textures/exr/1k/brick_wall_001/brick_wall_001_rough_1k.exr')
         expect(m.displacementScale).toBe(0)
+    })
+
+    it('gives a single-channel texture read as greyscale as RGBA', () => {
+        const t = new tp.DataTexture(new Uint16Array([0x3800, 0x3c00]), 2, 1, tp.RedFormat, tp.HalfFloatType)
+        t.userData.rootPath = 'https://example.com/r.exr'
+        t.wrapS = tp.RepeatWrapping
+        const g = mx.MaterialXLoader.GreyRGBA(t)!
+        expect(g.format).toBe(tp.RGBAFormat)
+        expect([...g.image.data]).toEqual([0x3800, 0x3800, 0x3800, 0x3c00, 0x3c00, 0x3c00, 0x3c00, 0x3c00])
+        expect(g.wrapS).toBe(tp.RepeatWrapping)
+        expect(g.userData.rootPath).toBeUndefined() // saved with its data
+        expect(t.format).toBe(tp.RedFormat) // the loaded texture is not changed
+        expect(mx.MaterialXLoader.GreyRGBA(new tp.DataTexture(new Uint8Array(4), 1, 1, tp.RGBAFormat))).toBeUndefined()
     })
 
     it('shares a texture between slots with the same settings, sets the tiling', async() => {

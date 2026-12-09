@@ -1,6 +1,8 @@
 import {
     ClampToEdgeWrapping,
     FileLoader,
+    FloatType,
+    HalfFloatType,
     type IAssetImporter,
     type ILoader,
     type IMaterial,
@@ -13,16 +15,21 @@ import {
     NearestMipmapNearestFilter,
     NoColorSpace,
     PhysicalMaterial,
+    RedFormat,
     RepeatWrapping,
+    RGBAFormat,
+    Source,
     SRGBColorSpace,
     UnlitMaterial,
+    UnsignedByteType,
     type Wrapping,
 } from 'threepipe'
 import {MxDocument} from './MxDocument'
 import {MxGraph, type MxNode} from './MxGraph'
 import {type MxAddressMode, MxLifter} from './MxExpr'
-import {mapSurface, mxSupportedSurfaces} from './surfaces'
-import {type MxMaterialPlan, mxUvToThree, planMaterial, type MxTexExpr, texColorSpaceKind} from './MxBinder'
+import {mxSupportedSurfaces} from './surfaces'
+import {type MxMaterialPlan, mxUvToThree, type MxTexExpr, texColorSpaceKind} from './MxBinder'
+import {type MxCompiledMaterial, mxCompileNode, type MxMaterialUserData, mxSamplerKey, mxSetCompiledMaterial} from './glsl/mxCompile'
 
 /**
  * Options of {@link MaterialXLoader}, passed as `materialx` in the import options:
@@ -95,8 +102,13 @@ const wrapModes: Record<MxAddressMode, Wrapping> = {
     constant: ClampToEdgeWrapping, // no border colour in WebGL 2: the edge texel instead of the default colour
 }
 
+/** The file and sampling settings of a texture, see {@link MaterialXLoader.ConfigureTexture} */
+export type MxTextureSettings = Pick<MxTexExpr, 'file' | 'colorspace' | 'uaddress' | 'vaddress' | 'filter' | 'uv'>
+
+const identityUv = {channel: 0, matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1]}
+
 /** The settings of a texture for one use, see {@link MaterialXLoader.ConfigureTexture} */
-function textureKey(tex: MxTexExpr, url: string): string {
+function textureKey(tex: MxTextureSettings, url: string): string {
     return [url, tex.colorspace ?? '', tex.uaddress, tex.vaddress, tex.filter, tex.uv.channel, tex.uv.matrix.map(x => +x.toFixed(9)).join(',')].join('|')
 }
 
@@ -148,30 +160,32 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
         if (options.material !== undefined) nodes = nodes.filter(n => n.name === options.material)
         if (!nodes.length) console.warn('MaterialXLoader: no material' + (options.material !== undefined ? ` named "${options.material}"` : ''), url)
 
-        const plans: {node: MxNode, plan: MxMaterialPlan}[] = []
+        const compiled: {node: MxNode, c: MxCompiledMaterial}[] = []
         for (const node of nodes) {
-            const surface = node.category === 'surfacematerial' ? node.input('surfaceshader') : {kind: 'node', node, output: 'out'} as const
-            if (surface?.kind !== 'node') {
-                doc.warn(`material "${node.name}" has no surface shader`, node.element)
+            const c = mxCompileNode(lifter, node)
+            if (!c) {
+                const surface = node.category === 'surfacematerial' ? node.input('surfaceshader') : undefined
+                if (surface?.kind === 'node') doc.warn(`surface "${surface.node.category}" is not supported (supported: ${mxSupportedSurfaces.join(', ')})`, surface.node.element)
+                else doc.warn(`material "${node.name}" has no surface shader`, node.element)
                 continue
             }
-            const displacement = node.category === 'surfacematerial' ? node.input('displacementshader') : undefined
-            const mapping = mapSurface(lifter, surface.node, displacement?.kind === 'node' ? displacement.node : undefined)
-            if (!mapping) {
-                doc.warn(`surface "${surface.node.category}" is not supported (supported: ${mxSupportedSurfaces.join(', ')})`, surface.node.element)
-                continue
-            }
-            if (mapping.ignored.length) doc.warn(`material "${node.name}": inputs of ${mapping.category} with no material property are not used: ${mapping.ignored.join(', ')}`)
-            plans.push({node, plan: planMaterial(mapping)})
+            if (c.mapping.ignored.length) doc.warn(`material "${node.name}": inputs of ${c.mapping.category} with no material property are not used: ${c.mapping.ignored.join(', ')}`)
+            compiled.push({node, c})
         }
 
         const textures = new TextureCache(this, url, options)
         const materials: IMaterial[] = []
-        for (const {node, plan} of plans) {
-            const material = await this._createMaterial(plan, textures, options)
+        for (const {node, c} of compiled) {
+            const material = await this._createMaterial(c.plan, textures, options)
             material.name = node.name
-            if (Object.keys(plan.generated).length) {
-                doc.warn(`material "${node.name}": ${Object.keys(plan.generated).join(', ')} need the MaterialX material extension (procedural graphs)`)
+            if (c.program) {
+                // generated targets: the material extension adds the code, its samplers read these textures
+                const ud: MxMaterialUserData = {document: text, material: node.name, url, textures: {}}
+                await Promise.all(c.program.samplers.map(async s => {
+                    ud.textures[mxSamplerKey(s)] = await textures.get({...s, uv: identityUv}) ?? null
+                }))
+                material.userData._materialX = ud
+                mxSetCompiledMaterial(text, node.name, c)
             }
             materials.push(material)
         }
@@ -196,7 +210,7 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
         }
         await Promise.all(plan.maps.map(async m => {
             if (!(m.slot in material)) return
-            const texture = await textures.get(m.tex)
+            const texture = await textures.get(m.tex, m.grey)
             if (texture) material[m.slot] = texture
         }))
         material.needsUpdate = true
@@ -208,7 +222,7 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
      * @param texture
      * @param tex - the texture expression of the image node (its colour space is set for color3/color4 images only)
      */
-    static ConfigureTexture(texture: ITexture, tex: MxTexExpr) {
+    static ConfigureTexture(texture: ITexture, tex: MxTextureSettings) {
         texture.colorSpace = texColorSpaceKind(tex.colorspace) === 'srgb' ? SRGBColorSpace : NoColorSpace
         texture.wrapS = wrapModes[tex.uaddress]
         texture.wrapT = wrapModes[tex.vaddress]
@@ -225,6 +239,36 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
             texture.center.set(0, 0)
         }
         texture.needsUpdate = true
+    }
+
+    /**
+     * A single-channel data texture (`RedFormat`, like a `Y` EXR) as a greyscale RGBA texture: a map of three.js may read
+     * `.g` or `.b` (roughness, metalness), which are 0 in a single-channel texture, where MaterialX reads `.r`.
+     * The copy has no `rootPath`: it is saved with its data.
+     * @returns undefined for any other texture
+     */
+    static GreyRGBA(texture: ITexture): ITexture | undefined {
+        const image = texture.image as {data?: ArrayLike<number> & {constructor: any}, width: number, height: number} | undefined
+        if (texture.format !== RedFormat || !(texture as any).isDataTexture || !image?.data) return undefined
+        const one = texture.type === HalfFloatType ? 0x3c00 : texture.type === FloatType ? 1 : texture.type === UnsignedByteType ? 255 : undefined
+        if (one === undefined) return undefined
+        const n = image.width * image.height
+        const src = image.data
+        const data = new image.data.constructor(n * 4)
+        for (let i = 0; i < n; i++) {
+            const v = src[i]
+            data[i * 4] = v
+            data[i * 4 + 1] = v
+            data[i * 4 + 2] = v
+            data[i * 4 + 3] = one
+        }
+        const res = texture.clone() as ITexture
+        res.source = new Source({data, width: image.width, height: image.height})
+        res.format = RGBAFormat
+        res.unpackAlignment = 4
+        delete res.userData.rootPath
+        res.needsUpdate = true
+        return res
     }
 }
 
@@ -271,7 +315,23 @@ class TextureCache {
         return p
     }
 
-    async get(tex: MxTexExpr): Promise<ITexture | undefined> {
+    /**
+     * @param tex - the settings of the image node
+     * @param grey - read as a greyscale file: a single-channel texture is given as RGB, see {@link MaterialXLoader.GreyRGBA}
+     */
+    async get(tex: MxTextureSettings, grey = false): Promise<ITexture | undefined> {
+        if (grey) {
+            const key = textureKey(tex, this.resolve(tex.file)) + '|grey'
+            const used = this._uses.get(key)
+            if (used) return used
+            const texture = await this.get(tex)
+            if (!texture) return undefined
+            const again = this._uses.get(key) // set while loading
+            if (again) return again
+            const res = MaterialXLoader.GreyRGBA(texture) ?? texture
+            this._uses.set(key, res)
+            return res
+        }
         const url = this.resolve(tex.file)
         const key = textureKey(tex, url)
         const used = this._uses.get(key)

@@ -13,8 +13,8 @@ surface shaders are mapped onto three's physical BRDF, as three.js r187's `Mater
 
 ## Why a separate package
 
-The node library (node definitions, the nodegraphs of `stdlib_ng.mtlx`, the GLSL implementations) is about 760 KB of
-source, about 60 KB gzipped. Adding it to `plugins-extra-importers` would make every user of that package download it.
+The node library (node definitions, the nodegraphs of `stdlib_ng.mtlx`, the GLSL implementations) is 827 KB of
+source (93 GLSL files), about 66 KB gzipped. Adding it to `plugins-extra-importers` would make every user of that package download it.
 
 ## References (cloned in `.repos/`)
 
@@ -36,7 +36,8 @@ source, about 60 KB gzipped. Adding it to `plugins-extra-importers` would make e
 | `MxExpr.ts` | A small expression tree (constant, graph value, `mul`/`add`/`sub`/`div`/`mix`/`clamp`/`pow`/`extract`/...) with constant folding. The surface mappings are written once with it |
 | `surfaces.ts` | The surface mappings, ported from three r187: `standard_surface`, `open_pbr_surface`, `gltf_pbr`, `surface_unlit`, `displacement`, plus `UsdPreviewSurface` (new, from the USD spec). Each sets a target property of the material to an expression |
 | `MxBinder.ts` | Turns each target expression into a material property: a constant, a map (one `image`/`tiledimage`/`gltf_image`/`UsdUVTexture`, through `normalmap`, `extract` and a constant factor, with the texture transform for `uvtiling`/`uvoffset`/`place2d`/`texcoord` index), or a generated GLSL override (Stage 2) |
-| `glsl/MxGlslGenerator.ts` | Stage 2. Port of MaterialX ShaderGen for `genglsl`: inline `sourcecode` with `{{input}}` tokens, functions from files (`#include`, `$texSampler*`, `$fileTransformUv` tokens), nodegraph implementations, and the native nodes of `MaterialXGenHw` (position, normal, tangent, bitangent, texcoord, geomcolor, geompropvalue, time, frame, transforms, viewdirection), image samplers as uniforms |
+| `glsl/MxGlslGenerator.ts` | Stage 2. Port of MaterialX ShaderGen for `genglsl`: inline `sourcecode` with `{{input}}` tokens, functions from files (`#include`, `$texSampler*`, `$fileTransformUv` tokens), nodegraph implementations, and the native nodes of `MaterialXGenHw` (position, normal, tangent, bitangent, texcoord, geomcolor, geompropvalue, time, frame, transforms; `viewdirection` has no `genglsl` implementation in 1.39.6), image samplers as uniforms, the `cmlib` transform after a texture in a colour space the GPU does not decode, the pixel stage defines of the `pbrlib` files (`DIRECTIONAL_ALBEDO_METHOD`, `AIRY_FRESNEL_ITERATIONS`, `BSDF`, `mx_environment_none.glsl`) |
+| `glsl/mxCompile.ts` | Stage 2. Plans and generates a material once per document and name (`mxCompileMaterial`, cached by a hash of the document), the program cache key, `MxMaterialUserData` |
 | `MaterialXMaterialExtension.ts` | Stage 2. One material extension registered by the plugin: reads `material.userData._materialX`, compiles once per graph and caches, adds the functions, uniforms and varyings, and replaces the target values after three's chunks (`color_fragment`, `roughnessmap_fragment`, `metalnessmap_fragment`, `normal_fragment_maps`, `emissivemap_fragment`, ...) |
 | `MaterialXLoader.ts` | `ILoader` for `.mtlx`: parses, loads the textures relative to the file (or from a zip), returns the material |
 | `MaterialXPlugin.ts` | `BaseImporterPlugin` for `mtlx` that also registers the material extension |
@@ -48,13 +49,39 @@ source, about 60 KB gzipped. Adding it to `plugins-extra-importers` would make e
   nodes, so a viewer JSON (`.pmat`, scene JSON) reloads it. `_` keys are not written to glTF: a glTF export keeps the
   Stage 1 values. A glTF extension for the graph is a follow-up (see below).
 
+## Status
+
+Done: Stage 1 and Stage 2, the `materialx-load` example. Changes from the plan above, found while building it:
+
+- **Colour spaces.** A file colour space applies to color3/color4 images only (`ShaderGraph::populateColorTransformMap`).
+  sRGB and linear textures are maps (the GPU decodes sRGB); a texture in another colour space is generated with the
+  `cmlib` transform after it, as ShaderGen's `addColorTransformNode`.
+- **Greyscale reads.** MaterialX reads `.r` of a float image, three.js maps read `.g` (roughness) or `.b`
+  (metalness). The binder marks those bindings `grey` (not for alpha: 1 in a greyscale image, those targets are
+  generated), and the loader gives a single-channel texture (`RedFormat`, the Poly Haven roughness EXRs, `Y`) as
+  greyscale RGBA (`MaterialXLoader.GreyRGBA`). Without it the Poly Haven materials rendered with roughness 0.
+- **`convert` and `transformmatrix`** go through their nodegraph or `genglsl` implementation, not lifted ops
+  (`convert` vector3 to vector4 sets w to 1 in 1.39).
+- **`time`, `frame`.** `time` is `viewer.timeline.time`; `frame` counts the frames in which the timeline time
+  changed (deterministic, stops with the timeline). The plugin sets the viewer dirty when the time changes and a
+  material rendered last frame reads them (`MaterialXMaterialExtension.usesTime`).
+- **Core fixes** found by the example: a zip loaded with `fileExtension: 'zip'` passed the extension to its files,
+  `ZipLoader` hung on data that is not a zip (separate commit, root CHANGELOG).
+
+Known limits (also on the docs page): a procedural `displacement` is not applied (warned), `geompropvalue` uses its
+default (warned), `transform*` nodes ignore instancing, the G-buffer normal of a generated normal.
+
 ## Checks
 
-- Unit (Node): XML parser; document + upgrade; graph resolution on the MaterialX examples; mappings and binder on real
-  ambientCG (1.39, `open_pbr_surface`) and Poly Haven (1.38, `standard_surface`) files; generated GLSL for every
-  stdlib node with a `genglsl` implementation.
-- Browser: an example `materialx-load` with ambientCG, Poly Haven and procedural MaterialX examples; every generated
-  shader compiled in Chromium (WebGL2); e2e screenshot.
+- Unit (Node, `tests/unit/materialx-*.test.ts`): XML parser; document + upgrade; graph resolution on the MaterialX
+  examples; mappings and binder on real ambientCG (1.39, `open_pbr_surface`) and Poly Haven (1.38,
+  `standard_surface`) files; the loader with a fake importer (urls, zips, Poly Haven CDN, shared and cloned
+  textures, greyscale RGBA); the generated GLSL of the procedural fixtures, enum indices, samplers, colour transforms.
+- Browser (`tests/materialx-nodes.spec.ts`): one material per nodedef of the library with a value output (663) and an
+  image in each `cmlib` colour space (14), each rendered alone in Chromium (WebGL2): no shader errors.
+- Example `materialx-load` (e2e smoke test in `tests/extras.spec.ts`): MaterialX procedural examples (marble, brick,
+  onyx hex tiling), an inline graph with `time`, a Poly Haven `.mtlx`, an ambientCG zip, a tiled wood, an OpenPBR car
+  paint.
 
 ## Follow-ups (not in this PR)
 

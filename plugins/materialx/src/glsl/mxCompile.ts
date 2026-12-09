@@ -1,0 +1,111 @@
+import type {ITexture} from 'threepipe'
+import {MxDocument} from '../MxDocument'
+import {MxGraph, type MxNode} from '../MxGraph'
+import {MxLifter} from '../MxExpr'
+import {mapSurface, type MxSurfaceMapping} from '../surfaces'
+import {type MxMaterialPlan, planMaterial} from '../MxBinder'
+import {MxGlslGenerator, type MxGlslProgram, type MxGlslSampler} from './MxGlslGenerator'
+
+/**
+ * What a material made from a MaterialX document keeps in `userData._materialX` when some of its targets are generated
+ * GLSL (procedural graphs). Saved with the material in JSON (the textures as textures), not in glTF (`_` keys).
+ */
+export interface MxMaterialUserData {
+    /** The MaterialX document */
+    document: string
+    /** The name of the material in the document (a `surfacematerial`) */
+    material: string
+    /** The url of the document, for messages */
+    url?: string
+    /** The textures of the samplers of the generated code, by {@link mxSamplerKey} */
+    textures: Record<string, ITexture | null | undefined>
+}
+
+/** A material compiled from a document: its plan and the GLSL of its generated targets */
+export interface MxCompiledMaterial {
+    mapping: MxSurfaceMapping
+    plan: MxMaterialPlan
+    program?: MxGlslProgram
+    /** A hash of the generated code, for the program cache key of three.js */
+    key: string
+    doc: MxDocument
+}
+
+/** The key of a texture of a sampler: its file and its sampler settings */
+export function mxSamplerKey(s: Pick<MxGlslSampler, 'file' | 'colorspace' | 'uaddress' | 'vaddress' | 'filter'>): string {
+    return [s.file, s.colorspace ?? '', s.uaddress, s.vaddress, s.filter].join('|')
+}
+
+/** FNV-1a, 32 bits, as hex, with the length */
+export function mxHash(text: string): string {
+    let h = 0x811c9dc5
+    for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i)
+        h = Math.imul(h, 0x01000193)
+    }
+    return (h >>> 0).toString(16) + '_' + text.length.toString(36)
+}
+
+/** The material node (or the surface shader used as a material) named `name` */
+export function mxFindMaterialNode(graph: MxGraph, name: string): MxNode | undefined {
+    return graph.getMaterialNodes().find(n => n.name === name)
+}
+
+/**
+ * Plans and generates a material of a lifted document. Used by the loader (with its lifter) and by
+ * {@link mxCompileMaterial}.
+ * @returns undefined when the material or its surface is not found or not supported
+ */
+export function mxCompileNode(lifter: MxLifter, node: MxNode): MxCompiledMaterial | undefined {
+    const doc = lifter.graph.doc
+    const surface = node.category === 'surfacematerial' ? node.input('surfaceshader') : {kind: 'node', node, output: 'out'} as const
+    if (surface?.kind !== 'node') return undefined
+    const displacement = node.category === 'surfacematerial' ? node.input('displacementshader') : undefined
+    const mapping = mapSurface(lifter, surface.node, displacement?.kind === 'node' ? displacement.node : undefined)
+    if (!mapping) return undefined
+    const plan = planMaterial(mapping)
+    let program: MxGlslProgram | undefined
+    const generated = Object.keys(plan.generated)
+    if (generated.length) {
+        if (plan.generated.displacement) doc.warn(`material "${node.name}": a procedural displacement is not generated yet (vertex stage), it is not applied`, node.element)
+        program = new MxGlslGenerator(lifter, {unlit: plan.kind === 'unlit'}).generate(plan.generated)
+    }
+    const key = program ? mxHash(program.vertexPars + program.vertexMain + program.fragmentPars + program.fragmentMain) : ''
+    return {mapping, plan, program, key, doc}
+}
+
+const compiled = new Map<string, MxCompiledMaterial | null>()
+
+/**
+ * Compiles a material of a document once (cached by document and name): the plan and the generated GLSL.
+ * The messages of the compilation are printed once.
+ */
+export function mxCompileMaterial(document: string, material: string): MxCompiledMaterial | undefined {
+    const cacheKey = mxHash(document) + '\u0000' + material
+    const cached = compiled.get(cacheKey)
+    if (cached !== undefined) return cached ?? undefined
+    let res: MxCompiledMaterial | undefined
+    try {
+        const doc = MxDocument.Parse(document)
+        const graph = new MxGraph(doc)
+        const lifter = new MxLifter(graph)
+        const node = mxFindMaterialNode(graph, material)
+        res = node && mxCompileNode(lifter, node)
+        if (!res) console.error(`MaterialX: material "${material}" is not found or not supported`)
+        for (const m of doc.messages) (m.level === 'error' ? console.error : console.warn)('MaterialX:', m.message)
+    } catch (e) {
+        console.error('MaterialX: unable to compile the material', material, e)
+    }
+    compiled.set(cacheKey, res ?? null)
+    return res
+}
+
+/** Puts a compiled material in the cache of {@link mxCompileMaterial} (the loader compiles before the material exists) */
+export function mxSetCompiledMaterial(document: string, material: string, res: MxCompiledMaterial) {
+    compiled.set(mxHash(document) + '\u0000' + material, res)
+}
+
+/** Empties the cache of {@link mxCompileMaterial} */
+export function mxClearCompiledMaterials() {
+    compiled.clear()
+}

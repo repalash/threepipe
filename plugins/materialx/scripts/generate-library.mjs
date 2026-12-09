@@ -90,6 +90,12 @@ function addGlsl(rel) {
     return rel
 }
 
+// emitted before the node code by GlslShaderGenerator::emitPixelStage (not included by the node files)
+addGlsl('stdlib/genglsl/lib/mx_math.glsl')
+// emitSpecularEnvironment with SPECULAR_ENVIRONMENT_NONE: the environment functions the pbrlib files call (lighting is
+// done by three.js, the value nodes of pbrlib only need them to compile)
+addGlsl('pbrlib/genglsl/lib/mx_environment_none.glsl')
+
 let impls = 0
 for (const f of implFiles) {
     const dir = path.posix.dirname(f)

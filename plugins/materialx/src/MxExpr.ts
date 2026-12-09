@@ -30,7 +30,7 @@ export type MxExpr =
     | {op: MxExprOp, type: string, args: MxExpr[], index?: number}
 
 /** The operators of {@link MxExpr} */
-export type MxExprOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'power' | 'min' | 'max' | 'clamp' | 'mix' | 'extract' | 'convert' | 'combine' | 'normalmap' | 'ifgreater' | 'ifgreatereq' | 'ifequal' | 'dot' | 'transformmatrix' | 'sin' | 'cos' | 'abs' | 'sqrt' | 'floor' | 'ceil' | 'oneminus'
+export type MxExprOp = 'add' | 'subtract' | 'multiply' | 'divide' | 'power' | 'min' | 'max' | 'clamp' | 'mix' | 'extract' | 'combine' | 'normalmap' | 'ifgreater' | 'ifgreatereq' | 'ifequal' | 'dot' | 'sin' | 'cos' | 'abs' | 'sqrt' | 'floor' | 'ceil' | 'oneminus'
 
 export function mxConst(type: string, v: number | number[]): MxExpr {
     const size = Math.max(1, mxTypeSize(type))
@@ -93,24 +93,11 @@ export function mxOp(op: MxExprOp, type: string, args: MxExpr[], index?: number)
         if (f) return mxConst(type, Array.from({length: size}, (_, i) => f(...cv.map(v => broadcast(v, size)[i]))))
         switch (op) {
         case 'extract': return mxConst(type, [cv[0][index ?? 0] ?? 0])
-        case 'convert': {
-            const src = cv[0]
-            // float to anything: fill; vectorN to vectorM: copy and pad (alpha 1 for color4)
-            if (src.length === 1) return mxConst(type, new Array(size).fill(src[0]))
-            return mxConst(type, Array.from({length: size}, (_, i) => src[i] ?? (type === 'color4' && i === 3 ? 1 : 0)))
-        }
         case 'combine': return mxConst(type, cv.flat().slice(0, size))
         case 'dot': return mxConst(type, [cv[0].reduce((s, x, i) => s + x * (cv[1][i] ?? 0), 0)])
         case 'ifgreater': return mxConst(type, (cv[0][0] > cv[1][0] ? cv[2] : cv[3]).slice())
         case 'ifgreatereq': return mxConst(type, (cv[0][0] >= cv[1][0] ? cv[2] : cv[3]).slice())
         case 'ifequal': return mxConst(type, (cv[0][0] === cv[1][0] ? cv[2] : cv[3]).slice())
-        case 'transformmatrix': {
-            const [vec, m] = cv
-            if (m.length === 9 && vec.length === 3) { // MaterialX matrices are row major, a vector is a row: v * M
-                return mxConst(type, [0, 1, 2].map(j => vec[0] * m[j] + vec[1] * m[3 + j] + vec[2] * m[6 + j]))
-            }
-            break
-        }
         default: break
         }
     }
@@ -122,7 +109,6 @@ export function mxOp(op: MxExprOp, type: string, args: MxExpr[], index?: number)
     case 'subtract': if (isConstNear(b, 0) && a.type === type) return a; break
     case 'power': if (isConstNear(b, 1) && a.type === type) return a; break
     case 'mix': if (isConstNear(args[2], 0) && a.type === type) return a; if (isConstNear(args[2], 1) && b.type === type) return b; break
-    case 'convert': if (a.type === type) return a; break
     default: break
     }
     return {op, type, args, index}
@@ -140,7 +126,6 @@ const liftedOps: Record<string, {op: MxExprOp, inputs: string[]}> = {
     clamp: {op: 'clamp', inputs: ['in', 'low', 'high']},
     mix: {op: 'mix', inputs: ['bg', 'fg', 'mix']},
     dotproduct: {op: 'dot', inputs: ['in1', 'in2']},
-    transformmatrix: {op: 'transformmatrix', inputs: ['in', 'mat']},
     ifgreater: {op: 'ifgreater', inputs: ['value1', 'value2', 'in1', 'in2']},
     ifgreatereq: {op: 'ifgreatereq', inputs: ['value1', 'value2', 'in1', 'in2']},
     ifequal: {op: 'ifequal', inputs: ['value1', 'value2', 'in1', 'in2']},
@@ -212,6 +197,9 @@ export class MxLifter {
     /**
      * Converts a colour expression from a colour space to the working one, with the cmlib nodegraph
      * (`<from>_to_lin_rec709`), so a constant folds to the converted constant.
+     * A texture (the `tex` of an image node) gets the transform node after its image node, in its scope, as
+     * ShaderGraph::addColorTransformNode; the binder keeps the textures the GPU decodes (sRGB, linear) as maps, the
+     * generator converts the others.
      */
     convertColorSpace(e: MxExpr, from: string): MxExpr {
         const category = `${from}_to_${this.workingColorSpace}`
@@ -220,7 +208,17 @@ export class MxLifter {
             doc.warn(`colour space "${from}" is not supported, the value is used as it is`)
             return e
         }
-        if (!isConst(e)) return e // textures: see the binder and the generator
+        if (e.op === 'tex') {
+            const image = e.node
+            const scope = image.scope
+            let name = '__mx_cs_' + image.element.name
+            while (scope.graph.getChild(name)) name += '_'
+            // not added to the graph: its input finds the image node by name in the scope
+            const el = new MxElement(category, {name, type: e.type}, this._synthetic)
+            el.addChild(new MxElement('input', {name: 'in', type: e.type, nodename: image.element.name}))
+            return this.nodeOutput(this.graph.getNode(el, scope), 'out', e.type)
+        }
+        if (!isConst(e)) return e
         const name = this._synthetic.createValidChildName('cs')
         const el = this._synthetic.addChild(new MxElement(category, {name, type: e.type}))
         el.addChild(new MxElement('input', {name: 'in', type: e.type, value: e.v.join(', ')}))
@@ -244,7 +242,8 @@ export class MxLifter {
         const cat = node.category
         const outType = node.outputType(output) || type
         const lifted = liftedOps[cat]
-        if (lifted) return mxOp(lifted.op, outType, lifted.inputs.map(i => this.input(node, i)))
+        // (the boolean if* nodes output true or false, they have no in1 and in2)
+        if (lifted && outType !== 'boolean') return mxOp(lifted.op, outType, lifted.inputs.map(i => this.input(node, i)))
         switch (cat) {
         case 'constant': return this.input(node, 'value')
         case 'dot': return this.input(node, 'in') // the pass-through node
@@ -262,7 +261,6 @@ export class MxLifter {
             const n = Number(cat.slice(-1))
             return mxOp('combine', outType, Array.from({length: n}, (_, i) => this.input(node, 'in' + (i + 1))))
         }
-        case 'convert': return mxOp('convert', outType, [this.input(node, 'in')])
         case 'normalmap': return this._liftNormalmap(node)
         case 'image': return this._liftImage(node, outType)
         case 'switch': {

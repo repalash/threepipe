@@ -1,0 +1,193 @@
+/**
+ * Unit tests for the Stage 2 GLSL generation of @threepipe/plugin-materialx (Node): procedural targets of a material
+ * generated from the genglsl implementations of the MaterialX standard library.
+ * Shader compilation itself is checked in the browser by the materialx-load example.
+ */
+import {beforeAll, describe, expect, it} from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+import {MxDocument} from '../../plugins/materialx/src/MxDocument'
+import {MxGraph} from '../../plugins/materialx/src/MxGraph'
+import {MxLifter} from '../../plugins/materialx/src/MxExpr'
+import {cast, mxGlslValue} from '../../plugins/materialx/src/glsl/MxGlslGenerator'
+import {mxCompileMaterial, mxCompileNode, mxSamplerKey} from '../../plugins/materialx/src/glsl/mxCompile'
+
+const fixtures = path.resolve(import.meta.dirname, 'fixtures/materialx')
+const read = (name: string) => fs.readFileSync(path.join(fixtures, name), 'utf8')
+
+function compile(text: string) {
+    const doc = MxDocument.Parse(text)
+    const graph = new MxGraph(doc)
+    const lifter = new MxLifter(graph)
+    const res = mxCompileNode(lifter, graph.getMaterialNodes()[0])!
+    return {doc, res, program: res.program!}
+}
+
+/** A document with one standard_surface whose base_color is the output of the given nodes (the node `n`) */
+function surfaceDoc(nodes: string, input = 'base_color', type = 'color3'): string {
+    return `<?xml version="1.0"?>
+<materialx version="1.39">
+  ${nodes}
+  <standard_surface name="ss" type="surfaceshader">
+    <input name="${input}" type="${type}" nodename="n" />
+  </standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+}
+
+describe('GLSL helpers', () => {
+    it('writes values and casts', () => {
+        expect(mxGlslValue('float', [1])).toBe('1.0')
+        expect(mxGlslValue('color3', [0.5, 1, 0])).toBe('vec3(0.5, 1.0, 0.0)')
+        expect(cast('x', 'float', 'color3')).toBe('vec3(x)')
+        expect(cast('x', 'color3', 'float')).toBe('x.x')
+        // convert vector3 -> vector4 of MaterialX sets w to 1
+        expect(cast('x', 'vector3', 'vector4')).toBe('vec4(x, 1.0)')
+        expect(cast('x', 'color3', 'color3')).toBe('x')
+    })
+})
+
+describe('MxGlslGenerator', () => {
+    it('generates the marble fixture from the noise library', () => {
+        const {doc, res, program} = compile(read('standard_surface_marble_solid.mtlx'))
+        expect(Object.keys(res.plan.generated).sort()).toEqual(['color'])
+        expect(program.targets).toEqual({color: 'vec3'})
+        expect(program.unsupported).toEqual([])
+        expect(program.samplers).toEqual([])
+        expect(program.fragmentMain).toMatch(/mx_fractal3d_float\(1\.0, 3, 2\.0, 0\.5, mx\d+, mx\d+\)/)
+        expect(program.fragmentMain).toContain('vec3 mx_out_color = ')
+        expect(program.fragmentPars).toContain('float mx_fractal3d_noise_float(')
+        expect(program.fragmentPars).toContain('void mx_fractal3d_float(')
+        // the object space position comes from a varying
+        expect(program.vertexPars).toContain('varying vec3 mxv_Pobject;')
+        expect(program.fragmentMain).toContain('mx_Pobject')
+        expect(doc.messages).toEqual([])
+    })
+
+    it('generates images of the brick fixture with samplers and enum indices', () => {
+        const {res, program} = compile(read('standard_surface_brick_procedural.mtlx'))
+        expect(program.targets).toEqual({color: 'vec3', roughness: 'float'})
+        expect(program.unsupported).toEqual([])
+        expect(program.samplers.length).toBe(5)
+        for (const [i, s] of program.samplers.entries()) {
+            expect(s.name).toBe('mx_tex' + i)
+            expect(program.fragmentPars).toContain('uniform sampler2D mx_tex' + i + ';')
+        }
+        // image: file, layer, default, texcoord, uaddressmode=periodic (2), vaddressmode, filtertype=linear (1),
+        // framerange, frameoffset, frameendaction, then uv_scale and uv_offset of HwImageNode
+        expect(program.fragmentMain).toMatch(/mx_image_float\(mx_tex\d, 0, 0\.0, mx\d+, 2, 2, 1, 0, 0, 0, vec2\(1\.0, 1\.0\), vec2\(0\.0, 0\.0\), mx\d+\)/)
+        // the normal map is a plain texture
+        expect(res.plan.maps.map(m => m.slot)).toEqual(['normalMap'])
+    })
+
+    it('generates the onyx fixture with hextiling', () => {
+        const {program} = compile(read('standard_surface_onyx_hextiled.mtlx'))
+        expect(program.unsupported).toEqual([])
+        expect(program.fragmentMain).toContain('mx_hextiledimage_color3(')
+        expect(program.fragmentPars).toContain('void mx_hextiledimage_color3(')
+    })
+
+    it('uses time and frame uniforms', () => {
+        const {program} = compile(surfaceDoc(`
+  <time name="t" type="float" />
+  <frame name="f" type="float" />
+  <add name="a" type="float"><input name="in1" type="float" nodename="t" /><input name="in2" type="float" nodename="f" /></add>
+  <convert name="n" type="color3"><input name="in" type="float" nodename="a" /></convert>`))
+        expect(program.usesTime).toBe(true)
+        expect(program.usesFrame).toBe(true)
+        expect(program.fragmentPars).toContain('uniform float mx_time;')
+        expect(program.fragmentPars).toContain('uniform float mx_frame;')
+    })
+
+    it('reads world space geometry from varyings', () => {
+        const {program} = compile(surfaceDoc(`
+  <normal name="nw" type="vector3"><input name="space" type="string" value="world" /></normal>
+  <position name="pw" type="vector3"><input name="space" type="string" value="world" /></position>
+  <add name="a" type="vector3"><input name="in1" type="vector3" nodename="nw" /><input name="in2" type="vector3" nodename="pw" /></add>
+  <convert name="n" type="color3"><input name="in" type="vector3" nodename="a" /></convert>`))
+        expect(program.vertexPars).toContain('varying vec3 mxv_Nworld;')
+        expect(program.vertexPars).toContain('varying vec3 mxv_Pworld;')
+        expect(program.vertexMain).toContain('mxv_Pworld = ')
+        expect(program.fragmentMain).toContain('mx_Nworld')
+    })
+
+    it('generates scalar targets as floats', () => {
+        const {program} = compile(surfaceDoc(`
+  <noise2d name="n" type="float"><input name="amplitude" type="float" value="0.5" /></noise2d>`, 'specular_roughness', 'float'))
+        expect(program.targets).toEqual({roughness: 'float'})
+        expect(program.fragmentMain).toContain('float mx_out_roughness = ')
+        expect(program.fragmentMain).toContain('mx_noise2d_float(')
+    })
+
+    it('converts a texture in a colour space the GPU does not decode with the cmlib transform', () => {
+        const {program, doc} = compile(surfaceDoc('<image name="n" type="color3"><input name="file" type="filename" value="a.exr" colorspace="acescg" /></image>'))
+        expect(doc.messages).toEqual([])
+        expect(program.samplers).toMatchObject([{file: 'a.exr', colorspace: 'acescg'}])
+        // NG_acescg_to_lin_rec709_color3: the sample times the AP1 to rec709 matrix
+        const lines = program.fragmentMain.split('\n')
+        const image = lines.findIndex(l => l.startsWith('mx_image_color3('))
+        expect(image).toBeGreaterThanOrEqual(0)
+        expect(program.fragmentMain).toMatch(/1\.70505/) // the first coefficient of the matrix
+        // the colour target is not the raw sample
+        const raw = lines[image].match(/, (mx\d+)\);$/)![1]
+        expect(program.fragmentMain).not.toContain(`vec3 mx_out_color = ${raw};`)
+    })
+
+    it('reads an sRGB texture in generated code as decoded by the GPU', () => {
+        const {program} = compile(surfaceDoc(`<image name="i" type="color3"><input name="file" type="filename" value="a.png" colorspace="srgb_texture" /></image>
+  <multiply name="n" type="color3"><input name="in1" type="color3" nodename="i" /><input name="in2" type="color3" nodename="i" /></multiply>`))
+        expect(program.samplers).toMatchObject([{file: 'a.png', colorspace: 'srgb_texture'}])
+        expect(program.fragmentMain).not.toContain('pow(')
+    })
+
+    it('caches compilations by document and name', () => {
+        const text = read('standard_surface_marble_solid.mtlx')
+        const name = new MxGraph(MxDocument.Parse(text)).getMaterialNodes()[0].name
+        const a = mxCompileMaterial(text, name)!
+        expect(a.key).toMatch(/^[0-9a-f]+_[0-9a-z]+$/)
+        expect(mxCompileMaterial(text, name)).toBe(a)
+    })
+})
+
+describe('MaterialXLoader with generated targets', () => {
+    let tp: typeof import('threepipe')
+    let mx: typeof import('../../plugins/materialx/src/index')
+    beforeAll(async() => {
+        tp = await import('threepipe')
+        mx = await import('../../plugins/materialx/src/index')
+    })
+
+    it('keeps the document and the sampler textures in userData', async() => {
+        const loaded: string[] = []
+        const loader = new mx.MaterialXLoader()
+        loader.importer = {
+            resolveURL: (u: string) => u,
+            importSingle: async(url: string) => {
+                loaded.push(url)
+                const t = new tp.Texture()
+                t.userData.rootPath = url
+                return t
+            },
+        } as any
+        const url = 'https://example.com/m/standard_surface_brick_procedural.mtlx'
+        const text = read('standard_surface_brick_procedural.mtlx')
+        const [m] = await loader.parseMaterials(text, url) as any[]
+        expect(m).toBeInstanceOf(tp.PhysicalMaterial)
+        const data = mx.getMaterialXUserData(m)!
+        expect(data.document).toBe(text)
+        expect(data.url).toBe(url)
+        const compiled = mx.mxCompileMaterial(data.document, data.material)!
+        expect(compiled.program!.samplers.length).toBe(5)
+        for (const s of compiled.program!.samplers) {
+            const t = data.textures[mxSamplerKey(s)]
+            expect(t, s.file).toBeInstanceOf(tp.Texture)
+            // three flips images on upload, mx_transform_uv flips back: the texture keeps the default transform
+            expect(t!.repeat.toArray()).toEqual([1, 1])
+        }
+        expect(m.normalMap).toBeInstanceOf(tp.Texture)
+        // the extension adds the generated code to the program
+        const ext = new mx.MaterialXMaterialExtension()
+        expect(ext.isCompatible(m)).toBe(true)
+        expect(ext.computeCacheKey!(m)).toBe(compiled.key)
+    })
+})

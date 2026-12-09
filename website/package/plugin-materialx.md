@@ -1,0 +1,120 @@
+---
+prev:
+  text: '@threepipe/plugin-annotations'
+  link: './plugin-annotations'
+
+next: false
+
+aside: false
+---
+
+# @threepipe/plugin-materialx
+
+Loads [MaterialX](https://materialx.org) documents (`.mtlx`) as threepipe materials on the WebGL renderer: a `PhysicalMaterial` (or an `UnlitMaterial`), with threepipe's lights, shadows, transmission, post-processing and material extensions.
+
+- **Texture materials** (ambientCG, Poly Haven, GPUOpen, any `.mtlx` of images): each surface input becomes a material property or a map, with its colour space, tiling and uv set.
+- **Procedural graphs** (noise, patterns, ramps, math on textures, the `time` node): the inputs that are not a constant or one texture are compiled to GLSL from MaterialX's own `genglsl` node library and added to the material by a material extension.
+
+[Example](https://threepipe.org/examples/#materialx-load/) &mdash;
+[Source Code](https://github.com/repalash/threepipe/blob/master/plugins/materialx/src/MaterialXPlugin.ts) &mdash;
+[API Reference](https://threepipe.org/plugins/materialx/docs/classes/MaterialXPlugin.html)
+
+[![NPM Package](https://img.shields.io/npm/v/@threepipe/plugin-materialx.svg)](https://www.npmjs.com/package/@threepipe/plugin-materialx)
+
+```bash
+npm install @threepipe/plugin-materialx
+```
+
+<iframe src="https://threepipe.org/examples/materialx-load/" style="width:100%;min-height:600px;border:none;" loading="lazy" title="Threepipe MaterialX Load Example"></iframe>
+
+```typescript
+import {PhysicalMaterial, ThreeViewer} from 'threepipe'
+import {MaterialXPlugin} from '@threepipe/plugin-materialx'
+
+const viewer = new ThreeViewer({canvas, plugins: [MaterialXPlugin]})
+
+// one material (the first of the document)
+const marble = await viewer.load<PhysicalMaterial>('https://example.com/standard_surface_marble_solid.mtlx')
+mesh.material = marble
+
+// a Poly Haven .mtlx from their CDN: the textures are found on the CDN
+const rock = await viewer.load<PhysicalMaterial>('https://dl.polyhaven.org/file/ph-assets/Textures/mtlx/1k/rock_wall_08/rock_wall_08_1k.mtlx', {
+    materialx: {displacementFactor: 0}, // no displacement (it is in scene units)
+})
+
+// an ambientCG zip: the .mtlx in it, with the textures of the zip
+const plate = await viewer.load<PhysicalMaterial>('https://.../DiamondPlate003_1K-JPG.zip')
+
+// every material of a document, or one by name
+const all = await viewer.assetManager.importer.import<PhysicalMaterial>('library.mtlx')
+const brass = await viewer.load<PhysicalMaterial>('library.mtlx', {materialx: {material: 'Brass'}})
+
+// a document in a string
+const material = await viewer.load<PhysicalMaterial>(new File([text], 'material.mtlx'))
+
+// the time node follows the viewer timeline
+viewer.timeline.start()
+```
+
+A `.mtlx` dropped with its textures, or in a zip, finds its textures by their paths relative to it. Those textures have no url, so a saved material embeds them.
+
+## Surfaces
+
+| MaterialX surface | Material |
+|---|---|
+| `standard_surface`, `open_pbr_surface`, `gltf_pbr`, `UsdPreviewSurface` | `PhysicalMaterial` |
+| `surface_unlit` | `UnlitMaterial` |
+| `displacement` (the `displacementshader` of the material) | `displacementMap`, `displacementScale`, `displacementBias` |
+
+The surface inputs are mapped onto three.js's physical material, as the three.js `MaterialXLoader` of `WebGPURenderer` does: base colour, metalness, roughness, specular, IOR, transmission (with attenuation), coat, sheen, thin film (iridescence), anisotropy, emission, opacity and normals. An input that the material has no property for (like `subsurface`) is reported in the console when its value is not the default. MaterialX BSDF graphs (`layer`, `dielectric_bsdf`, ...) and lights are not loaded.
+
+## Texture materials
+
+The node graph of each input is reduced, with constant folding, to:
+
+- a **constant**: a material property (`color`, `roughness`, ...). Colours in another colour space (`srgb_texture`, `acescg`, ...) are converted with the colour transforms of MaterialX (`cmlib`).
+- **one texture times a factor**: a map and its property as the factor (`map` and `color`, `roughnessMap` and `roughness`, ...). Through `image`, `tiledimage`, `gltf_image`, `UsdUVTexture`, `normalmap`, `extract` and `place2d`, `texcoord`, `uvtiling`, `uvoffset`. The texture gets:
+  - the colour space of its file: `srgb_texture` is decoded by the GPU (`SRGBColorSpace`), `lin_rec709`, `raw` are linear. A texture in another colour space is read by the generated code, with its transform.
+  - the address modes (`periodic` is `RepeatWrapping`, `mirror` `MirroredRepeatWrapping`, `clamp` and `constant` `ClampToEdgeWrapping`) and the `closest` filter.
+  - the uv set (`texcoord` index 0 to 3: `uv` to `uv3`) and the transform as `offset`, `repeat`, `rotation`.
+  - packed channels (`extract` of a glTF ORM texture): the map reads the channel three.js reads (`.g` roughness, `.b` metalness, `.r` occlusion).
+
+A float image (roughness, metalness) is read by MaterialX from `.r`; a map that reads another channel takes the file as greyscale. A single-channel texture (like a Poly Haven roughness EXR, `RedFormat`) is copied as greyscale RGBA for those maps. The alpha of a greyscale image is not its value, so `sheen_roughness` and `specular` weights (read from alpha by three.js) from a float image are generated instead.
+
+The result is a normal material: it saves to JSON and glTF, and works without the plugin.
+
+## Procedural graphs
+
+Any other input (a noise, a pattern, a ramp, math on textures, a texture in a colour space the GPU does not decode) is compiled to GLSL, as MaterialX ShaderGen does for `genglsl`:
+
+- the node functions are MaterialX's own GLSL (`stdlib`, `pbrlib` value nodes), with their `#include`s, the inline `sourcecode` nodes, and the nodegraph implementations inlined
+- string inputs with an enumeration are their index, `filename` inputs are `sampler2D` uniforms of the material's textures
+- the geometry nodes (`position`, `normal`, `tangent`, `bitangent` in object or world space, `texcoord` 0 to 3, `geomcolor`) are varyings; without a tangent attribute, the tangent frame comes from the derivatives, as three.js's normal maps
+- `time` is the time of the viewer timeline (seconds), `frame` counts the frames the timeline ran; a frame is rendered when they change and a material reads them
+- `transformpoint`, `transformvector`, `transformnormal` between object and world space use `modelMatrix`
+
+`MaterialXMaterialExtension` (registered by the plugin) adds the code to the material's shader and sets each target after the three.js chunk that computes it (`diffuseColor`, `roughnessFactor`, `metalnessFactor`, the normal, `totalEmissiveRadiance`, the ambient occlusion, and the physical uniforms like `clearcoat`, `sheenColor`, `ior`). The code is generated once per document and material, and is the program cache key.
+
+The material keeps the document in `material.userData._materialX` (the text, the material name, its url, and the textures of the generated code). It is saved in threepipe JSON (`.pmat`, the scene JSON) and loaded back with the plugin. `_` keys are not written to glTF: a glTF export has the properties and maps, not the generated targets.
+
+Every node of the MaterialX 1.39.6 library with a value output is compiled in Chromium by a test (`tests/materialx-nodes.spec.ts`).
+
+## Options
+
+`materialx` in the import options (`viewer.load(url, {materialx: {...}})`):
+
+| Option | Default | |
+|---|---|---|
+| `material` | all | Load only the material with this name |
+| `displacementFactor` | `1` | A factor on the displacement of the document, which is in scene units; `0` turns it off |
+| `resolveFile` | | `(uri, documentUrl) => url \| undefined`: the url of a file of the document, before the defaults |
+
+`MaterialXLoader.FileResolvers` resolves the files of known hosts; it has `polyhavenMaterialXFileUrl` (Poly Haven's CDN keeps the textures of a `.mtlx` in other folders). Some Poly Haven documents name files that are not on the CDN (like `_diff_` for `_diffuse_`): those textures fail to load.
+
+## Not supported yet
+
+- A procedural `displacement` (vertex stage): reported, not applied. A displacement texture works.
+- `geompropvalue` (named geometry attributes): its default is used, with a warning.
+- MaterialX `units`, `<UDIM>` file names, `xi:include`, MaterialX lights and BSDF graphs.
+- `transform*` nodes with instanced meshes (the instance matrix is not used), the G-buffer normal of a generated normal.
+- `WebGPURenderer`: three.js has its own `MaterialXLoader` there (TSL nodes).
