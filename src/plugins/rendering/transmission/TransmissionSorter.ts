@@ -1,4 +1,4 @@
-import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Plane, Ray, Sphere, Vector2, Vector3, Vector4} from 'three'
+import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Plane, Ray, SkinnedMesh, Sphere, Vector2, Vector3, Vector4} from 'three'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
 import {displacementReach} from './TransmissionDisplacement'
 import {transmissionDisplaces, type TransmissionTracerClipping} from './TransmissionGlassTracer'
@@ -20,6 +20,7 @@ import {transmissionDisplaces, type TransmissionTracerClipping} from './Transmis
  */
 export class TransmissionSorter {
     private readonly _near = new Map<Object3D, number>()
+    private readonly _posed = new Map<Object3D, Sphere>()
     private readonly _rects = new Map<Object3D, Box2>()
     private readonly _drawn: Box2[] = []
     private readonly _drawnObjects: Object3D[] = []
@@ -43,6 +44,7 @@ export class TransmissionSorter {
     begin(camera: Camera, scene: Object3D, isVolume: (material: Material) => boolean, groupOf?: (object: Object3D) => string | undefined,
         clipping?: TransmissionTracerClipping): void {
         this._near.clear()
+        this._posed.clear()
         this._rects.clear()
         this._groups.clear()
         this._drawn.length = 0
@@ -60,12 +62,15 @@ export class TransmissionSorter {
             if (group !== undefined) this._groups.set(o, group)
         }
         // an instanced or batched mesh is drawn where its instances are: the bounds of all of them (in the mesh's space),
-        // once a frame
+        // once a frame. A skinned mesh is drawn in its pose: its sphere in the current pose, for the distance, as three's
+        // SkinnedMesh.computeBoundingSphere (its vertices skinned on the CPU) but kept here, so a boundingSphere set on the
+        // mesh (for culling) stays; its rectangle is the whole screen ({@link rectOf})
         for (const o of objects) {
             const mesh = o as any
-            if (!hasOwnBounds(mesh)) continue
-            mesh.computeBoundingBox()
-            mesh.computeBoundingSphere()
+            if (hasOwnBounds(mesh)) {
+                mesh.computeBoundingBox()
+                mesh.computeBoundingSphere()
+            } else if (mesh.isSkinnedMesh) this._posed.set(mesh, posedSphere(mesh, new Sphere()))
         }
         this._updateContainers(objects, isVolume, clipping)
         // the layers of the objects three draws (frustum culled as three)
@@ -293,15 +298,16 @@ export class TransmissionSorter {
         return rect
     }
 
-    // the bounding sphere of `object` in world space: of all its instances for an instanced or batched mesh (begin
-    // computes it), grown by the reach of its displacement
+    // the bounding sphere of `object` in world space: of all its instances for an instanced or batched mesh, in its
+    // pose for a skinned mesh (begin computes both), grown by the reach of its displacement
     private _worldSphere(object: Object3D): Sphere | undefined {
         const o = object as any
         const geometry = o.geometry
         if (!geometry) return undefined
         const own = hasOwnBounds(o)
-        if (!own && !geometry.boundingSphere) geometry.computeBoundingSphere()
-        const sphere: Sphere | null | undefined = own ? o.boundingSphere : geometry.boundingSphere
+        const posed = this._posed.get(object)
+        if (!own && !posed && !geometry.boundingSphere) geometry.computeBoundingSphere()
+        const sphere: Sphere | null | undefined = posed ?? (own ? o.boundingSphere : geometry.boundingSphere)
         if (!sphere) return undefined
         tempSphere.copy(sphere)
         tempSphere.radius += displacementReach(object)
@@ -316,6 +322,14 @@ function deformed(object: Object3D, isVolume: (material: Material) => boolean): 
     if (o.isSkinnedMesh || o.geometry?.morphAttributes.position) return true
     const material = o.material
     return (Array.isArray(material) ? material : material ? [material] : []).some(m => wallOf(m, isVolume) && transmissionDisplaces(m))
+}
+
+// the bounding sphere of a skinned mesh in its current pose, in the mesh's space (three's SkinnedMesh.computeBoundingSphere)
+function posedSphere(mesh: SkinnedMesh, target: Sphere): Sphere {
+    target.makeEmpty()
+    const position = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i++) target.expandByPoint(mesh.getVertexPosition(i, tempVec3))
+    return target
 }
 
 function hasOwnBounds(object: Object3D): boolean {
