@@ -1,5 +1,5 @@
 import {createCamera} from './camera'
-import {createLight} from './light'
+import {createLight, isUnnormalizedArea, unnormalizedArea} from './light'
 import {createMesh} from './mesh'
 import type {EulerOrder, IObject3D, Matrix4, Object3D, Quaternion} from 'threepipe'
 import {Ctx} from './ctx'
@@ -142,6 +142,9 @@ interface BuildState {
     depth: number
     render: boolean // evaluationMode 'render': renders' visibility instead of the viewport's
     engine?: string // the first scene's render engine, for lights saved before 2.80 (versioning_280.cc)
+    // area lights with Normalize unticked (and their copies in collection instances), with the intensity they were
+    // made with for the area of their own object: rescaled for where they end up by `rescaleAreaLights`
+    areaLights: WeakMap<Object3D, {ldata: any, intensity: number, area: number}>
 }
 
 // Blender converts the lights of a file older than 2.80 by the render engine of the file's first scene
@@ -157,7 +160,7 @@ export async function createObjects(file: any, ctx: Ctx) {
     const render = ctx.evaluationMode === 'render'
     const blendScene = chosenScene(file, ctx.scene, true)
     const scene = ctx.allObjects ? undefined : sceneObjects(file, blendScene, render)
-    const state: BuildState = {ctx, loaded: new WeakMap(), renderAspect: sceneRenderAspect(blendScene), unsupported: new Map(), templates: new Map(), depth: 0, render, engine: renderEngine(file)}
+    const state: BuildState = {ctx, loaded: new WeakMap(), renderAspect: sceneRenderAspect(blendScene), unsupported: new Map(), templates: new Map(), depth: 0, render, engine: renderEngine(file), areaLights: new WeakMap()}
     let objects: Object3D[]
     if (scene) {
         const shown = scene.shown
@@ -173,6 +176,7 @@ export async function createObjects(file: any, ctx: Ctx) {
     } else {
         objects = buildObjects(allObjects, new Set(), state)
     }
+    rescaleAreaLights(objects, state)
     if (state.unsupported.size) {
         const list = [...state.unsupported].map(([t, n]) => `${OBJECT_TYPE_NAMES.get(t) ?? 'type ' + t} (${n})`).join(', ')
         console.warn(`BlendLoader - kept as empty objects, their type isn't imported: ${list}`)
@@ -200,9 +204,13 @@ function buildObjects(blendObjects: any[], parentsOnly: Set<any>, state: BuildSt
         case blenderObjectTypes.mesh:
             obj = createMesh(object, state.loaded, ctx)
             break
-        case blenderObjectTypes.lamp:
-            obj = createLight(object, ctx, blenderWorldScale(ctx, object), state.engine)
+        case blenderObjectTypes.lamp: {
+            const scale = blenderWorldScale(ctx, object)
+            obj = createLight(object, ctx, scale, state.engine)
+            if (obj && isUnnormalizedArea(object.data))
+                state.areaLights.set(obj, {ldata: object.data, intensity: (obj as any).intensity, area: unnormalizedArea(object.data, scale)})
             break
+        }
         case blenderObjectTypes.camera:
             obj = createCamera(object, ctx, state.renderAspect)
             break
@@ -272,7 +280,10 @@ function addInstancedCollection(object: any, obj: Object3D, state: BuildState) {
     }
     // each empty gets its own copy; meshes share their geometry and materials
     if (template) {
-        const copy = cloneWithTargets(template)
+        const copy = cloneWithTargets(template, (a, b) => {
+            const light = state.areaLights.get(a)
+            if (light) state.areaLights.set(b, light)
+        })
         if (forwardsDown(object)) {
             undoForwardFix(copy, state.ctx)
             copy.updateMatrix()
@@ -284,11 +295,12 @@ function addInstancedCollection(object: any, obj: Object3D, state: BuildState) {
 // Object3D.clone, with the copied sun and spot lights aiming at their copied targets. three's SpotLight and
 // DirectionalLight copy() give the copy a detached clone of the target (aiming at the world origin), while the
 // target child, cloned with the rest, aims nowhere.
-export function cloneWithTargets(source: Object3D): Object3D {
+export function cloneWithTargets(source: Object3D, onCopy?: (source: Object3D, copy: Object3D) => void): Object3D {
     const copy = source.clone()
     const copies = new Map<Object3D, Object3D>()
     const pair = (a: Object3D, b: Object3D) => {
         copies.set(a, b)
+        onCopy?.(a, b)
         a.children.forEach((c, i) => b.children[i] && pair(c, b.children[i]))
     }
     pair(source, copy)
@@ -367,6 +379,27 @@ function blenderWorldMatrix(ctx: Ctx, object: any, depth = 0): Matrix4 {
         m.premultiply(blenderWorldMatrix(ctx, object.parent, depth + 1))
     }
     return m
+}
+
+// An area light with Normalize unticked shines with its area, its size times its world scale (BKE_light_area). A copy
+// in a collection instance is scaled by the instance too (Blender's dupli matrix: instancer · offset · object), so
+// each light's power is recomputed from where it ends up: its Blender world matrix C⁻¹ · W · F⁻¹ · C, from the three
+// world matrix W = C · M · C⁻¹ · F that setTransform builds.
+function rescaleAreaLights(roots: Object3D[], state: BuildState) {
+    const {ctx} = state
+    const C = zupToYup(ctx), Ci = yupToZup(ctx)
+    const Fi = new ctx.Matrix4().makeRotationFromQuaternion(forwardFix(ctx).invert())
+    const m = new ctx.Matrix4(), scale = new ctx.Vector3()
+    for (const root of roots) {
+        root.updateMatrixWorld(true)
+        root.traverse(o => {
+            const light = state.areaLights.get(o)
+            if (!light || !(light.area > 0)) return
+            m.copy(Ci).multiply(o.matrixWorld).multiply(Fi).multiply(C).decompose(new ctx.Vector3(), new ctx.Quaternion(), scale)
+            const area = unnormalizedArea(light.ldata, scale)
+            if (Math.abs(area - light.area) > 1e-9 * light.area) (o as any).intensity = light.intensity * area / light.area
+        })
+    }
 }
 
 // The scale of a Blender object's world matrix (x and y: an area light's size is scaled by them).

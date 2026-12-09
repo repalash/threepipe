@@ -150,7 +150,7 @@ export function solidifyGeometry(geometry: any, smd: any, ctx: Ctx): any {
         list.push(base, base + 1, base + 2, base, base + 2, base + 3)
     })
     const rimMaterials = [...rimByMaterial.keys()].sort((a, b) => a - b)
-    for (const m of rimMaterials) tris.push(...rimByMaterial.get(m)!)
+    for (const m of rimMaterials) for (const i of rimByMaterial.get(m)!) tris.push(i) // not push(...list): too many arguments on a big rim
 
     const Ctor = total > 65535 ? Uint32Array : Uint16Array
     const out = new ctx.BufferGeometry()

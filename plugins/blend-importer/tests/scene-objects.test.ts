@@ -113,3 +113,18 @@ describe.skipIf(!CHILDREN)('children of lights and cameras', () => {
         }
     })
 })
+
+// `instanced-lights-5.3.blend` (bpy 5.3): a collection with a 0.5 m square area light of 100 W, Normalize unticked,
+// placed by two empties, at scale 1 and 2. Blender multiplies an unnormalized light's power by its area
+// (BKE_light_area): the size times the scale of the instance's matrix (instancer · object), so 0.25 m² and 1 m².
+// An area light is P / π straight ahead (see light.ts). The copies used to share the source's intensity.
+const INSTANCED_LIGHTS = fixturePath('instanced-lights-5.3.blend')
+describe.skipIf(!INSTANCED_LIGHTS)('lights in collection instances', () => {
+    it('scales an unnormalized area light by the instance', async() => {
+        const roots = await createObjects(await loadBlend(INSTANCED_LIGHTS!), createCtx(THREE))
+        const lights: Record<string, number> = {}
+        for (const r of roots) r.traverse((o: any) => { if (o.isLight) lights[r.name] = o.intensity })
+        expect(lights.Kit1).toBeCloseTo(100 * 0.25 / Math.PI, 5)
+        expect(lights.Kit2).toBeCloseTo(100 * 1 / Math.PI, 5)
+    })
+})
