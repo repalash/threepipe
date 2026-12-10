@@ -1914,6 +1914,37 @@ describe('contract edges on cannon', () => {
     })
 
 
+    test('a joint with collideConnected off to a chunked static mesh (over 64 prisms): its body passes the mesh, on every chunk, also after the mesh is rebuilt; on, it rests on it', () => {
+        const run = (collideConnected: boolean, rebuild = false) => {
+            const ctx = setup(engines[1])
+            ctx.ecp.removeComponent(ctx.ground as any, ctx.groundCollider.uuid)
+            const t = ctx.add(new Mesh(new PlaneGeometry(6, 6, 10, 10)))
+            t.name = 'Shelf'
+            t.rotation.x = -Math.PI / 2
+            t.updateMatrixWorld(true)
+            ctx.ecp.addComponent(t as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {type: 'static'}})
+            const c = ctx.ecp.addComponent(t as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'trimesh'}}).component
+            ctx.frame()
+            expect(new Set(ctx.plugin.shapesOf(c).map((sh: any) => sh.body)).size).toBeGreaterThan(1)
+            const ball = ctx.ball(0.2, 1.3, 1, -0.7)
+            const j = ctx.ecp.addComponent(ball as any, tp.PhysicsJointComponent).component
+            j.type = 'distance'
+            j.target = 'Shelf'
+            j.springHertz = 0.3
+            j.collideConnected = collideConnected
+            ctx.frame()
+            if (rebuild) {
+                c.friction = 0.9 // the mesh's shapes made again: new chunks
+                ctx.frame()
+            }
+            ctx.frames(120)
+            return ball.position.y
+        }
+        expect(run(true)).toBeCloseTo(0.2, 1)
+        expect(run(false)).toBeLessThan(-0.5)
+        expect(run(false, true)).toBeLessThan(-0.5)
+    })
+
     test('materials no shape uses any more are reclaimed with their contact pairs; those in use stay', () => {
         const ctx = setup(engines[1])
         const w = ctx.plugin.world

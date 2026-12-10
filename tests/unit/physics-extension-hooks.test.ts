@@ -416,6 +416,54 @@ describe.each(engines)('adoptColliders on $name', engine => {
             warn.mockRestore()
         }
     })
+
+    test('adoptBody refuses a body adopted with adoptColliders (its colliders would be the plugin\'s twice); after releaseColliders it adopts it', () => {
+        const ctx = setup(engine)
+        let body: any, cols: any[]
+        if (engine.name === 'rapier') {
+            body = ctx.plugin.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(50, -0.5, 0))
+            cols = [ctx.plugin.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(2, 0.5, 2), body)]
+        } else {
+            body = new CANNON.Body({type: CANNON.Body.STATIC, position: new CANNON.Vec3(50, -0.5, 0)})
+            body.addShape(new CANNON.Box(new CANNON.Vec3(2, 0.5, 2)))
+            ctx.plugin.world.addBody(body)
+            cols = [body]
+        }
+        const lvl = ctx.add(new Group())
+        const other = ctx.add(new Group())
+        ctx.plugin.adoptColliders(lvl, cols)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            ctx.plugin.adoptBody(other, body)
+            expect(warn).toHaveBeenCalled()
+        } finally {
+            warn.mockRestore()
+        }
+        expect(ctx.plugin.hasBody(other)).toBe(false)
+        ctx.frames(1)
+        expect(ctx.plugin.raycast({x: 50, y: 3, z: 1.5}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(lvl)
+        ctx.plugin.releaseColliders(lvl)
+        ctx.plugin.adoptBody(other, body)
+        expect(ctx.plugin.hasBody(other)).toBe(true)
+        ctx.frames(1)
+        expect(ctx.plugin.raycast({x: 50, y: 3, z: 1.5}, {x: 0, y: -1, z: 0}, 10)?.object).toBe(other)
+    })
+})
+
+describe.each(engines)('core character movers on $name', engine => {
+    test.each(['kinematic', 'dynamic'] as const)('a %s character\'s queries follow its collider\'s filter: a floor whose filterMask leaves out its layer doesn\'t hold it', mode => {
+        const ctx = setup(engine)
+        if (engine.name === 'rapier') ctx.plugin.engineCharacters = false // the core movers
+        ctx.groundCollider.filterMask = 0 // collides with nothing
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.2, 0)
+        hero.updateMatrixWorld(true)
+        ctx.ecp.addComponent(hero as any, {type: tp.CharacterControllerComponent.ComponentType, state: {mode}})
+        ctx.plugin.reset()
+        ctx.frames(60)
+        // before, the movers' queries took no filter: the ground probe stood it on the floor the simulation ignores
+        expect(hero.position.y).toBeLessThan(-1)
+    })
 })
 
 describe.each(engines)('fallback collider on $name', engine => {

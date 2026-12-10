@@ -110,6 +110,17 @@ export abstract class ACharacterMover implements ICharacterMover {
         this._query = {exclude: [this.object], includeSensors: false}
     }
 
+    /**
+     * The character collider's collision filter: its layers and the layers it collides with (16 bits each). The queries
+     * (ground probe, overlap, shape cast) then see only what that collider collides with, both ways, as the simulation
+     * does: a wall whose `filterMask` leaves out the character's layer doesn't block it. The engine plugin that made the
+     * collider sets it ({@link createCoreCharacter}); unset, the queries see every collider.
+     */
+    setCollisionFilter(layer: number, mask: number) {
+        this._query.layer = layer & 0xffff
+        this._query.mask = mask & 0xffff
+    }
+
     /** Length units per metre of the plugin (scales Box3D's tolerances). */
     protected get _units() { return this.plugin.lengthUnitsPerMeter || 1 }
 
@@ -250,6 +261,12 @@ export class KinematicCharacter extends ACharacterMover {
     protected readonly _overlapQuery: PhysicsOverlapOptions
     protected readonly _shapePos = new Vector3()
     protected readonly _gravity = new Vector3()
+
+    setCollisionFilter(layer: number, mask: number) {
+        super.setCollisionFilter(layer, mask)
+        this._overlapQuery.layer = this._query.layer
+        this._overlapQuery.mask = this._query.mask
+    }
 
     constructor(plugin: IPhysicsPlugin, component: CharacterControllerComponent) {
         super(plugin, component)
@@ -489,7 +506,12 @@ export class DynamicCharacter extends ACharacterMover {
     }
 }
 
-/** The core character for a component: kinematic or dynamic, see {@link KinematicCharacter}, {@link DynamicCharacter}. */
-export function createCoreCharacter(plugin: IPhysicsPlugin, component: CharacterControllerComponent): ACharacterMover {
-    return component.mode === 'dynamic' ? new DynamicCharacter(plugin, component) : new KinematicCharacter(plugin, component)
+/**
+ * The core character for a component: kinematic or dynamic, see {@link KinematicCharacter}, {@link DynamicCharacter}.
+ * `filter`: the collision filter of the collider the engine made for it (see {@link ACharacterMover.setCollisionFilter}).
+ */
+export function createCoreCharacter(plugin: IPhysicsPlugin, component: CharacterControllerComponent, filter?: {layer: number, mask: number}): ACharacterMover {
+    const mover = component.mode === 'dynamic' ? new DynamicCharacter(plugin, component) : new KinematicCharacter(plugin, component)
+    if (filter) mover.setCollisionFilter(filter.layer, filter.mask)
+    return mover
 }
