@@ -267,9 +267,10 @@ car.readouts() // the dent, the crush, the key points
   dents it. No `crushStart` / `crushEnd`, no `contacts`, no loose panels, no `DamageRoster`.
 - **The body**: a dynamic cannon-es body (made with `mass` and `bodyOptions`, or given in `body`: its shapes, mass and
   settings stay yours, and dispose takes only the hull off it). Its hull is a convex polyhedron per cell of the lattice's
-  outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when the lattice settles. cannon-es puts a
-  body's centre of mass at its origin, so the lattice's origin is at `offset` in the body's frame (by default, for a body
-  made, minus the middle of the lattice at rest; 0 for a given body). `collisionFilterGroup` / `Mask` and `material` go on
+  outer nodes (5 slices along, 3 across), rebuilt from the dented nodes when the lattice settles. cannon-es turns a
+  body about its origin, so the lattice's origin is at `offset` in the body's frame as its shapes are given (by default,
+  for a body made, minus the middle of the lattice at rest; 0 for a given body); once the body moved its origin to its
+  centre of mass (`Body.alignCenterOfMass`, as CannonPhysicsPlugin does), at `offset - body.centerOfMassOffset`. `collisionFilterGroup` / `Mask` and `material` go on
   the hull's shapes; `impactSpeedChange`, `contact`, `heldBy`, `floor` as on Rapier.
 - **The step**: a fixed step (`world.step(dt)`, or its accumulator: the hooks run on each internal step). Before the
   step's collision detection (a world subsystem, which cannon-es updates first in its step) the motions of the bodies
