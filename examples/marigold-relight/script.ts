@@ -23,7 +23,7 @@ import {
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {createExampleCard} from '../examples-utils/example-card.js'
-import {MarigoldResult, MarigoldTask, MarigoldWeb} from './marigold-webgpu.js'
+import {MarigoldResult, MarigoldTask, MarigoldWeb} from 'webgpu-marigold'
 
 // A photo and its Marigold v1.1 maps (normals, depth, albedo, roughness, metallic), precomputed in fp32 at 768 px.
 // Photo: "Gray Fabric Sofa Placed Indoor" by Viaceslav Kat, Pexels License (https://www.pexels.com/photo/1571468/)
@@ -34,7 +34,7 @@ const SAMPLE = {
     material: 'https://files.threepipe.org/a/0c09a8f7/marigold-relight-sample-material.png', // G roughness, B metallic (linear)
     depth: 'https://files.threepipe.org/a/a43d6a59/marigold-relight-sample-depth-rg16.png', // 16-bit depth in R (high) and G (low), 0 near
 }
-const ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/'
+const ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/' // the wasm files of the onnxruntime-web build in the import map
 const MAX_SIZE = 1600 // long edge of the photo and the maps
 
 /** The photo and its maps, all W x H, rows top to bottom. */
@@ -340,13 +340,13 @@ async function init() {
             if (!marigold) {
                 const ort = await import('onnxruntime-web/webgpu')
                 ort.env.wasm.wasmPaths = ORT_DIST
-                marigold = new MarigoldWeb(ort)
+                marigold = new MarigoldWeb({ort})
             }
             const m = maps, decoder = settings.tinyDecoder ? 'tiny' : 'full'
             for (const task of tasks) {
                 await marigold.load(task, p => {
                     settings.status = `${task}: ${p.cached ? 'reading' : 'downloading'} ${p.key} ${(p.loaded / 1e6).toFixed(0)} / ${(p.total / 1e6).toFixed(0)} MB`
-                }, decoder)
+                }, {decoder})
                 settings.status = `${task}: running`
                 const r = await marigold.predict(m.photo, m.width, m.height, {task, steps: settings.steps, decoder,
                     onStep: (i, n) => { settings.status = `${task}: step ${i} / ${n}` }})
