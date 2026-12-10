@@ -49,6 +49,9 @@ describe('Mapping node', () => {
         ['a non-uniform scale', [0, 0, 0], [2, 3, 1]],
         ['a non-uniform scale and a quarter turn', [0, 0, q], [2, 3, 1]],
         ['a non-uniform scale and a turn (the texture matrix)', [0, 0, 0.7], [2, 3, 1]],
+        ['a zero X scale and a quarter turn (zero first row)', [0, 0, q], [2, 0, 1]],
+        ['a zero X scale', [0, 0, 0], [0, 3, 1]],
+        ['a zero Y scale and a turn', [0, 0, 0.7], [2, 0, 1]],
     ] as [string, number[], number[]][]) {
         it(`gives three's texture the same transform: ${name}`, () => {
             const m = mappingUvTransform(POINT, [0.1, 0.2, 0], rot, scl)!

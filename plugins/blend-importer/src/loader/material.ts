@@ -336,9 +336,11 @@ function applyMapping(tex: Texture | null, imageNode: any, links: any[]): Textur
 // Give a texture the UV transform `[a, b, tx, c, d, ty]` (see mappingUvTransform). No re-upload needed: a uniform.
 export function setUvTransform(tex: Texture, [a, b, tx, c, d, ty]: number[]): void {
     if (Math.abs(a * c + b * d) < 1e-9) {
-        const sx = Math.hypot(a, b)
-        const angle = sx > 0 ? Math.atan2(b, a) : 0
-        tex.repeat.set(sx, d * Math.cos(angle) - c * Math.sin(angle))
+        // three's rows are sx(cos θ, sin θ) and sy(-sin θ, cos θ): take θ from the longer row, since the other
+        // can be (near) zero, e.g. a zero X scale with a quarter turn.
+        const angle = Math.hypot(a, b) >= Math.hypot(c, d) ? Math.atan2(b, a) : Math.atan2(-c, d)
+        const cos = Math.cos(angle), sin = Math.sin(angle)
+        tex.repeat.set(a * cos + b * sin, d * cos - c * sin)
         tex.rotation = angle
         tex.offset.set(tx, ty)
         tex.center.set(0, 0)

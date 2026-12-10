@@ -28,7 +28,8 @@ function bboxSize(pos: Float32Array): [number, number, number] {
  * from `length / |offset|` (FITLENGTH). Object-offset (`MOD_ARR_OFF_OBJ`), fit-to-curve and caps are not
  * supported (warned). UVs shift by `uv_offset` per copy. Merge (and First Last) joins the mesh vertices of
  * neighbouring copies as Blender does, for the topology later modifiers see (Solidify, `meshVertices.ts`), and drops
- * the faces that merging makes duplicates; the render vertices stay apart and keep their normals. Returns a new geometry.
+ * the faces that merging makes duplicates; a merged vertex moves onto the one it merges into, its render vertices keeping
+ * their normals. Returns a new geometry.
  */
 export function arrayGeometry(geometry: any, amd: any, ctx: Ctx): any {
     if (!geometry.index || !geometry.attributes.position) return geometry
@@ -93,6 +94,20 @@ export function arrayGeometry(geometry: any, amd: any, ctx: Ctx): any {
     for (let c = 0; c < count; c++) for (let v = 0; v < n; v++) {
         const g = c * ids.count + ids.of[v]
         outOf[c * n + v] = doubles ? doubles[g] : g
+    }
+    // A merged vertex moves onto the one it merges into (mesh_merge_verts keeps the target), closing the gap up to
+    // merge_dist between the copies.
+    if (doubles) {
+        const at = new Map<number, number>() // mesh vertex -> a render vertex of it that didn't move
+        for (let r = 0; r < n * count; r++) {
+            const g = Math.floor(r / n) * ids.count + ids.of[r % n]
+            if (doubles[g] === g && !at.has(g)) at.set(g, r)
+        }
+        for (let r = 0; r < n * count; r++) {
+            const g = Math.floor(r / n) * ids.count + ids.of[r % n]
+            const t = doubles[g] === g ? undefined : at.get(doubles[g])
+            if (t !== undefined) for (let k = 0; k < 3; k++) outPos[r * 3 + k] = outPos[t * 3 + k]
+        }
     }
     // Index ranges of the output's material groups: each input group once per copy.
     let ranges: {start: number, count: number, materialIndex?: number}[] | null = geometry.groups && geometry.groups.length ? [] : null
