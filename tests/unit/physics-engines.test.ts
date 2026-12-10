@@ -263,6 +263,75 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ctx.plugin.hasBody(new Object3D())).toBe(false)
     })
 
+    /** A body whose only collider, a ball, is off its origin (the centre of mass is there, not at the origin). */
+    const offCentre = (ctx: ReturnType<typeof setup>, offset: number[], at: number[], body: Record<string, unknown> = {}) => {
+        const o = ctx.add(new Group())
+        o.position.fromArray(at)
+        o.updateMatrixWorld(true)
+        ctx.ecp.addComponent(o as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'sphere', fit: false, radius: 0.25, offsetPosition: offset}})
+        ctx.ecp.addComponent(o as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {linearDamping: 0, angularDamping: 0, ...body}})
+        return o
+    }
+    const ballAt = (o: Object3D, offset: number[]) => {
+        o.updateMatrixWorld(true)
+        return new Vector3().fromArray(offset).applyMatrix4(o.matrixWorld)
+    }
+
+    test('an off-centre collider: the body turns about its centre of mass, the object keeps its origin', () => {
+        const ctx = setup(engine)
+        const o = offCentre(ctx, [1, 0, 0], [0, 3, 0], {gravityScale: 0})
+        ctx.frames(1)
+        const start = ballAt(o, [1, 0, 0])
+        // the origin's pose (not the centre of mass)
+        const p = new Vector3()
+        ctx.plugin.getPose(o, p)
+        expect(p.distanceTo(new Vector3(0, 3, 0))).toBeLessThan(1e-6)
+        ctx.plugin.setVelocity(o, {x: 0, y: 0, z: 0}, {x: 0, y: 2, z: 0})
+        ctx.frames(60)
+        // the ball spins in place, the origin goes round it
+        expect(ballAt(o, [1, 0, 0]).distanceTo(start)).toBeLessThan(engine.tolerance)
+        expect(o.position.distanceTo(new Vector3(0, 3, 0))).toBeGreaterThan(0.5)
+        ctx.plugin.getPose(o, p)
+        o.updateMatrixWorld(true)
+        expect(p.distanceTo(new Vector3().setFromMatrixPosition(o.matrixWorld))).toBeLessThan(engine.tolerance)
+        // a teleport puts the origin there
+        ctx.plugin.setPose(o, {x: 4, y: 2, z: 0}, {x: 0, y: 0, z: 0, w: 1})
+        ctx.plugin.setVelocity(o, {x: 0, y: 0, z: 0}, {x: 0, y: 0, z: 0})
+        ctx.frames(2)
+        expect(o.position.distanceTo(new Vector3(4, 2, 0))).toBeLessThan(1e-4)
+        expect(ballAt(o, [1, 0, 0]).distanceTo(new Vector3(5, 2, 0))).toBeLessThan(1e-4)
+    })
+
+    test('an off-centre collider: a joint at the origin holds there, and an added collider moves the centre of mass', () => {
+        const ctx = setup(engine)
+        // a pendulum: the ball hangs 1 to the side of the pivot at the origin
+        const o = offCentre(ctx, [1, 0, 0], [0, 5, 0])
+        const j = ctx.ecp.addComponent(o as any, tp.PhysicsJointComponent).component
+        j.type = 'spherical'
+        ctx.frames(2)
+        let maxErr = 0, lowest = Infinity
+        for (let i = 0; i < 60 * 2; i++) {
+            ctx.frame()
+            maxErr = Math.max(maxErr, o.position.distanceTo(new Vector3(0, 5, 0)))
+            lowest = Math.min(lowest, ballAt(o, [1, 0, 0]).y)
+        }
+        expect(maxErr).toBeLessThan(engine.tolerance * 2)
+        expect(lowest).toBeLessThan(4.5)
+        // a second ball on the other side: the pivot still holds (the joint at the new centre of mass's frame)
+        const other = new Group()
+        o.add(other)
+        other.position.set(-1, 0, 0)
+        ctx.add(other, o)
+        ctx.ecp.addComponent(other as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {shape: 'sphere', fit: false, radius: 0.25}})
+        ctx.frames(2)
+        maxErr = 0
+        for (let i = 0; i < 60; i++) {
+            ctx.frame()
+            maxErr = Math.max(maxErr, o.position.distanceTo(new Vector3(0, 5, 0)))
+        }
+        expect(maxErr).toBeLessThan(engine.tolerance * 2)
+    })
+
     test('joints: a pendulum holds its length, a fixed joint holds the pose, a rope its maximum, a slider its axis', () => {
         const ctx = setup(engine)
         // pendulum: a ball on a revolute joint to the world, about z

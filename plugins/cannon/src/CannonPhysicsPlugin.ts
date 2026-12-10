@@ -15,7 +15,7 @@ import {
     writePhysicsRayHit,
     createPhysicsShapeHit,
     physicsJointTargetMissing,
-    physicsJointFrames,
+    physicsJointFrames, type PhysicsJointFrame,
     effectiveMass,
     springCoefficients,
     EntityComponentPlugin,
@@ -116,7 +116,12 @@ export interface AdoptBodyOptions extends ExternalColliderOptions {
  * {@link CannonPhysicsPlugin.setColliderProvider}.
  */
 export interface CannonColliderProvider {
-    /** Puts the shapes on `body` (the object's PhysicsBodyComponent's body, just made or remade) and returns them. */
+    /**
+     * Puts the shapes on `body` (the object's PhysicsBodyComponent's body, just made or remade) and returns them. The
+     * body's position is its centre of mass, not the object's origin (see {@link CannonPhysicsPlugin.originOf}): an
+     * offset from the object's origin is at `offset - body.centerOfMassOffset` in the body (so is a shape added later,
+     * before refreshColliders).
+     */
     attach(body: CANNON.Body): readonly CANNON.Shape[]
     /** Takes its shapes off `body`: the body goes (removed, rebuilt, the play stopped) or the provider was replaced. */
     detach(body: CANNON.Body): void
@@ -205,7 +210,10 @@ interface ColliderInfo {
     layer: number
     mask: number
     id: number
-    /** The collider's shape in its body's frame (for the CCD sweep of the actual shapes); null: an adopted body's shape. */
+    /**
+     * The collider's shape in its body's object's frame (for the CCD sweep of the actual shapes; the body's frame is at
+     * `- body.centerOfMassOffset` from it); null: a shape the sweep can't cast.
+     */
     desc: PhysicsShapeDesc | null
 }
 
@@ -307,6 +315,8 @@ type PluginMaterial = CANNON.Material & {_f: number, _r: number, _id: number}
 
 const _v1 = new Vector3(), _v2 = new Vector3(), _v3 = new Vector3(), _q1 = new Quaternion(), _q2 = new Quaternion(), _q3 = new Quaternion(), _s = new Vector3()
 const _vTeleport = new Vector3()
+/** Scratch of the conversions between a body's pose and its object's (see centerOfMassOffset). */
+const _vOrigin = new Vector3(), _cOffset = {x: 0, y: 0, z: 0}
 /** The collider component properties live shapes take in place (no rebuild: their contacts carry on). */
 const identity = new Matrix4()
 const isIdentity = (m: Matrix4) => {
@@ -758,6 +768,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      * quaternion step, which falls short of a large turn (90 degrees in a step: 76).
      */
     private _velocityTo(body: CANNON.Body, position: V3Like, quaternion: Q4Like | null, dt: number) {
+        // the object's pose to the body's (its centre of mass)
+        position = this._toBody(body, position, quaternion ?? body.quaternion, _cOffset)
         body.velocity.set((position.x - body.position.x) / dt, (position.y - body.position.y) / dt, (position.z - body.position.z) / dt)
         const f = this._kinematicPoses
         f.push({body, x: position.x, y: position.y, z: position.z, q: quaternion ? {x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w} : null})
@@ -771,6 +783,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const k = angle / s / dt
         body.angularVelocity.set(qd.x * k, qd.y * k, qd.z * k)
     }
+
+    /** Bodies whose origin moved to their centre of mass since the joints were built: theirs are rebuilt (see _applyMass). */
+    private readonly _comMoved = new Set<CANNON.Body>()
 
     /** The poses the kinematic bodies were driven to in this step (see _velocityTo). */
     private readonly _kinematicPoses: {body: CANNON.Body, x: number, y: number, z: number, q: Q4Like | null}[] = []
@@ -857,8 +872,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._bound.sort((x, y) => x.binding!.depth - y.binding!.depth)
     }
 
+    /** Writes the object at the body's pose `pos`, `rot` (its centre of mass, see {@link originOf}). */
     private _write(r: BodyRecord, pos: Vector3, rot: Quaternion) {
         const o = r.object, b = r.binding!
+        pos = this._toOrigin(r.body, pos, rot, _vOrigin)
         if (b.follow) this._readParent(r, b)
         if (b.parentInv) {
             o.position.copy(pos).applyMatrix4(b.parentInv)
@@ -869,6 +886,36 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         }
         o.updateMatrix()
         this._moved = true
+    }
+
+    /**
+     * The object's origin for the body at `pos`, `rot` (the body's position is its centre of mass once aligned, see
+     * {@link _applyMass}): `pos - rot * body.centerOfMassOffset`, into `target`.
+     */
+    private _toOrigin(body: CANNON.Body, pos: V3Like, rot: Q4Like, target: Vector3) {
+        const c = body.centerOfMassOffset
+        target.set(pos.x, pos.y, pos.z)
+        if (!c || c.x === 0 && c.y === 0 && c.z === 0) return target
+        return target.sub(_v3.set(c.x, c.y, c.z).applyQuaternion(_q3.set(rot.x, rot.y, rot.z, rot.w)))
+    }
+
+    /** The body's position for its object's origin at `pos`, turned by `rot`: `pos + rot * body.centerOfMassOffset`. */
+    private _toBody(body: CANNON.Body, pos: V3Like, rot: Q4Like, target: V3Like) {
+        const c = body.centerOfMassOffset
+        if (!c || c.x === 0 && c.y === 0 && c.z === 0) { target.x = pos.x; target.y = pos.y; target.z = pos.z; return target }
+        const d = _v3.set(c.x, c.y, c.z).applyQuaternion(_q3.set(rot.x, rot.y, rot.z, rot.w))
+        target.x = pos.x + d.x; target.y = pos.y + d.y; target.z = pos.z + d.z
+        return target
+    }
+
+    /**
+     * Where the object of `body` is (its origin), when the body's position is its centre of mass: the plugin moves a
+     * dynamic body's origin there (cannon-es turns a body about its origin), and keeps the move in
+     * `body.centerOfMassOffset`. A pose in the object's frame (a point, a shape's offset) is at `p - centerOfMassOffset`
+     * in the body's.
+     */
+    originOf(body: CANNON.Body, target = new Vector3()) {
+        return this._toOrigin(body, body.position, body.quaternion, target)
     }
 
     private _sync(alpha: number) {
@@ -1219,8 +1266,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             for (let k = 0; k < v.length; k++) { points[k * 3] = v[k].x; points[k * 3 + 1] = v[k].y; points[k * 3 + 2] = v[k].z }
             shape = {type: 'hull', points}
         } else return null
-        const o = b.shapeOffsets[i], q = b.shapeOrientations[i]
-        return {shape, position: new Vector3(o.x, o.y, o.z), quaternion: new Quaternion(q.x, q.y, q.z, q.w)}
+        // in the object's frame, as the plugin's own shapes' (the body's is from its centre of mass, see originOf)
+        const o = b.shapeOffsets[i], q = b.shapeOrientations[i], c = b.centerOfMassOffset
+        return {shape, position: new Vector3(o.x + c.x, o.y + c.y, o.z + c.z), quaternion: new Quaternion(q.x, q.y, q.z, q.w)}
     }
 
     /** An adopted body's or provider's shape's info: the event options, its filter and sensor from the shape. */
@@ -1640,7 +1688,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         } else {
             // the type changed: rebuilt where it is, moving on as it was
             const lin = b.velocity.clone(), ang = b.angularVelocity.clone()
-            const pos = b.position.clone(), rot = b.quaternion.clone()
+            const pos = this.originOf(b), rot = b.quaternion.clone()
             this._removeRecord(r, true)
             this._createBody(c, {pos, rot, lin, ang}, r.ownInfo)
         }
@@ -1737,7 +1785,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             seen.add(info)
             const d = info.desc
             const rot = this._sweepRot.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
-            const pos = this._sweepPos.copy(d.position).applyQuaternion(rot)
+            // its offset is in the object's frame, the body's position at the centre of mass (see originOf)
+            const com = b.centerOfMassOffset
+            const pos = this._sweepPos.copy(d.position).sub(_v3.set(com.x, com.y, com.z)).applyQuaternion(rot)
             pos.x += b.position.x; pos.y += b.position.y; pos.z += b.position.z
             rot.multiply(d.quaternion)
             // this shape's own filter (the union, for the sphere above, would stop it at what only another shape hits)
@@ -2171,7 +2221,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
 
     /** A static body at the record's pose, in the world, for a group of its prisms. */
     private _newChunk(r: BodyRecord) {
-        const b = this._newBody('static', r.body.position, r.body.quaternion)
+        const b = this._newBody('static', this.originOf(r.body, _v1), r.body.quaternion)
         ;(r.chunks ??= []).push(b)
         this.world!.addBody(b)
         return b
@@ -2188,7 +2238,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             s.collisionResponse = options?.collisionResponse ?? !c?.sensor
             // cannon-es's Body.addShape without its per-shape mass and bounds update
             body.shapes.push(s)
-            body.shapeOffsets.push(new C.Vec3(p.offset.x, p.offset.y, p.offset.z))
+            // in the body's frame (its origin at the centre of mass, see originOf)
+            const com = body.centerOfMassOffset
+            body.shapeOffsets.push(new C.Vec3(p.offset.x - com.x, p.offset.y - com.y, p.offset.z - com.z))
             body.shapeOrientations.push(new C.Quaternion(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w))
             s.body = body
             this._shapeInfo.set(s, info)
@@ -2367,7 +2419,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
 
     /**
      * The body's mass (given, or from its colliders' density and volume, plus a provider's), inertia and bounds, after
-     * its shapes changed.
+     * its shapes changed. A dynamic body's origin goes to its centre of mass (cannon-es turns a body about its origin;
+     * Rapier about the centre of mass): `body.centerOfMassOffset` keeps the object's origin (see {@link originOf}), its
+     * joints are rebuilt at the new pivots, its drawn pose moves with it. Only a body component's (an adopted body is
+     * the caller's).
      */
     private _applyMass(r: BodyRecord) {
         const b = r.body
@@ -2376,6 +2431,17 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             b.mass = total > 0 ? total : 1
         } else b.mass = 0
         b.updateMassProperties()
+        // a character's body does not turn (its mover reads its origin); a fixed collider's or an adopted body is not here
+        if (r.type === 'dynamic' && r.owner instanceof PhysicsBodyComponent) {
+            const d = b.alignCenterOfMass()
+            if (d.x !== 0 || d.y !== 0 || d.z !== 0) {
+                // the drawn pose (interpolated from the body's) moves as the body's position did
+                const bi = r.binding
+                if (bi) bi.prevPos.add(_v3.set(d.x, d.y, d.z).applyQuaternion(bi.prevRot))
+                this._jointsDirty = true
+                this._comMoved.add(b)
+            }
+        }
         b.updateBoundingRadius()
         b.aabbNeedsUpdate = true
     }
@@ -2544,6 +2610,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._jointsDirty = false
         const w = this.world, C = this.C
         if (!w || !C || !this._classes) return
+        const moved = new Set(this._comMoved)
+        this._comMoved.clear()
         for (const c of this._comps.joints) {
             let jr = this._joints.get(c)
             if (!jr) this._joints.set(c, jr = {joint: null, bodyA: null, bodyB: null, frameB: null, resolved: false})
@@ -2557,12 +2625,19 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             const rb = target ? this._jointRecordOf(target) : null
             if (!ra || target && !rb) continue
             const bodyB = rb?.body ?? this._anchor()
-            if (jr.joint && jr.bodyA === ra.body && jr.bodyB === bodyB) continue
+            // kept unless a body changed, or moved its origin to its centre of mass again (see _applyMass)
+            if (jr.joint && jr.bodyA === ra.body && jr.bodyB === bodyB && !moved.has(ra.body) && !moved.has(bodyB)) continue
             if (jr.joint?.constraint) w.removeConstraint(jr.joint.constraint)
-            // the bodies' simulated poses (their objects are drawn between the last two steps: from those, a moving body
-            // was held behind where it is)
-            const poseOf = (body: CANNON.Body) => ({position: body.position, quaternion: body.quaternion})
-            const {frameA, frameB} = physicsJointFrames(c, jr, poseOf(ra.body), rb ? poseOf(rb.body) : null)
+            // the objects' poses from the bodies' simulated ones (their objects are drawn between the last two steps: from
+            // those, a moving body was held behind where it is)
+            const poseOf = (body: CANNON.Body) => ({position: this.originOf(body), quaternion: body.quaternion})
+            const frames = physicsJointFrames(c, jr, poseOf(ra.body), rb ? poseOf(rb.body) : null)
+            // the frames are in the objects' frames: the pivots in the bodies' (from their centres of mass)
+            const atBody = (f: PhysicsJointFrame, body: CANNON.Body) => {
+                const o = body.centerOfMassOffset
+                return {position: f.position.clone().sub(_v1.set(o.x, o.y, o.z)), quaternion: f.quaternion}
+            }
+            const frameA = atBody(frames.frameA, ra.body), frameB = atBody(frames.frameB, bodyB)
             const mass = effectiveMass(ra.type === 'dynamic' ? ra.body.mass : 0, rb?.type === 'dynamic' ? rb.body.mass : 0)
             const joint = createCannonJoint(C, this._classes, c, ra.body, bodyB, frameA, frameB, mass, this._diag.warnOnce, this.jointMaxForce > 0 ? this.jointMaxForce : 1e6, jr)
             jr.joint = joint
@@ -2857,7 +2932,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const r = this._recordOf(object)
         if (!r) return false
         const b = r.body
-        position?.set(b.position.x, b.position.y, b.position.z)
+        if (position) this.originOf(b, position)
         quaternion?.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
         return true
     }
@@ -2930,17 +3005,18 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         // what rested on it where it was, and what it lands in, wake (cannon-es wakes nothing: a box asleep on a static
         // platform moved away hung in the air)
         this._wakeAround(r.body)
-        r.body.position.set(position.x, position.y, position.z)
-        r.body.previousPosition.copy(r.body.position)
         if (quaternion) r.body.quaternion.set(quaternion.x, quaternion.y, quaternion.z, quaternion.w)
+        // the object's origin there: the body's position is its centre of mass (see originOf)
+        this._toBody(r.body, position, r.body.quaternion, r.body.position)
+        r.body.previousPosition.copy(r.body.position)
         r.body.aabbNeedsUpdate = true
         r.body.wakeUp()
         this._wakeAround(r.body)
         if (r.chunks) for (const chunk of r.chunks) {
             // its prisms' old place and new one wake what they meet, as the body's own shapes above
             this._wakeAround(chunk)
-            chunk.position.copy(r.body.position)
-            chunk.previousPosition.copy(r.body.position)
+            chunk.position.set(position.x, position.y, position.z)
+            chunk.previousPosition.copy(chunk.position)
             chunk.quaternion.copy(r.body.quaternion)
             chunk.aabbNeedsUpdate = true
             this._wakeAround(chunk)

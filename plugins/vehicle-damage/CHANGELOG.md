@@ -43,6 +43,8 @@ All notable changes to this package will be documented in this file.
 
 ### Fixed
 
+- `CannonDamageBody` on a body that moved its origin to its centre of mass (`Body.alignCenterOfMass` in `@threepipe/cannon-es` 0.21.1, which `CannonPhysicsPlugin` calls on its dynamic bodies): its lattice frame and new hull cells subtract `body.centerOfMassOffset`, so they stay where they were.
+
 - Tangents follow a dent also on a mesh whose uvs are normalized integers (a quantized glTF) or whose normals or tangents are interleaved: `DamageDeformer.addMesh` makes the positions, normals, uvs and tangents plain Float32 attributes (`plainDeformAttributes`), so the fast normal and tangent updates apply (they skipped such a mesh, its tangents left at rest under a dented surface).
 
 - An export of a playing car (GLB, or any model export through the asset manager) shows the exporter each dented mesh's rest geometry (and a loose panel's meshes their own transform, not the panel body's) and the dented ones again after: exported dented, a reloaded car took its dents as its rest shape (its saved damage dented it again, a repair could not bring the model back). The deformer writes into the geometry it was given (`DeformedPart.geometry`), whatever the mesh shows meanwhile.

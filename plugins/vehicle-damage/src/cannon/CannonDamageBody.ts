@@ -24,9 +24,11 @@ export interface CannonDamageBodyOptions {
     /** The mass of the body made (kg, default 1200). */
     mass?: number
     /**
-     * Where the lattice's origin is in the body's frame (m). cannon-es puts a body's centre of mass at its origin: the
-     * default for a body made is minus the middle of the lattice's outer nodes at rest (the origin, the centre of mass,
-     * in the middle of the hull), for a given body 0 (the lattice's frame is the body's).
+     * Where the lattice's origin is in the body's frame (m), as its shapes are given: before `Body.alignCenterOfMass`
+     * (which CannonPhysicsPlugin calls on its dynamic bodies), at `offset - body.centerOfMassOffset` after it. cannon-es
+     * turns a body about its origin: the default for a body made is minus the middle of the lattice's outer nodes at rest
+     * (the origin, about the centre of mass, in the middle of the hull), for a given body 0 (the lattice's frame is the
+     * object's, for a CannonPhysicsPlugin body).
      */
     offset?: V3
     /** The hull's shapes' collision filter group and mask (cannon-es's defaults: 1 and -1), and their material. */
@@ -89,7 +91,7 @@ export class CannonDamageBody {
     readonly body: CANNON.Body
     /** The hull's shapes (rebuilt when the lattice settles). */
     shapes: CANNON.Shape[] = []
-    /** Where the lattice's origin is in the body's frame. */
+    /** Where the lattice's origin is in the body's frame as its shapes are given (see {@link CannonDamageBodyOptions.offset}). */
     readonly offset: V3
     /** Bumped each time the lattice moved (re-skin the meshes when it changes). */
     version = 0
@@ -178,7 +180,13 @@ export class CannonDamageBody {
     /** The lattice's frame now (world): its origin (the body's position moved by `offset`) and the body's rotation. */
     frame(): {t: V3, q: Q4} {
         const q = q4(this.body.quaternion)
-        return {t: add3(v3(this.body.position), rotate(q, this.offset)), q}
+        return {t: add3(v3(this.body.position), rotate(q, this._bodyOffset())), q}
+    }
+
+    /** The lattice's origin in the body's frame now: `offset` less the body's move to its centre of mass. */
+    private _bodyOffset(): V3 {
+        const o = this.offset, c = this.body.centerOfMassOffset
+        return {x: o.x - c.x, y: o.y - c.y, z: o.z - c.z}
     }
 
     /** The hull's bounds in the lattice's frame (as the hull was last built: dented once the lattice settles). */
@@ -292,7 +300,7 @@ export class CannonDamageBody {
      * cells whose points moved are built again.
      */
     private _rebuildHull(positions: ArrayLike<number>) {
-        const o = this._o, C = this.C, b = this.body, off = this.offset
+        const o = this._o, C = this.C, b = this.body, off = this._bodyOffset()
         const cells = hullCells(this.lattice, positions, o.hull?.slices ?? CannonDamageBody.SLICES, o.hull?.across ?? CannonDamageBody.ACROSS,
             o.hull?.overlap ?? CannonDamageBody.SLICE_OVERLAP)
         const lo = {x: Infinity, y: Infinity, z: Infinity}, hi = {x: -Infinity, y: -Infinity, z: -Infinity}

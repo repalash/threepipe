@@ -142,6 +142,28 @@ describe('CannonDamageBody', () => {
         expect(b.readouts).toEqual(a.readouts)
     })
 
+    test('a given body moved to its centre of mass (as CannonPhysicsPlugin does): the lattice and the hull stay where they were', () => {
+        const dented = crash(50, {seconds: 1}).c.snapshot()
+        const make = (align: boolean) => {
+            const w = world()
+            // an off-centre part: the centre of mass is not at the origin
+            const own = new CANNON.Body({mass: 1200, position: new CANNON.Vec3(1, 2, 3)})
+            own.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5)), new CANNON.Vec3(0, 0, 2))
+            own.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), 0.4)
+            w.addBody(own)
+            const d = new CannonDamageBody(CANNON, w, {lattice, body: own})
+            if (align) expect(own.alignCenterOfMass().length()).toBeGreaterThan(0.1)
+            // dented cells: new shapes go on the moved body
+            d.restore(dented)
+            const shapes = d.shapes.map(s => own.pointToWorldFrame(own.shapeOffsets[own.shapes.indexOf(s)]))
+            return {frame: d.frame(), shapes}
+        }
+        const a = make(false), b = make(true)
+        for (const k of ['x', 'y', 'z'] as const) expect(b.frame.t[k]).toBeCloseTo(a.frame.t[k], 9)
+        expect(b.shapes.length).toBe(a.shapes.length)
+        a.shapes.forEach((p, i) => expect(b.shapes[i].distanceTo(p)).toBeLessThan(1e-9))
+    })
+
     test('snapshot, restore, repairRegion and reset; dispose removes the body and its hooks, a given body keeps its own', () => {
         const {w, c, readouts} = crash(50, {seconds: 1})
         const state = c.snapshot()
