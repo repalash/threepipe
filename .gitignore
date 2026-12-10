@@ -92,3 +92,8 @@ tests/snapshots/
 tests/download-file-hashes.json.lock
 
 .turbo
+
+# asset inventory working copy (the live file is on threepipe cloud: npm run assets:inventory)
+/asset-inventory.json
+/asset-inventory.json.base
+/asset-inventory-md/
