@@ -205,16 +205,18 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         return c.json({url: fileUrl(c, key), path: key, size, sha256, etag: stored.httpEtag})
     })
 
-    // staff remove a whole folder: a tombstone at every path of its manifest (uploaded or not), one purge of its tag
+    // staff remove a whole folder: a tombstone at every path of its manifest (uploaded or not), one purge of its tag.
+    // Resumable: a removal cut short (an R2 write failed, the request ended) is finished by the next DELETE, which writes
+    // the tombstones still missing and purges again, so no file of a removed folder stays served
     app.delete('/api/v1/uploads/a/:id{[0-9a-f]+}/', async(c) => {
         const {id, user, files} = await folderOf(c)
         if (!isStaff(user)) throw new HTTPException(403, {message: 'permanent assets are removed by staff only'})
-        const entries = [...files.values()]
-        if ((await c.env.CLOUD_BUCKET.head(`a/${id}/${entries[0].path}`))?.customMetadata?.deleted) throw new HTTPException(404, {message: `a/${id}/ is removed already`})
-        const reason = (c.req.query('reason') || 'removed by staff').slice(0, 200)
+        const present = await listFolder(c.env.CLOUD_BUCKET, id)
+        const pending = [...files.values()].filter(e => !present.get(e.path)?.deleted)
+        const reason = (c.req.query('reason') || [...present.values()].find(m => m.deleted)?.deleted || 'removed by staff').slice(0, 200)
         const meta = {deleted: reason, deleted_at: new Date().toISOString(), deleted_by: user.id, folder: '1'}
-        await inParallel(entries, 6, e => c.env.CLOUD_BUCKET.put(`a/${id}/${e.path}`, '', {customMetadata: meta}))
+        await inParallel(pending, 6, e => c.env.CLOUD_BUCKET.put(`a/${id}/${e.path}`, '', {customMetadata: meta}))
         await purgeCache(c, [await scopeTag(`a/${id}`)])
-        return c.json({deleted: `a/${id}/`, files: entries.length, reason})
+        return c.json({deleted: `a/${id}/`, files: files.size, removed_now: pending.length, reason})
     })
 }

@@ -96,7 +96,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 (a file of an `a/` folder goes only with its folder) |
 | `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 8 hex of the sha256 of its manifest, `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410 |
 | `POST /api/v1/uploads/a/<id>/` (multipart), `PUT /api/v1/uploads/a/<id>/<path>` + `x-content-sha256` | signed in / key | the files of a declared folder: only the paths of its manifest, each with the manifest's size and sha256 (else 400); a file that is there answers `existed` and is never written over |
-| `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason, one purge |
+| `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason, one purge; run again to finish a removal that was cut short (it writes the tombstones still missing and purges again) |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
 | `POST/PATCH/DELETE /api/v1/drive/folders[/<id>]` | owner / app key | folders (labels with fixed ids) |
 | `PUT /api/v1/drive/files?folder=&name=` | owner / app key | save a file: a new item |

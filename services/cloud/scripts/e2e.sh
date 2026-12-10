@@ -421,7 +421,7 @@ C5=$(code -X PUT -H "$FH" --data-binary @$FD2/model.obj "$A/api/v1/uploads/a/$FI
 [ "$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY2" "$A/api/v1/uploads/a/")" = "409" ] && [ "$(code -X POST -H "$FH" -F "x=@$TMP/extra.txt" "$A/api/v1/uploads/a/0badf00d/")" = "404" ] \
   && ok "a/ folder: the same id with another manifest -> 409; an id never declared -> 404" || bad "a/ folder 409/404"
 # an a/ file whose short hash is a folder's id -> 409 (the folder row moved to that id to make one)
-echo "short hash" > $TMP/sh.txt; SHSHA=$(sha256sum $TMP/sh.txt | cut -d' ' -f1)
+echo "short hash $U" > $TMP/sh.txt; SHSHA=$(sha256sum $TMP/sh.txt | cut -d' ' -f1)
 [ "$(admin scopes/update "{\"where\":\"scope == 'a/$FID2'\",\"setValues\":{\"scope\":\"a/${SHSHA:0:8}\"}}")" = "200" ] || bad "fixture: a folder at a file's short hash"
 [ "$(code -X PUT -H "$FH" -H "x-content-sha256: $SHSHA" --data-binary @$TMP/sh.txt "$A/api/v1/uploads/a/sh.txt")" = "409" ] && ok "a/ file whose short hash is a folder's id -> 409" || bad "a/ file into a folder's id"
 C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"../x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
@@ -444,8 +444,12 @@ FGONE=""; for f in scene.gltf scene.bin textures/wood.png; do [ "$(curl -s -w ' 
 [ "$(echo "$R" | j "['files']")" = "3" ] && [ -z "$FGONE" ] && grep -q "\"cache_purge\":\[\"a/$FID\"\]" "$TMP/dev.log" && [ "$(grep -c "\"cache_purge\":\[\"a/$FID" "$TMP/dev.log")" = "1" ] \
   && ok "a/ folder: staff removal -> every file 410 with the reason, one purge of a/<id>" || bad "a/ folder removal: $R,$FGONE / $(grep cache_purge "$TMP/dev.log" | tail -3)"
 C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/"); C2=$(code -X POST -H "$FH" -F "scene.bin=@$FD/scene.bin" "$A/api/v1/uploads/a/$FID/")
-C3=$(code -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scene.bin "$A/api/v1/uploads/a/$FID/scene.bin"); C4=$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$FID/")
-[ "$C1 $C2 $C3 $C4" = "410 410 410 404" ] && ok "a/ folder: a removed folder can't be declared or uploaded again -> 410 (removed again: 404)" || bad "a/ folder after removal: $C1 $C2 $C3 $C4"
+C3=$(code -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scene.bin "$A/api/v1/uploads/a/$FID/scene.bin")
+[ "$C1 $C2 $C3" = "410 410 410" ] && ok "a/ folder: a removed folder can't be declared or uploaded again -> 410" || bad "a/ folder after removal: $C1 $C2 $C3"
+# removal is resumable: DELETE again writes the tombstones still missing (none here) and purges again
+R2=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$FID/"); sleep 1
+[ "$(echo "$R2" | j "['removed_now']")" = "0" ] && [ "$(echo "$R2" | j "['reason']")" = "copyright" ] && [ "$(code "$A/_files/a/$FID/scene.bin")" = "410" ] && [ "$(grep -c "\"cache_purge\":\[\"a/$FID" "$TMP/dev.log")" = "2" ] \
+  && ok "a/ folder: removing again finishes a removal (nothing left: removed_now 0, the first reason kept, purged again)" || bad "a/ folder removal again: $R2"
 H404=$(hdr "$A/_files/p/$U-page/missing.txt")
 echo "$H404" | head -1 | grep -q 404 && [ "$(echo "$H404" | hv cache-control)" = "no-store" ] && [ "$(echo "$H404" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] && [ "$(echo "$H404" | hv cache-tag)" = "p/$U-page" ] && echo "$H404" | hv vary | grep -qi host \
   && ok "404 of a public path: not in browsers, a minute at the edge" || bad "404 headers: $H404"
