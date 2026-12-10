@@ -108,8 +108,12 @@ export class FragmentClippingExtensionPlugin extends AViewerPluginSync {
         extraUniforms: {
             // ...this._uniforms, // done in constructor
         },
+        // the mode and inverse are defines (onObjectRender): in the key, so that a material drawing other materials (a
+        // GBufferPlugin variant) has one program per mode, and does not change its defines on every draw
         computeCacheKey: (material1) => {
-            return (this.enabled ? '1' : '0') + ((material1.sourceMaterial ?? material1).userData._fragmentClippingExt?.clipEnabled ? '1' : '0')
+            const ud = (material1.sourceMaterial ?? material1).userData._fragmentClippingExt
+            if (!this.enabled || !ud?.clipEnabled) return (this.enabled ? '1' : '0') + '0'
+            return '11' + +(ud.clipMode ?? FragmentClippingMode.Circle) + +(ud.clipInvert ?? false)
         },
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial || material1.userData.isGBufferMaterial // todo isGBufferMaterial

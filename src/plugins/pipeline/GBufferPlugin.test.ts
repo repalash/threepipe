@@ -268,6 +268,52 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(custom.materialExtensions.includes(ext)).toBe(false)
     })
 
+    test('an extension that a variant does not register (not compatible) does not split the variants with its key', () => {
+        const {pass} = plugin()
+        // PhysicalMaterial only, like SSAO, SSR, parallax, clearcoat tint: never on a GBufferMaterial
+        const physicalOnly = {uuid: 'ext-phys', isCompatible: (m: any) => !!m.isPhysicalMaterial, computeCacheKey: (m: any) => String(m.userData.k)}
+        const ms = [1, 2, 3].map(k => {
+            const m = opaque({}, {k})
+            m.registerMaterialExtensions([physicalOnly])
+            return m
+        })
+        const vs = ms.map(m => pass.preprocessObject(mesh(m)))
+        expect(vs[0].materialExtensions.includes(physicalOnly)).toBe(false)
+        expect(new Set(vs).size).toBe(1)
+        // a setting of it changed (as a plugin setting, with needsUpdate): the same variant, no new one
+        ms[0].userData.k = 10
+        ms[0].needsUpdate = true
+        expect(pass.preprocessObject(mesh(ms[0]))).toBe(vs[0])
+    })
+
+    test('fragment clipping: one variant per clip mode and inverse, whose defines do not change between draws', () => {
+        const {pass} = plugin()
+        const clip = new tp.FragmentClippingExtensionPlugin()
+        clip._viewer = {scene: {mainCamera: new tp.PerspectiveCamera2()}}
+        const circle = opaque(), plane = opaque(), circle2 = opaque(), inverted = opaque()
+        for (const m of [circle, plane, circle2, inverted]) m.registerMaterialExtensions([clip.materialExtension])
+        tp.FragmentClippingExtensionPlugin.AddFragmentClipping(circle, {clipMode: tp.FragmentClippingMode.Circle})
+        tp.FragmentClippingExtensionPlugin.AddFragmentClipping(circle2, {clipMode: tp.FragmentClippingMode.Circle})
+        tp.FragmentClippingExtensionPlugin.AddFragmentClipping(plane, {clipMode: tp.FragmentClippingMode.Plane})
+        tp.FragmentClippingExtensionPlugin.AddFragmentClipping(inverted, {clipMode: tp.FragmentClippingMode.Circle, clipInvert: true})
+        const objects = [circle, plane, circle2, inverted].map(mesh)
+        const vs = objects.map(o => pass.preprocessObject(o))
+        expect(vs[2]).toBe(vs[0])
+        expect(vs[1]).not.toBe(vs[0])
+        expect(vs[3]).not.toBe(vs[0])
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        const frame = () => objects.forEach((o, i) => {
+            vs[i].onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            vs[i].onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        })
+        frame()
+        const versions = vs.map(v => v.version)
+        for (let i = 0; i < 10; i++) frame()
+        expect(vs.map(v => v.version)).toEqual(versions)
+        expect(vs[1].defines.FRAG_CLIPPING_MODE).toBe(tp.FragmentClippingMode.Plane)
+        expect(vs[3].defines.FRAG_CLIPPING_INVERSE).toBe(1)
+    })
+
     test('the key of a material is cached until its version changes', () => {
         const {p} = plugin()
         const m = opaque()

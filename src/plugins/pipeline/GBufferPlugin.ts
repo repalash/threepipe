@@ -89,8 +89,8 @@ export class GBufferPlugin
      * until the material's version or its extensions change (three.js needs `needsUpdate` after adding or removing a map
      * too; set it after changing the userData flags read here). The extensions are compared one by one too: setting
      * `materialExtensions` directly does not change the version (registering or unregistering one does). The key has the
-     * `computeCacheKey` of each extension for the source material, which three.js also reads only when the version
-     * changes.
+     * `computeCacheKey` for the source material of each extension compatible with a GBufferMaterial (the ones a variant
+     * registers), which three.js also reads only when the version changes.
      */
     protected _variantKey(m: IMaterial) {
         const exts = m.materialExtensions || []
@@ -101,9 +101,16 @@ export class GBufferPlugin
             if (same) return cached.key
         }
         const channel = (t?: any) => t ? t.channel || 0 : -1
-        // with the cache key of each extension for the source material: a variant compiles its program once, for the
-        // first material it draws, and the extensions read the settings of the source (`sourceMaterial`)
-        const ext = (list?: MaterialExtension[]) => (list || []).map(e => (e.uuid || '') + (e.computeCacheKey !== undefined ? ':' + getOrCall(e.computeCacheKey, m) : '')).join(',')
+        // with the cache key for the source material of each extension that a variant registers: a variant compiles its
+        // program once, for the first material it draws, and the extensions read the settings of the source
+        // (`sourceMaterial`). The key of an extension that is not compatible with a GBufferMaterial (PhysicalMaterial
+        // only, as SSAO's) is no input of the program: it would only split the variants, and make new ones whenever its
+        // settings change.
+        const probe = this.material
+        const ext = (list?: MaterialExtension[]) => (list || []).map(e => {
+            const registered = !!probe && (e.isCompatible === undefined || !!e.isCompatible && !!e.isCompatible(probe))
+            return (e.uuid || '') + (registered && e.computeCacheKey !== undefined ? ':' + getOrCall(e.computeCacheKey, m) : '')
+        }).join(',')
         const key = [channel(m.map), channel(m.alphaMap), m.userData.inverseAlphaMap ? 1 : 0, m.side,
             m.bumpMap ? 1 : 0, m.normalMap ? 1 : 0, (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, m.displacementMap ? 1 : 0,
             m.wireframe ? 1 : 0, (m.alphaTest ?? 0) > 0 ? 1 : 0, m.alphaHash ? 1 : 0,

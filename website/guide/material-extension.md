@@ -655,7 +655,7 @@ const clipExtension: MaterialExtension = {
 }
 ```
 
-`GBufferPlugin` makes one `GBufferMaterial` for each kind of material (`materialVariants`). An extension's `computeCacheKey` for the object's material is part of that kind, so materials with different keys get different programs. As for any material, the key is read again only when the material's version changes (`material.needsUpdate = true`). `FragmentClippingExtensionPlugin` works this way.
+`GBufferPlugin` makes one `GBufferMaterial` for each kind of material (`materialVariants`). The `computeCacheKey` of an extension that is compatible with `GBufferMaterial` is part of that kind, read for the object's material, so materials with different keys get different programs. The keys of the other extensions (PhysicalMaterial only, like SSAO's) are not. Put every define that `onObjectRender` sets from the material's settings in the key: a `GBufferMaterial` draws all the materials of its kind, and a define that changes between them rebuilds its program parameters on every draw. As for any material, the key is read again only when the material's version changes (`material.needsUpdate = true`). `FragmentClippingExtensionPlugin` works this way (its key has the clip mode and inverse).
 
 ## Debugging and Troubleshooting
 
