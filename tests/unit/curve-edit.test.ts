@@ -436,6 +436,8 @@ describe('getCurveEnds, extendCurve, closeCurve (the pen)', () => {
         const spline = tp.closeCurve(new CatmullRomCurve3([v(0, 0, 0), v(1, 1, 0), v(2, 0, 0)])) as CatmullRomCurve3
         expect(spline.closed).toBe(true)
         expect(tp.closeCurve(new CatmullRomCurve3([v(0, 0, 0), v(1, 1, 0)]))).toBeNull()
+        // a 2D SplineCurve has no closed state: three.js draws it open
+        expect(tp.closeCurve(new SplineCurve([new Vector2(0, 0), new Vector2(1, 1), new Vector2(2, 0)]))).toBeNull()
         expect(tp.closeCurve(new LineCurve3(v(0, 0, 0), v(1, 0, 0)))).toBeNull()
         const lines = tp.addCurvePoint(new LineCurve3(v(0, 0, 0), v(2, 0, 0)), 0)!.curve
         tp.setCurveEditPoint(lines, 1, v(1, 1, 0))

@@ -605,12 +605,12 @@ export interface CloseCurveOptions {
 }
 
 /**
- * Close an open curve: a spline (3 or more points) becomes closed, a path gets a curve from its last anchor to its
+ * Close an open curve: a 3D spline (`CatmullRomCurve3`, 3 or more points) becomes closed, a path gets a curve from its last anchor to its
  * first one that shares both vectors (a line when its end curves are lines and there are no handles, else a cubic
  * Bezier with the handles of {@link CloseCurveOptions}), and `autoClose`, so it is still closed when loaded from a file.
  * A curve that is not a path becomes a path. The result is a new
  * curve, as with {@link addCurvePoint}. Null for a closed curve, a curve with fewer than 2 anchors (3 for a straight
- * close), or a spline that is part of a path.
+ * close), a 2D spline (`SplineCurve`, which cannot be closed), or a spline that is part of a path.
  */
 export function closeCurve<T extends Curve<any>>(curve: T, options: CloseCurveOptions = {}): Curve<any> | null {
     const next = cloneCurve(curve)
@@ -620,7 +620,8 @@ export function closeCurve<T extends Curve<any>>(curve: T, options: CloseCurveOp
     if (!ends || ends.closed || !first || !last) return null
     const anchors = points.filter(q => q.kind === 'anchor').length
     if (parts.length === 1 && first.kind === 'spline') {
-        if (first.curve.points.length < 3) return null
+        // a 2D SplineCurve has no `closed` (three.js draws it open)
+        if (!first.curve.isCatmullRomCurve3 || first.curve.points.length < 3) return null
         first.curve.closed = true
         updateCurveArcLengths(next)
         return next

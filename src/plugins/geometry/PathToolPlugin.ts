@@ -536,6 +536,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const bezier = smooth ? null : curveToBezier(curve, index)
         const offsets = bezier && bezier.index >= 0 ? handleOffsets(bezier.curve, bezier.index) : null
         const point = getCurveEditPoints(res.curve)[res.index].vec
+        this._moveCorners(curve, res.curve)
         if (kept) setHandleOffsets(res.curve, res.index, kept)
         if (offsets) this._corners.set(point, offsets)
         this._setCurve(object, res.curve)
@@ -564,6 +565,7 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const kept = smooth ? anchorsOf(curve).map(i => this._corners.get(points[i].vec)) : []
         const offsets = bezier ? anchorsOf(bezier.curve).map(i => handleOffsets(bezier.curve, i)) : []
         const nextPoints = getCurveEditPoints(next)
+        this._moveCorners(curve, next)
         anchorsOf(next).forEach((i, k) => {
             if (kept[k]) setHandleOffsets(next, i, kept[k]!)
             if (offsets[k]) this._corners.set(nextPoints[i].vec, offsets[k]!)
@@ -574,6 +576,20 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         this._changed(object, 'smooth')
         this._record(before, this._snapshot(object))
         return true
+    }
+
+    /**
+     * The kept handles ({@link _corners}) of each anchor of `from` go to the same anchor of `to`, a copy of the curve with
+     * new vectors and the same anchors in the same order
+     */
+    private _moveCorners(from: Curve<any>, to: Curve<any>) {
+        const a = getCurveEditPoints(from), b = getCurveEditPoints(to)
+        const ia = anchorsOf(from), ib = anchorsOf(to)
+        if (ia.length !== ib.length) return
+        ia.forEach((i, k) => {
+            const offsets = this._corners.get(a[i].vec)
+            if (offsets) this._corners.set(b[ib[k]].vec, offsets)
+        })
     }
 
     /** Make the selected point smooth or sharp (the UI button; a double-click on a point does it too) */
@@ -728,11 +744,26 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         this.dispatchEvent({type: 'pointChange', object, change})
     }
 
-    /** A move of the active end with the pen on: its free handle (the one of the next point) moves with it (world) */
+    /**
+     * A move with the pen on, for the free handle of the active end (the one of the next point, world): it moves with the
+     * active end; it turns with the other handle of a smooth end (as `curvePointMover` turns the other handle), its
+     * length stays
+     */
     private _movePending(object: IObject3D, index: number, from: Vector3, to: Vector3) {
-        const ends = getCurveEnds(curveOf(object))
-        if (!this._pending || object !== this._object || !ends || index !== (this._activeEnd === 'start' ? ends.start : this._activeEnd === 'end' ? ends.end : -1)) return
-        this._pending.add(to).sub(from)
+        const curve = curveOf(object), ends = getCurveEnds(curve)
+        const end = !ends ? -1 : this._activeEnd === 'start' ? ends.start : this._activeEnd === 'end' ? ends.end : -1
+        if (!this._pending || object !== this._object || end < 0) return
+        if (index === end) {
+            this._pending.add(to).sub(from)
+            return
+        }
+        const points = getCurveEditPoints(curve), c = points[index]
+        if (c?.kind !== 'control' || c.anchors.length !== 1 || c.anchors[0] !== end) return
+        const a = this._world(object, points[end].vec)
+        const d0 = from.clone().sub(a), d1 = this._pending.clone().sub(a), dir = a.clone().sub(to)
+        const l0 = d0.length(), l1 = d1.length()
+        if (l0 < 1e-9 || l1 < 1e-9 || d0.dot(d1) / (l0 * l1) > -0.9999 || dir.lengthSq() < 1e-18) return
+        this._pending.copy(a).addScaledVector(dir.normalize(), l1)
     }
 
     /** With the pen on: the free handle of the active end is the mirror of its handle in the curve, none for a corner */
@@ -760,6 +791,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
             // an undo of a close with the pen on: the pen goes on from the end again
             if (this._closed()) this._activeEnd = null
             else if (this._pen && !this._activeEnd) this._activeEnd = 'end'
+            // the free handle of a smooth active end: the mirror of its handle, as the pen made it
+            this._syncPending(s.object)
         }
         this._changed(s.object, 'restore')
         if (s.object === this._object) this._update()
