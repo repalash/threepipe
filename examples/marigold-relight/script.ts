@@ -1,9 +1,12 @@
 import {
     _testFinish, _testStart,
+    AmbientLight2,
     BufferGeometry2,
     DataTexture,
+    DirectionalLight2,
     Float32BufferAttribute,
     LinearFilter,
+    LightProbe,
     LinearMipmapLinearFilter,
     LoadingScreenPlugin,
     Mesh2,
@@ -15,6 +18,7 @@ import {
     PointLight2,
     Raycaster,
     RGBAFormat,
+    shaderReplaceString,
     SRGBColorSpace,
     ThreeViewer,
     UnlitMaterial,
@@ -23,9 +27,19 @@ import {
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {createExampleCard} from '../examples-utils/example-card.js'
-import {MarigoldResult, MarigoldTask, MarigoldWeb} from 'webgpu-marigold'
+import {
+    fitLighting,
+    LightingEstimate,
+    linearToSrgb,
+    MarigoldResult,
+    MarigoldTask,
+    MarigoldWeb,
+    shadingScale,
+    srgbToLinear,
+} from 'webgpu-marigold'
 
-// A photo and its Marigold v1.1 maps (normals, depth, albedo, roughness, metallic), precomputed in fp32 at 768 px.
+// A photo and its Marigold v1.1 maps (normals, depth, albedo, roughness, metallic, and from the lighting model linear
+// albedo and shading), precomputed in fp32 at 768 px.
 // Photo: "Gray Fabric Sofa Placed Indoor" by Viaceslav Kat, Pexels License (https://www.pexels.com/photo/1571468/)
 const SAMPLE = {
     photo: 'https://files.threepipe.org/a/c5873f52/marigold-relight-sample-photo.jpg',
@@ -33,6 +47,8 @@ const SAMPLE = {
     normals: 'https://files.threepipe.org/a/7e8b050e/marigold-relight-sample-normals.png',
     material: 'https://files.threepipe.org/a/0c09a8f7/marigold-relight-sample-material.png', // G roughness, B metallic (linear)
     depth: 'https://files.threepipe.org/a/a43d6a59/marigold-relight-sample-depth-rg16.png', // 16-bit depth in R (high) and G (low), 0 near
+    albedoLin: 'https://files.threepipe.org/a/360e2001/marigold-relight-sample-albedo-lin.png', // linear albedo, stored sRGB-encoded
+    shading: 'https://files.threepipe.org/a/aa08485f/marigold-relight-sample-shading.png', // linear shading / its max, stored sRGB-encoded
 }
 const ORT_DIST = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/' // the wasm files of the onnxruntime-web build in the import map
 const MAX_SIZE = 1600 // long edge of the photo and the maps
@@ -45,6 +61,9 @@ interface Maps {
     normals: Uint8ClampedArray // RGBA, camera space x/y/z * 0.5 + 0.5 (x right, y up, z towards the camera)
     material: Uint8ClampedArray // RGBA, G roughness, B metallic
     depth: Float32Array // 0 near .. 1 far, affine-invariant
+    albedoLin: Uint8ClampedArray // RGBA, linear albedo of the lighting model, stored sRGB-encoded
+    shading: Uint8ClampedArray // RGBA, linear shading / shadingMax, stored sRGB-encoded (photo ≈ albedoLin * k * shading + residual)
+    shadingMax: number
 }
 
 async function readImage(src: string | Blob, maxSize = MAX_SIZE) {
@@ -63,11 +82,12 @@ async function readImage(src: string | Blob, maxSize = MAX_SIZE) {
 }
 
 async function loadSample(): Promise<Maps> {
-    const [photo, albedo, normals, material, depth] = await Promise.all(
-        [SAMPLE.photo, SAMPLE.albedo, SAMPLE.normals, SAMPLE.material, SAMPLE.depth].map(async u => readImage(u)))
+    const [photo, albedo, normals, material, depth, albedoLin, shading] = await Promise.all(
+        [SAMPLE.photo, SAMPLE.albedo, SAMPLE.normals, SAMPLE.material, SAMPLE.depth, SAMPLE.albedoLin, SAMPLE.shading].map(async u => readImage(u)))
     const d = new Float32Array(depth.width * depth.height)
     for (let i = 0; i < d.length; i++) d[i] = (depth.data[4 * i] << 8 | depth.data[4 * i + 1]) / 65535
-    return {width: photo.width, height: photo.height, photo: photo.data, albedo: albedo.data, normals: normals.data, material: material.data, depth: d}
+    return {width: photo.width, height: photo.height, photo: photo.data, albedo: albedo.data, normals: normals.data, material: material.data, depth: d,
+        albedoLin: albedoLin.data, shading: shading.data, shadingMax: 1}
 }
 
 /** A photo with no maps yet: flat, facing the camera, the photo as albedo. */
@@ -78,7 +98,39 @@ function flatMaps(photo: ImageData): Maps {
         normals.set([128, 128, 255, 255], 4 * i)
         material.set([255, 200, 0, 255], 4 * i)
     }
-    return {width: photo.width, height: photo.height, photo: photo.data, albedo: photo.data, normals, material, depth: new Float32Array(n).fill(0.5)}
+    return {width: photo.width, height: photo.height, photo: photo.data, albedo: photo.data, normals, material, depth: new Float32Array(n).fill(0.5),
+        albedoLin: photo.data, shading: new Uint8ClampedArray(4 * n).fill(255), shadingMax: 1}
+}
+
+/** The 99.9th percentile of a few samples of arr, for normalising shading into 8 bits. */
+function highValue(arr: Float32Array) {
+    const s: number[] = []
+    for (let i = 0; i < arr.length; i += 17) s.push(arr[i])
+    s.sort((a, b) => a - b)
+    return Math.max(s[Math.floor(0.999 * (s.length - 1))] || 1, 1e-4)
+}
+
+const SRGB_TO_LINEAR = Float32Array.from({length: 256}, (_, i) => srgbToLinear(i / 255))
+
+/**
+ * The light in the photo, from the lighting model's albedo and shading and the normals: the scale k for which
+ * photo ≈ albedo * k * shading, and a fit of the irradiance π * k * shading (SH, and ambient + main light).
+ */
+function estimateLighting(maps: Maps): {scale: number, fit: LightingEstimate} {
+    const n = maps.width * maps.height
+    const A = new Float32Array(3 * n), S = new Float32Array(3 * n), N = new Float32Array(3 * n)
+    for (let i = 0; i < n; i++) {
+        const nx = maps.normals[4 * i] / 127.5 - 1, ny = maps.normals[4 * i + 1] / 127.5 - 1, nz = maps.normals[4 * i + 2] / 127.5 - 1
+        const l = Math.hypot(nx, ny, nz) || 1
+        N[3 * i] = nx / l; N[3 * i + 1] = ny / l; N[3 * i + 2] = nz / l
+        for (let c = 0; c < 3; c++) {
+            A[3 * i + c] = SRGB_TO_LINEAR[maps.albedoLin[4 * i + c]]
+            S[3 * i + c] = SRGB_TO_LINEAR[maps.shading[4 * i + c]] * maps.shadingMax
+        }
+    }
+    const k = shadingScale(maps.photo, A, S, 7)
+    for (let i = 0; i < S.length; i++) S[i] *= k
+    return {scale: k * maps.shadingMax, fit: fitLighting(N, S, {step: 5})}
 }
 
 /** Writes Marigold's float maps into the 8-bit maps. */
@@ -100,6 +152,17 @@ function applyResult(maps: Maps, task: MarigoldTask, r: MarigoldResult) {
         maps.albedo = albedo
         maps.material = material
     }
+    if (task === 'lighting') {
+        const a = r.maps.albedo, s = r.maps.shading, smax = highValue(s), enc = (v: number) => u8(linearToSrgb(Math.min(Math.max(v, 0), 1)))
+        const albedoLin = new Uint8ClampedArray(4 * n), shading = new Uint8ClampedArray(4 * n)
+        for (let i = 0; i < n; i++) {
+            albedoLin.set([enc(a[3 * i]), enc(a[3 * i + 1]), enc(a[3 * i + 2]), 255], 4 * i)
+            shading.set([enc(s[3 * i] / smax), enc(s[3 * i + 1] / smax), enc(s[3 * i + 2] / smax), 255], 4 * i)
+        }
+        maps.albedoLin = albedoLin
+        maps.shading = shading
+        maps.shadingMax = smax
+    }
 }
 
 function makeTexture(data: Uint8ClampedArray, w: number, h: number, srgb: boolean) {
@@ -115,7 +178,13 @@ function makeTexture(data: Uint8ClampedArray, w: number, h: number, srgb: boolea
 }
 
 const settings = {
-    view: 'relit' as 'relit' | 'photo' | 'albedo' | 'normals' | 'roughness' | 'metallic' | 'depth',
+    // relit: the photo's own light plus the edits (no edit shows the photo as it is); pbr: the maps alone, lit in 3D
+    view: 'relit' as 'relit' | 'pbr' | 'photo' | 'albedo' | 'normals' | 'roughness' | 'metallic' | 'depth' | 'shading',
+    photoLight: 1, // gain of the light in the photo (relit view)
+    moveMainLight: false, // take the estimated main light out of the photo and add it back from mainAzimuth/mainElevation
+    mainAzimuth: 0, // degrees, around the vertical, 0 = from the camera
+    mainElevation: 0, // degrees
+    pbrLighting: 'environment' as 'environment' | 'estimated' | 'estimated-sun', // pbr view: env map, the fitted SH light probe, or ambient + main light
     fov: 50, // vertical field of view assumed for the photo
     near: 1, // distance of depth 0
     range: 2.5, // distance from depth 0 to depth 1
@@ -123,7 +192,7 @@ const settings = {
     lightFollows: true,
     lightDistance: 0.5,
     // Run Marigold
-    tasks: {depth: true, normals: true, appearance: true} as Record<MarigoldTask, boolean>,
+    tasks: {depth: true, normals: true, appearance: true, lighting: true} as Record<MarigoldTask, boolean>,
     steps: 4,
     tinyDecoder: false,
     status: 'Sample maps (precomputed)',
@@ -169,8 +238,70 @@ async function init() {
     light.shadow.bias = -0.002
     light.shadow.normalBias = 0.01
 
+    // The lights estimated from the photo: its main light (moved in the relit view, or with the ambient in the pbr view)
+    // and its SH irradiance as a light probe (pbr view). The fit is in the camera's frame at rest, which is the world's.
+    const sun = viewer.scene.addObject(new DirectionalLight2(0xffffff, 1))
+    sun.castShadow = true
+    sun.shadowMapSize.setScalar(2048)
+    sun.shadowFrustum = 4
+    sun.shadow.bias = -0.001
+    sun.shadow.normalBias = 0.01
+    sun.visible = false
+    const ambient = viewer.scene.addObject(new AmbientLight2(0xffffff, 1))
+    ambient.visible = false
+    const probe = new LightProbe()
+    probe.visible = false
+    viewer.scene.add(probe)
+    let lighting: {scale: number, fit: LightingEstimate} | null = null
+
+    // Relit view: out = gain * (photo - main light taken out) + the light of the added lights (point light, moved main
+    // light). The photo is linear, from the GPU's sRGB decode; with no edit (gain 1, nothing taken out, no added light)
+    // this is the photo. The main light is taken out only as far as the photo has it, so its shadows stay dark:
+    // albedo / π * min(irradiance - ambient, main light irradiance), the irradiance being π * k * shading.
+    const photoLight = {
+        tPhotoLight: {value: null as DataTexture | null},
+        tShading: {value: null as DataTexture | null},
+        uShadingScale: {value: 1},
+        uPhotoGain: {value: 1},
+        uPhotoMix: {value: 1},
+        uMainRemove: {value: 0},
+        uMainDir: {value: new Vector3(0, 0, 1)},
+        uMainColor: {value: new Vector3()},
+        uAmbient: {value: new Vector3()},
+    }
+    material.registerMaterialExtensions([{
+        extraUniforms: photoLight,
+        parsFragmentSnippet: `
+            uniform sampler2D tPhotoLight;
+            uniform sampler2D tShading;
+            uniform float uShadingScale;
+            uniform float uPhotoGain;
+            uniform float uPhotoMix;
+            uniform float uMainRemove;
+            uniform vec3 uMainDir;
+            uniform vec3 uMainColor;
+            uniform vec3 uAmbient;
+        `,
+        shaderExtender: (shader) => {
+            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <opaque_fragment>', `
+            #ifdef USE_MAP // the maps are set once the photo is loaded
+            if (uPhotoMix > 0.5) {
+                vec3 photoLinear = texture2D(tPhotoLight, vMapUv).rgb;
+                vec3 photoIrradiance = PI * uShadingScale * texture2D(tShading, vMapUv).rgb;
+                vec3 worldNormal = inverseTransformDirection(normal, viewMatrix);
+                vec3 mainIrradiance = uMainColor * max(dot(worldNormal, uMainDir), 0.0);
+                vec3 mainOut = diffuseColor.rgb * RECIPROCAL_PI * min(max(photoIrradiance - uAmbient, 0.0), mainIrradiance);
+                outgoingLight += uPhotoGain * max(photoLinear - uMainRemove * mainOut, 0.0);
+            }
+            #endif
+            `, {prepend: true})
+        },
+        isCompatible: (m) => m === material,
+        computeCacheKey: 'marigold-photo-light',
+    }])
+
     let maps: Maps = await loadSample()
-    let textures: Record<'photo' | 'albedo' | 'normals' | 'material', DataTexture> | null = null
+    let textures: Record<'photo' | 'albedo' | 'normals' | 'material' | 'albedoLin' | 'shading', DataTexture> | null = null
     let viewTexture: DataTexture | null = null
 
     function updateTextures() {
@@ -181,13 +312,57 @@ async function init() {
             albedo: makeTexture(maps.albedo, w, h, true),
             normals: makeTexture(maps.normals, w, h, false),
             material: makeTexture(maps.material, w, h, false),
+            albedoLin: makeTexture(maps.albedoLin, w, h, true), // sRGB-encoded: the GPU decodes it to linear
+            shading: makeTexture(maps.shading, w, h, true),
         }
-        material.map = textures.albedo
         material.normalMap = textures.normals
         material.roughnessMap = textures.material // three.js reads roughness from G
         material.metalnessMap = textures.material // and metalness from B
-        material.setDirty()
+        photoLight.tPhotoLight.value = textures.photo
+        photoLight.tShading.value = textures.shading
+        lighting = estimateLighting(maps)
+        console.log('Marigold lighting', lighting.scale, lighting.fit)
+        const d = lighting.fit.direction
+        settings.mainAzimuth = Math.round(Math.atan2(d[0], d[2]) * 180 / Math.PI)
+        settings.mainElevation = Math.round(Math.asin(Math.max(-1, Math.min(1, d[1]))) * 180 / Math.PI)
         updateView()
+    }
+
+    // The lights of the current view, from the settings and the lighting estimate
+    function updateLights() {
+        const relit = settings.view === 'relit', pbr = settings.view === 'pbr', fit = lighting?.fit
+        // relit: the albedo of the lighting model, which goes with its shading; pbr: the albedo of the appearance model
+        const map = relit ? textures!.albedoLin : textures!.albedo
+        if (material.map !== map) {
+            material.map = map
+            material.setDirty()
+        }
+        photoLight.uPhotoMix.value = relit ? 1 : 0
+        photoLight.uPhotoGain.value = settings.photoLight
+        photoLight.uShadingScale.value = lighting?.scale ?? 1
+        photoLight.uMainRemove.value = relit && settings.moveMainLight ? 1 : 0
+        if (fit) {
+            photoLight.uMainDir.value.fromArray(fit.direction)
+            photoLight.uMainColor.value.fromArray(fit.directional)
+            photoLight.uAmbient.value.fromArray(fit.ambient)
+            // three.js lights give irradiance color * intensity (* n.l), as the fit
+            const m = Math.max(...fit.directional, 1e-6), a = Math.max(...fit.ambient, 1e-6)
+            sun.color.setRGB(fit.directional[0] / m, fit.directional[1] / m, fit.directional[2] / m)
+            sun.intensity = m
+            ambient.color.setRGB(fit.ambient[0] / a, fit.ambient[1] / a, fit.ambient[2] / a)
+            ambient.intensity = a
+            fit.sh.forEach((c, i) => probe.sh.coefficients[i].set(c[0], c[1], c[2]))
+        }
+        const az = settings.mainAzimuth * Math.PI / 180, el = settings.mainElevation * Math.PI / 180
+        const center = new Vector3(0, 0, -(settings.near + settings.range * 0.5))
+        sun.position.set(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).multiplyScalar(5).add(center)
+        sun.lookAt(center)
+        sun.visible = !!fit && (relit && settings.moveMainLight || pbr && settings.pbrLighting === 'estimated-sun')
+        ambient.visible = !!fit && pbr && settings.pbrLighting === 'estimated-sun'
+        probe.visible = !!fit && pbr && settings.pbrLighting === 'estimated'
+        sun.setDirty()
+        ambient.setDirty()
+        viewer.setDirty()
     }
 
     // The debug views show the values of a map as they are (an sRGB texture is not converted for the screen)
@@ -195,10 +370,13 @@ async function init() {
         viewTexture?.dispose()
         viewTexture = null
         const v = settings.view
-        if (v === 'relit') {
+        if (v === 'relit' || v === 'pbr') {
             mesh.material = material
+            // the env map would be extra light on top of the photo: off in the relit view (its slider can add it)
+            viewer.scene.environmentIntensity = v === 'pbr' && settings.pbrLighting === 'environment' ? 0.25 : 0
+            updateLights()
         } else {
-            let tex = v === 'photo' ? textures!.photo : v === 'albedo' ? textures!.albedo : null
+            let tex = v === 'photo' ? textures!.photo : v === 'albedo' ? textures!.albedo : v === 'shading' ? textures!.shading : null
             if (!tex) {
                 const n = maps.width * maps.height, o = new Uint8ClampedArray(4 * n)
                 for (let i = 0; i < n; i++) {
@@ -256,7 +434,7 @@ async function init() {
             old.dispose()
             o.setDirty()
         }
-        viewer.setDirty()
+        updateLights() // the main light aims at the middle of the mesh
     }
 
     function resetCamera() {
@@ -328,7 +506,7 @@ async function init() {
     let running = false
     async function runMarigold() {
         if (running) return
-        const tasks = (['depth', 'normals', 'appearance'] as MarigoldTask[]).filter(t => settings.tasks[t])
+        const tasks = (['depth', 'normals', 'appearance', 'lighting'] as MarigoldTask[]).filter(t => settings.tasks[t])
         if (!tasks.length) return
         if (!await MarigoldWeb.isSupported()) {
             await viewer.dialog.alert('Marigold needs WebGPU with 16-bit float shaders (shader-f16): try a recent Chrome or Edge.')
@@ -373,14 +551,23 @@ async function init() {
     createExampleCard(viewer, {
         description: [
             'Relights a photo in 3D with the maps Marigold v1.1 predicts from it: depth makes the mesh, normals, albedo, roughness and metallic make the material. Move the pointer to move the light.',
+            'Relit keeps the light of the photo (with no edit it is the photo) and adds the edits: a light, the photo light gain, or its main light moved, estimated from the shading and normals. PBR shows the maps alone, lit by an env map or the estimated light.',
             'Run Marigold computes the maps in the browser (WebGPU, onnxruntime-web). Open or drop a photo of your own. Sample photo by Viaceslav Kat (Pexels).',
         ],
         actions: [
             {type: 'dropdown', label: 'View', property: [settings, 'view'], onChange: updateView, children: [
-                'relit', 'photo', 'albedo', 'normals', 'roughness', 'metallic', 'depth'].map(v => ({label: v[0].toUpperCase() + v.slice(1), value: v}))},
+                'relit', 'pbr', 'photo', 'albedo', 'normals', 'roughness', 'metallic', 'depth', 'shading'].map(v => ({label: v === 'pbr' ? 'PBR' : v[0].toUpperCase() + v.slice(1), value: v}))},
             {type: 'checkbox', label: 'Light follows pointer', property: [settings, 'lightFollows']},
             {type: 'slider', label: 'Light intensity', bounds: [0, 10], stepSize: 0.1, property: [light, 'intensity'], onChange: () => light.setDirty()},
             {type: 'slider', label: 'Environment', bounds: [0, 2], stepSize: 0.05, property: [viewer.scene, 'environmentIntensity'], onChange: () => viewer.setDirty()},
+            {type: 'folder', label: 'Light of the photo', children: [
+                {type: 'slider', label: 'Photo light', bounds: [0, 2], stepSize: 0.05, property: [settings, 'photoLight'], onChange: updateLights},
+                {type: 'checkbox', label: 'Move main light', property: [settings, 'moveMainLight'], onChange: updateLights},
+                {type: 'slider', label: 'Main light azimuth', bounds: [-180, 180], stepSize: 1, property: [settings, 'mainAzimuth'], onChange: updateLights},
+                {type: 'slider', label: 'Main light elevation', bounds: [-90, 90], stepSize: 1, property: [settings, 'mainElevation'], onChange: updateLights},
+                {type: 'dropdown', label: 'PBR lighting', property: [settings, 'pbrLighting'], onChange: updateView, children: [
+                    {label: 'Environment map', value: 'environment'}, {label: 'Estimated (SH probe)', value: 'estimated'}, {label: 'Estimated (ambient + main light)', value: 'estimated-sun'}]},
+            ]},
             {type: 'folder', label: 'Depth mesh', children: [
                 {type: 'slider', label: 'Field of view', bounds: [20, 90], stepSize: 1, property: [settings, 'fov'], onChange: () => { updateMesh(); resetCamera() }},
                 {type: 'slider', label: 'Depth range', bounds: [0.2, 6], stepSize: 0.1, property: [settings, 'range'], onChange: () => updateMesh()},
@@ -392,6 +579,7 @@ async function init() {
                 {type: 'checkbox', label: 'Depth', property: [settings.tasks, 'depth']},
                 {type: 'checkbox', label: 'Normals', property: [settings.tasks, 'normals']},
                 {type: 'checkbox', label: 'Albedo and material', property: [settings.tasks, 'appearance']},
+                {type: 'checkbox', label: 'Lighting (albedo, shading)', property: [settings.tasks, 'lighting']},
                 {type: 'slider', label: 'Steps', bounds: [1, 4], stepSize: 1, property: [settings, 'steps']},
                 {type: 'checkbox', label: 'Tiny decoder (fast, approximate)', property: [settings, 'tinyDecoder']},
                 {type: 'button', label: 'Run Marigold', icon: 'play', value: runMarigold},

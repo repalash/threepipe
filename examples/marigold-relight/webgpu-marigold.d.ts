@@ -1,8 +1,8 @@
-// Types of webgpu-marigold v0.1.0 (https://github.com/repalash/webgpu-marigold), loaded from threepipe cloud by the import map:
-// https://files.threepipe.org/p/marigold-webgpu/v0.1.0/marigold-webgpu.d.ts
+// Types of webgpu-marigold v0.2.0 (https://github.com/repalash/webgpu-marigold), loaded from threepipe cloud by the import map:
+// https://files.threepipe.org/p/marigold-webgpu/v0.2.0/marigold-webgpu.d.ts
 declare module 'webgpu-marigold' {
-    export type MarigoldTask = 'normals' | 'depth' | 'appearance';
-    type TargetSpace = 'normals' | 'depth' | 'srgb' | 'stack';
+    export type MarigoldTask = 'normals' | 'depth' | 'appearance' | 'lighting';
+    type TargetSpace = 'normals' | 'depth' | 'srgb' | 'linear' | 'stack';
     interface Target {
         name: string;
         space: TargetSpace;
@@ -16,7 +16,10 @@ declare module 'webgpu-marigold' {
     export interface MarigoldResult {
         width: number;
         height: number;
-        /** normals and albedo: H*W*3 interleaved, rows top to bottom. depth (0 near .. 1 far, affine-invariant), roughness and metallic: H*W. */
+        /**
+         * Rows top to bottom. normals, albedo, shading, residual: H*W*3 interleaved; depth (0 near .. 1 far, affine-invariant),
+         * roughness, metallic: H*W. albedo is sRGB from 'appearance' and linear from 'lighting'.
+         */
         maps: Record<string, Float32Array>;
         /** ms spent in each stage: pre, encode, unet, decode */
         timings: Record<string, number>;
@@ -25,6 +28,8 @@ declare module 'webgpu-marigold' {
     export const ddimTimesteps: (n: number, T?: number) => number[];
     export function ddimStep(ac: Float64Array, v: ArrayLike<number>, t: number, x: Float32Array, n: number, T?: number): Float32Array<ArrayBuffer>;
     export function gaussian(n: number, seed?: number): Float32Array<ArrayBuffer>;
+    /** Resizes planar float images (C x H x W) like PyTorch's bilinear `interpolate` (align_corners false), with `aa` its antialias option. */
+    export function resample(src: Float32Array, C: number, H: number, W: number, OH: number, OW: number, aa: boolean): Float32Array<ArrayBuffer>;
     /** RGBA bytes (rows top to bottom) -> the VAE input: planar [-1, 1], long edge resized to `res`, replicate padded to a multiple of 8. */
     export function preprocess(rgba: ArrayLike<number>, W: number, H: number, res: number): {
         data: Float32Array<ArrayBuffer>;
@@ -98,5 +103,50 @@ declare module 'webgpu-marigold' {
         /** Runs one task on an RGBA image (rows top to bottom). Call {@link load} for the task (and decoder) first. */
         predict(rgba: ArrayLike<number>, W: number, H: number, { task, steps, resolution, seed, noise, matchInputResolution, decoder, onStep }?: MarigoldPredictOptions): Promise<MarigoldResult>;
     }
-    export {};
+    /** sRGB-encoded value in [0, 1] to linear (the sRGB EOTF). */
+    export const srgbToLinear: (c: number) => number;
+    /** linear value to sRGB-encoded. */
+    export const linearToSrgb: (c: number) => number;
+    /**
+     * The scale k for which photo ≈ albedo * k * shading (Marigold's shading is up to a scale, its albedo is not): the median
+     * of luminance(photo) / luminance(albedo * shading) over the pixels where albedo * shading is not dark, so the residual
+     * (highlights) does not pull it up.
+     * @param photo - RGBA bytes, sRGB (rows top to bottom), the same size as the maps
+     * @param albedo - linear H*W*3, from the 'lighting' task
+     * @param shading - linear H*W*3, from the 'lighting' task
+     */
+    export function shadingScale(photo: ArrayLike<number>, albedo: Float32Array, shading: Float32Array, step?: number): number;
+    /**
+     * The irradiance basis of three.js `shGetIrradianceAt` / `SphericalHarmonics3.getIrradianceAt` (the cosine-convolved
+     * real SH, coefficient order y, z, x, xy, yz, 3z²-1, xz, x²-y²): irradiance(n) = Σ coefficient[i] * basis[i](n).
+     */
+    export function shIrradianceBasis(x: number, y: number, z: number, out?: Float64Array<ArrayBuffer>): Float64Array<ArrayBuffer>;
+    export interface LightingEstimate {
+        /** 9 RGB coefficients for a three.js `LightProbe` (`sh.coefficients[i].set(...sh[i])`), in the camera frame of the normals */
+        sh: [number, number, number][];
+        /** the main light of an ambient + directional fit: direction towards the light (unit, camera frame) */
+        direction: [number, number, number];
+        /** its irradiance (three.js `DirectionalLight` color * intensity) */
+        directional: [number, number, number];
+        /** the constant irradiance around it (three.js `AmbientLight` color * intensity) */
+        ambient: [number, number, number];
+        /** relative RMS error of the SH fit and of the ambient + directional fit (0 is exact) */
+        error: {
+            sh: number;
+            directional: number;
+        };
+    }
+    /**
+     * Fits the lighting of a photo from its normals and diffuse shading: a 9-coefficient SH irradiance (three.js `LightProbe`)
+     * by least squares, and from its first band the main light direction, with an ambient + directional fit along it.
+     * Only the directions the visible surfaces face are constrained; a small ridge keeps the rest near zero.
+     * @param normals - H*W*3 camera-space unit normals (the 'normals' task)
+     * @param shading - H*W*3 linear shading times its scale (`shadingScale`), so that irradiance = π * shading
+     * @param options.step - use every step-th pixel (default 2); options.mask - per pixel weight (0 skips)
+     */
+    export function fitLighting(normals: Float32Array, shading: Float32Array, { step, mask, ridge }?: {
+        step?: number | undefined;
+        mask?: ArrayLike<number> | undefined;
+        ridge?: number | undefined;
+    }): LightingEstimate;
 }
