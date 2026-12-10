@@ -143,7 +143,12 @@ export class FrameFadePlugin
 
     setDirty() {
         super.setDirty()
-        if (this.isDisabled()) return
+        if (this.isDisabled()) {
+            // disable() lands here and skips the pass (pass.enabled): the saved frame is of the view before, it must
+            // not be shown again when the fade is turned on (after an animation, for example)
+            this.stopTransition()
+            return
+        }
         this._viewer?.setDirty()
     }
 
@@ -175,8 +180,9 @@ export class FrameFadePlugin
     }
 
     protected _beforeRender(): boolean {
-        if (!super._beforeRender() || !this._pass) return false
+        if (!this._pass) return false
 
+        // before the pass is skipped, as in setDirty: off while the pointer drags on the canvas, which calls no setDirty
         if (this.isDisabled()) this.stopTransition()
 
         if (this._pass.fadeTimeState < 0.001) {
@@ -186,7 +192,7 @@ export class FrameFadePlugin
                 this._target = undefined
             }
         }
-        return true
+        return super._beforeRender()
     }
 
 }

@@ -142,14 +142,14 @@ export class MaterialConfiguratorBasePlugin extends AViewerPluginSync<{'refreshU
         if (!popmotion) {
             throw new Error('MaterialConfiguratorBasePlugin - PopmotionPlugin is required for animation, please add it to the viewer.')
         }
-        this._viewer?.getPlugin(FrameFadePlugin)?.disable(MaterialConfiguratorBasePlugin.PluginType)
+        const rm = this._viewer?.renderManager // to blend the textures (lerpTexture)
         const anim = popmotion.animateNumber({
             duration,
             onUpdate: (v, dv) => {
-                this.applyVariation(variations, matUuidOrIndex, true, {t: v, dt: dv})
+                this.applyVariation(variations, matUuidOrIndex, true, {t: v, dt: dv, rm})
             },
             onComplete: () => {
-                this.applyVariation(variations, matUuidOrIndex, true, {t: 1, dt: 0})
+                this.applyVariation(variations, matUuidOrIndex, true, {t: 1, dt: 0, rm})
             },
             onEnd: ()=>{
                 if (variations._animation !== anim) return
@@ -157,8 +157,15 @@ export class MaterialConfiguratorBasePlugin extends AViewerPluginSync<{'refreshU
             },
         })
         variations._animation = anim
-        await variations._animation?.promise
-        this._viewer?.getPlugin(FrameFadePlugin)?.enable(MaterialConfiguratorBasePlugin.PluginType)
+        // the frame fade would show the last frame again at each step: off until this animation ends. Its own key, so
+        // that another one that ends (or is stopped) meanwhile does not turn it on again.
+        const frameFade = this._viewer?.getPlugin(FrameFadePlugin)
+        frameFade?.disable(anim)
+        try {
+            await anim.promise
+        } finally {
+            frameFade?.enable(anim)
+        }
     }
 
     /**

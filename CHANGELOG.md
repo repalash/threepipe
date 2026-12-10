@@ -57,6 +57,9 @@ All notable changes to this project will be documented in this file.
 - Fix the map being dropped on glTF export when `displacementScale` or `lightMapIntensity` is `0` but a map is set (`GLTFMaterialsDisplacementMapExtension`, `GLTFMaterialsLightMapExtension`)
 - Fix empty `WEBGI_materials_alphamap` / `WEBGI_materials_lightmap` / `WEBGI_materials_displacementmap` extensions being written to every material on glTF export
 - `GLTFDracoExportPlugin`(plugin-gltf-transform): register `EXT_materials_bump`, the bump map was dropped from materials in the glTF-Transform round-trip (draco export)
+- `MaterialConfiguratorPlugin`: a swatch clicked while another variation animated sometimes did not show its change until its animation ended: the first animation to end (or one stopped by the next click) turned `FrameFadePlugin` on again, and each step of the other then showed the last frame again. Each animation now keeps the frame fade off with its own key. The swatch animation also blends the textures (it had no render manager for `lerpTexture`, which warned at each step)
+- `PopmotionPlugin` and `GLTFAnimationPlugin` now turn `FrameFadePlugin` off while they animate, as they were meant to: they looked it up as `'FrameFade'`, a name it does not have. `GLTFAnimationPlugin` turns it on again with the key it turned it off with, and both turn it on again when they are removed during an animation. Removing `PopmotionPlugin` stops its running animations, so their promises settle
+- `FrameFadePlugin`: a fade cut off by `disable()` stops, instead of going on with its old saved frame when the plugin is turned on again (after an animation, for example)
 
 
 ### Changed

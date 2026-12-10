@@ -248,7 +248,15 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         window.removeEventListener('wheel', this._wheel)
         window.removeEventListener('scroll', this._scroll)
         this._pointerDragHelper.element = undefined
+        // _postFrame, which turns the frame fade on again, does not run anymore
+        this._releaseFrameFade(viewer)
         return super.onRemove(viewer)
+    }
+
+    private _releaseFrameFade(viewer: ThreeViewer) {
+        if (!this._fadeDisabled) return
+        viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')?.enable(this)
+        this._fadeDisabled = false
     }
 
     public onStateChange(): void {
@@ -408,10 +416,7 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         else this._viewer?.setDirty()
         this._lastAnimId = ''
 
-        if (this._viewer && this._fadeDisabled) {
-            this._viewer.getPlugin<FrameFadePlugin>('FrameFade')?.enable(this)
-            this._fadeDisabled = false
-        }
+        if (this._viewer) this._releaseFrameFade(this._viewer)
 
     }
 
@@ -442,10 +447,7 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         if (this.isDisabled() || this._animations.length < 1 || this._animationState !== 'playing'/* && !scrollAnimate && !dragAnimate && !pageScrollAnimate && !timelineRunning*/) {
             this._lastFrameTime = 0
             // console.log('not anim')
-            if (this._fadeDisabled) {
-                this._viewer.getPlugin<FrameFadePlugin>('FrameFade')?.enable(this)
-                this._fadeDisabled = false
-            }
+            this._releaseFrameFade(this._viewer)
             return
         }
 
@@ -596,9 +598,9 @@ export class GLTFAnimationPlugin extends AViewerPluginSync<GLTFAnimationPluginEv
         this._viewer.setDirty()
 
         if (!this._fadeDisabled) {
-            const ff = this._viewer.getPlugin<FrameFadePlugin>('FrameFade')
+            const ff = this._viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')
             if (ff) {
-                ff.disable(GLTFAnimationPlugin.PluginType)
+                ff.disable(this)
                 this._fadeDisabled = true
             }
         }
