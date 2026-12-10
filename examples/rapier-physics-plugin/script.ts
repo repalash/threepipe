@@ -66,11 +66,12 @@ async function init() {
     const red = mat('#e8302a'), white = mat('#f2f2f0'), blue = mat('#2f6fdf'), yellow = mat('#f5b829'), wood = mat('#c8955a', 0.7)
     const steel = mat('#5d6570', 0.35, 0.6)
 
-    /** A mesh with a body component (an 'auto' collider from its geometry). */
+    /** A mesh with a body component (an 'auto' collider from its geometry). The settings go in as the component's initial
+     * state: the components run already, so a body starts as it is added (`startAsleep` set after that would wait for the
+     * next start). */
     const body = (mesh: Mesh, name: string, setup: Partial<Pick<PhysicsBodyComponent, 'mass' | 'startAsleep' | 'angularDamping' | 'type' | 'ccd'>> = {}) => {
         mesh.castShadow = mesh.receiveShadow = true
         mesh.name = name
-        // the state given at once: startAsleep is read when the body is made
         return ecp.addComponent(viewer.scene.addObject(mesh), {type: PhysicsBodyComponent.ComponentType, state: {...setup}}).component as PhysicsBodyComponent
     }
 
@@ -176,9 +177,7 @@ async function init() {
             dumbbell.add(part)
             ecp.addComponent(part, PhysicsColliderComponent) // a cylinder and two spheres ('auto')
         }
-        const c = ecp.addComponent(dumbbell, PhysicsBodyComponent).component
-        c.mass = 30
-        c.angularDamping = 1.5
+        ecp.addComponent(dumbbell, {type: PhysicsBodyComponent.ComponentType, state: {mass: 30, angularDamping: 1.5}})
     }
 
     // the sweeper: a kinematic body, moved by code; the plugin moves its body after it, pushing whatever it meets
@@ -194,7 +193,7 @@ async function init() {
         sweeper.add(part)
         ecp.addComponent(part, PhysicsColliderComponent)
     }
-    ecp.addComponent(sweeper, PhysicsBodyComponent).component.type = 'kinematic'
+    ecp.addComponent(sweeper, {type: PhysicsBodyComponent.ComponentType, state: {type: 'kinematic'}})
     const spin = {on: false, speed: 1.6}
     viewer.addEventListener('preFrame', e => {
         if (!spin.on || !ecp.running) return
