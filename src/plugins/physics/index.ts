@@ -1,7 +1,7 @@
 export * from './types'
 export {APhysicsComponent, startedPhysicsComponents} from './components/APhysicsComponent'
 export {PhysicsBodyComponent, physicsBodyTypes, type PhysicsBodyType} from './components/PhysicsBodyComponent'
-export {PhysicsColliderComponent, physicsColliderShapes, physicsAxes, type PhysicsColliderShape, type PhysicsAxis} from './components/PhysicsColliderComponent'
+export {PhysicsColliderComponent, physicsColliderDefaults, physicsColliderShapes, physicsAxes, type PhysicsColliderShape, type PhysicsAxis} from './components/PhysicsColliderComponent'
 export {PhysicsJointComponent, physicsMotorModes, type PhysicsMotorMode} from './components/PhysicsJointComponent'
 export {CharacterControllerComponent, characterShapes, characterModes, type CharacterShape, type CharacterMode} from './components/CharacterControllerComponent'
 export {RagdollComponent, type RagdollPart} from './components/RagdollComponent'

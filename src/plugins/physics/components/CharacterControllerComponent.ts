@@ -20,8 +20,12 @@ export type CharacterMode = typeof characterModes[number]
  *   impulses: everything can push it.
  *
  * The object's origin is at the character's feet: the capsule (or box) floats {@link stepHeight} above them (the spring's
- * rest) and reaches up to {@link height}. Movement is in world space; {@link up} is the character's up. The object's
- * rotation is left to the game (turn the model to face the motion).
+ * rest) and reaches up to {@link height}. On an engine's own controller (`capabilities.characterController` is
+ * 'engine', a 'kinematic' character on Rapier) the capsule reaches down to the feet instead and the engine climbs steps
+ * up to {@link stepHeight} (autostep): the space under the core movers' capsule is solid there, so an obstacle lower than
+ * `stepHeight` is touched (and stepped onto) rather than passed over. Set the plugin's engine option off (Rapier:
+ * `engineCharacters`) for the core movers' shape on every engine. Movement is in world space; {@link up} is the
+ * character's up. The object's rotation is left to the game (turn the model to face the motion).
  */
 export class CharacterControllerComponent extends APhysicsComponent {
     static ComponentType = 'CharacterControllerComponent'

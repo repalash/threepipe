@@ -12,5 +12,4 @@ export {
 export {CannonDebugView} from './CannonDebugView'
 export {cannonShapes, cannonHull, inflateShape, type CannonShapePart, type CannonShapeOptions} from './cannonShapes'
 export {createCannonJoint, createConstraintClasses, withAlignedPose, hingeAngle, type CannonJoint, type JointFrame, type CannonConstraintClasses} from './cannonJoints'
-export {LegacyCannon3DBodyComponent, LegacyCannon3DShapeComponent, LegacyCannonRagdollComponent, legacyCannonComponents} from './legacyComponents'
 export type {CannonModule, CANNON} from './types'

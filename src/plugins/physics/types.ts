@@ -1,4 +1,4 @@
-import type {Object3D, Quaternion, Vector3} from 'three'
+import type {EventListener, Object3D, Quaternion, Vector3} from 'three'
 import type {IObject3D} from '../../core'
 import type {ThreeViewer} from '../../viewer'
 import type {AViewerPluginEventMap} from '../../viewer/AViewerPlugin'
@@ -334,6 +334,11 @@ export interface IPhysicsPlugin {
      * the components, in a stable order. Engine state is never restored (no engine has a rollback).
      */
     reset(): void
+
+    // events (PhysicsPluginEventMap): after each fixed step, guarded (a listener that throws is reported and stops nothing)
+    addEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, IPhysicsPlugin>): void
+    removeEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, IPhysicsPlugin>): void
+    hasEventListener<T extends Extract<keyof PhysicsPluginEventMap, string>>(type: T, listener: EventListener<PhysicsPluginEventMap[T], T, IPhysicsPlugin>): boolean
 
     // bodies
     hasBody(object: Object3D): boolean

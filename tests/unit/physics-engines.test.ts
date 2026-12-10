@@ -931,6 +931,53 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(ctx.plugin.bodyCount).toBe(0)
     })
 
+    test('a ragdoll of a character lying down (its height along z) measures it as standing: the same parts and radii', () => {
+        const ctx = setup(engine)
+        const {root} = humanoid()
+        root.position.set(0, 0.3, 1)
+        root.rotation.x = -Math.PI / 2 // on its back
+        root.updateMatrixWorld(true)
+        ctx.add(root)
+        const ragdoll = ctx.ecp.addComponent(root as any, tp.RagdollComponent).component
+        expect(ragdoll.parts.length).toBe(12)
+        // measured along y it was 0.15 m tall: every radius clamped to 0.0002
+        expect(ragdoll.parts.find(p => p.bone.name === 'LeftUpLeg')!.radius).toBeCloseTo(0.07, 2)
+    })
+
+    test('a ragdoll uses every skeleton under the object: a second one (a tail) gets its own root part', () => {
+        const ctx = setup(engine)
+        const {root} = humanoid()
+        root.position.set(0, 0.5, 0)
+        root.updateMatrixWorld(true)
+        // a tail with its own skeleton and mesh
+        const tail: Bone[] = []
+        for (let i = 0; i < 3; i++) {
+            const b = new Bone()
+            b.name = 'Tail' + i
+            if (i) b.position.set(0, 0, -0.3)
+            else b.position.set(0, 1, -0.1)
+            ;(i ? tail[i - 1] : root).add(b)
+            tail.push(b)
+        }
+        root.updateMatrixWorld(true)
+        const tailMesh = new SkinnedMesh(new BufferGeometry())
+        root.add(tailMesh)
+        tailMesh.bind(new Skeleton(tail))
+        ctx.add(root)
+        const ragdoll = ctx.ecp.addComponent(root as any, tp.RagdollComponent).component
+        // the humanoid's 12, and the tail's 2 segments (its end is a leaf)
+        expect(ragdoll.parts.length).toBe(14)
+        const roots = ragdoll.parts.filter(p => !p.parent)
+        expect(roots.map(p => p.bone.name).sort()).toEqual(['Hips', 'Tail0'])
+        expect(ragdoll.parts.find(p => p.bone.name === 'Tail1')!.parent!.bone.name).toBe('Tail0')
+        const t1 = tail[1].getWorldPosition(new Vector3())
+        ctx.frames(60)
+        // the tail fell with its bodies; stop puts it back
+        expect(tail[1].getWorldPosition(new Vector3()).y).toBeLessThan(t1.y - 0.3)
+        ctx.ecp.stop()
+        expect(tail[1].getWorldPosition(new Vector3()).distanceTo(t1)).toBeLessThan(1e-6)
+    })
+
     test('a ragdoll at rest keeps its bones on its bodies when something else (an animation playing on) turns them', () => {
         const ctx = setup(engine)
         const {root, hips, head} = humanoid()
