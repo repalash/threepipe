@@ -184,19 +184,20 @@ the joints' frames stay in the objects' frames. The inertia comes from the colli
 Friction is Coulomb's
 (mu times each contact's normal force, as on Rapier: a box sliding at 4 m/s on friction 0.5 stops in 1.6 m on both), and
 force caps are in N: `jointMaxForce`, a `jointBuilt` listener's `maxForce`, a revolute motor's `motorMaxForce` (N m).
-Contacts are soft (cannon-es's defaults) and its solver has no warm starting: in a tall stack the contact forces, and
-the friction they bound, converge over more iterations than the default 10, so tall stacks sway and creep more than on
-Rapier and stay awake longer. They benefit from more `solverIterations`.
+Contacts are soft (cannon-es's defaults). The solver warm-starts the contacts (0.22: each starts from 0.7 of its last
+impulse, `world.warmStarting`, `world.warmStartingFactor`), but in a tall stack the contact forces, and the friction
+they bound, still converge over more iterations than the default 10, so tall stacks sway and creep more than on Rapier
+and stay awake longer. They benefit from more `solverIterations`.
 
 ## Notes
 
 - **Cost.** cannon-es is pure JavaScript, and box-against-box contacts are its expensive case. The demolition example's
-  tower (360 boxes on 24 rings), awake, takes about 30 ms a step in Node at 10 solver iterations, and its stacked blocks
-  jitter enough that none falls asleep within 2 s (with 40 iterations: asleep within 6 s); Rapier takes about 5 ms a
-  step while the same tower settles and has it asleep within 2 s. For big stacks, use Rapier, fewer bodies, more
+  tower (360 boxes on 24 rings), awake, takes 30 to 90 ms a step in Node at 10 solver iterations (by the machine), and
+  its stacked blocks jitter enough that most stay awake (336 at 6 s; with 40 iterations, a third more a step: all asleep
+  within 4 s); Rapier takes about 5 ms a step while the same tower settles and has it asleep within 2 s. For big stacks, use Rapier, fewer bodies, more
   `solverIterations`, or start them asleep (`startAsleep`).
 
-- Needs `@threepipe/cannon-es` 0.21.1 (the peer dependency). Upstream cannon-es 0.20 does not run: it has no
+- Needs `@threepipe/cannon-es` 0.22 (the peer dependency). Upstream cannon-es 0.20 does not run: it has no
   `Body.alignCenterOfMass` (a dynamic body turns about its centre of mass here). Besides, its contact events stop once the page made 32,768 shapes (touch, hit and sensor events with them; a
   9,800-triangle static mesh makes 9,800 shapes a play), and its solver capped each step's impulse with the force, so
   friction, joint caps and motors act step-rate times stronger (at 120 Hz a friction of 0.01 tips a sliding box over, a
