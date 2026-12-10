@@ -8,7 +8,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
-- NA
+- `blendViewport(blend, scene?)`: the view Blender opens a file with, its saved 3D viewport (perspective or orthographic: place, rotation, centre, angle) or the scene camera it looked through, ported from Blender's `ED_view3d_to_m4` and `BKE_camera_params_from_view3d`.
 
 ## [0.4.0] - 2026-11-26
 
