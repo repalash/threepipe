@@ -478,6 +478,8 @@ export class RapierPhysics {
     private readonly _tmpRot2 = new Quaternion()
     private readonly _tmpRot3 = new Quaternion()
     private readonly _tmpScale = new Vector3()
+    /** The parent's translation from _refreshParent's decompose: not _tmpPos, the pose _sync hands to _write. */
+    private readonly _tmpParentPos = new Vector3()
 
     /**
      * The start poses of the interpolation, before the frame's last step (or every step). A sleeping body's pose is
@@ -717,7 +719,7 @@ export class RapierPhysics {
             if (!isIdentity(p.matrixWorld)) {
                 b._parentInv = (b._parentInv ?? new Matrix4()).copy(p.matrixWorld).invert()
                 b._parentRotInv = b._parentRotInv ?? new Quaternion()
-                p.matrixWorld.decompose(this._tmpPos, b._parentRotInv, this._tmpScale)
+                p.matrixWorld.decompose(this._tmpParentPos, b._parentRotInv, this._tmpScale)
                 b._parentRotInv.invert()
                 return
             }
