@@ -247,6 +247,7 @@ export default defineConfig({
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
           {text: 'Rapier Physics', link: 'package/rapier'},
           {text: 'Cannon Physics', link: 'package/cannon'},
+          {text: 'Vehicle Damage (car crash deformation)', link: 'package/vehicle-damage'},
         ]
       },
     ],

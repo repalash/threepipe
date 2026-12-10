@@ -28,6 +28,8 @@
             "@threepipe/rapier": ["../plugins/rapier/src"],
             "@threepipe/rapier/plugin": ["../plugins/rapier/src/plugin"],
             "@threepipe/cannon": ["../plugins/cannon/src"],
+            "@threepipe/vehicle-damage": ["../plugins/vehicle-damage/src"],
+            "@threepipe/vehicle-damage/plugin": ["../plugins/vehicle-damage/src/plugin"],
             "threepipe": ["../src/"]
         },
         "esModuleInterop": true,
