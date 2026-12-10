@@ -141,7 +141,7 @@ async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Header
 interface Stored {key: string, size: number, sha256: string, expiresAt: string | null}
 
 /** Runs `fn` on every item, `n` at a time; the results in the order of the items. */
-async function inParallel<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function inParallel<T, R>(items: T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
     const out: R[] = new Array(items.length)
     let i = 0
     await Promise.all(Array.from({length: Math.min(n, items.length)}, async() => {
@@ -153,8 +153,23 @@ async function inParallel<T, R>(items: T[], n: number, fn: (item: T) => Promise<
     return out
 }
 
+/** The files of a multipart upload of many files (`[field name, file]`), its size and count checked. */
+export async function formFiles(c: Context<CloudEnv>): Promise<[string, File][]> {
+    const size = Number(c.req.header('content-length'))
+    if (!Number.isInteger(size) || size <= 0) throw new HTTPException(411, {message: 'send the files as multipart/form-data, with Content-Length'})
+    if (size > UPLOAD_BATCH_BYTES) throw new HTTPException(413, {message: `max ${sizeText(UPLOAD_BATCH_BYTES)} per request (a bigger file: one PUT)`})
+    const form = await c.req.raw.formData().catch(() => {
+        throw new HTTPException(400, {message: 'send multipart/form-data: one part per file, its field name the path'})
+    })
+    const parts = [...form.entries()].filter((e): e is [string, File] => typeof e[1] !== 'string')
+    if (!parts.length) throw new HTTPException(400, {message: 'no files'})
+    if (parts.length > UPLOAD_BATCH_FILES) throw new HTTPException(413, {message: `max ${UPLOAD_BATCH_FILES} files per request`})
+    return parts
+}
+
 /**
- * Uploads (`PUT` one file, `POST` many) and deletes (`DELETE`) of files in the cloud bucket (the drive is src/drive.ts).
+ * Uploads (`PUT` one file, `POST` many) and deletes (`DELETE`) of files in the cloud bucket (the drive is src/drive.ts;
+ * a/ folders src/assetFolders.ts, whose routes come first).
  * Keys are the URL paths; the owner, expiry and deletion are on the R2 object (src/files.ts serves with one R2 read).
  * D1: one read per request (the user and the scope's owner, `scopes`), a write only to claim a scope. No row per file.
  * Nothing expires: s/ shares, b/ builds and p/ pages stay until their owner (or staff) deletes them.
@@ -163,9 +178,12 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
     app.put('/api/v1/uploads/:prefix/:path{.+}', async(c) => {
         const {prefix, segs} = requestKey(c)
         const t = target(prefix, segs, c)
-        const {user, scopeRow} = await requireUserAndScope(c, t.scope)
+        // a/: the folder that has this short hash as its id, if any (src/assetFolders.ts), read in the same query
+        const folder = prefix === 'a' ? t.key.split('/').slice(0, 2).join('/') : undefined
+        const {user, scopeRow} = await requireUserAndScope(c, t.scope ?? folder)
         const size = uploadSize(c)
         assertScope(user)
+        if (folder && scopeRow) throw new HTTPException(409, {message: `${folder}/ is a folder (its manifest has the same short hash); upload this file into a folder of its own`})
         if (t.scope) await claimScope(c.env, t.scope, user, scopeRow)
         const contentType = contentTypeFor(t.key, c.req.header('content-type'))
         const body = c.req.raw.body
@@ -201,22 +219,14 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
     // is its path under the URL's folder. The key and the scope are checked once for all of them.
     app.post('/api/v1/uploads/:prefix/:path{.+}', async(c) => {
         const prefix = c.req.param('prefix') as Prefix
-        if (!PREFIXES.includes(prefix) || prefix === 'a') throw new HTTPException(400, {message: 'many files go to s/, b/ or p/ (a/ is one PUT per file)'})
+        if (!PREFIXES.includes(prefix) || prefix === 'a') throw new HTTPException(400, {message: 'many files go to s/, b/ or p/, or to an a/ folder declared first (POST /api/v1/uploads/a/)'})
         // the URL names the scope, so it is checked with the user before the body is read
         const scope = scopeOf(prefix, cleanSegments(c.req.param('path').replace(/\/+$/, '')) || [])
         if (!scope) throw new HTTPException(400, {message: `POST to the folder: ${prefix === 'b' ? 'b/<repo>/<ref>' : prefix + '/<name>'}/`})
         const {user, scopeRow} = await requireUserAndScope(c, scope)
         assertScope(user)
-        const size = Number(c.req.header('content-length'))
-        if (!Number.isInteger(size) || size <= 0) throw new HTTPException(411, {message: 'send the files as multipart/form-data, with Content-Length'})
-        if (size > UPLOAD_BATCH_BYTES) throw new HTTPException(413, {message: `max ${sizeText(UPLOAD_BATCH_BYTES)} per request (a bigger file: one PUT)`})
         const folder = c.req.param('path').replace(/\/+$/, '')
-        const form = await c.req.raw.formData().catch(() => {
-            throw new HTTPException(400, {message: 'send multipart/form-data: one part per file, its field name the path'})
-        })
-        const parts = [...form.entries()].filter((e): e is [string, File] => typeof e[1] !== 'string')
-        if (!parts.length) throw new HTTPException(400, {message: 'no files'})
-        if (parts.length > UPLOAD_BATCH_FILES) throw new HTTPException(413, {message: `max ${UPLOAD_BATCH_FILES} files per request`})
+        const parts = await formFiles(c)
         const items = parts.map(([name, file]) => {
             const segs = cleanSegments(`${folder}/${name}`)
             if (!segs) throw new HTTPException(400, {message: `bad path: ${name}`})
@@ -248,6 +258,8 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         // the scope's owner, or who uploaded this file (a share that went to another user when shares still expired)
         const mine = !!scope && (scopeRow?.owner === user.id || obj.customMetadata?.owner === user.id), asset = prefix === 'a'
         if (!isStaff(user) && (!mine || asset)) throw new HTTPException(403, {message: asset ? 'permanent assets are removed by staff only' : 'not your file'})
+        // an a/ folder goes as a whole (src/assetFolders.ts): every file 410, one purge
+        if (asset && obj.customMetadata?.folder) throw new HTTPException(400, {message: `a file of the folder a/${segs[0]}/: remove the folder, DELETE /api/v1/uploads/a/${segs[0]}/`})
         const reason = (c.req.query('reason') || (mine ? 'deleted by owner' : 'removed by staff')).slice(0, 200)
         // a small tombstone object at the path, so the link answers 410
         await c.env.CLOUD_BUCKET.put(key, '', {customMetadata: {deleted: reason, deleted_at: new Date().toISOString(), deleted_by: user.id}})

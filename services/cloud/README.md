@@ -65,7 +65,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
   (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
-- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). Reads are cached at the edge for a day: a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
+- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). Reads are cached at the edge for a day: a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`). Where the files go: the samples bucket keeps only the open-source samples threepipe's examples use and the models already there (Palash, 2026-12-10); every other copy (the catalog's third-party copies, the 3D Viewer's samples, Blender demos) goes to `a/` on the files host, one file as an `a/` file, a model of many files as an `a/` folder (`npm run cloud:upload -- <folder> a/ --folder`, How files are stored and served, below).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
   `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
   logs still record the full URL.
@@ -93,7 +93,10 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `GET /api/v1/access-links`, `DELETE /api/v1/access-links/<id>` | signed in (not with a key) | your agents' links and connected apps; revoke one (its keys stop at once). teenybase's `/api/v1/table/access_links/…` works too |
 | `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
-| `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 |
+| `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 (a file of an `a/` folder goes only with its folder) |
+| `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 8 hex of the sha256 of its manifest, `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410 |
+| `POST /api/v1/uploads/a/<id>/` (multipart), `PUT /api/v1/uploads/a/<id>/<path>` + `x-content-sha256` | signed in / key | the files of a declared folder: only the paths of its manifest, each with the manifest's size and sha256 (else 400); a file that is there answers `existed` and is never written over |
+| `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason, one purge |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
 | `POST/PATCH/DELETE /api/v1/drive/folders[/<id>]` | owner / app key | folders (labels with fixed ids) |
 | `PUT /api/v1/drive/files?folder=&name=` | owner / app key | save a file: a new item |
@@ -109,7 +112,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | Prefix | Lifetime | Overwrite | Path |
 |---|---|---|---|
 | `s` | until deleted | owner | `s/<slug>/…` |
-| `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>` |
+| `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>`; a folder `a/<id>/<path>` (below) |
 | `b` | until cleaned up | owner | `b/<repo>/<pr or sha>/…` |
 | `p` | permanent | owner | `p/<name>/…` |
 
@@ -151,6 +154,7 @@ rows they can edit).
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
+| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file |
 | `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
 | Drive quota | 1 GB members, 50 GB staff and admins |
@@ -180,6 +184,9 @@ through. `enforce` answers it with `429`, `Retry-After: 60` and `no-store`.
 
 - `npm run cloud:upload -- <file or folder> <remote path>`: any file or folder (skips dotfiles, `node_modules` and what
   `.gitignore` excludes). `drive:/<folder>/` as the remote path makes it one private item in that folder of your drive.
+- `npm run cloud:upload -- <folder> a/ --folder`: the folder as one permanent `a/` folder (declares its manifest, uploads
+  the files the cloud does not have yet, many per request) and prints its URL, `https://files.threepipe.org/a/<id>/`.
+  Run again, it uploads only what is missing: nothing once the folder is complete.
 - `npm run cloud:upload-preview -- pr-<n>`: uploads an already built tree (run `npm run build:all` first; that one only
   builds) to `b/threepipe/pr-<n>/` and prints the link.
 
@@ -225,6 +232,18 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   and deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
   `last_used` is written at most once a day. Nothing expires: `s/`, `b/` and `p/` stay until deleted (until
   2026-12-04 shares expired after 7 days, and an R2 rule removed `s/` after 30; both are gone).
+- `a/` folders (`src/assetFolders.ts`): a sealed, content-addressed folder of files that belong together (a glTF with its
+  textures, an OBJ with its MTL, a 3D tileset). Its manifest is the sorted lines `<path>\t<sha256>\t<size>\n` (sorted by
+  the UTF-8 bytes of the path; paths NFC, checked like every upload path); its id the first 8 hex of the manifest's
+  sha256; its files `a/<id>/<path>`, the source's layout. The client declares the manifest (`POST /api/v1/uploads/a/`),
+  then uploads the files it lists. The manifest is the folder's row in `scopes` (scope `a/<id>`, owner who declared it,
+  column `manifest`), so every folder request reads it with the user in the one D1 query, and a new folder is one
+  insert; no row per file. Sealed: a path outside the manifest is refused, every file must have the manifest's size and
+  sha256, nothing is written over (R2 `If-None-Match: *`). Anyone signed in may upload a missing file of a declared
+  folder (only the manifest's bytes go in). Declaring the same manifest again lists what is missing (an R2 list per 1000
+  files). A new folder whose id holds `a/` files already is refused (409), and an `a/` file whose short hash is a
+  folder's id too. A staff removal writes a tombstone at every path of the manifest (uploaded or not) and purges the tag
+  `a/<id>` once.
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.
 - Deleting writes a tombstone object at the path (410). Drive items are deleted for real.
 - Edge cache (Workers Cache, `cache` in `wrangler.jsonc`, deployed only: `teeny dev` has none): Cloudflare serves a stored
@@ -234,7 +253,7 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 
   | What | Browser (`Cache-Control`) | Edge (`Cloudflare-CDN-Cache-Control`) | `Cache-Tag` |
   |---|---|---|---|
-  | `a/` files | a year, immutable | the same | `a/<hash>/<name>` |
+  | `a/` files | a year, immutable | the same | `a/<hash>/<name>`; a folder's files `a/<id>` |
   | `s/ b/ p/` files | `public, max-age=60` | `max-age=60` | the scope: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` |
   | a 404 or 410 there | `no-store` | `max-age=60` | the scope |
   | `d/`, `t/` (drive) | `private` | not stored | |
@@ -245,6 +264,6 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   A catalog write purges `catalog`, except writes with the admin token: the importer writes in batches, and calls
   `POST /api/v1/catalog/purge` (the admin token, or a signed-in admin) once at the end. Cloudflare allows 5 purges a minute
   (a burst of 25) per account for Workers Cache, so uploads and deletes don't purge: a changed file shows within a
-  minute. Only a staff removal of an `a/` file (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
+  minute. Only a staff removal of an `a/` file or folder (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
 - Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).
   Access and app keys are checked against their link on our routes and can't use teenybase's; app keys only the drive.
