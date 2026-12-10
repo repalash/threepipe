@@ -1262,6 +1262,39 @@ describe('RapierDamageParts', () => {
         physics.free()
     })
 
+    test('a part on three mounts hanging from one that then breaks moves its joint to a mount still holding; the last one breaking frees it', () => {
+        const physics = new RapierPhysics(RAPIER, {gravity: {x: 0, y: 0, z: 0}})
+        const spec: PartSpec = {...bumper, id: 'bar', mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: 0, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}]}
+        const car = new RapierDamageBody(physics, {lattice, parts: [spec], bodyOptions: {position: {x: 0, y: 0, z: 0}}})
+        physics.step()
+        const parts = car.parts as unknown as {_mountsBroke(p: unknown): void}
+        const p = car.parts.parts[0]
+        const anchorAt = (i: number) => {
+            const a = p.joint!.anchor1(), m = car.latticeToBody(spec.mounts![i])
+            return Math.hypot(a.x - m.x, a.y - m.y, a.z - m.z)
+        }
+        // C breaks: it hangs from A
+        p.mounts[2] = false
+        parts._mountsBroke(p)
+        expect(p.state).toBe('hanging')
+        expect(p.hangMount).toBe(0)
+        expect(anchorAt(0)).toBeLessThan(1e-6)
+        // A breaks, B holds: the joint moves to B (before, it stayed at the broken A); one joint, not two
+        p.mounts[0] = false
+        parts._mountsBroke(p)
+        expect(p.state).toBe('hanging')
+        expect(p.hangMount).toBe(1)
+        expect(anchorAt(1)).toBeLessThan(1e-6)
+        expect(physics.world.impulseJoints.len()).toBe(1)
+        // B breaks: free
+        p.mounts[1] = false
+        parts._mountsBroke(p)
+        expect(p.state).toBe('detached')
+        expect(p.joint).toBeNull()
+        expect(physics.world.impulseJoints.len()).toBe(0)
+        physics.free()
+    })
+
     test('a corner hit leaves the bumper on one mount; lifted and held, it holds its weight (the joint load estimate)', () => {
         const physics = world()
         // the wall takes the stand-in's -x corner only (it faces -z: its +x side is at world -x)

@@ -31,6 +31,8 @@ export interface PartRuntime {
     joint: RAPIER.ImpulseJoint | null
     /** Bumper mounts still holding. */
     mounts: boolean[]
+    /** A hanging part: the mount its ball joint is at (-1: none). */
+    hangMount: number
     /** Steps until a detached part also collides with its body (once it is out of the hull). */
     carContactIn: number
     /** Joint load (see `_jointLoad`): the part's velocity after the previous step (none right after a change of
@@ -77,7 +79,7 @@ export class RapierDamageParts {
      * its `partChanged` event
      */
     constructor(readonly car: RapierDamageBody, specs: PartSpec[], private readonly _onChange?: (id: string, state: PartState, body: RAPIER.RigidBody | null) => void) {
-        this.parts = specs.map(spec => ({spec, state: 'attached', body: null, joint: null, mounts: (spec.mounts ?? []).map(() => true), carContactIn: -1,
+        this.parts = specs.map(spec => ({spec, state: 'attached', body: null, joint: null, mounts: (spec.mounts ?? []).map(() => true), hangMount: -1, carContactIn: -1,
             vPrev: null, hingeFrame: null, events: new Map(), angle: 0, load: 0, peak: 0, wear: 0, seq: 0}))
         const o = car.options, hull = o.groups ?? DEFAULT_HULL_GROUPS
         this._groups = o.partGroups ?? interactionGroups(0xffff, 0xffff & ~(hull >>> 16))
@@ -198,10 +200,7 @@ export class RapierDamageParts {
             } else if (s.mounts) {
                 let changed = false
                 s.mounts.forEach((m, i) => { if (p.mounts[i] && crush(m) > s.unlatch) { p.mounts[i] = false; changed = true } })
-                if (!changed) continue
-                const left = p.mounts.filter(Boolean).length
-                if (left === 0) this._free(p)
-                else if (p.state === 'attached') this._hang(p)
+                if (changed) this._mountsBroke(p)
             }
         }
     }
@@ -331,15 +330,34 @@ export class RapierDamageParts {
         this._onChange?.(p.spec.id, p.state, p.body)
     }
 
+    /**
+     * After some of a mounted part's mounts broke (`mounts` already updated): none left, it is free; still attached, it
+     * hangs from a mount left; hanging from a mount that broke, its joint moves to a mount left (with three or more
+     * mounts it pivoted on a broken one otherwise).
+     */
+    private _mountsBroke(p: PartRuntime) {
+        if (!p.mounts.some(Boolean)) this._free(p)
+        else if (p.state === 'attached') this._hang(p)
+        else if (p.state === 'hanging' && !p.mounts[p.hangMount]) this._hangJoint(p)
+    }
+
     private _hang(p: PartRuntime) {
-        const R = this.car.physics.R
-        const i = p.mounts.findIndex(Boolean), m = this.car.latticeToBody(p.spec.mounts![i])
         p.body = this._body(p)
-        p.joint = this._world.createImpulseJoint(R.JointData.spherical(m, m), this.car.body, p.body, true)
-        p.joint.setContactsEnabled(false)
-        p.vPrev = null
+        this._hangJoint(p)
         p.state = 'hanging'
         this._onChange?.(p.spec.id, p.state, p.body)
+    }
+
+    /** The part's ball joint at the first mount still holding (its body's frame is the car body's at rest: the mount's
+     * point is the same in both), in place of the one it had. */
+    private _hangJoint(p: PartRuntime) {
+        const R = this.car.physics.R
+        if (p.joint?.isValid()) this._world.removeImpulseJoint(p.joint, true)
+        const i = p.mounts.findIndex(Boolean), m = this.car.latticeToBody(p.spec.mounts![i])
+        p.joint = this._world.createImpulseJoint(R.JointData.spherical(m, m), this.car.body, p.body!, true)
+        p.joint.setContactsEnabled(false)
+        p.hangMount = i
+        p.vPrev = null
     }
 
     /** Frees a part: `pop` for one torn off by the crush (see below), none for one torn off its joint by load (it is
@@ -348,6 +366,7 @@ export class RapierDamageParts {
         const wasLoose = !!p.body
         if (!p.body) p.body = this._body(p)
         if (p.joint) { if (p.joint.isValid()) this._world.removeImpulseJoint(p.joint, true); p.joint = null }
+        p.hangMount = -1
         // torn off in a hit, the panel keeps part of the body's speed from before the impact (the body has already
         // stopped against the obstacle) and pops up as it lets go; it collides with the body once out of the hull
         if (pop || !wasLoose) {
@@ -402,7 +421,7 @@ export class RapierDamageParts {
         for (const p of parts) {
             if (p.body) this.car.physics.removeBody(p.body)
             const was = p.state
-            p.body = null; p.joint = null; p.state = 'attached'; p.mounts = p.mounts.map(() => true); p.carContactIn = -1
+            p.body = null; p.joint = null; p.state = 'attached'; p.mounts = p.mounts.map(() => true); p.hangMount = -1; p.carContactIn = -1
             p.vPrev = null; p.hingeFrame = null; p.angle = 0; p.load = p.peak = p.wear = 0; p.seq = 0
             if (was !== 'attached') this._onChange?.(p.spec.id, 'attached', null)
         }
