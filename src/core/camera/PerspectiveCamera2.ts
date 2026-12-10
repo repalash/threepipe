@@ -1,7 +1,6 @@
 import {Camera, Euler, Object3D, PerspectiveCamera, Quaternion, Vector3} from 'three'
 import {
     generateUiConfig,
-    uiDropdown,
     uiInput,
     uiNumber,
     UiObjectConfig,
@@ -38,9 +37,7 @@ export class PerspectiveCamera2<TE extends ICameraEventMap = ICameraEventMap> ex
     private _currentControlsMode: TCameraControlsMode = '';
     ['_canvas']?: HTMLCanvasElement
 
-    @uiDropdown('Controls Mode', undefined, (t: PerspectiveCamera2)=>({
-        children: ['none', ...t.controlsCtors.keys()].map(k=>({label: k, value: k === 'none' ? '' : k})),
-    }))
+    // its dropdown is in makeICameraCommonUiConfig: it lists the modes again when a plugin adds one
     @serialize()
     @onChange2(PerspectiveCamera2.prototype.refreshCameraControls)
         controlsMode: TCameraControlsMode
@@ -281,7 +278,12 @@ export class PerspectiveCamera2<TE extends ICameraEventMap = ICameraEventMap> ex
     }
 
     private _controlsChanged = ()=>{
-        if (this._controls && this._controls.target) this.refreshTarget(undefined, false)
+        const controls = this._controls
+        // controls with a target (orbit): the camera takes it
+        if (controls?.target) this.refreshTarget(undefined, false)
+        // controls without a target (first person, pointer lock) turn and move the camera: the target stays ahead of it,
+        // only while the user can use them (not while interactions are off or the controls are disabled)
+        else if (controls && controls.enabled !== false && this.canUserInteract) iCameraCommons.keepTargetAhead.call(this)
         this.setDirty({change: 'controls'})
     }
 
@@ -290,6 +292,8 @@ export class PerspectiveCamera2<TE extends ICameraEventMap = ICameraEventMap> ex
         this._controls = this.controlsCtors.get(mode)?.(this, this._canvas) ?? undefined
         if (!this._controls && mode !== '') console.error('ICamera - Unable to create controls with mode ' + mode + '. Are you missing a plugin?')
         this._controls?.addEventListener && this._controls.addEventListener('change', this._controlsChanged)
+        // controls without a target: the distance of the target that they keep, before they move the camera
+        if (this._controls && !this._controls.target) iCameraCommons.rememberTargetDistance.call(this)
         this._currentControlsMode = this._controls ? mode : ''
         // todo maybe set target like this:
         //  if (this._controls) this._controls.target = this.target

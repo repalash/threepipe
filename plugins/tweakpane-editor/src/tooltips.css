@@ -7,6 +7,8 @@
 }
 .tippy-box[data-theme~='editor'] > .tippy-content { padding: 4px 8px; }
 .tippy-box[data-theme~='editor'] > .tippy-arrow { color: var(--tt-bg); }
+/* the key after the label (editorTooltip); the same as in uiconfig.js/dom, whose styles load only with a UiConfigForm */
+.tippy-box[data-theme~='editor'] .ucf-kbd { margin-left: 8px; font: inherit; opacity: .7; }
 /* dark themes: a lighter chip with a thin ring, so it stands off the dark page */
 body.tpTheme-dark .tippy-box[data-theme~='editor'], body.tpTheme-clean-dark .tippy-box[data-theme~='editor'],
 body.tpTheme-black .tippy-box[data-theme~='editor'], body.tpTheme-blue .tippy-box[data-theme~='editor'] {

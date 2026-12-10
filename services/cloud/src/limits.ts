@@ -2,6 +2,8 @@
  * Every limit of threepipe cloud, in one place: constants in the code (a change is a deploy). agents.md (src/access.ts)
  * and the README quote these.
  * An admin can give one user other limits in the user_limits table (teenybase.ts): see {@link UserLimits}.
+ * Request rates are not here: they are the `ratelimits` bindings in wrangler.jsonc (limit per 60 s), checked in
+ * src/rateLimit.ts, logged or enforced by the RATE_LIMITS var.
  */
 
 const MB = 1024 * 1024
@@ -18,11 +20,25 @@ export const UPLOAD_BATCH_BYTES = 40 * MB
 export const UPLOAD_BATCH_FILES = 500
 /** A .md file bigger than this is served as it is, not rendered (the worker's CPU time). */
 export const MARKDOWN_RENDER_BYTES = 2 * 1024 * 1024
-/** s/ shares: days kept by default, and the most `?ttl=` may ask for. */
-export const SHARE_DEFAULT_DAYS = 7
-export const SHARE_MAX_DAYS = 30
 /** POST /api/v1/buckets/<bucket>/missing: paths per call. */
 export const MISSING_PATHS_MAX = 500
+
+// ---- edge cache (src/cache.ts, src/files.ts) ----
+// `Cache-Control` is what browsers keep; `Cloudflare-CDN-Cache-Control` what Cloudflare's cache in front of the Worker
+// keeps (Workers Cache, wrangler.jsonc `cache`). Uploads and deletes don't purge the files host: Workers Cache purges
+// are limited to 5 a minute (a burst of 25) per account, and one upload is many requests. A changed or deleted file
+// shows within a minute at the edge (and another in a browser that has it); the catalog is purged on write instead.
+/** s/ b/ p/ files: a minute in browsers and at the edge. */
+export const FILES_BROWSER_CACHE = 'public, max-age=60'
+export const FILES_EDGE_CACHE = 'max-age=60'
+/** a/ files never change (the name has the hash): a year, in browsers and at the edge (a staff removal purges it). */
+export const ASSET_CACHE = 'public, max-age=31536000, immutable'
+/** A 404 or 410 of a public path: never in browsers, a minute at the edge (the upload that adds the file shows then). */
+export const MISSING_EDGE_CACHE = 'max-age=60'
+/** The catalog through teenybase's table API: a minute in browsers; a day at the edge, purged on catalog writes (then
+ * 1 hour stale while it refreshes). */
+export const CATALOG_BROWSER_CACHE = 'public, max-age=60'
+export const CATALOG_EDGE_CACHE = 'max-age=86400, stale-while-revalidate=3600'
 
 // ---- keys (src/access.ts, src/connect.ts) ----
 /** An access key of an agent (from its access link); the link gives a new one. */

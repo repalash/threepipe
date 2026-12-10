@@ -404,8 +404,9 @@
                 deleteBtn.className = 'hov-btn delete-btn';
                 deleteBtn.onclick = (ev) => {
                     ev.stopPropagation();
-                    const customId = ev.target.parentElement.customIdLi;
-                    customExamples.splice(customExamples.findIndex(e => e.id === customId), 1);
+                    const customId = ev.target.parentElement.dataset.customIdLi;
+                    const index = customExamples.findIndex(e => e.id === customId);
+                    if (index >= 0) customExamples.splice(index, 1);
                     storage?.setItem('tp-examples-custom', JSON.stringify(customExamples));
                     storage?.removeItem(`tp-examples-custom-${customId}`);
                     ev.target.parentElement.remove();
@@ -628,12 +629,14 @@
             <li><a href="./custom-pipeline/">Custom Pipeline specification </a></li>
             <li><a href="./ssaa-plugin/">SSAA Plugin </a></li>
             <li><a href="./msaa-ssaa/">MSAA + SSAA </a></li>
+            <li><a href="./transparent-rgbm/">Transparent Materials <br/>(RGBM on and off) </a></li>
             <li><a href="./viewer-render-size/">Viewer Render Size </a></li>
             <li><a href="./hidden-tab-rendering/">Rendering in a Hidden Tab </a></li>
             <li><a href="./depth-buffer-plugin/">Depth Buffer Plugin </a></li>
             <li><a href="./normal-buffer-plugin/">Normal Buffer Plugin </a></li>
             <li><a href="./gbuffer-plugin/">GBuffer Plugin <br/>(NormalDepth+Flags) </a></li>
             <li><a href="./ssao-plugin/">SSAO Plugin </a></li>
+            <li><a href="./transmission-plugin/">Transmission Plugin <br/>(Rough and Thick Glass) </a></li>
             <li><a href="./virtual-cameras-plugin/">Virtual Cameras Plugin </a></li>
             <li><a href="./virtual-camera/">Virtual Camera (Animated) </a></li>
             <li><a href="./basic-svg-renderer-plugin/">Basic SVG Renderer Plugin </a></li>
@@ -681,6 +684,8 @@
             <li><a href="./pivot-edit-plugin/">Pivot Edit Plugin </a></li>
             <li><a href="./editor-view-widget-plugin/">Editor View Widget Plugin </a></li>
             <li><a href="./editor-camera-plugin/">Editor Camera Plugin </a></li>
+            <li><a href="./viewer-actions/">Viewer Actions <br/>(Actions and shortcuts) </a></li>
+            <li><a href="./dialog-toasts/">Dialog Toasts <br/>(short messages over the canvas) </a></li>
             <li><a href="./editor-frame-areas/">Editor Frame Areas <br/>(sidebars, floating cards) </a></li>
             <li><a href="./loading-screen-plugin/">Loading Screen Plugin </a></li>
             <li><a href="./fullscreen-plugin/">FullScreen Plugin </a></li>
@@ -732,7 +737,7 @@
             <li><a href="./extra-importer-plugins/">Extra Importers (3ds, 3mf, collada, amf, bvh, vox, gcode, mdd, pcd, tilt, wrl, ldraw, vtk, xyz) </a></li>
             <li><a href="./gltf-meshopt-compression/">glTF MeshOpt Decode (Compression Extension) </a></li>
             <li><a href="./gltf-mesh-lines/">glTF Mesh Lines (Fat Lines) </a></li>
-            <li><a href="./gltf-spec-gloss-import">glTF pbrSpecularGlossiness <br/>(Convert/Import) </a></li>
+            <li><a href="./gltf-spec-gloss-import/">glTF pbrSpecularGlossiness <br/>(Convert/Import) </a></li>
             <li><a href="./assimpjs-plugin/">AssimpJs Plugin </a></li>
             <li><a href="./b3dm-load/">B3DM Load (3D Tile) </a></li>
             <li><a href="./i3dm-load/">I3DM Load (3D Tile) </a></li>
@@ -742,7 +747,9 @@
             <li><a href="./slippy-map-tiles/">Slippy Map Tiles Load<br/>(OpenStreetMap ZYX) </a></li>
             <li><a href="./ogc-tiles-google-maps/">Google Maps Globe (OGC Tiles)</a></li>
             <li><a href="./ogc-tiles-google-maps-3d/">Google Maps 3D (OGC Tiles)</a></li>
+            <li><a href="./ogc-tiles-mars/">Mars (OGC 3D Tiles)</a></li>
             <li><a href="./file-load/">File/Blob Load</a></li>
+            <li><a href="./polyhaven-ambientcg-material-load/">Poly Haven, ambientCG Materials <br/>(glTF, zip, HDRI zip) </a></li>
         </ul>
         <h2 class="category">Export</h2>
         <ul>
@@ -822,6 +829,7 @@
             <li><a href="./geometry-generator-plugin/">Geometry Generator Plugin </a></li>
             <li><a href="./shape-tube-extrude/">Shape Tube Extrude <br/>(Tube, Shape, TubeShape)</a></li>
             <li><a href="./shape-tube-extrude-plugin/">Shape Tube Extrude Plugin <br/>(Interactive Extrusion)</a></li>
+            <li><a href="./marigold-relight/">Marigold Relight <br/>(photo to 3D maps on WebGPU)</a></li>
             <li><a href="./object3d-widgets-plugin/">Object3D Widgets Plugin <br/>(Lights, Cameras Helpers)</a></li>
             <li><a href="./line-helper-widget/">Line Helper Widget <br/>(Spline Editor)</a></li>
             <li><a href="./skeleton-helper-widget/">Skeleton Helper Widget <br/>(Bones Skeleton)</a></li>
@@ -874,6 +882,8 @@
             <li><a href="./multi-viewer-test/">Multiple Viewers Test </a></li>
             <li><a href="./gltf-transmission-test/">glTF Transmission Test </a></li>
             <li><a href="./gltf-transmission-test-msaa/">glTF Transmission Test + MSAA </a></li>
+            <li><a href="./transmission-test/">Transmission Test <br/>(Roughness × IOR) </a></li>
+            <li><a href="./transmission-models-test/">Transmission Models Test </a></li>
             <li><a href="./uint8-rgbm-hdr-test/">Uint8 RGBM HDR Test </a></li>
             <li><a href="./half-float-hdr-test/">Half-float HDR Test </a></li>
             <li><a href="./sphere-rgbm-test/">RGBM Test </a></li>

@@ -26,7 +26,9 @@ import {DropzonePlugin, DropzonePluginEventMap} from './DropzonePlugin'
 import {AssetImporter} from '../../assetmanager'
 import {BoxSelectionWidget, SelectionWidget} from '../../three/widgets'
 import {DuplicateTracker, type DuplicateMode} from './DuplicateTracker'
+import type {ViewerAction} from '../../viewer/ViewerActions'
 import {ObjectClipboard} from './ObjectClipboard'
+import {ACTION_ICONS} from '../../ui/action-icons'
 
 export interface PickingPluginEventMap extends AViewerPluginEventMap, ObjectPickerEventMap{
 }
@@ -42,6 +44,9 @@ function getRootIfWidget(selected: IObject3D) {
     }
     return selected
 }
+
+/** The parent of a selected object; none for a material, a geometry or a texture */
+const parentOf = (o: SelectionObject | undefined) => (o as IObject3D | undefined)?.isObject3D ? (o as IObject3D).parent : undefined
 
 /**
  * Whether the {@link PickingPlugin} can select `obj` (the selection condition of its {@link ObjectPicker}): an object
@@ -249,53 +254,77 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
     }
 
     /**
-     * Handle the keyboard shortcuts (Ctrl+A/C/X/V/D, Delete, H, F, Alt+G/R/S, Esc) here. On by default so
-     * the plugin works on its own; an app that owns the viewport keymap (the modelling editor's
-     * `@threepipe/plugin-editor-engine`) turns it off and runs the same actions through its own keymap.
+     * The keys of {@link actions}. Off: the actions have no keys (a UI still lists and runs them).
+     * @deprecated set the keys in `viewer.actions`: `setShortcut(id, null)` for one action, or `enabled = false` for all
+     * the keys (an app with its own keymap)
      */
-    keyboardShortcuts = true
+    @onChange(PickingPlugin.prototype._keysChanged)
+        keyboardShortcuts = true
 
-    private _onKeyDown = (event: KeyboardEvent) => {
-        if (this.isDisabled() || !this.keyboardShortcuts) return
-        // a key another handler already used (a menu, a dialog, an editor overlay), or one typed into a field
-        if (event.defaultPrevented) return
-        const target = event.target as HTMLElement | null
-        if (target?.tagName === 'TEXTAREA' || target?.tagName === 'INPUT' || target?.tagName === 'SELECT' || target?.isContentEditable) return
-        const ctrl = event.ctrlKey || event.metaKey
-
-        if (ctrl && event.code === 'KeyA') {
-            event.preventDefault()
-            this.selectAll()
-        } else if (ctrl && event.code === 'KeyD') {
-            event.preventDefault()
-            this.duplicateSelected(event.shiftKey ? this.duplicateMode === 'simple' ? 'compound' : 'simple' : undefined)
-        } else if (ctrl && event.code === 'KeyC') {
-            event.preventDefault()
-            this.copySelected()
-        } else if (ctrl && event.code === 'KeyX') {
-            event.preventDefault()
-            this.cutSelected()
-        } else if (ctrl && event.code === 'KeyV') {
-            event.preventDefault()
-            this.pasteFromClipboard()
-        } else if (event.code === 'Escape') {
-            this.clearSelection()
-        } else if (event.code === 'Delete' || event.code === 'Backspace') {
-            event.preventDefault()
-            this.deleteSelected()
-        } else if (event.code === 'KeyH' && !ctrl) {
-            event.preventDefault()
-            if (event.shiftKey) this.unhideAll()
-            else this.toggleVisibilitySelected()
-        } else if (event.code === 'KeyF' && !ctrl) {
-            event.preventDefault()
-            // nothing selected: everything
-            if (this.getSelectedObject()) this.focusSelected()
-            else this._viewer?.fitToView()
-        } else if (event.altKey && !ctrl && (event.code === 'KeyG' || event.code === 'KeyR' || event.code === 'KeyS')) {
-            event.preventDefault()
-            this.resetTransform(event.code === 'KeyG' ? 'position' : event.code === 'KeyR' ? 'rotation' : 'scale')
+    /**
+     * An action of the selection; with no selection, a key of an action that needs one is left to other handlers
+     * @param enabled - also needed to run, with a selection (Select the parent: the selected object has a parent)
+     */
+    private _action(id: string, label: string, keys: string | string[], run: () => void, needsSelection = true, icon?: string, enabled?: () => boolean): ViewerAction {
+        const keysOn = () => this.keyboardShortcuts
+        return {
+            id: 'picking.' + id, label, group: 'Selection', icon,
+            get shortcut() {
+                return keysOn() ? keys : undefined
+            },
+            enabled: () => !this.isDisabled() && (!needsSelection || !!this.getSelectedObject()) && (!enabled || enabled()),
+            run,
         }
+    }
+
+    /**
+     * Hide or show ({@link toggleVisibilitySelected}). The label and the icon follow the first selected object, as the
+     * toggle does: `'Show'` and the crossed eye while it is hidden, `'Hide'` and the eye while it is visible.
+     */
+    private _visibilityAction(): ViewerAction {
+        const action = this._action('toggleVisibility', 'Hide or show', 'KeyH', () => this.toggleVisibilitySelected(), true, ACTION_ICONS.toggleVisibility)
+        const first = () => this.getSelectedObjects<IObject3D>().find(o => o?.isObject3D)
+        return Object.defineProperties(action, {
+            label: {get: () => {
+                const o = first()
+                return !o ? 'Hide or show' : o.visible ? 'Hide' : 'Show'
+            }, enumerable: true},
+            icon: {get: () => first()?.visible === false ? ACTION_ICONS.toggleVisibilityHidden : ACTION_ICONS.toggleVisibility, enumerable: true},
+        })
+    }
+
+    /**
+     * The actions of the selection, registered in `viewer.actions` while the plugin is added (a UI lists them, the app
+     * changes their keys there). The edit keys (Mod+A, Mod+D, Mod+C, Mod+X, Mod+V) are letters, as in other apps: they
+     * follow the printed key on any layout. The other keys are places on the keyboard (`KeyboardEvent.code`). Mod is Cmd
+     * on a Mac and Ctrl on other platforms.
+     */
+    readonly actions: ViewerAction[] = [
+        this._action('selectAll', 'Select all', 'Mod+A', () => this.selectAll(), false),
+        this._action('duplicate', 'Duplicate', 'Mod+D', () => this.duplicateSelected(), true, ACTION_ICONS.duplicate),
+        this._action('duplicateOther', 'Duplicate (the other mode)', 'Mod+Shift+D', () => this.duplicateSelected(this.duplicateMode === 'simple' ? 'compound' : 'simple')),
+        this._action('copy', 'Copy', 'Mod+C', () => this.copySelected()),
+        this._action('cut', 'Cut', 'Mod+X', () => this.cutSelected()),
+        this._action('paste', 'Paste', 'Mod+V', () => this.pasteFromClipboard(), false),
+        this._action('clearSelection', 'Clear the selection', 'Escape', () => this.clearSelection()),
+        this._action('delete', 'Delete', ['Delete', 'Backspace'], () => this.deleteSelected(), true, ACTION_ICONS.delete),
+        this._visibilityAction(),
+        this._action('unhideAll', 'Show all', 'Shift+KeyH', () => this.unhideAll(), false),
+        // nothing selected: everything
+        this._action('focus', 'Focus', 'KeyF', () => this.getSelectedObject() ? this.focusSelected() : this._viewer?.fitToView(), false, ACTION_ICONS.focus),
+        this._action('selectParent', 'Select the parent', [], () => this.selectParent(), true, ACTION_ICONS.selectParent, () => !!parentOf(this.getSelectedObject())),
+        this._action('resetPosition', 'Reset the position', 'Alt+KeyG', () => this.resetTransform('position')),
+        this._action('resetRotation', 'Reset the rotation', 'Alt+KeyR', () => this.resetTransform('rotation')),
+        this._action('resetScale', 'Reset the scale', 'Alt+KeyS', () => this.resetTransform('scale')),
+    ]
+
+    private _unregisterActions?: () => void
+
+    /** {@link keyboardShortcuts} changed: registered again, so `viewer.actions` sends `actionsChange` (a list of the keys updates) */
+    private _keysChanged() {
+        if (!this._unregisterActions || !this._viewer) return
+        this._unregisterActions()
+        this._unregisterActions = this._viewer.actions.register(this.actions)
     }
 
     /** Helper to setSelected from an array without recording undo */
@@ -591,7 +620,7 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
         this._picker.addEventListener('selectionModeChanged', this._selectionModeChanged)
         this._picker.addEventListener('multiSelectChanged', this._multiSelectChanged)
 
-        window.addEventListener('keydown', this._onKeyDown)
+        this._unregisterActions = viewer.actions.register(this.actions)
 
         viewer.scene.addEventListener('select', this._onObjectSelectEvent)
         viewer.scene.addEventListener('materialChanged', this._objCompChange)
@@ -618,7 +647,8 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
     }
 
     onRemove(viewer: ThreeViewer) {
-        window.removeEventListener('keydown', this._onKeyDown)
+        this._unregisterActions?.()
+        this._unregisterActions = undefined
         viewer.scene.removeEventListener('select', this._onObjectSelectEvent)
         viewer.scene.removeEventListener('materialChanged', this._objCompChange)
         viewer.scene.removeEventListener('geometryChanged', this._objCompChange)
@@ -949,23 +979,27 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
                 type: 'button',
                 label: 'Select Parent',
                 hidden: () => !obj.parent,
-                value: () => {
-                    if (!obj.isObject3D) return
-                    const parent = obj.parent
-                    if (parent) {
-                        if (parent.assetType && parent.parentRoot) // todo also check if acceptChildEvents is set on some parent?
-                            parent.dispatchEvent({
-                                type: 'select',
-                                ui: true,
-                                bubbleToParent: true,
-                                object: parent,
-                            })
-                        else
-                            this.setSelectedObject(parent, false)
-                    }
-                },
+                value: () => this.selectParent(obj),
             },
         ]
+    }
+
+    /**
+     * Selects the parent of an object (the action `picking.selectParent`, and the Select Parent button of the selection UI)
+     * @param obj - the object; default: the selected object
+     */
+    selectParent(obj: SelectionObject | undefined = this.getSelectedObject()): void {
+        const parent = parentOf(obj)
+        if (!parent) return
+        if (parent.assetType && parent.parentRoot) // todo also check if acceptChildEvents is set on some parent?
+            parent.dispatchEvent({
+                type: 'select',
+                ui: true,
+                bubbleToParent: true,
+                object: parent,
+            })
+        else
+            this.setSelectedObject(parent, false)
     }
 
     objectMaterialManageUiConfig(obj: IObject3D): UiObjectConfig[] {

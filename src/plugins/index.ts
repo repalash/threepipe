@@ -87,6 +87,10 @@ export type {MaterialChangeEvent, MaterialPreview, MaterialPreviewCallback, Mate
 export {VirtualCamerasPlugin, type VirtualCamera, type VirtualCamerasPluginEventMap} from './rendering/VirtualCamerasPlugin'
 export {CascadedShadowsPlugin, type CSMLightData, type FrustumVertices, type FrustumParams, CSMFrustum} from './rendering/CascadedShadowsPlugin'
 export {ViewOverridesPlugin, type ViewOverrideMaterialType, type ViewOverrideMaterialItem, type ViewOverrideLightingPreset, type ViewOverridesPluginEventMap} from './rendering/ViewOverridesPlugin'
+export {TransmissionPlugin, type TransmissionBlurMode, makeTransmissionRefractionExtension} from './rendering/TransmissionPlugin'
+export {TransmissionBlurPass, gaussianKernelRadius, transmissionBlurStepVariance, transmissionBlurVariance, transmissionBlurLod, transmissionSamplerColorSpace, makeTransmissionColorSpaceExtension, hasVisibleTransmissive} from './rendering/transmission/TransmissionBlurPass'
+export {TransmissionBackfacePass, TransmissionBackfaceMaterial, renderTransmissiveObjects, TRANSMISSION_BACKFACE_LAYER} from './rendering/transmission/TransmissionBackfacePass'
+export {type TransmissionRefractionModel, TRANSMISSION_REFRACTION_MODELS, type TransmissionExit, refractGlsl, transmissionRefractOut, transmissionExitSphere, transmissionExitSlab, wymanDistance, wymanRatio, octEncode, octDecode} from './rendering/transmission/TransmissionRefraction'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'
@@ -105,6 +109,7 @@ export {TubeGeometryGenerator, type TubeGeometryGeneratorParams} from './geometr
 export {ShapeGeometryGenerator, type ShapeGeometryGeneratorParams} from './geometry/primitives/ShapeGeometryGenerator'
 export {TubeShapeGeometryGenerator, type TubeShapeGeometryGeneratorParams} from './geometry/primitives/TubeShapeGeometryGenerator'
 export {LineGeometryGenerator, type LineGeometryGeneratorParams} from './geometry/primitives/LineGeometryGenerator'
+export {ArchWallGeometryGenerator, type ArchWallGeometryGeneratorParams} from './geometry/primitives/ArchWallGeometryGenerator'
 export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/ShapePresets'
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
