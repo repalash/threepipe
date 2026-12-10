@@ -207,9 +207,12 @@ function setUrls(row, dir) {
         const width = parseInt(m[1])
         return [{url: url(name), width, height: width, size: fs.statSync(path.join(dir, name)).size, codec: CODECS[m[3]], alpha: m[2] === 'alpha', ...m[2] && m[2] !== 'alpha' ? {background: m[2], color: '#' + Object.fromEntries(BACKGROUNDS)[m[2]]} : {}}]
     })
+    // thumb-<size>.webp (square) and thumb-<width>x<height>.webp (render-hdris' 4:3, layout polyhaven)
     const thumbnails = names.flatMap(name => {
-        const m = /^thumb-(\d+)\.webp$/.exec(name)
-        return m ? [{url: url(name), width: parseInt(m[1]), height: parseInt(m[1]), size: fs.statSync(path.join(dir, name)).size}] : []
+        const m = /^thumb-(\d+)(?:x(\d+))?\.webp$/.exec(name)
+        if (!m) return []
+        const width = parseInt(m[1]), height = m[2] ? parseInt(m[2]) : width
+        return [{url: url(name), width, height, size: fs.statSync(path.join(dir, name)).size, ...m[2] && row.kind === 'hdri' ? {layout: 'polyhaven'} : {}}]
     })
     const metadata = JSON.parse(row.metadata ?? '{}')
     // a format the catalog can't read: the counts of what the page loaded, kept in the marker of the render
