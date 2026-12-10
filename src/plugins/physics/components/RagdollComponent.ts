@@ -37,8 +37,10 @@ const Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0)
  * the bone and a swing cone), and every frame turns the bones to their bodies. The capsules' radii come from the
  * vertices skinned to each bone. Whatever physics plugin is added runs it.
  *
- * Put it on the character's root (or the SkinnedMesh). Bones shorter than {@link minBoneLength} of the character's
- * height, or whose names match {@link excludeBones}, get no body: they follow their parent.
+ * Put it on the character's root (or the SkinnedMesh). The bones of every SkinnedMesh's skeleton under it are used
+ * (a separate skeleton becomes its own ragdoll, with its own root part). Bones shorter than {@link minBoneLength} of
+ * the character's height (the largest extent of its bones, whichever way it lies), or whose names match
+ * {@link excludeBones}, get no body: they follow their parent.
  */
 export class RagdollComponent extends Object3DComponent {
     static ComponentType = 'RagdollComponent'
@@ -59,7 +61,7 @@ export class RagdollComponent extends Object3DComponent {
     swingLimit = Math.PI / 4
     /** The twist each bone may turn about itself, either way. */
     twistLimit = Math.PI / 8
-    /** Segments shorter than this share of the character's height get no body. */
+    /** Segments shorter than this share of the character's height (the largest extent of its bones) get no body. */
     minBoneLength = 0.06
     /** Bones whose names match get no body (fingers, toes, twist helpers...). Empty: none. */
     excludeBones = 'finger|thumb|index|middle|ring|pinky|toe|eye|jaw|tongue|twist|roll|end$|_end'
@@ -109,17 +111,19 @@ export class RagdollComponent extends Object3DComponent {
             return
         }
         this.object.updateWorldMatrix(true, true)
-        const skeleton = meshes[0].skeleton
-        const bones = skeleton.bones
+        // the bones of every skeleton under the object (meshes often share one, or share its bones: each bone once)
+        const bones = [...new Set(meshes.flatMap(m => m.skeleton?.bones ?? []))].filter(b => b)
         this._savedBones = bones.map(bone => ({bone, position: bone.position.clone(), quaternion: bone.quaternion.clone()}))
-        // the character's height: the bones' extent
-        let minY = Infinity, maxY = -Infinity
+        // the character's size (its height standing): the largest extent of its bones, in any direction, so a character
+        // lying down, or made along another axis, measures the same
+        const min = _v2.set(Infinity, Infinity, Infinity), max = _s.set(-Infinity, -Infinity, -Infinity)
         for (const b of bones) {
             b.getWorldPosition(_v)
-            minY = Math.min(minY, _v.y)
-            maxY = Math.max(maxY, _v.y)
+            min.min(_v)
+            max.max(_v)
         }
-        const height = Math.max(maxY - minY, 1e-3)
+        const ext = max.sub(min)
+        const height = Math.max(ext.x, ext.y, ext.z, 1e-3)
         const exclude = this.excludeBones ? new RegExp(this.excludeBones, 'i') : null
         const boneSet = new Set(bones)
         const childBones = (b: Bone) => b.children.filter(c => boneSet.has(c as Bone)) as Bone[]

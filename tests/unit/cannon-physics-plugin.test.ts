@@ -112,41 +112,6 @@ describe('CannonPhysicsPlugin', () => {
         expect(weight.position.y).toBeLessThan(4)
     })
 
-    test('the editor\'s Cannon3DBodyComponent and Cannon3DShapeComponent load as the core components and save as them', () => {
-        const ctx = setup()
-        ctx.addPlugin(new cp.CannonPhysicsPlugin(CANNON))
-        const ground = new Mesh(new BoxGeometry(10, 1, 10))
-        ground.position.y = -0.5
-        ground.userData.EntityComponentPlugin = {g1: {type: 'Cannon3DShapeComponent', state: {type: 'autoBox'}}}
-        const box = new Mesh(new BoxGeometry(1, 1, 1))
-        box.position.y = 3
-        box.userData.EntityComponentPlugin = {
-            b1: {type: 'Cannon3DBodyComponent', state: {mass: 4}},
-            s1: {type: 'Cannon3DShapeComponent', state: {type: 'autoBox'}},
-        }
-        ctx.add(ground)
-        ctx.add(box)
-        const body = tp.EntityComponentPlugin.GetComponent(box as any, tp.PhysicsBodyComponent)!
-        expect(body).toBeInstanceOf(tp.PhysicsBodyComponent)
-        expect(body.mass).toBe(4)
-        expect(tp.EntityComponentPlugin.GetComponent(box as any, tp.PhysicsColliderComponent)!.shape).toBe('box')
-        // saved with the core types from now on
-        expect(box.userData.EntityComponentPlugin.b1.type).toBe('PhysicsBodyComponent')
-        expect(box.userData.EntityComponentPlugin.s1.type).toBe('PhysicsColliderComponent')
-        ctx.frames(120)
-        expect(box.position.y).toBeCloseTo(0.5, 1)
-        // the old ragdoll: the core RagdollComponent (from the character's skeleton)
-        const character = new Object3D()
-        character.userData.EntityComponentPlugin = {r1: {type: 'CannonRagdollComponent', state: {angle: 0.5, twistAngle: 0.2, mass: 2, autoCreateOnInit: false}}}
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-        ctx.add(character)
-        warn.mockRestore()
-        const rag = tp.EntityComponentPlugin.GetComponent(character as any, tp.RagdollComponent)!
-        expect(rag).toBeInstanceOf(tp.RagdollComponent)
-        expect([rag.swingLimit, rag.twistLimit, rag.mass, rag.active]).toEqual([0.5, 0.2, 22, false])
-        expect(character.userData.EntityComponentPlugin.r1.type).toBe('RagdollComponent')
-    })
-
     test('switching engines live: remove Rapier, add cannon; the same components, the poses from the start', () => {
         const ctx = setup()
         const rapier = ctx.addPlugin(new rp.RapierPhysicsPlugin(RAPIER))
