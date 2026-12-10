@@ -56,6 +56,37 @@ R=$(curl -s -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-uni
 [ "$(curl -s "$UURL")" = "hello share" ] && [ "$(curl -s "$A/_files/s/$U-uni/$(python3 -c "import urllib.parse;print(urllib.parse.quote('caf\u00e9 モデル.txt'))")")" = "hello share" ] && ok "unicode file names (NFC)" || bad "unicode: $R"
 [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-uni/$(python3 -c "import urllib.parse;print(urllib.parse.quote('x\u202egnp.exe'))")")" = "400" ] && [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-uni/a%23b.txt")" = "400" ] && ok "control/format characters and # are refused" || bad "bad names"
 [ "$(code "$SURL")" = "200" ] && [ "$(code -H 'Range: bytes=0-4' "$SURL")" = "206" ] && [ "$(curl -s -H 'Range: bytes=0-4' "$SURL")" = "hello" ] && ok "200, and 206 for a Range request" || bad "status / range"
+# the edges of Range: open-ended and suffix slices, 416 (with the size) for a range past the end or several ranges
+SZ=$(wc -c < $TMP/a.txt | tr -d ' ')
+RH=$(curl -s -D - -o /dev/null -H 'Range: bytes=6-' "$SURL" | tr -d '\r')
+echo "$RH" | grep -qi "^content-range: bytes 6-$((SZ-1))/$SZ" && [ "$(curl -s -H 'Range: bytes=-6' "$SURL")" = "share" ] && ok "open-ended and suffix ranges" || bad "open/suffix range: $RH"
+[ "$(code -H "Range: bytes=$SZ-" "$SURL")" = "416" ] && curl -s -D - -o /dev/null -H "Range: bytes=$SZ-" "$SURL" | tr -d '\r' | grep -qi "^content-range: bytes \*/$SZ" && ok "416 with content-range for a range past the end" || bad "range past the end: $(code -H "Range: bytes=$SZ-" "$SURL")"
+[ "$(code -H 'Range: bytes=0-1,3-4' "$SURL")" = "416" ] && [ "$(code -H 'Range: bytes=x-y' "$SURL")" = "416" ] && ok "416 for several ranges or a malformed one" || bad "multi/malformed range: $(code -H 'Range: bytes=0-1,3-4' "$SURL") $(code -H 'Range: bytes=x-y' "$SURL")"
+# a failed precondition decides before an unanswerable range (RFC 9110 13.2.2): 304 for a matching If-None-Match, 412 for a stale If-Match
+ETAG=$(curl -s -o /dev/null -D - "$SURL" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
+[ "$(code -H "Range: bytes=$SZ-" -H "If-None-Match: $ETAG" "$SURL")" = "304" ] && [ "$(code -H "Range: bytes=$SZ-" -H 'If-Match: "stale"' "$SURL")" = "412" ] \
+  && [ "$(code -H "Range: bytes=$SZ-" -H "If-Match: $ETAG" -H "If-None-Match: $ETAG" "$SURL")" = "304" ] \
+  && ok "an unanswerable range: a failed precondition first (304, 412)" || bad "range + preconditions: $(code -H "Range: bytes=$SZ-" -H "If-None-Match: $ETAG" "$SURL") $(code -H "Range: bytes=$SZ-" -H 'If-Match: "stale"' "$SURL")"
+# a video opened in a browser: a player page (no script) that plays the file; <video>, curl and ?raw=1 get the bytes
+head -c 4000 /dev/urandom > $TMP/clip.mp4
+VURL=$(curl -s -X PUT -H "$H" -H 'content-type: video/mp4' --data-binary @$TMP/clip.mp4 "$A/api/v1/uploads/s/$U-video/clip.mp4" | j "['url']")
+VPAGE=$(curl -s -H 'sec-fetch-dest: document' "$VURL")
+echo "$VPAGE" | grep -q '<video controls playsinline preload="metadata" src="clip.mp4?raw=1">' && curl -sI -H 'sec-fetch-dest: document' "$VURL" | grep -qi "media-src 'self'" \
+  && [ "$(curl -s -H 'sec-fetch-dest: document' "$VURL?raw=1" | wc -c | tr -d ' ')" = "4000" ] && [ "$(code -H 'sec-fetch-dest: video' -H 'Range: bytes=0-99' "$VURL")" = "206" ] \
+  && ok "video: a player page for a browser, the bytes (with ranges) for <video> and ?raw=1" || bad "video page: $(head -c 300 <<< "$VPAGE")"
+# the bytes vary on what asks, so a cache never hands them to a navigation; If-Range of another version gets the whole file
+VH=$(curl -sI "$VURL" | tr -d '\r'); VET=$(echo "$VH" | grep -i '^etag:' | cut -d' ' -f2-)
+echo "$VH" | grep -qi '^vary: accept, sec-fetch-dest' && [ "$(code -H 'Range: bytes=0-99' -H "If-Range: $VET" "$VURL")" = "206" ] \
+  && [ "$(code -H 'Range: bytes=0-99' -H 'If-Range: "an-old-version"' "$VURL")" = "200" ] && [ "$(curl -s -H 'Range: bytes=0-99' -H 'If-Range: "an-old-version"' "$VURL" | wc -c | tr -d ' ')" = "4000" ] \
+  && ok "video bytes: Vary, and If-Range (206 for the current version, the whole file for another)" || bad "vary / if-range: $VH"
+# a Range is read from the version its size is of (If-Match its ETag, src/range.ts); the request's own conditions still apply
+[ "$(code -H 'Range: bytes=0-99' -H "If-None-Match: $VET" "$VURL")" = "304" ] && [ "$(code -H 'Range: bytes=0-99' -H 'If-Match: "an-old-version"' "$VURL")" = "412" ] \
+  && [ "$(code -H 'Range: bytes=0-99' -H "If-Match: $VET" "$VURL")" = "206" ] && ok "Range with If-None-Match / If-Match: 304, 412, 206" || bad "range + conditions"
+# a video in a .md file plays: image syntax with a video link, or a raw <video>, and the page allows media
+printf '# Clip\n\n![The clip](clip.mp4)\n' > $TMP/clip.md
+CMURL=$(curl -s -X PUT -H "$H" --data-binary @$TMP/clip.md "$A/api/v1/uploads/s/$U-video/clip.md" | j "['url']")
+curl -s -H 'sec-fetch-dest: document' "$CMURL" | grep -q '<video controls playsinline preload="metadata" src="clip.mp4" title="The clip"></video>' \
+  && curl -sI -H 'sec-fetch-dest: document' "$CMURL" | grep -qi "media-src \* data: blob:" && ok ".md: a video link plays in the page" || bad ".md video"
 printf '<h1>page</h1>' > $TMP/index.html
 R=$(curl -s -X PUT -H "$H" -H 'content-type: text/html' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/index.html"); PURL=$(echo "$R" | j "['url']") && ok "upload p/" || bad "upload p/: $R"
 HDR=$(curl -sI "${PURL%index.html}"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ok "p/ folder serves index.html with sandbox CSP" || bad "p/ headers: $HDR"
@@ -393,6 +424,12 @@ echo "$HMD" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HMD" | hv va
 HMDU=$(hdr -H 'accept: text/html' -A 'curl/8' "$MURL")
 echo "$HMDU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' && ! (echo "$HMD" | hv cloudflare-cdn-cache-control | grep -q 'no-store') \
   && ok ".md: an answer decided by the User-Agent is not stored at the edge" || bad ".md UA-decided headers: $HMDU"
+# a video the same: the file varies like a .md file, the player page is private; a 416 is private (the edge slices ranges itself)
+HV=$(hdr "$VURL"); HVP=$(hdr -H 'sec-fetch-dest: document' "$VURL"); HVU=$(hdr -H 'accept: text/html' -A 'curl/8' "$VURL")
+echo "$HV" | hv vary | grep -qi 'Accept, Sec-Fetch-Dest' && echo "$HV" | hv vary | grep -qi host && [ "$(echo "$HV" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] \
+  && echo "$HVP" | hv cache-control | grep -q '^private' && echo "$HVP" | hv vary | grep -qi 'user-agent' && echo "$HVU" | hv cloudflare-cdn-cache-control | grep -q 'no-store' \
+  && [ "$(hdr -H 'Range: bytes=999999-' "$VURL" | hv cache-control)" = "private" ] \
+  && ok "video: the file varies like a .md file, the player page is private, a 416 too" || bad "video headers: $HV / $HVP / $HVU"
 HSG=$(hdr "$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$NL/sign" | j "['url']")scene.gltf")
 echo "$HSG" | head -1 | grep -q 200 && [ "$(echo "$HSG" | hv cache-control)" = "private, max-age=60" ] && [ -z "$(echo "$HSG" | hv cache-tag)$(echo "$HSG" | hv cloudflare-cdn-cache-control)" ] \
   && ok "signed drive file: private, never at the edge" || bad "signed drive headers: $HSG"

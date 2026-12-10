@@ -3,6 +3,8 @@ import type {CloudEnv} from './env'
 import {verifySigned} from './drive'
 import config from 'virtual:teenybase'
 import {isMarkdownPath, markdownDecidedByUserAgent, markdownResponse, wantsRenderedMarkdown} from './markdown.js'
+import {isVideoPath, videoResponse} from './video.js'
+import {type ByteRange, readFile, unsatisfiable} from './range'
 import {ASSET_CACHE, FILES_BROWSER_CACHE, FILES_EDGE_CACHE, MARKDOWN_RENDER_BYTES, MISSING_EDGE_CACHE} from './limits'
 import {scopeTag} from './cache'
 import {checkLimits, clientIp} from './rateLimit'
@@ -20,7 +22,9 @@ const PASSIVE = /^(?:image\/(?:png|jpeg|gif|webp|avif|x-icon|ktx2)|(?:video|audi
  * share from before shares stopped expiring is ignored).
  * Everything but passive types (HTML, SVG, XHTML, a type given at upload) gets a sandbox CSP: its scripts run in an
  * opaque origin, away from the API host's sessions. A .md file opened in a browser renders to a page that runs no script
- * (src/markdown.js, from ij-share); curl and agents get the file as it is, and `?raw=1` shows it raw in a browser.
+ * (src/markdown.js, from ij-share); curl and agents get the file as it is, and `?raw=1` shows it raw in a browser. A video
+ * opened in a browser gets a player page the same way (src/video.js); its <video> reads the file, which takes one Range
+ * ({@link readFile}).
  *
  *   /<s|a|b|p>/<path>                  public
  *   /d/<handle>/<item>/<file>          a drive item shared as `link` (src/drive.ts)
@@ -29,6 +33,9 @@ const PASSIVE = /^(?:image\/(?:png|jpeg|gif|webp|avif|x-icon|ktx2)|(?:video|audi
  * Caching (src/limits.ts): public files are kept a minute by browsers and by the edge cache in front of the Worker, a/ files
  * a year; a 404 or 410 there a minute at the edge only. Each is tagged with its upload scope (`p/<name>`, `a/<hash>/<name>`)
  * for a purge (only a/ removals purge: src/limits.ts). Drive files (d/, t/) are `private`: never stored at the edge.
+ * The rendered pages (markdown, video player) are `private` too. The edge answers a Range itself, from the whole file it
+ * stores (it asks the Worker without the Range, and never stores a 206); a Range that reaches the Worker (drive files,
+ * `teeny dev`) is answered by {@link readFile}.
  * Requests that reach the Worker count towards FILES_RL (src/rateLimit.ts).
  */
 export async function filesHost(c: Context<CloudEnv>, next: Next) {
@@ -73,29 +80,38 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     if (signed && !await verifySigned(c.env, signed, key)) return c.text('the signed URL expired or is not valid', 403)
     const allowed = (meta: Record<string, string>) => !key.startsWith('d/') || !!signed || meta.visibility === 'link'
 
-    // a rendered page has its own ETag, so the file's conditional and range headers do not apply to it
+    // a rendered page (markdown, a video's player) has its own ETag, so the file's conditional and range headers do not apply to it
     const render = isMarkdownPath(key) && wantsRenderedMarkdown(c.req.raw, url)
-    let obj: R2Object | R2ObjectBody | null = await c.env.CLOUD_BUCKET.get(key, render ? {} : {onlyIf: c.req.raw.headers, range: c.req.raw.headers})
-    if (!obj && !key.split('/').pop()!.includes('.')) {
+    const player = !render && isVideoPath(key) && wantsRenderedMarkdown(c.req.raw, url)
+    let file: {obj: R2Object | R2ObjectBody | null, range?: ByteRange | null, failed?: 304 | 412} = render ? {obj: await c.env.CLOUD_BUCKET.get(key)} : player ? {obj: await c.env.CLOUD_BUCKET.head(key)} : await readFile(c.env.CLOUD_BUCKET, key, c.req.raw)
+    if (!file.obj && !key.split('/').pop()!.includes('.')) {
         // a folder without the trailing slash: redirect so its relative links resolve
         const index = await c.env.CLOUD_BUCKET.head(key + '/index.html')
         if (index && allowed(index.customMetadata || {})) return c.redirect(url.pathname + '/' + url.search, 301)
     }
-    if (!obj) return notFound()
-    const meta = obj.customMetadata || {}
+    if (!file.obj) return notFound()
+    const meta = file.obj.customMetadata || {}
     if (meta.deleted) return plain('gone: ' + meta.deleted, 410)
     if (!allowed(meta)) return notFound()
-    // too big to render: the file as it is, with the request's conditional and range headers after all
-    if (render && obj.size > MARKDOWN_RENDER_BYTES) {
-        if ('body' in obj) await obj.body.cancel()
-        obj = await c.env.CLOUD_BUCKET.get(key, {onlyIf: c.req.raw.headers, range: c.req.raw.headers})
-        if (!obj) return notFound()
-    } else if (render && 'body' in obj) {
+    if (player) {
         const q = new URLSearchParams(url.search)
         q.delete('render')
         q.set('raw', '1')
-        return markdownResponse(obj, c.req.raw, {path: key, rawHref: `${encodeURIComponent(key.split('/').pop()!)}?${q}`})
+        return videoResponse(file.obj, c.req.raw, {path: key, rawHref: `${encodeURIComponent(key.split('/').pop()!)}?${q}`})
     }
+    // too big to render: the file as it is, with the request's conditional and range headers after all
+    if (render && file.obj.size > MARKDOWN_RENDER_BYTES) {
+        if ('body' in file.obj) await file.obj.body.cancel()
+        file = await readFile(c.env.CLOUD_BUCKET, key, c.req.raw)
+        if (!file.obj) return notFound()
+    } else if (render && 'body' in file.obj) {
+        const q = new URLSearchParams(url.search)
+        q.delete('render')
+        q.set('raw', '1')
+        return markdownResponse(file.obj, c.req.raw, {path: key, rawHref: `${encodeURIComponent(key.split('/').pop()!)}?${q}`})
+    }
+    const obj = file.obj, range = file.range
+    if (range === null) return unsatisfiable(obj.size)
 
     const headers = new Headers()
     obj.writeHttpMetadata(headers)
@@ -109,22 +125,19 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
         if (!key.startsWith('a/')) headers.set('cloudflare-cdn-cache-control', FILES_EDGE_CACHE)
         const tag = await keyTag(key)
         if (tag) headers.set('cache-tag', tag)
-        // the file as it is; a browser opening it gets the rendered page (wantsRenderedMarkdown reads these two)
-        if (isMarkdownPath(key)) {
-            headers.set('vary', 'Accept, Sec-Fetch-Dest')
-            // without Sec-Fetch-Dest, an HTML Accept is decided by the User-Agent too: such a raw answer is not stored at
-            // the edge, or it would be served to a browser that falls back the same way (for a year on a/)
-            if (markdownDecidedByUserAgent(c.req.raw, url)) headers.set('cloudflare-cdn-cache-control', 'no-store')
-        }
+        // without Sec-Fetch-Dest, an HTML Accept is decided by the User-Agent too: such a raw answer is not stored at
+        // the edge, or it would be served to a browser that falls back the same way (for a year on a/)
+        if (paged(key) && markdownDecidedByUserAgent(c.req.raw, url)) headers.set('cloudflare-cdn-cache-control', 'no-store')
     }
+    // the file as it is; a browser opening it gets a page (wantsRenderedMarkdown reads these two). Drive files too: a
+    // browser keeps them a minute, and must not show the bytes a <video> loaded when the file is opened.
+    if (paged(key)) headers.set('vary', 'Accept, Sec-Fetch-Dest')
     if (key.startsWith('d/')) headers.set('referrer-policy', 'no-referrer') // the item id and the signature are the secret part of the URL
     if (!PASSIVE.test((headers.get('content-type') || '').toLowerCase())) headers.set('content-security-policy', HTML_SANDBOX)
     // R2 answers a failed precondition without a body: If-None-Match/If-Modified-Since → 304, If-Match/If-Unmodified-Since → 412
-    if (!('body' in obj)) return new Response(null, {status: c.req.header('if-match') || c.req.header('if-unmodified-since') ? 412 : 304, headers})
-    // R2 reports a range even when none was asked for: only a request with a Range header gets a 206
-    if (c.req.header('range') && obj.range && 'offset' in obj.range) {
-        const offset = obj.range.offset ?? 0
-        const length = obj.range.length ?? obj.size - offset
+    if (!('body' in obj)) return new Response(null, {status: file.failed ?? (c.req.header('if-match') || c.req.header('if-unmodified-since') ? 412 : 304), headers})
+    if (range) {
+        const {offset, length} = range
         headers.set('content-range', `bytes ${offset}-${offset + length - 1}/${obj.size}`)
         headers.set('content-length', String(length))
         return new Response(c.req.method === 'HEAD' ? null : obj.body, {status: 206, headers})
@@ -132,6 +145,9 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     headers.set('content-length', String(obj.size))
     return new Response(c.req.method === 'HEAD' ? null : obj.body, {headers})
 }
+
+/** Files a browser opening them gets a page of (markdown, video): their bytes vary by what asks. */
+const paged = (key: string) => isMarkdownPath(key) || isVideoPath(key)
 
 /** The upload scope of a public key (src/uploads.ts scopeOf): `s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, `a/<hash>/<name>`. */
 export function keyScope(key: string): string | undefined {
