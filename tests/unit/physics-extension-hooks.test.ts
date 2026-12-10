@@ -303,6 +303,35 @@ describe('RapierPhysicsPlugin options', () => {
     })
 })
 
+describe.each(engines)('events through IPhysicsPlugin on $name', engine => {
+    test('addEventListener / hasEventListener / removeEventListener are in the contract, typed by PhysicsPluginEventMap', () => {
+        const ctx = setup(engine)
+        const physics: tp.IPhysicsPlugin = tp.getPhysicsPlugin(ctx.viewer)!
+        expect(physics).toBe(ctx.plugin)
+        const steps: number[] = []
+        const onStep = (e: {dt: number}) => { steps.push(e.dt) }
+        physics.addEventListener('step', onStep)
+        expect(physics.hasEventListener('step', onStep)).toBe(true)
+        ctx.frames(2)
+        expect(steps.length).toBeGreaterThan(0)
+        expect(steps[0]).toBeCloseTo(1 / physics.stepRate, 6)
+        physics.removeEventListener('step', onStep)
+        expect(physics.hasEventListener('step', onStep)).toBe(false)
+        const n = steps.length
+        ctx.frames(2)
+        expect(steps.length).toBe(n)
+        // guarded as before: a throwing listener is reported, the simulation goes on
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const bad = () => { throw new Error('listener') }
+        physics.addEventListener('step', bad)
+        ctx.frames(2)
+        expect(physics.running).toBe(true)
+        expect(err).toHaveBeenCalled()
+        physics.removeEventListener('step', bad)
+        err.mockRestore()
+    })
+})
+
 describe.each(engines)('fallback collider on $name', engine => {
     test('a body without collider components gets the core collider defaults (the same on every engine)', () => {
         const ctx = setup(engine)
