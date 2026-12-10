@@ -6,6 +6,7 @@
  */
 import {describe, expect, test} from 'vitest'
 import {bodyCage, bodyLattice, buildShellLattice, DamageLattice, DEFAULT_SOLVER, fitBody, LatticeBinding, seededRandom, ShellLattice, SpatialHash, STAND_IN_BODY, standInBody, XYZ} from '../../plugins/vehicle-damage/src'
+import {principalAxis} from '../../plugins/vehicle-damage/src/lattice'
 
 /** A check with its detail as the failure message. */
 const check = (name: string, ok: boolean, detail: string) => expect(ok, `${name}: ${detail}`).toBe(true)
@@ -315,6 +316,32 @@ describe('vehicle-damage lattice (stand-in body)', () => {
         L.step(DT)
         check('pressed 1 cm deeper, it wakes', !L.asleep, `asleep ${L.asleep}`)
     }, 120_000)
+
+    test('compressionDirections: the principal axis of any load, also one whose tensor has (1, 1, 1) in its nullspace', () => {
+        const axisOf = (dirs: XYZ[]) => {
+            // the compression tensor of loads along dirs (sum of outer products)
+            let xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0
+            for (const d of dirs) { const l = Math.hypot(d.x, d.y, d.z), x = d.x / l, y = d.y / l, z = d.z / l; xx += x * x; yy += y * y; zz += z * z; xy += x * y; xz += x * z; yz += y * z }
+            const out = [0, 0, 0]
+            principalAxis(xx, yy, zz, xy, xz, yz, out)
+            return out
+        }
+        const along = (a: number[], d: XYZ) => Math.abs(a[0] * d.x + a[1] * d.y + a[2] * d.z) / Math.hypot(d.x, d.y, d.z)
+        // the reported case: (1, -1, 0) (a power iteration from (1, 1, 1) gave zero)
+        expect(along(axisOf([{x: 1, y: -1, z: 0}]), {x: 1, y: -1, z: 0})).toBeCloseTo(1, 6)
+        for (const d of [{x: 0, y: 0, z: 1}, {x: 1, y: 2, z: -3}, {x: 0.3, y: -0.2, z: 0.9}, {x: -1, y: 1, z: 1}]) expect(along(axisOf([d]), d)).toBeCloseTo(1, 6)
+        // a stronger load wins over a weaker one across it
+        expect(along(axisOf([{x: 1, y: -1, z: 0}, {x: 1, y: -1, z: 0}, {x: 0, y: 0, z: 1}]), {x: 1, y: -1, z: 0})).toBeCloseTo(1, 6)
+        // equal loads on two axes: a unit vector in their plane
+        const a = axisOf([{x: 1, y: 0, z: 0}, {x: 0, y: 1, z: 0}])
+        expect(Math.hypot(a[0], a[1], a[2])).toBeCloseTo(1, 6)
+        expect(a[2]).toBeCloseTo(0, 6)
+        // through the lattice's read-out
+        const L = new DamageLattice(lattice)
+        L.compressionTensor.set([0.5, 0.5, 0, -0.5, 0, 0], 0)
+        const dir = L.compressionDirections()
+        expect(along([dir[0], dir[1], dir[2]], {x: 1, y: -1, z: 0})).toBeCloseTo(1, 5)
+    })
 
     // 8. read-outs for crease shading: crush is concentrated, compression runs along the load
     test('read-outs for crease shading: crush is concentrated, compression runs along the load', () => {

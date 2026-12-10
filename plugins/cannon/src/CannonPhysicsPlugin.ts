@@ -232,6 +232,11 @@ interface JointRecord {
     restLength?: number | null
     /** Its target was found once (a name that never matched is warned about). */
     resolved: boolean
+    /**
+     * With collideConnected false and an end that is a chunked static mesh (its shapes on chunk bodies, see _addShapes):
+     * a NoCollisionConstraint between the other end and each chunk (see _syncNoCollide).
+     */
+    noCollide?: CANNON.Constraint[]
 }
 
 /**
@@ -1111,6 +1116,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         for (const r of [...this._records.values(), ...this._adopted.values()]) {
             if ((r.body === body || r.chunks?.includes(body)) && r.object !== object) { console.warn('CannonPhysicsPlugin.adoptBody: the body belongs to another object; not adopted', r.object); return }
         }
+        // a static body taken by adoptColliders: its shapes would be the plugin's twice
+        const by = [...this._adoptedColliders].find(([, st]) => st.bodies.has(body))?.[0]
+        if (by) { console.warn('CannonPhysicsPlugin.adoptBody: the body is adopted with adoptColliders (release it first); not adopted', by); return }
         let r = this._adopted.get(object)
         if (r && r.body !== body) { this._release(r); r = undefined }
         if (!r) {
@@ -1297,7 +1305,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      * world.
      *
      * Skipped (warned): a body not in the world, one that is not static, one the plugin has already (a component's, an
-     * adopted body, another object's).
+     * adopted body, another object's). {@link adoptBody} refuses a body adopted here.
      */
     adoptColliders(object: Object3D, bodies: readonly CANNON.Body[], options: ExternalColliderOptions = {}) {
         const w = this.world
@@ -2224,6 +2232,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const b = this._newBody('static', this.originOf(r.body, _v1), r.body.quaternion)
         ;(r.chunks ??= []).push(b)
         this.world!.addBody(b)
+        // a joint on this mesh with collideConnected false: its NoCollisionConstraints follow the chunks (_syncNoCollide)
+        this._jointsDirty = true
         return b
     }
 
@@ -2285,6 +2295,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
 
     private _removeChunks(r: BodyRecord) {
         if (!r.chunks) return
+        // the joints' NoCollisionConstraints with these chunks go with them (_syncNoCollide makes them again for new ones)
+        for (const jr of this._joints.values()) if (jr.noCollide?.some(k => r.chunks!.includes(k.bodyA) || r.chunks!.includes(k.bodyB))) this._dropNoCollide(jr)
+        this._jointsDirty = true
         for (const chunk of r.chunks) {
             // what rested on its prisms wakes (the record's own body has no shapes when it is chunked)
             this._wakeAround(chunk)
@@ -2487,8 +2500,10 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._bindRecord(r)
         const cr: CharacterRecord = {comp: c, record: r, mover: null}
         this._characters.set(c, cr)
-        // cannon-es has no character controller: the core one, on this plugin's queries
-        const mover = cr.mover = createCoreCharacter(this, c)
+        // cannon-es has no character controller: the core one, on this plugin's queries, filtered as its shapes collide
+        let layer = 0, mask = 0
+        for (const s of shapes) { layer |= s.collisionFilterGroup; mask |= s.collisionFilterMask }
+        const mover = cr.mover = createCoreCharacter(this, c, {layer, mask})
         if (live) {
             if (live.mover) mover.carryOver?.(live.mover)
             mover.teleported(_vTeleport.set(live.position.x, live.position.y, live.position.z))
@@ -2585,6 +2600,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         const jr = this._joints.get(c)
         if (!jr) return
         if (jr.joint?.constraint) this.world?.removeConstraint(jr.joint.constraint)
+        this._dropNoCollide(jr)
         // the bodies it held wake (cannon-es's removeConstraint wakes nothing: a ball asleep on a spring hung on after
         // the spring went), a spring's too (it has no constraint)
         if (jr.joint) {
@@ -2626,7 +2642,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             if (!ra || target && !rb) continue
             const bodyB = rb?.body ?? this._anchor()
             // kept unless a body changed, or moved its origin to its centre of mass again (see _applyMass)
-            if (jr.joint && jr.bodyA === ra.body && jr.bodyB === bodyB && !moved.has(ra.body) && !moved.has(bodyB)) continue
+            if (jr.joint && jr.bodyA === ra.body && jr.bodyB === bodyB && !moved.has(ra.body) && !moved.has(bodyB)) { this._syncNoCollide(c, jr); continue }
             if (jr.joint?.constraint) w.removeConstraint(jr.joint.constraint)
             // the objects' poses from the bodies' simulated ones (their objects are drawn between the last two steps: from
             // those, a moving body was held behind where it is)
@@ -2649,8 +2665,42 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
                 bodyB.wakeUp()
                 if (c.breakForce > 0) this._breakable.set(c, jr)
             }
+            this._syncNoCollide(c, jr)
             if (joint) this.dispatchEvent({type: 'jointBuilt', component: c, joint})
         }
+    }
+
+    /**
+     * A joint with collideConnected false keeps its ends from colliding through its constraint (cannon-es skips the
+     * contacts of a constraint's two bodies). An end that is a chunked static mesh has its shapes on chunk bodies, not on
+     * the record's body the joint holds: each chunk gets a NoCollisionConstraint with the other end. Kept in step with
+     * the joint and the chunks (a rebuilt mesh makes new chunks: _removeChunks and _newChunk mark the joints dirty).
+     */
+    private _syncNoCollide(c: PhysicsJointComponent, jr: JointRecord) {
+        const want: [CANNON.Body, CANNON.Body][] = []
+        if (jr.joint && !c.broken && !c.collideConnected && jr.bodyA && jr.bodyB) {
+            for (const chunk of this._chunksOf(jr.bodyA)) want.push([chunk, jr.bodyB])
+            for (const chunk of this._chunksOf(jr.bodyB)) want.push([jr.bodyA, chunk])
+        }
+        const have = jr.noCollide ?? []
+        if (have.length === want.length && have.every((k, i) => k.bodyA === want[i][0] && k.bodyB === want[i][1])) return
+        this._dropNoCollide(jr)
+        if (!want.length || !this._classes) return
+        jr.noCollide = want.map(([a, b]) => new this._classes!.NoCollisionConstraint(a, b))
+        for (const k of jr.noCollide) this.world?.addConstraint(k)
+    }
+
+    private _dropNoCollide(jr: JointRecord) {
+        if (!jr.noCollide) return
+        for (const k of jr.noCollide) this.world?.removeConstraint(k)
+        jr.noCollide = undefined
+    }
+
+    /** The chunk bodies of the record whose body is `body` (none when its shapes are on it). */
+    private _chunksOf(body: CANNON.Body): readonly CANNON.Body[] {
+        for (const r of this._records.values()) if (r.body === body) return r.chunks ?? []
+        for (const r of this._adopted.values()) if (r.body === body) return r.chunks ?? []
+        return []
     }
 
     /**
@@ -2665,6 +2715,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             if (!joint.spring && joint.constraint) for (const eq of joint.constraint.equations) max = Math.max(max, Math.abs(eq.multiplier))
             if (max > c.breakForce) {
                 if (joint.constraint) this.world?.removeConstraint(joint.constraint)
+                this._dropNoCollide(jr)
                 jr.joint = null
                 c.broken = true
                 this._breakable.delete(c)

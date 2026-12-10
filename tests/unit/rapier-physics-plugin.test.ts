@@ -498,6 +498,23 @@ describe('RapierPhysicsPlugin with components', () => {
         expect(awake.awakeAfterOne).toBe(5)
     })
 
+    test('startAsleep as the initial state of a body added while the components run: placed asleep (set after the add, it waits for the next start)', () => {
+        const ctx = setup()
+        const {ecp, add, frame} = ctx
+        ecp.start()
+        const ground = add(new Mesh(new BoxGeometry(20, 1, 20)))
+        ground.position.y = -0.5
+        ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
+        const box = (x: number) => { const m = add(new Mesh(new BoxGeometry(1, 1, 1))); m.position.set(x, 0.5, 0); m.updateMatrix(); return m }
+        const placed = ecp.addComponent<typeof tp.PhysicsBodyComponent>(box(0) as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {startAsleep: true}}).component
+        const late = ecp.addComponent(box(3) as any, tp.PhysicsBodyComponent).component
+        late.startAsleep = true
+        frame()
+        expect(placed.startAsleep).toBe(true)
+        expect(B(placed).isSleeping()).toBe(true)
+        expect(B(late).isSleeping()).toBe(false)
+    })
+
     test('removing the plugin removes the bodies and restores the poses; the components stay (data)', () => {
         const ctx = setup({running: true})
         const {plugin, frame, viewer} = ctx
