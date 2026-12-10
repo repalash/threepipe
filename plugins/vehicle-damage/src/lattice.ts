@@ -2173,16 +2173,9 @@ export class DamageLattice {
     compressionDirections(out = new Float32Array(3 * this.numNodes)) {
         const ct = this.compressionTensor
         for (let i = 0; i < this.numNodes; i++) {
-            const c = 6 * i, xx = ct[c], yy = ct[c + 1], zz = ct[c + 2], xy = ct[c + 3], xz = ct[c + 4], yz = ct[c + 5]
-            if (xx + yy + zz <= 0) { out[3 * i] = out[3 * i + 1] = out[3 * i + 2] = 0; continue }
-            // power iteration on the PSD tensor, deterministic start
-            let x = 0.577, y = 0.577, z = 0.577
-            for (let it = 0; it < 16; it++) {
-                const nx = xx * x + xy * y + xz * z, ny = xy * x + yy * y + yz * z, nz = xz * x + yz * y + zz * z
-                const l = Math.hypot(nx, ny, nz) || 1
-                x = nx / l; y = ny / l; z = nz / l
-            }
-            out[3 * i] = x; out[3 * i + 1] = y; out[3 * i + 2] = z
+            const c = 6 * i
+            if (ct[c] + ct[c + 1] + ct[c + 2] <= 0) { out[3 * i] = out[3 * i + 1] = out[3 * i + 2] = 0; continue }
+            principalAxis(ct[c], ct[c + 1], ct[c + 2], ct[c + 3], ct[c + 4], ct[c + 5], out, 3 * i)
         }
         return out
     }
@@ -2449,4 +2442,53 @@ export class LatticeBinding {
         }
         return out
     }
+}
+
+/**
+ * The eigenvector of the largest eigenvalue of a symmetric 3x3 matrix [xx xy xz; xy yy yz; xz yz zz], written to
+ * out[o..o+2] (unit length). The eigenvalue in closed form (Smith, "Eigenvalues of a symmetric 3 x 3 matrix", CACM
+ * 4(4), 1961, as in Wikipedia's "Eigenvalue algorithm"), the eigenvector as the largest cross product of two rows of
+ * A - lambda I (as Eigen's SelfAdjointEigenSolver::computeDirect). A power iteration from a fixed start returned zero
+ * when the start was in the matrix's nullspace (a load along (1, -1, 0) from (1, 1, 1)). With the largest eigenvalue
+ * repeated, any unit vector in its eigenspace. The sign: a non-negative dot with (1, 1, 1).
+ */
+export function principalAxis(xx: number, yy: number, zz: number, xy: number, xz: number, yz: number, out: Float32Array | number[], o = 0) {
+    let x: number, y: number, z: number
+    const p1 = xy * xy + xz * xz + yz * yz
+    if (p1 <= 1e-30 * (xx * xx + yy * yy + zz * zz)) {
+        // diagonal: the axis of the largest entry
+        x = xx >= yy && xx >= zz ? 1 : 0; y = !x && yy >= zz ? 1 : 0; z = x || y ? 0 : 1
+    } else {
+        const q = (xx + yy + zz) / 3
+        const p = Math.sqrt(((xx - q) ** 2 + (yy - q) ** 2 + (zz - q) ** 2 + 2 * p1) / 6)
+        // det(B) / 2, B = (A - q I) / p
+        const bx = (xx - q) / p, by = (yy - q) / p, bz = (zz - q) / p, bxy = xy / p, bxz = xz / p, byz = yz / p
+        const r = Math.min(1, Math.max(-1, (bx * (by * bz - byz * byz) - bxy * (bxy * bz - byz * bxz) + bxz * (bxy * byz - by * bxz)) / 2))
+        const lambda = q + 2 * p * Math.cos(Math.acos(r) / 3)
+        // rows of A - lambda I; the largest cross product of two of them is along the eigenvector
+        const a0 = xx - lambda, a1 = yy - lambda, a2 = zz - lambda
+        const c01x = xy * yz - xz * a1, c01y = xz * xy - a0 * yz, c01z = a0 * a1 - xy * xy
+        const c02x = xy * a2 - xz * yz, c02y = xz * xz - a0 * a2, c02z = a0 * yz - xy * xz
+        const c12x = a1 * a2 - yz * yz, c12y = yz * xz - xy * a2, c12z = xy * yz - a1 * xz
+        const n01 = c01x * c01x + c01y * c01y + c01z * c01z, n02 = c02x * c02x + c02y * c02y + c02z * c02z, n12 = c12x * c12x + c12y * c12y + c12z * c12z
+        if (n01 >= n02 && n01 >= n12 && n01 > 0) {
+            x = c01x; y = c01y; z = c01z
+        } else if (n02 >= n12 && n02 > 0) {
+            x = c02x; y = c02y; z = c02z
+        } else if (n12 > 0) {
+            x = c12x; y = c12y; z = c12z
+        } else {
+            // A - lambda I of rank 1 or 0 (the largest eigenvalue repeated): a vector across its largest row
+            const rows = [[a0, xy, xz], [xy, a1, yz], [xz, yz, a2]]
+            const row = rows.reduce((m, rw) => rw[0] ** 2 + rw[1] ** 2 + rw[2] ** 2 > m[0] ** 2 + m[1] ** 2 + m[2] ** 2 ? rw : m)
+            if (row[0] ** 2 + row[1] ** 2 + row[2] ** 2 === 0) { x = 1; y = 0; z = 0 } else {
+                // crossed with the axis least along it
+                const ax = Math.abs(row[0]) <= Math.abs(row[1]) && Math.abs(row[0]) <= Math.abs(row[2]) ? [1, 0, 0] : Math.abs(row[1]) <= Math.abs(row[2]) ? [0, 1, 0] : [0, 0, 1]
+                x = row[1] * ax[2] - row[2] * ax[1]; y = row[2] * ax[0] - row[0] * ax[2]; z = row[0] * ax[1] - row[1] * ax[0]
+            }
+        }
+    }
+    let l = Math.hypot(x, y, z)
+    if (x + y + z < 0) l = -l
+    out[o] = x / l; out[o + 1] = y / l; out[o + 2] = z / l
 }
