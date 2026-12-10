@@ -19,6 +19,7 @@ import {
     PhysicsBodyComponent,
     PhysicsCapabilities,
     PhysicsColliderComponent,
+    physicsColliderDefaults,
     PhysicsContactPlane,
     PhysicsEvent,
     dispatchPhysicsEvent,
@@ -87,6 +88,9 @@ export interface ExternalColliderOptions {
     /** The approach speed below which a contact sends no hit (default 0). */
     hitThreshold?: number
 }
+
+/** rapier.js's raw joint set limits (`world.impulseJoints.raw.jointSetLimits`): one axis of a joint. */
+type JointSetLimits = (handle: number, axis: RAPIER.JointAxis, min: number, max: number) => void
 
 /** Options of {@link RapierPhysicsPlugin.adoptBody}. */
 export interface AdoptBodyOptions extends ExternalColliderOptions {
@@ -366,8 +370,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     colliderOptions: ((component: PhysicsColliderComponent) => ColliderOptions | undefined) | null = null
     /**
      * Options of the fallback collider of a body component without collider components (made from its meshes), from
-     * code. Without it the fallback has {@link RapierPhysics.applyColliderOptions}' defaults (friction 0.7, restitution
-     * 0.05, density 1).
+     * code. Without it the fallback has the core collider defaults (`physicsColliderDefaults`: density 1, friction 0.5,
+     * restitution 0), as on every engine.
      */
     fallbackColliderOptions: ((component: PhysicsBodyComponent) => ColliderOptions | undefined) | null = null
     /**
@@ -426,6 +430,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         return this._create(rapier)
     }
 
+    /** The world's raw joint set when it can limit a joint per axis (spherical limits), else null. */
+    private _sphericalLimits() {
+        const raw = this.physics?.world.impulseJoints.raw as {jointSetLimits?: JointSetLimits} | undefined
+        return typeof raw?.jointSetLimits === 'function' ? raw as {jointSetLimits: JointSetLimits} : null
+    }
+
     private _create(rapier: RapierModule) {
         this.physics = new RapierPhysics(rapier, {...this._options, gravity: this.gravity, stepRate: this.stepRate, maxStepsPerFrame: this.maxStepsPerFrame, budget: this.budget})
         this.physics.clock = this._clock
@@ -434,6 +444,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         this.physics.onCollision(this._onCollision)
         this._ray = new rapier.Ray({x: 0, y: 0, z: 0}, {x: 0, y: -1, z: 0})
         if (this._options.deterministic) this.capabilities.determinism = 'cross-platform'
+        // spherical limits go through the raw joint set (see _buildJoint): a rapier.js without it reports none
+        if (!this._sphericalLimits()) this.capabilities.jointLimits.spherical = false
         this._applySettings()
         // components that started before the world existed
         for (const c of this._comps.bodies) this._createBody(c)
@@ -1518,7 +1530,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             const sd = shapeFromObject(o, {frame, dynamic, skip: isPhysicsBodyObject})
             const desc = sd && this._rapierDesc(sd, o)
             if (desc) {
-                const col = p.addCollider(desc, this.fallbackColliderOptions?.(owner) ?? {}, r.body)
+                const col = p.addCollider(desc, {...physicsColliderDefaults, ...this.fallbackColliderOptions?.(owner)}, r.body)
                 r.colliders.push(col)
                 r.comps.push(null)
                 this._registerCollider(col, o, r, null)
@@ -1814,12 +1826,14 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
                 }
             }
         } else if (c.type === 'spherical' && c.limitEnabled) {
-            // rapier.js 0.21 has no limits on its spherical joint class, the wasm joint set has them per axis: the twist about
-            // the frame's x axis, the swing about y and z (a square cone, see the capabilities)
-            const raw = (joint as unknown as {rawSet: {jointSetLimits: (h: number, axis: number, min: number, max: number) => void}}).rawSet
-            raw.jointSetLimits(joint.handle, R.JointAxis.AngX, c.limitLower, c.limitUpper)
-            raw.jointSetLimits(joint.handle, R.JointAxis.AngY, -c.swingLimit, c.swingLimit)
-            raw.jointSetLimits(joint.handle, R.JointAxis.AngZ, -c.swingLimit, c.swingLimit)
+            // rapier.js 0.21 has no limits on its spherical joint class; the world's raw joint set (public) has them per
+            // axis: the twist about the frame's x axis, the swing about y and z (a square cone, see the capabilities)
+            const raw = this._sphericalLimits()
+            if (raw) {
+                raw.jointSetLimits(joint.handle, R.JointAxis.AngX, c.limitLower, c.limitUpper)
+                raw.jointSetLimits(joint.handle, R.JointAxis.AngY, -c.swingLimit, c.swingLimit)
+                raw.jointSetLimits(joint.handle, R.JointAxis.AngZ, -c.swingLimit, c.swingLimit)
+            } else this._diag.warnOnce('sphericalLimits', 'RapierPhysicsPlugin: this rapier.js has no per-axis joint limits (impulseJoints.raw.jointSetLimits); spherical joints are not limited')
         }
         if (c.breakForce > 0) this._diag.warnOnce('breakForce', 'RapierPhysicsPlugin: breakable joints are not supported (rapier.js does not expose joint impulses); the joint never breaks')
         return joint

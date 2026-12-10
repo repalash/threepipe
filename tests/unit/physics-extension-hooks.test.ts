@@ -275,15 +275,83 @@ describe('RapierPhysicsPlugin options', () => {
         expect(hb.isSleeping()).toBe(false)
     })
 
-    test('without the new options a fallback and a character keep the colliders they had (Rapier defaults; no friction)', () => {
+    test('a kinematic character\'s controller collides with what its collider\'s collision groups allow', () => {
+        const ctx = setup(rapier)
+        // the ground in group 2; the character's collider only interacts with group 1
+        ctx.plugin.colliderOptions = (c: any) => c === ctx.groundCollider ? {membership: 0x2} : undefined
+        ctx.plugin.characterOptions = () => ({collider: {membership: 0x1, filter: 0x1}})
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.2, 0)
+        hero.updateMatrixWorld(true)
+        ctx.ecp.addComponent(hero as any, {type: tp.CharacterControllerComponent.ComponentType, state: {mode: 'kinematic'}})
+        ctx.plugin.reset()
+        ctx.frames(60)
+        // it falls through the ground (before, the controller ignored the groups and stood on it)
+        expect(hero.position.y).toBeLessThan(-1)
+    })
+
+    test('without the new options a fallback has the core collider defaults (as on cannon) and a character no friction', () => {
         const ctx = setup(rapier)
         const b = ctx.box(1, 0, 3)
         const fall = ctx.plugin.bodyOf(b).collider(0)
-        expect(fall.friction()).toBeCloseTo(0.7, 6)
-        expect(fall.restitution()).toBeCloseTo(0.05, 6)
+        expect(fall.friction()).toBeCloseTo(tp.physicsColliderDefaults.friction, 6)
+        expect(fall.restitution()).toBeCloseTo(tp.physicsColliderDefaults.restitution, 6)
+        expect(fall.density()).toBeCloseTo(tp.physicsColliderDefaults.density, 6)
         const hero = ctx.add(new Group())
         ctx.ecp.addComponent(hero as any, {type: tp.CharacterControllerComponent.ComponentType, state: {mode: 'kinematic'}})
         expect(ctx.plugin.bodyOf(hero).collider(0).friction()).toBe(0)
+    })
+})
+
+describe.each(engines)('fallback collider on $name', engine => {
+    test('a body without collider components gets the core collider defaults (the same on every engine)', () => {
+        const ctx = setup(engine)
+        const b = ctx.box(1, 0, 3)
+        const d = tp.physicsColliderDefaults
+        if (engine.name === 'rapier') {
+            const fall = ctx.plugin.bodyOf(b).collider(0)
+            expect([fall.friction(), fall.restitution(), fall.density()]).toEqual([d.friction, d.restitution, d.density])
+        } else {
+            const m = ctx.plugin.bodyOf(b).shapes[0].material
+            expect([m._f, m._r]).toEqual([d.friction, d.restitution])
+        }
+        // and a default collider component matches them
+        const c = new tp.PhysicsColliderComponent()
+        expect([c.friction, c.restitution, c.density]).toEqual([d.friction, d.restitution, d.density])
+    })
+})
+
+describe('RapierPhysicsPlugin spherical joint limits', () => {
+    const rapier = engines[0]
+
+    test('go through the world\'s public raw joint set; a rapier.js without per-axis limits warns once and keeps the joint unlimited', () => {
+        const ctx = setup(rapier)
+        expect(ctx.plugin.capabilities.jointLimits.spherical).toBe('emulated')
+        // a rapier.js whose raw joint set has no jointSetLimits
+        const set = ctx.plugin.physics.world.impulseJoints
+        const raw = set.raw
+        set.raw = new Proxy(raw, {get: (t, k) => {
+            if (k === 'jointSetLimits') return undefined
+            const v = Reflect.get(t, k)
+            return typeof v === 'function' ? v.bind(t) : v
+        }})
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            const anchor = ctx.box(0.5, 0, 4, 0, {type: 'static'} as any)
+            const arm = ctx.box(0.5, 1, 4, 0)
+            const j = ctx.ecp.addComponent(arm as any, tp.PhysicsJointComponent).component
+            j.type = 'spherical'
+            j.targetObject = anchor
+            j.frameAPosition = [-0.5, 0, 0]
+            j.limitEnabled = true
+            j.swingLimit = 0.3
+            expect(() => ctx.frames(10)).not.toThrow()
+            expect(ctx.plugin.running).toBe(true)
+            expect(warn.mock.calls.filter(c => String(c[0]).includes('no per-axis joint limits')).length).toBe(1)
+        } finally {
+            warn.mockRestore()
+            set.raw = raw
+        }
     })
 })
 

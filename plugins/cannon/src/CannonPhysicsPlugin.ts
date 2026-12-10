@@ -32,6 +32,7 @@ import {
     PhysicsBodyComponent,
     PhysicsCapabilities,
     PhysicsColliderComponent,
+    physicsColliderDefaults,
     PhysicsContactPlane,
     PhysicsEvent,
     PhysicsHitEvent,
@@ -1888,7 +1889,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             let volumeMass = 0
             for (const [cc, ss] of r.colliders) {
                 const i = ss[0] && this._shapeInfo.get(ss[0])
-                if (i) volumeMass += i.volume * (cc ? cc.density : 1)
+                if (i) volumeMass += i.volume * (cc ? cc.density : physicsColliderDefaults.density)
             }
             r.volumeMass = volumeMass
             this._applyMass(r)
@@ -2037,11 +2038,11 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
      * shape, which made a static triangle mesh of thousands of prisms quadratic to build).
      */
     /**
-     * The material of a collider's shapes: from its friction, restitution and material id (a fallback's: 0.5, 0, 0), the
+     * The material of a collider's shapes: from its friction, restitution and material id (a fallback's: physicsColliderDefaults, material id 0), the
      * options' friction and restitution winning.
      */
     private _shapeMaterial(c: PhysicsColliderComponent | null, options?: CannonColliderOptions) {
-        return this._material(options?.friction ?? c?.friction ?? 0.5, options?.restitution ?? c?.restitution ?? 0, c?.materialId ?? 0)
+        return this._material(options?.friction ?? c?.friction ?? physicsColliderDefaults.friction, options?.restitution ?? c?.restitution ?? physicsColliderDefaults.restitution, c?.materialId ?? 0)
     }
 
     private _addShapes(r: BodyRecord, desc: PhysicsShapeDesc, c: PhysicsColliderComponent | null, object: IObject3D, options?: CannonColliderOptions): CANNON.Shape[] {

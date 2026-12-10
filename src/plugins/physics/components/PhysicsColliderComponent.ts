@@ -9,6 +9,12 @@ export const physicsAxes = ['x', 'y', 'z'] as const
 export type PhysicsAxis = typeof physicsAxes[number]
 
 /**
+ * The material defaults of {@link PhysicsColliderComponent}, which a physics plugin also gives a body's fallback
+ * collider (one made from its meshes when it has no collider component), so it is the same on every engine.
+ */
+export const physicsColliderDefaults = {density: 1, friction: 0.5, restitution: 0} as const
+
+/**
  * A collider, as data. It goes on the nearest {@link PhysicsBodyComponent} on its object or a parent, placed where the
  * object is relative to that body; with no body above it, it is a fixed collider in the world (a floor, a wall).
  *
@@ -62,9 +68,9 @@ export class PhysicsColliderComponent extends APhysicsComponent {
     offsetPosition: number[] = [0, 0, 0]
     offsetRotation: number[] = [0, 0, 0, 1]
     /** kg per cubic world unit. A body's `mass` overrides the total. */
-    density = 1
-    friction = 0.5
-    restitution = 0
+    density: number = physicsColliderDefaults.density
+    friction: number = physicsColliderDefaults.friction
+    restitution: number = physicsColliderDefaults.restitution
     /** A number for gameplay (footstep sounds, surface types), returned by queries. */
     materialId = 0
     /** Detects overlaps (sensor events) and pushes nothing. */

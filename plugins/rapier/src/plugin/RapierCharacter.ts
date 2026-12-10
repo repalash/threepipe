@@ -88,7 +88,8 @@ export class RapierCharacterMover extends ACharacterMover {
         if (this._grounded && g.hit) desired.addScaledVector(g.velocity, dt)
 
         const kcc = this.controller
-        kcc.computeColliderMovement(this.collider, desired, this.physics.R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this._filter)
+        // the character collider's own groups: the controller collides with what its collider does (characterOptions)
+        kcc.computeColliderMovement(this.collider, desired, this.physics.R.QueryFilterFlags.EXCLUDE_SENSORS, this.collider.collisionGroups(), this._filter)
         const moved = kcc.computedMovement(this._moved)
         this._pos.add(moved as Vector3)
         this.body.setNextKinematicTranslation(this._pos)
