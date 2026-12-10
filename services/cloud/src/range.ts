@@ -22,19 +22,16 @@ export async function readFile(bucket: R2Bucket, key: string, req: Request): Pro
         if (!head) return {obj: null}
         const ifRange = req.headers.get('if-range')
         if (ifRange !== null && ifRange !== head.httpEtag) return {obj: await bucket.get(key, {onlyIf: req.headers})}
+        // the request's preconditions on this version first (RFC 9110 13.2.2: a failed one is 412 or 304, before a 416;
+        // and evaluated here, not by R2, because the version pin below would change them: a passing If-Match makes R2
+        // ignore If-Unmodified-Since); the head has no body, which files.ts answers with `failed`
+        const failed = preconditionFailed(head, req)
+        if (failed) return {obj: head, failed}
         const range = parseRange(header, head.size)
-        // a range the file cannot answer: the request's preconditions first (RFC 9110 13.2.2: a failed one is 412 or
-        // 304, not 416); the head has no body, which files.ts answers as such
-        if (!range) {
-            const failed = preconditionFailed(head, req)
-            return failed ? {obj: head, failed} : {obj: head, range: null}
-        }
-        // the request's own If-Match pins it already: a different version than the head is read again below
-        const onlyIf = new Headers(req.headers)
-        if (!onlyIf.has('if-match')) onlyIf.set('if-match', head.httpEtag)
-        const obj = await bucket.get(key, {onlyIf, range})
-        // the version read: the head's, or a precondition of the request failed on it (no body: 304 or 412)
-        if (obj?.etag === head.etag) return {obj, range}
+        if (!range) return {obj: head, range: null}
+        // the bytes of the version just checked (If-Match its ETag): another version is checked again below
+        const obj = await bucket.get(key, {onlyIf: new Headers({'if-match': head.httpEtag}), range})
+        if (obj?.etag === head.etag && 'body' in obj) return {obj, range}
         if (obj && 'body' in obj) await obj.body.cancel()
     }
     throw new HTTPException(503, {message: 'the file kept changing while it was read; try again'})
@@ -43,8 +40,8 @@ export async function readFile(bucket: R2Bucket, key: string, req: Request): Pro
 /**
  * The status of a failed precondition of the request on this version (412 or 304; undefined when they pass), in RFC 9110
  * 13.2.2 order: If-Match (strong comparison),
- * else If-Unmodified-Since; then If-None-Match (weak comparison), else If-Modified-Since. What R2 evaluates for `onlyIf`,
- * for the one answer that is decided before R2 is asked for bytes.
+ * else If-Unmodified-Since; then If-None-Match (weak comparison), else If-Modified-Since. readFile evaluates them for a
+ * ranged read itself, since its version pin (If-Match) would change what R2 does with them.
  */
 export function preconditionFailed(head: {httpEtag: string, uploaded?: Date}, req: Request): 304 | 412 | undefined {
     const h = req.headers, tags = (v: string) => v.split(',').map(t => t.trim()).filter(Boolean)

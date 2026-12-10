@@ -21,7 +21,7 @@ function bucket(versions, between = () => {}) {
         now: versions[0], heads: 0, gets: [],
         async head() {
             b.heads++
-            const o = b.now && {etag: b.now.etag, httpEtag: `"${b.now.etag}"`, size: b.now.bytes.length}
+            const o = b.now && {etag: b.now.etag, httpEtag: `"${b.now.etag}"`, size: b.now.bytes.length, uploaded: b.now.uploaded}
             between(b)
             return o
         },
@@ -68,12 +68,16 @@ test('readFile: deleted between the head and the get is not found', async() => {
     assert.equal((await readFile(b, 'k', req({range: 'bytes=0-9'}))).obj, null)
 })
 
-test('readFile: the request\'s own If-Match is kept; a failed one is a 412 of the same version', async() => {
+test('readFile: a stale If-Match of the request is a 412 of the same version, decided before any byte is read', async() => {
     const b = bucket([v1])
-    const {obj, range} = await readFile(b, 'k', req({range: 'bytes=0-9', 'if-match': '"old"'}))
-    assert.equal(b.gets[0].ifMatch, '"old"')
-    assert.ok(!('body' in obj))
-    assert.deepEqual(range, {offset: 0, length: 10})
+    const r = await readFile(b, 'k', req({range: 'bytes=0-9', 'if-match': '"old"'}))
+    assert.equal(r.failed, 412)
+    assert.ok(!('body' in r.obj))
+    assert.equal(b.gets.length, 0)
+    // the current ETag passes, and the read is pinned to it
+    const ok = await readFile(b, 'k', req({range: 'bytes=0-9', 'if-match': '"v1"'}))
+    assert.deepEqual(ok.range, {offset: 0, length: 10})
+    assert.equal(b.gets.at(-1).ifMatch, '"v1"')
 })
 
 test('readFile: If-Range of another version, or no Range: the whole file; a bad range: null (416)', async() => {
@@ -116,4 +120,16 @@ test('preconditionFailed follows RFC 9110 13.2.2', () => {
     assert.equal(f({'if-match': '"v1"', 'if-unmodified-since': 'Sun, 30 Nov 2026 00:00:00 GMT'}), undefined) // If-Match wins
     assert.equal(f({'if-modified-since': 'Tue, 01 Dec 2026 00:00:00 GMT'}), 304)
     assert.equal(f({'if-none-match': '"v0"', 'if-modified-since': 'Tue, 01 Dec 2026 00:00:00 GMT'}), undefined) // If-None-Match wins
+})
+
+test('a satisfiable range: the request\'s date precondition is not lost to the version pin', async() => {
+    const b = bucket([{etag: 'v2', bytes: new Uint8Array(10), uploaded: new Date('2026-12-02T00:00:00Z')}])
+    // a client resuming the older file (unmodified since Dec 1): 412, and no bytes are read
+    const r = await readFile(b, 'f', new Request('https://x/f', {headers: {range: 'bytes=0-4', 'if-unmodified-since': 'Tue, 01 Dec 2026 00:00:00 GMT'}}))
+    assert.equal(r.failed, 412)
+    assert.equal(b.gets.length, 0)
+    // passing: the read is pinned to the version checked
+    const ok = await readFile(b, 'f', new Request('https://x/f', {headers: {range: 'bytes=0-4', 'if-unmodified-since': 'Thu, 03 Dec 2026 00:00:00 GMT'}}))
+    assert.deepEqual(ok.range, {offset: 0, length: 5})
+    assert.equal(b.gets.at(-1).ifMatch, '"v2"')
 })
