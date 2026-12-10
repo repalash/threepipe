@@ -6,6 +6,8 @@ one (rigid impacts), mesh deformation and an x-ray for three.js, and a [threepip
 
 [Github](https://github.com/repalash/threepipe/tree/dev/plugins/vehicle-damage) &mdash;
 [Example](https://threepipe.org/examples/#vehicle-damage-plugin) &mdash;
+[Example (glTF car)](https://threepipe.org/examples/#vehicle-damage-car) &mdash;
+[Agent guide](AGENT_GUIDE.md) &mdash;
 [API Reference](https://threepipe.org/docs/)
 
 [![NPM Package](https://img.shields.io/npm/v/@threepipe/vehicle-damage.svg)](https://www.npmjs.com/package/@threepipe/vehicle-damage)
@@ -21,7 +23,7 @@ Five entry points:
 
 | Import | What | Needs |
 |---|---|---|
-| `@threepipe/vehicle-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the adapter contract (`applyContact`, `damageReadouts`), the crush on any physics engine (`DamageCrush`, through a `DamageEngine`) | nothing (pure TypeScript, runs in Node and Workers) |
+| `@threepipe/vehicle-damage` | The core: the shell lattice (`buildShellLattice`, `DamageLattice`), the mesh binding (`LatticeBinding`), shape matching, the body descriptions and the stand-in body (`standInBody`, `fitBody`), the auto-fit of a description to a car mesh (`fitBodyToMesh`), `buildBodyLattice`, the adapter contract (`applyContact`, `damageReadouts`), the crush on any physics engine (`DamageCrush`, through a `DamageEngine`) | nothing (pure TypeScript, runs in Node and Workers) |
 | `@threepipe/vehicle-damage/rapier` | `RapierDamageBody` (a damage body in a `RapierPhysics` world), `RapierDamageEngine` (the crush's engine on Rapier), `RapierDamageParts` (loose panels on joints), `DamageRoster` (several damage bodies in one world) | `@threepipe/rapier`, your Rapier module |
 | `@threepipe/vehicle-damage/cannon` | `CannonDamageBody` (a damage body in a cannon-es world, from rigid impacts only), `CannonDamageEngine` | your `@threepipe/cannon-es` module (threepipe's fork of cannon-es) |
 | `@threepipe/vehicle-damage/three` | `DamageDeformer` (meshes bend with the lattice), `computeVertexNormalsFast`, the paint attributes, `DamageXray` (the lattice drawn with three/examples' fat lines) | three.js |
@@ -33,6 +35,8 @@ Five entry points:
   (volumes), solved with XPBD in the body's frame. Edges yield past their strain (a dent stays), stop at their
   compression and stretch limits, and break past their break strain. A cage of beams (diagonals at the pillars, along the
   sides) and hardpoints (the sills, the suspension mounts) stiffens it. Zones give the nose, the cabin, the tail and the doors their own stiffness.
+- **Auto-fit**: a body description fitted to any car mesh (`fitBodyToMesh`), its wheels apart; or the stand-in body
+  scaled to a size, or a hand-written description.
 - **Asleep at rest**: a step costs nothing until a hit wakes the region around it, and only that region is solved.
 - **The car moves through its crush**: a wall, a pole or another car is pressed into the lattice where it really is,
   and the reaction of the nodes it stops decelerates the body (and turns it, off centre): a 50 km/h wall takes the
@@ -44,6 +48,10 @@ Five entry points:
 - **Loose panels**: bumpers, doors and hoods come off on joints when their mounts are crushed, and tear off by load.
 - **The x-ray**: the lattice drawn over the body or instead of it, coloured by strain (blue at rest, amber squeezed,
   red stretched, crimson bent for good).
+
+**Adding vehicle damage to a car** (an agent or a person): [the agent guide](AGENT_GUIDE.md) has the steps for threepipe, for
+three.js with Rapier and for another physics engine, the contract's pitfalls, an adapter template and a deformer
+template (both tested), and how to check the result.
 
 ## The adapter contract
 
@@ -152,7 +160,36 @@ console.log(damageReadouts(damage)) // {dent, frontCrush, rearCrush, keys, aslee
 ```
 
 `fitBody(STAND_IN_BODY, {length, width, height})` scales the stand-in to a model's size. `bodyLattice(description,
-beams, keyPoints)` builds the lattice of your own body description.
+beams, keyPoints)` builds the lattice of your own body description; `buildBodyLattice(description)` does the cage, the
+lattice and the build in one call.
+
+## Auto-fit
+
+`fitBodyToMesh` fits a body description to a car mesh: the profile is sampled every 5 cm along the car (the top, the
+underside, the half width at each height; `sampleBodyProfile`), and each field comes from a rule (`bodyFromProfile`,
+`FIT_RULES`): the roof plateau, the ramps and the hood, trunk or bed either side as a two-segment fit (ramps widened to
+45 degrees, steeper twists the lattice), the belt line, the ends, the crown, the firewall at the windscreen's base, the
+bulkhead, the axles and mounts from the wheels. The rules port how the wreck-arena game's eight cars were measured by
+hand, calibrated on them; the agent guide has the comparison, field by field and by crash.
+
+```ts
+import {buildBodyLattice, fitBodyToMesh} from '@threepipe/vehicle-damage'
+
+// the body's meshes in the car frame (+z forward, +y up, the origin on the ground under the middle, metres), without
+// the wheels; the wheels apart, as bounds (or centres and radii). A model whose origin is elsewhere: fit it moved under
+// its middle, and move the lattice back onto it with movedLattice(lattice, offset)
+const fit = fitBodyToMesh([{positions, index}], {wheels: [{min: [0.6, 0, 0.9], max: [0.85, 0.62, 1.53]}, /* ... */]})
+console.log(fit.notes) // what it assumed: no roof (an open car), a body off centre, no wheels
+const {lattice} = buildBodyLattice(fit.description)
+```
+
+- **Wheels**: they are not the body. Without them, the axles are found at the wheel arches (the underside near the
+  sides rising above the sills), or put 31 % of the length either side of the middle, and `notes` says so; a wheel left
+  in the body's meshes is taken for the body (its floor on the ground, its width over the tyres).
+- **Overrides**: `{overrides: {firewallZ: 0.8}}` keeps hand-measured fields; a hand-written description replaces it.
+- **Units**: `unit` is the model's units per metre (100 for centimetres).
+- **Where it is weak**: an open car (its windscreen is its highest part: the fit says "no roof"), the base of a curved
+  windscreen, a sloping engine lid; the crashes are sensitive to the ends' shape, which it measures.
 
 The damage can be kept and repaired: `damage.snapshot()` is its state (typed arrays, structured-clone friendly; take
 it asleep), `damage.restore(state)` puts it back (on the same lattice: another's is refused), `damage.encodeState()` /
@@ -329,14 +366,17 @@ damage.xray = 'over'
   EntityComponentPlugin starts, each makes a damage body in the RapierPhysicsPlugin's world; when it stops, the body
   goes, and the object gets its pose, its meshes' geometries, its materials and their layers back.
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
-    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with), `fit` (fit the stand-in lattice to the object's bounds, else its own size), `forward` and `up` (the car's axes in
-    the object, default +z and +y: a model facing +x sets `forward` to `[1, 0, 0]`), `body` (see The body below),
+    thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with),
+    `fit` (`'shape'`: a description fitted to the object's meshes, the default; `'bounds'`: the stand-in scaled to
+    their bounds; `'none'`: the stand-in at its own size; each placed under the middle of the meshes, wherever the
+    model's origin is along and across), `forward` and `up` (the car's axes in the object, default +z
+    and +y: a model facing +x sets `forward` to `[1, 0, 0]`), `body` (see The body below),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactSpeedChange` (the `impact` events, relative to the body's speed), `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of
     the car's hull as a collider's: `contactEvents`, `hitEvents`, `hitThreshold`; `saveDamage` keeps the settled damage
     with the scene (in `savedDamage`, a compact string) and the next play starts from it. A settings change keeps the
     damage too (a new fit or size starts it new). `component.damage` is the `RapierDamageBody` while it plays, and
-    `component.repair()` gives a fresh lattice.
+    `component.repair()` gives a fresh lattice. `component.bodyFit` is the shape fit (its description and notes).
   - The damage body is the object's rigid body, in the physics plugin as any body is: `hasBody`, `setVelocity`,
     `applyImpulse`, `getPose` and the rest work on the object, the queries name it, its touches and hits come as the
     physics plugin's events, and a hull rebuild (after a crush, when the lattice settles) sends no touch end and begin.
@@ -354,16 +394,29 @@ damage.xray = 'over'
       `component.damage` changes; the plugin's events go on. Stopping the damage component while the body plays gives
       the body its fallback collider back. A body component that is not dynamic gets no hull (warned) until it is.
   - Meshes with `userData.vehicleDamageIgnore` are left alone.
+  - **Wheels** (`damage.isWheel`): an object named like a wheel (`wheelNames`: wheel, tyre, tire; not `notWheelNames`:
+    steer, arch, well, house), or with `userData.vehicleDamageWheel = true`; `false` makes it, and all under it, body. A
+    wheel's meshes are left out of the fit and of the bending (they ride with the body; there is no wheel physics, the
+    body slides on its floor), and their bounds give the fit its axles and track.
 - **One system loop** on the viewer's `preFrame`, after the physics step: it bends the meshes and draws the x-ray, and
   calls `viewer.setDirty()` and `renderManager.resetShadows()` once, only when a lattice moved.
 - **Impacts**: every impact of the world goes to the damage bodies through one `DamageRoster` (`damage.roster`), so two
   damaged cars dent each other.
-- **The body**: the stand-in (an 80s three-box car), fitted to the object's bounds (`fit`). A truck or a van whose shape a
-  three-box profile follows sets the component's `body` (data, saved with the component; what it leaves out is the
-  stand-in's): `description` (a `BodyDescription`, fitted with `fit`), `zones` (the four zones' materials, by `ZONE_NOSE`,
-  `ZONE_CABIN`, `ZONE_TAIL`, `ZONE_DOOR`), the cage's `beams` and the `keyPoints` (default `bodyCage` of the description),
-  rigid `blocks` (an engine block: the lattice folds around it, a crush stops at it) and loose `parts` (a hood on a
-  hinge, a bumper on mounts). Points and boxes are in the lattice's frame, as the model is (not fitted). A loose part's
+- **The body**, from the first that gives one:
+  1. the plugin's `bodyProvider` (below): the whole body, the component's `body` and `fit` not used;
+  2. the component's `body` (data, saved with the component), field by field: each field it gives replaces the one the
+     `fit` gives, the rest come from the fit;
+  3. the component's `fit`: `'shape'` (the default) fits a description to the object's meshes (`fitBodyToMesh`; a
+     failed fit warns and falls back to the bounds), `'bounds'` scales the stand-in (an 80s three-box car) to the
+     meshes' bounds, `'none'` uses the stand-in at its own size. The cage is `bodyCage` of the description (the
+     stand-in's own at its own size).
+
+  The component's `body`: `description` (a `BodyDescription` in place of the shape fit's and the stand-in's: scaled to
+  the bounds with `'shape'` or `'bounds'`, it is not measured from the meshes; at its own size with `'none'`), `zones`
+  (the four zones' materials, by `ZONE_NOSE`, `ZONE_CABIN`, `ZONE_TAIL`, `ZONE_DOOR`), the cage's `beams` and the
+  `keyPoints`, rigid `blocks` (an engine block: the lattice folds around it, a crush stops at it) and loose `parts` (a
+  hood on a hinge, a bumper on mounts). So the shape fit with an engine block is the fitted description with the block
+  in it. Points and boxes are in the lattice's frame (metres, +z forward), as the model is (not fitted). A loose part's
   meshes are those under the car's child named as its `id`: once it comes loose they stop bending and follow its body,
   and go back on with a repair.
 
@@ -376,7 +429,8 @@ damage.xray = 'over'
   ```
 
   For a body of any other shape (a bike), a body provider gives each car its lattice and parts, with the car's fitted
-  size and lattice mass; it replaces the component's `body`, and is asked each time a car's damage body is made (call
+  size (its body meshes' bounds, the wheels left out, in the lattice's frame and metres) and lattice mass; it replaces
+  the component's `body` and the fit, and is asked each time a car's damage body is made (call
   `damage.refreshComponent(component)` for a playing car after changing it):
 
   ```ts
@@ -387,10 +441,12 @@ damage.xray = 'over'
   ```
 - **Units**: lengths come from the RapierPhysicsPlugin's `lengthUnitsPerMeter` only (100 for a scene in centimetres:
   a car modelled in centimetres there dents as one in metres). The lattice is in metres inside (its 0.25 m spacing, the
-  dents, the read-outs, the body's points); the component's speeds (`impactSpeedChange`, `hitThreshold`) are m/s. A
-  change of `lengthUnitsPerMeter` applies to the cars started after it. A model up to twice the stand-in's size (in
-  metres) keeps that spacing; a larger one gets a coarser lattice, so a car in centimetres in a scene in metres still
-  builds quickly, and a warning says to set the units.
+  dents, the read-outs, the body's points), and the shape fit reads the meshes in that frame (turned onto `forward` and
+  `up`, in metres): a car facing +x, or in centimetres, gets the fit of the metre car facing +z. The component's speeds
+  (`impactSpeedChange`, `hitThreshold`) are m/s. A change of `lengthUnitsPerMeter` applies to the cars started after
+  it. A model up to twice the stand-in's size (in metres) keeps that spacing; a larger one gets a coarser lattice (and
+  the shape fit works at that scale), so a car in centimetres in a scene in metres still builds quickly, and a warning
+  says to set the units.
 - **The x-ray** (`damage.xray`): 'over' draws the lattice over the body; 'xray' hides the body's meshes by their layers (not
   `visible`, which would hide the x-ray under the object and the meshes left out of the damage, such as the wheels).
 - **The paint**: `vehicleDamagePaintExtension`, a material extension that creases the normals and scuffs, scratches and
@@ -429,3 +485,10 @@ damage.xray = 'over'
   Geometry: Algorithms and Applications" (3rd ed., 2008), section 11.2.
 - The plastic parameters follow BeamNG's beam semantics (`beamDeform`, `deformLimit`, `beamStrength`).
 - Ported from the car damage of wreck-arena, a destruction driving demo built on threepipe.
+- The example `vehicle-damage-car` loads Car Concept from the
+  [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept):
+  &copy; 2024 Darmstadt Graphics Group GmbH (Eric Chadwick, model and textures),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The Khronos (&copy; 2015) and 3D Commerce (&copy; 2017) logos
+  on it are trademarks of the Khronos Group, not under CC BY
+  ([Khronos legal mark](https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/LICENSES/LicenseRef-LegalMark-Khronos.txt)).
+  It is not in the package.

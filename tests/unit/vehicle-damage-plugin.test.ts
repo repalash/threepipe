@@ -2,11 +2,13 @@
  * @threepipe/vehicle-damage/plugin: VehicleDamagePlugin with VehicleDamageComponent on @threepipe/rapier's RapierPhysicsPlugin,
  * through threepipe's EntityComponentPlugin. A box car driven into a wall dents, and its mesh bends with the lattice;
  * the component is data (its body and mesh changes come at start and go at stop, which restores the object); a fresh
- * viewer replays the same. No WebGL: a small viewer with the parts the plugins use (as rapier-physics-plugin.test.ts).
+ * viewer replays the same. The fit: a car's shape (the wheels found, left out, and used for the axles), its bounds, or
+ * the stand-in, the component's body on them, and a body provider over all of it; the frame and units. No WebGL: a small viewer with the parts the plugins use (as
+ * rapier-physics-plugin.test.ts).
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
 import RAPIER from '@dimforge/rapier3d-compat'
-import {BoxGeometry, BufferGeometry, EventDispatcher, Mesh, Object3D, Quaternion, Scene, Vector3} from 'three'
+import {BoxGeometry, BufferAttribute, BufferGeometry, CylinderGeometry, EventDispatcher, Group, Mesh, Object3D, Quaternion, Scene, Vector3} from 'three'
 
 let tp: typeof import('threepipe')
 let rp: typeof import('../../plugins/rapier/src/plugin')
@@ -260,13 +262,13 @@ describe('VehicleDamagePlugin with components', () => {
         const dented = comp.savedDamage
         expect(dented.length).toBeGreaterThan(0)
         // the stand-in at its own size: another lattice, the damage dropped
-        comp.fit = false
+        comp.fit = 'none'
         expect(comp.damage!.readouts().dent).toBe(0)
         for (let i = 0; i < 240; i++) ctx.frame()
         expect(comp.savedDamage).not.toBe(dented)
         // the fit back, played again: not the damage dropped above
         ctx.ecp.stop()
-        comp.fit = true
+        comp.fit = 'shape'
         ctx.ecp.start()
         expect(comp.damage!.readouts().dent).toBe(0)
     })
@@ -879,6 +881,226 @@ describe('VehicleDamagePlugin with components', () => {
     })
 })
 
+/**
+ * The stand-in's surface as a car model with wheels: a body mesh, a steering wheel inside (a body part), and four wheel
+ * groups of a tyre each (`wheel_FL`, `WheelFrontR`, `RearLeftTyre`, and `Hub` marked with userData.vehicleDamageWheel).
+ */
+function wheeledCar(ctx: ReturnType<typeof setup>) {
+    const surface = sd.standInBody().surface.tessellate(0.04)
+    const q = surface.quads as ArrayLike<number>, index: number[] = []
+    for (let i = 0; i < q.length; i += 4) index.push(q[i], q[i + 1], q[i + 2], q[i], q[i + 2], q[i + 3])
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(Float32Array.from(surface.positions as ArrayLike<number>), 3))
+    geometry.setIndex(index)
+    const material = new tp.PhysicalMaterial()
+    const root = new Object3D()
+    root.name = 'Car'
+    const body = new Mesh(geometry, material)
+    body.name = 'Body'
+    const steering = new Mesh(new CylinderGeometry(0.18, 0.18, 0.03), material)
+    steering.name = 'SteeringWheel'
+    steering.position.set(0.35, 0.95, 0.3)
+    root.add(body, steering)
+    const wheels: Mesh[] = []
+    for (const [name, x, z] of [['wheel_FL', 0.72, 1.3], ['WheelFrontR', -0.72, 1.3], ['RearLeftTyre', 0.72, -1.3], ['Hub', -0.72, -1.3]] as const) {
+        const g = new Group()
+        g.name = name
+        if (name === 'Hub') g.userData.vehicleDamageWheel = true
+        g.position.set(x, 0.33, z)
+        const tyre = new Mesh(new CylinderGeometry(0.33, 0.33, 0.2).rotateZ(Math.PI / 2), material)
+        tyre.name = 'tyre'
+        g.add(tyre)
+        root.add(g)
+        wheels.push(tyre)
+    }
+    // the wheels hold it up visually; it rests on its floor (no wheel physics)
+    root.position.y = -0.29
+    ctx.add(root)
+    const comp = ctx.ecp.addComponent(root as any, sd.VehicleDamageComponent).component
+    return {root, body, steering, wheels, comp}
+}
+
+describe('VehicleDamagePlugin fit', () => {
+    test('shape (the default): the wheels are found by name or flag, left out of the bending, and give the axles', () => {
+        const ctx = setup()
+        const {body, steering, wheels, comp} = wheeledCar(ctx)
+        expect(comp.fit).toBe('shape')
+        const wheelGeometries = wheels.map(w => w.geometry), bodyGeometry = body.geometry, steeringGeometry = steering.geometry
+        ctx.ecp.start()
+        const fit = comp.bodyFit!
+        expect(fit).toBeTruthy()
+        expect(fit.axlesFrom).toBe('wheels')
+        expect(fit.wheels.length).toBe(4)
+        expect(fit.description.axles[0]).toBeCloseTo(1.3, 2)
+        expect(fit.description.axles[1]).toBeCloseTo(-1.3, 2)
+        // the body (not the tyres, which reach the ground): its floor
+        expect(fit.description.floorY).toBeCloseTo(0.3, 2)
+        // the body and the steering wheel bend with the lattice; the wheels keep their geometry and layers
+        expect(body.geometry).not.toBe(bodyGeometry)
+        expect(steering.geometry).not.toBe(steeringGeometry)
+        expect(wheels.map(w => w.geometry)).toEqual(wheelGeometries)
+        const masks = wheels.map(w => w.layers.mask)
+        ctx.damage.xray = 'xray'
+        ctx.frame()
+        expect(body.layers.mask).toBe(0)
+        expect(wheels.map(w => w.layers.mask)).toEqual(masks)
+        // it drives into a wall and dents
+        const wall = ctx.add(new Mesh(new BoxGeometry(6, 2, 1)))
+        wall.position.set(0, 1, 6.5)
+        ctx.ecp.addComponent(wall as any, tp.PhysicsColliderComponent)
+        comp.damage!.body.setLinvel({x: 0, y: 0, z: 50 / 3.6}, true)
+        for (let i = 0; i < 180; i++) ctx.frame()
+        expect(comp.damage!.readouts().frontCrush).toBeGreaterThan(0.05)
+        ctx.ecp.stop()
+        expect(body.geometry).toBe(bodyGeometry)
+    })
+
+    test('a body geometry whose position attribute is replaced between plays is fitted again (same uuid, same attribute version)', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        ctx.ecp.start()
+        const before = comp.bodyFit!.description.length
+        ctx.ecp.stop()
+        // a new attribute (version 0, as the old one), 20 % longer, on the same geometry object
+        const old = body.geometry.getAttribute('position') as BufferAttribute
+        const longer = new BufferAttribute(Float32Array.from(old.array as Float32Array), 3)
+        for (let i = 0; i < longer.count; i++) longer.setZ(i, longer.getZ(i) * 1.2)
+        expect(longer.version).toBe(old.version)
+        body.geometry.setAttribute('position', longer)
+        body.geometry.computeBoundingBox()
+        ctx.ecp.start()
+        expect(comp.bodyFit!.description.length).toBeGreaterThan(1.1 * before)
+        ctx.ecp.stop()
+    })
+
+    test('a body geometry edited in place between plays is fitted again (the fit is not the cached one of its old shape)', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        ctx.ecp.start()
+        const before = comp.bodyFit!.description.length
+        ctx.ecp.stop()
+        // the same geometry object (same uuid, same mesh transform), 20 % longer
+        body.geometry.scale(1, 1, 1.2)
+        ctx.ecp.start()
+        expect(comp.bodyFit!.description.length).toBeGreaterThan(1.1 * before)
+        ctx.ecp.stop()
+    })
+
+    test('the fit and lattice caches stay bounded over many geometry versions; the newest are reused', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        const plugin = ctx.damage as any
+        for (let i = 0; i < 40; i++) {
+            // a new version of the geometry each play (edited in place: its version goes up)
+            body.geometry.scale(1, 1, 1.002)
+            ctx.ecp.start()
+            ctx.ecp.stop()
+        }
+        expect(plugin._fits.size).toBeLessThanOrEqual(sd.VehicleDamagePlugin.CACHE_LIMIT)
+        expect(plugin._lattices.size).toBeLessThanOrEqual(sd.VehicleDamagePlugin.CACHE_LIMIT)
+        // the last version again: its fit and lattice are the cached ones
+        ctx.ecp.start()
+        const lattice = comp.damage!.lattice
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.damage!.lattice).toBe(lattice)
+        ctx.ecp.stop()
+    })
+
+    test('a container named like a wheel (Wheels over four wheel groups) gives four wheels, a wheel of several meshes one', () => {
+        const ctx = setup()
+        const {root, comp} = wheeledCar(ctx)
+        // regroup: one 'Wheels' container over the four wheel groups, each wheel with a tyre and a rim
+        const container = new Group()
+        container.name = 'Wheels'
+        for (const g of root.children.filter(c => c.type === 'Group')) {
+            const rim = new Mesh(new CylinderGeometry(0.2, 0.2, 0.22).rotateZ(Math.PI / 2), new tp.PhysicalMaterial())
+            rim.name = 'rim'
+            g.add(rim)
+            container.add(g)
+        }
+        root.add(container)
+        root.updateMatrixWorld(true)
+        ctx.ecp.start()
+        const fit = comp.bodyFit!
+        expect(fit.wheels.length).toBe(4)
+        expect(fit.axlesFrom).toBe('wheels')
+        expect(fit.description.axles[0]).toBeCloseTo(1.3, 2)
+        expect(fit.description.axles[1]).toBeCloseTo(-1.3, 2)
+        expect(fit.description.mountHalfWidth).toBeGreaterThan(0.5)
+    })
+
+    test('a wheel can be unmarked: userData.vehicleDamageWheel false makes a wheel-named object a body part', () => {
+        const ctx = setup()
+        const {root, wheels, comp} = wheeledCar(ctx)
+        root.getObjectByName('wheel_FL')!.userData.vehicleDamageWheel = false
+        const g = wheels[0].geometry
+        ctx.ecp.start()
+        expect(comp.bodyFit!.wheels.length).toBe(3)
+        expect(wheels[0].geometry).not.toBe(g)
+    })
+
+    test('bounds: the stand-in fitted to the body\'s bounds (the wheels left out), as before the shape fit', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        comp.fit = 'bounds'
+        ctx.ecp.start()
+        expect(comp.bodyFit).toBe(null)
+        body.geometry.computeBoundingBox()
+        const b = body.geometry.boundingBox!
+        const size = {length: b.max.z - b.min.z, width: b.max.x - b.min.x, height: b.max.y}
+        const d = sd.fitBody(sd.STAND_IN_BODY, size), cage = sd.bodyCage(d)
+        const expected = sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice)
+        expect(comp.damage!.lattice.restPos).toEqual(expected.restPos)
+    })
+
+    test('a shape fit whose lattice fails to build falls back to the bounds fit (warned once), not a failed start', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        // a description that fits but builds no lattice (a twisted prism): the shape lattice's build throws
+        const plugin = ctx.damage as any, cached = plugin._cached.bind(plugin)
+        plugin._cached = (key: string, build: () => unknown) => key.startsWith('shape ') ? (() => { throw new Error('twisted prism at node 159') })() : cached(key, build)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        ctx.ecp.start()
+        expect(comp.damage).toBeTruthy()
+        expect(comp.bodyFit).toBe(null)
+        body.geometry.computeBoundingBox()
+        const b = body.geometry.boundingBox!
+        const size = {length: b.max.z - b.min.z, width: b.max.x - b.min.x, height: b.max.y}
+        const d = sd.fitBody(sd.STAND_IN_BODY, size), cage = sd.bodyCage(d)
+        expect(comp.damage!.lattice.restPos).toEqual(sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice).restPos)
+        // played again: not built (or warned) again
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(warn.mock.calls.filter(c => String(c[0]).includes('lattice failed')).length).toBe(1)
+        warn.mockRestore()
+    })
+
+    test('none: the stand-in at its own size; a body provider overrides every fit', () => {
+        const ctx = setup()
+        const {comp} = wheeledCar(ctx)
+        const standIn = sd.buildShellLattice(sd.standInBody().lattice)
+        comp.fit = 'none'
+        ctx.ecp.start()
+        expect(comp.damage!.lattice.restPos).toEqual(standIn.restPos)
+        ctx.ecp.stop()
+        comp.fit = 'shape'
+        const d = {...sd.STAND_IN_BODY, length: 4.0}, cage = sd.bodyCage(d)
+        ctx.damage.bodyProvider = () => sd.bodyLattice(d, cage.beams, cage.keyPoints)
+        ctx.ecp.start()
+        expect(comp.bodyFit).toBe(null)
+        expect(comp.damage!.lattice.restPos).toEqual(sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice).restPos)
+    })
+
+    test('isWheel: names and flags', () => {
+        const p = new sd.VehicleDamagePlugin()
+        const o = (name: string, flag?: boolean) => { const x = new Object3D(); x.name = name; if (flag !== undefined) x.userData.vehicleDamageWheel = flag; return x }
+        for (const n of ['wheel_FL', 'WheelFrontL', 'RearRightWheel', 'Tyre.001', 'tire_rr']) expect(p.isWheel(o(n))).toBe(true)
+        for (const n of ['Body', 'InteriorSteeringWheel01', 'WheelArchLiner', 'wheel_well', 'Wheelhouse']) expect(p.isWheel(o(n))).toBe(false)
+        expect(p.isWheel(o('Hub', true))).toBe(true)
+        expect(p.isWheel(o('wheel_FL', false))).toBe(false)
+    })
+})
 
 describe('VehicleDamagePlugin body options', () => {
     /** An engine block 25 cm behind the nose (as the Rapier suite's), and a bumper on two mounts at the nose's corners. */
@@ -1021,7 +1243,7 @@ describe('VehicleDamagePlugin body options', () => {
         // for it (bodyCage)
         const ctx = setup()
         const {comp} = arena(ctx)
-        comp.fit = false
+        comp.fit = 'none'
         comp.body = {description: sd.fitBody(sd.STAND_IN_BODY, {length: 5, width: 1.8, height: 1.4})}
         ctx.ecp.start()
         const rest = comp.damage!.lattice.restPos
@@ -1123,6 +1345,9 @@ describe('VehicleDamagePlugin frame and units', () => {
         const car = add(new Mesh(geometry.translate(0, 0.65 * u, 0), new tp.PhysicalMaterial()))
         car.position.set(0, -0.29 * u, 0)
         const comp = ecp.addComponent(car as any, sd.VehicleDamageComponent).component
+        // the stand-in fitted to the bounds (its profile: a cabin a nose hit leaves alone); the shape fit in the frame and
+        // units has its own tests below
+        comp.fit = 'bounds'
         // a bumper on two mounts at the nose's corners (the lattice's frame, metres), with its mesh (the model's frame)
         comp.body = {parts: [{id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
             mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}]}
@@ -1209,5 +1434,216 @@ describe('VehicleDamagePlugin frame and units', () => {
         const across = new Vector3(1, 0, 0).applyQuaternion(new Quaternion().copy(x.part.turn!))
         expect(Math.abs(across.z)).toBeCloseTo(1, 6)
         expect(x.part.off).toBeLessThan(1e-4)
+    })
+})
+
+describe('VehicleDamagePlugin shape fit with the body options, the frame and the units', () => {
+    /** Every number in `a` within `tol` of `b`'s (the same keys, lengths and strings). */
+    function expectClose(a: unknown, b: unknown, tol: number, path = 'description') {
+        if (typeof a === 'number' && typeof b === 'number') {
+            if (!(Math.abs(a - b) <= tol)) throw new Error(`${path}: ${a} vs ${b} (tolerance ${tol})`)
+        } else if (Array.isArray(a) && Array.isArray(b)) {
+            expect(a.length, path).toBe(b.length)
+            a.forEach((v, i) => expectClose(v, b[i], tol, `${path}[${i}]`))
+        } else if (a && b && typeof a === 'object' && typeof b === 'object') {
+            expect(Object.keys(a).sort(), path).toEqual(Object.keys(b).sort())
+            for (const k of Object.keys(a)) expectClose((a as any)[k], (b as any)[k], tol, `${path}.${k}`)
+        } else expect(a, path).toEqual(b)
+    }
+    /** The wheeled car with its model (the body, the steering wheel, the wheels) under a group turned to face +x
+     * (`turn`) and scaled to scene units of `u` per metre, the physics plugin in those units. */
+    function placedCar(ctx: ReturnType<typeof setup>, u: number, turn: boolean) {
+        ctx.physics.lengthUnitsPerMeter = u
+        const car = wheeledCar(ctx)
+        const model = new Group()
+        model.name = 'Model'
+        model.add(...car.root.children)
+        // +z onto +x: a quarter turn about +y
+        if (turn) model.rotation.y = Math.PI / 2
+        model.scale.setScalar(u)
+        car.root.add(model)
+        car.root.position.y = -0.29 * u
+        car.root.updateMatrixWorld(true)
+        if (turn) car.comp.forward = [1, 0, 0]
+        return car
+    }
+    const engine = {name: 'engine', center: {x: 0, y: 0.6, z: 1.65}, half: {x: 0.3, y: 0.18, z: 0.2}}
+    const bumper = {id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
+        mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}
+
+    test.each(['shape', 'bounds'] as const)('a model whose origin is not under its middle (%s fit): its lattice sits on its meshes, the description as the centred model\'s', fit => {
+        const cc = setup(), centred = wheeledCar(cc)
+        const oc = setup(), moved = wheeledCar(oc)
+        centred.comp.fit = moved.comp.fit = fit
+        // the origin at the rear bumper and off to the right: the model 2.1 m forward of it and 0.2 m to the left
+        for (const ch of moved.root.children) ch.position.add(new Vector3(0.2, 0, 2.1))
+        moved.root.updateMatrixWorld(true)
+        cc.ecp.start()
+        oc.ecp.start()
+        if (fit === 'shape') {
+            expectClose(moved.comp.bodyFit!.description, centred.comp.bodyFit!.description, 1e-3)
+            expect(moved.comp.bodyFit!.notes.join(' ')).not.toContain('middle')
+        }
+        // the same lattice, moved with the model
+        const a = moved.comp.damage!.lattice.restPos, b = centred.comp.damage!.lattice.restPos
+        expect(a.length).toBe(b.length)
+        let m = 0
+        for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.abs(a[i] - b[i] - 0.2), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2] - 2.1))
+        expect(m).toBeLessThan(1e-3)
+    })
+
+    test('a large vehicle in metres (the scale guard\'s coarser lattice): the shape fit\'s rules see its real size', () => {
+        const ctx = setup()
+        const car = placedCar(ctx, 1, false)
+        // a 12.6 m bus: three times the stand-in, over MAX_UNSCALED
+        car.root.children[0].scale.setScalar(3)
+        car.root.position.y = -0.29 * 3
+        car.root.updateMatrixWorld(true)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            ctx.ecp.start()
+        } finally {
+            warn.mockRestore()
+        }
+        const d = car.comp.bodyFit!.description
+        expect(d.length).toBeCloseTo(12.6, 1)
+        // the beads are placed in metres from the ends (0.27 m from the front, a 15 mm ridge): fitted as a smaller car
+        // and scaled back, they were 0.27 k from it with a 15 k mm ridge
+        expect(d.length / 2 - d.beads[0].z).toBeCloseTo(0.27, 2)
+        expect(d.beads[0].height).toBeCloseTo(0.015, 4)
+    })
+
+    test('a car modelled facing +x with forward [1, 0, 0]: the shape fit sees the +z car (the same description and lattice)', () => {
+        const zc = setup(), z = placedCar(zc, 1, false)
+        zc.ecp.start()
+        const xc = setup(), x = placedCar(xc, 1, true)
+        xc.ecp.start()
+        expect(x.comp.bodyFit!.wheels.length).toBe(4)
+        expect(x.comp.bodyFit!.axlesFrom).toBe('wheels')
+        expectClose(x.comp.bodyFit!.description, z.comp.bodyFit!.description, 1e-4)
+        expect(x.comp.damage!.lattice.numNodes).toBe(z.comp.damage!.lattice.numNodes)
+        expect(maxDiff(x.comp.damage!.lattice.restPos, z.comp.damage!.lattice.restPos)).toBeLessThan(1e-3)
+    })
+
+    test('a scene in centimetres (lengthUnitsPerMeter 100), the car in centimetres: the shape fit is the metre car\'s, and so are the relative thresholds', () => {
+        const mc = setup(), m = placedCar(mc, 1, false)
+        mc.ecp.start()
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const cc = setup(), cm = placedCar(cc, 100, false)
+        cc.ecp.start()
+        // in metres: no scale guard (no "times the stand-in" warning), the same lattice
+        expect(warn.mock.calls.some(c => String(c[0]).includes('times the stand-in'))).toBe(false)
+        warn.mockRestore()
+        expect(cm.comp.bodyFit!.wheels.length).toBe(4)
+        expectClose(cm.comp.bodyFit!.description, m.comp.bodyFit!.description, 1e-4)
+        const a = cm.comp.damage!, b = m.comp.damage!
+        expect(a.lattice.numNodes).toBe(b.lattice.numNodes)
+        expect(maxDiff(a.lattice.restPos, b.lattice.restPos)).toBeLessThan(1e-3)
+        // the thresholds relative to the fitted lattice's measured length and mass (Q8), in metres
+        expect(a.damage.maxDisplacement).toBeCloseTo(b.damage.maxDisplacement, 4)
+        expect(a.damage.maxDisplacement).toBeCloseTo(sd.DEFAULT_SOLVER.maxDisplacementShare * a.lattice.length, 9)
+        expect(a.lattice.length).toBeCloseTo(m.comp.bodyFit!.description.length, 1)
+        expect(a.damage.minImpulse).toBeCloseTo(sd.DEFAULT_SOLVER.minSpeedChange * 1200 * sd.VehicleDamagePlugin.LATTICE_MASS_SHARE, 6)
+    })
+
+    test('a fitted car of another length and mass: the thresholds follow its lattice (Q8)', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        body.geometry.scale(1, 1, 1.2)
+        comp.mass = 1800
+        ctx.ecp.start()
+        const d = comp.damage!
+        expect(d.lattice.length).toBeGreaterThan(1.15 * 4.2)
+        expect(d.damage.maxDisplacement).toBeCloseTo(sd.DEFAULT_SOLVER.maxDisplacementShare * d.lattice.length, 9)
+        expect(d.damage.minImpulse).toBeCloseTo(sd.DEFAULT_SOLVER.minSpeedChange * 1800 * sd.VehicleDamagePlugin.LATTICE_MASS_SHARE, 6)
+    })
+
+    test('the shape fit\'s cache: a change of forward or of the scene\'s unit fits again (not the cached fit of the other frame)', () => {
+        // without the wheels (their bounds, in the lattice's frame, are in the key too): the meshes' matrices carry the frame
+        const noWheels = (car: ReturnType<typeof placedCar>) => { for (const w of car.wheels) w.userData.vehicleDamageIgnore = true; return car }
+        const ref = setup(), z = noWheels(placedCar(ref, 1, false))
+        ref.ecp.start()
+        const ctx = setup(), x = noWheels(placedCar(ctx, 1, true))
+        // forward left at +z: the fit sees the car sideways (its width as its length)
+        x.comp.forward = [0, 0, 1]
+        ctx.ecp.start()
+        expect(x.comp.bodyFit!.description.length).toBeLessThan(2.5)
+        ctx.ecp.stop()
+        x.comp.forward = [1, 0, 0]
+        ctx.ecp.start()
+        expectClose(x.comp.bodyFit!.description, z.comp.bodyFit!.description, 1e-4)
+        ctx.ecp.stop()
+        // the same geometries in another unit: a scene in centimetres reads the car as 4.2 cm long (too small to fit: the
+        // stand-in at its own size), then in metres again the fit of the metre car
+        ctx.physics.lengthUnitsPerMeter = 100
+        ctx.ecp.start()
+        expect(x.comp.bodyFit).toBe(null)
+        ctx.ecp.stop()
+        ctx.physics.lengthUnitsPerMeter = 1
+        ctx.ecp.start()
+        expectClose(x.comp.bodyFit!.description, z.comp.bodyFit!.description, 1e-4)
+    })
+
+    test('the component\'s body on the shape fit: its zones, blocks and parts on the fitted description; its description in place of the fit\'s', () => {
+        const ctx = setup()
+        const {body, comp} = wheeledCar(ctx)
+        const zones = sd.standInZones()
+        zones[0] = {...zones[0], yieldStrain: 0.03}
+        comp.body = {zones, blocks: [engine], parts: [bumper]}
+        ctx.ecp.start()
+        // the shape fit is used, with the body's settings on its lattice
+        const fit = comp.bodyFit!
+        expect(fit).toBeTruthy()
+        const d = comp.damage!
+        expect(d.lattice.blocks).toEqual([engine])
+        expect(d.lattice.zones[0].yieldStrain).toBe(0.03)
+        expect(d.parts.parts.map(p => p.spec)).toEqual([bumper])
+        const cage = sd.bodyCage(fit.description)
+        const b = sd.bodyLattice(fit.description, cage.beams, cage.keyPoints, {totalMass: 800})
+        const expected = sd.buildShellLattice({...b.lattice, zones, blocks: [engine]})
+        expect(d.lattice.restPos).toEqual(expected.restPos)
+        // key points of its own replace the fitted cage's
+        const keyPoints = [{name: 'probe', point: [0, 0.6, 1.5] as [number, number, number], radius: 0.3}]
+        comp.body = {keyPoints}
+        expect(comp.damage!.lattice.keyPoints.map(k => k.name)).toEqual(['probe'])
+        expect(comp.bodyFit).toBeTruthy()
+        // a description of its own takes the fit's place: scaled to the body's bounds (no shape fit)
+        const truck = sd.fitBody(sd.STAND_IN_BODY, {length: 6, width: 2.2, height: 2.5})
+        comp.body = {description: truck, blocks: [engine]}
+        expect(comp.bodyFit).toBe(null)
+        // the body's bounds (the wheels left out; the steering wheel is inside the body)
+        body.geometry.computeBoundingBox()
+        const bb = body.geometry.boundingBox!
+        const td = sd.fitBody(truck, {length: bb.max.z - bb.min.z, width: bb.max.x - bb.min.x, height: bb.max.y}), tc = sd.bodyCage(td)
+        expect(comp.damage!.lattice.restPos).toEqual(sd.buildShellLattice({...sd.bodyLattice(td, tc.beams, tc.keyPoints, {totalMass: 800}).lattice, blocks: [engine]}).restPos)
+        expect(comp.damage!.lattice.blocks).toEqual([engine])
+    })
+
+    test('a body provider overrides the shape fit and the component\'s body; it is given the fitted size in the lattice\'s frame and metres', () => {
+        const ctx = setup()
+        const {comp} = placedCar(ctx, 100, true)
+        comp.body = {blocks: [engine], parts: [bumper]}
+        const sizes: unknown[] = []
+        const d = {...sd.STAND_IN_BODY, length: 4.0}, cage = sd.bodyCage(d)
+        ctx.damage.bodyProvider = (_, context) => {
+            sizes.push(context.size)
+            return {lattice: sd.bodyLattice(d, cage.beams, cage.keyPoints, {totalMass: context.totalMass}).lattice}
+        }
+        ctx.ecp.start()
+        expect(comp.bodyFit).toBe(null)
+        const L = comp.damage!.lattice
+        expect(L.restPos).toEqual(sd.buildShellLattice(sd.bodyLattice(d, cage.beams, cage.keyPoints).lattice).restPos)
+        expect(L.blocks).toEqual([])
+        expect(comp.damage!.parts.parts.length).toBe(0)
+        // the body's meshes (no wheels) in the lattice's frame, in metres: 4.2 m along the car's forward (the model's +x)
+        const size = sizes[0] as {length: number, width: number, height: number}
+        expect(size.length).toBeCloseTo(4.2, 2)
+        expect(size.width).toBeCloseTo(1.7, 1)
+        // a null result: the component's own (the shape fit, its body on it)
+        ctx.damage.bodyProvider = () => null
+        ctx.ecp.stop()
+        ctx.ecp.start()
+        expect(comp.bodyFit).toBeTruthy()
+        expect(comp.damage!.lattice.blocks).toEqual([engine])
     })
 })

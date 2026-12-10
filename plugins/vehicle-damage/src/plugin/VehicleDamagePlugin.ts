@@ -3,11 +3,13 @@ import {
     AViewerPluginEventMap,
     AViewerPluginSync,
     Box3,
+    BufferAttribute,
     BufferGeometry,
     EntityComponentPlugin,
     EventDispatcher,
     Group,
     IMaterial,
+    InterleavedBufferAttribute,
     IObject3D,
     Matrix4,
     Mesh,
@@ -31,8 +33,9 @@ import {
 import type RAPIER from '@dimforge/rapier3d-compat'
 import type {RapierPhysics} from '@threepipe/rapier'
 import type {ExternalColliderOptions, RapierColliderProvider, RapierPhysicsPlugin} from '@threepipe/rapier/plugin'
-import {buildShellLattice, DamageLattice, DamageSolverOptions, DamageState, ShellLattice, ShellLatticeOptions} from '../lattice'
-import {bodyCage, BodyLattice, bodyLattice, fitBody, PartSpec, STAND_IN_BODY, standInBody} from '../body'
+import {buildShellLattice, DamageLattice, DamageSolverOptions, DamageState, movedLattice, ShellLattice, ShellLatticeOptions} from '../lattice'
+import {bodyCage, BodyDescription, BodyLattice, bodyLattice, type BodyLatticeOptions, fitBody, PartSpec, STAND_IN_BODY, standInBody} from '../body'
+import {BodyFit, FitMesh, FitWheel, fitBodyToMesh, PROFILE_CELL, PROFILE_STEP} from '../fit'
 import {RapierDamageBody} from '../rapier/RapierDamageBody'
 import type {RapierDamageBodyEventMap, RapierDamageContacts} from '../rapier/RapierDamageBody'
 import {DamageRoster} from '../rapier/DamageRoster'
@@ -41,7 +44,7 @@ import {initDamageAttributes} from '../three/attributes'
 import {XRAY_MODES, XrayMode} from '../three/DamageXrayBase'
 import {ThreepipeDamageXray} from './ThreepipeDamageXray'
 import {vehicleDamagePaintExtension} from './paint'
-import {VehicleDamageComponent} from './VehicleDamageComponent'
+import {VehicleDamageComponent, type VehicleDamageBodyOptions} from './VehicleDamageComponent'
 
 interface MeshRecord {
     mesh: Mesh
@@ -58,6 +61,25 @@ interface MeshRecord {
     /** While it follows a loose panel's body: its own matrix settings, restored when the panel is back on or at the
      * stop (null: not following). */
     following: {matrixAutoUpdate: boolean, matrix: Matrix4} | null
+}
+
+/** A component's meshes in the lattice's frame (turned onto its forward and up, in metres): the body's (to fit and to
+ * bend), and the wheels' bounds. */
+interface BodyMeshes {
+    meshes: Mesh[]
+    /** Each body mesh's matrix into the lattice's frame. */
+    toLattice: Map<Mesh, Matrix4>
+    /** The body meshes' bounds (no wheels), in the lattice's frame. */
+    bounds: Box3
+    /**
+     * Where the fitted description goes in the lattice's frame: the middle of the bounds across (x) and along (z), on the
+     * frame's ground (y 0). A description is centred under the middle of its body; the model's origin may be elsewhere
+     * (at the rear axle, the bumper): the description is fitted around this point and its lattice moved onto it.
+     */
+    center: Vector3
+    /** Scene units in a metre (the lattice's frame is in metres). */
+    unit: number
+    wheels: {root: Object3D, min: [number, number, number], max: [number, number, number]}[]
 }
 
 interface DamageRecord {
@@ -108,7 +130,8 @@ interface Kept {state: DamageState | null, saved: boolean}
 /** A car's body from a {@link VehicleDamageBodyProvider}: the lattice and the panels that can come loose. */
 export interface VehicleDamageBody {
     /**
-     * The lattice in the lattice's frame (+z forward, +y up, the origin on the ground under the middle, metres): its build
+     * The lattice in the lattice's frame (+z forward, +y up, the origin the object's on the ground, metres; a
+     * description is centred under the middle of its body: move it onto the meshes, see `movedLattice`): its build
      * options (`bodyLattice(...).lattice`, `standInBody().lattice`, with `blocks` for rigid parts) or a built
      * `ShellLattice` (one build shared by the cars of a kind). A `BodyLattice` is one.
      */
@@ -120,8 +143,8 @@ export interface VehicleDamageBody {
 
 /** What the plugin knows of a car when it asks a {@link VehicleDamageBodyProvider} for its body. */
 export interface VehicleDamageBodyContext {
-    /** The car's size from its meshes' bounds in the lattice's frame (metres): length along z, width along x, height of
-     * the top above the origin. Null: no meshes. Fit a description with it: `fitBody(myTruck, size)`. */
+    /** The car's size from its body meshes' bounds (the wheels left out) in the lattice's frame (metres): length along
+     * z, width along x, height of the top above the origin. Null: no meshes. Fit a description with it: `fitBody(myTruck, size)`. */
     size: {length: number, width: number, height: number} | null
     /** The lattice's mass for the component's `mass` ({@link VehicleDamagePlugin.LATTICE_MASS_SHARE} of it), for the
      * lattice's `totalMass`. */
@@ -144,8 +167,10 @@ export type VehicleDamageBodyProvider = (component: VehicleDamageComponent, cont
  *   (`adoptBody`). A car with one keeps that component's body: the plugin gives it the damage hull as its colliders
  *   through the RapierPhysicsPlugin's collider provider (`setColliderProvider`), and when the physics plugin remakes
  *   that body (a setting, a reset) the damage body is made again on the new one, with the damage it had.
- * - The body: the stand-in fitted to the object, the component's `body` (data), or the plugin's
- *   {@link VehicleDamagePlugin.bodyProvider}.
+ * - The body, first that gives one: the plugin's {@link VehicleDamagePlugin.bodyProvider} (all of it), the component's
+ *   `body` (data: each field given replaces the fit's or the stand-in's), then the component's `fit`: a description
+ *   fitted to the object's shape (`fitBodyToMesh`, 'shape'), the stand-in scaled to its bounds ('bounds') or at its own
+ *   size ('none'). The wheels ({@link isWheel}) are left out of the fit and of the bending, and give the fit its axles.
  * - Frame and units: the lattice is in metres, +z forward and +y up, turned onto the component's `forward` and `up` in
  *   the object, its lengths from the RapierPhysicsPlugin's `lengthUnitsPerMeter` (a car in centimetres in a scene in
  *   centimetres dents as one in metres).
@@ -182,6 +207,8 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     public static readonly PluginType = 'VehicleDamagePlugin'
     /** The stand-in body's height (m, its roof), for fitting it to an object's bounds. */
     static readonly STAND_IN_HEIGHT = Math.max(...STAND_IN_BODY.sections.map(s => s.top))
+    /** Wheel meshes whose bounds come this close (m, in the lattice's frame) are one wheel (its tyre, rim, brake). */
+    static WHEEL_TOUCH = 0.01
     /** A fitted object up to this many times the stand-in keeps the lattice's spacing in metres; a larger one gets a
      * coarser lattice (the node count of one this many times the stand-in). */
     static MAX_UNSCALED = 2
@@ -203,7 +230,17 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     private readonly _comps = new Set<VehicleDamageComponent>()
     private readonly _records = new Map<VehicleDamageComponent, DamageRecord>()
     private readonly _pendingRemovals: {seq: number, damage: RapierDamageBody}[] = []
+    /**
+     * The most entries kept in each of the plugin's caches (the lattices, the shape fits, the lattices that failed),
+     * the least recently used dropped first: a car re-imported or edited between plays gives a new key each time, and
+     * kept for good they piled up over an editor session. A live car keeps its own lattice; a dropped entry is only
+     * fitted and built again when a car asks for it.
+     */
+    static CACHE_LIMIT = 32
+
     private readonly _lattices = new Map<string, ShellLattice>()
+    /** Shape fits by the geometries and their placement (null: the fit failed); their lattices are in `_lattices`. */
+    private readonly _fits = new Map<string, BodyFit | null>()
     /**
      * The meshes using each material's paint extension: a material shared by meshes (or cars) gets it once, and loses it
      * when its last user stops, only if this plugin added it (`owned`).
@@ -250,10 +287,44 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     /**
      * Gives each car's body: its lattice and loose panels, for a vehicle the component's `body` can't describe (a bike, a
      * truck with a body of its own shape), asked each time the car's damage body is made (a start, a setting that
-     * changes the body). Null (default) or a null result: the component's `body` (the stand-in's, fitted to the object's
-     * bounds if the component's `fit` is on). A body from it replaces all of the component's `body`.
+     * changes the body). Null (default) or a null result: the component's `body` and `fit`. A body from it replaces all
+     * of them (the component's `body` and the shape fit; `bodyFit` stays null).
      */
     bodyProvider: VehicleDamageBodyProvider | null = null
+
+    /** Names of a wheel's object (a mesh, or a group of the tyre, the rim and the brake), unless {@link notWheelNames}
+     * matches too. */
+    wheelNames = /wheel|tyre|tire/i
+    /** Names that look like a wheel's but are not one (a steering wheel, a wheel arch or well). */
+    notWheelNames = /steer|arch|well|house/i
+
+    /**
+     * Whether an object is a wheel: its `userData.vehicleDamageWheel` when set (true or false), else its name matches
+     * {@link wheelNames} and not {@link notWheelNames}. A mesh is a wheel's part when it or an ancestor below the
+     * component's object is a wheel, and the nearest of them with the flag (the mesh, or an ancestor) does not say
+     * false: `vehicleDamageWheel = false` on a group makes all of it body. The wheels are left out of the fit and of the
+     * bending (they ride with the body), and their bounds give the fit its axles and track.
+     */
+    isWheel(object: Object3D) {
+        const flag = object.userData.vehicleDamageWheel
+        if (typeof flag === 'boolean') return flag
+        return this.wheelNames.test(object.name) && !this.notWheelNames.test(object.name)
+    }
+
+    /** The wheel a mesh belongs to: its outermost ancestor (or itself) below `root` that is a wheel, or null; null too
+     * when the nearest object on the way with `userData.vehicleDamageWheel` has it false. */
+    private _wheelOf(mesh: Object3D, root: Object3D) {
+        let wheel: Object3D | null = null, flagged = false
+        for (let o: Object3D | null = mesh; o && o !== root; o = o.parent) {
+            const flag = o.userData.vehicleDamageWheel
+            if (!flagged && typeof flag === 'boolean') {
+                if (!flag) return null
+                flagged = true
+            }
+            if (this.isWheel(o)) wheel = o
+        }
+        return wheel
+    }
 
     /** The damage bodies of the world, fed with its impacts. */
     readonly roster = new DamageRoster()
@@ -570,10 +641,22 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     }
 
     /**
-     * The body for a component: the plugin's body provider's, else the component's `body` (the stand-in's where it leaves
-     * a field out), the description fitted to the bounds (in the body's frame) if the component's `fit` is on.
+     * The body for a component, from the first that gives one:
+     * 1. the plugin's body provider: its lattice and parts, all of them (the component's `body` and `fit` not used);
+     * 2. the component's `body` (data): each field it gives replaces the one the fit (or the stand-in) would give, the
+     *    rest come from the fit. Its `description` is the profile in place of the stand-in's: scaled to the bounds
+     *    (`fit` 'shape' or 'bounds': it is not measured from the meshes), or at its own size ('none');
+     * 3. the component's `fit`: 'shape' a description fitted to the meshes' shape (`fitBodyToMesh`, the wheels apart;
+     *    the bounds fit when it fails), 'bounds' the stand-in scaled to the meshes' bounds, 'none' the stand-in at its own
+     *    size.
+     * The cage (beams, key points) is `bodyCage` of the description, the stand-in's own at its own size. Zones, blocks and
+     * parts are in the lattice's frame (metres) and not fitted with the description. Everything is in the lattice's frame
+     * (`body`: the meshes turned onto the component's forward and up, in metres). Sets the component's `bodyFit` (the
+     * shape fit used, else null).
      */
-    private _body(c: VehicleDamageComponent, bounds: Box3): {lattice: ShellLattice, parts: PartSpec[]} {
+    private _body(c: VehicleDamageComponent, body: BodyMeshes): {lattice: ShellLattice, parts: PartSpec[]} {
+        c.bodyFit = null
+        const bounds = body.bounds
         const box = bounds.isEmpty() ? null : {length: bounds.max.z - bounds.min.z, width: bounds.max.x - bounds.min.x, height: bounds.max.y}
         const totalMass = c.mass * VehicleDamagePlugin.LATTICE_MASS_SHARE
         const provided = this.bodyProvider?.(c, {size: box, totalMass})
@@ -582,44 +665,139 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
             return {lattice: (L as ShellLattice).restPos ? L as ShellLattice : buildShellLattice(L as ShellLatticeOptions), parts: provided.parts ?? []}
         }
         const o = c.body ?? {}
+        const parts = o.parts ?? []
+        // the component's body in the cache keys: one build per size, mass, fit and body (the parts don't change the
+        // lattice), the lattice the same for every car of them, and building it is the slow part
+        const own = c.body ? ' ' + JSON.stringify({...o, parts: undefined}) : ''
         const size = box && box.length > 0.1 && box.width > 0.1 && box.height > 0.1 ? box : null
-        const fitted = c.fit && size
-        // one build per size, mass and body: the lattice is the same for every body of them, and building it is the slow
-        // part (the parts don't change the lattice)
-        const key = (fitted ? `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)}` : 'stand-in') + ` ${totalMass}` +
-            (c.body ? ' ' + JSON.stringify({...o, parts: undefined}) : '')
-        let lattice = this._lattices.get(key)
-        if (!lattice) {
-            let b: BodyLattice
-            const d0 = o.description ?? STAND_IN_BODY
-            if (fitted) {
-                // the lattice's spacing and shell thickness are in metres (0.25 and 0.08 m): a model up to MAX_UNSCALED
-                // times the stand-in (a van, a truck) keeps them; a larger one gets them scaled up with it, so its node
-                // count stays that of a model MAX_UNSCALED times the stand-in (a car modelled in centimetres is 100
-                // times larger: at 0.25 m it would have millions of nodes, and the page would hang)
-                const ratio = Math.max(size.length / STAND_IN_BODY.length, size.width / STAND_IN_BODY.width, size.height / VehicleDamagePlugin.STAND_IN_HEIGHT)
-                const k = Math.max(1, ratio / VehicleDamagePlugin.MAX_UNSCALED)
-                if (ratio > VehicleDamagePlugin.LARGE_SCALE) console.warn(`VehicleDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} units, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (scale the model to metres for real masses and dents)`, c.object)
-                const d = fitBody(d0, size)
-                const cage = o.beams && o.keyPoints ? null : bodyCage(d)
-                b = bodyLattice(d, o.beams ?? cage!.beams, o.keyPoints ?? cage!.keyPoints, k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k, totalMass} : {totalMass})
-            } else if (o.description) {
-                const cage = o.beams && o.keyPoints ? null : bodyCage(o.description)
-                b = bodyLattice(o.description, o.beams ?? cage!.beams, o.keyPoints ?? cage!.keyPoints, {totalMass})
-            } else {
+        // under the middle of the meshes (none: the origin)
+        const at = size ? body.center : null
+        const atKey = at ? ` at ${at.x.toFixed(4)},${at.z.toFixed(4)}` : ''
+        if (c.fit === 'none' || !size) {
+            return {parts, lattice: this._cached(`stand-in ${totalMass}${atKey}${own}`, () => {
+                if (o.description) return this._build(o.description, o, {totalMass}, at)
                 // the stand-in at its own size has its own cage and key points
-                b = standInBody({totalMass})
-                if (o.beams) b.lattice.beams = o.beams
-                if (o.keyPoints) b.lattice.keyPoints = o.keyPoints
-            }
-            const options: ShellLatticeOptions = {...b.lattice}
-            // a breakStrain saved as null: JSON has no Infinity (an unbreakable zone)
-            if (o.zones) options.zones = o.zones.map(z => ({...z, breakStrain: z.breakStrain ?? Infinity}))
-            if (o.blocks) options.blocks = o.blocks
-            lattice = buildShellLattice(options)
-            this._lattices.set(key, lattice)
+                return this._build(null, o, standInBody({totalMass}), at)
+            })}
         }
-        return {lattice, parts: o.parts ?? []}
+        // the lattice's spacing and shell thickness are in metres (0.25 and 0.08 m): a model up to MAX_UNSCALED
+        // times the stand-in (a van, a truck) keeps them; a larger one gets them scaled up with it, so its node
+        // count stays that of a model MAX_UNSCALED times the stand-in (a car modelled in centimetres in a scene whose
+        // lengthUnitsPerMeter says metres is 100 times larger: at 0.25 m it would have millions of nodes, and the page
+        // would hang)
+        const ratio = Math.max(size.length / STAND_IN_BODY.length, size.width / STAND_IN_BODY.width, size.height / VehicleDamagePlugin.STAND_IN_HEIGHT)
+        const k = Math.max(1, ratio / VehicleDamagePlugin.MAX_UNSCALED)
+        const opts: BodyLatticeOptions = k > 1 ? {spacing: 0.25 * k, thickness: 0.08 * k, totalMass} : {totalMass}
+        if (ratio > VehicleDamagePlugin.LARGE_SCALE) console.warn(`VehicleDamageComponent: the object is ${size.length.toFixed(1)} x ${size.width.toFixed(1)} x ${size.height.toFixed(1)} metres, ${ratio.toFixed(0)} times the stand-in car: the physics is in metres (set the RapierPhysicsPlugin's lengthUnitsPerMeter to the model's units, or scale the model to metres, for real masses and dents)`, c.object)
+        // the shape fit gives the description when the component's body gives none
+        if (c.fit === 'shape' && !o.description) {
+            const shape = this._shapeFit(c, body, k, opts, o, own, at!)
+            if (shape) {
+                c.bodyFit = shape.fit
+                return {lattice: shape.lattice, parts}
+            }
+        }
+        const key = `${size.length.toFixed(3)} ${size.width.toFixed(3)} ${size.height.toFixed(3)} ${totalMass}${atKey}${own}`
+        return {parts, lattice: this._cached(key, () => this._build(fitBody(o.description ?? STAND_IN_BODY, size), o, opts, at))}
+    }
+
+    /**
+     * Builds a lattice: a description's (`d`; its cage from `bodyCage` where the component's body gives no beams or key
+     * points) with `opts`, or a body made already (`d` null, `opts` a `BodyLattice`), moved to `at` (the description is
+     * centred under the middle of its body, see BodyMeshes.center), with the component's body's beams, key points, zones
+     * and blocks on it (in the lattice's frame: not moved).
+     */
+    private _build(d: BodyDescription | null, o: VehicleDamageBodyOptions, opts: BodyLatticeOptions | BodyLattice, at: Vector3 | null = null) {
+        let b: BodyLattice
+        if (d) {
+            const cage = o.beams && o.keyPoints ? null : bodyCage(d)
+            b = bodyLattice(d, cage?.beams ?? [], cage?.keyPoints ?? [], opts as BodyLatticeOptions)
+        } else b = opts as BodyLattice
+        const options: ShellLatticeOptions = movedLattice(b.lattice, at)
+        if (o.beams) options.beams = o.beams
+        if (o.keyPoints) options.keyPoints = o.keyPoints
+        // a breakStrain saved as null: JSON has no Infinity (an unbreakable zone)
+        if (o.zones) options.zones = o.zones.map(z => ({...z, breakStrain: z.breakStrain ?? Infinity}))
+        if (o.blocks) options.blocks = o.blocks
+        return buildShellLattice(options)
+    }
+
+    /** A number per object for the fit's cache keys (an attribute's identity), kept as long as the object lives. */
+    private readonly _ids = new WeakMap<object, number>()
+    private _nextId = 0
+    private _idOf(o: object) {
+        let id = this._ids.get(o)
+        if (id === undefined) this._ids.set(o, id = ++this._nextId)
+        return id
+    }
+
+    /**
+     * The shape fit of a component's meshes (`fitBodyToMesh`, the wheels apart), and its lattice; null (with a warning)
+     * when it fails, and the bounds fit is used. One fit and build per set of geometries (and their positions' and
+     * index's identities and versions: a geometry edited in place, or given a new attribute, keeps its uuid, and got the
+     * fit of its old shape) and their placement in the lattice's frame (the matrices into it: the object's pose, the
+     * component's forward and up, and the scene's unit). The fit runs in metres on the meshes moved so that `at` (the
+     * middle of their bounds) is the description's origin, and its lattice is moved back onto them. `k`: the scale
+     * guard's factor (the profile's sampling and the lattice's spacing and thickness scaled by it; the fit's rules see
+     * the real size). The lattice is built with `opts` (spacing, thickness, mass) and the component's body `o` (its
+     * cage, zones and blocks on the fitted description; `own` its key), once per fit, `opts` and body.
+     */
+    private _shapeFit(c: VehicleDamageComponent, body: BodyMeshes, k: number, opts: BodyLatticeOptions, o: VehicleDamageBodyOptions, own: string, at: Vector3) {
+        const parts = body.meshes.filter(m => body.toLattice.has(m))
+        // an attribute by its identity and version: edited in place (its version goes up) or replaced (setAttribute,
+        // setIndex: another attribute, whose version may be the same), the geometry keeps its uuid
+        const attr = (a: BufferAttribute | InterleavedBufferAttribute | null) => {
+            if (!a) return '-'
+            const i = (a as InterleavedBufferAttribute).isInterleavedBufferAttribute ? a as InterleavedBufferAttribute : null
+            return i ? `${this._idOf(i)}.${this._idOf(i.data)}v${i.data.version}` : `${this._idOf(a)}v${(a as BufferAttribute).version}`
+        }
+        const geometryKey = (g: BufferGeometry) => `${g.uuid} ${attr(g.getAttribute('position'))}/${attr(g.index)}`
+        // the matrices into the lattice's frame carry the frame (a turn changes their elements); in the scene's units, so
+        // a scene in centimetres (elements of 0.01 in metres) keeps their precision, and the unit apart
+        const matrixKey = (t: Matrix4) => t.elements.map(v => (v * body.unit).toFixed(5)).join(',')
+        const key = `shape unit ${body.unit} ` + parts.map(m => geometryKey(m.geometry as BufferGeometry) + ' ' + matrixKey(body.toLattice.get(m)!)).join(';') +
+            ' wheels ' + body.wheels.map(w => [...w.min, ...w.max].map(v => v.toFixed(4)).join(',')).join(';')
+        let entry = lruGet(this._fits, key)
+        if (entry === undefined) {
+            try {
+                const meshes: FitMesh[] = parts.map(m => {
+                    const g = m.geometry as BufferGeometry, a = g.getAttribute('position'), t = body.toLattice.get(m)!
+                    const v = new Vector3(), out = new Float32Array(a.count * 3)
+                    for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(t).sub(at); out[3 * i] = v.x; out[3 * i + 1] = v.y; out[3 * i + 2] = v.z }
+                    return {positions: out, index: g.index ? g.index.array : null}
+                })
+                const wheels: FitWheel[] = body.wheels.map(w => ({
+                    min: [w.min[0] - at.x, w.min[1] - at.y, w.min[2] - at.z], max: [w.max[0] - at.x, w.max[1] - at.y, w.max[2] - at.z],
+                }))
+                // in metres (the rules' lengths are), sampled coarser for a model the scale guard caught (its node count)
+                entry = fitBodyToMesh(meshes, {wheels, ...k > 1 ? {step: PROFILE_STEP * k, cell: PROFILE_CELL * k} : {}})
+            } catch (err) {
+                console.warn('VehicleDamageComponent: the shape fit failed, the stand-in is fitted to the bounds instead', c.object, err)
+                entry = null
+            }
+            lruSet(this._fits, key, entry, VehicleDamagePlugin.CACHE_LIMIT)
+        }
+        if (!entry) return null
+        const fit = entry
+        const latticeKey = `${key} ${JSON.stringify(opts)}${own}`
+        if (this._failedLattices.has(latticeKey)) return null
+        try {
+            return {fit, lattice: this._cached(latticeKey, () => this._build(fit.description, o, opts, at))}
+        } catch (err) {
+            // a description that fits but builds no lattice (a twisted prism): the bounds fit, as for a failed fit
+            console.warn('VehicleDamageComponent: the shape fit\'s lattice failed to build, the stand-in is fitted to the bounds instead', c.object, err)
+            lruSet(this._failedLattices, latticeKey, true, VehicleDamagePlugin.CACHE_LIMIT)
+            return null
+        }
+    }
+
+    /** Shape fit lattices that failed to build (warned once, the bounds fit used). */
+    private readonly _failedLattices = new Map<string, true>()
+
+    private _cached(key: string, build: () => ShellLattice) {
+        let lattice = lruGet(this._lattices, key)
+        if (!lattice) lruSet(this._lattices, key, lattice = build(), VehicleDamagePlugin.CACHE_LIMIT)
+        return lattice
     }
 
     /**
@@ -672,9 +850,9 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
     }
 
     /**
-     * A component's record, without a damage body: the lattice fitted to its meshes' bounds in the lattice's frame (the
+     * A component's record, without a damage body: its body ({@link _body}) from its meshes in the lattice's frame (the
      * body's frame, the object's world pose without its scale, turned onto the component's forward and up, in metres), the
-     * meshes bound to it on the deformer, the x-ray.
+     * body's meshes bound to it on the deformer (the wheels left out), the x-ray.
      */
     private _setup(c: VehicleDamageComponent, pose: DamageRecord['pose'] | undefined, kept: Kept | undefined,
         provider: RapierColliderProvider | null, provided: boolean | null): DamageRecord {
@@ -690,23 +868,48 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
         // the lattice's frame in it: turned onto the forward and up, in metres
         const turn = this._latticeRotation(c), unit = this._unit()
         const bodyToLattice = turn || unit !== 1 ? new Matrix4().compose(new Vector3(), (turn ?? new Quaternion()).clone().invert(), new Vector3(1 / unit, 1 / unit, 1 / unit)) : null
-        const meshes: Mesh[] = []
+        // a mesh's matrix into the body's frame, and into the lattice's
+        const inBodyOf = (m: Mesh) => new Matrix4().multiplyMatrices(toBody, m.matrixWorld)
+        const inLattice = (b: Matrix4) => bodyToLattice ? new Matrix4().multiplyMatrices(bodyToLattice, b) : b
+        // the body's meshes (bent with the lattice, fitted) and the wheels' (left alone; their bounds give the axles)
+        const meshes: Mesh[] = [], wheelMeshes = new Map<Object3D, Mesh[]>()
         o.traverse(child => {
             const m: Object3D = child
-            if ((m as Mesh).isMesh && !m.userData.vehicleDamageIgnore) meshes.push(m as Mesh)
+            if (!(m as Mesh).isMesh || m.userData.vehicleDamageIgnore) return
+            const wheel = this._wheelOf(m, o)
+            if (wheel) { const list = wheelMeshes.get(wheel) ?? []; list.push(m as Mesh); wheelMeshes.set(wheel, list) } else meshes.push(m as Mesh)
         })
         const bounds = new Box3(), mb = new Box3(), toLattice = new Map<Mesh, Matrix4>(), inBody = new Map<Mesh, Matrix4>()
-        for (const m of meshes) {
+        const boundsIn = (m: Mesh, t: Matrix4) => {
             const g = m.geometry as BufferGeometry
-            if (!g.getAttribute('position')) continue
-            const b = new Matrix4().multiplyMatrices(toBody, m.matrixWorld)
-            const t = bodyToLattice ? new Matrix4().multiplyMatrices(bodyToLattice, b) : b
+            if (!g.boundingBox) g.computeBoundingBox()
+            return mb.copy(g.boundingBox!).applyMatrix4(t)
+        }
+        for (const m of meshes) {
+            if (!(m.geometry as BufferGeometry).getAttribute('position')) continue
+            const b = inBodyOf(m), t = inLattice(b)
             inBody.set(m, b)
             toLattice.set(m, t)
-            if (!g.boundingBox) g.computeBoundingBox()
-            bounds.union(mb.copy(g.boundingBox!).applyMatrix4(t))
+            bounds.union(boundsIn(m, t))
         }
-        const {lattice, parts} = this._body(c, bounds)
+        // one entry per wheel (in the lattice's frame, as the body's meshes): the meshes under a wheel object are clustered
+        // by their overlapping bounds, so a container named like a wheel ('Wheels' over four wheel groups) gives four
+        // wheels, and one wheel's tyre, rim and brake (which overlap) one
+        const wheels: BodyMeshes['wheels'] = []
+        for (const [root, list] of wheelMeshes) {
+            const boxes = list.filter(m => (m.geometry as BufferGeometry).getAttribute('position'))
+                .map(m => boundsIn(m, inLattice(inBodyOf(m))).clone())
+            for (const cluster of overlapClusters(boxes, VehicleDamagePlugin.WHEEL_TOUCH)) {
+                const wb = new Box3()
+                for (const i of cluster) wb.union(boxes[i])
+                if (!wb.isEmpty()) wheels.push({root, min: wb.min.toArray(), max: wb.max.toArray()})
+            }
+        }
+        // to 0.1 mm (and -0 to 0): a model centred on its origin moves its lattice by nothing, not by rounding noise (another
+        // lattice, whose kept damage would not fit)
+        const snap = (v: number) => Math.round(v * 1e4) / 1e4 || 0
+        const center = bounds.isEmpty() ? new Vector3() : new Vector3(snap((bounds.min.x + bounds.max.x) / 2), 0, snap((bounds.min.z + bounds.max.z) / 2))
+        const {lattice, parts} = this._body(c, {meshes, toLattice, bounds, center, wheels, unit})
         // the meshes are bound to the lattice at rest (the binding depends on its rest shape only), and the deformer
         // follows each damage body's lattice in turn (a PhysicsBodyComponent's body remade makes a new damage body)
         const rest = new DamageLattice(lattice)
@@ -1099,4 +1302,32 @@ export class VehicleDamagePlugin extends AViewerPluginSync<VehicleDamagePluginEv
 
     /** Started components and their damage bodies. */
     get components(): ReadonlySet<VehicleDamageComponent> { return this._comps }
+}
+
+/** Groups boxes into clusters of boxes that overlap (directly or through others), within `margin`. */
+function overlapClusters(boxes: Box3[], margin: number) {
+    const parent = boxes.map((_, i) => i)
+    const find = (i: number): number => parent[i] === i ? i : (parent[i] = find(parent[i]))
+    const near = (a: Box3, b: Box3) => a.min.x <= b.max.x + margin && b.min.x <= a.max.x + margin && a.min.y <= b.max.y + margin &&
+        b.min.y <= a.max.y + margin && a.min.z <= b.max.z + margin && b.min.z <= a.max.z + margin
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (near(boxes[i], boxes[j])) parent[find(i)] = find(j)
+    const groups = new Map<number, number[]>()
+    for (let i = 0; i < boxes.length; i++) { const r = find(i); groups.set(r, [...groups.get(r) ?? [], i]) }
+    return [...groups.values()]
+}
+
+/** A cache entry, now the most recently used (a Map keeps its insertion order: the oldest first). */
+function lruGet<K, V>(map: Map<K, V>, key: K): V | undefined {
+    if (!map.has(key)) return undefined
+    const v = map.get(key)!
+    map.delete(key)
+    map.set(key, v)
+    return v
+}
+
+/** Puts a cache entry, the most recently used, and drops the least recently used beyond `limit`. */
+function lruSet<K, V>(map: Map<K, V>, key: K, value: V, limit: number) {
+    map.delete(key)
+    map.set(key, value)
+    while (map.size > Math.max(1, limit)) map.delete(map.keys().next().value as K)
 }

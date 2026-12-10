@@ -1,13 +1,24 @@
-import {ComponentDefn, numberArray, Object3DComponent} from 'threepipe'
+import {ComponentDefn, literalStrings, numberArray, Object3DComponent} from 'threepipe'
 import type {BeamSpec, KeyPointSpec, RigidBlock, ZoneMaterial} from '../lattice'
 import type {BodyDescription, PartSpec} from '../body'
 import type {RapierDamageBody} from '../rapier/RapierDamageBody'
 import type {DamageDeformer} from '../three/DamageDeformer'
+import type {BodyFit} from '../fit'
 import type {VehicleDamagePlugin} from './VehicleDamagePlugin'
 
 /**
+ * How a {@link VehicleDamageComponent}'s lattice follows its object: 'shape' fits a body description to the object's
+ * meshes (`fitBodyToMesh`, the wheels left out and used for the axles), 'bounds' scales the stand-in body (or the
+ * component's `body.description`) to the meshes' bounds (`fitBody`), 'none' uses it at its own size (the stand-in: 4.2 x
+ * 1.7 x 1.3 m). In the lattice's frame: the meshes turned onto the component's `forward` and `up`, in metres.
+ */
+export const vehicleDamageFits = ['shape', 'bounds', 'none'] as const
+export type VehicleDamageFit = typeof vehicleDamageFits[number]
+
+/**
  * Vehicle damage for its object (a car model: by default +z forward, +y up, see {@link forward} and {@link up}; the
- * origin on the ground under the middle), as data:
+ * origin on the ground: the fitted body is placed under the middle of the meshes, wherever the origin is along and
+ * across), as data:
  * the {@link VehicleDamagePlugin} makes a damage body when the component starts (the EntityComponentPlugin plays) and
  * removes it when it stops, restoring the object's pose and its meshes' geometry. The plugin's one loop deforms the
  * meshes; the component never runs per frame.
@@ -23,25 +34,35 @@ import type {VehicleDamagePlugin} from './VehicleDamagePlugin'
  * The component stopped while the body plays gives the body its fallback collider back. A body component that is not
  * dynamic gets no hull (warned).
  *
- * The lattice: the stand-in body (an 80s three-box car), fitted to the object's bounds ({@link fit}) or at its own
- * size (4.2 x 1.7 x 1.3 m). Lengths are the RapierPhysicsPlugin's: its `lengthUnitsPerMeter` (100 for a scene in
- * centimetres) converts the model to the lattice's metres. {@link body} changes it as data (saved with the component): another side profile, the zones'
- * materials, the cage, rigid blocks and loose panels. For a body the description can't follow (a bike), give the plugin
- * a body provider ({@link VehicleDamagePlugin.bodyProvider}).
+ * The lattice ({@link fit}): by default a body description fitted to the object's meshes; or the stand-in body (an 80s
+ * three-box car) scaled to their bounds, or at its own size. The wheels (meshes under an object named like a wheel, or
+ * marked with `userData.vehicleDamageWheel`, see {@link VehicleDamagePlugin.isWheel}) are left out of the fit and of the
+ * deformation, and give the fit its axles. Lengths are the RapierPhysicsPlugin's: its `lengthUnitsPerMeter` (100 for a
+ * scene in centimetres) converts the model to the lattice's metres, before the fit. {@link body} changes the body as
+ * data (saved with the component): each field it gives replaces the fit's (another side profile, the zones' materials,
+ * the cage, rigid blocks and loose panels). For a body the description can't follow (a bike), give the plugin a body
+ * provider ({@link VehicleDamagePlugin.bodyProvider}): it replaces the fit and the component's `body`.
  */
 export class VehicleDamageComponent extends Object3DComponent {
     static ComponentType = 'VehicleDamageComponent'
     static StateProperties: ComponentDefn['StateProperties'] = [
-        'mass', 'fit', {key: 'forward', type: numberArray}, {key: 'up', type: numberArray}, 'paint', 'intruders', 'friction', 'restitution', 'impactSpeedChange', 'ccd', 'angularDamping',
-        'contactEvents', 'hitEvents', 'hitThreshold', 'saveDamage', {key: 'savedDamage', uiConfig: {hidden: true}},
+        'mass', {key: 'fit', type: literalStrings(vehicleDamageFits)}, {key: 'forward', type: numberArray},
+        {key: 'up', type: numberArray}, 'paint', 'intruders', 'friction', 'restitution', 'impactSpeedChange', 'ccd',
+        'angularDamping', 'contactEvents', 'hitEvents', 'hitThreshold', 'saveDamage',
+        {key: 'savedDamage', uiConfig: {hidden: true}},
         // any plain object or null: the type system checks a record's keys, and a body's are optional
         {key: 'body', type: {oneOf: new Set(['null', {recordOf: new Map(), type: 'Object'}]), type: 'Union'}, uiConfig: {hidden: true}},
     ]
 
     /** The body's mass (kg): the hull's colliders, and the damage lattice's {@link VehicleDamagePlugin.LATTICE_MASS_SHARE}. */
     mass = 1200
-    /** Fit the stand-in lattice to the object's bounds (else its own size). */
-    fit = true
+    /**
+     * How the lattice follows the object: 'shape' (default: a body description fitted to its meshes' shape, the wheels
+     * left out), 'bounds' (the stand-in body scaled to the meshes' bounds) or 'none' (the stand-in at its own size). A
+     * {@link body} `description` takes the place of the shape fit's and of the stand-in's (scaled to the bounds by 'shape'
+     * and 'bounds'); the plugin's body provider replaces it all.
+     */
+    fit: VehicleDamageFit = 'shape'
     /**
      * The car's forward and up axes in the object's frame (x, y, z; default +z and +y). The lattice's frame (in which the
      * body's description, zones, parts, blocks and read-outs are, see {@link body}) is turned onto them: a model facing
@@ -78,8 +99,9 @@ export class VehicleDamageComponent extends Object3DComponent {
     /** The damage kept by {@link saveDamage}: `DamageLattice.encodeState`'s string ('' undamaged). Written by the plugin. */
     savedDamage = ''
     /**
-     * The car's body, as data saved with the component ({@link VehicleDamageBodyOptions}; null: the stand-in's). Assign a
-     * new object to change it (an edit in place is not seen). Not used when the plugin's body provider gives a body.
+     * The car's body, as data saved with the component ({@link VehicleDamageBodyOptions}; null: all from the {@link fit}).
+     * Each field given replaces the fit's (or the stand-in's). Assign a new object to change it (an edit in place is not
+     * seen). Not used when the plugin's body provider gives a body.
      */
     body: VehicleDamageBodyOptions | null = null
 
@@ -88,6 +110,10 @@ export class VehicleDamageComponent extends Object3DComponent {
     damage: RapierDamageBody | null = null
     /** The meshes that follow the lattice while the component plays. */
     deformer: DamageDeformer | null = null
+    /** The shape fit of the latest damage body (`fit` 'shape'; null otherwise, with a `body.description`, with a body
+     * from the plugin's body provider, or when the fit failed): the fitted description (in the lattice's frame), the
+     * profile, and notes on what it assumed. Set by the plugin. */
+    bodyFit: BodyFit | null = null
 
     constructor() {
         super()
@@ -124,19 +150,21 @@ export class VehicleDamageComponent extends Object3DComponent {
 
 /**
  * A {@link VehicleDamageComponent}'s body, as data (JSON: saved with the component). Every field is optional; what is
- * left out is the stand-in's. Points and boxes are in the lattice's frame (the car's: +z forward, +y up, the origin on
- * the ground under the middle, metres; turned onto the component's `forward` and `up`), as the model is: they are not
- * fitted with the description.
+ * left out comes from the component's `fit` (the shape fit's description and its cage, or the stand-in's). Points and
+ * boxes are in the lattice's frame (the car's: +z forward, +y up, the object's origin, metres; turned onto the
+ * component's `forward` and `up`), as the model is: they are not fitted with the description (which is centred under
+ * the middle of its body, and moved under the middle of the meshes).
  */
 export interface VehicleDamageBodyOptions {
-    /** The side profile (three boxes joined by ramps, see `BodyDescription`), fitted to the object's bounds when the
-     * component's `fit` is on. Default: the stand-in's. */
+    /** The side profile (three boxes joined by ramps, see `BodyDescription`), in place of the shape fit's and the
+     * stand-in's: scaled to the object's bounds when the component's `fit` is 'shape' or 'bounds', at its own size with
+     * 'none'. Default: the fit's. */
     description?: BodyDescription
     /** The materials of the four zones the profile is cut into, by `ZONE_NOSE`, `ZONE_CABIN`, `ZONE_TAIL`, `ZONE_DOOR`
      * (default `standInZones()`). A `breakStrain` saved as null (JSON has no Infinity) is read as Infinity. */
     zones?: ZoneMaterial[]
-    /** The cage's beams and the key points (default: `bodyCage` of the description; the stand-in at its own size: its
-     * own). */
+    /** The cage's beams and the key points (default: `bodyCage` of the description, the fitted one too; the stand-in at
+     * its own size: its own). */
     beams?: BeamSpec[]
     keyPoints?: KeyPointSpec[]
     /** Rigid parts inside the body (an engine block): the lattice folds around them, a crush stops at them. */

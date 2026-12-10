@@ -345,8 +345,48 @@ export function buildShellLattice(opts: ShellLatticeOptions): ShellLattice {
         restPos[3 * (v + nOuter) + 2] = P[3 * v + 2] - oz
     }
 
+    // The tet split of every prism, decided before the inner layer is placed (it depends only on the seeded ranks and
+    // the seeded quad diagonals, not on positions; the random numbers are drawn in the same order as before): the
+    // inner layer's placement can then keep every prism valid.
+    // seeded node ranks for the Dompierre diagonal rule
+    const rank = new Float64Array(N)
+    for (let i = 0; i < N; i++) rank[i] = i
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = rank[i]; rank[i] = rank[j]; rank[j] = t }
+    // Dompierre prism rotations: which vertex goes to V1 when vertex k (0-based) has the smallest rank
+    const ROT = [[0, 1, 2, 3, 4, 5], [1, 2, 0, 4, 5, 3], [2, 0, 1, 5, 3, 4], [3, 5, 4, 0, 2, 1], [4, 3, 5, 1, 0, 2], [5, 4, 3, 2, 1, 0]]
+    const groupOf = (v: number) => s.group ? s.group[v % nOuter] : 0
+    /** Per prism: its 3 tets (12 node ids), and its group. */
+    const prismTets: number[] = [], prismGroup: number[] = []
+    const prism = (a: number, b: number, c: number, g: number) => {
+        const V = [a, b, c, a + nOuter, b + nOuter, c + nOuter]
+        let m = 0
+        for (let k = 1; k < 6; k++) if (rank[V[k]] < rank[V[m]]) m = k
+        const R = ROT[m], v1 = V[R[0]], v2 = V[R[1]], v3 = V[R[2]], v4 = V[R[3]], v5 = V[R[4]], v6 = V[R[5]]
+        if (Math.min(rank[v2], rank[v6]) < Math.min(rank[v3], rank[v5])) prismTets.push(v1, v2, v3, v6, v1, v2, v6, v5, v1, v5, v6, v4)
+        else prismTets.push(v1, v2, v3, v5, v1, v5, v3, v6, v1, v5, v6, v4)
+        prismGroup.push(g)
+    }
+    for (let q = 0; q < nQuads; q++) {
+        const a = Q[4 * q], b = Q[4 * q + 1], c = Q[4 * q + 2], d = Q[4 * q + 3]
+        const g = groupOf(a)
+        if (rand() < 0.5) { prism(a, b, c, g); prism(a, c, d, g) } else { prism(a, b, d, g); prism(b, c, d, g) }
+    }
+    const numPrisms = prismGroup.length
+    // the outer triangles are wound outward and the inner layer lies inward, so every tet of a valid prism has the same
+    // orientation sign; a mixed sign (or a flat tet) means the prism is twisted (overlapping tets)
+    const prismValid = (pr: number) => {
+        const t = 12 * pr
+        const v0 = tetVolume6(restPos, prismTets[t], prismTets[t + 1], prismTets[t + 2], prismTets[t + 3])
+        const v1 = tetVolume6(restPos, prismTets[t + 4], prismTets[t + 5], prismTets[t + 6], prismTets[t + 7])
+        const v2 = tetVolume6(restPos, prismTets[t + 8], prismTets[t + 9], prismTets[t + 10], prismTets[t + 11])
+        return v0 !== 0 && v1 !== 0 && v2 !== 0 && (v0 > 0) === (v1 > 0) && (v0 > 0) === (v2 > 0)
+    }
+
     // tangential relaxation of the inner layer: move each inner node toward the mean of its inner quad neighbours,
-    // without the component along the outer normal (so the depth stays ~thickness)
+    // without the component along the outer normal (so the depth stays ~thickness). Where a pass twists a prism (a sharp
+    // corner of the grid: the side of a windscreen ramp above the belt line, a steep end drop, where the relaxation
+    // folded the inner layer), the moves of its nodes are halved, or undone; where no pass twists anything, the result
+    // is the plain relaxation, bit for bit
     {
         const nbr: Set<number>[] = Array.from({length: nOuter}, () => new Set<number>())
         for (let q = 0; q < nQuads; q++) for (let k = 0; k < 4; k++) {
@@ -365,46 +405,61 @@ export function buildShellLattice(opts: ShellLatticeOptions): ShellLattice {
                 dx -= dn * nx; dy -= dn * ny; dz -= dn * nz
                 tmp[3 * v] = restPos[o3] + dx; tmp[3 * v + 1] = restPos[o3 + 1] + dy; tmp[3 * v + 2] = restPos[o3 + 2] + dz
             }
+            // all nodes move together (as the plain relaxation); then the prisms this pass twisted (valid before it,
+            // twisted after) get their inner nodes' moves halved, and undone where half still twists
+            const before = Float64Array.from(restPos.subarray(3 * nOuter))
+            const wasValid = new Uint8Array(numPrisms)
+            for (let pr = 0; pr < numPrisms; pr++) wasValid[pr] = prismValid(pr) ? 1 : 0
             for (let v = 0; v < nOuter; v++) for (let r = 0; r < 3; r++) restPos[3 * (v + nOuter) + r] = tmp[3 * v + r]
+            for (const f of [0.5, 0]) {
+                const back = new Set<number>()
+                for (let pr = 0; pr < numPrisms; pr++) {
+                    if (!wasValid[pr] || prismValid(pr)) continue
+                    for (let k = 0; k < 12; k++) back.add(prismTets[12 * pr + k] % nOuter)
+                }
+                if (!back.size) break
+                for (const v of back) for (let r = 0; r < 3; r++) {
+                    const b = before[3 * v + r]
+                    restPos[3 * (v + nOuter) + r] = b + (tmp[3 * v + r] - b) * f
+                }
+            }
         }
     }
 
-    // seeded node ranks for the Dompierre diagonal rule
-    const rank = new Float64Array(N)
-    for (let i = 0; i < N; i++) rank[i] = i
-    for (let i = N - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); const t = rank[i]; rank[i] = rank[j]; rank[j] = t }
+    // a prism still twisted (by the mitred offset itself: an inner node pushed past its neighbours at a sharp corner of
+    // the grid, which the relaxation did not undo): the offsets of its inner nodes are shortened toward their outer
+    // nodes, a quarter at a time
+    {
+        const offset = new Float64Array(3 * nOuter), scale = new Float64Array(nOuter).fill(1)
+        for (let v = 0; v < nOuter; v++) for (let r = 0; r < 3; r++) offset[3 * v + r] = P[3 * v + r] - restPos[3 * (v + nOuter) + r]
+        for (let round = 0; round < 8; round++) {
+            const shorten = new Set<number>()
+            for (let pr = 0; pr < numPrisms; pr++) {
+                if (prismValid(pr)) continue
+                for (let k = 0; k < 12; k++) shorten.add(prismTets[12 * pr + k] % nOuter)
+            }
+            if (!shorten.size) break
+            for (const v of shorten) {
+                scale[v] *= 0.75
+                for (let r = 0; r < 3; r++) restPos[3 * (v + nOuter) + r] = P[3 * v + r] - offset[3 * v + r] * scale[v]
+            }
+        }
+    }
 
-    // Dompierre prism rotations: which vertex goes to V1 when vertex k (0-based) has the smallest rank
-    const ROT = [[0, 1, 2, 3, 4, 5], [1, 2, 0, 4, 5, 3], [2, 0, 1, 5, 3, 4], [3, 5, 4, 0, 2, 1], [4, 3, 5, 1, 0, 2], [5, 4, 3, 2, 1, 0]]
+
     const tets: number[] = [], tetGroup: number[] = []
-    const groupOf = (v: number) => s.group ? s.group[v % nOuter] : 0
-    // the outer triangles are wound outward and the inner layer lies inward, so every tet of a valid prism has the same
-    // orientation sign; a mixed sign means the prism is twisted (overlapping tets), which is a construction error
-    let prismSign = 0
-    const pushTet = (a: number, b: number, c: number, d: number, g: number) => {
-        const v = tetVolume6(restPos, a, b, c, d)
-        const sg = v > 0 ? 1 : -1
-        if (prismSign === 0) prismSign = sg
-        else if (sg !== prismSign || v === 0) throw new Error(`buildShellLattice: twisted prism at node ${a} (${[0, 1, 2].map(k => restPos[3 * (a % nOuter) + k].toFixed(2)).join(', ')}; reduce innerSmoothing or thickness)`)
-        if (v < 0) { const t = c; c = d; d = t }
-        tets.push(a, b, c, d); tetGroup.push(g)
-    }
-    const prism = (a: number, b: number, c: number, g: number) => {
-        prismSign = 0
-        const V = [a, b, c, a + nOuter, b + nOuter, c + nOuter]
-        let m = 0
-        for (let k = 1; k < 6; k++) if (rank[V[k]] < rank[V[m]]) m = k
-        const R = ROT[m], v1 = V[R[0]], v2 = V[R[1]], v3 = V[R[2]], v4 = V[R[3]], v5 = V[R[4]], v6 = V[R[5]]
-        if (Math.min(rank[v2], rank[v6]) < Math.min(rank[v3], rank[v5])) {
-            pushTet(v1, v2, v3, v6, g); pushTet(v1, v2, v6, v5, g); pushTet(v1, v5, v6, v4, g)
-        } else {
-            pushTet(v1, v2, v3, v5, g); pushTet(v1, v5, v3, v6, g); pushTet(v1, v5, v6, v4, g)
+    for (let pr = 0; pr < numPrisms; pr++) {
+        if (!prismValid(pr)) {
+            const a = prismTets[12 * pr] % nOuter
+            throw new Error(`buildShellLattice: twisted prism at node ${a} (${[0, 1, 2].map(k => restPos[3 * a + k].toFixed(2)).join(', ')}; reduce thickness)`)
         }
-    }
-    for (let q = 0; q < nQuads; q++) {
-        const a = Q[4 * q], b = Q[4 * q + 1], c = Q[4 * q + 2], d = Q[4 * q + 3]
-        const g = groupOf(a)
-        if (rand() < 0.5) { prism(a, b, c, g); prism(a, c, d, g) } else { prism(a, b, d, g); prism(b, c, d, g) }
+        for (let k = 0; k < 3; k++) {
+            const t = 12 * pr + 4 * k
+            const a = prismTets[t], b = prismTets[t + 1]
+            let c = prismTets[t + 2], d = prismTets[t + 3]
+            if (tetVolume6(restPos, a, b, c, d) < 0) { const tt = c; c = d; d = tt }
+            tets.push(a, b, c, d); tetGroup.push(prismGroup[pr])
+        }
     }
     const numTets = tets.length / 4
 
@@ -2441,6 +2496,28 @@ export class LatticeBinding {
             out[3 * i] = x / l; out[3 * i + 1] = y / l; out[3 * i + 2] = z / l
         }
         return out
+    }
+}
+
+/**
+ * A lattice's build options moved by `at` (metres): its surface, beams and key points (a description's lattice, centred
+ * under the middle of its body, onto a model whose origin is elsewhere). A copy; the same options for no move.
+ */
+export function movedLattice(l: ShellLatticeOptions, at: XYZ | null): ShellLatticeOptions {
+    if (!at || at.x === 0 && at.y === 0 && at.z === 0) return {...l}
+    const p = l.surface.positions, positions = new Float64Array(p.length)
+    for (let i = 0; i + 2 < p.length; i += 3) {
+        positions[i] = p[i] + at.x
+        positions[i + 1] = p[i + 1] + at.y
+        positions[i + 2] = p[i + 2] + at.z
+    }
+    const move = (v: Vec3): Vec3 => [v[0] + at.x, v[1] + at.y, v[2] + at.z]
+    return {
+        ...l,
+        surface: {...l.surface, positions},
+        beams: l.beams?.map(b => ({...b, a: move(b.a), b: move(b.b)})),
+        keyPoints: l.keyPoints?.map(k => ({...k, point: move(k.point)})),
+        blocks: l.blocks?.map(b => ({...b, center: {x: b.center.x + at.x, y: b.center.y + at.y, z: b.center.z + at.z}})),
     }
 }
 

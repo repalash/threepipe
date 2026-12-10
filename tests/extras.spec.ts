@@ -85,6 +85,7 @@ test('physics-demolition', async({page}) => expect(page).toHaveTitle('Physics De
 test('physics-marble-run', async({page}) => expect(page).toHaveTitle('Physics Marble Run'))
 test('physics-ragdolls', async({page}) => expect(page).toHaveTitle('Physics Ragdolls'))
 test('physics-character', async({page}) => expect(page).toHaveTitle('Physics Character'))
+test('vehicle-damage-car', async({page}) => expect(page).toHaveTitle('Vehicle Damage Car'))
 test('vehicle-damage-plugin', async({page}) => expect(page).toHaveTitle('Vehicle Damage Plugin'))
 test('fat-line-spiral', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Lines 2'))
 test('fat-lines', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Lines'))
