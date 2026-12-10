@@ -94,7 +94,11 @@ for (const row of rows) {
         await page.goto(`${args.page}/examples/_hdri-studio/index.html?${q}`, {timeout: 120_000})
         await page.waitForFunction(() => !!window.__studio, null, {timeout: parseInt(args.timeout) * 1000})
         await page.addStyleTag({content: '.tp-dfwv, #tweakpaneUiContainer { display: none !important }'})
-        await page.waitForFunction(() => window.__viewer.renderManager.frameCount >= 128, null, {timeout: parseInt(args.timeout) * 1000, polling: 500})
+        // converged: the progressive plugin's own frame count (the studio sets it, studioQuality), not a number of our own
+        await page.waitForFunction(() => {
+            const v = window.__viewer, p = v.getPlugin('ProgressivePlugin')
+            return p ? p.isConverged(true) : v.renderManager.frameCount >= 64
+        }, null, {timeout: parseInt(args.timeout) * 1000, polling: 500})
         const strip = Buffer.from((await page.evaluate(() => window.__viewer.getScreenshotDataUrl({mimeType: 'image/png'}))).split(',')[1], 'base64')
         const m = await page.evaluate(() => window.__studio.studio().measure)
         // compose: square (panorama 2:1 over the strip 2:1) and 4:3 (the strip's middle 4:1)
@@ -121,7 +125,8 @@ for (const row of rows) {
         metadata.exposure = metadata.exposure || 1
         row.metadata = JSON.stringify(metadata)
         row.thumb_url = at('thumb-512.webp')
-        fs.writeFileSync(path.join(dir, DONE), JSON.stringify({at: new Date().toISOString(), exposure, stripExposure, floorLight, light: metadata.light}))
+        // `exposure` is the row's (render-catalog's setUrls publishes it as metadata.exposure); the panorama's is 1.6 times it
+        fs.writeFileSync(path.join(dir, DONE), JSON.stringify({at: new Date().toISOString(), exposure: metadata.exposure, panoramaExposure: exposure, stripExposure, floorLight, light: metadata.light}))
         fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 1))
         done++
         console.log(`${row.set_name}/${row.name}: ${((Date.now() - start) / 1000).toFixed(1)} s, sun ${metadata.light.sunElevation} deg, ${metadata.light.stops} stops, ${metadata.light.kelvin} K`)

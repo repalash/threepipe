@@ -933,7 +933,8 @@ for (const [set, list] of Object.entries(sets)) {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }
-            if (!/\.(glb|gltf)$/i.test(file)) {
+            // a linked zip is classified by the file in it (read), and published at its own url (file)
+            if (!/\.(glb|gltf)$/i.test(read ?? file)) {
                 rows.push(addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, wip}, fields))
                 continue
             }

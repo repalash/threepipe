@@ -40,15 +40,39 @@ const termsOf = id => TERMS.find(([re]) => re.test(id))?.[1] ?? {commercial: nul
  */
 export function licenceTerms(license) {
     if (!license || !String(license).trim()) return {commercial: null, attribution: 1}
-    const text = String(license).replace(/[()]/g, ' ').replace(/\s+WITH\s+\S+/g, '')
-    const alternatives = text.split(/\s+OR\s+/).map(alt => {
-        const parts = alt.split(/\s+AND\s+|;\s*/).map(p => p.trim().split(/\s+/).pop()).filter(Boolean).map(termsOf).filter(t => t !== 'neutral')
-        if (!parts.length) return {commercial: null, attribution: 1}
+    // tokens: parentheses, the operators, and runs of other words (a run is one licence: its last word is the id)
+    const tokens = String(license).replace(/\s+WITH\s+\S+/g, '').match(/\(|\)|;|[^\s();]+/g) ?? []
+    let i = 0
+    const UNKNOWN = {commercial: null, attribution: 1}
+    const all = parts => { // AND: every part applies; 'neutral' parts don't count
+        parts = parts.filter(p => p !== 'neutral')
+        if (!parts.length) return 'neutral'
         const c = parts.map(p => p.commercial)
         return {commercial: c.includes(0) ? 0 : c.includes(null) ? null : 1, attribution: parts.some(p => p.attribution) ? 1 : 0}
-    })
-    const c = alternatives.map(a => a.commercial)
-    return {commercial: c.includes(1) ? 1 : c.includes(null) ? null : 0, attribution: alternatives.some(a => !a.attribution) ? 0 : 1}
+    }
+    const any = alts => { // OR: the user picks the most open alternative
+        alts = alts.map(a => a === 'neutral' ? UNKNOWN : a)
+        const c = alts.map(a => a.commercial)
+        return {commercial: c.includes(1) ? 1 : c.includes(null) ? null : 0, attribution: alts.some(a => !a.attribution) ? 0 : 1}
+    }
+    const factor = () => {
+        if (tokens[i] === '(') { i++; const v = expr(); if (tokens[i] === ')') i++; return v }
+        const words = []
+        while (i < tokens.length && !['(', ')', ';', 'AND', 'OR'].includes(tokens[i])) words.push(tokens[i++])
+        return words.length ? termsOf(words[words.length - 1]) : 'neutral'
+    }
+    const term = () => {
+        const parts = [factor()]
+        while (tokens[i] === 'AND' || tokens[i] === ';') { i++; parts.push(factor()) }
+        return all(parts)
+    }
+    const expr = () => {
+        const alts = [term()]
+        while (tokens[i] === 'OR') { i++; alts.push(term()) }
+        return alts.length === 1 ? alts[0] : any(alts)
+    }
+    const v = expr()
+    return v === 'neutral' ? UNKNOWN : v
 }
 
 /* ---------- the older shape → an asset ---------- */
