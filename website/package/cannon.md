@@ -108,6 +108,19 @@ physics.reset()
   cannon.world!.addBody(body)
   cannon.adoptBody(car, body, {contactEvents: true, hitEvents: true, hitThreshold: 2})
   ```
+- **Static bodies made with cannon-es in the contract** (a level): `cannon.adoptColliders(object, bodies, {contactEvents,
+  hitEvents, hitThreshold})` takes static `CANNON.Body`s in `cannon.world` as a fixed collider component's: the queries
+  (`raycast`, `shapeCast`, `overlap`, and so the core character's ground probe) see their shapes and name `object`, and
+  they send touch, hit and sensor events by the options. Without it the queries skip them, though bodies collide with
+  them. Several bodies can make one object; `object` gets no body (`hasBody` is false; a moving body: `adoptBody`). They
+  stay yours: `cannon.releaseColliders(object)` gives them back (their touches end, they stay in the world); `reset()`
+  and the play's stop leave them. Bodies or shapes added or removed later: call `adoptColliders` again with all of them.
+
+  ```ts
+  const floor = new CANNON.Body({type: CANNON.Body.STATIC, shape: new CANNON.Box(new CANNON.Vec3(10, 0.5, 10))})
+  cannon.world!.addBody(floor)
+  cannon.adoptColliders(levelRoot, [floor])
+  ```
 - **A package's shapes on a body component's body**: `cannon.setColliderProvider(object, provider, {contactEvents,
   hitEvents, hitThreshold})` puts cannon-es shapes on the body of `object`'s `PhysicsBodyComponent` (a damage hull on the
   user's car: its body component, controllers, joints and damping stay). `provider.attach(body)` is called each time the

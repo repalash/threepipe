@@ -170,6 +170,11 @@ colliders change (a rebuilt hull), call `adoptBody` again: a swap sends no body-
 `IPhysicsPlugin` (the signature is the engine's): see [`@threepipe/rapier`](../package/rapier) and
 [`@threepipe/cannon`](../package/cannon).
 
+Fixed level geometry made with the engine's API (Rapier's `createFixedColliders`, static cannon-es bodies) is skipped by
+the queries until adopted: `plugin.adoptColliders(object, engineColliders, {contactEvents, hitEvents, hitThreshold})`
+(Rapier colliders with no body or on a fixed body, cannon-es static bodies) makes them take part as a fixed collider
+component's, named `object` in the queries and events; `releaseColliders(object)` gives them back.
+
 Engine colliders a package brings for a `PhysicsBodyComponent`'s body (a damage hull on the user's car, which keeps its
 body component, controllers, joints and damping) go through a collider provider:
 `plugin.setColliderProvider(object, {attach(body), detach(body), colliders()}, {contactEvents, hitEvents, hitThreshold})`.

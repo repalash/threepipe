@@ -332,6 +332,92 @@ describe.each(engines)('events through IPhysicsPlugin on $name', engine => {
     })
 })
 
+describe.each(engines)('adoptColliders on $name', engine => {
+    /** A level box (4 x 1 x 4, top at y 0) at x 50 made with the engine's own API, and its engine colliders. */
+    const level = (ctx: ReturnType<typeof setup>) => {
+        const root = ctx.add(new Group())
+        root.name = 'level'
+        const mesh = new Mesh(new BoxGeometry(4, 1, 4))
+        mesh.position.set(50, -0.5, 0)
+        root.add(mesh)
+        root.updateMatrixWorld(true)
+        if (engine.name === 'rapier') return {root, colliders: rp.createFixedColliders(ctx.plugin.physics, root).colliders.map(c => c.collider)}
+        const body = new CANNON.Body({type: CANNON.Body.STATIC, position: new CANNON.Vec3(50, -0.5, 0)})
+        body.addShape(new CANNON.Box(new CANNON.Vec3(2, 0.5, 2)))
+        ctx.plugin.world.addBody(body)
+        return {root, colliders: [body]}
+    }
+    const down = (ctx: ReturnType<typeof setup>) => ctx.plugin.raycast({x: 50, y: 3, z: 1.5}, {x: 0, y: -1, z: 0}, 10)
+
+    test('the queries see colliders made with the engine\'s API once adopted, and name the object; their events too; release gives them back', () => {
+        const ctx = setup(engine)
+        const {root, colliders} = level(ctx)
+        ctx.frames(1)
+        // not the plugin's: the queries skip them (bodies still collide with them)
+        expect(down(ctx)).toBeNull()
+        ctx.plugin.adoptColliders(root, colliders, {contactEvents: true})
+        ctx.frames(1)
+        const hit = down(ctx)
+        expect(hit?.object).toBe(root)
+        expect(hit?.distance).toBeCloseTo(3, 2)
+        expect(ctx.plugin.hasBody(root)).toBe(false)
+        // a ball lands on it: a touch with the level
+        const touched: any[] = []
+        ctx.plugin.addEventListener('touchBegin', (e: any) => touched.push(e))
+        const ball = ctx.ball(0.3, 50, 1.5)
+        ctx.frames(90)
+        expect(ball.position.y).toBeCloseTo(0.3, 1)
+        const pair = (e: any) => [e.objectA, e.objectB].includes(root) && [e.objectA, e.objectB].includes(ball)
+        expect(touched.some(pair)).toBe(true)
+        // a reset leaves them
+        ctx.plugin.reset()
+        ctx.frames(1)
+        expect(down(ctx)?.object).toBe(root)
+        const ended: any[] = []
+        ctx.plugin.addEventListener('touchEnd', (e: any) => ended.push(e))
+        // the reset put the ball back up: it lands again
+        ctx.frames(90)
+        expect(ball.position.y).toBeCloseTo(0.3, 1)
+        ctx.plugin.releaseColliders(root)
+        ctx.frames(1)
+        expect(down(ctx)).toBeNull()
+        // the ball's touch with them ended (it still rests on them)
+        expect(ended.some(pair)).toBe(true)
+        ctx.frames(30)
+        expect(ball.position.y).toBeCloseTo(0.3, 1)
+    })
+
+    test('skipped (warned): colliders the plugin has already, and colliders on a moving body', () => {
+        const ctx = setup(engine)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            const b = ctx.box(1, 0, 3)
+            const own = engine.name === 'rapier' ? ctx.plugin.bodyOf(b).collider(0) : ctx.plugin.bodyOf(b)
+            const o = ctx.add(new Group())
+            ctx.plugin.adoptColliders(o, [own])
+            expect(warn).toHaveBeenCalled()
+            warn.mockClear()
+            let moving: any
+            if (engine.name === 'rapier') {
+                const body = ctx.plugin.physics.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(-50, 2, 0))
+                moving = ctx.plugin.physics.world.createCollider(RAPIER.ColliderDesc.ball(0.5), body)
+            } else {
+                moving = new CANNON.Body({mass: 1, position: new CANNON.Vec3(-50, 2, 0)})
+                moving.addShape(new CANNON.Sphere(0.5))
+                ctx.plugin.world.addBody(moving)
+            }
+            ctx.plugin.adoptColliders(o, [moving])
+            expect(warn).toHaveBeenCalled()
+            ctx.frames(1)
+            expect(ctx.plugin.raycast({x: -50, y: 5, z: 0}, {x: 0, y: -1, z: 0}, 10)).toBeNull()
+            // the component box is still its own
+            expect(ctx.plugin.raycast({x: 0, y: 10, z: 0}, {x: 0, y: -1, z: 0}, 20)?.object).toBe(b)
+        } finally {
+            warn.mockRestore()
+        }
+    })
+})
+
 describe.each(engines)('fallback collider on $name', engine => {
     test('a body without collider components gets the core collider defaults (the same on every engine)', () => {
         const ctx = setup(engine)

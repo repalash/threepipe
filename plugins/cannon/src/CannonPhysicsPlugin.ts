@@ -136,6 +136,11 @@ interface ExternalShapes {
     infos: Map<CANNON.Shape, ColliderInfo>
 }
 
+/** Static bodies made with cannon-es, of one object (see adoptColliders): each body's shapes and their event options. */
+interface AdoptedColliders {
+    bodies: Map<CANNON.Body, ExternalShapes>
+}
+
 /** A provider's shapes on a body component's body (see setColliderProvider). */
 interface ProvidedState extends ExternalShapes {
     provider: CannonColliderProvider
@@ -979,6 +984,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         viewer.getPlugin(EntityComponentPlugin)?.removeEventListener('unregisterComponent', this._onUnregister)
         // the adopted bodies are given back (they stay in the world, the caller's)
         for (const r of [...this._adopted.values()]) this._release(r)
+        for (const [o, st] of [...this._adoptedColliders]) this._releaseColliders(o, st)
         // the bodies go (their providers detached); the providers are forgotten
         this._teardown(false)
         this._providers = new WeakMap()
@@ -1005,6 +1011,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     private readonly _records = new Map<NonNullable<BodyRecord['owner']>, BodyRecord>()
     /** The adopted bodies' records, by object (see adoptBody); in `_byObject` too, never in `_records`. */
     private readonly _adopted = new Map<Object3D, BodyRecord>()
+    /** The adopted static bodies' shapes, by object (see adoptColliders). */
+    private readonly _adoptedColliders = new Map<Object3D, AdoptedColliders>()
     /**
      * The collider providers by object, with their options (see setColliderProvider): kept while no body uses them (weak:
      * an object dropped without unsetting its provider is not held).
@@ -1153,20 +1161,21 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     }
 
     /**
-     * Takes `now` as the shapes of `ext` on the record's body (an adopt, a provider's attach or refresh). The shapes gone
+     * Takes `now` as the shapes of `ext` on the record's body (an adopt, a provider's attach or refresh; without a record,
+     * `body`'s shapes as `object`'s, see adoptColliders). The shapes gone
      * are replaced by the new ones: their touches end after the next step unless carried on, behind the new shapes'
      * begins (no body-level end and begin in between). Those still there keep their infos (their pairs carry on), with
      * the options now; the new ones are registered, and seeded when the body is in the world (a body just made has no
      * contacts yet: they begin with its first step).
      */
-    private _takeShapes(r: BodyRecord, ext: ExternalShapes, now: readonly CANNON.Shape[]) {
+    private _takeShapes(r: BodyRecord | null, ext: ExternalShapes, now: readonly CANNON.Shape[], object: IObject3D = r!.object, body: CANNON.Body = r!.body) {
         for (const [s] of ext.infos) if (!now.includes(s)) this._dropExternalShape(ext, s, true)
         const fresh: CANNON.Shape[] = []
         for (const s of now) {
             let info = ext.infos.get(s)
             if (!info) {
                 info = {
-                    live: 1, volume: 0, object: r.object, bodyObject: r.object, record: r, comp: null, ext, contactEvents: false, hitEvents: false,
+                    live: 1, volume: 0, object, bodyObject: object, record: r, comp: null, ext, contactEvents: false, hitEvents: false,
                     hitThreshold: 0, sensor: false, materialId: 0, layer: 1, mask: 0xffff, id: ++this._infoId, desc: null,
                 }
                 ext.infos.set(s, info)
@@ -1178,7 +1187,7 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
             if (s.collisionFilterMask & 0xffff) this._masklessShapes.delete(s)
             else this._masklessShapes.add(s)
         }
-        if (fresh.length && this.world!.bodies.includes(r.body)) this._seedContacts(r.body, fresh)
+        if (fresh.length && this.world!.bodies.includes(body)) this._seedContacts(body, fresh)
     }
 
     /**
@@ -1226,6 +1235,78 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         info.layer = s.collisionFilterGroup
         info.mask = s.collisionFilterMask
         this._pairs.updateHits(info)
+    }
+
+    /**
+     * Static bodies made with cannon-es (a level's floor, walls and ramps), taking part as a fixed collider component's
+     * do: the queries (`raycast`, `shapeCast`, `overlap`, and so the core character's ground probe) see their shapes and
+     * name `object`, and they send touch, hit and sensor events by `options` (a sensor's always; touches they are in
+     * already begin with the next step). Several bodies can make one object (a level of many meshes). `object` gets no
+     * body (`hasBody` is false): for a moving body, {@link adoptBody}.
+     *
+     * The bodies stay the caller's: {@link releaseColliders} gives them back (their touches end, they stay in the world);
+     * {@link reset} and the play's stop leave them. Bodies or shapes added or removed later: call adoptColliders again
+     * with all the bodies (the shapes still there carry their touches on). Release them before removing them from the
+     * world.
+     *
+     * Skipped (warned): a body not in the world, one that is not static, one the plugin has already (a component's, an
+     * adopted body, another object's).
+     */
+    adoptColliders(object: Object3D, bodies: readonly CANNON.Body[], options: ExternalColliderOptions = {}) {
+        const w = this.world
+        if (!w) throw new Error('CannonPhysicsPlugin: no cannon-es module yet (pass it to the constructor or call init)')
+        const B = this.C!.Body
+        let st = this._adoptedColliders.get(object)
+        const now: CANNON.Body[] = []
+        for (const body of bodies) {
+            if (now.includes(body)) continue
+            if (!w.bodies.includes(body)) { console.warn('CannonPhysicsPlugin.adoptColliders: the body is not in the world (add it to plugin.world first); skipped', body); continue }
+            if (body.type !== B.STATIC) { console.warn('CannonPhysicsPlugin.adoptColliders: the body is not static (adopt it with adoptBody); skipped', body); continue }
+            const held = [...this._records.values(), ...this._adopted.values()].find(r => r.body === body || r.chunks?.includes(body))
+            const other = held ? held.object : [...this._adoptedColliders].find(([o, a]) => o !== object && a.bodies.has(body))?.[0]
+            if (other) { console.warn('CannonPhysicsPlugin.adoptColliders: the body is the plugin\'s already (a component\'s, an adopted body or another object\'s); skipped', other); continue }
+            now.push(body)
+        }
+        if (!st) {
+            if (!now.length) return
+            st = {bodies: new Map()}
+            this._adoptedColliders.set(object, st)
+        }
+        for (const [body, ext] of [...st.bodies]) {
+            if (now.includes(body)) continue
+            for (const sh of [...ext.infos.keys()]) this._dropExternalShape(ext, sh)
+            st.bodies.delete(body)
+        }
+        for (const body of now) {
+            let ext = st.bodies.get(body)
+            if (!ext) st.bodies.set(body, ext = {contactEvents: false, hitEvents: false, hitThreshold: 0, infos: new Map()})
+            setExternalOptions(ext, options)
+            this._takeShapes(null, ext, body.shapes, object as IObject3D, body)
+        }
+        if (!st.bodies.size) this._adoptedColliders.delete(object)
+        this._debugDirty = true
+        if (this._debugView) this._debugView.needsRebuild = true
+        this._pairs.settle()
+        this._needsRedraw = true
+    }
+
+    /**
+     * Gives back the static bodies adopted with {@link adoptColliders} for `object`: their shapes leave the plugin (their
+     * touches end) and they stay in the world.
+     */
+    releaseColliders(object: Object3D) {
+        const st = this._adoptedColliders.get(object)
+        if (!st) return
+        this._releaseColliders(object, st)
+        this._pairs.settle()
+    }
+
+    private _releaseColliders(object: Object3D, st: AdoptedColliders) {
+        this._adoptedColliders.delete(object)
+        for (const ext of st.bodies.values()) for (const sh of [...ext.infos.keys()]) this._dropExternalShape(ext, sh)
+        st.bodies.clear()
+        this._debugDirty = true
+        this._needsRedraw = true
     }
 
     /** A component body or character made on an adopted object takes it over: the adopted body is given back. */
@@ -1489,9 +1570,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._poses.restoreAll(keepPoses, CannonPhysicsPlugin.PluginType)
         // the touches end with the scene (reported, as for any removed collider)
         this._pairs.settle()
-        // what is left is the adopted bodies' (their shape pairs among themselves, their maskless shapes, their seeded
-        // contacts): kept, a reset leaves those bodies (queued contacts of shapes gone are skipped)
-        if (!this._adopted.size) {
+        // what is left is the adopted bodies' and colliders' (their shape pairs among themselves, their maskless shapes,
+        // their seeded contacts): kept, a reset leaves them (queued contacts of shapes gone are skipped)
+        if (!this._adopted.size && !this._adoptedColliders.size) {
             this._pairs.clear()
             this._shapePairs.clear()
             this._shapeKeys.clear()

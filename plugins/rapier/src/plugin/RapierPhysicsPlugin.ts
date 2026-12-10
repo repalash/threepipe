@@ -131,6 +131,11 @@ interface AdoptedState extends ExternalColliders {
     bound: boolean
 }
 
+/** Colliders without a body (or on a fixed one) made with the engine's API, of one object (see adoptColliders). */
+interface AdoptedColliders extends ExternalColliders {
+    colliders: RAPIER.Collider[]
+}
+
 /** A provider's colliders on a body component's body (see setColliderProvider). */
 interface ProvidedState extends ExternalColliders {
     provider: RapierColliderProvider
@@ -604,6 +609,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         ecp?.removeEventListener('unregisterComponent', this._onUnregister)
         // the adopted bodies are given back (they stay in the world, the caller's)
         for (const r of [...this._adopted.values()]) this._release(r)
+        for (const [o, st] of [...this._adoptedColliders]) this._releaseColliders(o, st)
         // the bodies go (their providers detached), the objects get their poses back; the components stay (they are the
         // scene's data); the providers are forgotten
         this._teardown(false)
@@ -748,12 +754,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     }
 
     /**
-     * Takes `now` as the colliders of `ext` on the record's body, which were `before` (an adopt, a provider's attach or
-     * refresh). The colliders gone are replaced by the new ones (a rebuilt hull): their touches end after the next step
+     * Takes `now` as the colliders of `ext` on the record's body (or of `object` without a record, see adoptColliders),
+     * which were `before` (an adopt, a provider's attach or refresh). The colliders gone are replaced by the new ones (a rebuilt hull): their touches end after the next step
      * unless carried on, behind the new colliders' begins (no body-level end and begin in between). Those still there
      * keep their infos (their pairs carry on), with the options now; the new ones are registered and seeded.
      */
-    private _takeColliders(r: BodyRecord, ext: ExternalColliders, before: readonly RAPIER.Collider[], now: readonly RAPIER.Collider[]) {
+    private _takeColliders(r: BodyRecord | null, ext: ExternalColliders, before: readonly RAPIER.Collider[], now: readonly RAPIER.Collider[], object: IObject3D = r!.object) {
         for (const col of before) if (!now.includes(col)) this._dropExternalCollider(ext, col, true)
         const R = this.physics!.R
         for (const col of now) {
@@ -766,7 +772,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             col.setActiveCollisionTypes(report ? R.ActiveCollisionTypes.ALL : f.types)
             const info = before.includes(col) ? ext.infos.get(h) : null
             if (info) this._readInfo(info, null, col)
-            else this._seedPairs(col, this._registerCollider(col, r.object, r, null, ext))
+            else this._seedPairs(col, this._registerCollider(col, object, r, null, ext))
         }
     }
 
@@ -786,6 +792,68 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
             col.setActiveEvents(f.events)
             col.setActiveCollisionTypes(f.types)
         }
+    }
+
+    /**
+     * Colliders made through Rapier's own API with no body of their own, or on a fixed body (a level from
+     * {@link createFixedColliders}, a static mesh's trimesh), taking part as a fixed collider component's do: the queries
+     * (`raycast`, `shapeCast`, `overlap`, and so the core character's ground probe) see them and name `object`, and they
+     * send touch, hit and sensor events by `options` (a sensor's always; touches they are in already begin with the next
+     * step). `object` gets no body (`hasBody` is false): for colliders on a moving body, {@link adoptBody}.
+     *
+     * The colliders stay the caller's: {@link releaseColliders} gives them back (their touches end, they stay in the
+     * world, their active events and collision types are restored); {@link reset} and the play's stop leave them.
+     * Colliders added or removed later: call adoptColliders again with all of them (those still there carry their
+     * touches on). Release them before removing them from the world.
+     *
+     * Skipped (warned): a collider not in the world, one the plugin has already (a component's, an adopted body's, a
+     * provider's, another object's), one on a body that is not fixed.
+     */
+    adoptColliders(object: Object3D, colliders: readonly RAPIER.Collider[], options: ExternalColliderOptions = {}) {
+        if (!this.physics) throw new Error('RapierPhysicsPlugin: no Rapier module yet (pass it to the constructor or call init)')
+        let st = this._adoptedColliders.get(object)
+        const mine = new Set(st?.colliders)
+        const now: RAPIER.Collider[] = []
+        for (const col of colliders) {
+            if (now.includes(col)) continue
+            if (!col.isValid()) { console.warn('RapierPhysicsPlugin.adoptColliders: the collider is not in the world; skipped', col); continue }
+            if (!mine.has(col) && this._colliderInfo.has(col.handle)) {
+                console.warn('RapierPhysicsPlugin.adoptColliders: the collider is the plugin\'s already (a component\'s, an adopted body\'s or another object\'s); skipped', this._colliderInfo.get(col.handle)!.object)
+                continue
+            }
+            const parent = col.parent()
+            if (parent && !parent.isFixed()) { console.warn('RapierPhysicsPlugin.adoptColliders: the collider is on a body that is not fixed (adopt the body with adoptBody); skipped', col); continue }
+            now.push(col)
+        }
+        if (!st) {
+            if (!now.length) return
+            st = {contactEvents: false, hitEvents: false, hitThreshold: 0, infos: new Map(), flags: new Map(), colliders: []}
+            this._adoptedColliders.set(object, st)
+        }
+        setExternalOptions(st, options)
+        this._takeColliders(null, st, st.colliders, now, object as IObject3D)
+        st.colliders = now
+        if (!now.length) this._adoptedColliders.delete(object)
+        this._pairs.settle()
+        this._needsRedraw = true
+    }
+
+    /**
+     * Gives back the colliders adopted with {@link adoptColliders} for `object`: they leave the plugin (their touches
+     * end; their active events and collision types are restored) and stay in the world.
+     */
+    releaseColliders(object: Object3D) {
+        const st = this._adoptedColliders.get(object)
+        if (!st) return
+        this._releaseColliders(object, st)
+        this._pairs.settle()
+    }
+
+    private _releaseColliders(object: Object3D, st: AdoptedColliders) {
+        this._adoptedColliders.delete(object)
+        for (const col of st.colliders) this._dropExternalCollider(st, col)
+        st.colliders = []
+        this._needsRedraw = true
     }
 
     /** A component body or character made on an adopted object takes it over: the adopted body is given back. */
@@ -973,7 +1041,7 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         if (pair) this._pairs.unhold(pair)
     }
 
-    /** The object whose component made the collider, or whose adopted body or collider provider has it (from an impact or collision event), or null. */
+    /** The object whose component made the collider, or whose adopted body, adopted colliders or collider provider has it (from an impact or collision event), or null. */
     objectOfCollider(collider: RAPIER.Collider) {
         return this._colliderInfo.get(collider.handle)?.object ?? null
     }
@@ -992,6 +1060,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
     private readonly _records = new Map<PhysicsBodyComponent | CharacterControllerComponent, BodyRecord>()
     /** The adopted bodies' records, by object (see adoptBody); in `_byObject` too, never in `_records`. */
     private readonly _adopted = new Map<Object3D, BodyRecord>()
+    /** The adopted body-less (or fixed-body) colliders, by object (see adoptColliders). */
+    private readonly _adoptedColliders = new Map<Object3D, AdoptedColliders>()
     /**
      * The collider providers by object, with their options (see setColliderProvider): kept while no body uses them (weak:
      * an object dropped without unsetting its provider is not held).
@@ -1086,8 +1156,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         this._poses.restoreAll(keepPoses, RapierPhysicsPlugin.PluginType)
         // the touches end with the scene (reported, as for any removed collider)
         this._pairs.settle()
-        // what is left are pairs of adopted bodies among themselves: they go on (a reset leaves those bodies)
-        if (!this._adopted.size) this._pairs.clear()
+        // what is left are pairs of adopted bodies and colliders among themselves: they go on (a reset leaves them)
+        if (!this._adopted.size && !this._adoptedColliders.size) this._pairs.clear()
         this._infos.clear()
         this._needsRedraw = true
     }
