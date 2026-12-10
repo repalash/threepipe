@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Material studio</title>
+    <!-- Not an example: the studio of the catalog's material previews (examples/_render-model/studio.ts), live, to
+         tune the stand, the backdrop, the light and the effects. ?material=<set>/<name> opens a catalog material. -->
+    <script type="importmap">
+    {
+        "imports": {
+          "@threepipe/plugins-extra-importers": "./../../plugins/extra-importers/dist/index.js",
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "@threepipe/plugin-tweakpane": "./../../plugins/tweakpane/dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        html, body { margin: 0; height: 100%; overflow: hidden; background: #8f8f8f; }
+        #mcanvas { width: 100%; height: 100%; display: block; }
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<canvas id="mcanvas"></canvas>
+</body>
+</html>
