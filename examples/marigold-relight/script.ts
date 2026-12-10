@@ -548,15 +548,43 @@ async function init() {
     ui.appendChild(light.uiConfig)
     ui.appendChild(viewer.scene.uiConfig)
 
+    // What the canvas shows, as a formula of the maps and lights in use (read by the card on every frame).
+    // "albedo × (…)" is the PBR shading of the material by those lights: diffuse, and specular from roughness and metallic.
+    const n2 = (v: number) => +v.toFixed(2)
+    const render = {
+        get formula() {
+            const v = settings.view
+            if (v !== 'relit' && v !== 'pbr') return {
+                photo: 'photo', albedo: 'albedo (appearance model, sRGB)', normals: 'normals × 0.5 + 0.5 (camera space)',
+                roughness: 'roughness', metallic: 'metallic', depth: '1 − depth (white is near)', shading: 'shading / its max (lighting model, sRGB-encoded)',
+            }[v]
+            const lights: string[] = []
+            if (v === 'pbr' && probe.visible) lights.push('SH probe')
+            if (ambient.visible) lights.push('ambient')
+            if (sun.visible) lights.push(`main light (${settings.mainAzimuth}°, ${settings.mainElevation}°)`)
+            if (viewer.scene.environmentIntensity > 0) lights.push(`${n2(viewer.scene.environmentIntensity)} × env map`)
+            if (light.intensity > 0) lights.push(`${n2(light.intensity)} × point light`)
+            const lit = lights.length ? `albedo × (${lights.join(' + ')})` : ''
+            if (v === 'pbr') return lit || '0 (no light)'
+            const g = settings.photoLight
+            if (g === 0) return lit || '0 (no light)'
+            const base = settings.moveMainLight ? '(photo − old main light)' : 'photo'
+            const photo = g === 1 ? base : `${n2(g)} × ${base}`
+            return lit ? `${photo} + ${lit}` : photo
+        },
+    }
+
     createExampleCard(viewer, {
         description: [
             'Relights a photo in 3D with the maps Marigold v1.1 predicts from it: depth makes the mesh, normals, albedo, roughness and metallic make the material. Move the pointer to move the light.',
             'Relit keeps the light of the photo (with no edit it is the photo) and adds the edits: a light, the photo light gain, or its main light moved, estimated from the shading and normals. PBR shows the maps alone, lit by an env map or the estimated light.',
+            'Render shows what the canvas is: "albedo × (lights)" is the material shaded by those lights (diffuse, and specular from roughness and metallic). Relit uses the albedo of the lighting model, PBR the albedo of the appearance model.',
             'Run Marigold computes the maps in the browser (WebGPU, onnxruntime-web). Open or drop a photo of your own. Sample photo by Viaceslav Kat (Pexels).',
         ],
         actions: [
             {type: 'dropdown', label: 'View', property: [settings, 'view'], onChange: updateView, children: [
                 'relit', 'pbr', 'photo', 'albedo', 'normals', 'roughness', 'metallic', 'depth', 'shading'].map(v => ({label: v === 'pbr' ? 'PBR' : v[0].toUpperCase() + v.slice(1), value: v}))},
+            {type: 'monitor', label: 'Render', property: [render, 'formula']},
             {type: 'checkbox', label: 'Light follows pointer', property: [settings, 'lightFollows']},
             {type: 'slider', label: 'Light intensity', bounds: [0, 10], stepSize: 0.1, property: [light, 'intensity'], onChange: () => light.setDirty()},
             {type: 'slider', label: 'Environment', bounds: [0, 2], stepSize: 0.05, property: [viewer.scene, 'environmentIntensity'], onChange: () => viewer.setDirty()},
