@@ -18,6 +18,12 @@ export const UPLOAD_MAX_BYTES = 90 * MB
 /** Many files per POST (multipart, read into the Worker's memory, 128 MB): bytes and files per request. */
 export const UPLOAD_BATCH_BYTES = 40 * MB
 export const UPLOAD_BATCH_FILES = 500
+/**
+ * An a/ folder (src/assetFolders.ts): its files, and the bytes of its manifest (a D1 row, which takes up to 2 MB). A
+ * removal writes a tombstone per file in one request, well inside the 10,000 subrequests of a request.
+ */
+export const ASSET_FOLDER_FILES = 5000
+export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
 /** A .md file bigger than this is served as it is, not rendered (the worker's CPU time). */
 export const MARKDOWN_RENDER_BYTES = 2 * 1024 * 1024
 /** POST /api/v1/buckets/<bucket>/missing: paths per call. */
@@ -31,7 +37,8 @@ export const MISSING_PATHS_MAX = 500
 /** s/ b/ p/ files: a minute in browsers and at the edge. */
 export const FILES_BROWSER_CACHE = 'public, max-age=60'
 export const FILES_EDGE_CACHE = 'max-age=60'
-/** a/ files never change (the name has the hash): a year, in browsers and at the edge (a staff removal purges it). */
+/** a/ files never change (the name has the hash, a folder's id the hash of its manifest): a year, in browsers and at the
+ * edge (a staff removal purges it). */
 export const ASSET_CACHE = 'public, max-age=31536000, immutable'
 /** A 404 or 410 of a public path: never in browsers, a minute at the edge (the upload that adds the file shows then). */
 export const MISSING_EDGE_CACHE = 'max-age=60'

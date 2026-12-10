@@ -5,6 +5,7 @@ import {CloudEnv, logError, redactLog} from './env'
 import {filesHost} from './files'
 import {accessRoutes} from './access'
 import {uploadRoutes} from './uploads'
+import {assetFolderRoutes} from './assetFolders'
 import {driveRoutes} from './drive'
 import {connectRoutes} from './connect'
 import {bucketRoutes} from './buckets'
@@ -46,6 +47,7 @@ teenyHono<CloudEnv>(async(c) => {
 }, app, {logger: line => console.log(redactLog(line)), cors: true}, guardRequest)
 
 accessRoutes(app)
+assetFolderRoutes(app) // before uploadRoutes: a/<id>/… is a folder, a/<name> one file
 uploadRoutes(app)
 driveRoutes(app)
 connectRoutes(app)

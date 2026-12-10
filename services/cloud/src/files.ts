@@ -27,7 +27,7 @@ const PASSIVE = /^(?:image\/(?:png|jpeg|gif|webp|avif|x-icon|ktx2)|(?:video|audi
  *   /t/<exp>.<sig>/d/<handle>/<item>/… a private drive item, signed (src/drive.ts)
  *
  * Caching (src/limits.ts): public files are kept a minute by browsers and by the edge cache in front of the Worker, a/ files
- * a year; a 404 or 410 there a minute at the edge only. Each is tagged with its upload scope (`p/<name>`, `a/<hash>/<name>`)
+ * a year; a 404 or 410 there a minute at the edge only. Each is tagged with its upload scope (`p/<name>`, `a/<hash>/<name>`, an a/ folder's `a/<id>`)
  * for a purge (only a/ removals purge: src/limits.ts). Drive files (d/, t/) are `private`: never stored at the edge.
  * Requests that reach the Worker count towards FILES_RL (src/rateLimit.ts).
  */
@@ -107,7 +107,7 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     else {
         headers.set('cache-control', key.startsWith('a/') ? ASSET_CACHE : FILES_BROWSER_CACHE)
         if (!key.startsWith('a/')) headers.set('cloudflare-cdn-cache-control', FILES_EDGE_CACHE)
-        const tag = await keyTag(key)
+        const tag = await keyTag(key, meta)
         if (tag) headers.set('cache-tag', tag)
         // the file as it is; a browser opening it gets the rendered page (wantsRenderedMarkdown reads these two)
         if (isMarkdownPath(key)) {
@@ -140,9 +140,13 @@ export function keyScope(key: string): string | undefined {
     return n && segs.length >= n ? segs.slice(0, n).join('/') : undefined
 }
 
-/** The cache tag of a public key: its scope's (src/cache.ts scopeTag). */
-const keyTag = async(key: string) => {
-    const scope = keyScope(key)
+/**
+ * The cache tag of a public key: its scope's (src/cache.ts scopeTag). A file of an a/ folder (`folder` in its metadata,
+ * src/assetFolders.ts) has the folder's, `a/<id>`, so a removal purges the folder with one tag; a 404 or 410 (no file,
+ * or a tombstone, never purged) has its key's.
+ */
+const keyTag = async(key: string, meta?: Record<string, string>) => {
+    const scope = meta?.folder ? key.split('/').slice(0, 2).join('/') : keyScope(key)
     return scope ? scopeTag(scope) : undefined
 }
 
