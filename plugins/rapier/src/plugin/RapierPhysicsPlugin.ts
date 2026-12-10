@@ -674,6 +674,12 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         for (const r of [...this._records.values(), ...this._adopted.values()]) {
             if (r.body === body && r.object !== object) { console.warn('RapierPhysicsPlugin.adoptBody: the body belongs to another object; not adopted', r.object); return }
         }
+        // its colliders taken by adoptColliders (a fixed body's): they would be the plugin's twice
+        for (let i = 0; i < body.numColliders(); i++) {
+            const col = body.collider(i)
+            const by = [...this._adoptedColliders].find(([, st]) => st.colliders.includes(col))?.[0]
+            if (by) { console.warn('RapierPhysicsPlugin.adoptBody: the body\'s colliders are adopted with adoptColliders (release them first); not adopted', by); return }
+        }
         let r = this._adopted.get(object)
         if (r && r.body !== body) { this._release(r); r = undefined }
         if (!r) {
@@ -807,7 +813,8 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
      * touches on). Release them before removing them from the world.
      *
      * Skipped (warned): a collider not in the world, one the plugin has already (a component's, an adopted body's, a
-     * provider's, another object's), one on a body that is not fixed.
+     * provider's, another object's), one on a body that is not fixed. {@link adoptBody} refuses a body whose colliders
+     * are adopted here.
      */
     adoptColliders(object: Object3D, colliders: readonly RAPIER.Collider[], options: ExternalColliderOptions = {}) {
         if (!this.physics) throw new Error('RapierPhysicsPlugin: no Rapier module yet (pass it to the constructor or call init)')
@@ -1711,7 +1718,10 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         p.bind(o, body)
         const cr: CharacterRecord = {comp: c, record: r, mover: null}
         this._characters.set(c, cr)
-        const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c)
+        // the core movers' queries filtered as the collider collides (Rapier's groups: membership in the high 16 bits,
+        // the filter in the low 16)
+        const groups = col.collisionGroups()
+        const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c, {layer: groups >>> 16, mask: groups & 0xffff})
         if (live) {
             if (spec.type === 'dynamic') body.setLinvel(live.linvel, true)
             if (live.mover) mover.carryOver?.(live.mover)

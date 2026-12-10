@@ -617,6 +617,28 @@ describe.each(engines)('IPhysicsPlugin on $name', engine => {
         expect(post.getWorldPosition(new Vector3()).distanceTo(postStart)).toBeLessThan(0.02)
     })
 
+    test('an awake body nested under a moving body is drawn where its body is (interpolated), not at its parent\'s origin', () => {
+        const ctx = setup(engine)
+        // the parent falls; the child, a body of its own with no gravity, slides along x at 1 m/s and stays awake
+        const parent = ctx.box(1, 0, 6)
+        const child = new Mesh(new BoxGeometry(0.5, 0.5, 0.5))
+        child.position.set(3, 0, 0)
+        ctx.add(child, parent)
+        child.updateMatrixWorld(true)
+        ctx.ecp.addComponent(child as any, {type: 'PhysicsBodyComponent', state: {gravityScale: 0, linearDamping: 0, canSleep: false}})
+        ctx.frame()
+        ctx.plugin.setVelocity(child, {x: 1, y: 0, z: 0})
+        const pose = new Vector3()
+        for (let i = 0; i < 40; i++) {
+            ctx.frame()
+            child.updateMatrixWorld(true)
+            ctx.plugin.getPose(child, pose)
+            // drawn between the body's last two steps: within a step's travel (1/120 m) of its pose, far from the parent's
+            expect(child.getWorldPosition(new Vector3()).distanceTo(pose)).toBeLessThan(0.02)
+        }
+        expect(pose.x).toBeGreaterThan(3.2)
+    })
+
     test('a joint whose target changes while playing anchors at its frame A again (the old frame B not reused)', () => {
         const ctx = setup(engine)
         const anchor = ctx.box(1, 10, 0.5, 0, {type: 'static'})
