@@ -354,10 +354,9 @@ async function drawPanel() {
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + partsHtml(r.parts || [])
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
-        + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f, files.length > 1)) + (f.is_default ? '<small>default</small>' : '') + '</span>'
-            + '<span class="z">' + esc([f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)].filter(Boolean).join(' · ')) + '</span>'
-            + '<button class="icon ghost" data-copy="' + esc(f.url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
-            + '<a class="btn icon ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>').join('')
+        + files.slice(0, 16).map(f => f.url ? fileRow(f.url, fileLabel(f, files.length > 1), [f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)], f.is_default)
+            // a map set has no file of its own: a row for each map (color, normal, ...)
+            : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
         + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
@@ -366,6 +365,12 @@ async function drawPanel() {
     stageFor = a
     if (auto) startStage()
 }
+
+/** A file in the Files list: its name, its counts, copy and download */
+const fileRow = (url, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
+    + '<span class="z">' + esc(info.filter(Boolean).join(' · ')) + '</span>'
+    + '<button class="icon ghost" data-copy="' + esc(url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
+    + '<a class="btn icon ghost" href="' + esc(url) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>'
 
 /** What is inside the asset's file (its parts): a tile per texture with its slots, the first PARTS_SHOWN */
 const PARTS_SHOWN = 48
