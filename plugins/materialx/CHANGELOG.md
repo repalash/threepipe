@@ -1,0 +1,16 @@
+# Changelog for @threepipe/plugin-materialx
+
+All notable changes to this plugin will be documented in this file.
+
+[//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
+
+## [Unreleased]
+
+### Added
+
+- First version. `MaterialXPlugin`: loads `.mtlx` documents (also in a zip or dropped with their textures) as `PhysicalMaterial` (`standard_surface`, `open_pbr_surface`, `gltf_pbr`, `UsdPreviewSurface`) or `UnlitMaterial` (`surface_unlit`), with the 1.38 to 1.39 upgrade
+- Texture materials: each surface input that is a constant or one texture times a factor is a material property or a map, with the colour space, address modes, filter, uv set and texture transform of the image (`image`, `tiledimage`, `gltf_image`, `UsdUVTexture`, `place2d`, `normalmap`, `extract`); `displacement` as the displacement map (`displacementFactor`). Poly Haven `.mtlx` files from their CDN find their textures (`polyhavenMaterialXFileUrl`)
+- Procedural graphs: the other inputs are generated as GLSL from the MaterialX `genglsl` library (1.39.6) by `MxGlslGenerator`, and added to the material by `MaterialXMaterialExtension`. Geometry nodes as varyings, `time` and `frame` from the viewer timeline, textures in colour spaces the GPU does not decode with the `cmlib` transforms. The document is kept in `userData._materialX` and saved in threepipe JSON
+- `MaterialXLoader.GreyRGBA`: a float image read by a map at `.g` or `.b` (roughness, metalness) is given with its red channel in r, g and b: as it is when greyscale, else a copy (a `Y` EXR, a file whose channels differ); generated when its pixels can't be read (`userData._materialX.generate`)
+- Maps read as MaterialX reads them, with flags in `userData._materialX` (`MxMaterialFlags`, `getMaterialXFlags`) that `MaterialXMaterialExtension` applies to the three.js chunks: normal maps read a sample of (0, 0, 0) as the flat normal, as `mx_normalmap` (`flatZeroNormals`); the alpha of a colour map does not change the opacity, as `mx_image_color3` reads rgb (`colorMapRGB`); the texture coordinates are flipped in V on a mesh whose geometry has `userData.uvOrigin = 'top-left'` (glTF), as MaterialXView flips glTF uvs (`texcoords`, the `mx_uv_top_left` uniform, set for each mesh drawn)
+- `npm run materialx:fidelity` (repository script): renders the MTLX Fidelity sample library (bhouston/mtlx-sample-library) on the setup of its three.js renderer and compares the renders with MaterialXView with fidelity-kit

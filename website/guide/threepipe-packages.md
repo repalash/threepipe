@@ -38,3 +38,4 @@ Checkout the [model-viewer](https://threepipe.org/examples/#model-viewer) or [tw
 - [@threepipe/plugin-r3f](../package/plugin-r3f) - React Three Fiber integration. Provides React components for declarative 3D experiences with ThreePipe viewer context.
 - [@threepipe/plugin-troika-text](../package/plugin-troika-text) - [troika-three-text](https://protectwise.github.io/troika/troika-three-text/) integration plugin that provides high performance SDF Text
 - [@threepipe/plugin-annotations](../package/plugin-annotations) - 3D annotations (hotspots): numbered markers on objects with a title, a text and a camera view, saved in the scene
+- [@threepipe/plugin-materialx](../package/plugin-materialx) - [MaterialX](https://materialx.org) (.mtlx) materials: texture materials (ambientCG, Poly Haven, GPUOpen) as PhysicalMaterial maps, procedural node graphs as generated GLSL

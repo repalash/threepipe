@@ -1,0 +1,10 @@
+@threepipe/plugin-materialx
+Copyright 2026 repalash
+
+This package includes data and GLSL source code generated from MaterialX (src/library/mxLibraryData.ts):
+the node definitions, node graphs and genglsl implementations of libraries/stdlib, cmlib, pbrlib and bxdf.
+MaterialX: Copyright Contributors to the MaterialX Project, licensed under the Apache License, Version 2.0.
+https://github.com/AcademySoftwareFoundation/MaterialX
+
+The surface mappings (src/surfaces.ts) are ported from three.js examples/jsm/loaders/materialx
+(MaterialXSurfaceMappings.js, r187): Copyright 2010-2026 three.js authors, MIT License.
