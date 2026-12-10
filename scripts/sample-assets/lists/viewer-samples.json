@@ -10,7 +10,7 @@
             "license": "GPL-3.0-only", "authors": ["Voron Design"], "source_url": "https://github.com/VoronDesign/Voron-Stealthburner",
             "links": [{"label": "GPL-3.0 licence text", "url": "https://github.com/VoronDesign/Voron-Stealthburner/blob/main/LICENSE"}]},
         {"set": "blender", "label": "Cozy Kitchen (Blender 3.5 splash)", "wip": "framed to the whole file, the kitchen small in it (issues/open/blend-splash-framing.md)", "url": "https://download.blender.org/demo/splash/blender-3.5-splash.blend",
-            "license": null, "license_note": "blender.org/download/demo-files lists it as CC BY-SA without a version", "authors": ["Nicole Morena"], "source_url": "https://www.blender.org/download/demo-files/"},
+            "license": "LicenseRef-CC-BY-SA", "license_note": "blender.org/download/demo-files lists it as CC BY-SA without a version", "authors": ["Nicole Morena"], "source_url": "https://www.blender.org/download/demo-files/"},
         {"set": "usd-wg", "label": "Carbon Frame Bike", "wip": "renders in pieces: the USDZ loader of the three.js fork (r168) (issues/open/usdz-carbonframebike-pieces.md)", "url": "https://raw.githubusercontent.com/usd-wg/assets/main/full_assets/CarbonFrameBike/CarbonFrameBike.usdz",
             "license": "CC-BY-SA-4.0", "authors": ["Robert Schweier", "prefrontal cortex"], "source_url": "https://github.com/usd-wg/assets/tree/main/full_assets/CarbonFrameBike"},
         {"set": "3dbenchy", "label": "3DBenchy", "url": "https://raw.githubusercontent.com/CreativeTools/3DBenchy/master/Single-part/3DBenchy.3mf",
