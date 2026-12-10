@@ -74,7 +74,6 @@ import type {CANNON, CannonModule} from './types'
 import {cannonShapes, CannonShapePart, inflateShape} from './cannonShapes'
 import {CannonConstraintClasses, CannonJoint, createCannonJoint, createConstraintClasses, JointFrame} from './cannonJoints'
 import {CannonDebugView} from './CannonDebugView'
-import {legacyCannonComponents} from './legacyComponents'
 
 type BodyType = 'dynamic' | 'static' | 'kinematic'
 
@@ -954,8 +953,8 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
         this._offPreFrame = viewer.on('preFrame', {order: -1, callback: this._preFrame})
         const ecp = viewer.getPlugin(EntityComponentPlugin)
         if (!ecp) console.error('CannonPhysicsPlugin: EntityComponentPlugin is required')
-        // the core components, and the threepipe editor's old cannon components loaded as them (kept when removed: data)
-        for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, ...legacyCannonComponents]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
+        // the core components (kept when removed: data)
+        for (const t of [PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent]) if (ecp && !ecp.hasComponentType(t)) ecp.addComponentType(t)
         ecp?.addEventListener('unregisterComponent', this._onUnregister)
         this._applySettings()
         for (const c of startedPhysicsComponents(viewer)) this.physicsComponentStarted(c)

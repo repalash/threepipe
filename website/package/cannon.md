@@ -153,8 +153,6 @@ physics.reset()
   the next step, as after `refreshColliders`). Both shapes must be the plugin's (a component's, an adopted body's or a
   provider's); false for an unknown one, a sensor or the same shape twice.
 - **A debug view** (`debug`): lines along every shape, ported from cannon-es-debugger.
-- **The editor's old components**: `Cannon3DBodyComponent` and `Cannon3DShapeComponent` in a saved scene load as the
-  core components (and are saved as them from then on).
 
 ## What cannon-es lacks, and what the plugin does instead
 
