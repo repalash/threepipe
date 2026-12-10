@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {parseRange, readFile} from '../src/range.ts'
+import {parseRange, preconditionFailed, readFile} from '../src/range.ts'
 
 test('parseRange', () => {
     assert.deepEqual(parseRange('bytes=0-4', 10), {offset: 0, length: 5})
@@ -85,4 +85,35 @@ test('readFile: If-Range of another version, or no Range: the whole file; a bad 
     r = await readFile(bucket([v1]), 'k', req({range: 'bytes=1000-'}))
     assert.equal(r.range, null)
     assert.equal(r.obj.size, 1000)
+})
+
+test('a range the file cannot answer: a failed precondition decides first (304/412, not 416)', async() => {
+    const b = bucket([{etag: 'v1', bytes: new Uint8Array(10)}])
+    const req = h => new Request('https://x/f', {headers: {range: 'bytes=100-', ...h}})
+    // a matching If-None-Match: no body and no range field, which files.ts answers 304
+    let r = await readFile(b, 'f', req({'if-none-match': '"v1"'}))
+    assert.ok(r.obj && !('range' in r)); assert.equal(r.failed, 304)
+    // a stale If-Match: 412 the same way
+    r = await readFile(b, 'f', req({'if-match': '"v0"'}))
+    assert.ok(r.obj && !('range' in r)); assert.equal(r.failed, 412)
+    // If-Match passes, If-None-Match fails: 304 (the old guess from the headers said 412)
+    r = await readFile(b, 'f', req({'if-match': '"v1"', 'if-none-match': '"v1"'}))
+    assert.equal(r.failed, 304)
+    // no precondition, or one that passes: 416
+    r = await readFile(b, 'f', req({}))
+    assert.equal(r.range, null)
+    r = await readFile(b, 'f', req({'if-match': '"v1"', 'if-none-match': '"v0"'}))
+    assert.equal(r.range, null)
+})
+
+test('preconditionFailed follows RFC 9110 13.2.2', () => {
+    const head = {httpEtag: '"v1"', uploaded: new Date('2026-12-01T00:00:00Z')}
+    const f = h => preconditionFailed(head, new Request('https://x/f', {headers: h}))
+    assert.equal(f({'if-match': '*'}), undefined)
+    assert.equal(f({'if-match': 'W/"v1"'}), 412) // strong comparison
+    assert.equal(f({'if-none-match': 'W/"v1"'}), 304) // weak comparison
+    assert.equal(f({'if-unmodified-since': 'Sun, 30 Nov 2026 00:00:00 GMT'}), 412)
+    assert.equal(f({'if-match': '"v1"', 'if-unmodified-since': 'Sun, 30 Nov 2026 00:00:00 GMT'}), undefined) // If-Match wins
+    assert.equal(f({'if-modified-since': 'Tue, 01 Dec 2026 00:00:00 GMT'}), 304)
+    assert.equal(f({'if-none-match': '"v0"', 'if-modified-since': 'Tue, 01 Dec 2026 00:00:00 GMT'}), undefined) // If-None-Match wins
 })

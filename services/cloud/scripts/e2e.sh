@@ -62,6 +62,11 @@ RH=$(curl -s -D - -o /dev/null -H 'Range: bytes=6-' "$SURL" | tr -d '\r')
 echo "$RH" | grep -qi "^content-range: bytes 6-$((SZ-1))/$SZ" && [ "$(curl -s -H 'Range: bytes=-6' "$SURL")" = "share" ] && ok "open-ended and suffix ranges" || bad "open/suffix range: $RH"
 [ "$(code -H "Range: bytes=$SZ-" "$SURL")" = "416" ] && curl -s -D - -o /dev/null -H "Range: bytes=$SZ-" "$SURL" | tr -d '\r' | grep -qi "^content-range: bytes \*/$SZ" && ok "416 with content-range for a range past the end" || bad "range past the end: $(code -H "Range: bytes=$SZ-" "$SURL")"
 [ "$(code -H 'Range: bytes=0-1,3-4' "$SURL")" = "416" ] && [ "$(code -H 'Range: bytes=x-y' "$SURL")" = "416" ] && ok "416 for several ranges or a malformed one" || bad "multi/malformed range: $(code -H 'Range: bytes=0-1,3-4' "$SURL") $(code -H 'Range: bytes=x-y' "$SURL")"
+# a failed precondition decides before an unanswerable range (RFC 9110 13.2.2): 304 for a matching If-None-Match, 412 for a stale If-Match
+ETAG=$(curl -s -o /dev/null -D - "$SURL" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
+[ "$(code -H "Range: bytes=$SZ-" -H "If-None-Match: $ETAG" "$SURL")" = "304" ] && [ "$(code -H "Range: bytes=$SZ-" -H 'If-Match: "stale"' "$SURL")" = "412" ] \
+  && [ "$(code -H "Range: bytes=$SZ-" -H "If-Match: $ETAG" -H "If-None-Match: $ETAG" "$SURL")" = "304" ] \
+  && ok "an unanswerable range: a failed precondition first (304, 412)" || bad "range + preconditions: $(code -H "Range: bytes=$SZ-" -H "If-None-Match: $ETAG" "$SURL") $(code -H "Range: bytes=$SZ-" -H 'If-Match: "stale"' "$SURL")"
 # a video opened in a browser: a player page (no script) that plays the file; <video>, curl and ?raw=1 get the bytes
 head -c 4000 /dev/urandom > $TMP/clip.mp4
 VURL=$(curl -s -X PUT -H "$H" -H 'content-type: video/mp4' --data-binary @$TMP/clip.mp4 "$A/api/v1/uploads/s/$U-video/clip.mp4" | j "['url']")

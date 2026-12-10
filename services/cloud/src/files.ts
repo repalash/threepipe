@@ -83,7 +83,7 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     // a rendered page (markdown, a video's player) has its own ETag, so the file's conditional and range headers do not apply to it
     const render = isMarkdownPath(key) && wantsRenderedMarkdown(c.req.raw, url)
     const player = !render && isVideoPath(key) && wantsRenderedMarkdown(c.req.raw, url)
-    let file: {obj: R2Object | R2ObjectBody | null, range?: ByteRange | null} = render ? {obj: await c.env.CLOUD_BUCKET.get(key)} : player ? {obj: await c.env.CLOUD_BUCKET.head(key)} : await readFile(c.env.CLOUD_BUCKET, key, c.req.raw)
+    let file: {obj: R2Object | R2ObjectBody | null, range?: ByteRange | null, failed?: 304 | 412} = render ? {obj: await c.env.CLOUD_BUCKET.get(key)} : player ? {obj: await c.env.CLOUD_BUCKET.head(key)} : await readFile(c.env.CLOUD_BUCKET, key, c.req.raw)
     if (!file.obj && !key.split('/').pop()!.includes('.')) {
         // a folder without the trailing slash: redirect so its relative links resolve
         const index = await c.env.CLOUD_BUCKET.head(key + '/index.html')
@@ -135,7 +135,7 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     if (key.startsWith('d/')) headers.set('referrer-policy', 'no-referrer') // the item id and the signature are the secret part of the URL
     if (!PASSIVE.test((headers.get('content-type') || '').toLowerCase())) headers.set('content-security-policy', HTML_SANDBOX)
     // R2 answers a failed precondition without a body: If-None-Match/If-Modified-Since → 304, If-Match/If-Unmodified-Since → 412
-    if (!('body' in obj)) return new Response(null, {status: c.req.header('if-match') || c.req.header('if-unmodified-since') ? 412 : 304, headers})
+    if (!('body' in obj)) return new Response(null, {status: file.failed ?? (c.req.header('if-match') || c.req.header('if-unmodified-since') ? 412 : 304), headers})
     if (range) {
         const {offset, length} = range
         headers.set('content-range', `bytes ${offset}-${offset + length - 1}/${obj.size}`)

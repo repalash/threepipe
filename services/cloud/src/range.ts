@@ -14,7 +14,7 @@ export interface ByteRange {offset: number, length: number}
  * range evaluated again on the new version, so the bytes never come from another version than the range.
  * An If-Range that is not the current ETag gets the whole file (RFC 9110 13.1.5).
  */
-export async function readFile(bucket: R2Bucket, key: string, req: Request): Promise<{obj: R2Object | R2ObjectBody | null, range?: ByteRange | null}> {
+export async function readFile(bucket: R2Bucket, key: string, req: Request): Promise<{obj: R2Object | R2ObjectBody | null, range?: ByteRange | null, failed?: 304 | 412}> {
     const header = req.headers.get('range')
     if (!header) return {obj: await bucket.get(key, {onlyIf: req.headers})}
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -23,7 +23,12 @@ export async function readFile(bucket: R2Bucket, key: string, req: Request): Pro
         const ifRange = req.headers.get('if-range')
         if (ifRange !== null && ifRange !== head.httpEtag) return {obj: await bucket.get(key, {onlyIf: req.headers})}
         const range = parseRange(header, head.size)
-        if (!range) return {obj: head, range: null}
+        // a range the file cannot answer: the request's preconditions first (RFC 9110 13.2.2: a failed one is 412 or
+        // 304, not 416); the head has no body, which files.ts answers as such
+        if (!range) {
+            const failed = preconditionFailed(head, req)
+            return failed ? {obj: head, failed} : {obj: head, range: null}
+        }
         // the request's own If-Match pins it already: a different version than the head is read again below
         const onlyIf = new Headers(req.headers)
         if (!onlyIf.has('if-match')) onlyIf.set('if-match', head.httpEtag)
@@ -33,6 +38,30 @@ export async function readFile(bucket: R2Bucket, key: string, req: Request): Pro
         if (obj && 'body' in obj) await obj.body.cancel()
     }
     throw new HTTPException(503, {message: 'the file kept changing while it was read; try again'})
+}
+
+/**
+ * The status of a failed precondition of the request on this version (412 or 304; undefined when they pass), in RFC 9110
+ * 13.2.2 order: If-Match (strong comparison),
+ * else If-Unmodified-Since; then If-None-Match (weak comparison), else If-Modified-Since. What R2 evaluates for `onlyIf`,
+ * for the one answer that is decided before R2 is asked for bytes.
+ */
+export function preconditionFailed(head: {httpEtag: string, uploaded?: Date}, req: Request): 304 | 412 | undefined {
+    const h = req.headers, tags = (v: string) => v.split(',').map(t => t.trim()).filter(Boolean)
+    const weak = (t: string) => t.replace(/^W\//, '')
+    const time = (v: string | null) => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : undefined }
+    const uploaded = head.uploaded ? Math.floor(head.uploaded.getTime() / 1000) * 1000 : undefined
+    const ifMatch = h.get('if-match')
+    if (ifMatch !== null) {
+        if (!(ifMatch.trim() === '*' || tags(ifMatch).some(t => !t.startsWith('W/') && t === head.httpEtag))) return 412
+    } else {
+        const since = time(h.get('if-unmodified-since'))
+        if (since !== undefined && uploaded !== undefined && uploaded > since) return 412
+    }
+    const ifNoneMatch = h.get('if-none-match')
+    if (ifNoneMatch !== null) return ifNoneMatch.trim() === '*' || tags(ifNoneMatch).some(t => weak(t) === weak(head.httpEtag)) ? 304 : undefined
+    const modified = time(h.get('if-modified-since'))
+    return modified !== undefined && uploaded !== undefined && uploaded <= modified ? 304 : undefined
 }
 
 /** 416 for a range the file cannot answer, with its size, as RFC 9110 asks. */
