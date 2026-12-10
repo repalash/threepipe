@@ -45,7 +45,7 @@
 .sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .sample .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--canvas) }
 .sample .img img, .sample .img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .25s ease }
-.sample.k-hdri .img img, .sample.k-scene .img img, .sample.k-material .img img { object-fit: cover }
+.sample.k-environment .img img, .sample.k-material .img img, .sample.k-page .img img { object-fit: cover }
 .sample .img video { opacity: 0 }
 .sample .img video.on { opacity: 1 }
 /* the turntable has alpha: the still under it hides while it plays, or the model shows twice */
@@ -81,7 +81,10 @@
 /* ---------- the asset panel ---------- */
 .stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden }
 .stage > img, .stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
-.stage.k-hdri > img, .stage.k-scene > img, .stage.k-material > img { object-fit: cover }
+.stage.k-environment > img, .stage.k-material > img { object-fit: cover }
+/* the live view of an image (texture) and of a page */
+.stage > img.live { object-fit: contain; background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 50% / 16px 16px }
+.stage > iframe.live { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
 .stage .over { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 12px;
     background: linear-gradient(transparent, color-mix(in srgb, var(--canvas) 80%, transparent)) }
@@ -113,6 +116,12 @@
 .code { position: relative }
 .code pre { margin: 0; padding: 10px 36px 10px 10px; border-radius: var(--radius); background: var(--field); font: 11px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all }
 .code button { position: absolute; top: 4px; right: 4px }
+/* what is inside an asset's file (its parts): a texture each, its thumbnail, name, slots and size */
+.parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px }
+.part { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 10.5px }
+.part img, .part .none { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--canvas) }
+.part b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.part span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .tags, .sb.tags { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px }
 .tags a { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: var(--field); color: var(--fg); text-decoration: none; cursor: pointer }
 .tags a:hover { background: var(--field-hover) }
@@ -159,5 +168,5 @@
     /* phones swipe a row sideways, as app stores do */
     .strip { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42vw; grid-auto-rows: auto; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none }
     .strip .sample { scroll-snap-align: start }
-    .stage, .stage.k-hdri, .stage.k-scene { aspect-ratio: 1 }
+    .stage, .stage.k-environment, .stage.k-page { aspect-ratio: 1 }
 }

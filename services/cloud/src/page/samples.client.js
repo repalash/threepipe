@@ -1,7 +1,8 @@
 /* The sample assets page (src/samples.ts): the public catalog through its API (src/catalog.ts, /api/v1/catalog/..., no
-   sign-in), the counts from its summary. Everything about the view is in the URL (?kind, q, set, license, order, tag, a),
-   so a search or an asset can be shared and the back button works. The asset panel loads threepipe from unpkg on demand
-   for a live 3D view. Catalog strings go through esc(); events are bound by data attributes. Shared parts: ui.client.js. */
+   sign-in), the counts from its summary. Everything about the view is in the URL (?kind, q, source, license, order, tag,
+   a), so a search or an asset can be shared and the back button works. Each kind of asset has its viewer (VIEWERS): its
+   card, its live view in the asset panel (threepipe loads on demand for the 3D ones), its controls and its code. Catalog
+   strings go through esc(); events are bound by data attributes. Shared parts: ui.client.js. */
 'use strict'
 const {el, esc, icon, toast} = UI
 
@@ -10,14 +11,15 @@ const API = '/api/v1/catalog/'
 const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, the previews' light too
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
-const KINDS = [['', 'All'], ['model', 'Models'], ['scene', 'Scenes'], ['hdri', 'HDRIs'], ['material', 'Materials'], ['texture', 'Textures']]
-const KIND_ONE = {model: 'Model', scene: 'Scene', hdri: 'HDRI', material: 'Material', texture: 'Texture'}
-// a set's label: the summary has them (src/catalog.ts CATALOG_SETS)
-const setLabel = s => S.summary?.set_info?.[s]?.label || s
-// the front page's first picks (`<set>/<name>`); the rows below it come from the catalog
-const FEATURED = ['scenes/tile_harbour', 'khronos/DamagedHelmet', 'scenes/tile_volcano', 'khronos/SheenChair', 'scenes/riad']
-// what the bundle opens without another plugin (by the file's extension or load_as)
-const LIVE = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm', 'hdr', 'exr', 'phmatgltf', 'acgzip'])
+// a source's label: the summary has them (src/catalog.ts CATALOG_SOURCES)
+const sourceLabel = s => S.summary?.source_info?.[s]?.label || s
+// the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
+const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
+// the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
+const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm'])
+const MATERIAL_FORMATS = new Set(['phmatgltf', 'acgzip'])
+const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
+const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
 // a material's stage: the shapes to show it on, and the lights (Poly Haven HDRIs, CC0)
 // the studio of the catalog's material stills (material-studio: examples/_render-model/studio.ts of the catalog scripts),
 // on Jesus Sandoval's shader ball (CC0) with its parts named: the sphere (Surface) wears the material
@@ -55,7 +57,7 @@ function authorsHtml(authors) {
 const size = n => n == null ? '' : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB'
 const count = n => n == null ? '' : n < 1e3 ? String(n) : n < 1e6 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + 'k' : (n / 1e6).toFixed(1) + 'M'
 const ext = u => (String(u || '').split(/[?#]/)[0].split('.').pop() || '').toLowerCase()
-const assetId = r => r.set_name + '/' + r.name
+const assetId = r => r.source + '/' + r.name
 const validId = s => /^[\w.-]{1,80}\/[\w.()-]{1,160}$/.test(String(s || '')) ? String(s) : ''
 /** A GET of the catalog API; params: an object, an array value repeats the parameter (tag, key) */
 async function api(path, params) {
@@ -66,11 +68,82 @@ async function api(path, params) {
     return r.json()
 }
 const assetPath = id => id.split('/').map(encodeURIComponent).join('/')
+const fmt = (u, loadAs) => loadAs || ext(u)
+const loadCall = (fn, url, loadAs) => fn + '(' + lit(url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
+
+/* ---------- the viewers: one per kind (src/catalog.ts CATALOG_KINDS) ----------
+   A kind is a viewer; the format of an asset's file only picks the loader in it. Each viewer: its names (one, many), its
+   card's line (meta), which formats open live here (live), whether the live view is the 3D viewer (threepipe), how it
+   starts in the stage (start; open: the button, auto: whether it starts by itself), its controls under the stage (bar)
+   and reset, its buttons and panel sections (acts, sections), and the code that uses the asset (code, codeTitle). */
+const ORBIT = '<span class="muted">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
+const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
+const VIEWERS = {
+    // a 3D view of anything with geometry: meshes, whole worlds, point clouds; a generator's parameters when it has one
+    model: {
+        one: 'Model', many: 'Models', threepipe: true, open: 'View in 3D',
+        meta: r => [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)],
+        live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
+        start: startModel,
+        bar: () => ORBIT + RESET(),
+        reset: () => frameLikeStill(tp, 'model'),
+        acts: (r, main) => ['glb', 'gltf'].includes(fmt(main.url, main.load_as)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
+        sections: (r, gen) => gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '',
+        code: (r, main, gen) => gen ? genCall(gen.url, {}, gen.seed) : loadCall('await viewer.load', main.url, main.load_as),
+    },
+    // a material on the shader ball of the catalog's stills, its shapes and lights
+    material: {
+        one: 'Material', many: 'Materials', threepipe: true, open: 'View in 3D',
+        meta: r => [size(r.size)],
+        live: f => MATERIAL_FORMATS.has(f),
+        start: startMaterial,
+        bar: materialBar,
+        reset: () => frameShape(),
+        code: (r, main) => 'const material = ' + loadCall('await viewer.load', main.url, main.load_as),
+    },
+    // what lights a scene and stands behind it: an HDR or EXR, or an image, around a chrome and a matte ball
+    environment: {
+        one: 'Environment', many: 'Environments', threepipe: true, open: 'View in 3D',
+        meta: r => [size(r.size)],
+        live: f => ENVIRONMENT_FORMATS.has(f),
+        // the live view loads its 1k file when it has one: enough for the balls and the background, a third of the 2k
+        file: (files, main) => files.find(f => /^1k$/i.test(f.resolution || '') && (f.load_as || f.format) === (main.load_as || main.format)),
+        start: startEnvironment,
+        bar: a => ORBIT + '<label class="muted exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' + RESET(),
+        reset: () => frameLikeStill(tp, 'environment'),
+        code: (r, main) => loadCall('await viewer.setEnvironmentMap', main.url, main.load_as),
+    },
+    // an image, at its own size in the stage
+    texture: {
+        one: 'Texture', many: 'Textures', open: 'View image', auto: true,
+        meta: r => [size(r.size)],
+        live: f => IMAGE_FORMATS.has(f),
+        start: startImage,
+        bar: a => '<span class="muted">' + esc(a.dims || '') + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + icon('open') + 'Full size</a>',
+        code: (r, main) => 'const texture = ' + loadCall('await viewer.load', main.url, main.load_as),
+    },
+    // an html or md page in a frame (files.threepipe.org renders a .md file for a frame), with a link to open it
+    page: {
+        one: 'Page', many: 'Pages', open: 'Open the page here', auto: false,
+        meta: r => [hostOf(r.url)],
+        live: (f, a) => /^https:\/\//.test(a.url),
+        start: startPage,
+        bar: a => '<span class="muted">' + esc(hostOf(a.url)) + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + icon('open') + 'Open in a new tab</a>',
+        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(main.url) + '">' + icon('open') + 'Open the page</a>',
+        codeTitle: 'Embed it',
+        code: (r, main) => '<iframe src=' + lit(main.url) + ' style="width: 100%; aspect-ratio: 16 / 9; border: 0" allow="fullscreen; xr-spatial-tracking"></iframe>',
+    },
+}
+const KIND_ORDER = ['model', 'material', 'environment', 'texture', 'page']
+const KINDS = [['', 'All'], ...KIND_ORDER.map(k => [k, VIEWERS[k].many])]
+/** The viewer of a kind; a kind this page doesn't know yet shows as a model (its card and the 3D view) */
+const viewerOf = kind => VIEWERS[kind] || VIEWERS.model
+const hostOf = u => { try { return new URL(u).host } catch (e) { return '' } }
 
 /* ---------- the view, in the URL ---------- */
 // tag: the tags chosen, all of them apply
-const S = {kind: '', q: '', set: '', license: '', order: '', tag: [], a: '', summary: null}
-const FILTERS = ['kind', 'q', 'set', 'license', 'order', 'tag']
+const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], a: '', summary: null}
+const FILTERS = ['kind', 'q', 'source', 'license', 'order', 'tag']
 function readUrl() {
     const p = new URLSearchParams(location.search)
     for (const k of FILTERS) S[k] = k === 'tag' ? [...new Set(p.getAll('tag').map(t => t.slice(0, 100)).filter(Boolean))].slice(0, 8) : (p.get(k) || '').slice(0, 100)
@@ -84,12 +157,12 @@ function writeUrl(push) {
     const url = location.pathname + (p.toString() ? '?' + p : '')
     if (url !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
-const browsing = () => !!(S.kind || S.q || S.set || S.license || S.tag.length || S.order)
+const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length || S.order)
 // the licence filter: the columns the catalog derives from each licence (commercial, attribution)
 const LICENCES = {free: {label: 'No conditions', params: {commercial: 1, attribution: 0}}, commercial: {label: 'Commercial use', params: {commercial: 1}}}
 /** The list's parameters for the view (status ok: the catalog's default) */
 function query() {
-    return {kind: S.kind, set: S.set, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params}
+    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params}
 }
 
 /* ---------- toolbar ---------- */
@@ -98,10 +171,10 @@ function drawToolbar() {
     el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key]).map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
-    const sets = S.summary ? Object.entries(S.summary.sets).sort((a, b) => b[1] - a[1]) : []
-    el('set').innerHTML = '<option value="">All sources</option>' + sets.map(([s, n]) =>
-        '<option value="' + esc(s) + '"' + (S.set === s ? ' selected' : '') + '>' + esc(setLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
-    if (S.set && !sets.some(([s]) => s === S.set)) el('set').insertAdjacentHTML('beforeend', '<option selected value="' + esc(S.set) + '">' + esc(setLabel(S.set)) + '</option>')
+    const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
+    el('source').innerHTML = '<option value="">All sources</option>' + sources.map(([s, n]) =>
+        '<option value="' + esc(s) + '"' + (S.source === s ? ' selected' : '') + '>' + esc(sourceLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
+    if (S.source && !sources.some(([s]) => s === S.source)) el('source').insertAdjacentHTML('beforeend', '<option selected value="' + esc(S.source) + '">' + esc(sourceLabel(S.source)) + '</option>')
     el('license').value = S.license; el('order').value = S.order
     if (el('q') !== document.activeElement) el('q').value = S.q
 }
@@ -111,31 +184,32 @@ function alphaVideo(url) { // the turntable with alpha: it sits on the card in e
     return url && url.endsWith('-dark.mp4') ? url.replace('-dark.mp4', safari ? '-alpha.mov' : '-alpha.webm') : url
 }
 function card(r, big) {
-    const id = assetId(r), sub = r.kind === 'model' || r.kind === 'scene' ? [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)] : [size(r.size)]
+    const id = assetId(r), V = viewerOf(r.kind), sub = V.meta(r)
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
         + '<span class="img">' + (r.thumb_url ? '<img src="' + esc(r.thumb_url) + '"' + (/thumb-512\./.test(r.thumb_url) ? ' srcset="' + esc(r.thumb_url) + ' 512w, ' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">' : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
-        + (S.kind ? '' : '<span class="badge">' + esc(KIND_ONE[r.kind] || r.kind) + '</span>') + '</span>'
+        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
 }
 const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
 
 /* ---------- the front page ---------- */
+// each row: its list's query, and the view of See all
 const ROWS = [
-    // the scenes without their gallery pages (tag page): the ones that open in 3D
-    {title: 'Procedural scenes', text: 'Dioramas and places built in code with threepipe, as GLB with their recipe', kind: 'scene', query: {kind: 'scene', not_tag: 'page'}, wide: true},
-    {title: 'Models', text: 'glTF showcase models, with turntables', kind: 'model', query: {kind: 'model', tag: 'showcase'}},
-    {title: 'HDRIs', text: 'Environment maps from Poly Haven and ambientCG', kind: 'hdri', query: {kind: 'hdri', order: '-created'}, wide: true},
-    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', kind: 'material', query: {kind: 'material', order: '-created'}},
-    {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', set: 'models', query: {set: 'models'}},
+    {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB', query: {kind: 'model', tag: 'world'}, see: {kind: 'model', tag: ['world']}, wide: true},
+    {title: 'Models', text: 'glTF showcase models, with turntables', query: {kind: 'model', tag: 'showcase'}, see: {kind: 'model', tag: ['showcase']}},
+    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment', order: '-created'}, see: {kind: 'environment', order: '-created'}, wide: true},
+    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material', order: '-created'}, see: {kind: 'material', order: '-created'}},
+    {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
+const HERO = ' free 3D models, procedural models and worlds, environments and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
 let homeToken = 0
 async function drawHome() {
     const token = ++homeToken
     const total = S.summary ? S.summary.total.toLocaleString() : 'Thousands of'
     el('content').innerHTML = '<div class="home">'
-        + '<div class="hero"><h1>Sample assets</h1><p>' + esc(total) + ' free 3D models, procedural models and scenes, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.</p>'
+        + '<div class="hero"><h1>Sample assets</h1><p>' + esc(total + HERO) + '</p>'
         + '<div class="acts"><code>await viewer.load(url)</code><a class="btn ghost" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener">' + icon('open') + 'Catalog API</a></div></div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><a data-see="' + i + '">See all</a></div>'
@@ -160,7 +234,7 @@ async function drawResults() {
     grid = {next: null, started: false, total: 0, shown: 0, loading: false, token}
     // what narrows the list, each removable on its own (a tag on its own: data-untag)
     const chips = [S.q && ['data-unset="q"', '“' + S.q + '”'], ...S.tag.map(t => ['data-untag="' + esc(t) + '"', '#' + t]),
-        S.set && ['data-unset="set"', setLabel(S.set)], S.license && ['data-unset="license"', LICENCES[S.license].label]].filter(Boolean)
+        S.source && ['data-unset="source"', sourceLabel(S.source)], S.license && ['data-unset="license"', LICENCES[S.license].label]].filter(Boolean)
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
         + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + esc(label) + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
@@ -222,45 +296,43 @@ async function drawPanel() {
     try { r = await api('assets/' + assetPath(id)) } catch (e) { r = null }
     if (open !== id) return
     if (!r) { el('panel').innerHTML = '<div class="ph"><h2>Not found</h2><button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div><div class="empty"><span>This asset is not in the catalog.</span></div>'; return }
-    const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || []
-    // its files, the default first; an embedded texture has none (its url is its model's file)
+    const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || [], V = viewerOf(r.kind)
+    // its files, the default first; an asset without files is its url alone
     const files = r.files && r.files.length ? r.files : [{url: r.url, size: r.size, format: ext(r.url), is_default: true}]
     const main = files[0], loadAs = main.load_as
-    const format = (loadAs || ext(main.url))
-    // an embedded texture's url is its model's file (the guide's Textures): it keeps its image, not the whole model in 3D
-    const live = LIVE.has(format) && r.kind !== 'texture' && !(r.kind === 'scene' && /\.html?$/.test(ext(r.url)))
-    const editable = (r.kind === 'model' || r.kind === 'scene') && ['glb', 'gltf'].includes(format)
+    const format = fmt(main.url, loadAs)
+    // a procedural asset with its generator module: the model viewer builds it (GeneratorPlugin), with its parameters
+    const gen = m.generator && m.generator.url ? m.generator : null
+    const shown = V.file?.(files, main) || main
+    const a = {r, m, V, url: shown.url, loadAs, format, size: shown.size, gen}
+    const live = V.live(format, a)
     // a CC licence without a version (LicenseRef-CC-BY...) links Creative Commons' page of the licences
     const spdx = !r.license ? '' : /^LicenseRef-CC-/.test(r.license) ? 'https://creativecommons.org/share-your-work/cclicenses/'
         : !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : ''
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[loadAs]
-    // a procedural asset with its generator module: the live view builds it (GeneratorPlugin), with its parameters
-    const gen = m.generator && m.generator.url ? m.generator : null
-    const call = r.kind === 'hdri' ? 'await viewer.setEnvironmentMap(' + lit(main.url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
-        : (r.kind === 'material' ? 'const material = ' : '') + 'await viewer.load(' + lit(main.url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
+    const code = V.code(r, main, gen)
     const details = [
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
+        m.width && m.height && ['Size', m.width + ' × ' + m.height + ' px'],
         m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
         m.views && m.views.length && ['Views', m.views.map(v => v.label || v.name || 'camera').join(', ')],
         m.extensions && m.extensions.length && ['Extensions', m.extensions.join(', ')],
         m.exposure && m.exposure !== 1 && ['Preview exposure', String(m.exposure)],
-        // a procedural asset: its recipe names a generator that is not in the catalog yet, so the file is a snapshot of it
-        m.recipe && ['Made with code', 'a snapshot of its generator at default settings; the generator itself is not in the catalog yet'],
     ].filter(Boolean)
     const pageLink = location.origin + '/samples?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
-    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(KIND_ONE[r.kind] || r.kind) + ' · ' + esc(setLabel(r.set_name)) + '</span></h2>'
+    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + esc(sourceLabel(r.source)) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
         + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : '')
         + '<div class="progress" id="progress"></div>'
-        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon('cube') + 'View in 3D</button><span class="note">' + esc(size(main.size)) + (r.kind === 'hdri' ? ' HDR' : '') + '</span></div>' : '')
+        + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         + '</div>'
         + '<div class="stage-bar" id="stagebar" hidden></div>'
-        + (gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '')
+        + (V.sections?.(r, gen) || '')
         + '<div class="acts-bar">'
-        + (editable ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '')
+        + (V.acts?.(r, main) || '')
         + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
         + '<button data-copy="' + esc(pageLink) + '" title="A link to this page">' + icon('link') + 'Share</button>'
         + (r.source_url ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(r.source_url) + '">' + icon('globe') + 'Source</a>' : '')
@@ -276,10 +348,11 @@ async function drawPanel() {
             : '<div class="warn">Licence not known yet: do not use it in public work.</div>')
         + (authors.length ? '<div>By ' + authorsHtml(authors) + '</div>' : '')
         + (m.license_note ? '<div class="muted">' + esc(m.license_note) + '</div>' : '') + '</div></div>'
-        + '<div class="sec"><div class="sh">Use in threepipe</div><div class="sb"><div class="code"><pre id="usecode">' + esc(gen ? genCall(gen.url, {}, gen.seed) : call) + '</pre>'
-        + '<button class="icon" data-copy="' + esc(gen ? genCall(gen.url, {}, gen.seed) : call) + '" id="usecopy" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
+        + '<div class="sec"><div class="sh">' + esc(V.codeTitle || 'Use in threepipe') + '</div><div class="sb"><div class="code"><pre id="usecode">' + esc(code) + '</pre>'
+        + '<button class="icon" data-copy="' + esc(code) + '" id="usecopy" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
         + (gen ? '<div class="muted">GeneratorPlugin builds it live (its parameters, seed, animation); the GLB under Files opens in any viewer.</div>' : '')
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
+        + partsHtml(r.parts || [])
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
         + files.slice(0, 16).map(f => '<div class="file"><span class="f" title="' + esc(f.url) + '">' + esc(fileLabel(f, files.length > 1)) + (f.is_default ? '<small>default</small>' : '') + '</span>'
             + '<span class="z">' + esc([f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)].filter(Boolean).join(' · ')) + '</span>'
@@ -288,12 +361,28 @@ async function drawPanel() {
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
         + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
-    // small files open in 3D at once; large ones (a world of 60 MB) on a click
-    const auto = live && (main.size || 0) < (phone.matches ? 12e6 : 30e6)
-    // the live view of an HDRI loads its 1k file: enough for the balls and the background, a third of the 2k
-    const small = r.kind === 'hdri' ? files.find(f => /^1k$/i.test(f.resolution || '') && (f.load_as || f.format) === (main.load_as || main.format)) : null
-    stageFor = {r, m, url: (small || main).url, loadAs, format, size: (small || main).size, gen}
+    // small files open live at once; large ones (a world of 60 MB) and pages on a click
+    const auto = live && (V.auto ?? (shown.size || 0) < (phone.matches ? 12e6 : 30e6))
+    stageFor = a
     if (auto) startStage()
+}
+
+/** What is inside the asset's file (its parts): a tile per texture with its slots, the first PARTS_SHOWN */
+const PARTS_SHOWN = 48
+function partsHtml(parts) {
+    const textures = new Map() // a texture in two slots (an ORM map) is a row each: one tile
+    for (const p of parts.filter(x => x.kind === 'texture')) {
+        const k = p.metadata?.hash || p.name + '|' + (p.thumb_url || '')
+        const t = textures.get(k) || textures.set(k, {...p, roles: []}).get(k)
+        if (p.role && !t.roles.includes(p.role)) t.roles.push(p.role)
+    }
+    if (!textures.size) return ''
+    const list = [...textures.values()]
+    return '<div class="sec"><div class="sh">Contains <span class="muted">' + list.length + (list.length === 1 ? ' texture' : ' textures') + '</span></div><div class="sb"><div class="parts">'
+        + list.slice(0, PARTS_SHOWN).map(t => '<div class="part" title="' + esc(t.name + (t.roles.length ? ' (' + t.roles.join(', ') + ')' : '')) + '">'
+            + (t.thumb_url ? '<img src="' + esc(t.thumb_url) + '" alt="" loading="lazy" decoding="async">' : '<span class="none"></span>')
+            + '<b>' + esc(t.name) + '</b><span>' + esc([t.roles.join(', '), t.width && t.height ? t.width + '×' + t.height : ''].filter(Boolean).join(' · ')) + '</span></div>').join('')
+        + '</div>' + (list.length > PARTS_SHOWN ? '<div class="muted">' + (list.length - PARTS_SHOWN) + ' more</div>' : '') + '</div></div>'
 }
 
 /* ---------- the live 3D view (threepipe by the import map, loaded when an asset opens) ---------- */
@@ -305,106 +394,142 @@ let mat = null
 async function startStage() {
     const token = ++stageToken, a = stageFor
     const stage = el('stage'); if (!stage || !a) return
-    const over = el('over'); if (over) over.innerHTML = '<span class="note">Loading threepipe…</span>'
-    const progress = el('progress')
+    const over = el('over'), progress = el('progress')
     try {
-        tp = tp || await import('threepipe')
-        // the effects and the material studio of the catalog's stills, so the live view looks like its still
-        studio = studio || await import('material-studio')
-        if (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
+        if (a.V.threepipe) {
+            if (over) over.innerHTML = '<span class="note">Loading threepipe…</span>'
+            if (!await makeViewer(a, token, stage, progress)) return
+            if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.size ?? a.r.size)) + '…</span>'
+        } else if (over) over.innerHTML = '<span class="note">Loading…</span>'
+        await a.V.start(a, token, stage)
         if (token !== stageToken) return
-        const T = tp, canvas = document.createElement('canvas')
-        canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
-        stage.appendChild(canvas)
-        // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
-        viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
-        viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin, T.Rhino3dmLoadPlugin])
-        viewer.scene.backgroundColor = null
-        studio.setupCatalogEffects(viewer)
-        // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
-        if (extra) {
-            const loader = a.loadAs === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
-            if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.loadAs)
-            viewer.addPluginSync(loader)
-        }
-        // threepipe 0.7.0's GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
-        // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
-        if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + JSON.stringify(a.r.tags || []))) {
-            window.MeshoptDecoder = window.MeshoptDecoder || (await import(T.GLTFMeshOptDecodePlugin.DECODER_URL)).MeshoptDecoder
-            await window.MeshoptDecoder.ready
-            // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
-            if (token !== stageToken) return
-        }
-        viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
-        // a model's clips play and loop, like its turntable
-        const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
-        if (clips) { clips.autoplayOnLoadForce = true; clips.loopAnimations = true }
-        viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
-        if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.size ?? a.r.size)) + '…</span>'
-        const tonemap = viewer.getPlugin(T.TonemapPlugin)
-        if (a.r.kind === 'hdri') {
-            const env = await viewer.setEnvironmentMap(a.url, {setBackground: true, fileExtension: a.loadAs})
-            if (token !== stageToken) return
-            if (!env) throw new Error('the HDRI did not load')
-            if (tonemap) { tonemap.tonemapBackground = true; tonemap.exposure = a.m.exposure || 1 }
-            // the same balls and camera as the still (scripts/sample-assets render page), so the view does not jump
-            const chrome = new T.Mesh(new T.SphereGeometry(0.5, 128, 64), new T.PhysicalMaterial({color: 0xffffff, metalness: 1, roughness: 0}))
-            const matte = new T.Mesh(new T.SphereGeometry(0.5, 128, 64), new T.PhysicalMaterial({color: 0xcccccc, metalness: 0, roughness: 1}))
-            chrome.position.x = -0.55; matte.position.x = 0.55
-            viewer.scene.addObject(chrome); viewer.scene.addObject(matte)
-            await frameLikeStill(T, 'hdri')
-        } else if (a.r.kind === 'material') {
-            await viewer.setEnvironmentMap(STUDIO)
-            if (token !== stageToken) return
-            const loaded = await viewer.load(a.url, {fileExtension: a.loadAs})
-            const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
-            if (!material?.isMaterial) throw new Error('the material did not load')
-            if (token !== stageToken) return
-            // its real size (Poly Haven's dimensions), for the tiling on the ball and on the mat under it
-            mat = {material, ball: null, shown: null, shape: '', light: 'studio', tiling: 1, displace: material.displacementScale ?? 0,
-                realSize: studio.realSizeOf(a.m), tilingMesh: null}
-            await showShape('ball', token)
-        } else if (a.gen) {
-            // built by its generator module, in this viewer; the parameters panel rebuilds it
-            await viewer.setEnvironmentMap(STUDIO)
-            if (token !== stageToken) return
-            const plugin = viewer.addPluginSync(T.GeneratorPlugin)
-            const root = await viewer.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
-            if (token !== stageToken) return
-            if (!root) throw new Error('the generator did not load')
-            const module = await plugin.module(a.gen.url)
-            if (token !== stageToken) return
-            genState = {plugin, root, info: module.generator, url: a.gen.url, defaults: {...root.userData.generator.params}}
-            await frameLikeStill(T, 'model')
-            drawGenParams()
-        } else {
-            await viewer.setEnvironmentMap(STUDIO)
-            if (token !== stageToken) return
-            const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
-            const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
-            if (!model) throw new Error('the file did not load')
-            if (token !== stageToken) return
-            const cam = viewer.scene.mainCamera
-            if (view && view.position && view.target) {
-                viewer.scene.updateMatrixWorld(true)
-                const root = Array.isArray(model) ? model[0] : model
-                cam.position.fromArray(view.position).applyMatrix4(root.matrixWorld)
-                cam.target.fromArray(view.target).applyMatrix4(root.matrixWorld)
-                if (view.yfov) cam.fov = 2 * Math.atan(Math.tan(view.yfov / 2) * (view.aspect || 1)) * 180 / Math.PI
-                cam.setDirty()
-            } else await frameLikeStill(T, 'model')
-        }
-        if (token !== stageToken) return
-        stage.querySelector(':scope > img')?.remove()
+        stage.querySelector(':scope > img:not(.live)')?.remove()
         if (over) over.remove()
         if (progress) progress.remove()
         drawStageBar(a)
     } catch (e) {
         if (token !== stageToken) return
         console.error(e)
-        if (over) over.innerHTML = '<span class="note err">Could not open it in 3D here (' + esc(String(e.message || e).slice(0, 120)) + ').</span>'
+        if (over) over.innerHTML = '<span class="note err">Could not open it here (' + esc(String(e.message || e).slice(0, 120)) + ').</span>'
         closeViewerOnly()
     }
+}
+/** The 3D viewer of the model, material and environment viewers, with the effects of the catalog's stills; false when another asset opened meanwhile */
+async function makeViewer(a, token, stage, progress) {
+    tp = tp || await import('threepipe')
+    // the effects and the material studio of the catalog's stills, so the live view looks like its still
+    studio = studio || await import('material-studio')
+    if (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
+    if (token !== stageToken) return false
+    const T = tp, canvas = document.createElement('canvas')
+    canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
+    stage.appendChild(canvas)
+    // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
+    viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
+    viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin, T.Rhino3dmLoadPlugin])
+    viewer.scene.backgroundColor = null
+    studio.setupCatalogEffects(viewer)
+    // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
+    if (extra && (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf')) {
+        const loader = a.loadAs === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
+        if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.loadAs)
+        viewer.addPluginSync(loader)
+    }
+    // threepipe 0.7.0's GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
+    // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
+    if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + JSON.stringify(a.r.tags || []))) {
+        window.MeshoptDecoder = window.MeshoptDecoder || (await import(T.GLTFMeshOptDecodePlugin.DECODER_URL)).MeshoptDecoder
+        await window.MeshoptDecoder.ready
+        // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
+        if (token !== stageToken) return false
+    }
+    viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
+    // a model's clips play and loop, like its turntable
+    const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
+    if (clips) { clips.autoplayOnLoadForce = true; clips.loopAnimations = true }
+    viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
+    return true
+}
+/** The model viewer: the file in the studio light, from its own first view or the still's; or built by its generator */
+async function startModel(a, token) {
+    const T = tp
+    await viewer.setEnvironmentMap(STUDIO)
+    if (token !== stageToken) return
+    if (a.gen) {
+        // built by its generator module, in this viewer; the parameters panel rebuilds it
+        const plugin = viewer.addPluginSync(T.GeneratorPlugin)
+        const root = await viewer.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
+        if (token !== stageToken) return
+        if (!root) throw new Error('the generator did not load')
+        const module = await plugin.module(a.gen.url)
+        if (token !== stageToken) return
+        genState = {plugin, root, info: module.generator, url: a.gen.url, defaults: {...root.userData.generator.params}}
+        await frameLikeStill(T, 'model')
+        drawGenParams()
+        return
+    }
+    const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
+    const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
+    if (!model) throw new Error('the file did not load')
+    if (token !== stageToken) return
+    const cam = viewer.scene.mainCamera
+    if (view && view.position && view.target) {
+        viewer.scene.updateMatrixWorld(true)
+        const root = Array.isArray(model) ? model[0] : model
+        cam.position.fromArray(view.position).applyMatrix4(root.matrixWorld)
+        cam.target.fromArray(view.target).applyMatrix4(root.matrixWorld)
+        if (view.yfov) cam.fov = 2 * Math.atan(Math.tan(view.yfov / 2) * (view.aspect || 1)) * 180 / Math.PI
+        cam.setDirty()
+    } else await frameLikeStill(T, 'model')
+}
+/** The material viewer: the material on the shader ball, in the studio of the stills */
+async function startMaterial(a, token) {
+    await viewer.setEnvironmentMap(STUDIO)
+    if (token !== stageToken) return
+    const loaded = await viewer.load(a.url, {fileExtension: a.loadAs})
+    const material = Array.isArray(loaded) ? loaded.find(x => x?.isMaterial) : loaded
+    if (!material?.isMaterial) throw new Error('the material did not load')
+    if (token !== stageToken) return
+    // its real size (Poly Haven's dimensions), for the tiling on the ball and on the mat under it
+    mat = {material, ball: null, shown: null, shape: '', light: 'studio', tiling: 1, displace: material.displacementScale ?? 0,
+        realSize: studio.realSizeOf(a.m), tilingMesh: null}
+    await showShape('ball', token)
+}
+/** The environment viewer: the map lights two balls and stands behind them, as in the still */
+async function startEnvironment(a, token) {
+    const T = tp
+    const env = await viewer.setEnvironmentMap(a.url, {setBackground: true, fileExtension: a.loadAs})
+    if (token !== stageToken) return
+    if (!env) throw new Error('the environment did not load')
+    const tonemap = viewer.getPlugin(T.TonemapPlugin)
+    if (tonemap) { tonemap.tonemapBackground = true; tonemap.exposure = a.m.exposure || 1 }
+    // the same balls and camera as the still (scripts/sample-assets render page), so the view does not jump
+    const chrome = new T.Mesh(new T.SphereGeometry(0.5, 128, 64), new T.PhysicalMaterial({color: 0xffffff, metalness: 1, roughness: 0}))
+    const matte = new T.Mesh(new T.SphereGeometry(0.5, 128, 64), new T.PhysicalMaterial({color: 0xcccccc, metalness: 0, roughness: 1}))
+    chrome.position.x = -0.55; matte.position.x = 0.55
+    viewer.scene.addObject(chrome); viewer.scene.addObject(matte)
+    await frameLikeStill(T, 'environment')
+}
+/** The texture viewer: the image itself, whole in the stage */
+async function startImage(a, token, stage) {
+    const img = document.createElement('img')
+    img.className = 'live'; img.alt = a.r.label; img.src = a.url
+    await img.decode()
+    if (token !== stageToken) return
+    a.dims = img.naturalWidth + ' × ' + img.naturalHeight + ' px'
+    stage.appendChild(img)
+}
+/** The page viewer: the page in a frame (its scripts run in the page's own origin) */
+async function startPage(a, token, stage) {
+    const frame = document.createElement('iframe')
+    frame.className = 'live'; frame.title = a.r.label; frame.src = a.url
+    frame.setAttribute('allow', 'fullscreen; xr-spatial-tracking')
+    // its own origin for its scripts and storage, except a page on this page's origin: that one gets none (an opaque
+    // origin), so it can't reach this page or its session
+    const own = (() => { try { return new URL(a.url).origin === location.origin } catch (e) { return true } })()
+    frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms allow-pointer-lock' + (own ? '' : ' allow-same-origin'))
+    frame.setAttribute('referrerpolicy', 'no-referrer')
+    stage.appendChild(frame)
 }
 /** Shows the material on a shape in the studio of the stills: the shader ball, its cloth, or a generated shape on its floor */
 async function showShape(shape, token) {
@@ -489,7 +614,7 @@ function setTiling(t) {
     applyTiling()
 }
 /** The still's camera (the render page): from its direction around the middle of what is shown, at its distance */
-const STILL_DIRECTIONS = {model: [1, 0.45, 1.5], hdri: [0, 0.12, 1]}
+const STILL_DIRECTIONS = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1]}
 async function frameLikeStill(T, kind) {
     const cam = viewer.scene.mainCamera
     viewer.scene.updateMatrixWorld(true)
@@ -500,23 +625,22 @@ async function frameLikeStill(T, kind) {
     await viewer.fitToView(undefined, 1.5, 0)
 }
 function drawStageBar(a) {
-    const bar = el('stagebar'); if (!bar) return
+    const bar = el('stagebar'); if (!bar || !a.V.bar) return
     bar.hidden = false
-    if (a.r.kind === 'material' && mat) {
-        const seg = (attr, items, on) => '<span class="seg">' + items.map(([k, label]) => '<button type="button" ' + attr + '="' + k + '" class="' + (k === on ? 'on' : '') + '">' + esc(label) + '</button>').join('') + '</span>'
-        bar.innerHTML = seg('data-shape', SHAPES, mat.shape) + seg('data-light', LIGHTS, mat.light)
-            + '<label class="muted exposure">Tiling <input type="range" min="0.25" max="4" step="0.25" value="' + mat.tiling + '" data-tiling aria-label="Tiling"></label>'
-            + (mat.material.displacementMap ? '<label class="muted exposure">Relief <input type="range" min="0" max="' + Math.max(0.2, (mat.displace || 0.05) * 4).toFixed(3) + '" step="0.001" value="' + (mat.material.displacementScale || 0) + '" data-relief aria-label="Relief (displacement)"></label>' : '')
-            + '<span class="grow"></span><button data-reset>' + icon('refresh') + 'Reset view</button>'
-        return
-    }
-    bar.innerHTML = '<span class="muted">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
-        + (a.r.kind === 'hdri' ? '<label class="muted exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' : '')
-        + '<button data-reset>' + icon('refresh') + 'Reset view</button>'
+    bar.innerHTML = a.V.bar(a)
+}
+/** The material viewer's controls: the shape it is on, the light, its tiling and relief */
+function materialBar() {
+    if (!mat) return ''
+    const seg = (attr, items, on) => '<span class="seg">' + items.map(([k, label]) => '<button type="button" ' + attr + '="' + k + '" class="' + (k === on ? 'on' : '') + '">' + esc(label) + '</button>').join('') + '</span>'
+    return seg('data-shape', SHAPES, mat.shape) + seg('data-light', LIGHTS, mat.light)
+        + '<label class="muted exposure">Tiling <input type="range" min="0.25" max="4" step="0.25" value="' + mat.tiling + '" data-tiling aria-label="Tiling"></label>'
+        + (mat.material.displacementMap ? '<label class="muted exposure">Relief <input type="range" min="0" max="' + Math.max(0.2, (mat.displace || 0.05) * 4).toFixed(3) + '" step="0.001" value="' + (mat.material.displacementScale || 0) + '" data-relief aria-label="Relief (displacement)"></label>' : '')
+        + '<span class="grow"></span>' + RESET()
 }
 function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
-    el('stage')?.querySelector('canvas')?.remove()
+    el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
 function closeStage() { stageToken++; stageFor = null; mat = null; genState = null; closeViewerOnly() }
 
@@ -601,8 +725,8 @@ document.addEventListener('click', e => {
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
     else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: phone.matches ? '' : S.a}, true)
-    else if (t.dataset.see !== undefined) { const r = ROWS[+t.dataset.see]; go(r.set ? {set: r.set} : {kind: r.kind}, true) }
-    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', set: '', license: '', order: '', tag: []}, true)
+    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], ...ROWS[+t.dataset.see].see}, true)
+    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: []}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))
@@ -618,11 +742,7 @@ document.addEventListener('click', e => {
             if (stageFor) drawStageBar(stageFor)
         }, err => toast(String(err.message || err), true))
     }
-    else if (t.hasAttribute('data-reset') && viewer && stageFor) {
-        const a = stageFor
-        if (mat) frameShape()
-        else frameLikeStill(tp, a.r.kind === 'hdri' ? 'hdri' : 'model')
-    }
+    else if (t.hasAttribute('data-reset') && viewer && stageFor) stageFor.V.reset?.()
 })
 let lightRequest = 0
 document.addEventListener('input', e => {
@@ -650,7 +770,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.a && !document.querySelector('dialog[open]')) go({a: ''}, true) })
 let typing
 el('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => go({q: el('q').value.trim()}, false), 250) })
-for (const k of ['set', 'license', 'order']) el(k).addEventListener('change', () => go({[k]: el(k).value}, true))
+for (const k of ['source', 'license', 'order']) el(k).addEventListener('change', () => go({[k]: el(k).value}, true))
 window.addEventListener('popstate', () => { const before = filtersKey(); readUrl(); if (filtersKey() !== before) draw(); drawPanel() })
 // a turntable plays while the pointer is on its card. The still and the video swap in one step when the video presents
 // its first frame (its frame 0 is the still's view), so there is no moment with neither, and no fade with both
@@ -703,5 +823,5 @@ UI.side('samples', '', false, true)
 draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()
-    if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + ' free 3D models, procedural models and scenes, HDRIs and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.' }
+    if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + HERO }
 }).catch(() => undefined)

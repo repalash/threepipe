@@ -8,7 +8,8 @@ import SAMPLES_CSS from './page/samples.css'
  * The public page of the sample asset catalog (`threepipe_assets`, teenybase.ts): /samples, for everyone, signed in or
  * not. It reads the catalog through its public API (src/catalog.ts: /api/v1/catalog/...), like any app.
  * Its policy differs from the portal pages' (src/page.ts): the previews come from files.threepipe.org, and the live viewer
- * loads threepipe by an import map and the assets from wherever their files are (Poly Haven, ambientCG, GitHub...).
+ * loads threepipe by an import map and the assets from wherever their files are (Poly Haven, ambientCG, GitHub...); a page
+ * asset opens in a frame.
  */
 const BASE_HEADERS = {
     'cache-control': 'no-cache',
@@ -36,6 +37,8 @@ const policy = (mapHash: string) => [
     'style-src \'self\'',
     'img-src \'self\' https: data: blob:',
     'media-src https:',
+    // the page viewer (kind page): a page of the catalog in a frame, from wherever it is
+    'frame-src https:',
     'connect-src \'self\' https: data: blob:',
     'base-uri \'none\'', 'form-action \'none\'', 'frame-ancestors \'none\'',
 ].join('; ')

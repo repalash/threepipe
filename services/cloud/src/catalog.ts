@@ -7,26 +7,41 @@ import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 
 /**
  * The sample asset catalog's API (tables in teenybase.ts: threepipe_assets, threepipe_asset_files, threepipe_asset_tags,
- * threepipe_asset_links). Anyone reads it, with no key; each query uses an index (the list's `q` filters the rows the
- * index gives). The teenybase table API of these tables is admin-only. Docs: website/guide/asset-catalog.md
+ * threepipe_asset_parts, threepipe_asset_links). Anyone reads it, with no key; each query uses an index (the list's `q`
+ * filters the rows the index gives). The teenybase table API of these tables is admin-only. Docs: website/guide/asset-catalog.md
  *
- *   GET  /api/v1/catalog/assets?kind&set&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count
- *                                                  → {items: [card], next, total?}. tag, not_tag and key repeat (tag: all of
- *                                                  them, not_tag: none of them); count=1 adds the number of matches
- *   GET  /api/v1/catalog/assets/<set>/<name>       → the card with source_url, metadata, files, tags and links
- *   GET  /api/v1/catalog/assets/<set>/<name>/files → {files}
- *   GET  /api/v1/catalog/summary                   → {total, kinds, sets, statuses, set_info}: counts of the `ok` assets
- *   POST /api/v1/catalog/assets {assets: [...]}    admin token: writes assets with their files and tags, one D1 batch
- *   POST /api/v1/catalog/purge                     admin: purges the cached catalog responses (once after a batch of writes)
- *   GET  /api/v1/assets/<set>/<name>[?format&res&lod]  → 302 to the asset's file, wherever it is (a stable link)
+ *   GET  /api/v1/catalog/assets?kind&source&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count
+ *                                                     → {items: [card], next, total?}. tag, not_tag and key repeat (tag: all
+ *                                                     of them, not_tag: none of them); count=1 adds the number of matches
+ *   GET  /api/v1/catalog/assets/<source>/<name>       → the card with source_url, metadata, files, tags, parts and links
+ *   GET  /api/v1/catalog/assets/<source>/<name>/files → {files}
+ *   GET  /api/v1/catalog/parts?kind&role&asset&q&status&cursor&limit&count → {items: [part], next, total?}: what is inside
+ *                                                     the assets' files (the textures of the models), across assets
+ *   GET  /api/v1/catalog/summary                      → {total, kinds, sources, statuses, source_info}: counts of the `ok` assets
+ *   POST /api/v1/catalog/assets {assets: [...]}       admin token: writes assets with their files, tags and parts, one D1 batch
+ *   POST /api/v1/catalog/purge                        admin: purges the cached catalog responses (once after a batch of writes)
+ *   GET  /api/v1/assets/<source>/<name>[?format&res&lod]  → 302 to the asset's file, wherever it is (a stable link)
  *
  * Every public response is built by catalogJson(): the edge cache (the `catalog` cache tag, purged on write) and the
  * anonymous read rate limit (PUBLIC_DB_RL) attach there.
  */
 
-const KINDS = ['model', 'hdri', 'material', 'texture', 'scene']
+/**
+ * The kinds of asset: one kind is one viewer of the /samples page (src/page/samples.client.js VIEWERS) and one renderer of
+ * the catalog's previews (scripts/sample-assets). Any format can be in any kind: the format only picks the loader in it.
+ * What an asset is (a world, a generator, a test) is a tag, not a kind.
+ *   model        a 3D view: meshes, whole worlds, point clouds, splats, 3D tiles (with its parameters when it has a generator)
+ *   material     a material on the shader ball
+ *   environment  what lights a scene and stands behind it: hdr, exr, or an image (jpg, png, webp)
+ *   texture      an image
+ *   page         an html or md page, framed, with a link to it
+ */
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page'] as const
+/** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
+export const PART_KINDS = ['texture'] as const
+const KINDS: readonly string[] = CATALOG_KINDS
 const STATUSES = ['ok', 'wip', 'broken']
-const SET = /^[a-z0-9][a-z0-9._-]{0,79}$/
+const SOURCE = /^[a-z0-9][a-z0-9._-]{0,79}$/
 const NAME = /^[A-Za-z0-9._-]{1,160}$/
 /** a list's page: at most this many cards */
 export const LIST_MAX = 100
@@ -34,31 +49,27 @@ const LIST_DEFAULT = 50
 const TAGS_MAX = 8 // tags in one list query
 const KEYS_MAX = 100 // keys in one list query
 const Q_MAX = 100
-/** how long a browser keeps a response (the edge keeps it longer and is purged on write) */
-
 /**
- * The sets: their label and home page. A new set is added here (there is no sets table); the summary sends them with
- * the counts.
+ * The sources (who made the assets): their label and home page. A new source is added here (there is no sources table);
+ * the summary sends them with the counts. A source not here shows its name.
  */
-export const CATALOG_SETS: Record<string, {label: string, url?: string}> = {
-    'khronos': {label: 'Khronos glTF samples', url: 'https://github.com/KhronosGroup/glTF-Sample-Assets'},
-    'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
+export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
+    'threepipe': {label: 'threepipe', url: 'https://threepipe.org'},
     'poly-haven': {label: 'Poly Haven', url: 'https://polyhaven.com'},
     'ambientcg': {label: 'ambientCG', url: 'https://ambientcg.com'},
-    'models': {label: 'threepipe models', url: 'https://threepipe.org'},
-    'scenes': {label: 'threepipe scenes', url: 'https://threepipe.org'},
-    'demos': {label: 'threepipe demos', url: 'https://threepipe.org'},
-    'minimal': {label: 'threepipe minimal', url: 'https://threepipe.org'},
-    'tests': {label: 'threepipe tests', url: 'https://threepipe.org'},
+    'khronos': {label: 'Khronos glTF samples', url: 'https://github.com/KhronosGroup/glTF-Sample-Assets'},
+    'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
     'blender': {label: 'Blender', url: 'https://www.blender.org'},
     'threejs': {label: 'three.js examples', url: 'https://threejs.org'},
 }
 
 /** The columns of a card (a list's item); the JSON ones are parsed */
-const CARD = ['key', 'kind', 'set_name', 'name', 'label', 'status', 'license', 'commercial', 'attribution', 'authors', 'tags',
+const CARD = ['key', 'kind', 'source', 'name', 'label', 'status', 'license', 'commercial', 'attribution', 'authors', 'tags',
     'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly', 'files_main', 'created', 'updated']
 const FILE = ['format', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls',
     'normal_convention', 'is_default', 'metadata']
+/** The columns of a part, and of the asset it is in (a part in a list across assets) */
+const PART = ['asset', 'kind', 'name', 'role', 'width', 'height', 'thumb_url', 'metadata']
 const JSON_COLUMNS = new Set(['authors', 'tags', 'files_main', 'metadata', 'map_urls'])
 
 /**
@@ -77,6 +88,11 @@ const parseRow = (r: Row) => {
     for (const k of Object.keys(r)) if (JSON_COLUMNS.has(k) && typeof r[k] === 'string') {
         try { r[k] = JSON.parse(r[k] as string) } catch { /* teenybase checks the JSON on write: keep the text */ }
     }
+    return r
+}
+const partRow = (r: Row) => {
+    parseRow(r)
+    for (const k of Object.keys(r)) if (r[k] === null) delete r[k]
     return r
 }
 const fileRow = (r: Row) => {
@@ -111,14 +127,14 @@ function decodeCursor(s: string): [string | number, string] {
 /** The WHERE of a list (without its cursor) and its parameters */
 function listFilter(q: (k: string) => string | undefined, all: (k: string) => string[]) {
     const where: string[] = [], params: unknown[] = []
-    const kind = q('kind'), set = q('set'), status = q('status') ?? 'ok', commercial = q('commercial'), attribution = q('attribution')
+    const kind = q('kind'), source = q('source'), status = q('status') ?? 'ok', commercial = q('commercial'), attribution = q('attribution')
     if (kind) {
         if (!KINDS.includes(kind)) throw bad(`kind: one of ${KINDS.join(', ')}`)
         where.push('kind = ?'); params.push(kind)
     }
-    if (set) {
-        if (!SET.test(set)) throw bad('set: a set name')
-        where.push('set_name = ?'); params.push(set)
+    if (source) {
+        if (!SOURCE.test(source)) throw bad('source: a source name, like threepipe or poly-haven')
+        where.push('source = ?'); params.push(source)
     }
     if (status !== 'all') {
         if (!STATUSES.includes(status)) throw bad(`status: one of ${STATUSES.join(', ')}, or all`)
@@ -153,7 +169,7 @@ function listFilter(q: (k: string) => string | undefined, all: (k: string) => st
     const keys = [...new Set(all('key').filter(Boolean))]
     if (keys.length > KEYS_MAX) throw bad(`key: at most ${KEYS_MAX}`)
     if (keys.length) {
-        if (keys.some(k => k.length > 250)) throw bad('key: <set>/<name>')
+        if (keys.some(k => k.length > 250)) throw bad('key: <source>/<name>')
         where.push('key IN (SELECT value FROM json_each(?))'); params.push(JSON.stringify(keys))
     }
     const text = q('q')?.trim()
@@ -193,24 +209,68 @@ export function listQuery(q: (k: string) => string | undefined, all: (k: string)
     return {sql, params: [...params, limit + 1], limit, countSql, countParams}
 }
 
-const ASSET_SQL = `SELECT ${CARD.join(', ')}, source_url, metadata FROM threepipe_assets WHERE set_name = ? AND name = ?`
+const ASSET_SQL = `SELECT ${CARD.join(', ')}, source_url, metadata FROM threepipe_assets WHERE source = ? AND name = ?`
 const FILES_SQL = `SELECT ${FILE.join(', ')} FROM threepipe_asset_files WHERE asset = ? ORDER BY rowid` // written default first
 const TAGS_SQL = 'SELECT tag FROM threepipe_asset_tags WHERE asset = ? ORDER BY tag'
+/** an asset's parts, in the order written; an asset has at most PARTS_MAX (the write refuses more) */
+const PARTS_SQL = `SELECT ${PART.filter(k => k !== 'asset').join(', ')} FROM threepipe_asset_parts WHERE asset = ? ORDER BY rowid`
 const LINKS_SQL = 'SELECT relation, to_asset AS asset FROM threepipe_asset_links WHERE from_asset = ? LIMIT 500'
 const USED_BY_SQL = 'SELECT relation, from_asset AS asset FROM threepipe_asset_links WHERE to_asset = ? LIMIT 500'
-// each reads one index from start to end, in its order (kind, set_name, status first), with no table rows
+// each reads one index from start to end, in its order (kind, source, status first), with no table rows
 const SUMMARY_SQL = [
     'SELECT kind AS k, SUM(status = \'ok\') AS n FROM threepipe_assets GROUP BY kind',
-    'SELECT set_name AS k, SUM(status = \'ok\') AS n FROM threepipe_assets GROUP BY set_name',
+    'SELECT source AS k, SUM(status = \'ok\') AS n FROM threepipe_assets GROUP BY source',
     'SELECT status AS k, COUNT(*) AS n FROM threepipe_assets GROUP BY status',
 ]
 /** The endpoints' other queries, to check their plans with EXPLAIN QUERY PLAN (README.md, The catalog's queries) */
-export const CATALOG_QUERIES = {ASSET_SQL, FILES_SQL, TAGS_SQL, LINKS_SQL, USED_BY_SQL, SUMMARY_SQL}
+export const CATALOG_QUERIES = {ASSET_SQL, FILES_SQL, TAGS_SQL, PARTS_SQL, LINKS_SQL, USED_BY_SQL, SUMMARY_SQL}
+
+/**
+ * The parts query: the parts of a kind (and role, asset, a name like `q`) across assets, of the assets with the status
+ * (ok by default), by asset in the order written; a page continues after the last part's (asset, rowid). Exported to
+ * check its query plans (README.md, The catalog's queries).
+ */
+export function partsQuery(q: (k: string) => string | undefined) {
+    const kind = q('kind') ?? 'texture', role = q('role'), asset = q('asset'), status = q('status') ?? 'ok', text = q('q')?.trim()
+    if (!(PART_KINDS as readonly string[]).includes(kind)) throw bad(`kind: one of ${PART_KINDS.join(', ')}`)
+    const limitText = q('limit')
+    const limit = limitText === undefined ? LIST_DEFAULT : Number(limitText)
+    if (!Number.isInteger(limit) || limit < 1 || limit > LIST_MAX) throw bad(`limit: 1 to ${LIST_MAX}`)
+    const where = ['p.kind = ?'], params: unknown[] = [kind]
+    if (role) {
+        if (role.length > 40) throw bad('role: at most 40 characters')
+        where.push('p.role = ?'); params.push(role)
+    }
+    if (asset) {
+        if (asset.length > 250) throw bad('asset: <source>/<name>')
+        where.push('p.asset = ?'); params.push(asset)
+    }
+    if (status !== 'all') {
+        if (!STATUSES.includes(status)) throw bad(`status: one of ${STATUSES.join(', ')}, or all`)
+        where.push('a.status = ?'); params.push(status)
+    }
+    if (text) {
+        if (text.length > Q_MAX) throw bad(`q: at most ${Q_MAX} characters`)
+        where.push('p.name LIKE ? ESCAPE \'\\\''); params.push('%' + text.replace(/[\\%_]/g, m => '\\' + m) + '%')
+    }
+    const from = 'threepipe_asset_parts p JOIN threepipe_assets a ON a.key = p.asset'
+    const countSql = `SELECT COUNT(*) AS n FROM ${from} WHERE ${where.join(' AND ')}`
+    const countParams = [...params]
+    const cursor = q('cursor')
+    if (cursor) {
+        const [rowid, key] = decodeCursor(cursor)
+        if (typeof rowid !== 'number') throw bad('cursor: not one this API gave')
+        where.push('(p.asset, p.rowid) > (?, ?)'); params.push(key, rowid)
+    }
+    const sql = `SELECT ${PART.map(k => 'p.' + k).join(', ')}, p.rowid AS _r, a.label AS asset_label, a.kind AS asset_kind, a.license, a.attribution, a.commercial`
+        + ` FROM ${from} WHERE ${where.join(' AND ')} ORDER BY p.asset, p.rowid LIMIT ?`
+    return {sql, params: [...params, limit + 1], limit, countSql, countParams}
+}
 
 function assetParams(c: Context<CloudEnv>) {
-    const set = c.req.param('set')!, name = c.req.param('name')!
-    if (!SET.test(set) || !NAME.test(name)) throw new HTTPException(404, {message: 'no such asset'})
-    return {set, name, key: `${set}/${name}`}
+    const source = c.req.param('source')!, name = c.req.param('name')!
+    if (!SOURCE.test(source) || !NAME.test(name)) throw new HTTPException(404, {message: 'no such asset'})
+    return {source, name, key: `${source}/${name}`}
 }
 
 /** How long a data centre keeps an asset link's pick (no D1 read), and browsers the redirect */
@@ -224,7 +284,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
      * Every request runs the Worker (the redirect is not stored at the edge) and is counted (ASSET_HITS, Workers
      * Analytics Engine: which assets are used); the pick is kept LINK_TTL seconds in the data centre's cache.
      */
-    app.get('/api/v1/assets/:set/:name', async c => {
+    app.get('/api/v1/assets/:source/:name', async c => {
         const {key} = assetParams(c)
         const format = c.req.query('format') || '', res = c.req.query('res') || '', lod = c.req.query('lod') || ''
         if (format.length > 40 || res.length > 40 || lod && !/^\d{1,2}$/.test(lod)) throw new HTTPException(400, {message: 'format, res: text; lod: a number'})
@@ -282,34 +342,50 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         return catalogJson(c, {items, next, ...total ? {total: (total.results[0] as {n: number}).n} : {}})
     })
 
-    app.get('/api/v1/catalog/assets/:set/:name', async c => {
-        const {set, name, key} = assetParams(c)
+    app.get('/api/v1/catalog/assets/:source/:name', async c => {
+        const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
-        const [asset, files, tags, links, usedBy] = await db.batch([
-            db.prepare(ASSET_SQL).bind(set, name), db.prepare(FILES_SQL).bind(key), db.prepare(TAGS_SQL).bind(key),
-            db.prepare(LINKS_SQL).bind(key), db.prepare(USED_BY_SQL).bind(key)])
+        const [asset, files, tags, parts, links, usedBy] = await db.batch([
+            db.prepare(ASSET_SQL).bind(source, name), db.prepare(FILES_SQL).bind(key), db.prepare(TAGS_SQL).bind(key),
+            db.prepare(PARTS_SQL).bind(key), db.prepare(LINKS_SQL).bind(key), db.prepare(USED_BY_SQL).bind(key)])
         const row = asset.results[0] as Row | undefined
         if (!row) return catalogJson(c, {error: 'no such asset'}, 404)
         parseRow(row)
         return catalogJson(c, {...row, files: (files.results as Row[]).map(fileRow), tags: (tags.results as {tag: string}[]).map(t => t.tag),
-            links: {uses: links.results, used_by: usedBy.results}})
+            parts: (parts.results as Row[]).map(partRow), links: {uses: links.results, used_by: usedBy.results}})
     })
 
-    app.get('/api/v1/catalog/assets/:set/:name/files', async c => {
-        const {set, name, key} = assetParams(c)
+    app.get('/api/v1/catalog/assets/:source/:name/files', async c => {
+        const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
-        const [asset, files] = await db.batch([db.prepare('SELECT key FROM threepipe_assets WHERE set_name = ? AND name = ?').bind(set, name), db.prepare(FILES_SQL).bind(key)])
+        const [asset, files] = await db.batch([db.prepare('SELECT key FROM threepipe_assets WHERE source = ? AND name = ?').bind(source, name), db.prepare(FILES_SQL).bind(key)])
         if (!asset.results.length) return catalogJson(c, {error: 'no such asset'}, 404)
         return catalogJson(c, {files: (files.results as Row[]).map(fileRow)})
     })
 
+    /** What is inside the assets' files, across assets: e.g. every normal map (kind=texture&role=normal), with its asset */
+    app.get('/api/v1/catalog/parts', async c => {
+        const {sql, params, limit, countSql, countParams} = partsQuery(k => c.req.query(k))
+        const db = c.env.PRIMARY_DB
+        const count = c.req.query('count') === '1'
+        const [list, total] = count
+            ? await db.batch([db.prepare(sql).bind(...params), db.prepare(countSql).bind(...countParams)])
+            : [await db.prepare(sql).bind(...params).all(), null]
+        const rows = list.results as Row[]
+        const items = rows.slice(0, limit)
+        const last = rows.length > limit ? items[items.length - 1] : undefined
+        const next = last ? encodeCursor(last._r, last.asset as string) : null
+        for (const r of items) { delete r._r; partRow(r) }
+        return catalogJson(c, {items, next, ...total ? {total: (total.results[0] as {n: number}).n} : {}})
+    })
+
     app.get('/api/v1/catalog/summary', async c => {
         const db = c.env.PRIMARY_DB
-        const [kinds, sets, statuses] = (await db.batch(SUMMARY_SQL.map(s => db.prepare(s))))
+        const [kinds, sources, statuses] = (await db.batch(SUMMARY_SQL.map(s => db.prepare(s))))
             .map(r => Object.fromEntries((r.results as {k: string, n: number}[]).filter(x => x.n > 0).map(x => [x.k, x.n])))
         const total = Object.values(kinds).reduce((a, b) => a + b, 0)
-        const setInfo = Object.fromEntries(Object.keys(sets).map(s => [s, CATALOG_SETS[s] ?? {label: s}]))
-        return catalogJson(c, {total, kinds, sets, statuses, set_info: setInfo})
+        const sourceInfo = Object.fromEntries(Object.keys(sources).map(s => [s, CATALOG_SOURCES[s] ?? {label: s}]))
+        return catalogJson(c, {total, kinds, sources, statuses, source_info: sourceInfo})
     })
 
     app.post('/api/v1/catalog/assets', async c => {
@@ -324,7 +400,8 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const statements = writeStatements(c.env.PRIMARY_DB, assets)
         if (statements.length > STATEMENTS_MAX) throw bad(`assets: too many files and tags for one request (${statements.length} statements, at most ${STATEMENTS_MAX}): send fewer assets`)
         await c.env.PRIMARY_DB.batch(statements)
-        return c.json({written: assets.length, files: assets.reduce((n, a) => n + a.files.length, 0), tags: assets.reduce((n, a) => n + a.tags.length, 0)})
+        return c.json({written: assets.length, files: assets.reduce((n, a) => n + a.files.length, 0), tags: assets.reduce((n, a) => n + a.tags.length, 0),
+            parts: assets.reduce((n, a) => n + a.parts.length, 0)})
     })
 }
 
@@ -333,12 +410,14 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
 const WRITE_MAX = 100 // assets in one request
 const STATEMENTS_MAX = 900 // statements in one D1 batch (a Worker runs at most 1,000 queries per request)
 const D1_PARAMS = 100 // bound parameters in one statement
-const ASSET_COLUMNS = ['kind', 'set_name', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url',
+const PARTS_MAX = 500 // parts of one asset
+const ASSET_COLUMNS = ['kind', 'source', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url',
     'size', 'triangles', 'poly', 'metadata', 'key', 'status', 'commercial', 'attribution', 'files_main'] as const
 const FILE_COLUMNS = ['asset', ...FILE] as const
 
 interface FileIn {format: string, is_default: number, [k: string]: unknown}
-interface AssetIn {key: string, row: Record<typeof ASSET_COLUMNS[number], unknown>, created?: string, files: FileIn[], tags: string[]}
+interface PartIn {kind: string, name: string, [k: string]: unknown}
+interface AssetIn {key: string, id?: string, row: Record<typeof ASSET_COLUMNS[number], unknown>, created?: string, files: FileIn[], tags: string[], parts: PartIn[]}
 
 const str = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max
 const optStr = (v: unknown, max: number) => v === undefined || v === null || str(v, max)
@@ -346,12 +425,17 @@ const optInt = (v: unknown) => v === undefined || v === null || Number.isSafeInt
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const nul = (v: unknown) => v === undefined ? null : v
 
-/** One asset of a write, checked; `key`, `files_main` and the tags rows come from it here */
+/**
+ * One asset of a write, checked; `key`, `files_main` and the tags rows come from it here. `id` (optional): the id of a new
+ * row (a copy of the catalog keeps its ids); a row already there keeps its own.
+ */
 function checkAsset(a: unknown, i: number): AssetIn {
     const at = (msg: string) => bad(`assets[${i}]: ${msg}`)
     if (!isObject(a)) throw at('an object')
     if (!KINDS.includes(a.kind as string)) throw at(`kind: one of ${KINDS.join(', ')}`)
-    if (typeof a.set_name !== 'string' || !SET.test(a.set_name)) throw at('set_name: a slug')
+    if (typeof a.source !== 'string' || !SOURCE.test(a.source)) throw at('source: a slug (who made it: threepipe, poly-haven, ...)')
+    if ('set_name' in a) throw at('set_name: it is `source` now')
+    if (a.id !== undefined && !(typeof a.id === 'string' && /^[A-Za-z0-9_-]{8,40}$/.test(a.id))) throw at('id: an id like the ones this API gives')
     if (typeof a.name !== 'string' || !NAME.test(a.name)) throw at('name: a slug')
     if (!str(a.label, 500) || !str(a.url, 2000)) throw at('label and url are needed')
     for (const k of ['license', 'source_url', 'thumb_url', 'video_url', 'poly'] as const) if (!optStr(a[k], 2000)) throw at(`${k}: text`)
@@ -375,14 +459,30 @@ function checkAsset(a: unknown, i: number): AssetIn {
     const defaults = files.filter(f => f.is_default)
     if (defaults.length > 1) throw at('files: one default')
     if (defaults[0] && defaults[0].url !== a.url) throw at('files: the default file is the asset\'s url')
-    const key = `${a.set_name}/${a.name}`
+    const partsIn = a.parts ?? []
+    if (!Array.isArray(partsIn) || partsIn.length > PARTS_MAX) throw at(`parts: up to ${PARTS_MAX}`)
+    const parts = partsIn.map((p, j) => checkPart(p, (msg: string) => at(`parts[${j}]: ${msg}`)))
+    const key = `${a.source}/${a.name}`
     const json = (v: unknown) => v === undefined || v === null ? null : JSON.stringify(v)
     const row = {
-        kind: a.kind, set_name: a.set_name, name: a.name, label: a.label, tags: JSON.stringify(tags), license: nul(a.license), authors: json(a.authors),
+        kind: a.kind, source: a.source, name: a.name, label: a.label, tags: JSON.stringify(tags), license: nul(a.license), authors: json(a.authors),
         source_url: nul(a.source_url), url: a.url, thumb_url: nul(a.thumb_url), video_url: nul(a.video_url), size: nul(a.size), triangles: nul(a.triangles),
         poly: nul(a.poly), metadata: json(a.metadata), key, status, commercial: nul(a.commercial), attribution: a.attribution, files_main: json(filesMain(files)),
     }
-    return {key, row, created: a.created as string | undefined, files, tags: tags as string[]}
+    return {key, id: a.id as string | undefined, row, created: a.created as string | undefined, files, tags: tags as string[], parts}
+}
+
+function checkPart(p: unknown, at: (msg: string) => HTTPException): PartIn {
+    if (!isObject(p)) throw at('an object')
+    if (!(PART_KINDS as readonly string[]).includes(p.kind as string)) throw at(`kind: one of ${PART_KINDS.join(', ')}`)
+    if (!str(p.name, 500)) throw at('name is needed')
+    if (!optStr(p.role, 40)) throw at('role: text')
+    if (!optStr(p.thumb_url, 2000)) throw at('thumb_url: text')
+    for (const k of ['width', 'height'] as const) if (!optInt(p[k])) throw at(`${k}: an integer`)
+    if (p.metadata !== undefined && p.metadata !== null && !isObject(p.metadata)) throw at('metadata: an object')
+    const extra = Object.keys(p).filter(k => !PART.includes(k) || k === 'asset')
+    if (extra.length) throw at(`unknown fields ${extra.join(', ')} (anything else goes in metadata)`)
+    return {...p, kind: p.kind as string, name: p.name as string}
 }
 
 function checkFile(f: unknown, at: (msg: string) => HTTPException): FileIn {
@@ -437,8 +537,8 @@ function inserts(db: D1Database, table: string, columns: readonly string[], rows
 const newId = () => base64url(crypto.getRandomValues(new Uint8Array(16)))
 
 /**
- * The statements of a write, in one D1 batch (a transaction): each asset's row (a new one, or the one of its set and
- * name updated: its id and created stay), then its files and tags replaced.
+ * The statements of a write, in one D1 batch (a transaction): each asset's row (a new one, or the one of its source and
+ * name updated: its id and created stay), then its files, tags and parts replaced.
  */
 function writeStatements(db: D1Database, assets: AssetIn[]) {
     const out: D1PreparedStatement[] = []
@@ -446,13 +546,16 @@ function writeStatements(db: D1Database, assets: AssetIn[]) {
     for (const a of assets) {
         const withCreated = a.created ? [...cols, 'created'] : [...cols]
         out.push(db.prepare(`INSERT INTO threepipe_assets (id, ${withCreated.join(', ')}) VALUES (${new Array(withCreated.length + 1).fill('?').join(', ')})
-            ON CONFLICT (set_name, name) DO UPDATE SET ${cols.filter(k => k !== 'set_name' && k !== 'name').map(k => `${k} = excluded.${k}`).join(', ')}`)
-            .bind(newId(), ...cols.map(k => a.row[k]), ...a.created ? [a.created] : []))
+            ON CONFLICT (source, name) DO UPDATE SET ${cols.filter(k => k !== 'source' && k !== 'name').map(k => `${k} = excluded.${k}`).join(', ')}`)
+            .bind(a.id ?? newId(), ...cols.map(k => a.row[k]), ...a.created ? [a.created] : []))
         out.push(db.prepare('DELETE FROM threepipe_asset_files WHERE asset = ?').bind(a.key))
         out.push(...inserts(db, 'threepipe_asset_files', FILE_COLUMNS, a.files.map(f => FILE_COLUMNS.map(k =>
             k === 'asset' ? a.key : k === 'map_urls' || k === 'metadata' ? (f[k] ? JSON.stringify(f[k]) : null) : nul(f[k])))))
         out.push(db.prepare('DELETE FROM threepipe_asset_tags WHERE asset = ?').bind(a.key))
         out.push(...inserts(db, 'threepipe_asset_tags', ['asset', 'tag'], a.tags.map(t => [a.key, t])))
+        out.push(db.prepare('DELETE FROM threepipe_asset_parts WHERE asset = ?').bind(a.key))
+        out.push(...inserts(db, 'threepipe_asset_parts', PART, a.parts.map(p => PART.map(k =>
+            k === 'asset' ? a.key : k === 'metadata' ? (p.metadata ? JSON.stringify(p.metadata) : null) : nul(p[k])))))
     }
     return out
 }

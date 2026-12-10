@@ -312,20 +312,26 @@ export default {
             deleteRule: null,
         } as TableRulesExtensionData],
     }, {
-        // The catalog of sample assets (models, HDRIs, materials, textures, scenes): one row per asset, its files in
-        // threepipe_asset_files and its tags in threepipe_asset_tags. Read through our endpoints (src/catalog.ts:
-        // /api/v1/catalog/...), whose queries each use an index below; the teenybase table API of the catalog tables is
-        // admin-only. Written with the admin token through POST /api/v1/catalog/assets (scripts/sample-assets), which writes
-        // an asset's row, files and tags in one D1 batch and derives `key`, `files_main` and the tag rows. Only for finding
-        // assets: the files are read from their URLs with no database. A URL is on our samples bucket
-        // (samples.threepipe.org/<set_name>/<file name of the source>, previews on files.threepipe.org/p/samples/) or anywhere else.
-        // Docs: website/guide/asset-catalog.md
+        // The catalog of sample assets: one row per asset, its files in threepipe_asset_files, its tags in threepipe_asset_tags
+        // and what is inside its file (the textures of a model) in threepipe_asset_parts. Read through our endpoints
+        // (src/catalog.ts: /api/v1/catalog/...), whose queries each use an index below; the teenybase table API of the catalog
+        // tables is admin-only. Written with the admin token through POST /api/v1/catalog/assets (scripts/sample-assets), which
+        // writes an asset's row, files, tags and parts in one D1 batch and derives `key`, `files_main` and the tag rows. Only for
+        // finding assets: the files are read from their URLs with no database. A URL is on our samples bucket
+        // (samples.threepipe.org/<folder>/<file name of the source>, previews on files.threepipe.org/p/samples/<folder>/, where
+        // the folder is the source's name when the file was added) or anywhere else. Docs: website/guide/asset-catalog.md
         name: 'threepipe_assets',
         autoSetUid: true,
         fields: [
             ...baseFields,
-            {name: 'kind', type: 'text', sqlType: 'text', notNull: true}, // model | hdri | material | texture | scene (a composed world or diorama, often built by code)
-            {name: 'set_name', type: 'text', sqlType: 'text', notNull: true}, // khronos, gltf-research-scenes, poly-haven, ...
+            // the viewer that shows it (src/catalog.ts CATALOG_KINDS): model (a 3D view: meshes, worlds, point clouds, splats, 3D
+            // tiles), material (on a shader ball), environment (lights a scene: hdr, exr, jpg, png, webp), texture (an image),
+            // page (an html or md page). Any format can be in any kind: the format only picks the loader. What it is (a world, a
+            // test, a generator) is a tag
+            {name: 'kind', type: 'text', sqlType: 'text', notNull: true},
+            // who made it: threepipe (our own assets), poly-haven, ambientcg, khronos, ... (src/catalog.ts CATALOG_SOURCES).
+            // `set_name` before 2026-12-10: the deploy renames the column (lastName), keeping its values
+            {name: 'source', lastName: 'set_name', type: 'text', sqlType: 'text', notNull: true},
             {name: 'name', type: 'text', sqlType: 'text', notNull: true}, // a slug, the source's name is in `label`
             {name: 'label', type: 'text', sqlType: 'text', notNull: true},
             // tags, authors, files_main and metadata hold JSON text: teenybase checks it is valid JSON
@@ -352,12 +358,15 @@ export default {
             // version, versions [{version, url, date}]: assets we author keep each version's files (<collection>/v1/...), the row
             // points at the latest. Scenes and procedural assets add: recipe {generator, version, params, seed}, generator
             // {url, load_as, seed} (a module GeneratorPlugin builds live), params, presets, views [{name, position, target, fov}],
-            // times, requires, page_url, code_url, frame_ms. Its parts are rows too, linked in threepipe_asset_links.
-            // Its files are not here: threepipe_asset_files (files_main has the default format's resolutions).
+            // times, requires, page_url, code_url, frame_ms. The assets it is made of are rows too, linked in threepipe_asset_links.
+            // Its files are not here: threepipe_asset_files (files_main has the default format's resolutions); nor the textures in
+            // its file: threepipe_asset_parts.
             {name: 'metadata', type: 'json', sqlType: 'json'},
-            // `<set_name>/<name>`: how the files, tags and links tables name the asset. Set by POST /api/v1/catalog/assets; empty
-            // only on rows written before the column (the migration, scripts/sample-assets/migrate-schema.mjs, fills them)
-            {name: 'key', type: 'text', sqlType: 'text', check: 'key IS NULL OR key = set_name || \'/\' || name'},
+            // `<source>/<name>`: how the files, tags, parts and links tables name the asset. Set by POST /api/v1/catalog/assets
+            // (the only writer); empty only on rows written before the column, until scripts/sample-assets/migrate-schema.mjs
+            // writes them again. No CHECK against source and name: teenybase 0.1.1 adds a column before it renames another in
+            // the same migration, so a check naming `source` fails the deploy that renames set_name (no such column: source)
+            {name: 'key', type: 'text', sqlType: 'text'},
             // ok | wip (not final, `url` is on p/ until it is) | broken (doesn't load or render right, why: metadata.broken)
             {name: 'status', type: 'text', sqlType: 'text', notNull: true, default: sqlValue('ok'), check: 'status IN (\'ok\', \'wip\', \'broken\')'},
             // from the licence (every part of an AND, either side of an OR): 1 commercial use allowed, 0 not, empty not known
@@ -370,12 +379,12 @@ export default {
         ],
         // one per query of src/catalog.ts; `key` last, so a page of a list continues after (value, key) in index order
         indexes: [
-            {fields: ['set_name', 'name'], unique: true},
+            {fields: ['source', 'name'], unique: true},
             {fields: ['key'], unique: true},
             {fields: ['kind', 'status', 'name', 'key']},
             {fields: ['kind', 'status', 'created', 'key']},
             {fields: ['status', 'name', 'key']},
-            {fields: ['set_name', 'status', 'name', 'key']},
+            {fields: ['source', 'status', 'name', 'key']},
         ],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
@@ -389,7 +398,7 @@ export default {
     }, {
         // The files of an asset, one row per file: other formats, resolutions, levels of detail, map sets, generator modules,
         // a source .blend next to its GLB. Written with the asset's row (POST /api/v1/catalog/assets replaces them all).
-        // Read by /api/v1/catalog/assets/<set>/<name>[/files], in the order they were written: the default first.
+        // Read by /api/v1/catalog/assets/<source>/<name>[/files], in the order they were written: the default first.
         name: 'threepipe_asset_files',
         autoSetUid: true,
         fields: [
@@ -446,12 +455,48 @@ export default {
             deleteRule: null,
         } as TableRulesExtensionData],
     }, {
-        // Links between sample assets, one row per link, read in both directions: a model `uses` a texture or an HDRI, an
-        // optimized file is `optimized_from` its original, a texture is `part_of` a material. Versions, sizes and formats of one
-        // asset are its files instead. A scene `uses` each model, HDRI and texture it loads (their licences and credits
-        // add up to the scene's), is `generated_by` the generator or kit row that builds it, and a remix or a seed variant is
-        // `derived_from` the asset it starts from. An asset is named by its key, `<set_name>/<name>`. Read in an asset's
-        // links (GET /api/v1/catalog/assets/<set>/<name>); the table API is admin-only, as it writes them.
+        // What is inside an asset's file, one row per part and role: for now the textures of a model (its images, by the
+        // material slot they fill). Not files of their own: `url` of the asset loads them all, `thumb_url` is a small preview.
+        // Written with the asset (POST /api/v1/catalog/assets replaces them all); read in the asset
+        // (GET /api/v1/catalog/assets/<source>/<name>) and searched across assets (GET /api/v1/catalog/parts?kind&role&...).
+        name: 'threepipe_asset_parts',
+        autoSetUid: true,
+        fields: [
+            baseFields[0],
+            {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
+            {name: 'kind', type: 'text', sqlType: 'text', notNull: true}, // texture (src/catalog.ts PART_KINDS)
+            {name: 'name', type: 'text', sqlType: 'text', notNull: true}, // its name in the file (an image's name or URI)
+            // what it is used for: a texture's material slot, baseColor | normal | metallicRoughness | occlusion | emissive |
+            // extension (a material extension's texture); a texture in two slots (an ORM map) is a row for each
+            {name: 'role', type: 'text', sqlType: 'text'},
+            {name: 'width', type: 'integer', sqlType: 'integer'}, // pixels
+            {name: 'height', type: 'integer', sqlType: 'integer'},
+            {name: 'thumb_url', type: 'text', sqlType: 'text'},
+            // JSON object, anything else: hash (of the image's bytes, the same image in several assets), size (bytes), mime
+            {name: 'metadata', type: 'json', sqlType: 'json'},
+        ],
+        // the parts of an asset, in the order written; the parts of a kind (and role) across assets, by asset, in the
+        // order written (rowid ends every index, so a page continues after (asset, rowid))
+        indexes: [
+            {fields: ['asset', 'kind']},
+            {fields: ['kind', 'role', 'asset']},
+            {fields: ['kind', 'asset']},
+        ],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // Links between sample assets, one row per link, read in both directions: a world `uses` a model or an environment, an
+        // optimized file is `optimized_from` its original. Versions, sizes and formats of one asset are its files instead, and
+        // the textures in its file its parts (threepipe_asset_parts). A world `uses` each model and environment it loads
+        // (their licences and credits add up to the world's), is `generated_by` the generator or kit row that builds it, and a
+        // remix or a seed variant is `derived_from` the asset it starts from. An asset is named by its key, `<source>/<name>`. Read in an asset's
+        // links (GET /api/v1/catalog/assets/<source>/<name>); the table API is admin-only, as it writes them.
         name: 'threepipe_asset_links',
         autoSetUid: true,
         fields: [
