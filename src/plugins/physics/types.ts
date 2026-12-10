@@ -342,7 +342,7 @@ export interface IPhysicsPlugin {
 
     // bodies
     hasBody(object: Object3D): boolean
-    /** Reads the body's velocities into the given vectors; false without a body. */
+    /** Reads the body's velocities (the linear one its centre of mass's) into the given vectors; false without a body. */
     getVelocity(object: Object3D, linear?: Vector3, angular?: Vector3): boolean
     /**
      * Reads the body's world pose in the simulation now (after the last step) into the given vectors; false without a
@@ -350,7 +350,7 @@ export interface IPhysicsPlugin {
      * steps of a frame its matrix is behind: code that runs per step (a character's ground probe) reads this.
      */
     getPose(object: Object3D, position?: Vector3, quaternion?: Quaternion): boolean
-    /** Sets the velocities given (null or undefined: unchanged) and wakes the body. */
+    /** Sets the velocities given (the linear one its centre of mass's; null or undefined: unchanged) and wakes the body. */
     setVelocity(object: Object3D, linear?: V3Like | null, angular?: V3Like | null): void
     /** An impulse (mass x velocity) at a world point (default the centre of mass); wakes the body. */
     applyImpulse(object: Object3D, impulse: V3Like, atPoint?: V3Like): void

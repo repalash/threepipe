@@ -95,7 +95,9 @@ physics.reset()
   })
   ```
 - **Mass from density**: cannon-es takes a mass; the plugin sums the colliders' volumes x densities.
-- **`bodyOf(object)`, `shapesOf(component)`, `constraintOf(component)`, `world`** for cannon-es code.
+- **`bodyOf(object)`, `shapesOf(component)`, `constraintOf(component)`, `world`** for cannon-es code. A dynamic body's
+  position is its centre of mass: `cannon.originOf(body)` is its object's origin, and a point in the object's frame is at
+  `point - body.centerOfMassOffset` in the body's (a provider's shape offsets too).
 - **Bodies made with cannon-es in the contract**: `cannon.adoptBody(object, body, {contactEvents, hitEvents, hitThreshold,
   follow})` with a `CANNON.Body` added to `cannon.world` makes it take part as if a component made it: `object` gets the
   body methods (`hasBody`, `getVelocity`, `applyImpulse`...), its shapes' touch, hit and sensor events (none unless
@@ -177,7 +179,11 @@ See `physics.capabilities` ('native', 'emulated' or false):
 | CCD | a fast CCD body's bounding sphere swept along its step's motion; on a hit it is moved to the hit, so the step finds a shallow contact there (motion clamping, as in Bullet) |
 | Revolute limits, prismatic and spherical motors | not supported (warned once) |
 
-cannon-es puts a body's centre of mass at its origin and takes its inertia from its bounding box. Friction is Coulomb's
+cannon-es turns a body about its origin: the plugin moves a dynamic body's origin to its centre of mass (its
+colliders' masses by volume, as on Rapier), so an off-centre collider swings and tips as it should; the object keeps
+its own origin, `getPose` and `setPose` are the object's, the velocity is the centre of mass's (Rapier's `linvel`), and
+the joints' frames stay in the objects' frames. The inertia comes from the colliders (`@threepipe/cannon-es` 0.21.1).
+Friction is Coulomb's
 (mu times each contact's normal force, as on Rapier: a box sliding at 4 m/s on friction 0.5 stops in 1.6 m on both), and
 force caps are in N: `jointMaxForce`, a `jointBuilt` listener's `maxForce`, a revolute motor's `motorMaxForce` (N m).
 Contacts are soft (cannon-es's defaults) and its solver has no warm starting: in a tall stack the contact forces, and
