@@ -103,6 +103,10 @@ curl -sS -X PUT -H "Authorization: Bearer $TP_CLOUD_KEY" -H "x-content-sha256: $
 
 \`DELETE ${api}/api/v1/uploads/<prefix>/<path>\` (your own \`s\`, \`b\`, \`p\` files).
 
+## Findings (staff)
+
+Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any other). Staff list them with \`GET ${api}/api/v1/findings\` (path, url, size, date) and read one as text with \`GET ${api}/api/v1/findings/text/<path>\`; people search them on ${api}/findings.
+
 ## Drive
 
 Your own files, private unless you share them (quota). Each upload is an **item** (a file, or a folder of files that belong together) with a fixed id; folders and names are labels you can change.
