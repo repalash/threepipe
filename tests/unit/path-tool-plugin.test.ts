@@ -704,6 +704,24 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(tp.getCurveVectors(curveOf(s)).map(arr)).toEqual(tangent)
         })
 
+        test('the kept handles of a sharp point stay while another point is made sharp, and through Sharp all', () => {
+            const {plugin, line} = setup()
+            const o = line(bezierPath())
+            plugin.edit(o)
+            const vectors = () => tp.getCurveVectors(curveOf(o)).map(arr)
+            const start = vectors()
+            plugin.setPointSmooth(3, false)
+            plugin.setPointSmooth(0, false)
+            plugin.setPointSmooth(3, true)
+            plugin.setPointSmooth(0, true)
+            expect(vectors()).toEqual(start)
+            // a point that is already sharp keeps its handles through Sharp all
+            plugin.setPointSmooth(3, false)
+            plugin.sharpAll()
+            plugin.smoothAll()
+            expect(vectors()).toEqual(start)
+        })
+
         test('Ctrl-drag a point pulls out mirrored handles, one undo step; a Ctrl-click makes it a corner', () => {
             const {plugin, line, drag, click, undoManager} = setup()
             const lines = twoLines()
@@ -953,6 +971,45 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(w(c0.v2)).toEqual([-1, 0, 2])
             expect(w(c1.v0)).toEqual([0, 0, 2])
             expect(w(c1.v1)).toEqual([1, 0, 2])
+        })
+
+        test('a drag of the other handle of a smooth active end turns its free handle, so the next curve keeps the point smooth', () => {
+            const {plugin, modelRoot, click, drag} = setup({top: true})
+            plugin.draw()
+            click([-2, 0, 0])
+            drag([0, 0, 0], [1, 0, 0])
+            drag([-1, 0, 0], [-1, 0, -1], {shiftKey: true})
+            click([2, 0, 3])
+            const obj = modelRoot.children[0] as any
+            const [c0, c1] = curveOf(obj).curves
+            const w = (v: Vector3) => v.clone().add(obj.position)
+            expect(arr(w(c0.v2))).toEqual([-1, 0, -1])
+            // opposite to the dragged handle, with its length (1)
+            const out = w(c1.v1)
+            expect(out.x).toBeCloseTo(Math.SQRT1_2)
+            expect(out.y).toBeCloseTo(0)
+            expect(out.z).toBeCloseTo(Math.SQRT1_2)
+        })
+
+        test('an undo of a point, and Esc during a drag of the active end, keep its free handle for the next curve', async() => {
+            const {plugin, modelRoot, click, drag, press, ev, screen, key, undoManager} = setup({top: true})
+            plugin.draw()
+            click([-2, 0, 0])
+            drag([0, 0, 0], [1, 0, 0])
+            click([2, 0, 2])
+            const obj = modelRoot.children[0] as any
+            const w = (v: Vector3) => arr(v.clone().add(obj.position))
+            expect(w(curveOf(obj).curves[1].v1)).toEqual([1, 0, 0])
+            undoManager.undo()
+            expect(curveOf(obj).curves).toHaveLength(1)
+            press([0, 0, 0])
+            win.fire('pointermove', ev(screen([0, 0, 1]), {buttons: 1, shiftKey: true}))
+            await key('Escape')
+            win.fire('pointerup', ev(screen([0, 0, 1])))
+            click([2, 0, 2])
+            const [c0, c1] = curveOf(obj).curves
+            expect(w(c0.v3)).toEqual([0, 0, 0])
+            expect(w(c1.v1)).toEqual([1, 0, 0])
         })
 
         test('a click on the line adds a point there (one undo step)', () => {
