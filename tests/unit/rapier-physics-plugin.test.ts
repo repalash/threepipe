@@ -1,6 +1,6 @@
 /**
- * @threepipe/rapier/plugin: RapierPhysicsPlugin with RapierBodyComponent and RapierColliderComponent through
- * threepipe's EntityComponentPlugin. Components are data: they register on start and unregister on stop (which restores
+ * @threepipe/rapier/plugin: RapierPhysicsPlugin with threepipe's core PhysicsBodyComponent and PhysicsColliderComponent
+ * through the EntityComponentPlugin. Components are data: they register on start and unregister on stop (which restores
  * the poses); the plugin's one preFrame loop moves the objects and marks the viewer dirty once, only when something
  * moved. No WebGL: a small viewer with the parts the two plugins use.
  */
@@ -18,6 +18,10 @@ beforeAll(async() => {
 }, 60_000)
 
 interface Listener {order?: number, callback: (e: any) => void}
+
+/** The Rapier body / collider a core component got from the viewer's RapierPhysicsPlugin. */
+const B = (c: any) => c.ctx.viewer.getPlugin('RapierPhysicsPlugin').bodyOf(c.object)
+const C = (c: any) => c.ctx.viewer.getPlugin('RapierPhysicsPlugin').colliderOf(c)
 
 /** A viewer with what EntityComponentPlugin and RapierPhysicsPlugin use. */
 function setup(options: {running?: boolean} = {}) {
@@ -65,14 +69,14 @@ function pile(ctx: ReturnType<typeof setup>, n = 8) {
     const {ecp, add} = ctx
     const ground = add(new Mesh(new BoxGeometry(20, 1, 20)))
     ground.position.y = -0.5
-    ecp.addComponent(ground as any, rp.RapierColliderComponent)
+    ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
     const bodies: Mesh[] = []
     for (let i = 0; i < n; i++) {
         const m = add(new Mesh(i % 2 ? new SphereGeometry(0.4, 12, 8) : new BoxGeometry(0.8, 0.8, 0.8)))
         m.position.set((i % 4) * 1.5 - 2, 2 + Math.floor(i / 4) * 1.5, 0)
         m.rotation.set(0.1 * i, 0.2, 0)
         m.updateMatrix()
-        const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+        const c = ecp.addComponent(m as any, tp.PhysicsBodyComponent).component
         if (i % 2) c.angularDamping = 1.5 // round bodies (Rapier has no rolling resistance)
         bodies.push(m)
     }
@@ -174,15 +178,15 @@ describe('RapierPhysicsPlugin with components', () => {
         const {ecp, add, plugin} = ctx
         const a = add(new Mesh(new BoxGeometry(1, 1, 1)))
         a.userData.physicsMass = 5
-        const ca = ecp.addComponent(a as any, rp.RapierBodyComponent).component
-        expect(ca.body!.mass()).toBeCloseTo(5, 4)
+        const ca = ecp.addComponent(a as any, tp.PhysicsBodyComponent).component
+        expect(B(ca).mass()).toBeCloseTo(5, 4)
         const b = add(new Mesh(new BoxGeometry(1, 1, 1)))
         b.userData.physicsMass = 0
-        const cb = ecp.addComponent(b as any, rp.RapierBodyComponent).component
-        expect(cb.body!.isFixed()).toBe(true)
+        const cb = ecp.addComponent(b as any, tp.PhysicsBodyComponent).component
+        expect(B(cb).isFixed()).toBe(true)
         // an explicit mass wins, and a change rebuilds the body
         ca.mass = 12
-        expect(ca.body!.mass()).toBeCloseTo(12, 4)
+        expect(B(ca).mass()).toBeCloseTo(12, 4)
         expect(plugin.physics!.bindingCount).toBe(2)
     })
 
@@ -194,32 +198,32 @@ describe('RapierPhysicsPlugin with components', () => {
         const m = add(new Mesh(new BoxGeometry(1, 1, 1)))
         m.position.set(0, 20, 0)
         m.updateMatrix()
-        const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+        const c = ecp.addComponent(m as any, tp.PhysicsBodyComponent).component
         c.startAsleep = true
         ecp.start()
         frame()
-        expect(c.body!.isSleeping()).toBe(true)
+        expect(B(c).isSleeping()).toBe(true)
         // hit: moving sideways, awake
-        c.body!.setLinvel({x: 5, y: 0, z: 0}, true)
-        c.body!.setAngvel({x: 0, y: 2, z: 0}, true)
+        B(c).setLinvel({x: 5, y: 0, z: 0}, true)
+        B(c).setAngvel({x: 0, y: 2, z: 0}, true)
         frame()
-        const v0 = c.body!.linvel(), w0 = c.body!.angvel(), x0 = c.body!.translation().x
+        const v0 = B(c).linvel(), w0 = B(c).angvel(), x0 = B(c).translation().x
         c.mass = 12
-        expect(c.body!.mass()).toBeCloseTo(12, 4)
-        expect(c.body!.isSleeping()).toBe(false)
-        expect(c.body!.linvel().x).toBeCloseTo(v0.x, 4)
-        expect(c.body!.linvel().y).toBeCloseTo(v0.y, 4)
-        expect(c.body!.angvel().y).toBeCloseTo(w0.y, 4)
-        expect(c.body!.translation().x).toBeCloseTo(x0, 4)
+        expect(B(c).mass()).toBeCloseTo(12, 4)
+        expect(B(c).isSleeping()).toBe(false)
+        expect(B(c).linvel().x).toBeCloseTo(v0.x, 4)
+        expect(B(c).linvel().y).toBeCloseTo(v0.y, 4)
+        expect(B(c).angvel().y).toBeCloseTo(w0.y, 4)
+        expect(B(c).translation().x).toBeCloseTo(x0, 4)
         // a change that rebuilds the body (Rapier has no setter for canSleep) keeps it moving too
         c.canSleep = false
-        expect(c.body!.isSleeping()).toBe(false)
-        expect(c.body!.linvel().x).toBeCloseTo(v0.x, 4)
-        expect(c.body!.angvel().y).toBeCloseTo(w0.y, 4)
-        expect(c.body!.translation().x).toBeCloseTo(x0, 4)
-        expect(c.body!.mass()).toBeCloseTo(12, 4)
+        expect(B(c).isSleeping()).toBe(false)
+        expect(B(c).linvel().x).toBeCloseTo(v0.x, 4)
+        expect(B(c).angvel().y).toBeCloseTo(w0.y, 4)
+        expect(B(c).translation().x).toBeCloseTo(x0, 4)
+        expect(B(c).mass()).toBeCloseTo(12, 4)
         frame()
-        expect(c.body!.translation().x).toBeGreaterThan(x0)
+        expect(B(c).translation().x).toBeGreaterThan(x0)
     })
 
     test('collider components below a body go on it, placed where their objects are', () => {
@@ -233,28 +237,28 @@ describe('RapierPhysicsPlugin with components', () => {
         const right = add(new Mesh(new SphereGeometry(0.5, 12, 8)), group)
         right.position.set(2, 0, 0)
         group.updateMatrixWorld(true)
-        const cl = ecp.addComponent(left as any, rp.RapierColliderComponent).component
-        const cr = ecp.addComponent(right as any, rp.RapierColliderComponent).component
-        expect(cl.collider).toBeTruthy() // no body yet: a fixed collider
-        expect(cl.collider!.parent()).toBeNull()
-        const body = ecp.addComponent(group as any, rp.RapierBodyComponent).component
-        expect(body.body!.numColliders()).toBe(2)
-        expect(cl.collider!.parent()).toBe(body.body)
-        expect(cr.collider!.parent()).toBe(body.body)
-        const t = cl.collider!.translation()
+        const cl = ecp.addComponent(left as any, tp.PhysicsColliderComponent).component
+        const cr = ecp.addComponent(right as any, tp.PhysicsColliderComponent).component
+        expect(C(cl)).toBeTruthy() // no body yet: a fixed collider
+        expect(C(cl).parent()).toBeNull()
+        const body = ecp.addComponent(group as any, tp.PhysicsBodyComponent).component
+        expect(B(body).numColliders()).toBe(2)
+        expect(C(cl).parent()).toBe(B(body))
+        expect(C(cr).parent()).toBe(B(body))
+        const t = C(cl).translation()
         expect([t.x, t.y, t.z].map(v => +v.toFixed(5))).toEqual([-2, 5, 0])
-        expect(cr.collider!.shape.type).toBe(RAPIER.ShapeType.Ball)
+        expect(C(cr).shape.type).toBe(RAPIER.ShapeType.Ball)
         // the fixed colliders they were are gone (2 colliders in the world, both on the body)
         frame()
         expect(plugin.physics!.world.colliders.len()).toBe(2)
         // removing one collider component rebuilds the body's colliders
         ecp.removeComponent(right as any, cr.uuid)
-        expect(body.body!.numColliders()).toBe(1)
+        expect(B(body).numColliders()).toBe(1)
         // removing the body component while playing: the left collider becomes a fixed collider again
         ecp.removeComponent(group as any, body.uuid)
         frame()
-        expect(cl.collider).toBeTruthy()
-        expect(cl.collider!.parent()).toBeNull()
+        expect(C(cl)).toBeTruthy()
+        expect(C(cl).parent()).toBeNull()
         expect(plugin.physics!.world.colliders.len()).toBe(1)
         expect(plugin.physics!.world.bodies.len()).toBe(0)
     })
@@ -268,16 +272,16 @@ describe('RapierPhysicsPlugin with components', () => {
         const b = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
         b.position.set(2, 3, 0)
         group.updateMatrixWorld(true)
-        ecp.addComponent(a as any, rp.RapierColliderComponent)
-        const cb = ecp.addComponent(b as any, rp.RapierColliderComponent).component
-        const fixed = ecp.addComponent(group as any, rp.RapierBodyComponent).component
-        fixed.type = 'fixed'
-        expect(fixed.body!.numColliders()).toBe(2)
-        const own = ecp.addComponent(b as any, rp.RapierBodyComponent).component
+        ecp.addComponent(a as any, tp.PhysicsColliderComponent)
+        const cb = ecp.addComponent(b as any, tp.PhysicsColliderComponent).component
+        const fixed = ecp.addComponent(group as any, tp.PhysicsBodyComponent).component
+        fixed.type = 'static'
+        expect(B(fixed).numColliders()).toBe(2)
+        const own = ecp.addComponent(b as any, tp.PhysicsBodyComponent).component
         // b's collider is on its own body only: none left on the fixed body above
-        expect(own.body!.numColliders()).toBe(1)
-        expect(cb.collider!.parent()).toBe(own.body)
-        expect(fixed.body!.numColliders()).toBe(1)
+        expect(B(own).numColliders()).toBe(1)
+        expect(C(cb).parent()).toBe(B(own))
+        expect(B(fixed).numColliders()).toBe(1)
         frame()
         expect(plugin.physics!.world.colliders.len()).toBe(2)
         // b falls (nothing invisible holds it up)
@@ -292,15 +296,15 @@ describe('RapierPhysicsPlugin with components', () => {
         const b = add(new Mesh(new BoxGeometry(1, 1, 1)), group)
         b.position.set(0, 3, 0)
         group.updateMatrixWorld(true)
-        ecp.addComponent(b as any, rp.RapierColliderComponent)
-        const fixed = ecp.addComponent(group as any, rp.RapierBodyComponent).component
-        fixed.type = 'fixed'
+        ecp.addComponent(b as any, tp.PhysicsColliderComponent)
+        const fixed = ecp.addComponent(group as any, tp.PhysicsBodyComponent).component
+        fixed.type = 'static'
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
         try {
-            const own = ecp.addComponent(b as any, rp.RapierBodyComponent).component
-            expect(own.body!.numColliders()).toBe(1)
+            const own = ecp.addComponent(b as any, tp.PhysicsBodyComponent).component
+            expect(B(own).numColliders()).toBe(1)
             // the group's own geometry is none: no box around the child's mesh on the fixed body
-            expect(fixed.body!.numColliders()).toBe(0)
+            expect(B(fixed).numColliders()).toBe(0)
             frame()
             expect(plugin.physics!.world.colliders.len()).toBe(1)
             for (let i = 0; i < 30; i++) frame()
@@ -318,14 +322,14 @@ describe('RapierPhysicsPlugin with components', () => {
         child.position.set(0, 3, 0)
         group.updateMatrixWorld(true)
         // no collider components: the group's body gets a box around its meshes (the child's)
-        const fixed = ecp.addComponent(group as any, rp.RapierBodyComponent).component
-        fixed.type = 'fixed'
-        expect(fixed.body!.numColliders()).toBe(1)
+        const fixed = ecp.addComponent(group as any, tp.PhysicsBodyComponent).component
+        fixed.type = 'static'
+        expect(B(fixed).numColliders()).toBe(1)
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
         try {
-            const own = ecp.addComponent(child as any, rp.RapierBodyComponent).component
-            expect(own.body!.numColliders()).toBe(1)
-            expect(fixed.body!.numColliders()).toBe(0)
+            const own = ecp.addComponent(child as any, tp.PhysicsBodyComponent).component
+            expect(B(own).numColliders()).toBe(1)
+            expect(B(fixed).numColliders()).toBe(0)
             frame()
             expect(plugin.physics!.world.colliders.len()).toBe(1)
             for (let i = 0; i < 30; i++) frame()
@@ -333,7 +337,7 @@ describe('RapierPhysicsPlugin with components', () => {
             // the child's body removed while playing: its mesh is the group's again
             ecp.removeComponent(child as any, own.uuid)
             frame()
-            expect(fixed.body!.numColliders()).toBe(1)
+            expect(B(fixed).numColliders()).toBe(1)
             expect(plugin.physics!.world.colliders.len()).toBe(1)
         } finally {
             warn.mockRestore()
@@ -349,23 +353,23 @@ describe('RapierPhysicsPlugin with components', () => {
             child.position.set(0, 3, 0)
             group.updateMatrixWorld(true)
             // a collider component on the group (no geometry of its own): a box around its meshes, the child's
-            const cg = ecp.addComponent(group as any, rp.RapierColliderComponent).component
-            const fixed = withBody ? ecp.addComponent(group as any, rp.RapierBodyComponent).component : null
-            if (fixed) fixed.type = 'fixed'
-            expect(cg.collider).toBeTruthy()
+            const cg = ecp.addComponent(group as any, tp.PhysicsColliderComponent).component
+            const fixed = withBody ? ecp.addComponent(group as any, tp.PhysicsBodyComponent).component : null
+            if (fixed) fixed.type = 'static'
+            expect(C(cg)).toBeTruthy()
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
             try {
-                const own = ecp.addComponent(child as any, rp.RapierBodyComponent).component
+                const own = ecp.addComponent(child as any, tp.PhysicsBodyComponent).component
                 frame()
                 // the group's box no longer covers the child: no collider left from the group's meshes
-                expect(cg.collider).toBeNull()
+                expect(C(cg)).toBeNull()
                 expect(plugin.physics!.world.colliders.len()).toBe(1)
                 for (let i = 0; i < 30; i++) frame()
                 expect(child.position.y).toBeLessThan(2.5)
                 // the child's body removed: the group's box covers the child again
                 ecp.removeComponent(child as any, own.uuid)
                 frame()
-                expect(cg.collider).toBeTruthy()
+                expect(C(cg)).toBeTruthy()
                 expect(plugin.physics!.world.colliders.len()).toBe(1)
             } finally {
                 warn.mockRestore()
@@ -377,12 +381,12 @@ describe('RapierPhysicsPlugin with components', () => {
         const ctx = setup({running: true})
         const {ecp, add, frame} = ctx
         const m = add(new Mesh(new BoxGeometry(2, 0.5, 2)))
-        const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+        const c = ecp.addComponent(m as any, tp.PhysicsBodyComponent).component
         c.type = 'kinematic'
-        expect(c.body!.isKinematic()).toBe(true)
+        expect(B(c).isKinematic()).toBe(true)
         m.position.set(1, 2, 3)
         frame()
-        const t = c.body!.translation()
+        const t = B(c).translation()
         expect([t.x, t.y, t.z].map(v => +v.toFixed(5))).toEqual([1, 2, 3])
         expect(m.position.toArray()).toEqual([1, 2, 3])
     })
@@ -405,7 +409,7 @@ describe('RapierPhysicsPlugin with components', () => {
         const {plugin, frame, viewer, add, ecp} = ctx
         const m = add(new Mesh(new BoxGeometry(1, 1, 1)))
         m.position.y = 10
-        ecp.addComponent(m as any, rp.RapierBodyComponent)
+        ecp.addComponent(m as any, tp.PhysicsBodyComponent)
         frame()
         let delta = 0
         viewer.plugins.ProgressivePlugin = {postFrameConvergedRecordingDelta: () => delta}
@@ -460,14 +464,14 @@ describe('RapierPhysicsPlugin with components', () => {
             const {ecp, add, plugin, frame} = ctx
             const ground = add(new Mesh(new BoxGeometry(20, 1, 20)))
             ground.position.y = -0.5
-            ecp.addComponent(ground as any, rp.RapierColliderComponent)
+            ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
             const boxes: Mesh[] = []
-            const comps: InstanceType<typeof rp.RapierBodyComponent>[] = []
+            const comps: InstanceType<typeof tp.PhysicsBodyComponent>[] = []
             for (let i = 0; i < 5; i++) {
                 const m = add(new Mesh(new BoxGeometry(1, 1, 1)))
                 m.position.set(0, 0.5 + i, 0)
                 m.updateMatrix()
-                const c = ecp.addComponent(m as any, rp.RapierBodyComponent).component
+                const c = ecp.addComponent(m as any, tp.PhysicsBodyComponent).component
                 c.startAsleep = asleep
                 comps.push(c)
                 boxes.push(m)
@@ -487,7 +491,7 @@ describe('RapierPhysicsPlugin with components', () => {
         for (let i = 0; i < 60; i++) still.ctx.frame()
         still.boxes.forEach((m, i) => expect(m.position.y).toBe(ys[i]))
         // a hit wakes it
-        still.comps[4].body!.applyImpulse({x: 20, y: 0, z: 0}, true)
+        B(still.comps[4]).applyImpulse({x: 20, y: 0, z: 0}, true)
         for (let i = 0; i < 30; i++) still.ctx.frame()
         expect(still.boxes[4].position.x).toBeGreaterThan(0.1)
         const awake = column(false)
@@ -500,18 +504,18 @@ describe('RapierPhysicsPlugin with components', () => {
         ecp.start()
         const ground = add(new Mesh(new BoxGeometry(20, 1, 20)))
         ground.position.y = -0.5
-        ecp.addComponent(ground as any, rp.RapierColliderComponent)
+        ecp.addComponent(ground as any, tp.PhysicsColliderComponent)
         const box = (x: number) => { const m = add(new Mesh(new BoxGeometry(1, 1, 1))); m.position.set(x, 0.5, 0); m.updateMatrix(); return m }
-        const placed = ecp.addComponent<typeof rp.RapierBodyComponent>(box(0) as any, {type: rp.RapierBodyComponent.ComponentType, state: {startAsleep: true}}).component
-        const late = ecp.addComponent(box(3) as any, rp.RapierBodyComponent).component
+        const placed = ecp.addComponent<typeof tp.PhysicsBodyComponent>(box(0) as any, {type: tp.PhysicsBodyComponent.ComponentType, state: {startAsleep: true}}).component
+        const late = ecp.addComponent(box(3) as any, tp.PhysicsBodyComponent).component
         late.startAsleep = true
         frame()
         expect(placed.startAsleep).toBe(true)
-        expect(placed.body!.isSleeping()).toBe(true)
-        expect(late.body!.isSleeping()).toBe(false)
+        expect(B(placed).isSleeping()).toBe(true)
+        expect(B(late).isSleeping()).toBe(false)
     })
 
-    test('removing the plugin unregisters the components and restores the poses', () => {
+    test('removing the plugin removes the bodies and restores the poses; the components stay (data)', () => {
         const ctx = setup({running: true})
         const {plugin, frame, viewer} = ctx
         const {bodies} = pile(ctx, 2)

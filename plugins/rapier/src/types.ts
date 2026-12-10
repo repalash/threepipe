@@ -118,8 +118,34 @@ export interface ColliderOptions {
      * every step (m g), so a threshold of 0 reports every resting contact every step.
      */
     impactThreshold?: number
-    /** Report contact start and stop through {@link RapierPhysics.onCollision} (always on for sensors). */
+    /**
+     * Report contact start and stop through {@link RapierPhysics.onCollision} (always on for sensors), touches of
+     * kinematic and fixed bodies included.
+     */
     collisionEvents?: boolean
+    /**
+     * Rapier's active hooks (`RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS`...): the collider's pairs go through the world's
+     * physics hooks each step, so {@link RapierPhysics.contactFilters} decide whether they are solved (one-way platforms,
+     * a body passing through its own parts).
+     */
+    activeHooks?: RAPIER.ActiveHooks
+    /**
+     * Rapier's solver groups, packed as {@link collisionGroups} packs them (`collisionGroups(membership, filter)`): a pair
+     * whose solver groups don't match still collides (contacts, events, queries) but pushes nothing. Default all.
+     */
+    solverGroups?: number
+    /**
+     * How the friction of a contact pair is combined (Rapier's default: the average); wins over {@link frictionMin}.
+     * Rapier uses the rule of higher priority of the two colliders (Average < Min < Multiply < Max).
+     */
+    frictionCombineRule?: RAPIER.CoefficientCombineRule
+    /** How the restitution of a contact pair is combined (Rapier's default: the average). */
+    restitutionCombineRule?: RAPIER.CoefficientCombineRule
+    /**
+     * Rapier's contact skin (m, default 0): contacts start this far apart, which steadies thin and fast shapes
+     * (at the cost of a visible gap).
+     */
+    contactSkin?: number
 }
 
 /**

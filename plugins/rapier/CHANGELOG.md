@@ -10,6 +10,6 @@ All notable changes to this package will be documented in this file.
 
 ### Added
 
-- First version. `RapierPhysics` (plain three.js): a fixed-step Rapier world made with your Rapier module (`RapierPhysics.create(RAPIER)`), objects bound to bodies with interpolation (`bind`, `drive`), impact and collision events (`onImpact`, `onCollision`), contact filters, CCD, colliders from meshes (`addObject`, `objectColliderDesc`, `createFixedColliders`) and `RapierDebugView`.
-- `@threepipe/rapier/plugin`: `RapierPhysicsPlugin` with `RapierBodyComponent` and `RapierColliderComponent` through the `EntityComponentPlugin`, with UI and serialization. Stopping the components restores the poses from before the start.
+- First version. `RapierPhysics` (plain three.js): a fixed-step Rapier world made with your Rapier module (`RapierPhysics.create(RAPIER)`), objects bound to bodies with interpolation (`bind`, `drive`), impact and collision events, contact filters, CCD, colliders from meshes (`addObject`, `objectColliderDesc`, `createFixedColliders`) and `RapierDebugView`.
+- `@threepipe/rapier/plugin`: `RapierPhysicsPlugin`, implementing threepipe's `IPhysicsPlugin` on the core physics components, with UI and serialization, queries, events, joints, Rapier's character controller, `adoptBody` and `adoptColliders` for bodies and colliders made with Rapier's API.
 - Example: `examples/rapier-physics-plugin`.

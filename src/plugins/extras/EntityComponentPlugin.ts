@@ -12,6 +12,11 @@ import {
 } from './components'
 import {ViewerEventMap} from '../../viewer/ThreeViewer'
 import {teardownComponent} from './components/setupComponent'
+import {PhysicsBodyComponent} from '../physics/components/PhysicsBodyComponent'
+import {PhysicsColliderComponent} from '../physics/components/PhysicsColliderComponent'
+import {PhysicsJointComponent} from '../physics/components/PhysicsJointComponent'
+import {CharacterControllerComponent} from '../physics/components/CharacterControllerComponent'
+import {RagdollComponent} from '../physics/components/RagdollComponent'
 
 export type FunctionPropertyNames<T> = {
     [K in keyof T]: T[K] extends (((...args: any[]) => any)|undefined) ? K : never;
@@ -132,9 +137,18 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
 
     static UserDataKey = EntityComponentPlugin.PluginType
 
+    /**
+     * Component types every EntityComponentPlugin knows from the start: the core physics components (plain data that
+     * any physics plugin reads), so a scene saved with them loads as them whichever physics plugin (or none) is added.
+     */
+    static DefaultComponentTypes: TObject3DComponent[] = [
+        PhysicsBodyComponent, PhysicsColliderComponent, PhysicsJointComponent, CharacterControllerComponent, RagdollComponent,
+    ]
+
     constructor(running = true) {
         super()
         this.componentTypes.set(Object3DComponent.ComponentType, Object3DComponent)
+        for (const t of EntityComponentPlugin.DefaultComponentTypes) this.componentTypes.set(t.ComponentType, t)
         this._running = running
     }
 
@@ -203,18 +217,27 @@ export class EntityComponentPlugin extends AViewerPluginSync<EntityComponentPlug
     }
 
     /**
-     * Calls a frame hook on the components, in their run order; true when one returned true (asks for a render). A
+     * Calls the components' `fixedUpdate(dt)` in their run order, while running. For the physics plugin, before each of
+     * its fixed steps (other code that steps a fixed clock may call it too).
+     */
+    fixedUpdate(dt: number) {
+        if (this.isDisabled() || !this._running) return
+        this._runHook(this._orderedComponents(), 'fixedUpdate', dt)
+    }
+
+    /**
+     * Calls a hook on the components, in their run order; true when one returned true (asks for a render). A
      * component that doesn't override the hook is passed over: the base's is empty, and calling it for every component
      * every frame cost 128 us a frame for 2000 components that do nothing.
      */
-    private _runHook(comps: readonly Object3DComponent[], hook: 'preFrame' | 'update', e: ViewerEventMap['preFrame']) {
+    private _runHook(comps: readonly Object3DComponent[], hook: 'preFrame' | 'update' | 'fixedUpdate', e: ViewerEventMap['preFrame'] | number) {
         const empty = Object3DComponent.prototype[hook]
         let dirty = false
         for (const comp of comps) {
             const fn = comp[hook]
             if (fn === empty || typeof fn !== 'function' || !this._live.has(comp)) continue
             try {
-                if (fn.call(comp, e)) dirty = true
+                if ((fn as (e: unknown) => boolean | void).call(comp, e)) dirty = true
             } catch (err) {
                 console.error(`EntityComponentPlugin: Error in component ${comp.constructor.ComponentType} handling ${hook}`, comp, err)
             }
