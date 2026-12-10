@@ -1,16 +1,20 @@
 // The catalog's tables in threepipe cloud (services/cloud/teenybase.ts, src/catalog.ts): reading them with the admin token,
-// and writing assets through POST /api/v1/catalog/assets, which writes an asset's row, its files and its tags in one D1
+// and writing assets through POST /api/v1/catalog/assets, which writes an asset's row, its files, tags and parts in one D1
 // batch. Shared by insert-catalog.mjs, migrate-schema.mjs and the patch scripts.
 //
 // An asset as it is written (the endpoint derives `key`, `files_main` and the tag rows from it):
-//   {kind, set_name, name, label, tags: [...], license, authors: [...], source_url, url, thumb_url, video_url, size,
-//    triangles, poly, status, commercial, attribution, metadata: {...}, files: [{format, url, is_default, ...}]}
-// A row of catalog.json (build-catalog.mjs) and a row of the tables before 2026-12-07 have the older shape: JSON text
-// columns, the files in metadata.files and the status as a tag. toAsset() turns one into an asset.
+//   {kind, source, name, label, tags: [...], license, authors: [...], source_url, url, thumb_url, video_url, size,
+//    triangles, poly, status, commercial, attribution, metadata: {...}, files: [{format, url, is_default, ...}],
+//    parts: [{kind: 'texture', name, role, width, height, thumb_url, metadata}], id?, created?}
+// kind is the viewer that shows it (CATALOG_KINDS below), source who made it; the key is `<source>/<name>`.
+// A row of catalog.json (build-catalog.mjs) has an older shape: JSON text columns, the files in metadata.files and the
+// status as a tag. toAsset() turns one into an asset.
 import fs from 'node:fs'
 
+/** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page']
 /** Columns of an asset row that are copied as they are */
-const COPY = ['kind', 'set_name', 'name', 'label', 'license', 'source_url', 'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly']
+const COPY = ['kind', 'source', 'name', 'label', 'license', 'source_url', 'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly']
 /** A file's own fields (threepipe_asset_files); anything else of a file goes into its metadata */
 const FILE_FIELDS = ['format', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls', 'normal_convention']
 /** Tags that are the status now (a column): `broken` wins over `wip` */
@@ -93,13 +97,15 @@ export function toFile(f) {
 }
 
 /**
- * An asset to write from a row in the older shape (catalog.json, or the tables before 2026-12-07): the files out of
- * metadata.files, the status out of the tags, commercial and attribution from the licence. `problems` lists what
- * stops it (nothing is written for such a row); `created` is kept when `keepCreated`.
+ * An asset to write from a row in the older shape (catalog.json, or a row migrate-schema converted): the files out of
+ * metadata.files, the status out of the tags, commercial and attribution from the licence, its parts as they are.
+ * `problems` lists what stops it (nothing is written for such a row); `created` and the row's `id` are kept when
+ * `keepCreated` (a copy, or the migration).
  */
 export function toAsset(row, {keepCreated = false} = {}) {
     const problems = []
-    const id = `${row.set_name}/${row.name}`
+    const id = `${row.source}/${row.name}`
+    if (!CATALOG_KINDS.includes(row.kind)) problems.push(`kind ${row.kind}: one of ${CATALOG_KINDS.join(', ')}`)
     let tags = [], metadata = {}, authors = null
     try { tags = parse(row.tags, []) } catch { problems.push('tags are not JSON') }
     try { metadata = parse(row.metadata, {}) } catch { problems.push('metadata is not JSON') }
@@ -116,6 +122,9 @@ export function toAsset(row, {keepCreated = false} = {}) {
     const defaults = files.filter(f => f.is_default)
     if (files.length && defaults.length !== 1) problems.push(`${defaults.length} default files`)
     if (defaults[0] && defaults[0].url !== row.url) problems.push(`the default file is not the url (${defaults[0].url})`)
+    let parts = []
+    try { parts = parse(row.parts, []) } catch { problems.push('parts are not JSON') }
+    if (!Array.isArray(parts)) { problems.push('parts are not an array'); parts = [] }
     const status = statusOf(tags)
     const asset = {
         ...Object.fromEntries(COPY.map(k => [k, row[k] ?? null])),
@@ -125,13 +134,15 @@ export function toAsset(row, {keepCreated = false} = {}) {
         ...licenceTerms(row.license),
         metadata: rest,
         files,
+        parts,
         ...keepCreated && row.created ? {created: row.created} : {},
+        ...keepCreated && row.id ? {id: row.id} : {},
     }
     return {id, asset, problems}
 }
 
-/** An asset read from the tables (a row and its file rows, the newer shape), to write again after a change */
-export function fromTables(row, files) {
+/** An asset read from the tables (a row, its file rows and parts, the newer shape), to write again after a change */
+export function fromTables(row, files, parts = []) {
     const asset = {...Object.fromEntries(COPY.map(k => [k, row[k] ?? null]))}
     asset.tags = parse(row.tags, [])
     asset.authors = parse(row.authors, null)
@@ -147,6 +158,7 @@ export function fromTables(row, files) {
         out.is_default = !!f.is_default
         return out
     })
+    asset.parts = parts.map(p => { const out = {...p}; delete out.asset; return out })
     return asset
 }
 
@@ -183,27 +195,29 @@ export async function selectAll(api, table, {where, token, select} = {}) {
     }
 }
 
-/** The assets of a `where` on threepipe_assets with their files (fromTables), for a script that changes and writes them */
+/**
+ * The assets of a `where` on threepipe_assets with their files and parts (fromTables), for a script that changes and
+ * writes them (a write replaces the files, tags and parts, so all of them are read).
+ */
 export async function readAssets(api, token, where) {
     const rows = await selectAll(api, 'threepipe_assets', {where, token})
     if (rows.some(r => !r.key)) throw new Error(`${rows.filter(r => !r.key).length} rows have no key: run npm run assets:migrate-schema first`)
-    // the files in the order they were written (the default first): the catalog's own endpoint gives that order, the
-    // table API only orders by a column
-    const files = new Map()
+    // the files and parts in the order they were written (the default file first): the catalog's own endpoint gives that
+    // order, the table API only orders by a column
+    const read = new Map()
     const queue = [...rows]
     await Promise.all(Array.from({length: 8}, async() => {
         while (queue.length) {
             const r = queue.shift()
-            const path = `${encodeURIComponent(r.set_name)}/${encodeURIComponent(r.name)}`
-            const res = await call(`${api}/api/v1/catalog/assets/${path}/files`, {headers: {authorization: `Bearer ${token}`}}, `${r.key} files`)
-            files.set(r.key, res.files)
+            const path = `${encodeURIComponent(r.source)}/${encodeURIComponent(r.name)}`
+            read.set(r.key, await call(`${api}/api/v1/catalog/assets/${path}`, {headers: {authorization: `Bearer ${token}`}}, `${r.key}`))
         }
     }))
-    return rows.map(r => fromTables(r, files.get(r.key)))
+    return rows.map(r => fromTables(r, read.get(r.key).files, read.get(r.key).parts ?? []))
 }
 
-/** Statements the endpoint runs for an asset (its row, two deletes, the inserts of its files and tags), to fill a request */
-const statementsOf = a => 3 + Math.ceil(a.files.length / 5) + Math.ceil(a.tags.length / 33)
+/** Statements the endpoint runs for an asset (its row, three deletes, the inserts of its files, tags and parts), to fill a request */
+const statementsOf = a => 4 + Math.ceil(a.files.length / 5) + Math.ceil(a.tags.length / 33) + Math.ceil((a.parts?.length ?? 0) / 11)
 const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
 
 /** Requests of at most 100 assets and 800 statements each */
@@ -230,7 +244,7 @@ export async function writeAssets(api, token, assets, {atOnce = 4, log = console
             const batch = queue.shift()
             try {
                 await call(`${api}/api/v1/catalog/assets`, {method: 'POST', headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
-                    body: JSON.stringify({assets: batch})}, `write ${batch[0].set_name}/${batch[0].name} (+${batch.length - 1})`)
+                    body: JSON.stringify({assets: batch})}, `write ${batch[0].source}/${batch[0].name} (+${batch.length - 1})`)
             } catch (e) {
                 failures.push(e.message)
             }

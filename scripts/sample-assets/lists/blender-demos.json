@@ -3,7 +3,7 @@
     "tag": "blender-demo",
     "assets": [
         {
-            "set": "blender",
+            "source": "blender",
             "name": "classroom",
             "label": "Classroom (by Christophe Seux)",
             "link": true,
@@ -35,7 +35,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene '_mainScene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'renderCam') and punctual lights, textures embedded, no compression (13.5 MB). The .blend is not packed: its textures and linked asset files are next to it in blender.org's zip, and packing them would mean saving the file with Blender 5.3 (a newer file version); the zip is hosted as it is (70.3 MB). Not in the GLB: 2 area lights (glTF has none); the world (glTF has no environment): a background colour; 12 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 8 of 38 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 36 materials; displacement in 2 materials; 0 of the file's 50 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "fishy-cat",
             "label": "Fishy Cat (Blender 2.74 splash, by Manu Jarvinen)",
             "link": true,
@@ -67,7 +67,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene_cat' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'CAM_camera1') and punctual lights, textures embedded, no compression (49.2 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 79.1 MB; 34.5 MB to 29.8 MB). Not in the GLB: the world (glTF has no environment): TexGradient, TexNoise texture; hair strands: cat (long_hair), cat (short_hair); grass: 55% of its 13111 particle instances (the viewport amount; the exporter reads the viewport); 12 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 6 of 16 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 13 materials; 0 of the file's 2 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "cube-diorama",
             "label": "Cube Diorama (by Blender Studio)",
             "link": true,
@@ -99,7 +99,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Cube Diorama' at frame 0, objects that render (left out: 34 objects of collections excluded from the view layer: Art Supplies - Brushes, Art Supplies - Palette, Bird Cage, Curtains, Display Case, Dresser, ...), modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (64.7 MB). The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 11.7 MB). Not in the GLB: 3 area lights (glTF has none); the world (glTF has no environment): TexWhiteNoise texture; 34 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 14 of 46 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 12 materials; written as 8-bit PNG by the exporter: rug_pattern; 4 of the file's 15 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "monster-under-the-bed",
             "label": "Monster Under The Bed (by Metin Seven)",
             "link": true,
@@ -133,7 +133,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (37.3 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 116.1 MB; 78.1 MB to 78.0 MB). Not in the GLB: 9 area lights (glTF has none); the world (glTF has no environment): a background colour; 2 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 4 of 19 materials; displacement in 1 materials; 6 of the file's 22 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "wasp-bot",
             "label": "Wasp Bot (by Emiliano Colantoni)",
             "link": true,
@@ -165,7 +165,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (64.6 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 121.1 MB; 60.7 MB to 61.3 MB). Not in the GLB: 2 area lights (glTF has none); the world (glTF has no environment): a background colour; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 3 materials; 6 of the file's 10 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "ember-forest",
             "label": "Ember Forest (by Mike Pan)",
             "link": true,
@@ -198,7 +198,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 105, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (22.8 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 109.7 MB; 74.3 MB to 68.5 MB). Not in the GLB: the world (glTF has no environment): TexEnvironment, TexNoise texture; procedural textures in 1 of 3 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 2 materials; written as 8-bit PNG by the exporter: pond_bridge_night_4k.hdr; 0 of the file's 4 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "race-spaceship",
             "label": "Race Spaceship (by Alessandro Chiffi / ONdata Studio)",
             "link": true,
@@ -231,7 +231,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (10.9 MB). The .blend recompressed from gzip to zstd as Blender saves compressed files (lossless: decompressed, the same bytes as blender.org's file, 38.6 MB; 18.4 MB to 18.4 MB). Not in the GLB: 7 area lights (glTF has none); the world (glTF has no environment): TexEnvironment texture; 15 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 10 materials; images missing in the source file itself: fx3_Panels_Bump2.jpg; 2 of the file's 4 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "cozy-kitchen",
             "label": "Cozy Kitchen (Blender 3.5 splash, by Nicole Morena)",
             "link": true,
@@ -263,7 +263,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Main' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'CAM-wide') and punctual lights, textures embedded, no compression (65.2 MB). The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 7.7 MB). Not in the GLB: 6 area lights (glTF has none); the world (glTF has no environment): a background colour; 42 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 62 of 174 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 12 materials; 4 of the file's 4 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "gaku",
             "label": "Gaku (Blender 4.0 splash, by Gaku Tada)",
             "link": true,
@@ -298,7 +298,7 @@
     "over_limit_note": "Rows whose GLB is over the 90 MB upload limit, so it can't be hosted (Blender's export, lossless, nothing shrunk): build-catalog reads only assets, so these stay out of the catalog until a decision. Their .blend or zip is in alt_files as for the other rows.",
     "over_limit": [
         {
-            "set": "blender",
+            "source": "blender",
             "name": "agent-327-barbershop",
             "label": "Agent 327 Barbershop (Blender Animation Studio)",
             "link": true,
@@ -330,7 +330,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (223.8 MB). Over the 90 MB upload limit: not hosted. The .blend is not hosted: 124.1 MB with zstd (lossless), over the 90 MB limit; the row links blender.org's file. Not in the GLB: 7 area lights (glTF has none); the world (glTF has no environment): a background colour; hair strands: GEO-broom_strands (ParticleSystem), GEO-shaving_brush_strands (ParticleSystem), GEO-shaving_brush_strands.001 (ParticleSystem), GEO-shaving_brush_strands.002 (ParticleSystem); 134 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 81 of 263 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 260 materials; displacement in 59 materials; volume shaders in 1 materials; images missing in the source file itself: agent_face_bruises_color, agent_face_bump, agent_face_color, agent_face_spec, Dirt_Patch_512.png, generic_scratches.png, guilder_ornament.png; written as 8-bit PNG by the exporter: cash_register_bump.exr, cash_register_drawer_bump.exr, heater_bump.exr; 0 of the file's 189 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "barcelona-pavillion",
             "label": "Barcelona Pavillion (by eMirage)",
             "link": true,
@@ -364,7 +364,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene '2- time: sunset' at frame 1, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (354.8 MB). Over the 90 MB upload limit: not hosted. The .blend is not packed: its textures are next to it in blender.org's zip, and packing them would mean saving the file with Blender 5.3 (a newer file version); the zip is hosted as it is (24.7 MB). Not in the GLB: the world (glTF has no environment): TexImage, TexSky texture; 6 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 2 of 15 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 14 materials; displacement in 1 materials; images missing in the source file itself: Mies-BCN_M11.jpg; 1 of the file's 15 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "scanlands",
             "label": "Scanlands (Blender 3.3 splash, by Piotr Krynski)",
             "link": true,
@@ -396,7 +396,7 @@
             "changes": "GLB exported by Blender 5.3.0 (Khronos glTF Blender I/O v5.3.43) with scripts/sample-assets/blender-export-glb.py: the scene 'Scene' at frame 0, objects that render, modifiers applied as the viewport evaluates them, cameras (active: 'Camera') and punctual lights, textures embedded, no compression (357.8 MB). Over the 90 MB upload limit: not hosted. The .blend is blender.org's file unchanged (already zstd with Blender's seek table, 84.9 MB). Not in the GLB: the world (glTF has no environment): TexEnvironment texture; 5 modifier settings where render differs from the viewport (Subdivision levels, modifiers off in the viewport); procedural textures in 22 of 106 materials; shader nodes the exporter does not map (Diffuse, Glossy, Glass, Translucent, Add Shader, ...) in 7 materials; volume shaders in 3 materials; written as 8-bit PNG by the exporter: versveldpas_1k.hdr; 16 of the file's 61 images are in the GLB (the rest feed nodes the exporter can't map, or the world)."
         },
         {
-            "set": "blender",
+            "source": "blender",
             "name": "mr-elephant",
             "label": "Mr. Elephant (by Glenn Melenhorst)",
             "link": true,

@@ -32,7 +32,7 @@ for (const asset of rows) {
     changed.push({...asset, authors, tags})
 }
 console.log(`${rows.length} assets; ${changed.length} get object authors; roles/kinds: ${JSON.stringify(kinds)}`)
-for (const r of changed.slice(0, 3)) console.log(`  ${r.set_name}/${r.name}: ${JSON.stringify(r.authors)}`)
+for (const r of changed.slice(0, 3)) console.log(`  ${r.source}/${r.name}: ${JSON.stringify(r.authors)}`)
 if (!args.apply) { console.log('checked; nothing written (--apply writes)'); process.exit(0) }
 const failures = await writeAssets(args.api, token, changed)
 console.log(failures.length ? `${failures.length} requests failed:\n${failures.join('\n')}` : `${changed.length} assets written`)

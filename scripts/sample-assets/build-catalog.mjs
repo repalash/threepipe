@@ -1,18 +1,22 @@
 // Builds the catalog of sample models from their sources: one GLB per model and catalog.json with what the table
 // holds (`threepipe_assets` in services/cloud/teenybase.ts). It only reads the sources and writes locally; nothing is uploaded.
 //
-//   npm run assets:catalog -- [--src /tmp/models-src] [--out tmp/models] [--set khronos|gltf-research-scenes|bucket] [--only Name] [--list world-assets.json]
+//   npm run assets:catalog -- [--src /tmp/models-src] [--out tmp/models] [--group khronos|gltf-research-scenes|bucket] [--only Name] [--list world-assets.json]
 //
+// An asset has a kind (the viewer that shows it: model, material, environment, texture, page) and a source (who made it:
+// threepipe, poly-haven, khronos, ...); it is named <source>/<name>. Its files are in a folder of the buckets, the
+// source's name when it was added (threepipe's own are in models, scenes, demos, minimal, tests): `folder`, which doesn't
+// change when the source does, so the URLs don't either.
 // Files go to <out>/samples/ as in the samples bucket, with the source's file name: `khronos/FlightHelmet.glb`, or a folder for
 // a model of several files: `khronos/Box/glTF/Box.gltf`. Thumbnails, videos and screenshots can be redone, so they go to the
-// cloud bucket's `p/samples/`, on the path of the model: <out>/p/samples/khronos/FlightHelmet/. A texture in a model gets a row
-// and a thumbnail, and its URL is the model's; rows are linked with `uses`, and the same image in several models of a set is one.
-// `metadata.views` has the model's cameras.
+// cloud bucket's `p/samples/`, on the path of the model: <out>/p/samples/khronos/FlightHelmet/. The textures in a model are
+// its parts (one per texture and material slot, with a thumbnail; the same image in several models of a folder is one
+// thumbnail), not assets. `metadata.views` has the model's cameras.
 //
-// Sets:
+// Groups (what --group builds; each row says its own source):
 //   khronos                https://github.com/KhronosGroup/glTF-Sample-Assets (licenses in its REUSE.toml)
 //   gltf-research-scenes   https://github.com/ErfanMo77/gltf-research-scenes (licenses in each conversion.yaml)
-//   bucket                 the models already in the samples bucket (set: their top folder); the rows link to them where they are
+//   bucket                 the models already in the samples bucket (their top folder; source threepipe); the rows link to them where they are
 //   poly-haven             models picked from https://polyhaven.com (CC0): the 2k glTF packed to one GLB, textures as WebP
 //   lists                  hand-picked files of any format, in scripts/sample-assets/lists/*.json (the 3D Viewer's samples)
 //   poly-haven-hdris, poly-haven-materials, ambientcg-hdris, ambientcg-materials
@@ -42,9 +46,9 @@ import {sizeFacet, unknownFacets} from './facets.mjs'
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
     out: {type: 'string', default: 'tmp/models'},
-    set: {type: 'string'},
+    group: {type: 'string'}, // one group (below) instead of all
     only: {type: 'string'},
-    list: {type: 'string'}, // with --set lists: one list file of lists/ (e.g. world-assets.json), not all
+    list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets: the first N assets of each
 }})
 const RESEARCH_TAG = 'v1.2.0'
@@ -91,47 +95,40 @@ function slotsOf(root) {
     return slots
 }
 
-/** The rows and links of the textures of a model, and their thumbnails. A texture a set has seen is only linked again. */
-async function addTextures(root, model, seen, links) {
+/**
+ * The textures in a model's file as its parts (threepipe_asset_parts): one per texture and material slot (a material
+ * extension's texture: `extension`), with its thumbnail; the same image in several models of a folder is one thumbnail.
+ */
+async function partsOf(root, model, thumbs) {
     const slots = slotsOf(root)
-    const rows = []
+    const parts = []
     for (const texture of root.listTextures()) {
         const image = texture.getImage()
         if (!image) continue
-        const hash = crypto.createHash('sha256').update(image).digest('hex')
-        const name = `texture-${hash.slice(0, 12)}`
-        const asset = `${model.set_name}/${name}`
-        links.add(`${model.set_name}/${model.name}|uses|${asset}`)
-        const slot = [...slots.get(texture) ?? []]
-        const known = seen.get(asset)
-        if (known) {
-            known.tags = JSON.stringify([...new Set([...JSON.parse(known.tags), ...slot])].sort())
-            continue
+        const hash = crypto.createHash('sha256').update(image).digest('hex').slice(0, 12)
+        const textureDir = `p/samples/${model.folder}/textures`
+        let known = thumbs.get(`${model.folder}/${hash}`)
+        if (!known) {
+            known = {thumb_url: null, width: null, height: null, placeholder: false}
+            try {
+                const meta = await sharp(image).metadata()
+                ;({width: known.width, height: known.height} = meta)
+                // a placeholder an exporter wrote for a texture it couldn't load: not a texture to list
+                known.placeholder = meta.width < 16 && meta.height < 16
+                if (!known.placeholder) {
+                    fs.mkdirSync(path.join(args.out, textureDir), {recursive: true})
+                    await sharp(image).resize(256, 256, {fit: 'inside', withoutEnlargement: true}).webp({quality: 80}).toFile(path.join(args.out, textureDir, `${hash}.webp`))
+                    known.thumb_url = `${FILES}/${textureDir}/${hash}.webp`
+                }
+            } catch { /* a format sharp doesn't read (KTX2): no thumbnail or dimensions */ }
+            thumbs.set(`${model.folder}/${hash}`, known)
         }
-        const textureDir = `p/samples/${model.set_name}/textures`
-        fs.mkdirSync(path.join(args.out, textureDir), {recursive: true})
-        let thumb = null, width = null, height = null
-        try {
-            const meta = await sharp(image).metadata()
-            ;({width, height} = meta)
-            // a placeholder an exporter wrote for a texture it couldn't load: not a texture to list
-            if (width < 16 && height < 16) {
-                links.delete(`${model.set_name}/${model.name}|uses|${asset}`)
-                continue
-            }
-            await sharp(image).resize(256, 256, {fit: 'inside', withoutEnlargement: true}).webp({quality: 80}).toFile(path.join(args.out, textureDir, `${hash.slice(0, 12)}.webp`))
-            thumb = `${FILES}/${textureDir}/${hash.slice(0, 12)}.webp`
-        } catch { /* a format sharp doesn't read (KTX2): no thumbnail or dimensions */ }
-        const row = {
-            kind: 'texture', set_name: model.set_name, name, label: texture.getName() || texture.getURI() || `${model.label} texture`,
-            tags: JSON.stringify(['embedded', ...slot].sort()), license: model.license, authors: model.authors, source_url: model.source_url,
-            links: '[]', changes: `taken from the model ${model.name}`, url: model.url,
-            thumb_url: thumb, size: image.byteLength, width, height,
-        }
-        seen.set(asset, row)
-        rows.push(row)
+        if (known.placeholder) continue
+        const name = texture.getName() || texture.getURI() || `${model.label} texture`
+        for (const role of slots.get(texture) ?? ['extension']) parts.push({kind: 'texture', name, role, ...known.width ? {width: known.width, height: known.height} : {},
+            ...known.thumb_url ? {thumb_url: known.thumb_url} : {}, metadata: {hash, size: image.byteLength}})
     }
-    return rows
+    return parts
 }
 
 /**
@@ -295,7 +292,7 @@ function* khronos() {
         const variant = glb ? 'glTF-Binary' : m.variants.glTF ? 'glTF' : Object.keys(m.variants)[0]
         const license = reuse[m.name]
         yield {
-            set_name: 'khronos', name: m.name, label: m.label, tags: m.tags ?? [],
+            source: 'khronos', name: m.name, label: m.label, tags: m.tags ?? [],
             license: license?.license, authors: license?.authors,
             source_url: `https://github.com/KhronosGroup/glTF-Sample-Assets/tree/${sha}/Models/${m.name}`, links: [],
             file: path.join(dir, 'Models', m.name, variant, m.variants[variant]),
@@ -341,11 +338,15 @@ function unzipped(url, name) {
     return path.join(dir, fs.readdirSync(dir).find(f => /\.(glb|gltf)$/.test(f)))
 }
 
+/** threepipe's own folders of the buckets: their assets have the source threepipe, and a tag that tells them apart */
+const THREEPIPE_FOLDERS = {models: null, scenes: null, demos: 'demo', minimal: 'minimal', tests: 'test'}
+
 function* bucket() {
     for (const file of BUCKET_MODELS) {
         const name = file.replace(/^(demos|minimal|tests)\//, '').replace(/\/glTF\/.*$/, '').replace(/(\.glb)?\.[^.]+$/, '').replaceAll('/', '-')
+        const folder = file.split('/')[0], tag = THREEPIPE_FOLDERS[folder]
         yield {
-            set_name: file.split('/')[0], name, label: name.replaceAll('-', ' '), tags: file.startsWith('tests/') ? ['test'] : [],
+            source: folder in THREEPIPE_FOLDERS ? 'threepipe' : folder, folder, name, label: name.replaceAll('-', ' '), tags: tag ? [tag] : [],
             links: [], file: `${SAMPLES}/${file}`, linked: true, read: file.endsWith('.zip') ? unzipped(`${SAMPLES}/${file}`, name) : undefined, changes: null,
         }
     }
@@ -383,7 +384,7 @@ function* polyHaven() {
             } catch { /* no thumbnail: the row goes without the source's image */ }
         }
         yield {
-            set_name: 'poly-haven', name: id, label: info.name ?? id, tags: (info.categories ?? []).filter(c => !c.startsWith('collection:')),
+            source: 'poly-haven', name: id, label: info.name ?? id, tags: (info.categories ?? []).filter(c => !c.startsWith('collection:')),
             license: 'CC0-1.0',
             // {name: role}: All is the author, other roles (Photography, Texturing) co-authors, their words kept as credit
             authors: polyHavenAuthors(info),
@@ -493,12 +494,15 @@ async function* lists() {
             // a file we make from the source (`encode`) takes the source's name with its own extension
             const rootName = a.entry ?? path.basename(new URL(rootUrl).pathname).replace(/\.[^.]+$/, a.encode === 'draco' ? '.drc' : '$&')
             const name = a.name ?? rootName.replace(/(\.[A-Za-z0-9_]+)+$/, '')
-            const dir = path.join(args.src, 'lists', a.set, slugOf(name))
+            // source: who made it; folder: where its files go in the buckets (the source's name by default)
+            const source = a.source, folder = a.folder ?? a.source
+            if (!source) throw new Error(`${listFile}: ${name} has no source`)
+            const dir = path.join(args.src, 'lists', folder, slugOf(name))
             let file, extra = [], sourceZip
             // a glTF already in our bucket (link): read where it is, like the bucket set
             if (a.link && /\.(glb|gltf)$/i.test(a.url)) {
                 yield {
-                    set_name: a.set, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                    kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
                     links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, wip: a.wip,
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
@@ -524,7 +528,7 @@ async function* lists() {
                 extra = a.files ?? []
             }
             yield {
-                set_name: a.set, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
+                kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                 license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url ?? a.zip,
                 links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip, tileset: a.crawl === 'tileset',
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
@@ -539,13 +543,17 @@ async function* lists() {
 /**
  * Rows from a manifest in the catalog's own shape (e.g. https://files.threepipe.org/p/ssgi-worlds/props/manifest.json:
  * `props` [{kind, set_name, name, label, tags, url, files: [{lod, url, bytes, triangles}], metadata: {recipe}, doc, params, …}]
- * and `catalog`, a row for the gallery scene). The list entry can set license and authors for all of them.
+ * and `catalog`, a row for the gallery page). The list entry can set license and authors for all of them; the list gives
+ * their source (who made them) and the folders of the manifest's sets (folders: {theirs: ours}). A manifest's scene is a
+ * model with the tag `world` (a kind is the viewer), its gallery a page.
  */
 async function* manifestRows(a, list) {
     const manifest = await getJson(a.manifest)
-    // the list can rename the manifest's sets (set_names: {theirs: ours}), in rows and links
-    const setOf = s => list.set_names?.[s] ?? s
-    const idOf = id => { const i = id.indexOf('/'); return i < 0 ? id : setOf(id.slice(0, i)) + id.slice(i) }
+    const source = list.source
+    if (!source) throw new Error(`${a.manifest}: the list gives no source`)
+    const folderOf = s => list.folders?.[s] ?? s
+    const kindOf = k => k === 'scene' ? 'model' : k ?? 'model'
+    const worldTag = k => k === 'scene' ? ['world'] : []
     const tag = list.tag ? [list.tag] : []
     const common = {license: a.license ?? manifest.license ?? null, authors: a.authors ?? manifest.authors, linked: true, images: [], links: [], changes: null, source_url: a.source_url ?? manifest.gallery ?? a.manifest}
     const items = manifest.props ?? manifest.assets ?? manifest.items ?? []
@@ -563,29 +571,29 @@ async function* manifestRows(a, list) {
         const unknown = unknownFacets(p.tags ?? [])
         if (unknown.length) throw new Error(`${p.name}: tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
         yield {
-            ...common, authors, fromManifest: true, kind: p.kind ?? 'model', set_name: setOf(p.set_name), name: p.name, label: p.label ?? p.name,
-            tags: [...new Set([...p.tags ?? [], ...size ? [size] : [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
+            ...common, authors, fromManifest: true, kind: kindOf(p.kind), source, folder: folderOf(p.set_name), name: p.name, label: p.label ?? p.name,
+            tags: [...new Set([...p.tags ?? [], ...worldTag(p.kind), ...size ? [size] : [], ...files.filter(f => f.format === 'glb').length > 1 ? ['lods'] : [], ...generator ? ['generator'] : [], ...tag])], url: p.url,
             size: files[0]?.size ?? null, triangles: files[0]?.triangles ?? p.lods?.[0]?.triangles ?? null, files,
             extra: Object.fromEntries(Object.entries({...metadata, recipe, generator, doc: p.doc, params: p.params, bounds: p.bounds, colliders: p.colliders,
                 anchors: p.anchors && Object.keys(p.anchors).length ? p.anchors : undefined, moving: p.moving?.length ? p.moving : undefined,
                 lodDistances: p.lodDistances}).filter(([, v]) => v !== undefined)),
         }
     }
-    const c = manifest.catalog // the gallery: a scene that uses every item
+    const c = manifest.catalog // the gallery: a page that uses every item
     if (c) {
         const {recipe, ...metadata} = c.metadata ?? {}
         yield {
-            ...common, fromManifest: true, kind: c.kind ?? 'scene', set_name: setOf(c.set_name), name: c.name, label: c.label ?? c.name,
-            tags: [...new Set([...c.tags ?? [], 'page', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: 'page', url: c.url}],
+            ...common, fromManifest: true, kind: 'page', source, folder: folderOf(c.set_name), name: c.name, label: c.label ?? c.name,
+            tags: [...new Set([...(c.tags ?? []).filter(t => t !== 'page'), 'gallery', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: 'page', url: c.url}],
             extra: {...metadata, recipe, page_url: c.url},
-            uses: items.map(p => idOf(`${p.set_name}/${p.name}`)),
+            uses: items.map(p => `${source}/${p.name}`),
         }
     }
 }
 
 /** A row from a manifest: everything known already (counts, files, recipe); nothing is read or rendered here. */
 function manifestRow(m, fields) {
-    for (const used of m.uses ?? []) links.add(`${m.set_name}/${m.name}|uses|${used}`)
+    for (const used of m.uses ?? []) links.add(`${m.source}/${m.name}|uses|${used}`)
     const row = linkedRow(m, {...fields, files: m.files, extra: m.extra})
     row.triangles = m.triangles ?? null
     row.poly = m.triangles ? polyClass(m.triangles) : null
@@ -618,26 +626,26 @@ function addOther(m, fields) {
     const rawSize = all.reduce((n, rel) => n + fs.statSync(path.join(srcDir, rel)).size, 0)
     let modelPath, stored, zipped = false
     if (m.link) { // linked where it is: nothing to copy
-        modelPath = `${m.set_name}/${m.name}/${root}`
+        modelPath = `${m.folder}/${m.name}/${root}`
         stored = []
     } else if (m.sourceZip && !NO_ZIP.has(format)) { // the source's own zip, as it is
-        modelPath = `${m.set_name}/${path.basename(m.sourceZip)}`
+        modelPath = `${m.folder}/${path.basename(m.sourceZip)}`
         stored = [[m.sourceZip, path.join(args.out, 'samples', modelPath)]]
         zipped = true
     } else if (m.tileset || NO_ZIP.has(format) && all.length > 1) { // a folder, with the source's layout
-        modelPath = `${m.set_name}/${m.name}/${root}`
-        stored = all.map(rel => [path.join(srcDir, rel), path.join(args.out, 'samples', m.set_name, m.name, rel)])
+        modelPath = `${m.folder}/${m.name}/${root}`
+        stored = all.map(rel => [path.join(srcDir, rel), path.join(args.out, 'samples', m.folder, m.name, rel)])
     } else {
         const zip = NO_ZIP.has(format) ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
             [rel, [fs.readFileSync(path.join(srcDir, rel)), {mtime: ZIP_DATE}]])), {level: 9}))
         if (zip && (all.length > 1 || zip.byteLength <= rawSize * ZIP_RATIO)) {
-            modelPath = `${m.set_name}/${root}.zip`
-            fs.mkdirSync(path.join(args.out, 'samples', m.set_name), {recursive: true})
+            modelPath = `${m.folder}/${root}.zip`
+            fs.mkdirSync(path.join(args.out, 'samples', m.folder), {recursive: true})
             fs.writeFileSync(path.join(args.out, 'samples', modelPath), zip)
             stored = []
             zipped = true
         } else {
-            modelPath = `${m.set_name}/${root}`
+            modelPath = `${m.folder}/${root}`
             stored = [[m.file, path.join(args.out, 'samples', modelPath)]]
         }
     }
@@ -668,7 +676,7 @@ function addOther(m, fields) {
         ...m.wip ? {wip: m.wip} : {},
     }
     return {...fields, metadata: JSON.stringify(metadata), screenshots: '[]', tags: JSON.stringify([...tags].sort()), links: JSON.stringify(m.links ?? []),
-        files: JSON.stringify([file]), kind: 'model', url, previews: `p/samples/${m.set_name}/${slugOf(m.name)}`, linked: !!m.link, size,
+        files: JSON.stringify([file]), kind: m.kind ?? 'model', url, previews: `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
         // counted on the render page, except a tileset (what it loads depends on the view) and splats (counted above)
         triangles: null, poly: null, measure: format !== 'tileset' && !SPLATS.has(format), over_limit: !m.link && Math.max(...(zipped ? [size] : stored.map(([, to]) => fs.statSync(to).size))) > MAX_BYTES,
         changes: [m.changes, zipped && !m.sourceZip ? `zipped (${(rawSize / 1e6).toFixed(1)} to ${(size / 1e6).toFixed(1)} MB${all.length > 1 ? `, ${all.length} files in one request` : ''})` : null].filter(Boolean).join('; ') || null}
@@ -726,7 +734,7 @@ const polyHavenAuthors = info => Object.entries(info.authors ?? {}).map(([name, 
     url: `https://polyhaven.com/all?a=${encodeURIComponent(name)}`, credit: role}))
 
 const polyHavenRow = (id, info) => ({
-    set_name: 'poly-haven', name: id, label: info.name ?? id, license: 'CC0-1.0',
+    source: 'poly-haven', name: id, label: info.name ?? id, license: 'CC0-1.0',
     tags: [...new Set([...info.categories ?? [], ...info.tags ?? []])].filter(c => !c.startsWith('collection:')),
     authors: polyHavenAuthors(info),
     source_url: `https://polyhaven.com/a/${id}`, links: [], changes: null, linked: true,
@@ -741,7 +749,7 @@ async function* polyHavenHdris() {
         if (!main) continue
         const row = polyHavenRow(id, info)
         if (files.tonemapped?.url) row.remoteImages.push({label: 'tonemapped', url: files.tonemapped.url})
-        yield {...row, kind: 'hdri', url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main)],
+        yield {...row, kind: 'environment', url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main)],
             width: resolutionOrder(main.resolution) * 1024, height: resolutionOrder(main.resolution) * 512,
             // Poly Haven's own measurements: the brightest light's direction and how bright it is
             extra: {evs: info.evs_cap, whitebalance: info.whitebalance}}
@@ -783,7 +791,7 @@ async function ambientcgAssets(type) {
 }
 
 const ambientcgRow = a => ({
-    set_name: 'ambientcg', name: a.assetId, label: a.displayName ?? a.assetId, license: 'CC0-1.0',
+    source: 'ambientcg', name: a.assetId, label: a.displayName ?? a.assetId, license: 'CC0-1.0',
     tags: [...new Set([a.displayCategory, ...a.tags ?? []].filter(Boolean).map(t => String(t).toLowerCase()))].filter(t => !/^\d+$/.test(t)),
     authors: ['ambientCG'], source_url: `https://ambientcg.com/view?id=${a.assetId}`, links: [], changes: null, linked: true, images: [],
     remoteImages: a.previewImage?.['1024-PNG'] ? [{label: 'preview', url: a.previewImage['1024-PNG']}] : [],
@@ -799,7 +807,7 @@ async function* ambientcgHdris() {
         if (!main) continue
         // ambientCG doesn't normalise its HDRIs (some are 30x darker than others): their previews are exposed from their own brightness
         // its preview EXRs too: single files (the downloads are zips)
-        yield {...ambientcgRow(a), kind: 'hdri', autoExposure: true, url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main), ...ambientcgPreviewFiles(a)],
+        yield {...ambientcgRow(a), kind: 'environment', autoExposure: true, url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main), ...ambientcgPreviewFiles(a)],
             width: resolutionOrder(main.resolution) * 1024, height: resolutionOrder(main.resolution) * 512}
     }
 }
@@ -817,12 +825,12 @@ async function* ambientcgMaterials() {
     }
 }
 
-/** A row for an HDRI or a material: everything is linked, and the render page makes its previews. */
+/** A row for an environment or a material: everything is linked, and the render page makes its previews. */
 function linkedRow(m, fields) {
     const {extra, remoteImages, files, width, height, ...rest} = fields
     const metadata = {...Object.fromEntries(Object.entries(extra ?? {}).filter(([, v]) => v !== undefined && v !== null))}
     return {...rest, kind: m.kind, metadata: JSON.stringify(metadata), screenshots: JSON.stringify(remoteImages ?? []), tags: JSON.stringify([...new Set(m.tags)].sort()),
-        links: JSON.stringify(m.links ?? []), files: JSON.stringify(files), url: m.url, previews: `p/samples/${m.set_name}/${m.name}`, linked: true,
+        links: JSON.stringify(m.links ?? []), files: JSON.stringify(files), url: m.url, previews: `p/samples/${m.folder}/${m.name}`, linked: true,
         // the source's own preview until our render replaces it (render-catalog's setUrls, Palash 2026-12-03: rows now, our renders replace)
         thumb_url: remoteImages?.[0]?.url ?? null,
         size: m.size ?? null, triangles: null, poly: null, width, height, over_limit: false}
@@ -867,7 +875,7 @@ function* research() {
         const yaml = fs.readFileSync(path.join(dir, 'scenes', id, 'gltf/conversion.yaml'), 'utf8')
         const {links, authors} = parseSceneReadme(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))
         yield {
-            set_name: 'gltf-research-scenes', name: id, label: /^# (.+)$/m.exec(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))?.[1] ?? id,
+            source: 'gltf-research-scenes', name: id, label: /^# (.+)$/m.exec(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))?.[1] ?? id,
             tags: ['research'], license: licenses[id] ?? /^\s*license:\s*"([^"]+)"/m.exec(yaml)?.[1], authors,
             source_url: `https://github.com/ErfanMo77/gltf-research-scenes/tree/${RESEARCH_TAG}/scenes/${id}`, links, file, changes: null,
             images: researchThumbnail(id),
@@ -907,29 +915,31 @@ const io = new NodeIO(fetch).setAllowNetwork(true).registerExtensions([...ALL_EX
     .registerDependencies({'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder, 'draco3d.decoder': await draco3d.createDecoderModule()})
 fs.mkdirSync(args.out, {recursive: true})
 const rows = [], failed = []
-const textures = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const sets = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, lists,
+const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
-for (const [set, list] of Object.entries(sets)) {
-    if (args.set && args.set !== set) continue
+for (const [group, list] of Object.entries(groups)) {
+    if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
         if (args.only && args.only !== m.name && args.only !== slugOf(m.name)) continue
         m.label ??= m.name
         m.name = slugOf(m.name)
-        const unique = `${m.set_name}/${m.name.toLowerCase()}`
-        if (names.has(unique)) throw new Error(`${m.set_name}/${m.name}: this name is already used by ${names.get(unique)}`)
+        m.folder ??= m.source // the folder of its files in the buckets
+        const unique = `${m.source}/${m.name.toLowerCase()}`
+        if (names.has(unique)) throw new Error(`${m.source}/${m.name}: this name is already used by ${names.get(unique)}`)
         names.set(unique, m.label)
         const {images = [], linked, read, pack, extra, sourceZip, tileset, link, wip, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
         delete fields.license_note // in metadata, for a file of a list
+        delete fields.folder // where its files are in the buckets, in their URLs
         try {
             if (m.fromManifest) {
                 rows.push(manifestRow(m, fields))
                 continue
             }
-            if (m.kind === 'hdri' || m.kind === 'material') {
+            if (m.kind === 'environment' || m.kind === 'material') {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }
@@ -948,10 +958,10 @@ for (const [set, list] of Object.entries(sets)) {
             if (credit?.author) fields.authors = m.authors = [credit.author]
             if (credit?.source) fields.source_url = m.source_url = credit.source
             const root = doc.getRoot()
-            // a GLB directly under its set; the files of a glTF stay together, as in the source
+            // a GLB directly under its folder; the files of a glTF stay together, as in the source
             const several = !linked && !pack && file.endsWith('.gltf')
             const modelPath = linked ? file.slice(SAMPLES.length + 1) : several ?
-                `${m.set_name}/${m.name}/${path.basename(path.dirname(file))}/${path.basename(file)}` : `${m.set_name}/${slugOf(path.parse(file).name)}.glb`
+                `${m.folder}/${m.name}/${path.basename(path.dirname(file))}/${path.basename(file)}` : `${m.folder}/${slugOf(path.parse(file).name)}.glb`
             const usedPath = modelPath.toLowerCase() // a case-only difference is one file on a Mac disk
             if (paths.has(usedPath)) throw new Error(`${modelPath}: this path is already used by ${paths.get(usedPath)}`)
             paths.set(usedPath, m.name)
@@ -991,13 +1001,13 @@ for (const [set, list] of Object.entries(sets)) {
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
             const broken = BROKEN[modelPath]
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files), ...broken ? ['broken'] : []])].sort()
-            rows.push({...fields, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...broken ? {broken} : {}, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: 'model', url, previews, linked, size, triangles,
+            const parts = await partsOf(root, m, thumbs)
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...broken ? {broken} : {}, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
                 textures: root.listTextures().length, animations: root.listAnimations().length,
                 extensions: JSON.stringify(root.listExtensionsUsed().map(e => e.extensionName)), poly: polyClass(triangles), over_limit: overLimit})
-            rows.push(...await addTextures(root, {...m, url}, textures, links))
         } catch (e) {
-            failed.push({set: m.set_name, name: m.name, error: String(e.message ?? e).slice(0, 160)})
+            failed.push({source: m.source, name: m.name, error: String(e.message ?? e).slice(0, 160)})
         }
     }
 }
@@ -1031,7 +1041,8 @@ console.log(`assets ${rows.length}, links ${linkRows.length}, ${(rows.reduce((n,
 const shots = rows.flatMap(r => JSON.parse(r.screenshots ?? '[]'))
 console.log(`screenshots ${shots.length}, ${(shots.reduce((n, x) => n + x.size, 0) / 1e6).toFixed(0)} MB, models without any: ${rows.filter(r => r.kind === 'model' && !JSON.parse(r.screenshots).length).map(r => r.name).join(' ') || 'none'}`)
 console.log('kinds', count('kind').join('  '))
-console.log('sets', count('set_name').join('  '))
+console.log('sources', count('source').join('  '))
+console.log(`parts: ${rows.reduce((n, r) => n + (r.parts?.length ?? 0), 0)} textures in ${rows.filter(r => r.parts?.length).length} models`)
 console.log('poly', count('poly').join('  '))
 console.log('licenses', count('license').join('  '))
 console.log('no license:', rows.filter(r => !r.license).map(r => r.name).join(' ') || 'none')

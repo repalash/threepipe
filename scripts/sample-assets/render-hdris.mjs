@@ -5,7 +5,8 @@
 //   npm run assets:render-hdris -- --out <dir with catalog.json> --page <URL of the site serving examples/_hdri-studio>
 //       [--only A,B] [--limit N] [--force] [--connect <ws URL> --connect-host <Host header>]
 //
-// Per HDRI row of <out>/catalog.json, into <out>/p/samples/<set>/<name>/ (then cloud:upload p/samples, assets:insert):
+// Per environment row of <out>/catalog.json (kind environment: the HDRIs), into its folder <out>/p/samples/<folder>/<name>/
+// (the row's previews; then cloud:upload p/samples, assets:insert):
 //   thumb-512.webp, thumb-1024.webp      square: the panorama over the sphere strip (2:1 each), the catalog's cards
 //   thumb-1024x768.webp                   4:3, the strip cropped to 4:1: Poly Haven's own layout
 // and on the row: thumb_url, metadata.thumbnails, metadata.light (the sun's elevation and azimuth, its share of the light,
@@ -48,7 +49,7 @@ const views = path.join(path.dirname(new URL(import.meta.url).pathname), 'hdri-v
 const catalogPath = path.join(args.out, 'catalog.json')
 const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
 const only = args.only?.split(',')
-let rows = catalog.rows.filter(r => r.kind === 'hdri' && (!only || only.includes(r.name) || only.includes(r.set_name + '/' + r.name)))
+let rows = catalog.rows.filter(r => r.kind === 'environment' && (!only || only.includes(r.name) || only.includes(r.source + '/' + r.name)))
 if (args.limit) rows = rows.slice(0, parseInt(args.limit))
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hdri-'))
 
@@ -57,7 +58,7 @@ function envUrl(row) {
     const files = JSON.parse(row.metadata ?? '{}').files ?? []
     const hdr = files.find(f => f.format === 'hdr' && (f.resolution || '').toLowerCase() === '2k') ?? files.find(f => f.format === 'hdr')
     if (hdr) return hdr.url
-    if (row.set_name === 'ambientcg') return `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/hdri-preview/${row.name}/${row.name}_LQ.exr`
+    if (row.source === 'ambientcg') return `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/hdri-preview/${row.name}/${row.name}_LQ.exr`
     throw new Error('no .hdr file and no known preview EXR')
 }
 
@@ -67,7 +68,7 @@ const browser = args.connect
 let done = 0
 const failed = []
 for (const row of rows) {
-    const dir = path.join(args.out, 'p/samples', row.set_name, row.name)
+    const dir = path.join(args.out, row.previews)
     if (!args.force && fs.existsSync(path.join(dir, DONE))) continue
     fs.mkdirSync(dir, {recursive: true})
     const start = Date.now()
@@ -90,7 +91,7 @@ for (const row of rows) {
         const stripExposure = floor > MAX_FLOOR ? Math.max(exposure / 4, MAX_FLOOR / fl) : floor < MAX_FLOOR / 4 ? Math.min(exposure * 4, MAX_FLOOR / 4 / fl) : exposure
         fs.rmSync(file)
         // the strip: the spheres, lit by the HDRI (2:1, twice the pixels)
-        const q = new URLSearchParams({hdri: row.set_name + '/' + row.name, env: url, layout: 'polyhaven', ground: 'checker', exposure: String(stripExposure), tonemap: 'agx', look: 'punchy'})
+        const q = new URLSearchParams({hdri: row.source + '/' + row.name, env: url, layout: 'polyhaven', ground: 'checker', exposure: String(stripExposure), tonemap: 'agx', look: 'punchy'})
         await page.goto(`${args.page}/examples/_hdri-studio/index.html?${q}`, {timeout: 120_000})
         await page.waitForFunction(() => !!window.__studio, null, {timeout: parseInt(args.timeout) * 1000})
         await page.addStyleTag({content: '.tp-dfwv, #tweakpaneUiContainer { display: none !important }'})
@@ -111,7 +112,7 @@ for (const row of rows) {
         await sharp({create: {width: 1024, height: 768, channels: 3, background: '#000'}}).composite([{input: top, top: 0, left: 0}, {input: band, top: 512, left: 0}]).webp({quality: 88}).toFile(path.join(dir, 'thumb-1024x768.webp'))
         fs.rmSync(path.join(tmp, row.name + '-phtop.png'))
         // the row
-        const at = name => `${FILES}/p/samples/${row.set_name}/${row.name}/${name}`
+        const at = name => `${FILES}/${row.previews}/${name}`
         const size = name => fs.statSync(path.join(dir, name)).size
         metadata.thumbnails = [
             {url: at('thumb-512.webp'), width: 512, height: 512, size: size('thumb-512.webp')},
@@ -129,10 +130,10 @@ for (const row of rows) {
         fs.writeFileSync(path.join(dir, DONE), JSON.stringify({at: new Date().toISOString(), exposure: metadata.exposure, panoramaExposure: exposure, stripExposure, floorLight, light: metadata.light}))
         fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 1))
         done++
-        console.log(`${row.set_name}/${row.name}: ${((Date.now() - start) / 1000).toFixed(1)} s, sun ${metadata.light.sunElevation} deg, ${metadata.light.stops} stops, ${metadata.light.kelvin} K`)
+        console.log(`${row.source}/${row.name}: ${((Date.now() - start) / 1000).toFixed(1)} s, sun ${metadata.light.sunElevation} deg, ${metadata.light.stops} stops, ${metadata.light.kelvin} K`)
     } catch (e) {
         failed.push(row.name)
-        console.log(`${row.set_name}/${row.name}: FAILED ${String(e.message ?? e).slice(0, 240)}`)
+        console.log(`${row.source}/${row.name}: FAILED ${String(e.message ?? e).slice(0, 240)}`)
     }
     await page.close()
 }

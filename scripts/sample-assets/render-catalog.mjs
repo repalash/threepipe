@@ -212,7 +212,7 @@ function setUrls(row, dir) {
         const m = /^thumb-(\d+)(?:x(\d+))?\.webp$/.exec(name)
         if (!m) return []
         const width = parseInt(m[1]), height = m[2] ? parseInt(m[2]) : width
-        return [{url: url(name), width, height, size: fs.statSync(path.join(dir, name)).size, ...m[2] && row.kind === 'hdri' ? {layout: 'polyhaven'} : {}}]
+        return [{url: url(name), width, height, size: fs.statSync(path.join(dir, name)).size, ...m[2] && row.kind === 'environment' ? {layout: 'polyhaven'} : {}}]
     })
     const metadata = JSON.parse(row.metadata ?? '{}')
     // a format the catalog can't read: the counts of what the page loaded, kept in the marker of the render
@@ -231,8 +231,8 @@ function setUrls(row, dir) {
         if (stats.points && !stats.triangles) tags.add('pointcloud')
         row.tags = JSON.stringify([...tags].sort())
     }
-    // the exposure its preview was rendered with (auto for HDRIs a source doesn't normalise), for apps to start from
-    if (row.kind === 'hdri') metadata.exposure = done.exposure ?? 1
+    // the exposure its preview was rendered with (auto for environments a source doesn't normalise), for apps to start from
+    if (row.kind === 'environment') metadata.exposure = done.exposure ?? 1
     if (videos.length) metadata.videos = videos
     if (thumbnails.length) metadata.thumbnails = thumbnails
     row.metadata = JSON.stringify(metadata)
@@ -284,10 +284,13 @@ async function openBrowser() {
     })
 }
 const RESTART_EVERY = 100
-/** How the page renders a row: a scene with a 3D file (a procedural world's GLB) as a model; a scene that is a web page
- * (a gallery) has nothing to load, so no render */
-const renderKind = row => row.kind === 'scene' ? (/\.html?([?#]|$)/i.test(row.url ?? '') ? undefined : 'model') :
-    ['model', 'hdri', 'material'].includes(row.kind) ? row.kind : undefined
+/**
+ * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
+ * environment around a chrome and a matte ball, a material on the shader ball. No renderer for a texture or a page yet:
+ * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
+ */
+const RENDERERS = {model: 'model', environment: 'environment', material: 'material'}
+const renderKind = row => RENDERERS[row.kind]
 const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
 // the dev server serving the page stopped: every asset after it would fail, so the run ends (rerun it, it continues)
 const serverGone = e => /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET/.test(String(e?.message ?? e))

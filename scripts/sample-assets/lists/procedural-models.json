@@ -1,5 +1,5 @@
 {
- "about": "threepipe's procedural models (the worlds kit's props library, threepipe-webgi): one row per model with its GLB levels and its generator module (p/generators/v1/model-<name>.js) for GeneratorPlugin. Licence and credit: CC BY 4.0, threepipe (Palash, 2026-12-03). Set models (Palash, 2026-12-05: \"models + scenes\").",
+ "about": "threepipe's procedural models (the worlds kit's props library, threepipe-webgi): one row per model with its GLB levels and its generator module (p/generators/v1/model-<name>.js) for GeneratorPlugin. Licence and credit: CC BY 4.0, threepipe (Palash, 2026-12-03). Source threepipe; the files and previews of the manifest's sets are in the folders models and scenes (folders; Palash, 2026-12-05: \"models + scenes\"; 2026-12-10: source instead of set).",
  "tag": "procedural",
  "assets": [
   {
@@ -14,7 +14,8 @@
    }
   }
  ],
- "set_names": {
+ "source": "threepipe",
+ "folders": {
   "webgi-props": "models",
   "webgi-worlds": "scenes"
  }

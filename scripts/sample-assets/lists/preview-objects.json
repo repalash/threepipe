@@ -3,7 +3,7 @@
     "tag": "shader-ball",
     "assets": [
         {
-            "set": "blender",
+            "source": "blender",
             "name": "shaderball-jesus-sandoval",
             "label": "Blender ShaderBall (by Jesus Sandoval)",
             "link": true,

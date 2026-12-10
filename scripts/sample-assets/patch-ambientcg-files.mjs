@@ -29,7 +29,7 @@ for (const type of ['Material', 'HDRI']) {
     }
 }
 // the assets, with their files
-const rows = await readAssets(args.api, token, `set_name == "ambientcg"`)
+const rows = await readAssets(args.api, token, `source == "ambientcg"`)
 const changed = []
 for (const asset of rows) {
     const files = preview.get(asset.name)

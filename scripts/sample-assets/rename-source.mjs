@@ -1,8 +1,8 @@
-// Renames a set in the catalog tables, keeping everything else of its assets (previews, counts, metadata, files, tags) as
-// it is: writes the assets and links under the new name, then deletes the old rows, files, tags and links. The files keep
-// their URLs.
+// Renames a source (who made the assets) in the catalog tables, keeping everything else of its assets (previews, counts,
+// metadata, files, tags, parts) as it is: writes the assets and links under the new name, then deletes the old rows,
+// files, tags, parts and links. The files keep their URLs.
 //
-//   npm run assets:rename-set -- --from webgi-props --to props [--api <url>] [--token-file <file>] [--apply] [--purge]
+//   npm run assets:rename-source -- --from <old> --to <new> [--api <url>] [--token-file <file>] [--apply] [--purge]
 //
 // Without --apply it only says what it would do. The admin token (the catalog tables are admin-only, reads too):
 // ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
@@ -25,8 +25,8 @@ if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment o
 const LINK_COLUMNS = ['from_asset', 'relation', 'to_asset']
 const q = s => JSON.stringify(s)
 
-const assets = await readAssets(args.api, token, `set_name == ${q(args.from)}`)
-const clash = await selectAll(args.api, 'threepipe_assets', {where: `set_name == ${q(args.to)}`, token, select: 'name'})
+const assets = await readAssets(args.api, token, `source == ${q(args.from)}`)
+const clash = await selectAll(args.api, 'threepipe_assets', {where: `source == ${q(args.to)}`, token, select: 'name'})
 const prefix = q(args.from + '/%')
 const links = [...await selectAll(args.api, 'threepipe_asset_links', {where: `from_asset ~ ${prefix}`, token}), ...await selectAll(args.api, 'threepipe_asset_links', {where: `to_asset ~ ${prefix}`, token})]
 const uniqueLinks = [...new Map(links.map(l => [l.id, l])).values()]
@@ -42,13 +42,14 @@ async function call(table, op, body) {
 }
 const rename = id => id.startsWith(args.from + '/') ? args.to + id.slice(args.from.length) : id
 // the new assets and links first, then the old ones go: a failure in between leaves both, never neither
-const failures = await writeAssets(args.api, token, assets.map(a => ({...a, set_name: args.to})))
+const failures = await writeAssets(args.api, token, assets.map(a => ({...a, source: args.to})))
 if (failures.length) throw new Error(`nothing deleted, writing failed:\n${failures.join('\n')}`)
 const newLinks = uniqueLinks.map(l => ({...Object.fromEntries(LINK_COLUMNS.map(c => [c, l[c]])), from_asset: rename(l.from_asset), to_asset: rename(l.to_asset)}))
 for (let i = 0; i < newLinks.length; i += 24) await call('threepipe_asset_links', 'insert', {values: newLinks.slice(i, i + 24), or: 'REPLACE'})
 await call('threepipe_asset_links', 'delete', {where: `from_asset ~ ${prefix} | to_asset ~ ${prefix}`})
 await call('threepipe_asset_files', 'delete', {where: `asset ~ ${prefix}`})
 await call('threepipe_asset_tags', 'delete', {where: `asset ~ ${prefix}`})
-await call('threepipe_assets', 'delete', {where: `set_name == ${q(args.from)}`})
+await call('threepipe_asset_parts', 'delete', {where: `asset ~ ${prefix}`})
+await call('threepipe_assets', 'delete', {where: `source == ${q(args.from)}`})
 console.log(`${assets.length} assets and ${newLinks.length} links now in ${args.to}; ${args.from} removed`)
 if (args.purge) console.log(await purgeCatalog(args.api, token))

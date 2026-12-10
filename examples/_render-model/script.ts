@@ -51,13 +51,14 @@ const size = parseInt(query.get('size') ?? '512')
 const videoSeconds = parseFloat(query.get('video') ?? '3') // 0: no video
 // the extension to load it as, when the URL's own doesn't pick the loader (metadata.files[].load_as in the catalog)
 const loadAs = query.get('format') ?? undefined
-// model, hdri (chrome and matte balls in front of it) or material (a sphere with it, under the studio HDRI)
+// the renderer of the asset's kind: model, environment (chrome and matte balls in front of it) or material (a sphere with
+// it, under the studio HDRI)
 const kind = query.get('kind') ?? 'model'
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
-const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], hdri: [0, 0.12, 1], material: [0, 0.35, 1]}
+const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1], material: [0, 0.35, 1]}
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
 // Parts named in ballHide (material or node names, comma separated) are hidden (a floor, a second variant)
-// hdri mode: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
+// environment: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
 const exposureParam = query.get('exposure') ?? undefined
 /** The preview exposure of an HDRI from its log-average luminance (Reinhard's key, 0.18: the median of Poly Haven's HDRIs, which look right at exposure 1) */
 function autoExposure(texture: any) {
@@ -190,7 +191,7 @@ function previewObjects(viewer: ThreeViewer, material?: any) {
     const group = new Object3D()
     group.name = kind + ' preview'
     const sphere = (radius: number, m: any) => new Mesh(new SphereGeometry(radius, 128, 64), m)
-    if (kind === 'hdri') {
+    if (kind === 'environment') {
         const chrome = sphere(0.5, new PhysicalMaterial({color: 0xffffff, metalness: 1, roughness: 0}))
         const matte = sphere(0.5, new PhysicalMaterial({color: 0xcccccc, metalness: 0, roughness: 1}))
         chrome.position.x = -0.55
@@ -231,7 +232,7 @@ async function render() {
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
     ground.visible = false
     ground.autoBakeShadows = false
-    if (kind === 'hdri') {
+    if (kind === 'environment') {
         // the HDRI lights the balls and is the background, tone mapped like them
         const env = await viewer.setEnvironmentMap(url, {fileExtension: loadAs, setBackground: true})
         if (!env) throw new Error('the HDRI did not load')

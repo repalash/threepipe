@@ -1,6 +1,7 @@
-// Writes catalog.json (npm run assets:catalog, assets:render) to the catalog: each asset's row, files and tags in one D1
-// batch through POST /api/v1/catalog/assets (catalog-tables.mjs: the files out of metadata.files, the status out of the
-// tags, commercial and attribution from the licence), and the links to `threepipe_asset_links`.
+// Writes catalog.json (npm run assets:catalog, assets:render) to the catalog: each asset's row, files, tags and parts (the
+// textures in a model's file) in one D1 batch through POST /api/v1/catalog/assets (catalog-tables.mjs: the files out of
+// metadata.files, the status out of the tags, commercial and attribution from the licence), and the links to
+// `threepipe_asset_links`.
 // Without --apply it only checks the catalog and says what it would do. Upload the files first:
 //
 //   npm run cloud:upload -- <out>/samples samples/           models, write-once
@@ -10,13 +11,13 @@
 // --remote checks that each file answers on its URL (after the upload) instead of in --out, for a catalog.json whose
 // files were made or uploaded on another machine (the previews rendered on the Mac).
 //
-// Rerun after a change: a row with the same set and name is updated (its id and created stay), its files and tags replaced.
+// Rerun after a change: a row with the same source and name is updated (its id and created stay), its files and tags replaced.
 // --purge: purges the catalog's cached responses at the edge once at the end (the edge cache's endpoint).
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {adminToken, purgeCatalog, toAsset, writeAssets, writeBatches} from './catalog-tables.mjs'
+import {adminToken, CATALOG_KINDS, purgeCatalog, toAsset, writeAssets, writeBatches} from './catalog-tables.mjs'
 
 const {values: args} = parseArgs({options: {
     out: {type: 'string', default: 'tmp/models'},
@@ -43,7 +44,7 @@ const problems = []
 const remoteChecks = [] // [asset, url] for --remote
 const seen = new Set()
 for (const row of catalog.rows) {
-    const asset = `${row.set_name}/${row.name}`
+    const asset = `${row.source}/${row.name}`
     if (seen.has(asset)) problems.push(`${asset}: twice`)
     seen.add(asset)
     if (row.over_limit) problems.push(`${asset}: over the upload limit`)
@@ -61,9 +62,10 @@ for (const row of catalog.rows) {
             else if (!['author', 'co-author', 'original', 'tool'].includes(a.role) || !['person', 'organisation', 'ai'].includes(a.kind)) problems.push(`${asset}: author ${a.name}: role ${a.role}, kind ${a.kind}`)
         }
     }
-    // a model already in the bucket is not in --out, nor is the model a texture of it points to
-    const inBucket = row.linked || (row.kind === 'texture' && !catalog.rows.some(r => r.kind === 'model' && !r.linked && r.url === row.url))
-    const urls = [inBucket ? undefined : row.url, row.thumb_url, row.video_url, ...['screenshots', 'videos', 'thumbnails'].flatMap(k => JSON.parse(row.metadata ?? '{}')[k] ?? []).map(s => s.url)].filter(Boolean)
+    if (!CATALOG_KINDS.includes(row.kind)) problems.push(`${asset}: kind ${row.kind} (one of ${CATALOG_KINDS.join(', ')})`)
+    // a model already in the bucket is not in --out; its parts' thumbnails are
+    const urls = [row.linked ? undefined : row.url, row.thumb_url, row.video_url, ...['screenshots', 'videos', 'thumbnails'].flatMap(k => JSON.parse(row.metadata ?? '{}')[k] ?? []).map(s => s.url),
+        ...(row.parts ?? []).map(p => p.thumb_url)].filter(Boolean)
     for (const url of urls) {
         if (args.remote) {
             if (localOf(url)) remoteChecks.push([asset, url])
@@ -128,7 +130,7 @@ const pick = (row, columns) => Object.fromEntries(columns.map(c => [c, row[c] ??
 const LINKS_PER = Math.floor(D1_MAX_PARAMS / (LINK_COLUMNS.length + 1)) // + the id teenybase adds
 const linkBatches = Array.from({length: Math.ceil(catalog.links.length / LINKS_PER)}, (_, i) => catalog.links.slice(i * LINKS_PER, (i + 1) * LINKS_PER).map(l => pick(l, LINK_COLUMNS)))
 const status = assets.reduce((m, a) => (m[a.status] = (m[a.status] ?? 0) + 1, m), {})
-console.log(`${writeBatches(assets).length} asset requests (${assets.reduce((n, a) => n + a.files.length, 0)} files, ${assets.reduce((n, a) => n + a.tags.length, 0)} tags; status ${JSON.stringify(status)}) and ${linkBatches.length} link requests, one D1 batch each, to ${args.api}`)
+console.log(`${writeBatches(assets).length} asset requests (${assets.reduce((n, a) => n + a.files.length, 0)} files, ${assets.reduce((n, a) => n + a.tags.length, 0)} tags, ${assets.reduce((n, a) => n + a.parts.length, 0)} parts; status ${JSON.stringify(status)}) and ${linkBatches.length} link requests, one D1 batch each, to ${args.api}`)
 if (!args.apply) {
     console.log('checked; nothing written (--apply writes)')
     process.exit(0)
