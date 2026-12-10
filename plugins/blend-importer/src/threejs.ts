@@ -338,6 +338,8 @@ function tgaTexture(buffer: ArrayBuffer): Texture {
 export type {BlendEvaluationMode} from './loader/ctx'
 export {readBlendThumbnail, blendThumbnailImageData, BLEND_THUMBNAIL_BYTES} from './thumbnail'
 export {blendScenes, blendViewSettings} from './loader/scene'
+export {blendViewport} from './loader/viewport'
+export type {BlendViewport} from './loader/viewport'
 export type {BlendSceneInfo, BlendViewSettings} from './loader/scene'
 export type {BlendLightUnits} from './loader/light'
 export type {BlendThumbnail} from './thumbnail'

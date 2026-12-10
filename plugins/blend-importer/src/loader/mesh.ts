@@ -211,9 +211,13 @@ export function createMesh(object: any, loaded: WeakMap<any, any>, ctx: Ctx) {
                         // UVs (seams stay sharp) + smooth normals + material groups. Falls back to the Loop
                         // approximation if the cage subdivider throws.
                         try {
-                            const sub = subdivideCage(cage, ctx, levels)
-                            sub.name = geometry.name
-                            geometry = sub
+                            // Boundary Smooth (DNA SubsurfModifierData.boundary_smooth): 0 All (the default, also for files
+                            // saved before it existed), 1 Keep Corners. subdiv.cc: All → edge only, Keep Corners → edge and corner.
+                            const sub = subdivideCage(cage, ctx, levels, undefined, m.boundary_smooth === 1 ? 'corner' : 'edge')
+                            if (sub) { // null: over the triangle budget even at one level, the mesh stays as it is
+                                sub.name = geometry.name
+                                geometry = sub
+                            }
                         } catch (e) {
                             console.warn(`BlendLoader - "${object.aname}": Catmull-Clark failed, falling back to Loop subdivision:`, e)
                             geometry = subdivideGeometry(geometry, ctx, levels, undefined, false)

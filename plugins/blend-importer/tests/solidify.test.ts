@@ -10,6 +10,7 @@ import {buildGeometry, MeshSource} from '../src/loader/meshBuilder'
 import {mirrorGeometry, MOD_MIR_AXIS_X as MIR_X, MOD_MIR_MIRROR_U as MIR_U, MOD_MIR_MIRROR_UDIM as MIR_UDIM, MOD_MIR_NO_MERGE as MIR_NO_MERGE} from '../src/loader/mirror'
 import {arrayGeometry} from '../src/loader/array'
 import {createMesh} from '../src/loader/mesh'
+import {createBufferGeometry} from '../src/loader/geometry'
 import {fixturePath, loadBlend} from './fixtures'
 
 const ctx = createCtx(THREE)
@@ -197,10 +198,15 @@ describe('Solidify topology', () => {
 // solidify-topology-5.3.blend (bpy 5.3): Solidify after touching faces, Mirror, Array and Subdivision, with and without merging.
 // The triangle counts are Blender's own evaluated meshes (`mesh.loop_triangles`), printed when the file was made.
 const TOPOLOGY = fixturePath('solidify-topology-5.3.blend')
+function listToArray(lb: any): any[] {
+    const out: any[] = []
+    for (let n = lb?.first, i = 0; n && i < 256; n = n.next, i++) out.push(n)
+    return out
+}
 describe.skipIf(!TOPOLOGY)('Solidify topology, as Blender 5.3 evaluates it', () => {
     const blender: Record<string, number> = {
         Touching: 24, Joined: 20, MirrorMerge: 20, MirrorApart: 24,
-        ArrayMerge: 28, ArrayApart: 36, ArrayNoFinal: 72, ArrayFinal: 60,
+        ArrayMerge: 28, ArrayApart: 36, ArrayNoFinal: 72, ArrayFinal: 60, ArrayGapMerge: 28,
         SubsurfTouching: 64, SubsurfJoined: 56, // Subdivision (level 1) before Solidify keeps the faces apart too
     }
     it('makes the same number of triangles', async() => {
@@ -211,5 +217,15 @@ describe.skipIf(!TOPOLOGY)('Solidify topology, as Blender 5.3 evaluates it', () 
             got[name] = (createMesh(o, new WeakMap(), createCtx(THREE) as any) as any).geometry.index.count / 3
         }
         expect(got).toEqual(blender)
+    })
+
+    it('moves merged Array vertices onto the ones they merge into', async() => {
+        // copies 1.005 apart, Merge distance 0.01: Blender's evaluated x (Solidify off) are 0, 1, 2.005 and 3.01
+        const blend = await loadBlend(TOPOLOGY!)
+        const o = (blend.objects.Object ?? []).find((x: any) => x.id?.name === 'OBArrayGapMerge')
+        const array = listToArray(o.modifiers).find((m: any) => m.modifier?.type === 12)
+        const g = arrayGeometry(createBufferGeometry(o.data, ctx), array, ctx)
+        const xs = [...new Set(Array.from({length: g.attributes.position.count}, (_, v) => Math.round(g.attributes.position.getX(v) * 1e4) / 1e4))].sort((a, b) => a - b)
+        expect(xs).toEqual([0, 1, 2.005, 3.01])
     })
 })

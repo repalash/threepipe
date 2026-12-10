@@ -22,7 +22,8 @@ the scripts that made them under `bpy/`:
 ```sh
 mkdir -p tmp/blend-fixtures && cd tmp/blend-fixtures
 for f in collection-instances default-cube-blender external-images hidden instanced-lights light-children \
-         scenes-lights shared-collections solidify-topology texture-nodes; do
+         scenes-lights shared-collections solidify-topology subsurf-boundary texture-nodes \
+         viewport-camera viewport-ortho viewport-persp; do
     curl -fsSLO "https://files.threepipe.org/p/blend-importer-fixtures/$f-5.3.blend"
 done
 ```
@@ -50,7 +51,10 @@ The files currently used, all of them ordinary Blender saves:
 | `shared-collections-5.3.blend` | 5.3 | `attribute_storage` | collections linked in two places, hidden or excluded in one (`bpy`, described in `scene-objects.test.ts`) |
 | `light-children-5.3.blend` | 5.3 | `attribute_storage` | objects parented to a point light, a spot light and a camera, and a scaled parent with a child, with Blender's world matrices (`bpy`, described in `scene-objects.test.ts`) |
 | `texture-nodes-5.3.blend` | 5.3 | `attribute_storage` | a Normal Map and a Mix fed by images on their Strength/Factor inputs too, and a packed image used by two nodes, one through a Mapping node (`bpy`, described in `texture-nodes.test.ts`) |
-| `solidify-topology-5.3.blend` | 5.3 | `attribute_storage` | Solidify after touching faces, Subdivision, Mirror and Array with and without merging, with Blender's evaluated triangle counts (`bpy`, described in `solidify.test.ts`) |
+| `solidify-topology-5.3.blend` | 5.3 | `attribute_storage` | Solidify after touching faces, Subdivision, Mirror and Array with and without merging (one Array whose copies merge across a gap), with Blender's evaluated triangle counts and positions (`bpy`, described in `solidify.test.ts`) |
+| `subsurf-boundary-5.3.blend` | 5.3 | `attribute_storage` | a 2x2 plane with Subdivision level 2, Boundary Smooth "All" and "Keep Corners", with Blender's evaluated vertex positions (`bpy`, described in `subsurf-boundary.test.ts`) |
+| `viewport-{persp,ortho,camera}-5.3.blend` | 5.3 | `attribute_storage` | the factory startup with its 3D viewport set to a known view: perspective, orthographic, and through the camera (`bpy`, described in `viewport.test.ts`) |
+| `test.400.blend` | 4.0 | `CustomData` | an orthographic 3D viewport saved from Blender's interface ([js.blend](https://github.com/acweathersby/js.blend) `dev` branch, `test/test.400.blend`; described in `viewport.test.ts`) |
 | `instanced-lights-5.3.blend` | 5.3 | `attribute_storage` | an area light with Normalize unticked in a collection, instanced at scale 1 and 2 (`bpy`, described in `scene-objects.test.ts`) |
 | `mr_elephant.blend` | 2.93 | `MPoly`/`MLoop` | Blender's Mr Elephant demo: lights before 4.0, CMYK packed JPEGs |
 | `classroom-2.79.blend` | 2.79 | `MPoly`/`MLoop` | Blender's Classroom demo (`download.blender.org/demo/test/classroom.zip`): Cycles lights with emission nodes, from before 2.80 |

@@ -95,6 +95,26 @@ viewer.load('scene.blend', {
 
 Standard is `LinearToneMapping`, AgX `AgXToneMapping`, Khronos PBR Neutral `NeutralToneMapping`. three.js has no Filmic (Blender's default from 2.80 to 3.6): `AgXToneMapping` is the nearest. Looks and gamma aren't reproduced.
 
+`blendViewport(blend, scene?)` gives the view Blender opens the file with: its saved 3D viewport (`type` `'perspective'` or `'orthographic'`, with `position`, `quaternion`, `target`, and `fov` across the window's larger side), or `type: 'camera'` with the name of the scene camera that viewport looked through. Positions and the rotation are in the imported model's space, so move them with the model when it is centered or scaled. The camera looks from `position` at `target` with its up from `quaternion`, which keeps a rolled view rolled; threepipe's orbit controls set `up` back to +Y when they are set up again (`camera.refreshCameraControls()`):
+
+```ts
+import {Quaternion} from 'threepipe'
+import {blendViewport} from '@threepipe/plugin-blend-importer'
+
+let viewport
+viewer.load('scene.blend', {onBlendLoad: (blend) => viewport = blendViewport(blend)}).then((model) => {
+    if (!viewport || viewport.type === 'camera') return // 'camera': use the camera object named viewport.camera
+    const camera = viewer.scene.mainCamera
+    camera.position.fromArray(viewport.position).applyMatrix4(model.matrixWorld)
+    camera.target.fromArray(viewport.target).applyMatrix4(model.matrixWorld)
+    // position and target leave the roll open: take the up from the view's rotation (a rolled view stays rolled)
+    camera.up.set(0, 1, 0).applyQuaternion(new Quaternion().fromArray(viewport.quaternion)).transformDirection(model.matrixWorld)
+    const a = camera.aspect, f = viewport.fov * Math.PI / 180 // fov spans the larger side; three's is vertical
+    camera.fov = (a >= 1 ? 2 * Math.atan(Math.tan(f / 2) / a) : f) * 180 / Math.PI
+    camera.setDirty()
+})
+```
+
 On Blender's Mr Elephant demo (39 packed images used by its materials), texture memory is about 246 MB as stored, 192 MB at 2048, 111 MB at 1024, and 98 MB at 1024 without mipmaps for the shrunk images.
 
 ## Using it without threepipe (plain three.js)

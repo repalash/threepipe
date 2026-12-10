@@ -26,7 +26,16 @@ interface PointObj {point: V3; faces: FaceObj[]; edges: Set<EdgeObj>; newPoint?:
 interface FaceObj {points: PointObj[]; edges: EdgeObj[]; facePoint: V3}
 interface EdgeObj {points: [PointObj, PointObj]; faces: FaceObj[]; edgePoint?: V3; midPoint?: V3; boundary?: boolean; _i?: number}
 
-function catmullClarkOnce(positions: V3[], cells: number[][]): {positions: V3[]; cells: number[][]} {
+/**
+ * How a boundary vertex is moved (OpenSubdiv's `VtxBoundaryInterpolation`, as Blender's `subdiv.cc` picks it from the
+ * Subsurf modifier's Boundary Smooth): `'edge'` (All, the default) smooths every boundary vertex along its boundary;
+ * `'corner'` (Keep Corners) also pins the corners, the boundary vertices of a single face. A non-manifold boundary vertex
+ * (not two boundary edges) is pinned in both. `'angle'` pins boundary vertices where the boundary turns sharper than
+ * ~150°: the face-varying UV mesh's approximation of Blender's UV smoothing.
+ */
+export type BoundaryRule = 'edge' | 'corner' | 'angle'
+
+function catmullClarkOnce(positions: V3[], cells: number[][], boundary: BoundaryRule): {positions: V3[]; cells: number[][]} {
     const originalPoints: PointObj[] = []
     const faces: FaceObj[] = []
     const edges = new Map<string, EdgeObj>()
@@ -73,7 +82,7 @@ function catmullClarkOnce(positions: V3[], cells: number[][]): {positions: V3[];
     }
 
     // Vertex points. Interior verts use (F + 2R + (n-3)P)/n. Boundary verts follow the boundary curve only
-    // (1/8,6/8,1/8), with sharp corners pinned — independent of the interior so flat borders stay put.
+    // (1/8,6/8,1/8), corners pinned per `boundary`, independent of the interior so flat borders stay put.
     for (let i = 0; i < positions.length; i++) {
         const po = originalPoints[i]; if (!po) continue
         // Boundary neighbours: the far endpoint of each boundary edge incident to this vertex.
@@ -81,7 +90,8 @@ function catmullClarkOnce(positions: V3[], cells: number[][]): {positions: V3[];
         for (const e of po.edges) if (e.boundary) bn.push(e.points[0] === po ? e.points[1] : e.points[0])
         if (bn.length) {
             let corner = bn.length !== 2 // non-manifold boundary vertex: pin it
-            if (bn.length === 2) {
+            if (bn.length === 2 && boundary === 'corner') corner = po.faces.length === 1
+            else if (bn.length === 2 && boundary === 'angle') {
                 const e1x = bn[0].point[0] - po.point[0], e1y = bn[0].point[1] - po.point[1], e1z = bn[0].point[2] - po.point[2]
                 const e2x = bn[1].point[0] - po.point[0], e2y = bn[1].point[1] - po.point[1], e2z = bn[1].point[2] - po.point[2]
                 const denom = (Math.hypot(e1x, e1y, e1z) * Math.hypot(e2x, e2y, e2z)) || 1
@@ -123,9 +133,9 @@ function catmullClarkOnce(positions: V3[], cells: number[][]): {positions: V3[];
 }
 
 /** Apply `levels` of Catmull-Clark subdivision to a polygon cage. Returns subdivided positions + quad cells. */
-export function catmullClark(positions: V3[], cells: number[][], levels: number): {positions: V3[]; cells: number[][]} {
+export function catmullClark(positions: V3[], cells: number[][], levels: number, boundary: BoundaryRule = 'edge'): {positions: V3[]; cells: number[][]} {
     let obj = {positions, cells}
-    for (let i = 0; i < levels; i++) obj = catmullClarkOnce(obj.positions, obj.cells)
+    for (let i = 0; i < levels; i++) obj = catmullClarkOnce(obj.positions, obj.cells, boundary)
     return obj
 }
 
@@ -190,18 +200,21 @@ export function cageFromMeshData(mesh: MeshData): Cage {
  *
  * Normals are computed on the position mesh (welded by position index) and copied to the seam-split copies, so
  * a UV seam doesn't introduce a shading crease (both copies share the same smooth normal).
+ *
+ * Returns null when even one level would be over `maxTriangles` (the caller keeps the mesh as it is).
  */
-export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles = 400000): any {
+export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles = 400000, boundary: 'edge' | 'corner' = 'edge'): any {
     // Cap levels so the triangle count stays within budget (the Loop path caps the same way). Each cage face
     // of valence v → v quads at level 1, then ×4 per extra level; 1 quad = 2 triangles.
     let baseQuads = 0
     for (const f of cage.faces) baseQuads += f.length
     let lv = Math.max(1, levels)
-    while (lv > 1 && baseQuads * (4 ** (lv - 1)) * 2 > maxTriangles) lv--
+    while (lv > 0 && baseQuads * (4 ** (lv - 1)) * 2 > maxTriangles) lv--
     if (lv < levels) console.warn(`BlendLoader - Catmull-Clark capped at ${lv} level(s) (from ${levels}) to stay within the triangle budget.`)
+    if (lv === 0) return null // even one level is over the budget: the caller keeps the mesh as it is (as the Loop path does)
     levels = lv
 
-    const pos = catmullClark(cage.positions, cage.faces, levels)
+    const pos = catmullClark(cage.positions, cage.faces, levels, boundary)
 
     // Per-output-quad material slot (only when the cage carries >1 slot): cage face fi → f.length quads at
     // level 1 (face-order), then each quad → 4 quads per extra level — matching catmullClarkOnce's cell order.
@@ -233,7 +246,7 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
             }
             uvCells.push(cell)
         }
-        uv = catmullClark(uvPoints, uvCells, levels)
+        uv = catmullClark(uvPoints, uvCells, levels, 'angle')
     }
 
     // Smooth normals on the position mesh (welded by position index → seam copies share a normal).
