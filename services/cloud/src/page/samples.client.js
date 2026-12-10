@@ -609,9 +609,10 @@ document.addEventListener('click', e => {
     else if (t.dataset.light && mat && viewer) {
         const light = LIGHTS.find(([k]) => k === t.dataset.light)
         mat.light = light[0]
-        // the lighting chosen last wins: an earlier choice still downloading is not applied when it arrives
+        // the lighting chosen last wins: an earlier choice still downloading is not applied when it arrives (load does not
+        // set it: only the check below does)
         const v = viewer, request = ++lightRequest
-        v.load(light[2]).then(env => {
+        v.load(light[2], {autoSetEnvironment: false}).then(env => {
             if (request !== lightRequest || v !== viewer || !env) return
             v.scene.environment = env
             if (stageFor) drawStageBar(stageFor)
