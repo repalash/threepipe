@@ -1,5 +1,5 @@
 #!/bin/bash
-# End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p, a/ folders), serving, ownership,
+# End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
 # deletes, staff removal, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in (connect), the cache
 # headers and the rate limits. Starts `teeny dev` (port 8787), then again with the rate limits enforced, and stops it at the end.
 # Usage: npm test
@@ -364,7 +364,7 @@ EURL=$(curl -s -X PUT -H "Authorization: Bearer $TS" -H "x-content-sha256: $ESHA
 [ "$(echo "$HA2" | hv cache-control)" = "public, max-age=31536000, immutable" ] && [ -z "$(echo "$HA2" | hv cloudflare-cdn-cache-control)" ] && [ "$(echo "$HA2" | hv cache-tag)" = "a/${ESHA:0:8}/$U-edge.txt" ] \
   && ok "a/ file: a year, tagged with its key" || bad "a/ headers: $HA2"
 [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/${ESHA:0:8}/$U-edge.txt")" = "200" ] && [ "$(code "$EURL")" = "410" ] && ok "staff removes an a/ file (purges it at the edge)" || bad "a/ removal"
-# --- a/ folders (src/assetFolders.ts): declare the manifest, upload the files it lists, sealed; staff remove the whole folder ---
+# --- uploads: a/ folders (src/assetFolders.ts): declare the manifest, upload the files it lists, sealed; staff remove the whole folder ---
 # the declare body of a local folder and the folder id it should get (sha256 of the sorted `<path>\t<sha256>\t<size>\n` lines)
 manifest() { python3 - "$1" <<'PY'
 import hashlib, json, os, sys
