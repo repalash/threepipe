@@ -3,13 +3,13 @@
     "description": "cannon-es physics for threepipe: CannonPhysicsPlugin on the core physics components (bodies, colliders, joints, character controller, ragdoll), queries, events and a debug view",
     "version": "0.1.0",
     "devDependencies": {
-        "@threepipe/cannon-es": "^0.21.1"
+        "@threepipe/cannon-es": "^0.22.0"
     },
     "dependencies": {
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "@threepipe/cannon-es": "^0.21.1",
+        "@threepipe/cannon-es": "^0.22.0",
         "threepipe": ">=0.8.0"
     },
     "exports": {
