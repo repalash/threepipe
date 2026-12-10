@@ -9,7 +9,7 @@
  * @module
  */
 export {
-    buildShellLattice, DamageLattice, LatticeBinding, SpatialHash, seededRandom, DEFAULT_SOLVER,
+    buildShellLattice, movedLattice, DamageLattice, LatticeBinding, SpatialHash, seededRandom, DEFAULT_SOLVER,
     EDGE_OUTER, EDGE_INNER, EDGE_STRUT, EDGE_DIAGONAL, EDGE_BEAM,
 } from './lattice'
 export type {
@@ -21,7 +21,7 @@ export {
     tessellateBody, bodyLattice, standInBody, bodyCage, fitBody, scaleBody, buildBodyLattice, HINGE_TEAR, MOUNT_TEAR,
 } from './body'
 export type {BodySection, BodyDescription, BodyLattice, BodyLatticeOptions, BuiltBodyLattice, PartSpec} from './body'
-export {sampleBodyProfile, bodyFromProfile, fitBodyToMesh, profileZ, FIT_RULES} from './fit'
+export {sampleBodyProfile, bodyFromProfile, fitBodyToMesh, profileZ, FIT_RULES, PROFILE_STEP, PROFILE_CELL} from './fit'
 export type {FitMesh, FitWheel, ProfileOptions, BodyProfile, BodyFit, FitOptions} from './fit'
 export {matchShape, extractRotation} from './shapematch'
 export type {Quat} from './shapematch'

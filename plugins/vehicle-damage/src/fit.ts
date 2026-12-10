@@ -23,6 +23,11 @@ export interface FitMesh {
  * half their height). */
 export type FitWheel = {center: Vec3, radius: number, halfWidth?: number} | {min: Vec3, max: Vec3}
 
+/** The profile's default bin length along the car (m), see {@link ProfileOptions.step}. */
+export const PROFILE_STEP = 0.05
+/** The profile's default height and width resolution (m), see {@link ProfileOptions.cell}. */
+export const PROFILE_CELL = 0.025
+
 export interface ProfileOptions {
     /** Bin length along the car (m, default 0.05). */
     step?: number
@@ -68,7 +73,7 @@ export const profileZ = (p: BodyProfile, bin: number) => p.front - (bin + 0.5) *
  * The meshes are the body without its wheels, in the car frame.
  */
 export function sampleBodyProfile(meshes: FitMesh[], options: ProfileOptions = {}): BodyProfile {
-    const step = options.step ?? 0.05, cell = options.cell ?? 0.025, s = 1 / (options.unit ?? 1)
+    const step = options.step ?? PROFILE_STEP, cell = options.cell ?? PROFILE_CELL, s = 1 / (options.unit ?? 1)
     const min: Vec3 = [Infinity, Infinity, Infinity], max: Vec3 = [-Infinity, -Infinity, -Infinity]
     for (const m of meshes) {
         const p = m.positions
@@ -249,7 +254,7 @@ export function bodyFromProfile(p: BodyProfile, options: FitOptions = {}): BodyF
     const z = (b: number) => profileZ(p, b)
     const range = (a: number, e: number) => Array.from({length: Math.max(0, e - a + 1)}, (_, k) => a + k)
     const length = p.front - p.rear, mid = (p.front + p.rear) / 2, halfL = length / 2
-    if (Math.abs(mid) > 0.03) notes.push(`the body's middle is at z = ${mid.toFixed(2)}: the lattice is centred on z = 0 (the car frame's origin should be under the middle of the body)`)
+    if (Math.abs(mid) > 0.03) notes.push(`the body's middle is at z = ${mid.toFixed(2)}: the description is centred on z = 0 (fit the meshes moved under their middle, and move the lattice back with movedLattice)`)
     const hwCell = (b: number, j: number) => p.halfWidth[b * ny + j]
     const hwAt = (b: number, y0: number, y1: number) => {
         let m = NaN

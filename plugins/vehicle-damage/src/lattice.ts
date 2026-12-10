@@ -2505,3 +2505,25 @@ export class LatticeBinding {
         return out
     }
 }
+
+/**
+ * A lattice's build options moved by `at` (metres): its surface, beams and key points (a description's lattice, centred
+ * under the middle of its body, onto a model whose origin is elsewhere). A copy; the same options for no move.
+ */
+export function movedLattice(l: ShellLatticeOptions, at: XYZ | null): ShellLatticeOptions {
+    if (!at || at.x === 0 && at.y === 0 && at.z === 0) return {...l}
+    const p = l.surface.positions, positions = new Float64Array(p.length)
+    for (let i = 0; i + 2 < p.length; i += 3) {
+        positions[i] = p[i] + at.x
+        positions[i + 1] = p[i + 1] + at.y
+        positions[i + 2] = p[i + 2] + at.z
+    }
+    const move = (v: Vec3): Vec3 => [v[0] + at.x, v[1] + at.y, v[2] + at.z]
+    return {
+        ...l,
+        surface: {...l.surface, positions},
+        beams: l.beams?.map(b => ({...b, a: move(b.a), b: move(b.b)})),
+        keyPoints: l.keyPoints?.map(k => ({...k, point: move(k.point)})),
+        blocks: l.blocks?.map(b => ({...b, center: {x: b.center.x + at.x, y: b.center.y + at.y, z: b.center.z + at.z}})),
+    }
+}

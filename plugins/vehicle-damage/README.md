@@ -176,7 +176,8 @@ hand, calibrated on them; the agent guide has the comparison, field by field and
 import {buildBodyLattice, fitBodyToMesh} from '@threepipe/vehicle-damage'
 
 // the body's meshes in the car frame (+z forward, +y up, the origin on the ground under the middle, metres), without
-// the wheels; the wheels apart, as bounds (or centres and radii)
+// the wheels; the wheels apart, as bounds (or centres and radii). A model whose origin is elsewhere: fit it moved under
+// its middle, and move the lattice back onto it with movedLattice(lattice, offset)
 const fit = fitBodyToMesh([{positions, index}], {wheels: [{min: [0.6, 0, 0.9], max: [0.85, 0.62, 1.53]}, /* ... */]})
 console.log(fit.notes) // what it assumed: no roof (an open car), a body off centre, no wheels
 const {lattice} = buildBodyLattice(fit.description)
@@ -366,7 +367,8 @@ damage.xray = 'over'
   - `VehicleDamageComponent`: `mass` (kg; the damage lattice gets `VehicleDamagePlugin.LATTICE_MASS_SHARE` of it, two
     thirds, so its inertia follows the body's: at the same speed, twice the mass has twice the energy to crush with),
     `fit` (`'shape'`: a description fitted to the object's meshes, the default; `'bounds'`: the stand-in scaled to
-    their bounds; `'none'`: the stand-in at its own size), `forward` and `up` (the car's axes in the object, default +z
+    their bounds; `'none'`: the stand-in at its own size; each placed under the middle of the meshes, wherever the
+    model's origin is along and across), `forward` and `up` (the car's axes in the object, default +z
     and +y: a model facing +x sets `forward` to `[1, 0, 0]`), `body` (see The body below),
     `paint` (the damage paint on the meshes' physical materials), `intruders`, `friction`, `restitution`,
     `impactSpeedChange` (the `impact` events, relative to the body's speed), `ccd` and `angularDamping` (for the car's own body only, see below), and the physics events of

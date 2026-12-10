@@ -55,6 +55,15 @@ All notable changes to this package will be documented in this file.
 - `fitBody` and `scaleBody` (so the shape fit of a model not in metres) gave `endLift: undefined` for a description
   without one: not data (threepipe's component state refuses an object with an undefined key). It is left out now.
 - A damage body disposed in a crush with another damage body, its rigid body kept (the plugin rebuilds a car on a `PhysicsBodyComponent`'s body so), left the other's crush against it on: the other went on pressing the disposed one's hull, and the new damage body on that body took up the stale pair. The other's side now ends with it (`crushEnd` 'removed', its contact released), and the new one starts a new pair.
+- The plugin's fit (`'shape'`, `'bounds'` or `'none'`) assumed the model's origin was under the middle of the car: a
+  model with its origin at the rear axle or the bumper got its lattice centred on the origin, off its meshes, and the
+  shape fit measured a car shifted along it (its axles and cabin wrong; the only sign a note in `bodyFit.notes`). The
+  description is now fitted around the middle of the meshes' bounds (along and across) and its lattice moved onto them
+  (`movedLattice`). The component's `body` points and boxes stay in the object's frame.
+- The size guard (a model over `MAX_UNSCALED` times the stand-in) fitted the shape as a car `k` times smaller (the
+  guard's factor passed as the fit's `unit`), so the fit's rules in metres (the beads, the minimum cabin, the spikes)
+  saw the wrong size. The fit runs in true metres; only its sampling (`PROFILE_STEP`, `PROFILE_CELL`) and the lattice's
+  spacing grow with `k`.
 
 ## [0.1.0] - unreleased
 

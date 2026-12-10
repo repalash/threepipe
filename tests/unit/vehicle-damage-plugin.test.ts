@@ -1471,6 +1471,48 @@ describe('VehicleDamagePlugin shape fit with the body options, the frame and the
     const bumper = {id: 'bumper', mass: 8, box: {center: {x: 0, y: 0.45, z: 2.02}, half: {x: 0.75, y: 0.1, z: 0.08}},
         mounts: [{x: 0.65, y: 0.45, z: 2.0}, {x: -0.65, y: 0.45, z: 2.0}], unlatch: 0.03, detach: 0.08}
 
+    test.each(['shape', 'bounds'] as const)('a model whose origin is not under its middle (%s fit): its lattice sits on its meshes, the description as the centred model\'s', fit => {
+        const cc = setup(), centred = wheeledCar(cc)
+        const oc = setup(), moved = wheeledCar(oc)
+        centred.comp.fit = moved.comp.fit = fit
+        // the origin at the rear bumper and off to the right: the model 2.1 m forward of it and 0.2 m to the left
+        for (const ch of moved.root.children) ch.position.add(new Vector3(0.2, 0, 2.1))
+        moved.root.updateMatrixWorld(true)
+        cc.ecp.start()
+        oc.ecp.start()
+        if (fit === 'shape') {
+            expectClose(moved.comp.bodyFit!.description, centred.comp.bodyFit!.description, 1e-3)
+            expect(moved.comp.bodyFit!.notes.join(' ')).not.toContain('middle')
+        }
+        // the same lattice, moved with the model
+        const a = moved.comp.damage!.lattice.restPos, b = centred.comp.damage!.lattice.restPos
+        expect(a.length).toBe(b.length)
+        let m = 0
+        for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.abs(a[i] - b[i] - 0.2), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2] - 2.1))
+        expect(m).toBeLessThan(1e-3)
+    })
+
+    test('a large vehicle in metres (the scale guard\'s coarser lattice): the shape fit\'s rules see its real size', () => {
+        const ctx = setup()
+        const car = placedCar(ctx, 1, false)
+        // a 12.6 m bus: three times the stand-in, over MAX_UNSCALED
+        car.root.children[0].scale.setScalar(3)
+        car.root.position.y = -0.29 * 3
+        car.root.updateMatrixWorld(true)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        try {
+            ctx.ecp.start()
+        } finally {
+            warn.mockRestore()
+        }
+        const d = car.comp.bodyFit!.description
+        expect(d.length).toBeCloseTo(12.6, 1)
+        // the beads are placed in metres from the ends (0.27 m from the front, a 15 mm ridge): fitted as a smaller car
+        // and scaled back, they were 0.27 k from it with a 15 k mm ridge
+        expect(d.length / 2 - d.beads[0].z).toBeCloseTo(0.27, 2)
+        expect(d.beads[0].height).toBeCloseTo(0.015, 4)
+    })
+
     test('a car modelled facing +x with forward [1, 0, 0]: the shape fit sees the +z car (the same description and lattice)', () => {
         const zc = setup(), z = placedCar(zc, 1, false)
         zc.ecp.start()

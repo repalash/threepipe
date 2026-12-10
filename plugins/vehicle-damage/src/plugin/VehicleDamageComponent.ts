@@ -17,7 +17,8 @@ export type VehicleDamageFit = typeof vehicleDamageFits[number]
 
 /**
  * Vehicle damage for its object (a car model: by default +z forward, +y up, see {@link forward} and {@link up}; the
- * origin on the ground under the middle), as data:
+ * origin on the ground: the fitted body is placed under the middle of the meshes, wherever the origin is along and
+ * across), as data:
  * the {@link VehicleDamagePlugin} makes a damage body when the component starts (the EntityComponentPlugin plays) and
  * removes it when it stops, restoring the object's pose and its meshes' geometry. The plugin's one loop deforms the
  * meshes; the component never runs per frame.
@@ -150,8 +151,9 @@ export class VehicleDamageComponent extends Object3DComponent {
 /**
  * A {@link VehicleDamageComponent}'s body, as data (JSON: saved with the component). Every field is optional; what is
  * left out comes from the component's `fit` (the shape fit's description and its cage, or the stand-in's). Points and
- * boxes are in the lattice's frame (the car's: +z forward, +y up, the origin on the ground under the middle, metres;
- * turned onto the component's `forward` and `up`), as the model is: they are not fitted with the description.
+ * boxes are in the lattice's frame (the car's: +z forward, +y up, the object's origin, metres; turned onto the
+ * component's `forward` and `up`), as the model is: they are not fitted with the description (which is centred under
+ * the middle of its body, and moved under the middle of the meshes).
  */
 export interface VehicleDamageBodyOptions {
     /** The side profile (three boxes joined by ramps, see `BodyDescription`), in place of the shape fit's and the
