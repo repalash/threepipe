@@ -186,8 +186,8 @@ Rapier and stay awake longer. They benefit from more `solverIterations`.
   step while the same tower settles and has it asleep within 2 s. For big stacks, use Rapier, fewer bodies, more
   `solverIterations`, or start them asleep (`startAsleep`).
 
-- Needs `@threepipe/cannon-es` 0.21 (the peer dependency). Upstream cannon-es 0.20 has the same API and runs, but is not
-  supported: its contact events stop once the page made 32,768 shapes (touch, hit and sensor events with them; a
+- Needs `@threepipe/cannon-es` 0.21.1 (the peer dependency). Upstream cannon-es 0.20 does not run: it has no
+  `Body.alignCenterOfMass` (a dynamic body turns about its centre of mass here). Besides, its contact events stop once the page made 32,768 shapes (touch, hit and sensor events with them; a
   9,800-triangle static mesh makes 9,800 shapes a play), and its solver capped each step's impulse with the force, so
   friction, joint caps and motors act step-rate times stronger (at 120 Hz a friction of 0.01 tips a sliding box over, a
   joint capped at 0.12 N holds a box of 1.2 N).
