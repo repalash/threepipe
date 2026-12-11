@@ -89,6 +89,12 @@ Every pull request that changes or adds an example has a preview link to that ex
 Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access
 link, and follow it. See `services/cloud/README.md`.
 
+### The dev site and old versions
+
+- https://dev.threepipe.org is the site, examples and docs of `dev`, deployed on every merge. https://threepipe.org is `master`.
+- Each deployment of `dev` also stays at its own `https://<hash>.threepipe.pages.dev`, to find when something changed. The address is on the commit's `Cloudflare Pages` check on GitHub.
+- Pull requests are not deployed there: use the preview above.
+
 ## Building
 
 Builds run through [Turborepo](https://turborepo.com): packages build in parallel in dependency order, and a package whose inputs did not change is restored from the cache in `.turbo/` instead of being built again.
