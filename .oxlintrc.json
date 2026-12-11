@@ -159,7 +159,7 @@
         }},
         // Older code that breaks a rule, left as it is
         {"files": ["plugins/webgi-plugins/src/utils/Reflector2.ts"], "rules": {"default-param-last": "off"}},
-        {"files": ["plugins/gaussian-splatting/src/three-gaussian-splat/cpp-sorter/BufferPool.ts"], "rules": {"naming/private-underscore": "off"}},
+        {"files": ["plugins/gaussian-splatting/src/three-gaussian-splat/cpp-sorter/BufferPool.ts", "plugins/mesh-kernel/src/bmesh/walkers.ts"], "rules": {"naming/private-underscore": "off"}},
         {"files": ["plugins/r3f/src/useViewerImporter.tsx"], "rules": {"no-duplicate-imports": "off"}},
         {"files": ["tests/precache-cdn.mjs", "tests/unit/tweakpane-editor-frame.test.ts"], "rules": {"no-loop-func": "off"}},
         {"files": ["examples/_index/editor/setup.mjs", "tests/interactive.spec.ts", "tests/unit/blend-importer-material.test.ts", "tests/unit/notes-plugin.test.ts", "tests/unit/render-preview.test.ts", "tests/unit/sticky-notes-ui-plugin.test.ts"], "rules": {"no-shadow": "off"}},
