@@ -57,6 +57,7 @@ All notable changes to this project will be documented in this file.
 - Fix the map being dropped on glTF export when `displacementScale` or `lightMapIntensity` is `0` but a map is set (`GLTFMaterialsDisplacementMapExtension`, `GLTFMaterialsLightMapExtension`)
 - Fix empty `WEBGI_materials_alphamap` / `WEBGI_materials_lightmap` / `WEBGI_materials_displacementmap` extensions being written to every material on glTF export
 - `GLTFDracoExportPlugin`(plugin-gltf-transform): register `EXT_materials_bump`, the bump map was dropped from materials in the glTF-Transform round-trip (draco export)
+- `ObjectPicker`: a `hitObject` listener can now also consume a click on empty space (`HitIntersects.consumed`). Before, the flag was lost on a miss, and the click cleared the selection
 
 
 ### Changed
