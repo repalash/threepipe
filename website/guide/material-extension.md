@@ -636,6 +636,27 @@ const compatibleExtension: MaterialExtension = {
 }
 ```
 
+### 4. Extensions in the G-buffer pass
+
+[GBufferPlugin](https://threepipe.org/docs/classes/GBufferPlugin.html) draws each object with a `GBufferMaterial` (depth, normal and flags for SSAO, SSR and other effects). It registers the extensions of the object's material on it, so an extension that changes the shape of a surface (clipping, alpha, normals) can apply in that pass too. There, the `material` that the callbacks get is the `GBufferMaterial`. The object's own material is `material.sourceMaterial`, from the start of the draw (`onObjectRender`) to its end (`onAfterRender`). Read the per-material settings from `material.sourceMaterial ?? material`:
+
+```typescript
+const clipExtension: MaterialExtension = {
+    isCompatible: (material) => material.isPhysicalMaterial || material.isGBufferMaterial,
+    computeCacheKey: (material) => (material.sourceMaterial ?? material).userData.myClip ? '1' : '0',
+    shaderExtender: (shader, material) => {
+        if (!(material.sourceMaterial ?? material).userData.myClip) return
+        // ...
+    },
+    onObjectRender: (object, material) => {
+        const settings = (material.sourceMaterial ?? material).userData.myClip
+        // set the uniforms of this draw
+    },
+}
+```
+
+`GBufferPlugin` makes one `GBufferMaterial` for each kind of material (`materialVariants`). The `computeCacheKey` of an extension that is compatible with `GBufferMaterial` is part of that kind, read for the object's material, so materials with different keys get different programs. The keys of the other extensions (PhysicalMaterial only, like SSAO's) are not. Put every define that `onObjectRender` sets from the material's settings in the key: a `GBufferMaterial` draws all the materials of its kind, and a define that changes between them rebuilds its program parameters on every draw. As for any material, the key is read again only when the material's version changes (`material.needsUpdate = true`). `FragmentClippingExtensionPlugin` works this way (its key has the clip mode and inverse).
+
 ## Debugging and Troubleshooting
 
 ### Shader Debugging

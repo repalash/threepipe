@@ -22,7 +22,7 @@ import {
 } from 'three'
 import GBufferMatVert from './shaders/GBufferPlugin.mat.vert.glsl'
 import GBufferMatFrag from './shaders/GBufferPlugin.mat.frag.glsl'
-import {updateMaterialDefines} from '../../materials'
+import {type MaterialExtension, updateMaterialDefines} from '../../materials'
 import {ShaderMaterial2} from '../../core/material/ShaderMaterial2'
 
 export interface GBufferUpdaterContext {
@@ -90,9 +90,17 @@ export class GBufferMaterial extends ShaderMaterial2 {
      */
     stableSource = false
 
-    onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
-        super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+    /**
+     * The material of the object in the current draw (see {@link IMaterial.sourceMaterial}): the material extensions
+     * read the settings of the source material from it. Set before the extensions' `onObjectRender`, cleared after the
+     * draw.
+     */
+    sourceMaterial?: IMaterial
 
+    /** The extensions of the source material that the shared material registered for the current draw */
+    private _drawExtensions?: MaterialExtension[]
+
+    onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         let isOverridden = false
 
         let material = this._sourceMaterial((object as any).material, group)
@@ -102,6 +110,22 @@ export class GBufferMaterial extends ShaderMaterial2 {
             // (customGBufferMaterial) is the object's look and only takes the alpha from it
             isOverridden = !this.stableSource
         }
+        // before super, which calls the onObjectRender of the extensions: they read the source material from it
+        this.sourceMaterial = material || undefined
+        // the shared material draws the objects of all materials: it registers the extensions of each draw's material,
+        // before super too, so that their onObjectRender runs for this draw. A variant registered them when it was made.
+        if (!this.stableSource && material?.materialExtensions?.length) {
+            // only the ones it does not have: onAfterRender removes these, not the material's own
+            const own = this.materialExtensions || []
+            const added = material.materialExtensions.filter(e => !own.includes(e))
+            if (added.length) {
+                this.registerMaterialExtensions(added)
+                this._drawExtensions = added
+            }
+        }
+
+        super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+
         if (!material) return
 
         this._beginFlagsOnlyDraw(renderer, object, group, material)
@@ -188,15 +212,9 @@ export class GBufferMaterial extends ShaderMaterial2 {
         this.uniformsNeedUpdate = true
 
         // todo: do the same in DepthBufferPlugin and NormalBufferPlugin
-        // what about the material extension settings in the userData of the source materials?
-        // wont this be very expensive? todo we should expect devs to expose their own gbuffer material instance if they want to use some extension
-        // a variant registered them when it was made, and its defines change only with its key (updateMaterialDefines
-        // above sets needsUpdate then)
+        // a variant's defines change only with its key (updateMaterialDefines above sets needsUpdate then); the shared
+        // material rebuilds the program parameters of every draw, for the extensions of the source material
         if (!this.stableSource) {
-            if (material.materialExtensions?.length) {
-                this.registerMaterialExtensions(material.materialExtensions)
-            }
-
             // this.transparent = true
             this.needsUpdate = true
         }
@@ -284,13 +302,15 @@ export class GBufferMaterial extends ShaderMaterial2 {
     onAfterRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onAfterRender(renderer, scene, camera, geometry, object, group)
         this._endFlagsOnlyDraw(renderer)
+        this.sourceMaterial = undefined
+        // the extensions the shared material registered for this draw (also for a GBuffer material set on the object)
+        if (this._drawExtensions) {
+            this.unregisterMaterialExtensions(this._drawExtensions)
+            this._drawExtensions = undefined
+        }
 
         const material = this._sourceMaterial((object as any).material, group)
         if (!material || material === this as any) return
-
-        if (material.materialExtensions?.length) {
-            this.unregisterMaterialExtensions(material.materialExtensions)
-        }
 
         this.reset()
     }

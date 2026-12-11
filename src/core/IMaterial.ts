@@ -389,6 +389,13 @@ export interface IMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ext
     isLineBasicMaterial?: boolean
     isUnlitMaterial?: boolean
     isGBufferMaterial?: boolean
+    /**
+     * Set by a material that draws the objects of other materials (like `GBufferMaterial` in the G-buffer pass):
+     * the material of the object in the current draw, from before `onBeforeRender` calls the extensions until
+     * `onAfterRender`. Material extensions read their per-material settings from `material.sourceMaterial ?? material`
+     * in their callbacks (`computeCacheKey`, `shaderExtender`, the snippets, `onObjectRender`, `onAfterRender`).
+     */
+    sourceMaterial?: IMaterial
     isLineMaterial2?: boolean
     isUnlitLineMaterial?: boolean
 
