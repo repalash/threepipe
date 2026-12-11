@@ -80,6 +80,7 @@ test('editor-view-widget-plugin', async({page}) => expect(page).toHaveTitle('Edi
 test('editor-camera-plugin', async({page}) => expect(page).toHaveTitle('Editor Camera Plugin'))
 test('entity-component-custom', async({page}) => expect(page).toHaveTitle('Entity Component Custom'))
 test('entity-component-plugin', async({page}) => expect(page).toHaveTitle('Entity Component Plugin'))
+test('rapier-physics-plugin', async({page}) => expect(page).toHaveTitle('Rapier Physics Plugin'))
 test('fat-line-spiral', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Lines 2'))
 test('fat-lines', async({page}) => expect(page).toHaveTitle('Fat Lines/Mesh Lines'))
 test('fat-lines-ssr', async({page}) => expect(page).toHaveTitle('Fat/Mesh Lines SSR'))
