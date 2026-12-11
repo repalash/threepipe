@@ -17,12 +17,18 @@ All notable changes to this project will be documented in this file.
 - `TransmissionPlugin`: rough and thick glass for `PhysicalMaterial` with `transmission`. `mode`: the blur of the scene behind rough glass, three's mipmaps (`mipmap`), a Gaussian mip chain (`gaussian`, `TransmissionBlurPass`), or the chain with the level from the distance to the surface behind the glass (`depth-aware`, the default; G-buffer depth). `refractionModel`: refraction at the front and at the back surface of the object (`backface`, the default, from `TransmissionBackfacePass`), a sphere or slab proxy, no offset (`thin`) or three's step (`fixed`), and the exit ray traced to the opaque scene in screen space. A material can have its own model (`userData.transmissionRefractionModel`, Refraction model in its UI). Examples `transmission-plugin` (scenes, options and debug views), `transmission-test` and `transmission-models-test`
 - Examples: the card in the `bvh-plugin` example, with its stats as live rows of the card, in place of its hand-made panel
 - Examples: the card in the `shadertoy-player` example (play, pause, step, reset, time, frame, resolution, edit, download), in place of its Tweakpane panel
+- Add `TextureLoader2` ([docs](./website/plugin/TextureLoader2.md)) — subclass of three.js `TextureLoader` that can keep the source bytes of loaded images on `texture.source._sourceImgBuffer`. It is used in place of `TextureLoader` in `AssetManager`, and behaves the same unless enabled
+  - Enable with `TextureLoader2.SAVE_SOURCE_BLOBS = true` (global) or `loader.saveSourceBlobs = true` (per instance). Off by default since every texture keeps a copy of its source file in memory
+  - Not used for `data:` / `blob:` urls and urls without a known image extension
+- `GLTFWriter2.processTexture` writes the source bytes of jpeg/png textures as is when available, instead of re-encoding the image with a canvas — same bytes in every browser, no quality loss and faster export. The canvas is still used for textures with `flipY`, images larger than `maxTextureSize`, and images exported as a url reference
+  - Enabled in the `tweakpane-editor` example along with `KTX2LoadPlugin.SAVE_SOURCE_BLOBS`
 
 ### Changed
 
 - `DropzonePlugin.promptForUrl()` returns what `load()` returns (the loaded assets), since it sends no `drop` event; it returned nothing
 - **Breaking:** a component's array state is a value. The default of an array state property, an array assigned to one and an array of a loaded state (`setState`, a saved scene) are frozen (an assigned or loaded array is kept as a frozen copy, so the caller's array can still change): an edit in place, such as `this.items.push(x)` or `this.size[0] = 1`, throws a `TypeError` instead of changing the default of every instance, or the state, without a change handler or a save. Assign a new array instead (`this.items = [...this.items, x]`)
 - glTF export no longer writes `asset.subversion` (not a glTF property: glTF validators reported `UNEXPECTED_PROPERTY /asset/subversion`). The legacy bump scale is known per material from the `legacyBumpScale` flag in `WEBGI_material_extras`; files that have `asset.subversion` are still read. `GLTFWriter2.TPAssetVersion` is deprecated
+- **Breaking**: `__sourceBlob`, `__sourceBuffer` and `__needsSourceBuffer` moved from `userData` to the asset itself (`IImportResultUserData` → `ImportResultExtras`). `AssetImporter.processRaw` sets `asset.__sourceBlob` / `asset.__sourceBuffer`, and loaders request the buffer with `asset.__needsSourceBuffer = true`. `serializeTextureInExtras` already read `texture.__sourceBuffer`, so the buffer saved in `userData` was never used
 
 ### Fixed
 
@@ -57,6 +63,7 @@ All notable changes to this project will be documented in this file.
 - Fix the map being dropped on glTF export when `displacementScale` or `lightMapIntensity` is `0` but a map is set (`GLTFMaterialsDisplacementMapExtension`, `GLTFMaterialsLightMapExtension`)
 - Fix empty `WEBGI_materials_alphamap` / `WEBGI_materials_lightmap` / `WEBGI_materials_displacementmap` extensions being written to every material on glTF export
 - `GLTFDracoExportPlugin`(plugin-gltf-transform): register `EXT_materials_bump`, the bump map was dropped from materials in the glTF-Transform round-trip (draco export)
+- Fix a crash when serializing textures and render targets with a `meta` that has no `textures` / `extras`
 
 
 ### Changed
