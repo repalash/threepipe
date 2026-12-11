@@ -89,6 +89,14 @@ Every pull request that changes or adds an example has a preview link to that ex
 Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access
 link, and follow it. See `services/cloud/README.md`.
 
+## Pull requests
+
+- Base it on `dev` (`master` is for releases, `lane/rNNN` for a three.js upgrade) and fill in the template.
+- The title names the class or package first, then the change: `CascadedShadowsPlugin: mark materials dirty only when the CSM defines change`. Pull requests are squash merged, so the title becomes the commit message.
+- A user-facing change adds an entry under `## [Unreleased]` in the `CHANGELOG.md` of each package it changes.
+- One that needs another pull request first is based on its branch and starts with `Stacked on #N`. Once #N is merged, merge `dev` into it and retarget it to `dev`.
+- The milestone is the release it is for. Labels: `lane` (three.js upgrade), `stacked`, `blocked` (waits on something outside the repository), `later` (not planned yet).
+
 ## Building
 
 Builds run through [Turborepo](https://turborepo.com): packages build in parallel in dependency order, and a package whose inputs did not change is restored from the cache in `.turbo/` instead of being built again.
