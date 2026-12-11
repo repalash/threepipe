@@ -123,6 +123,7 @@ test('object3d-generator-plugin', async({page}) => expect(page).toHaveTitle('Obj
 test('object3d-widgets-plugin', async({page}) => expect(page).toHaveTitle('Object3D Widgets Plugin'))
 test('outline-plugin', async({page}) => expect(page).toHaveTitle('Outline Plugin'))
 test('parallax-mapping-plugin', async({page}) => expect(page).toHaveTitle('Parallax Bump Mapping (Relief)'))
+test('path-tool-plugin', async({page}) => expect(page).toHaveTitle('Path Tool Plugin'))
 test('perf-panel-plugin', async({page}) => expect(page).toHaveTitle('Perf Panel Plugin'))
 test('material-preview', async({page}) => expect(page).toHaveTitle('Material Preview'))
 test('material-preview-inspector', async({page}) => expect(page).toHaveTitle('Material Preview Inspector'))
