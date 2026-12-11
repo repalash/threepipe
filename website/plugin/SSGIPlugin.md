@@ -26,10 +26,10 @@ The SSGIPlugin implements an advanced screen-space ray-tracing algorithm that tr
 - **Screen-Space Ray-Traced Global Illumination**: Traces multiple rays per pixel to gather indirect light
 - **Color Bleeding**: Simulates light bouncing between colored surfaces
 - **Combined AO and GI**: Single pass for both ambient occlusion and global illumination
-- **Temporal Reprojection**: Uses previous frames to reduce noise and enhance quality
+- **Stable in Motion**: A spatiotemporal denoiser reprojects the GI history with the velocity buffer and filters what is left, so GI stays stable while the camera and objects move
+- **Follows Light Changes**: A temporal gradient shortens the history where the light changed, so bounce light follows a moved light within a few frames
 - **Configurable Ray Count**: Balance quality vs performance with adjustable ray samples
 - **Automatic Radius Calculation**: Adapts to scene scale automatically
-- **Bilateral Filtering**: Optional smoothing pass to reduce noise while preserving edges
 - **Per-Material Control**: Enable or disable SSGI for individual materials
 - **SSAO Compatibility**: Automatically disables SSAOPlugin when enabled to avoid conflicts
 - **GBuffer Integration**: Leverages depth and normal data for accurate ray-tracing
@@ -58,7 +58,7 @@ const viewer = new ThreeViewer({
         GBufferPlugin, 
         SSAAPlugin, 
         TemporalAAPlugin, 
-        new VelocityBufferPlugin(undefined, false)
+        VelocityBufferPlugin
     ]
 })
 
@@ -91,23 +91,23 @@ Control the quality and strength of global illumination:
 ```typescript
 const ssgiPass = ssgi.pass
 
-// Ray count: number of rays traced per pixel (1-5)
+// Ray count: number of rays traced per pixel (1-8)
 ssgiPass.rayCount = 4 // Balanced (default)
-ssgiPass.rayCount = 5 // Maximum quality
+ssgiPass.rayCount = 8 // Maximum quality
 ssgiPass.rayCount = 2 // Better performance
 
-// Step count: ray-marching steps per ray (1-16)
+// Step count: ray-marching steps per ray (1-32)
 ssgiPass.stepCount = 8  // Balanced (default)
-ssgiPass.stepCount = 12 // Higher accuracy
+ssgiPass.stepCount = 16 // Higher accuracy
 ssgiPass.stepCount = 4  // Faster but less accurate
 
 // Intensity: strength of indirect lighting (0-4)
-ssgiPass.intensity = 2    // Default
-ssgiPass.intensity = 3    // Stronger GI effect
+ssgiPass.intensity = 1    // Default, physically scaled bounce light
+ssgiPass.intensity = 1.5  // Stronger GI effect
 ssgiPass.intensity = 0.5  // Subtle GI
 ```
 
-Higher ray and step counts produce smoother, more accurate global illumination but at a performance cost. Lower values are suitable for real-time applications or less powerful hardware.
+Rays are cosine-weighted and averaged, and the noise changes every frame, so the bounce light is physically scaled at `intensity = 1`. Higher ray and step counts produce smoother, more accurate global illumination but at a performance cost. Lower values are suitable for real-time applications or less powerful hardware.
 
 ### Spatial Parameters
 
@@ -119,8 +119,13 @@ const ssgiPass = ssgi.pass
 // Auto radius: automatically calculate ray distance based on scene
 ssgiPass.autoRadius = true // Default, recommended
 
-// Object radius: manual control when autoRadius is false (0.01-10)
-ssgiPass.objectRadius = 1 // Scene-dependent scale
+// Ray length (objectRadius, 0.001-10): with autoRadius, a fraction of the scene diameter (1 crosses the scene);
+// without, world units
+ssgiPass.objectRadius = 1   // Default
+ssgiPass.objectRadius = 0.2 // A small model inside a large scene, with autoRadius
+
+// Max screen radius: upper bound of the ray length in screen heights at each pixel's depth (0.05-2)
+ssgiPass.maxScreenRadius = 1 // Default: a model in front of a large backdrop keeps its contact occlusion
 
 // Tolerance: ray-marching tolerance (0.1-5)
 ssgiPass.tolerance = 1   // Default
@@ -132,7 +137,7 @@ ssgiPass.bias = 0.001 // Default, minimal bias
 ssgiPass.bias = 0.01  // Reduce self-shadowing artifacts
 ```
 
-The `autoRadius` setting is recommended as it adapts to the scene bounds. Manual `objectRadius` control is useful for specific artistic effects or when the automatic calculation doesn't match your scene scale.
+The `autoRadius` setting is recommended as it adapts to the scene bounds. Turn it off to give the ray length in world units, for example 5 m inside a room. Scenes saved with older versions are mapped to the new ray length on load.
 
 ### Visual Tuning
 
@@ -146,31 +151,42 @@ ssgiPass.power = 1.1 // Default
 ssgiPass.power = 1.5 // Stronger contrast
 ssgiPass.power = 0.8 // Softer, more uniform
 
-// Falloff: distance attenuation (0.0001-4)
-ssgiPass.falloff = 0.7 // Default
-ssgiPass.falloff = 1.5 // Faster falloff, more local GI
-ssgiPass.falloff = 0.3 // Slower falloff, wider influence
+// Falloff: exponent of the distance falloff of hits along a ray (0-4)
+ssgiPass.falloff = 0   // Default, no falloff (physically based)
+ssgiPass.falloff = 1.5 // Keeps the occlusion and bounce close to contact
+
+// Radiance clamp: luminance cap of the light read at a hit, against fireflies from highlights (0.5-64)
+ssgiPass.radianceClamp = 8 // Default
 ```
 
-The `power` parameter affects how global illumination contributes to the final image, similar to an exposure curve. The `falloff` controls how quickly indirect light fades with distance from surfaces.
+The `power` parameter is the exponent on the visibility that darkens the environment light. `falloff` keeps the effect near contact when raised. Raise `radianceClamp` for scenes whose lit surfaces are brighter than 8 (physical light units).
 
-### Smoothing
+### Denoiser
 
-Enable bilateral filtering to reduce noise while preserving edges:
+The GI is denoised over time and space (`ssgiPass.denoiser`, a `SpatioTemporalDenoiser`):
+
+1. **Temporal**: the history is reprojected with the velocity buffer (or the camera matrices without one) and kept only on the same surface. It accumulates up to `maxHistory` frames in motion and `maxHistoryStill` frames when still. An anti-lag test shortens it where the new samples disagree, and a temporal gradient (each ray also reads the frame before the last one at its hit) shortens it where the light changed. Each camera keeps its own history, so virtual cameras (`VirtualCamerasPlugin`) are denoised over time too.
+2. **Spatial**: a variance-guided a-trous filter cleans what is left, along surfaces (edge-stopping on luminance, normal and depth).
 
 ```typescript
 const ssgiPass = ssgi.pass
+const denoiser = ssgiPass.denoiser
 
-// Enable/disable bilateral smoothing
+// The spatial filter on or off (the temporal part stays)
 ssgiPass.smoothEnabled = true // Default, recommended
 
-// Access bilateral filter for advanced control
-const bilateral = ssgiPass.bilateralPass
-bilateral.sigma = 0.5  // Filter strength
-bilateral.radius = 2   // Filter kernel size
+denoiser.maxHistory = 16        // Frames of history while moving (default)
+denoiser.maxHistoryStill = 256  // Frames of history when still (default)
+denoiser.antiLag = 1            // Shortens the history where new samples disagree (0 off)
+denoiser.gradientAntiLag = 1    // Shortens it where the light changed (0 off, also its cost)
+denoiser.gradientThreshold = 0.1
+denoiser.spatialIterations = 4  // A-trous iterations (0 off)
+
+// Debug views: 0 none, 1 raw, 2 temporal, 3 history length, 4 variance
+denoiser.debugView = 1
 ```
 
-Smoothing is highly recommended for production use as SSGI can be noisy, especially with lower ray counts. The bilateral filter preserves edges while reducing noise in flat areas.
+After a history reset (the first frame of a camera, a resize or skipped frames), the GI renders `warmupFrames` (default 16) changing frames before a still image starts to accumulate, so the bounce light builds up first. Call `ssgiPass.resetHistory()` after a large lighting change in a still scene to start one by hand.
 
 ### GI Toggle
 
@@ -259,18 +275,18 @@ The split view is invaluable for tuning SSGI parameters and demonstrating the ef
 SSGI is computationally expensive. Here are optimization strategies:
 
 ### For Better Performance:
-- Reduce `rayCount` (2-3 instead of 4-5)
+- Reduce `rayCount` (2-3 instead of 4)
 - Lower `stepCount` (4-6 instead of 8+)
 - Use `sizeMultiplier: 0.5` for half-resolution
 - Set `renderWithCamera: false` for progressive rendering
-- Disable `smoothEnabled` if performance is critical
+- Disable `smoothEnabled` (the spatial filter) or lower `denoiser.spatialIterations` if performance is critical
 
 ### For Better Quality:
-- Increase `rayCount` (4-5)
-- Increase `stepCount` (8-16)
+- Increase `rayCount` (4-8)
+- Increase `stepCount` (16-32)
 - Use `HalfFloatType` for buffer
-- Enable `smoothEnabled` with bilateral filtering
-- Ensure `TemporalAAPlugin` and `VelocityBufferPlugin` are active
+- Keep `smoothEnabled` on
+- Ensure `VelocityBufferPlugin` is active (the denoiser reprojects its history with it) and `TemporalAAPlugin`
 - Enable stable noise: `viewer.renderManager.stableNoise = true`
 - Use progressive rendering for static scenes
 
@@ -298,7 +314,7 @@ const viewer = new ThreeViewer({
     plugins: [
         GBufferPlugin,           // Required for SSGI
         SSAAPlugin,              // Anti-aliasing
-        new VelocityBufferPlugin(undefined, false), // Temporal stability
+        VelocityBufferPlugin,    // Motion vectors for the denoiser
         TemporalAAPlugin,        // Temporal anti-aliasing
         ProgressivePlugin,       // Progressive quality
         BloomPlugin              // Post-processing
@@ -315,7 +331,7 @@ viewer.addPluginSync(new BaseGroundPlugin())
 ### Plugin Compatibility
 
 - **Required**: `GBufferPlugin` - Provides depth and normal data
-- **Recommended**: `VelocityBufferPlugin` - Improves temporal stability
+- **Recommended**: `VelocityBufferPlugin` - Motion vectors for the denoiser's reprojection (moving objects keep their history)
 - **Recommended**: `TemporalAAPlugin` - Reduces noise over time
 - **Recommended**: `ProgressivePlugin` - Accumulates quality in static scenes
 - **Compatible**: `BloomPlugin`, `SSReflectionPlugin` (can be used together)
@@ -341,10 +357,11 @@ viewer.addPluginSync(new BaseGroundPlugin())
 const ssgi = viewer.addPluginSync(new SSGIPlugin(HalfFloatType, 1.0))
 const ssgiPass = ssgi.pass
 
-ssgiPass.rayCount = 5
-ssgiPass.stepCount = 12
-ssgiPass.intensity = 2.5
-ssgiPass.power = 1.2
+ssgiPass.rayCount = 4
+ssgiPass.stepCount = 16
+ssgiPass.autoRadius = false
+ssgiPass.objectRadius = 5 // metres: rays cross the room
+ssgiPass.maxScreenRadius = 1.5
 ssgiPass.smoothEnabled = true
 
 // Use progressive rendering for best quality
@@ -358,8 +375,8 @@ const ssgi = viewer.addPluginSync(new SSGIPlugin(HalfFloatType, 1.0))
 const ssgiPass = ssgi.pass
 
 ssgiPass.rayCount = 4
-ssgiPass.stepCount = 8
-ssgiPass.intensity = 2.0
+ssgiPass.stepCount = 16
+ssgiPass.objectRadius = 0.2 // A fifth of the scene diameter
 ssgiPass.bias = 0.005 // Reduce self-shadowing
 ssgiPass.smoothEnabled = true
 ```
@@ -372,7 +389,6 @@ const ssgiPass = ssgi.pass
 
 ssgiPass.rayCount = 2
 ssgiPass.stepCount = 6
-ssgiPass.intensity = 1.5
 ssgiPass.renderWithCamera = true
 ```
 
@@ -382,10 +398,8 @@ ssgiPass.renderWithCamera = true
 const ssgi = viewer.addPluginSync(new SSGIPlugin(HalfFloatType, 1.0))
 const ssgiPass = ssgi.pass
 
-ssgiPass.rayCount = 5
-ssgiPass.stepCount = 16
-ssgiPass.intensity = 2.5
-ssgiPass.power = 1.3
+ssgiPass.rayCount = 8
+ssgiPass.stepCount = 32
 ssgiPass.smoothEnabled = true
 ssgiPass.renderWithCamera = false // Progressive only
 
@@ -398,20 +412,20 @@ viewer.renderManager.stableNoise = true
 
 The SSGI algorithm works in several stages:
 
-1. **Ray Generation**: Multiple rays are generated per pixel in a hemisphere around the surface normal
+1. **Ray Generation**: Cosine-weighted rays are generated per pixel in the hemisphere around the surface normal, with noise that changes every frame
 2. **Ray Marching**: Each ray is traced through the depth buffer using iterative steps
-3. **Intersection Testing**: When a ray hits geometry, the color at that point is sampled
-4. **Accumulation**: All ray samples are accumulated and weighted based on distance and angle
-5. **Temporal Blending**: Results are blended with previous frames using velocity/depth reprojection
-6. **Bilateral Filtering**: Optional edge-preserving blur reduces noise while maintaining detail
+3. **Intersection Testing**: When a ray hits geometry, the color of the last frame at that point is read (capped by `radianceClamp`), so bounces add up over frames
+4. **Accumulation**: The ray samples are averaged into the GI (rgb) and the occlusion (alpha)
+5. **Temporal Denoising**: The history is reprojected with the velocity buffer, kept on the same surface, and shortened where the samples or the light changed
+6. **Spatial Denoising**: A variance-guided a-trous filter cleans what is left along surfaces
 7. **Material Integration**: Final SSGI is applied to materials during rendering
 
 ### Buffer Requirements
 
 - Requires `GBufferPlugin` for depth and normal data
-- Creates internal render target for SSGI accumulation
-- Optional velocity buffer for temporal reprojection
-- Supports both `UnsignedByteType` and `HalfFloatType` formats
+- Render targets: the GI buffer that the materials read (`HalfFloatType` by default, or `UnsignedByteType`), the raw trace with its temporal gradient, two history targets, a scratch target for the spatial filter, a copy of the last frame's G-buffer and, with the gradient on, a copy of the last frame
+- The raw, history and scratch targets use half float, or 8 bits on a device that cannot render half float (the gradient is then not used)
+- Optional velocity buffer for the reprojection of the history
 
 ### Shader Integration
 
@@ -426,7 +440,7 @@ SSGI integrates at the material level, modifying the lighting calculation:
 - **Screen-Space Only**: Can only reflect/illuminate what's visible on screen
 - **No Off-Screen Lighting**: Objects outside the view frustum don't contribute
 - **Performance Cost**: Ray-tracing per pixel is expensive, especially at high quality
-- **Temporal Artifacts**: Fast camera motion can cause temporal reprojection artifacts
+- **Disocclusion**: Surfaces that appear from behind others start without history and are noisier for a few frames
 - **Edge Bleeding**: Near screen edges, GI may show artifacts or missing information
 - **Material Compatibility**: Only works with physically-based materials
 

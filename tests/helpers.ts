@@ -130,8 +130,27 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (o.waitConvergence) {
                 const timeout = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
                 const progressive = viewer.getPlugin('ProgressivePlugin')
-                if (progressive?.convergedPromise) {
-                    await Promise.race([progressive.convergedPromise, timeout(5000)])
+                if (progressive?.isConverged) {
+                    // With software WebGL a heavy example (SSGI) renders a frame every second or two, and a screenshot
+                    // taken before maxFrameCount frames changes between attempts and runs. So wait as long as frames
+                    // still accumulate (real time, up to 4 min), but stop after 5 s when the frame count resets (an
+                    // animation that never converges) or when no frame came for 10 s (nothing left to render). Polled,
+                    // not convergedPromise: that one never resolves for such an animation, so it can't tell an animation
+                    // from a slow frame. A heavy example needs test.slow() to fit these minutes in its timeout.
+                    const rm = viewer.renderManager
+                    // the real clock, deterministic-injection.js fakes Date.now and performance.now
+                    const realNow = () => ((performance as any)._now ?? performance.now).call(performance)
+                    const start = realNow()
+                    let last = rm.frameCount, lastChange = start, reset = false
+                    while (!progressive.isConverged(true)) {
+                        const now = realNow(), elapsed = now - start
+                        if (elapsed > 240000 || reset && elapsed > 5000 || now - lastChange > 10000) break
+                        await timeout(100)
+                        const count = rm.frameCount
+                        if (count < last) reset = true
+                        if (count !== last) lastChange = realNow()
+                        last = count
+                    }
                 } else {
                     await Promise.race([
                         new Promise<void>(r => viewer.doOnce('postFrame', () => r())),
@@ -296,6 +315,9 @@ export function formatConsoleLogs(logs: ConsoleLine[]): string {
 
 export function setupTestHooks() {
     test.beforeEach(async({page}, testInfo) => {
+        // test('name', {tag: '@slow'}, ...): an example too heavy for software WebGL to converge within the default
+        // timeout. Set here, so the triple timeout also covers this hook (its convergence wait included).
+        if (testInfo.tags.includes('@slow')) testInfo.slow()
         testConsoleLogs.length = 0
         resetLogState()
 

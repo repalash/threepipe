@@ -25,6 +25,9 @@ function getExecutablePath() {
 
 function getLaunchArgs() {
     const base = ['--no-sandbox', '--disable-dev-shm-usage']
+    // E2E_GPU=1: the machine's GPU (Chromium's default GL) instead of SwiftShader, for heavy examples on a GPU host.
+    // Renders differ from SwiftShader: compare such runs with their own baselines (update first), not with SwiftShader ones.
+    if (process.env.E2E_GPU === '1') return base
     if (isAlpine()) {
         // No SwiftShader in system Chromium — use ANGLE → Mesa EGL → llvmpipe
         // --enable-webgl + --ignore-gpu-blocklist are required for WebGL on Alpine
