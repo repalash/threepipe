@@ -28,26 +28,53 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, LoadingScreenPlugin, ThreeViewer, Vector3} from 'threepipe'
+        import {_testFinish, _testStart, LoadingScreenPlugin, ThreeViewer} from 'threepipe'
         import {PNTSLoadPlugin} from '@threepipe/plugin-3d-tiles-renderer'
-
+        import {createExampleCard} from '../examples-utils/example-card.js'
 
         const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas')})
         viewer.addPluginsSync([PNTSLoadPlugin, LoadingScreenPlugin])
 
         async function init() {
 
-            viewer.scene.backgroundColor.set(0)
+            viewer.scene.backgroundColor.set('#101114')
 
-            // await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-
-            // https://github.com/CesiumGS/3d-tiles-samples
-            // https://github.com/NASA-AMMOS/3DTilesRendererJS
-            const result = await viewer.load('https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/main/1.0/TilesetWithRequestVolume/points.pnts', {
+            // the point cloud of Cesium's 3D Tiles samples (https://github.com/CesiumGS/3d-tiles-samples, Apache-2.0)
+            const result = await viewer.load('https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/a30bfdf2d6cc55f4c3078e8aea3a793af6ebfd56/1.0/TilesetWithRequestVolume/points.pnts', {
                 autoCenter: true,
                 autoScale: true,
             })
-            console.log(result)
+            if (!result) return
+
+            // the loader sizes points in world units (metres in a tileset): scaled down to fit the view, they would
+            // be as big as the cloud. Draw them a few pixels wide instead
+            let count = 0
+            result.traverse(o => {
+                if (!o.isPoints) return
+                o.material.size = 2
+                o.material.sizeAttenuation = false
+                o.material.needsUpdate = true
+                count += o.geometry.attributes.position.count
+            })
+
+            const state = {spin: true}
+            viewer.addEventListener('preFrame', e => {
+                if (!state.spin) return
+                result.rotation.y += 0.0002 * (e.deltaTime ?? 16)
+                result.setDirty?.()
+                viewer.setDirty()
+            })
+
+            createExampleCard(viewer, {
+                description: [
+                    'PNTSLoadPlugin loads Point Cloud tiles (.pnts) of 3D Tiles, the format of scanned and lidar tilesets: positions with a colour each.',
+                    'This is the test cloud of Cesium\'s samples, 125,000 points in a ball with random colours. The loader sizes points in metres; the example draws them two pixels wide.',
+                ],
+                actions: [
+                    {type: 'checkbox', label: 'Spin', icon: 'rotate-ccw', getValue: () => state.spin, setValue: v => state.spin = v},
+                    {type: 'monitor', label: 'Points', getValue: () => count.toLocaleString()},
+                ],
+            })
         }
 
         _testStart()

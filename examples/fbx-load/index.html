@@ -27,34 +27,81 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
+        import {_testFinish, _testStart, AnimationMixer, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
         import {createExampleCard} from '../examples-utils/example-card.js'
         import {modelStats} from '../examples-utils/model-stats.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
+
+        // the Farm Animals pack by Quaternius (CC0): rigged FBX files, each with its own animation clips
+        const base = 'https://samples.threepipe.org/loaders/fbx/quaternius-farm-'
+        const animals = ['Pug', 'Pig', 'Sheep', 'Llama', 'Cow', 'Zebra', 'Horse']
+        const actions = ['Idle', 'Walk', 'Run', 'Jump']
 
         const viewer = new ThreeViewer({
             canvas: document.getElementById('mcanvas'),
-            // drop a file on the page (or Open file in the card) to load it in place of this one, with its textures
+            msaa: true,
+            // drop a file on the page (or Open file in the card) to load it in place of these, with its textures
             dropzone: {allowedExtensions: ['fbx', 'png', 'jpg', 'jpeg', 'webp'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
         })
 
         async function init() {
 
-            // in the root, not the model root: replacing the model (a drop, disposeSceneObjects) keeps the light
-            viewer.scene.addObject(new HemisphereLight(0xffffff, 0x444444, 10), {addToRoot: true})
+            setupStage(viewer, {background: '#cfe3b8', shadow: '#2d4020'})
+            // FBX materials are Phong and Lambert materials: lit by lights, not by the environment map. In the root, not
+            // the model root: replacing the models (a drop, disposeSceneObjects) keeps the lights
+            viewer.scene.addObject(new HemisphereLight(0xfffaf0, 0x6b8f4e, 2.2), {addToRoot: true})
+            const sun = new DirectionalLight(0xffffff, 2.5)
+            sun.position.set(3, 5, 4)
+            viewer.scene.addObject(sun, {addToRoot: true})
+
             const loadStart = performance.now()
-            const result = await viewer.load('https://threejs.org/examples/models/fbx/Samba Dancing.fbx', {
-                autoCenter: true,
-                autoScale: true,
-            })
+            const loaded = await Promise.all(animals.map(name => viewer.load(base + name.toLowerCase() + '.fbx', {autoCenter: false, autoScale: false})))
             const loadMs = Math.round(performance.now() - loadStart)
-            console.log(result)
+            // a parade from the pug to the horse, side on, at the sizes the pack gives them
+            loaded.forEach((o, i) => o && (o.name = animals[i], o.rotation.y = Math.PI / 2))
+            arrange(loaded, {size: 1.6, gap: 0.25, keepScale: true})
+
+            // the clips come with each model (object.animations), named like "Armature|Walk": a mixer plays them
+            const herd = loaded.filter(Boolean).map(o => ({object: o, mixer: new AnimationMixer(o), clips: o.animations}))
+            const state = {action: 'Walk'}
+            const play = name => {
+                state.action = name
+                for (const a of herd) {
+                    const clip = a.clips.find(c => c.name.endsWith('|' + name)) || a.clips.find(c => c.name.endsWith('|Idle')) || a.clips[0]
+                    if (!clip) continue
+                    const next = a.mixer.clipAction(clip)
+                    if (a.current && a.current !== next) a.current.fadeOut(0.3)
+                    next.reset().fadeIn(0.3).play()
+                    a.current = next
+                }
+                viewer.setDirty()
+            }
+            play(state.action)
+            viewer.addEventListener('preFrame', e => {
+                const dt = (e.deltaTime ?? 16) / 1000
+                herd.forEach(a => a.mixer.update(dt))
+                viewer.setDirty()
+            })
+
+            viewer.scene.mainCamera.position.set(0.4, 0.9, 4)
+            viewer.scene.mainCamera.target.set(0, 0.35, 0)
+            viewer.scene.mainCamera.setDirty()
+            frame(viewer, 1)
 
             const stats = modelStats(viewer)
             createExampleCard(viewer, {
-                description: 'Loads an FBX file (Autodesk) with the FBX loader built into threepipe: a character from the three.js examples. Drop or open another .fbx.',
+                description: [
+                    'Loads FBX files (Autodesk) with the FBX loader built into threepipe: seven farm animals by Quaternius, rigged and animated.',
+                    'Each file brings its own clips (object.animations): pick an action and every animal that has it plays it. The pug only knows Idle and Jump.',
+                ],
                 actions: [
+                    {
+                        type: 'dropdown', label: 'Action', icon: 'play',
+                        children: actions.map(label => ({label, value: label})),
+                        getValue: () => state.action, setValue: play,
+                    },
                     {type: 'button', label: 'Open file…', icon: 'file-code', value: () => viewer.getPlugin(DropzonePlugin)?.promptForFile()},
-                    {type: 'monitor', label: 'Meshes', getValue: () => stats.meshes.toLocaleString()},
+                    {type: 'monitor', label: 'Clips', getValue: () => herd.reduce((n, a) => n + a.clips.length, 0).toLocaleString()},
                     {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles.toLocaleString()},
                     {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
                 ],
