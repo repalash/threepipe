@@ -32,13 +32,15 @@
         import {modelStats} from '../examples-utils/model-stats.js'
         import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
-        // 19th-century electrical instruments scanned at the Smithsonian's National Museum of American History (CC0): each
-        // an .obj that names its .mtl (mtllib), which names its colour map (map_Kd)
+        // each an .obj that names its .mtl (mtllib), which names its textures (map_Kd and others): 19th-century electrical
+        // instruments scanned at the Smithsonian's National Museum of American History (CC0), and the man of the three.js
+        // examples, whose .mtl names a texture per material
         const base = 'https://samples.threepipe.org/loaders/obj/smithsonian-'
-        const instruments = [
-            {name: 'Henry trough battery', file: 'henry-trough-battery'},
-            {name: 'Tangent galvanometer', file: 'tangent-galvanometer'},
-            {name: 'Telegraph relay', file: 'telegraph-relay'},
+        const models = [
+            {name: 'Henry trough battery', url: base + 'henry-trough-battery.obj'},
+            {name: 'Tangent galvanometer', url: base + 'tangent-galvanometer.obj'},
+            {name: 'Man (three.js examples)', url: 'https://threejs.org/examples/models/obj/male02/male02.obj'},
+            {name: 'Telegraph relay', url: base + 'telegraph-relay.obj'},
         ]
 
         const viewer = new ThreeViewer({
@@ -60,9 +62,9 @@
 
             const loadStart = performance.now()
             // the loader reads the mtllib line of each .obj and loads that .mtl and its textures from the same folder
-            const loaded = await Promise.all(instruments.map(i => viewer.load(base + i.file + '.obj', {autoCenter: false, autoScale: false})))
+            const loaded = await Promise.all(models.map(m => viewer.load(m.url, {autoCenter: false, autoScale: false})))
             const loadMs = Math.round(performance.now() - loadStart)
-            loaded.forEach((o, i) => o && (o.name = instruments[i].name))
+            loaded.forEach((o, i) => o && (o.name = models[i].name))
             arrange(loaded, {size: 1, gap: 0.35})
 
             // the colour maps of the MTL files, to turn off and on
@@ -94,7 +96,7 @@
             const stats = modelStats(viewer)
             createExampleCard(viewer, {
                 description: [
-                    'Loads OBJ files with their MTL materials and textures: three electrical instruments from the 1800s, scanned at the Smithsonian. Each .obj names its .mtl, which names its colour map; the loader finds them in the same folder.',
+                    'Loads OBJ files with their MTL materials and textures, four at once: three electrical instruments from the 1800s, scanned at the Smithsonian, and the man of the three.js examples. Each .obj names its .mtl, which names its textures; the loader finds them in the same folder.',
                     'OBJ holds the meshes and the material names, the MTL the colours and maps. Turn Textures off to see the scans without them.',
                 ],
                 actions: [
