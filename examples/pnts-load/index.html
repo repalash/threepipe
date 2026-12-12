@@ -57,7 +57,7 @@
                 count += o.geometry.attributes.position.count
             })
 
-            const state = {spin: true}
+            const state = {spin: !window.TESTING} // still in the screenshot tests
             viewer.addEventListener('preFrame', e => {
                 if (!state.spin) return
                 result.rotation.y += 0.0002 * (e.deltaTime ?? 16)
