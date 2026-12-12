@@ -91,10 +91,10 @@ link, and follow it. See `services/cloud/README.md`.
 
 ## Pull requests
 
-- Base it on `dev` (`master` is for releases, `lane/rNNN` for a three.js upgrade) and fill in the template.
+- Base it on `master` (`lane/rNNN` for a three.js upgrade) and fill in the template. Leave the `version` fields alone: they change only in a release pull request (see Publishing).
 - The title names the class or package first, then the change: `CascadedShadowsPlugin: mark materials dirty only when the CSM defines change`. Pull requests are squash merged, so the title becomes the commit message.
 - A user-facing change adds an entry under `## [Unreleased]` in the `CHANGELOG.md` of each package it changes.
-- One that needs another pull request first is based on its branch and starts with `Stacked on #N`. Once #N is merged, merge `dev` into it and retarget it to `dev`.
+- One that needs another pull request first is based on its branch and starts with `Stacked on #N`. Once #N is merged, merge `master` into it and retarget it to `master`.
 - The milestone is the release it is for. Labels: `lane` (three.js upgrade), `stacked`, `blocked` (waits on something outside the repository), `later` (not planned yet).
 
 ## Building

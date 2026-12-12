@@ -1,6 +1,6 @@
-<!-- Title: what changes, the class or package first, e.g. "CascadedShadowsPlugin: mark materials dirty only when the CSM defines change". Base: dev. See CONTRIBUTING.md, Pull requests. -->
+<!-- Title: what changes, the class or package first, e.g. "CascadedShadowsPlugin: mark materials dirty only when the CSM defines change". Base: master. See CONTRIBUTING.md, Pull requests. -->
 
-<!-- Stacked on #N (merge that first, then retarget to dev). Delete this line if not stacked. -->
+<!-- Stacked on #N (merge that first, then retarget to master). Delete this line if not stacked. -->
 
 ## What and why
 
