@@ -34,7 +34,7 @@ async function init() {
     const parts = dressPistons(result)
     result.position.y += 0.6
     const explode = explodeParts(parts)
-    const state = {explode: 0, spin: true}
+    const state = {explode: 0, spin: !window.TESTING} // still in the screenshot tests
 
     viewer.addEventListener('preFrame', (e: any) => {
         if (!state.spin) return

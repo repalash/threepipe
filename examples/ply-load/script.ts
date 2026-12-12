@@ -69,7 +69,7 @@ async function init() {
         return p
     })
 
-    const state = {spin: true, points: false}
+    const state = {spin: !window.TESTING, points: false} // still in the screenshot tests
     viewer.addEventListener('preFrame', (e: any) => {
         if (!state.spin) return
         loaded.forEach(o => o && (o.rotation.y += 0.0004 * (e.deltaTime ?? 16)))

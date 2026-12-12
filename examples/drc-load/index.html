@@ -78,7 +78,7 @@
                 material.setDirty()
                 viewer.setDirty()
             }
-            const state = {textures: true, sway: true}
+            const state = {textures: true, sway: !window.TESTING} // still in the screenshot tests
             setTextures(true)
 
             // a slow sway, so the light rakes across the face

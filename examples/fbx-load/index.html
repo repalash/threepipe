@@ -71,13 +71,17 @@
                     if (!clip) continue
                     const next = a.mixer.clipAction(clip)
                     if (a.current && a.current !== next) a.current.fadeOut(0.3)
-                    next.reset().fadeIn(0.3).play()
+                    next.reset()
+                    if (!window.TESTING) next.fadeIn(0.3)
+                    next.play()
                     a.current = next
                 }
                 viewer.setDirty()
             }
             play(state.action)
+            herd.forEach(a => a.mixer.update(0)) // the first frame of the clip
             viewer.addEventListener('preFrame', e => {
+                if (window.TESTING) return // the screenshot tests take that first frame
                 const dt = (e.deltaTime ?? 16) / 1000
                 herd.forEach(a => a.mixer.update(dt))
                 viewer.setDirty()

@@ -60,7 +60,7 @@ async function init() {
             'The example gives the parts metals before the export, so the GLB keeps them as glTF materials. Download the converted file.',
         ],
         actions: [
-            {type: 'button', label: 'Download .glb', icon: 'download', value: () => downloadBlob(blob, 'Pistons.glb')},
+            {type: 'button', label: 'Download .glb', icon: 'download', value: () => downloadBlob(blob, 'file.glb')},
             {type: 'monitor', label: 'GLB', getValue: () => `${(blob.size / 1024).toFixed(1)} KB`},
         ],
     })

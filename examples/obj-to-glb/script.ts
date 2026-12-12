@@ -15,14 +15,15 @@ const viewer = new ThreeViewer({renderScale: 'auto', canvas: document.getElement
     plugins: [LoadingScreenPlugin],
 })
 
-// The dragon of the Animated Monster pack by Quaternius (CC0), as OBJ with its MTL
-const objUrl = 'https://samples.threepipe.org/loaders/obj/Dragon.obj'
+// Page's induction coil, scanned at the Smithsonian's National Museum of American History (CC0): an OBJ with its MTL and
+// colour map
+const objUrl = 'https://samples.threepipe.org/loaders/obj/smithsonian-page-induction-coil.obj'
 
 async function init() {
 
-    setupStage(viewer, {background: '#3a2f52', shadow: '#120d1f'})
+    setupStage(viewer, {background: '#2c2a27', shadow: '#000000'})
     // the OBJ's MTL materials are Phong materials, lit by lights. In the root: they stay when the models are replaced
-    viewer.scene.addObject(new HemisphereLight(0xfff4e8, 0x3a2f52, 2.5), {addToRoot: true})
+    viewer.scene.addObject(new HemisphereLight(0xfff4e8, 0x2c2a27, 2.5), {addToRoot: true})
     const sun = new DirectionalLight(0xffffff, 2.5)
     sun.position.set(2, 4, 3)
     viewer.scene.addObject(sun, {addToRoot: true})
@@ -30,8 +31,8 @@ async function init() {
 
     // load obj + mtl
     const result = await viewer.load<IObject3D>(objUrl, {autoCenter: true, autoScale: true})
-    // the size of what was downloaded: the .obj and the .mtl it names
-    const objBytes = (await Promise.all([objUrl, objUrl.replace(/\.obj$/, '.mtl')].map(async u => (await fetch(u)).blob())))
+    // the size of what was downloaded: the .obj, the .mtl it names and the colour map the .mtl names
+    const objBytes = (await Promise.all([objUrl, objUrl.replace(/\.obj$/, '.mtl'), objUrl.replace(/\.obj$/, '-diffuse.jpg')].map(async u => (await fetch(u)).blob())))
         .reduce((n, b) => n + b.size, 0)
 
     // export to glb
@@ -47,7 +48,7 @@ async function init() {
     viewer.scene.disposeSceneModels()
 
     // load the glb
-    const glb = await viewer.load<IObject3D>({path: 'Dragon.glb', file: blob}, {autoCenter: false, autoScale: false})
+    const glb = await viewer.load<IObject3D>({path: 'file.glb', file: blob}, {autoCenter: false, autoScale: false})
     if (glb) glb.rotation.y = -0.6
     arrange([glb]) // standing on the ground
     viewer.scene.mainCamera.position.set(0, 0.7, 3)
@@ -55,15 +56,15 @@ async function init() {
     viewer.scene.mainCamera.setDirty()
     frame(viewer, 1)
 
-    const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`
+    const kb = (n: number) => n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`
     createExampleCard(viewer, {
         description: [
-            'Loads an OBJ file with its MTL materials (a dragon by Quaternius), converts it to GLB in the browser and shows the GLB.',
-            'The GLB holds the meshes and the materials in one binary file. Download the converted file.',
+            'Loads an OBJ file with its MTL material and texture (an induction coil from the 1850s, scanned at the Smithsonian), converts it to GLB in the browser and shows the GLB.',
+            'The GLB holds the mesh, the material and its texture in one binary file. Download the converted file.',
         ],
         actions: [
-            {type: 'button', label: 'Download .glb', icon: 'download', value: () => downloadBlob(blob, 'Dragon.glb')},
-            {type: 'monitor', label: 'OBJ + MTL', getValue: () => kb(objBytes)},
+            {type: 'button', label: 'Download .glb', icon: 'download', value: () => downloadBlob(blob, 'file.glb')},
+            {type: 'monitor', label: 'OBJ + MTL + JPG', getValue: () => kb(objBytes)},
             {type: 'monitor', label: 'GLB', getValue: () => kb(blob.size)},
         ],
     })

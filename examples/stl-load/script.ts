@@ -141,7 +141,8 @@ async function init() {
         ],
     })
 
-    print()
+    // prints on load; the screenshot tests take the finished prints
+    if (!window.TESTING) print()
 
 }
 
