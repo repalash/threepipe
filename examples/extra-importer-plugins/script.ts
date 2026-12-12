@@ -17,7 +17,6 @@ import {
     PCDLoadPlugin,
     TDSLoadPlugin,
     ThreeMFLoadPlugin,
-    TiltLoadPlugin,
     VOXLoadPlugin,
     VRMLLoadPlugin,
     VTKLoadPlugin,
@@ -51,7 +50,6 @@ async function init() {
         VOXLoadPlugin,
         MDDLoadPlugin,
         PCDLoadPlugin,
-        TiltLoadPlugin,
         VRMLLoadPlugin,
         LDrawLoadPlugin,
         VTKLoadPlugin,
@@ -82,7 +80,6 @@ async function init() {
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vox/monu10.vox',
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/mdd/cube.mdd',
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/pcd/binary/Zaghetto.pcd',
-        'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/tilt/BRUSH_DOME.tilt',
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/ldraw/officialLibrary/models/car.ldr_Packed.mpd',
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vtk/bunny.vtk',
         'https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vtk/cube_binary.vtp',
@@ -117,7 +114,7 @@ async function init() {
 
     createExampleCard(viewer, {
         description: [
-            'The importers of @threepipe/plugins-extra-importers: 14 more formats, from 3D printing (3MF, AMF, G-code), scanning (PCD, XYZ, VTK) and older tools (3DS, Collada, VRML, LDraw, MagicaVoxel, Tilt Brush), to motion (BVH, MDD).',
+            'The importers of @threepipe/plugins-extra-importers: 13 more formats, from 3D printing (3MF, AMF, G-code), scanning (PCD, XYZ, VTK) and older tools (3DS, Collada, VRML, LDraw, MagicaVoxel), to motion (BVH, MDD).',
             'One model of each, side by side. Pick one to fly to it, or drop any of these formats on the page.',
         ],
         actions: [
