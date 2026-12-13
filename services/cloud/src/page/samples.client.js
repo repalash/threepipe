@@ -580,8 +580,14 @@ async function frameAnimation() {
     const T = tp, cam = viewer.scene.mainCamera
     const center = anim.box.getCenter(new T.Vector3()), radius = anim.box.getSize(new T.Vector3()).length() / 2 || 1
     cam.fov = 30
-    cam.position.fromArray(STILL_DIRECTIONS.model).normalize().multiplyScalar(radius / Math.sin(cam.fov * Math.PI / 360) * 1.02).add(center)
+    const distance = radius / Math.sin(cam.fov * Math.PI / 360) * 1.02
+    cam.position.fromArray(STILL_DIRECTIONS.model).normalize().multiplyScalar(distance).add(center)
     cam.target.copy(center)
+    // near and far around the whole motion, and as far as one can zoom out: the scene's automatic planes measure a skinned
+    // mesh in its rest pose, so a clip that moves the body towards the camera would be cut by the near plane
+    cam.autoNearFar = false
+    cam.minNearPlane = cam.near = 0.01
+    cam.maxFarPlane = cam.far = distance * 20 + radius * 4
     cam.setDirty()
 }
 /** The animation viewer's controls: play and pause */
