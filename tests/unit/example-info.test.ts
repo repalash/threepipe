@@ -12,10 +12,10 @@ describe('exampleInfo', () => {
         expect(info.liveUrl).toBe('https://threepipe.org/examples/ssao-plugin/')
     })
 
-    test('anywhere else links dev, where a new example already exists', () => {
+    test('anywhere else links the source on master and the live example on dev.threepipe.org', () => {
         for (const hostname of ['dev.threepipe.org', 'files.threepipe.org', 'localhost', 'f415e77c.threepipe.pages.dev']) {
             const info = exampleInfo({...page, hostname})!
-            expect(info.sourceUrl).toContain('/blob/dev/')
+            expect(info.sourceUrl).toContain('/blob/master/')
             expect(info.liveUrl).toBe('https://dev.threepipe.org/examples/ssao-plugin/')
         }
     })
