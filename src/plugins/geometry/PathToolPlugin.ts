@@ -657,6 +657,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
             const ends = getCurveEnds(curveOf(this._object))
             if (this._object) this._activeEnd = !ends || this._closed() ? null : this.selectedPoint === ends.start ? 'start' : 'end'
             this._pending = null
+            // a smooth end goes on smooth: the free handle is the mirror of its handle
+            if (this._object) this._syncPending(this._object)
             window.addEventListener('keydown', this._onKey, {capture: true})
             window.addEventListener('keyup', this._onKeyUp, {capture: true})
             // not capture: the blur of an element does not bubble, only the window blur reaches here

@@ -1042,6 +1042,20 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(plugin.active).toBe(true)
         })
 
+        test('the pen off and on again (P) at a smooth end: the next curve keeps it smooth', async() => {
+            const {plugin, modelRoot, click, drag, key} = setup({top: true})
+            plugin.draw()
+            click([-2, 0, 0])
+            drag([0, 0, 0], [1, 0, 0])
+            await key('p')
+            expect(plugin.pen).toBe(false)
+            await key('p')
+            expect(plugin.activeEnd).toBe('end')
+            click([2, 0, 2])
+            const obj = modelRoot.children[0] as any
+            expect(arr(curveOf(obj).curves[1].v1.clone().add(obj.position))).toEqual([1, 0, 0])
+        })
+
         test('the pen continues a spline line (the default line of GeometryGeneratorPlugin): the spline gets the point', async() => {
             const {plugin, line, click, key} = setup({top: true})
             const curve = new CatmullRomCurve3([new Vector3(-3, 0, 0), new Vector3(0, 0, 2), new Vector3(3, 0, 0)])
