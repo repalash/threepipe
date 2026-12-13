@@ -181,7 +181,6 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
         }
     }
 
-    private _pickingWidgetDisabled = false
     setDirty() {
         super.setDirty()
         // the pass renders the selection into the outline buffer: not while the plugin is disabled
@@ -196,15 +195,8 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
                 enabled = false
             }
         }
-        if (picking) {
-            if (enabled && picking.widgetEnabled) {
-                picking.widgetEnabled = false
-                this._pickingWidgetDisabled = true
-            } else if (!enabled && this._pickingWidgetDisabled) {
-                picking.widgetEnabled = true
-                this._pickingWidgetDisabled = false
-            }
-        }
+        // the outline replaces the box widget of the selection, while it shows
+        picking?.setWidgetHidden?.(this, enabled)
         this._viewer.setDirty()
     }
 
@@ -232,6 +224,7 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
         document.addEventListener('mousemove', this._onMouseMove, {passive: true})
     }
     onRemove(viewer: ThreeViewer): void {
+        viewer.getPlugin(PickingPlugin)?.setWidgetHidden?.(this, false)
         document.removeEventListener('mousemove', this._onMouseMove)
         this._pickingPlugin?.removeEventListener('selectedObjectChanged', this._onSelectedObjectChanged)
         this._pickingPlugin = undefined
