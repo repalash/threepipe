@@ -128,6 +128,7 @@ test('perf-panel-plugin', async({page}) => expect(page).toHaveTitle('Perf Panel 
 test('material-preview', async({page}) => expect(page).toHaveTitle('Material Preview'))
 test('material-preview-inspector', async({page}) => expect(page).toHaveTitle('Material Preview Inspector'))
 test('material-preview-lab', async({page}) => expect(page).toHaveTitle('Material Preview Lab'))
+test('marigold-relight', async({page}) => expect(page).toHaveTitle('Marigold Relight'))
 test('pivot-controls-plugin', async({page}) => expect(page).toHaveTitle('Pivot Controls Plugin'))
 test('pivot-edit-plugin', async({page}) => expect(page).toHaveTitle('Pivot Edit Plugin'))
 test('pnts-load', async({page}) => expect(page).toHaveTitle('PNTS Load'))
@@ -150,7 +151,7 @@ test('splat-load', async({page}) => expect(page).toHaveTitle('Gaussian Splat Loa
 test('spot-light', async({page}) => expect(page).toHaveTitle('Spot Light'))
 test('ssaa-plugin', async({page}) => expect(page).toHaveTitle('SSAA Plugin'))
 test('ssao-plugin', async({page}) => expect(page).toHaveTitle('SSAO Plugin'))
-test('ssgi-plugin', async({page}) => expect(page).toHaveTitle('SSGI Plugin'))
+// ssgi-plugin — covered by interactive test
 test('ssgi-ssr-plugin', async({page}) => expect(page).toHaveTitle('SSGI + SSR Plugins'))
 test('ssreflection-plugin', async({page}) => expect(page).toHaveTitle('SSReflection Plugin'))
 test('sscontactshadows-plugin', async({page}) => expect(page).toHaveTitle('SS Contact Shadows Plugin'))
