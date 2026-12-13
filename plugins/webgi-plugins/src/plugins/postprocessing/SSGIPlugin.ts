@@ -679,6 +679,13 @@ ${ssgiTrace}
             const tex = getOrCall(this.target)?.texture
             return (this.enabled ? '1' : '0') + tex?.colorSpace + tex?.uuid + Object.values(this.material.defines).map(v=>v + '').join(',')
         },
+        // The defines stay on a material after the extension is removed (the plugin is removed): remove them, so the
+        // material compiles as without SSGI (GIComposer then applies the occlusion of its providers itself).
+        onUnregister: (material) => {
+            if (!material.defines) return
+            delete material.defines.SSRTAO_ENABLED
+            delete material.defines.SSGI_ENABLED
+        },
         uuid: SSGIPlugin.PluginType,
         ...uiConfigMaterialExtension(this._getUiConfig.bind(this), SSGIPlugin.PluginType),
         isCompatible: material => {

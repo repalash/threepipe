@@ -195,7 +195,7 @@ ${occBlocks ? `if (giEnvOwned < 0.5) {${occBlocks}
 #if !defined(SSRTAO_ENABLED) || SSRTAO_ENABLED < 1
 reflectedLight.indirectDiffuse *= giOcclusion;
 #if defined( USE_CLEARCOAT )
-clearcoatSpecularIndirect *= giOcclusion;
+clearcoatSpecularIndirect *= giSpecVisibility; // a reflection lobe
 #endif
 #if defined( USE_SHEEN )
 sheenSpecularIndirect *= giOcclusion;

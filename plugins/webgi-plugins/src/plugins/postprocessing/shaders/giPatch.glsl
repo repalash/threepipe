@@ -40,7 +40,12 @@ ambientOcclusion = min(ambientOcclusion, giOcclusion);
 reflectedLight.indirectDiffuse *= ambientOcclusion;
 
 #if defined( USE_CLEARCOAT )
-clearcoatSpecularIndirect *= ambientOcclusion;
+// a reflection lobe: the near occlusion, as three.js applies the AO map, and the providers' reflection visibility
+float clearcoatOcclusion = nearOcclusion;
+#ifdef GI_COMPOSER
+clearcoatOcclusion = min(clearcoatOcclusion, giSpecVisibility);
+#endif
+clearcoatSpecularIndirect *= clearcoatOcclusion;
 #endif
 
 #if defined( USE_SHEEN )

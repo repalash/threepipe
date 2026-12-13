@@ -85,6 +85,8 @@ test('environment light by priority, occlusion as the minimum; the define and th
     expect(f.indexOf('#include <aomap_fragment>')).toBeLessThan(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;'))
     expect(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;')).toBeLessThan(f.indexOf('vec3 totalDiffuse'))
     expect(f).toContain('#if !defined(SSRTAO_ENABLED) || SSRTAO_ENABLED < 1')
+    // the clearcoat is a reflection lobe: the reflection visibility
+    expect(f).toContain('clearcoatSpecularIndirect *= giSpecVisibility;')
 
     for (const p of [a, b, off]) c.unregister(p)
     // no occlusion block without an occlusion provider
@@ -144,4 +146,12 @@ test('removing the extension removes the define from a material', () => {
     c.materialExtension.onUnregister(material)
     expect(material.defines.GI_COMPOSER).toBeUndefined()
     expect(material.needsUpdate).toBe(true)
+})
+
+test('removing SSGI removes its defines, so the composer applies the occlusion itself again', async() => {
+    const {SSGIPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/SSGIPlugin')
+    const pass = new SSGIPluginPass('ssgi', () => undefined)
+    const material = {defines: {SSRTAO_ENABLED: 1, SSGI_ENABLED: 1, OTHER: 1} as any}
+    pass.materialExtension.onUnregister!(material as any)
+    expect(material.defines).toEqual({OTHER: 1})
 })
