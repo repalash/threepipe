@@ -557,7 +557,8 @@ async function startAnimation(a, token) {
 /** A clip held in place: its root's travel on the ground (the first position track, from its first key to its last) taken out of x and z */
 function inPlace(clip) {
     const track = clip.tracks.find(t => t.name.endsWith('.position'))
-    if (!track) return
+    // a key per time (linear or step); a cubic spline's values also hold its tangents: left as it is
+    if (!track || track.values.length !== track.times.length * 3) return
     const v = track.values, n = v.length / 3, t = track.times, span = (t[n - 1] - t[0]) || 1
     const dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2]
     for (let i = 0; i < n; i++) { const f = (t[i] - t[0]) / span; v[i * 3] -= dx * f; v[i * 3 + 2] -= dz * f }
