@@ -77,7 +77,10 @@ function keepRest(scene) {
 function restore(scene) {
     for (const [o, p, q, s] of rests.get(scene)) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s) }
 }
-const models = catalog.rows.filter(r => r.kind === 'model' && (!only || only.includes(r.name)))
+// with --only clips, their bodies too: the reference avatars and the rigs with fewer bones (report.json)
+const onlyClips = only && catalog.rows.some(r => r.kind === 'animation' && only.includes(r.name))
+const clipBodies = new Set(onlyClips ? [...Object.values(REFERENCE_AVATARS), ...report.avatars.filter(a => a.bones < 80).map(a => a.name)] : [])
+const models = catalog.rows.filter(r => r.kind === 'model' && (!only || only.includes(r.name) || clipBodies.has(r.name)))
 const loaded = new Map() // name → [{lod, scene, file}]
 for (const row of models) {
     const metadata = JSON.parse(row.metadata)
@@ -165,6 +168,7 @@ for (const row of clips) {
     if (!clip) { fail(row.name, 'no clip in the file'); continue }
     if (Math.abs(clip.duration - metadata.duration) > 0.02) fail(row.name, `${clip.duration} s, the row says ${metadata.duration}`)
     const bodies = avatarsByRig[metadata.rig]
+    if (!bodies.length) { fail(row.name, `no body of the ${metadata.rig} rig was loaded to play it on`); continue }
     const sample = args.clips === 'all' || SAMPLE_CLIPS.includes(row.name.slice(2))
     // the reference avatar first, the bodies without face bones, and two more
     const picked = sample ? bodies : [...new Set([bodies.find(b => b.row.name === REFERENCE_AVATARS[metadata.rig]), ...bodies.filter(b => b.rig.bones < 80), ...bodies.slice(0, 2)].filter(Boolean))]
