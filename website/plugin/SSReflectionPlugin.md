@@ -24,7 +24,7 @@ The SSReflectionPlugin implements an advanced screen-space ray-tracing algorithm
 ## Features
 
 - **Real-Time Screen-Space Ray-Tracing**: Traces reflection rays through depth buffer for accurate reflections
-- **Inline or Post-Process Mode**: Choose between inline shader integration or separate render pass
+- **Inline or Trace Pass Mode**: Trace in the material shaders, or in a full-screen pass with a denoiser that keeps rough reflections clean in motion
 - **Roughness-Based Reflections**: Automatic roughness-aware reflection intensity
 - **Temporal Reprojection**: Uses previous frames to enhance quality and reduce noise
 - **Multi-Ray Sampling**: Configurable ray count for smoother reflections on rough surfaces
@@ -187,33 +187,48 @@ Non-physical mode ignores PBR rules and reflects based on intensity alone, usefu
 
 ## Advanced Usage
 
-### Inline vs Post-Process Mode
+### Inline and Trace Pass Modes
 
-Choose the rendering mode based on your needs:
+The first constructor argument picks the mode:
 
 ```typescript
-// Inline mode (recommended): SSR calculated during main render
+// Inline mode (default): each material traces its reflection rays in its own shader
 const ssr = new SSReflectionPlugin(true)
 
-// Post-process mode: SSR calculated in separate pass
+// Trace pass mode: a full-screen pass traces the rays, and a denoiser filters them
 const ssr = new SSReflectionPlugin(
-    false,                // inline = false
-    UnsignedByteType,     // buffer type
-    1.0                   // buffer size multiplier
+    false,            // inlineShaderRayTrace
+    HalfFloatType,    // type of the denoised reflection buffer (default)
 )
 ```
 
-**Inline mode** (default):
-- Better performance (single render pass)
-- Direct integration with material shading
-- No separate buffer required
-- Recommended for most use cases
+**Inline mode**:
+- No extra pass or buffer
+- Rough reflections are noisy while the camera moves; TAA averages them only on still frames
 
-**Post-process mode**:
-- Separate SSR buffer for debugging
-- Can apply additional processing to reflections
-- More memory usage
-- Useful for advanced effects
+**Trace pass mode**:
+- The plugin writes each surface's roughness (material roughness times `roughnessMap` on the first UV set) into the G-buffer
+- A full-screen pass traces the rays from the G-buffer into `ssr.rawTarget` (the reflections, and their hit distance and roughness)
+- A `SpatioTemporalDenoiser` in reflection mode (`ssr.pass.denoiser`) reprojects the history with the reflected point and filters it into `ssr.target`, which the materials read
+- `halfResolutionTrace` (default on) traces one pixel of every 2x2 block per frame and upsamples with the depth and normals: about a quarter of the trace cost
+- Materials with a roughness below `ssr.pass.mirrorRoughness` (default 0.1) still trace inline: a mirror needs no denoiser and keeps its detail. Glass and alpha-blended materials, which do not write the G-buffer, also trace inline
+- Needs half-float render targets; without them every material traces inline. The buffer size multiplier must be 1
+
+### Reflection Denoiser (Trace Pass Mode)
+
+```typescript
+const denoiser = ssr.pass.denoiser
+
+denoiser.maxHistory = 16        // history length in motion (frames)
+denoiser.maxHistoryStill = 256  // history length when nothing moves
+denoiser.historyOnStop = 4      // motion history kept when the camera stops
+denoiser.historyClamp = 1.5     // clamp to the neighborhood: mean +- this many deviations (0: off)
+denoiser.parallaxHistory = 2    // shorter history where a glossy reflection and its surface move apart (0: off)
+denoiser.prefilterRadius = 0.5  // blur of the raw reflections in motion, in reflection lobe sizes (0: off)
+denoiser.spatialIterations = 4  // a-trous filter iterations, limited by the roughness (0: off)
+```
+
+`denoiser.debugView` shows the raw, temporal, history length or variance buffer instead of the result.
 
 ### Temporal Stability
 
@@ -294,23 +309,16 @@ bloom.pass.intensity = 1.0
 bloom.pass.threshold = 1.5
 ```
 
-### Visualizing the SSR Buffer (Post-Process Mode)
-
-In post-process mode, visualize the SSR buffer:
+### Visualizing the SSR Buffers (Trace Pass Mode)
 
 ```typescript
 import {RenderTargetPreviewPlugin} from 'threepipe'
 
-const ssr = new SSReflectionPlugin(false) // Post-process mode
-viewer.addPluginSync(ssr)
+const ssr = viewer.addPluginSync(new SSReflectionPlugin(false))
 
-// Add preview plugin
 const preview = viewer.addPluginSync(new RenderTargetPreviewPlugin())
-preview.addTarget(
-    () => ssr.target,
-    'ssrefl',
-    true // show in UI
-)
+preview.addTarget(() => ssr.target, 'ssrefl') // denoised
+preview.addTarget(() => ssr.rawTarget, 'ssrefl raw') // traced
 ```
 
 ## How It Works
@@ -346,14 +354,14 @@ The SSReflectionPlugin implements a sophisticated screen-space ray-tracing algor
    - Physical or non-physical blending modes
    - Respects material enable/disable flags
 
-The inline mode integrates steps 1-6 directly into the material shader, while post-process mode renders to a separate buffer first.
+The inline mode integrates these steps directly into the material shader. The trace pass mode traces in a full-screen pass, then denoises: the history is reprojected with the reflected point behind the surface (Stachowiak 2015), clamped to a prefiltered neighborhood in motion, and filtered by an a-trous filter limited by the roughness; the materials read the result.
 
 ## Performance Considerations
 
 - **Step Count**: Primary performance factor - directly multiplies ray-marching cost
 - **Ray Count**: Secondary performance factor - multiplies per-pixel cost
 - **Resolution**: Full-resolution ray-tracing is expensive
-- **Inline Mode**: Better performance than post-process mode
+- **Mode**: the trace pass mode adds a full-screen trace (a quarter of it with `halfResolutionTrace`) and the denoiser passes; the inline mode adds no pass
 - **Scene Complexity**: More depth variance = more ray-marching work
 
 Tips for optimization:
@@ -432,7 +440,7 @@ ssr.pass.tolerance = 0.8
 
 - **[GBufferPlugin](./GBufferPlugin)** (required): Provides depth and normal data for ray-tracing
 - **[SSAAPlugin](./SSAAPlugin)** (required): Anti-aliasing for cleaner reflections
-- **[VelocityBufferPlugin](./VelocityBufferPlugin)** (optional): Enables temporal reprojection
+- **[VelocityBufferPlugin](./VelocityBufferPlugin)** (optional): Moving objects in the reflection denoiser's reprojection (trace pass mode; the camera motion is used without it)
 - **[ProgressivePlugin](./ProgressivePlugin)** (required): Frame accumulation for temporal effects
 
 ## Troubleshooting

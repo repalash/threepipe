@@ -97,7 +97,9 @@ if(length(specularColor.rgb) * alphaModifier > 0.01 && roughnessFactor < 0.9){ /
 //        ssrColor = max(ssrColor, calculateSSR(38., vec3(screenPos.xy, geometryPosition.z), geometryNormal, 1., material.roughness));
 //    }
     #else
+    // trace pass mode: rgb is premultiplied by the coverage a (ssreflectionMain.glsl)
     ssrColor = tSSReflMapTexelToLinear( texture2D( tSSReflMap,  screenPos.xy) );
+    ssrColor.rgb /= max(ssrColor.a, 0.001);
     #endif //SSR_INLINE
 }
 ssrColor.rgb *= ssrBoost;

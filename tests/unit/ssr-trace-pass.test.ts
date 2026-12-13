@@ -1,0 +1,100 @@
+/**
+ * SSReflectionPlugin trace pass mode: the reflection denoiser and its defaults, which materials trace inline, the size
+ * multiplier check, and denoiser settings that ask for a new frame without recompiling.
+ */
+import {beforeAll, expect, test, vi} from 'vitest'
+
+let tp: any, SSReflectionPlugin: any, SSReflectionPluginPass: any
+beforeAll(async() => {
+    // through the package entry first: importing a plugin module alone runs into an import cycle
+    tp = await import('../../src/index')
+    const m = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/SSReflectionPlugin')
+    SSReflectionPlugin = m.SSReflectionPlugin
+    SSReflectionPluginPass = m.SSReflectionPluginPass
+}, 60_000)
+
+test('the trace pass mode has a reflection denoiser and an upsample pass', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    const d = pass.denoiser
+    expect(d.reflection).toBe(true)
+    expect(d.prefilterPass).toBeDefined()
+    expect(d.temporalPass.material.defines.REFLECTION_MODE).toBe(1)
+    expect(d.atrousPass.material.defines.REFLECTION_MODE).toBe(1)
+    expect([d.maxHistory, d.parallaxHistory, d.historyOnStop]).toEqual([16, 2, 4])
+    expect(pass.upsamplePass).toBeDefined()
+
+    // inline: the denoiser exists for its saved settings, nothing else
+    const inline = new SSReflectionPluginPass('ssrefl', () => undefined, true)
+    expect(inline.denoiser).toBeDefined()
+    expect(inline.upsamplePass).toBeUndefined()
+})
+
+test('in the trace pass mode, mirrors and materials that do not write the G-buffer trace inline', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    const renderer = {userData: {}}
+    const inlineOf = (params: any, p = pass) => {
+        const material = new tp.PhysicalMaterial(params)
+        p.materialExtension.onObjectRender(new tp.Mesh(), material, renderer)
+        return material.defines.SSR_INLINE
+    }
+    expect(inlineOf({roughness: 0.5})).toBe(0)
+    expect(inlineOf({roughness: 0.05})).toBe(1) // below mirrorRoughness (0.1)
+    expect(inlineOf({roughness: 0.5, transmission: 1})).toBe(1)
+    expect(inlineOf({roughness: 0.5, transparent: true, opacity: 0.5})).toBe(1)
+    pass.mirrorRoughness = 0
+    expect(inlineOf({roughness: 0.05})).toBe(0)
+    expect(inlineOf({roughness: 0.5}, new SSReflectionPluginPass('ssrefl', () => undefined, true))).toBe(1)
+})
+
+test('the trace pass mode needs sizeMultiplier 1', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(new SSReflectionPlugin(false, tp.HalfFloatType, 0.5).sizeMultiplier).toBe(1)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(new SSReflectionPlugin(true, tp.HalfFloatType, 0.5).sizeMultiplier).toBe(0.5)
+    expect(warn).toHaveBeenCalledTimes(1)
+    warn.mockRestore()
+})
+
+test('reflection denoiser settings ask for a new frame without recompiling the pass material', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    const dirty = vi.fn()
+    pass.onDirty.push(dirty)
+    const version = pass.material.version
+    const d = pass.denoiser
+    d.historyClamp = 1
+    d.parallaxHistory = 4
+    d.prefilterRadius = 1
+    d.prefilterMaxRadius = 0.05
+    d.historyOnStop = 8
+    expect(dirty).toHaveBeenCalledTimes(5)
+    expect(pass.material.version).toBe(version)
+})
+
+test('the G-buffer gets the roughness of the material of each draw, 1 where the trace pass does not trace', () => {
+    const plugin = new SSReflectionPlugin(false)
+    const renderer = {materials: {refreshTransformUniform: vi.fn()}}
+    const flagX = (params: any, material = new tp.PhysicalMaterial(params)) => {
+        const flags = new tp.Vector4(255, 255, 255, 255)
+        plugin.updateGBufferFlags(flags, {material, renderer})
+        return flags.x / 255
+    }
+    expect(flagX({roughness: 0.4})).toBeCloseTo(0.4)
+    expect(flagX({roughness: 0.05})).toBeCloseTo(0.05) // no pass yet: no mirror threshold
+    plugin._pass = {mirrorRoughness: 0.1} // the pass's default
+    expect(flagX({roughness: 0.05})).toBe(1) // a mirror, traced inline
+    expect(flagX(undefined, new tp.ShaderMaterial2())).toBe(1)
+
+    const uniforms = plugin.gbufferRoughnessExtension.extraUniforms
+    const map = new tp.Texture()
+    flagX({roughness: 0.4, roughnessMap: map})
+    expect(uniforms.ssrRoughnessMap.value).toBe(map)
+    expect(uniforms.ssrRoughnessMapAmount.value).toBe(1)
+    expect(renderer.materials.refreshTransformUniform).toHaveBeenCalledWith(map, uniforms.ssrRoughnessMapTransform)
+    // a map on another uv set is not read, nor the map of a mirror
+    const map1 = new tp.Texture()
+    map1.channel = 1
+    flagX({roughness: 0.4, roughnessMap: map1})
+    expect(uniforms.ssrRoughnessMapAmount.value).toBe(0)
+    flagX({roughness: 0.05, roughnessMap: map})
+    expect(uniforms.ssrRoughnessMap.value).toBe(null)
+})
