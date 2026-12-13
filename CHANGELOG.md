@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `PickingPlugin.setWidgetHidden(owner, hidden)` and `widgetHidden`: a plugin that shows the selection its own way (an outline, an overlay) hides the box widget of the selection and the hover while it does, without changing `widgetEnabled`. The box shows again when no owner hides it, so two such plugins do not undo each other
 - Component state arrays: the state property types `numberArray` and `booleanArray` (a default like `[0, 0, 0]` otherwise types the property as an array of the literal `0`, and assigning `[1, 0, 0]` is refused), and the generated UI of an array of numbers or booleans (a folder with a number input or checkbox per element, which assigns a new array)
 - `Object3DComponent.ExecutionOrder` (static, default 0): the order components run in `start`, `preFrame` and `update`, lower first, the same value in the order they were added (as Unity's script execution order); `stop` runs in the reverse order
 - `ExtendedRenderPass.transmissionHook` (`TransmissionRenderHook`): a plugin can give three's transmission render the target it samples (`beforeTransmission`, for example a filtered copy of the scene instead of its mipmaps) and wrap the draw of the transmissive objects (`renderTransmission`), with the scene and the objects drawn so far from `sceneSoFar(rect)` (the rectangle resolved from MSAA, or blended from the transparent target with RGBM). Without a hook nothing changes.
