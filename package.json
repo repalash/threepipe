@@ -71,6 +71,7 @@
     "assets:catalog": "node scripts/sample-assets/build-catalog.mjs",
     "assets:render": "node scripts/sample-assets/render-catalog.mjs",
     "assets:render-hdris": "node scripts/sample-assets/render-hdris.mjs",
+    "assets:hevc-batch": "node scripts/sample-assets/hevc-batch.mjs",
     "assets:hdri-views": "node scripts/sample-assets/hdri-views.mjs",
     "assets:insert": "node scripts/sample-assets/insert-catalog.mjs",
     "assets:rename-source": "node scripts/sample-assets/rename-source.mjs",

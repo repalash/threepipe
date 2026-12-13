@@ -35,6 +35,11 @@ const {values: args} = parseArgs({options: {
     video: {type: 'string', default: '3'},
     'video-sizes': {type: 'string', default: '512'}, // `512,1024` is the long render
     'hevc-host': {type: 'string'}, // adds video-<size>-alpha.mov, for Safari: `local` on a Mac, or a Mac on the iJewel relay
+    // instead of --hevc-host on the relay: keep each asset's frames (lossless WebP at the largest video size) in this folder
+    // for hevc-batch.mjs, which makes the .mov files on the Mac in batches. Over --keep-frames-gb waiting, an asset's frames
+    // are not kept (it renders on at full speed; a later --force --keep-frames run of the assets without .mov keeps them)
+    'keep-frames': {type: 'string'},
+    'keep-frames-gb': {type: 'string', default: '4'},
     browser: {type: 'string', default: 'connect'}, // `launch`: a Chromium here (on a Mac, with Metal), `connect`: the aibox GPU browser
     // `launch` elsewhere: the Chromium at this path (e.g. /opt/pw-browsers/chromium in a cloud session), with SwiftShader on the
     // CPU: slow, so for the stills (`--video 0`) only
@@ -187,6 +192,23 @@ async function encodeHevc(frames, dir, sizes) {
         fs.rmSync(scaled, {recursive: true, force: true})
         fs.rmSync(tar)
     }
+}
+
+/** Bytes in a folder, recursively */
+const folderBytes = dir => !fs.existsSync(dir) ? 0 : fs.readdirSync(dir, {recursive: true, withFileTypes: true})
+    .filter(f => f.isFile()).reduce((n, f) => n + fs.statSync(path.join(f.parentPath, f.name)).size, 0)
+
+/**
+ * The frames of an asset's alpha videos, kept for hevc-batch.mjs: lossless WebP at the largest video size (about half of
+ * PNG; the Mac scales them for the smaller sizes), with what the batch needs to know in meta.json.
+ */
+function keepFrames(frames, row, sizes) {
+    const dest = path.join(args['keep-frames'], row.name)
+    fs.rmSync(dest, {recursive: true, force: true})
+    fs.mkdirSync(dest, {recursive: true})
+    const s = Math.max(...sizes)
+    ffmpeg(...FRAMES, path.join(frames, 'frame_%05d.png'), '-vf', `scale=${s}:${s}:flags=lanczos`, '-c:v', 'libwebp', '-lossless', '1', '-compression_level', '4', '-start_number', '1', path.join(dest, 'f%05d.webp'))
+    fs.writeFileSync(path.join(dest, 'meta.json'), JSON.stringify({name: row.name, previews: row.previews, sizes}))
 }
 
 const DONE = '.rendered'
@@ -360,6 +382,10 @@ for (const row of catalog.rows) {
             const renderedAt = Date.now()
             if (result.frames) encodeVideos(frames, dir, sizes, result.hasBackground)
             if (result.frames && !result.hasBackground && args['hevc-host']) await encodeHevc(frames, dir, sizes)
+            if (result.frames && !result.hasBackground && args['keep-frames']) {
+                if (folderBytes(args['keep-frames']) < parseFloat(args['keep-frames-gb']) * 1e9) keepFrames(frames, row, sizes)
+                else console.log(`  ${row.name}: frames not kept (over --keep-frames-gb)`)
+            }
             if (!rendererChecked) {
                 rendererChecked = true
                 console.log(`  WebGL: ${result.renderer}`)
