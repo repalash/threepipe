@@ -848,6 +848,8 @@ export type ConvertCurveType = 'LineCurve' | 'LineCurve3' | 'QuadraticBezierCurv
  *   (the same for a line, a quadratic Bezier, or a cubic that was one),
  * - a line: from the first anchor to the last one.
  *
+ * A closed curve as a line or a Bezier opens at the joint that closes it: it goes to the anchor before the start.
+ *
  * A type ending in `3` is 3D, else 2D (a 3D point loses `z`). The result is a new curve; null for a curve that has no
  * anchors to convert (an ellipse, an arc) or another type.
  */
@@ -863,7 +865,10 @@ export function convertCurve(curve: Curve<any>, type: ConvertCurveType | string)
         return q
     }
     const cubics: any[] = leaves(res.curve, '', []).map(l => l.curve)
-    const first = cubics[0], last = cubics[cubics.length - 1]
+    const closed = !!getCurveEnds(curve)?.closed
+    // a line or a Bezier of a closed curve: open at the joint that closes it (its ends would be the same point)
+    const open = closed && cubics.length > 1 ? cubics.slice(0, -1) : cubics
+    const first = open[0], last = open[open.length - 1]
     const a = v(first.v0), b = v(last.v3)
     switch (type) {
     case 'LineCurve': return new LineCurve(a, b)
@@ -880,13 +885,13 @@ export function convertCurve(curve: Curve<any>, type: ConvertCurveType | string)
     case 'CatmullRomCurve3': {
         const points = getCurveEditPoints(curve).filter(p => p.kind === 'anchor').map(p => v(p.vec))
         if (points.length < 2) return null
-        return is3 ? new CatmullRomCurve3(points, !!getCurveEnds(curve)?.closed) : new SplineCurve(points)
+        return is3 ? new CatmullRomCurve3(points, closed) : new SplineCurve(points)
     }
     case 'CurvePath':
     case 'CurvePath3': {
         const path = newPath(is3)
         for (const c of cubics) path.curves.push(new ((is3 ? CubicBezierCurve3 : CubicBezierCurve) as any)(v(c.v0), v(c.v1), v(c.v2), v(c.v3)))
-        if (getCurveEnds(curve)?.closed) path.autoClose = true
+        if (closed) path.autoClose = true
         updateCurveArcLengths(path)
         return path
     }

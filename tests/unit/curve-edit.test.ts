@@ -567,6 +567,9 @@ describe('convertCurve and the Curve Type dropdown', () => {
         expect((tp.convertCurve(penPath(true), 'CatmullRomCurve3') as CatmullRomCurve3).closed).toBe(true)
         const line = tp.convertCurve(pen, 'LineCurve3') as LineCurve3
         expect([arr(line.v1), arr(line.v2)]).toEqual([[0, 0, 0], [4, 0, 0]])
+        // a closed path opens at the joint that closes it: not a line of zero length
+        const fromLoop = tp.convertCurve(penPath(true), 'LineCurve3') as LineCurve3
+        expect([arr(fromLoop.v1), arr(fromLoop.v2)]).toEqual([[0, 0, 0], [4, 0, 0]])
         const cubic = tp.convertCurve(pen, 'CubicBezierCurve3') as CubicBezierCurve3
         expect([cubic.v0, cubic.v1, cubic.v2, cubic.v3].map(arr)).toEqual([[0, 0, 0], [0, 1, 0], [4, -1, 0], [4, 0, 0]])
         // the curve is not changed, and shares no vector with the result
