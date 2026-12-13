@@ -15,7 +15,7 @@ import {
     Vector2,
     Vector3,
 } from 'threepipe'
-import type {TransformControlsPlugin} from 'threepipe'
+import type {PathToolPlugin, TransformControlsPlugin, ViewerAction} from 'threepipe'
 import {
     childTargets,
     isFrame,
@@ -70,7 +70,10 @@ function isThin(o: any) {
  * - A click again on the same spot (not a double click) selects the next object behind, at the same level.
  * - Shift+click adds or removes an object. Ctrl/Cmd+click selects the deepest object under the pointer.
  * - Keys: Esc or Shift+Enter select the parent, Enter the children, Tab / Shift+Tab the next / previous sibling,
- *   Ctrl/Cmd+A all objects at the level of the selection.
+ *   Ctrl/Cmd+A all objects at the level of the selection. They are actions in `viewer.actions` ({@link actions}, group
+ *   `Selection`), above the keys of the PickingPlugin (Esc clears, Mod+A selects all) and below the keys of a tool
+ *   that is on (the path tool, the pivot edit). Each one runs only when it has something to do, so a key with nothing
+ *   to select is left to the next action or the page (Enter on a line with no parts edits it with the path tool).
  * - A drag is not a click: the camera controls keep it. A press of {@link ObjectPicker.PointerClickMaxTime} or longer is
  *   not a click, as in the core picker. A press on the transform gizmo is not a click: it moves the object.
  * - A click that another `hitObject` listener vetoes does not select, as in the core picker: the listener sets
@@ -184,6 +187,21 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
      * the press until the next press, so a double click after the two clicks of a gesture reads it too
      */
     private _taken: GestureTaker | null = null
+    private _unregisterActions?: () => void
+
+    /**
+     * The keys of the selection, as actions in `viewer.actions` (a UI lists them, the app changes their keys there).
+     * Priority 0.5: above the keys of the PickingPlugin (0), below the keys of a tool that is on (the pivot edit: 1, the
+     * path tool: 2).
+     */
+    readonly actions: ViewerAction[] = [
+        this._action('selectParent', 'Select the parent level', ['Escape', 'Shift+Enter'], () => this.selected.length > 0, () => this.selectParent()),
+        this._action('selectChildren', 'Select the parts', 'Enter', () => childTargets(this._modelRoot, this.selected).length > 0, () => this.selectChildren()),
+        this._action('nextSibling', 'Select the next object', 'Tab', () => this.selected.length > 0 && !!siblingTarget(this._modelRoot, this.selected, 1), () => this.selectSibling(1)),
+        this._action('previousSibling', 'Select the previous object', 'Shift+Tab', () => this.selected.length > 0 && !!siblingTarget(this._modelRoot, this.selected, -1), () => this.selectSibling(-1)),
+        // with Multi-Select off, Mod+A stays for the page
+        this._action('selectAll', 'Select all at the level', 'Mod+A', () => this._multi, () => this.selectAllInScope()),
+    ]
 
     constructor(enabled = true) {
         super()
@@ -203,7 +221,6 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         window.addEventListener('pointerup', this._onPointerUp)
         window.addEventListener('pointercancel', this._onPointerCancel)
         window.addEventListener('keydown', this._onKeyDown, {capture: true})
-        window.addEventListener('keydown', this._onKeyDownLate)
         window.addEventListener('keyup', this._onKeyUp, {capture: true})
         window.addEventListener('blur', this._onBlur)
         // a scroll of any element (scroll does not bubble: the capture phase sees it) or a resize can move the canvas in
@@ -237,6 +254,7 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         this._root = root
         this._lines = new ElementPool(svg, t => document.createElementNS(SVG_NS, t) as SVGElement)
         this._labels = new ElementPool(labels, t => document.createElement(t))
+        this._unregisterActions = viewer.actions.register(this.actions)
     }
 
     onRemove(viewer: ThreeViewer) {
@@ -249,8 +267,9 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         window.removeEventListener('pointerup', this._onPointerUp)
         window.removeEventListener('pointercancel', this._onPointerCancel)
         window.removeEventListener('keydown', this._onKeyDown, {capture: true})
-        window.removeEventListener('keydown', this._onKeyDownLate)
         window.removeEventListener('keyup', this._onKeyUp, {capture: true})
+        this._unregisterActions?.()
+        this._unregisterActions = undefined
         window.removeEventListener('blur', this._onBlur)
         window.removeEventListener('scroll', this._onMoved, {capture: true})
         window.removeEventListener('resize', this._onMoved)
@@ -279,12 +298,18 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
 
     /**
      * On, with the PickingPlugin on and picking objects. When the picker picks materials, geometries or textures, the
-     * core picker keeps the clicks.
+     * core picker keeps the clicks. Off while a tool owns the canvas (the path tool edits or draws a path): its clicks,
+     * double clicks and keys are the tool's.
      */
     private get _active() {
         const picker = this._picking?.picker
         const mode = picker?.pickingMode === 'auto' ? picker.selectionMode : picker?.pickingMode
-        return !this.isDisabled() && !!this._viewer && !!this._picking && !this._picking.isDisabled() && mode === 'object'
+        return !this.isDisabled() && !!this._viewer && !!this._picking && !this._picking.isDisabled() && mode === 'object' && !this._toolActive()
+    }
+
+    /** A tool that owns the canvas is on: the path tool (by its type name, so a bundle without it leaves it out) */
+    private _toolActive() {
+        return !!this._viewer?.getPlugin<PathToolPlugin>('PathToolPlugin')?.active
     }
 
     private _emit(reason: string) {
@@ -616,9 +641,12 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         const p = this._local(e)
         const hit = this.raycastLeaf(p.x, p.y)
         if (!hit || hit.handle) return
-        // one level inside the selected group
+        // one level inside the selected group. Nothing deeper (a line that is selected): the double click goes on, so the
+        // path tool edits the line
         const tgt = this.resolveTarget(hit.leaf, false, true)
-        if (tgt) this.select([tgt])
+        const sel = this.selected
+        if (!tgt || sel.length === 1 && sel[0] === tgt) return
+        this.select([tgt])
         e.stopPropagation()
     }
 
@@ -942,52 +970,21 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         this._setDeepKey(e.ctrlKey || e.metaKey)
     }
 
-    // Escape goes to the page first: an open menu or popover that closes on it stops it (stopPropagation), and the
-    // selection is left as it is. The selection changes in the bubble phase of the window, for an Escape that got there.
-    // It is marked as used in the capture phase already, so the Clear the selection action of the PickingPlugin (in
-    // `viewer.actions`: window, bubble phase, registered first as the PickingPlugin is a dependency) does not run before.
-    // The other keys are handled in the capture phase.
+    /** Ctrl/Cmd for the hover; the keys that select are {@link actions} */
     private _onKeyDown = (e: KeyboardEvent) => {
         this._setDeepKey(e.ctrlKey || e.metaKey)
-        if (e.code !== 'Escape') {
-            this._onKey(e)
-            return
+    }
+
+    /**
+     * An action of the selection: enabled while the plugin selects and `can()` (it has something to do), so its key is
+     * left to the next action or the page otherwise
+     */
+    private _action(id: string, label: string, shortcut: string | string[], can: () => boolean, run: () => void): ViewerAction {
+        return {
+            id: 'selectionUx.' + id, label, group: 'Selection', shortcut, priority: 0.5,
+            enabled: () => this._active && can(),
+            run,
         }
-        this._escape = undefined
-        if (!this._active || !this.selected.length || isTextField(e.target)) return
-        e.preventDefault()
-        this._escape = e
-    }
-
-    private _onKeyDownLate = (e: KeyboardEvent) => {
-        if (e.code !== 'Escape' || this._escape !== e) return
-        this._escape = undefined
-        this._onKey(e)
-    }
-
-    /** The Escape that the capture phase took for the selection, until it reaches the bubble phase of the window */
-    private _escape?: KeyboardEvent
-
-    private _onKey(e: KeyboardEvent) {
-        if (!this._active) return
-        const t = e.target as HTMLElement | null
-        if (isTextField(t)) return
-        const enter = e.code === 'Enter' || e.code === 'NumpadEnter'
-        // a control reached with the keyboard (a toolbar button, a menu item) presses with Enter itself, and Tab moves
-        // the focus on; after a mouse click the focus stays on the control, not visible: the keys go to the selection
-        if ((enter || e.code === 'Tab') && t?.matches?.(':focus-visible') && t.closest?.('button, select, a[href], [role="menuitem"]')) return
-        const selectAll = (e.ctrlKey || e.metaKey) && e.code === 'KeyA'
-        // with Multi-Select off, Ctrl/Cmd+A stays for the page
-        if (selectAll && !this._multi) return
-        if (selectAll) this.selectAllInScope()
-        // with nothing selected, Esc, Enter and Tab keep their usual use (close a dialog, move the focus)
-        else if (!this.selected.length) return
-        else if (e.code === 'Escape' || enter && e.shiftKey) this.selectParent()
-        else if (enter) this.selectChildren()
-        else if (e.code === 'Tab') this.selectSibling(e.shiftKey ? -1 : 1)
-        else return
-        e.preventDefault()
-        e.stopPropagation()
     }
 
     // endregion
@@ -1012,9 +1009,4 @@ function span(text: string, style: string) {
     s.textContent = text
     if (style) s.setAttribute('style', style)
     return s
-}
-
-function isTextField(target: EventTarget | null): boolean {
-    const t = target as HTMLElement | null
-    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || !!t.isContentEditable)
 }

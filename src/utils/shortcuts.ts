@@ -106,7 +106,7 @@ export function formatShortcut(shortcut: string, mac = isMacPlatform()): string 
 }
 
 /** The browser runs on a Mac, an iPhone or an iPad: `Mod` is Cmd ({@link matchShortcut}, {@link formatShortcut}) */
-function isMacPlatform() {
+export function isMacPlatform() {
     return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 }
 
@@ -132,16 +132,30 @@ const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'H
 const MOVE_WIDGETS = 'select, input[type="range"], ' + ['tree', 'treegrid', 'grid', 'listbox', 'menu', 'menubar', 'radiogroup', 'slider', 'spinbutton', 'tablist', 'toolbar']
     .map(r => `[role="${r}"]`).join(', ')
 
+/** The controls that Tab moves the focus between */
+const FOCUS_CONTROLS = 'button, select, a[href], input, summary, [role="button"], [role="menuitem"], [role="tab"]'
+
+/** The element has the focus from the keyboard (`:focus-visible`); true where the browser has no `:focus-visible` */
+function keyboardFocused(target: HTMLElement) {
+    try {
+        return target.matches(':focus-visible')
+    } catch {
+        return true
+    }
+}
+
 /**
  * The key belongs to the element with the focus: any key typed in a text field ({@link isTextTarget}), Space or Enter
- * on a button, a checkbox, a radio button or another input (they press it), and the arrow keys, Home, End, PageUp and
- * PageDown in a widget that moves with them (a select, a range input, a tree, a list box, a menu, tabs, a toolbar…).
- * Keyboard shortcuts leave such a key to the element; other keys (Delete, a letter) on a focused checkbox still run
- * the shortcuts.
+ * on a button, a checkbox, a radio button or another input (they press it), the arrow keys, Home, End, PageUp and
+ * PageDown in a widget that moves with them (a select, a range input, a tree, a list box, a menu, tabs, a toolbar…),
+ * and Tab on a control that has the focus from the keyboard (Tab moves the focus on; after a mouse click on a button the
+ * focus stays there, not shown, and Tab is free). Keyboard shortcuts leave such a key to the element; other keys
+ * (Delete, a letter) on a focused checkbox still run the shortcuts.
  */
 export function isTargetKey(event: KeyboardEvent): boolean {
     if (isTextTarget(event.target)) return true
     const target = event.target as HTMLElement | null
+    if (event.key === 'Tab') return !!target?.closest?.(FOCUS_CONTROLS) && keyboardFocused(target)
     if (MOVE_KEYS.has(event.key)) return !!target?.closest?.(MOVE_WIDGETS)
     if (event.key !== ' ' && event.key !== 'Enter') return false
     return !!target?.closest?.('button, input, summary, [role="button"], [role="checkbox"]')
