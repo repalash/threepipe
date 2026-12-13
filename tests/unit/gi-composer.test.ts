@@ -85,6 +85,9 @@ test('environment light by priority, occlusion as the minimum; the define and th
     expect(f.indexOf('#include <aomap_fragment>')).toBeLessThan(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;'))
     expect(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;')).toBeLessThan(f.indexOf('vec3 totalDiffuse'))
     expect(f).toContain('#if !defined(SSRTAO_ENABLED) || SSRTAO_ENABLED < 1')
+    // also without an environment map (a provider can give its own light)
+    expect(f).toContain('#if defined( RE_IndirectDiffuse )\n{')
+    expect(f).not.toContain('USE_ENVMAP')
     // the clearcoat is a reflection lobe: the reflection visibility
     expect(f).toContain('clearcoatSpecularIndirect *= giSpecVisibility;')
 

@@ -16,7 +16,7 @@ export interface GIEnvProvider {
     fragmentPars?: string
     /**
      * Environment light: fragment statements that write `giEnvSample` (vec4: rgb the irradiance, a > 0.01 where the
-     * provider has a value for this pixel). `iblIrradiance` holds the open environment.
+     * provider has a value for this pixel). `iblIrradiance` holds the open environment (0 without an environment map).
      */
     fragmentSample?: string
     /** Environment light: its value already holds the occlusion of the scene (no AO should darken it again). */
@@ -165,8 +165,9 @@ ${fPars}
             // Before lights_fragment_end, which applies iblIrradiance and radiance. Not after lights_fragment_maps:
             // AnisotropyPlugin replaces that include with the expanded chunk before this runs (it has a higher priority).
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <lights_fragment_end>', `
-// GI composer: the environment light and its occlusion from the GI modules (GIComposer.ts)
-#if defined( RE_IndirectDiffuse ) && defined( USE_ENVMAP )
+// GI composer: the environment light and its occlusion from the GI modules (GIComposer.ts). Also without an
+// environment map: a provider can give its own light (a lightmap); iblIrradiance and radiance are 0 then.
+#if defined( RE_IndirectDiffuse )
 {
     vec3 giOpenSky = iblIrradiance;
     float giSpecOcclusion = 0.0, giEnvSet = 0.0;
