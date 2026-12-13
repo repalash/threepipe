@@ -1103,6 +1103,30 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(plugin.editing).toBe(null)
         })
 
+        test('Backspace of the last drawn point: the smooth end before it goes on smooth', async() => {
+            const {plugin, modelRoot, click, drag, key} = setup({top: true})
+            plugin.draw()
+            click([-2, 0, 0])
+            drag([0, 0, 0], [1, 0, 0])
+            click([2, 0, 2])
+            await key('Backspace')
+            const obj = modelRoot.children[0] as any
+            expect(curveOf(obj).curves).toHaveLength(1)
+            click([2, 0, 2])
+            expect(arr(curveOf(obj).curves[1].v1.clone().add(obj.position))).toEqual([1, 0, 0])
+        })
+
+        test('a fat line (LineSegments2, Line2) under the pointer takes no pen point', () => {
+            const {plugin, modelRoot, click} = setup({top: true})
+            const fat = Object.assign(new Mesh(new PlaneGeometry(4, 4).rotateX(-Math.PI / 2).translate(0, 1, 0), new MeshBasicMaterial()), {isLineSegments2: true})
+            modelRoot.add(fat)
+            modelRoot.updateMatrixWorld(true)
+            plugin.draw()
+            click([-1, 0, 0])
+            click([1, 0, 0])
+            expect(anchors(modelRoot.children[1] as any)).toEqual([[-1, 0, 0], [1, 0, 0]])
+        })
+
         test('points go on the model under the pointer; Shift keeps the height of the active end', () => {
             const {plugin, modelRoot, click} = setup({top: true})
             const box = new Mesh(new PlaneGeometry(4, 4).rotateX(-Math.PI / 2).translate(0, 1, 0), new MeshBasicMaterial())

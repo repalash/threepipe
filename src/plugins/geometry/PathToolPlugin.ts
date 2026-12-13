@@ -507,7 +507,9 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         if (!next) return false
         this._setCurve(object, next)
         this.selectedPoint = null
+        // with the pen on: the free handle of the (new) active end, the mirror of its handle
         this._pending = null
+        this._syncPending(object)
         this._changed(object, 'remove')
         this._record(before, this._snapshot(object))
         return true
@@ -858,7 +860,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const groundY = ground ? new Vector3().setFromMatrixPosition(ground.matrixWorld).y : 0
         if (!(keepHeight && end)) {
             const hit = ray.intersectObjects(ground ? [viewer.scene.modelRoot, ground] : [viewer.scene.modelRoot], true)
-                .find(h => (h.object as any).isMesh && !(h.object as any).isLine2 && isVisible(h.object))
+                // not a fat line (its quads face the camera): LineSegments2, also Line2 and the MeshLine classes
+                .find(h => (h.object as any).isMesh && !(h.object as any).isLineSegments2 && isVisible(h.object))
             if (hit) return hit.point.clone()
             const onGround = near(onPlane(ray.ray, new Plane(UP, -groundY)))
             if (onGround) return onGround
