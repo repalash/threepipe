@@ -1,7 +1,7 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
 import {BoxGeometry, BufferGeometry, DirectionalLight, EventDispatcher, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Points, PointsMaterial, Vector3} from 'three'
 import {JSUndoManager} from 'ts-browser-helpers'
-import {IObject3D, ObjectPicker} from 'threepipe'
+import {IObject3D, ObjectPicker, ViewerActions} from 'threepipe'
 import {
     childTargets,
     contentChildren,
@@ -241,6 +241,11 @@ function ev(type: string, fields: Record<string, any> = {}) {
     return Object.assign(new Event(type, {cancelable: true}), {isPrimary: true, button: 0, buttons: 0, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...fields})
 }
 
+/** A key event with its `code` and the `key` that a US keyboard types (`KeyA`: `a`), for the shortcuts of `viewer.actions` */
+function keyEv(type: string, code: string, fields: Record<string, any> = {}) {
+    return ev(type, {code, key: code.startsWith('Key') ? code.slice(3).toLowerCase() : code, repeat: false, ...fields})
+}
+
 /**
  * Table (x -2) > Top, Legs > Leg 1, Leg 2; Lamp (x 2) with Wall behind it; the camera looks down -z.
  * The canvas is the container, a SIZE px square at the page origin.
@@ -292,6 +297,8 @@ function setup() {
         scene: {modelRoot: root, mainCamera: camera},
         renderManager: {frameCount: 0},
         getPlugin: (p: any) => p?.PluginType === 'Picking' ? picking : plugins[p],
+        // the keys of the actions: on the window of the test (no viewer: every key)
+        actions: new ViewerActions(),
     }) as any
     document.elementFromPoint = () => canvas as any
 
@@ -316,7 +323,7 @@ function setup() {
     }
     const dblclick = (o: Object3D) => canvas.dispatchEvent(ev('dblclick', at(o)))
     const key = (code: string, mods: Record<string, any> = {}) => {
-        const e = ev('keydown', {code, ...mods})
+        const e = keyEv('keydown', code, mods)
         window.dispatchEvent(e)
         return e.defaultPrevented
     }
@@ -809,18 +816,79 @@ describe('SelectionUxPlugin', () => {
         expect(names()).toEqual(['Legs'])
     })
 
-    test('keys: Escape selects the parent, also with the PickingPlugin keys, which clear the selection on an Escape that no one used', () => {
-        // as the clearSelection action of the PickingPlugin in viewer.actions (window, bubble phase; a dependency, so
-        // added before the plugin's listeners): it clears the selection on an Escape that is not defaultPrevented
-        let clear = () => {}
-        const picking = (e: Event) => (e as KeyboardEvent).code === 'Escape' && !e.defaultPrevented && clear()
-        window.addEventListener('keydown', picking)
-        const {ux, key, leg1, names} = setup()
-        clear = () => ux.select([])
+    test('keys: Escape selects the parent over the Clear the selection of the PickingPlugin, and a tool that is on wins over both', () => {
+        const {ux, viewer, key, leg1, names} = setup()
+        // the actions of the PickingPlugin (priority 0) and of the path tool while it is on (priority 2)
+        const clear = vi.fn(() => ux.select([]))
+        viewer.actions.register({id: 'picking.clearSelection', label: 'Clear', shortcut: 'Escape', run: clear})
+        let toolOn = false
+        const back = vi.fn()
+        viewer.actions.register({id: 'pathTool.back', label: 'Back', shortcut: 'Escape', priority: 2, enabled: () => toolOn, run: back})
         ux.select([leg1])
         expect(key('Escape')).toBe(true)
         expect(names()).toEqual(['Legs'])
-        window.removeEventListener('keydown', picking)
+        expect(clear).not.toHaveBeenCalled()
+        toolOn = true
+        key('Escape')
+        expect(names()).toEqual(['Legs'])
+        expect(back).toHaveBeenCalledTimes(1)
+        toolOn = false
+        key('Escape')
+        key('Escape') // the top level: nothing
+        expect(names()).toEqual([])
+        expect(key('Escape')).toBe(true) // nothing selected: the PickingPlugin's action takes it
+        expect(clear).toHaveBeenCalledTimes(1)
+    })
+
+    test('keys: Enter on a line with no parts is left to the next action (the path tool edits it)', () => {
+        const {ux, viewer, key, lamp, legs, names} = setup()
+        const edit = vi.fn()
+        viewer.actions.register({id: 'pathTool.editSelected', label: 'Edit', shortcut: 'Enter', run: edit})
+        ux.select([lamp])
+        key('Enter')
+        expect(edit).toHaveBeenCalledTimes(1)
+        ux.select([legs])
+        key('Enter')
+        expect(names()).toEqual(['Leg 1', 'Leg 2'])
+        expect(edit).toHaveBeenCalledTimes(1)
+    })
+
+    test('while the path tool is on, the clicks and keys are the tool\'s: this plugin selects nothing, the keys are left alone', () => {
+        const {ux, plugins, click, key, leg1, names} = setup()
+        plugins.PathToolPlugin = {active: true}
+        click(leg1)
+        expect(names()).toEqual([])
+        ux.select([leg1])
+        expect(key('Escape')).toBe(false)
+        expect(key('Tab')).toBe(false)
+        expect(names()).toEqual(['Leg 1'])
+        plugins.PathToolPlugin = {active: false}
+        ux.select([])
+        click(leg1)
+        expect(names()).toEqual(['Table'])
+    })
+
+    test('a double click with nothing deeper to select goes on (the path tool edits a selected line)', () => {
+        const {ux, canvas, at, lamp, leg1, names} = setup()
+        const dbl = (o: Object3D) => {
+            const e = ev('dblclick', at(o))
+            const stop = vi.spyOn(e, 'stopPropagation')
+            canvas.dispatchEvent(e)
+            return stop.mock.calls.length > 0
+        }
+        ux.select([lamp])
+        expect(dbl(lamp)).toBe(false)
+        expect(names()).toEqual(['Lamp'])
+        ux.select([leg1.parent!.parent as IObject3D])
+        expect(dbl(leg1)).toBe(true) // one level in: Legs
+        expect(names()).toEqual(['Legs'])
+    })
+
+    test('the keys are actions in viewer.actions, removed with the plugin', () => {
+        const {ux, viewer} = setup()
+        expect(viewer.actions.list('Selection').map((a: any) => a.id)).toEqual(['selectionUx.selectParent', 'selectionUx.selectChildren', 'selectionUx.nextSibling', 'selectionUx.previousSibling', 'selectionUx.selectAll'])
+        ux.onRemove(viewer)
+        expect(viewer.actions.list('Selection')).toEqual([])
     })
 
     test('keys: Esc and Shift+Enter parent, Enter children, Tab siblings, Ctrl+A the level', () => {
@@ -842,7 +910,7 @@ describe('SelectionUxPlugin', () => {
         key('Escape')
         key('Escape')
         expect(names()).toEqual([])
-        key('KeyA', {metaKey: true})
+        key('KeyA', {ctrlKey: true}) // Mod+A: Ctrl here, Cmd on a Mac
         expect(names()).toEqual(['Table', 'Lamp', 'Wall'])
     })
 
@@ -852,7 +920,7 @@ describe('SelectionUxPlugin', () => {
         let keyboard = true
         const button = {tagName: 'BUTTON', isContentEditable: false, matches: (s: string) => s === ':focus-visible' && keyboard, closest: (s: string) => s.includes('button') ? button : null}
         const press = (code: string, mods: Record<string, any> = {}) => {
-            const e = ev('keydown', {code, ...mods})
+            const e = keyEv('keydown', code, mods)
             Object.defineProperty(e, 'target', {value: button})
             window.dispatchEvent(e)
             return e.defaultPrevented
@@ -861,9 +929,10 @@ describe('SelectionUxPlugin', () => {
         expect(press('Tab', {shiftKey: true})).toBe(false)
         expect(press('Enter')).toBe(false) // presses the button
         expect(names()).toEqual(['Leg 1'])
-        keyboard = false // the focus stays on a button after a mouse click: the keys go to the selection
+        keyboard = false // the focus stays on a button after a mouse click: Tab goes to the selection, Enter still presses it
         expect(press('Tab')).toBe(true)
         expect(names()).toEqual(['Leg 2'])
+        expect(press('Enter')).toBe(false)
     })
 
     test('each selection change is one undo step', () => {
@@ -911,15 +980,15 @@ describe('SelectionUxPlugin', () => {
         viewer.dispatchEvent({type: 'preFrame'})
         expect(ux.hovered?.name).toBe('Table')
         const raycasts = vi.spyOn(ux as any, '_intersect')
-        window.dispatchEvent(ev('keydown', {code: 'ControlLeft', ctrlKey: true}))
+        window.dispatchEvent(keyEv('keydown', 'ControlLeft', {key: 'Control', ctrlKey: true}))
         viewer.dispatchEvent({type: 'preFrame'})
         expect(ux.hovered?.name).toBe('Leg 1')
-        window.dispatchEvent(ev('keyup', {code: 'ControlLeft'}))
+        window.dispatchEvent(keyEv('keyup', 'ControlLeft', {key: 'Control'}))
         viewer.dispatchEvent({type: 'preFrame'})
         expect(ux.hovered?.name).toBe('Table')
         expect(raycasts).toHaveBeenCalledTimes(2)
-        window.dispatchEvent(ev('keydown', {code: 'KeyX'})) // typing, in a text field or not
-        window.dispatchEvent(ev('keyup', {code: 'KeyX'}))
+        window.dispatchEvent(keyEv('keydown', 'KeyX')) // typing, in a text field or not
+        window.dispatchEvent(keyEv('keyup', 'KeyX'))
         viewer.dispatchEvent({type: 'preFrame'})
         expect(raycasts).toHaveBeenCalledTimes(2)
     })
