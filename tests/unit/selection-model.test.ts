@@ -868,6 +868,22 @@ describe('SelectionUxPlugin', () => {
         expect(names()).toEqual(['Table'])
     })
 
+    test('a click away from the path ends the path tool on its release, and then selects as a click does', () => {
+        const {ux, plugins, canvas, at, leg1, names} = setup()
+        const tool = {active: true}
+        plugins.PathToolPlugin = tool
+        canvas.dispatchEvent(ev('pointerdown', at(leg1)))
+        tool.active = false // the path tool ends on the release (its listener runs first, in the capture phase)
+        window.dispatchEvent(ev('pointerup', at(leg1)))
+        expect(names()).toEqual(['Table'])
+        // a release while the tool is still on (a click on the path) selects nothing here
+        ux.select([])
+        tool.active = true
+        canvas.dispatchEvent(ev('pointerdown', at(leg1)))
+        window.dispatchEvent(ev('pointerup', at(leg1)))
+        expect(names()).toEqual([])
+    })
+
     test('a double click with nothing deeper to select goes on (the path tool edits a selected line)', () => {
         const {ux, canvas, at, lamp, leg1, names} = setup()
         const dbl = (o: Object3D) => {

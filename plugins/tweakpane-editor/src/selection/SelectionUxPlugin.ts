@@ -203,9 +203,14 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
      * double clicks and keys are the tool's.
      */
     private get _active() {
+        return this._on && !this._toolActive()
+    }
+
+    /** On, with the PickingPlugin on and picking objects, also while a tool owns the canvas */
+    private get _on() {
         const picker = this._picking?.picker
         const mode = picker?.pickingMode === 'auto' ? picker.selectionMode : picker?.pickingMode
-        return !this.isDisabled() && !!this._viewer && !!this._picking && !this._picking.isDisabled() && mode === 'object' && !this._toolActive()
+        return !this.isDisabled() && !!this._viewer && !!this._picking && !this._picking.isDisabled() && mode === 'object'
     }
 
     /** A tool that owns the canvas is on: the path tool (by its type name, so a bundle without it leaves it out) */
@@ -456,7 +461,8 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
             this._pointerHeld = true
             return
         }
-        if (!this._active || e.target !== this._viewer!.canvas) return
+        // also while a tool is on: a click away from the path ends the tool on its release, then the click selects
+        if (!this._on || e.target !== this._viewer!.canvas) return
         // the camera controls prevent the default, so a focused text field would keep the focus and the keys
         const ae = document.activeElement as HTMLElement | null
         if (ae && ae !== document.body && ae !== this._viewer!.canvas) ae.blur()
