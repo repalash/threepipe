@@ -28,6 +28,14 @@ if (ssgiApply) {
 #endif
     ambientOcclusion = min(ambientOcclusion, ssgiVisibility);
 }
+// Near occlusion (baked map, screen space), for the specular term below.
+float nearOcclusion = ambientOcclusion;
+#ifdef GI_COMPOSER
+// World occlusion from the GI modules (a sky visibility grid; GIComposer.ts): far occluders that the screen does not
+// show. The darker of near and far wins, as for the baked map, so an occluder that both see is not counted twice.
+// A separate module, so the split view's left side keeps it too.
+ambientOcclusion = min(ambientOcclusion, giOcclusion);
+#endif
 
 reflectedLight.indirectDiffuse *= ambientOcclusion;
 
@@ -53,7 +61,10 @@ reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseColor.rgb);
 
 float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );
 // computeSpecularOcclusion of three.js
-float specularOcclusion = saturate( pow( dotNV + ambientOcclusion, exp2( - 16.0 * material.roughness - 1.0 ) ) - 1.0 + ambientOcclusion );
+float specularOcclusion = saturate( pow( dotNV + nearOcclusion, exp2( - 16.0 * material.roughness - 1.0 ) ) - 1.0 + nearOcclusion );
+#ifdef GI_COMPOSER
+specularOcclusion = min(specularOcclusion, giSpecVisibility);
+#endif
 reflectedLight.indirectSpecular *= specularOcclusion;
 
 #if defined(SSGI_ENABLED) && SSGI_ENABLED > 0

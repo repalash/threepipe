@@ -1,43 +1,52 @@
 import {IMaterial, MaterialExtension, PhysicalMaterial, shaderReplaceString, ThreeViewer} from 'threepipe'
 
 /**
- * A source of the environment light of a material (the diffuse light from the environment map, three.js's
- * `iblIrradiance`), registered with the {@link GIComposer}: a lightmap, real-time environment shadows, SSGI with
- * environment sampling.
+ * A GI module's contribution to the indirect light of a material, registered with the {@link GIComposer}. A provider
+ * gives the environment light (`fragmentSample`: a lightmap, real-time environment shadows), the occlusion of the
+ * environment light (`fragmentOcclusion`: a sky visibility grid), or both.
  */
 export interface GIEnvProvider {
-    /** Unique id; becomes part of a define, so letters, digits and `_` only. */
+    /** Unique id, in the material cache key and the shader comments (letters, digits and `_`). */
     id: string
-    /** Higher wins where several providers have a value for the same pixel. */
+    /** Environment light: higher wins where several providers have a value for the same pixel. */
     priority: number
     /** True while the provider adds its code to the materials (a change recompiles them). */
     isActive(): boolean
-    /** Its value already holds the occlusion of the scene (the material should not darken it again by an AO). */
-    includesOcclusion: boolean
-    /** Its value already holds the bounce light from other surfaces (screen-space bounce would count it twice). */
-    includesBounce(): boolean
-    /** Scales the environment reflection by its value / the open-sky irradiance (specular occlusion). */
-    specularOcclusion(): boolean
     /** Fragment declarations (uniforms, varyings, functions). */
-    fragmentPars: string
+    fragmentPars?: string
     /**
-     * Fragment statements that write `giEnvSample` (vec4: rgb the irradiance, a > 0.01 where the provider has a value
-     * for this pixel). `iblIrradiance` holds the open environment.
+     * Environment light: fragment statements that write `giEnvSample` (vec4: rgb the irradiance, a > 0.01 where the
+     * provider has a value for this pixel). `iblIrradiance` holds the open environment.
      */
-    fragmentSample: string
+    fragmentSample?: string
+    /** Environment light: its value already holds the occlusion of the scene (no AO should darken it again). */
+    includesOcclusion?(): boolean
+    /** Environment light: its value already holds the bounce light (screen-space bounce would count it twice). */
+    includesBounce?(): boolean
+    /** Environment light: scales the environment reflection by its value / the open-sky irradiance. */
+    specularOcclusion?(): boolean
+    /**
+     * Occlusion: fragment statements that write `giOccSample` (vec2, default (1, 1)): x the visibility of the
+     * environment for the diffuse light, y for the reflections (1 = open). The composer takes the minimum over the
+     * providers. It is not applied where the environment light comes from a provider that includes the occlusion.
+     * `geometryNormal`, `geometryViewDir` and `vViewPosition` are available.
+     */
+    fragmentOcclusion?: string
     /** Vertex declarations and statements (after `#include <uv_vertex>`), if the provider needs varyings. */
     vertexPars?: string
     vertexMain?: string
     /** Uniforms of the provider's code. */
-    uniforms?: Record<string, () => {value: any}>
+    uniforms?: NonNullable<MaterialExtension['extraUniforms']>
     /** Called for each object before it renders with a material that has the provider's code. */
     onObjectRender?: MaterialExtension['onObjectRender']
     /** Extra part of the material cache key (anything that changes the code beyond isActive). */
     cacheKey?(): string
+    /** False for materials the provider does not apply to (transparent ones, for a provider that reads a screen buffer). */
+    appliesTo?(material: IMaterial): boolean
 }
 
 /**
- * Combines the environment light of several GI modules in one material patch.
+ * Combines the indirect light of several GI modules in one material patch.
  *
  * Each module registers a {@link GIEnvProvider}; the composer adds one block of shader code after
  * `#include <lights_fragment_maps>`:
@@ -46,7 +55,10 @@ export interface GIEnvProvider {
  * - where a provider gives it, the environment reflection is scaled by that light / the open-sky light (specular
  *   occlusion), if the provider asks for it;
  * - `giEnvOwned` (1 where a provider gave the light and it includes the occlusion) and `giBounceOwned` (1 where it
- *   also includes the bounce light) tell later patches (SSGI's) to skip their occlusion or bounce there.
+ *   also includes the bounce light) tell later patches (SSGI's) to skip their occlusion or bounce there;
+ * - `giOcclusion` and `giSpecVisibility`: the minimum of the occlusion providers (1 where the environment light
+ *   already includes the occlusion). SSGI's patch takes the darker of them and its own occlusion; without SSGI the
+ *   composer applies them after three.js's AO map.
  *
  * With no active provider the composer adds no define and no code. One composer per viewer: {@link GIComposer.Get}.
  */
@@ -66,7 +78,7 @@ export class GIComposer {
     private _providers: GIEnvProvider[] = []
     private _registered = false
     // the uniforms of all providers (one object, updated in place: the material extension keeps a reference to it)
-    private _uniforms: Record<string, () => {value: any}> = {}
+    private _uniforms: NonNullable<MaterialExtension['extraUniforms']> = {}
 
     private constructor(private _viewer: ThreeViewer) {}
 
@@ -105,8 +117,9 @@ export class GIComposer {
         this._viewer.setDirty()
     }
 
-    private _active() {
-        return this._providers.filter(p => p.isActive())
+    // the active providers, or those of them that apply to a material
+    private _active(material?: IMaterial) {
+        return this._providers.filter(p => p.isActive() && (!material || !p.appliesTo || p.appliesTo(material)))
     }
 
     readonly materialExtension: MaterialExtension = {
@@ -114,37 +127,43 @@ export class GIComposer {
         extraDefines: {
             ['GI_COMPOSER']: () => this._active().length ? 1 : undefined,
         },
-        shaderExtender: (shader) => {
+        shaderExtender: (shader, material) => {
             if (!shader.defines?.GI_COMPOSER) return
-            // the declarations go in also with no active provider (the define and the providers can differ until the
-            // material recompiles), since later patches (SSGI's) read them
-            const active = this._active()
+            // the declarations go in also with no provider for this material (later patches read them)
+            const active = this._active(material as IMaterial)
             const vPars = active.map(p => p.vertexPars ?? '').join('\n')
             const vMain = active.map(p => p.vertexMain ?? '').join('\n')
             if (vPars) shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', vPars + '\n', {prepend: true})
             if (vMain) shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <uv_vertex>', '\n' + vMain + '\n', {append: true})
-            const fPars = active.map(p => p.fragmentPars).join('\n')
+            const fPars = active.map(p => p.fragmentPars ?? '').join('\n')
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'void main()', fPars + '\n', {prepend: true})
-            const blocks = active.map(p => `
+            const envBlocks = active.filter(p => p.fragmentSample).map(p => `
     if (giEnvSet < 0.5) { // ${p.id}
         vec4 giEnvSample = vec4(0.0);
         ${p.fragmentSample}
         if (giEnvSample.a > 0.01) {
             iblIrradiance = giEnvSample.rgb;
-            giEnvOwned = ${p.includesOcclusion ? '1.0' : '0.0'};
-            giBounceOwned = ${p.includesBounce() ? '1.0' : '0.0'};
-            giSpecOcclusion = ${p.specularOcclusion() ? '1.0' : '0.0'};
+            giEnvOwned = ${p.includesOcclusion?.() ? '1.0' : '0.0'};
+            giBounceOwned = ${p.includesBounce?.() ? '1.0' : '0.0'};
+            giSpecOcclusion = ${p.specularOcclusion?.() ? '1.0' : '0.0'};
             giEnvSet = 1.0;
         }
     }`).join('\n')
+            const occBlocks = active.filter(p => p.fragmentOcclusion).map(p => `
+    { // ${p.id}
+        vec2 giOccSample = vec2(1.0);
+        ${p.fragmentOcclusion}
+        giOcclusion = min(giOcclusion, giOccSample.x);
+        giSpecVisibility = min(giSpecVisibility, giOccSample.y);
+    }`).join('\n')
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <lights_fragment_maps>', `
-// GI composer: the environment light from the GI modules (GIComposer.ts)
-float giEnvOwned = 0.0, giBounceOwned = 0.0;
+// GI composer: the environment light and its occlusion from the GI modules (GIComposer.ts)
+float giEnvOwned = 0.0, giBounceOwned = 0.0, giOcclusion = 1.0, giSpecVisibility = 1.0;
 #if defined( RE_IndirectDiffuse ) && defined( USE_ENVMAP )
 {
     vec3 giOpenSky = iblIrradiance;
     float giSpecOcclusion = 0.0, giEnvSet = 0.0;
-${blocks}
+${envBlocks}
 #if defined( RE_IndirectSpecular )
     if (giEnvSet > 0.5 && giSpecOcclusion > 0.5) {
         // the share of the open sky's light that reaches the point
@@ -158,12 +177,33 @@ ${blocks}
 #endif
 }
 #endif
+${occBlocks ? `if (giEnvOwned < 0.5) {${occBlocks}
+}` : ''}
 `, {append: true})
+            // Without SSGI (its patch applies the occlusion), apply it after the material's AO map: before the line
+            // after aomap_fragment, which no other plugin replaces (SSAOPlugin replaces aomap_fragment and keeps the
+            // include only in a branch for transmission, so code appended to the include ran for glass only).
+            if (occBlocks && shader.fragmentShader.includes('vec3 totalDiffuse =')) {
+                shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'vec3 totalDiffuse =', `
+#if !defined(SSRTAO_ENABLED) || SSRTAO_ENABLED < 1
+reflectedLight.indirectDiffuse *= giOcclusion;
+#if defined( USE_CLEARCOAT )
+clearcoatSpecularIndirect *= giOcclusion;
+#endif
+#if defined( USE_SHEEN )
+sheenSpecularIndirect *= giOcclusion;
+#endif
+reflectedLight.indirectSpecular *= giSpecVisibility;
+#endif
+`, {prepend: true})
+            }
         },
         onObjectRender: (object, material, renderer) => {
-            for (const p of this._providers) if (p.isActive()) p.onObjectRender?.(object, material, renderer)
+            for (const p of this._active(material)) p.onObjectRender?.(object, material, renderer)
         },
-        computeCacheKey: () => 'gic' + this._active().map(p => p.id + (p.includesOcclusion ? 'o' : '') + (p.includesBounce() ? 'b' : '') + (p.specularOcclusion() ? 's' : '') + (p.cacheKey?.() ?? '')).join(','),
+        computeCacheKey: (material) => 'gic' + this._active(material as IMaterial).map(p => p.id +
+            (p.includesOcclusion?.() ? 'o' : '') + (p.includesBounce?.() ? 'b' : '') + (p.specularOcclusion?.() ? 's' : '') +
+            (p.fragmentSample ? 'e' : '') + (p.fragmentOcclusion ? 'v' : '') + (p.cacheKey?.() ?? '')).join(','),
         // The define stays on a material after the extension is removed (the last provider unregisters), and the code
         // that declares giEnvOwned is gone then: remove it, so the material compiles without the composer again.
         onUnregister: (material) => {

@@ -1,7 +1,8 @@
 /**
- * GIComposer: the material extension is registered with the first provider and removed with the last, the shader
- * block takes the providers by priority, the cache key follows their flags, and the declarations that SSGI's patch reads
- * are added whenever the define is set.
+ * GIComposer: the material extension is registered with the first provider and removed with the last; the shader
+ * takes the environment light providers by priority and the minimum of the occlusion providers; providers apply to the
+ * materials they accept; the cache key follows their flags; and the declarations that SSGI's patch reads are added
+ * whenever the define is set.
  */
 import {beforeAll, expect, test, vi} from 'vitest'
 
@@ -19,18 +20,21 @@ function mockViewer() {
     }
 }
 
-function provider(id: string, priority: number, active = true, extra: any = {}) {
+function envProvider(id: string, priority: number, extra: any = {}) {
     return {
-        id, priority, isActive: () => active, includesOcclusion: false, includesBounce: () => false,
-        specularOcclusion: () => false, fragmentPars: `uniform float ${id}Scale;`,
+        id, priority, isActive: () => true, fragmentPars: `uniform float ${id}Scale;`,
         fragmentSample: `giEnvSample = vec4(iblIrradiance * ${id}Scale, 1.0);`, ...extra,
     }
 }
 
-const shader = () => ({
-    defines: {GI_COMPOSER: 1} as any,
+function occProvider(id: string, extra: any = {}) {
+    return {id, priority: 0, isActive: () => true, fragmentOcclusion: `giOccSample = vec2(0.5, 0.25); // ${id}occ`, ...extra}
+}
+
+const shader = (defines: any = {GI_COMPOSER: 1}) => ({
+    defines,
     vertexShader: 'void main() {\n#include <uv_vertex>\n}',
-    fragmentShader: 'void main() {\n#include <lights_fragment_maps>\nvec3 totalDiffuse = vec3(0.0);\n}',
+    fragmentShader: 'void main() {\n#include <lights_fragment_maps>\n#include <aomap_fragment>\nvec3 totalDiffuse = vec3(0.0);\n}',
 })
 
 test('one composer per viewer; the extension comes with the first provider and goes with the last', () => {
@@ -39,7 +43,7 @@ test('one composer per viewer; the extension comes with the first provider and g
     expect(GIComposer.Get(viewer)).toBe(c)
     expect(GIComposer.Get(mockViewer())).not.toBe(c)
     const materials = viewer.assetManager.materials
-    const a = provider('a', 1), b = provider('b', 2)
+    const a = envProvider('a', 1), b = envProvider('b', 2)
     c.register(a)
     c.register(b)
     c.register(a)
@@ -52,43 +56,72 @@ test('one composer per viewer; the extension comes with the first provider and g
     expect(c.providers).toEqual([])
 })
 
-test('the shader takes the active providers by priority; the define and the cache key follow them', () => {
+test('environment light by priority, occlusion as the minimum; the define and the cache key follow the providers', () => {
     const c = GIComposer.Get(mockViewer())
     const ext = c.materialExtension
-    const a = provider('a', 1, true, {includesOcclusion: true})
-    const b = provider('b', 2, true, {specularOcclusion: () => true})
-    const off = provider('off', 3, false)
-    c.register(a)
-    c.register(b)
-    c.register(off)
+    const a = envProvider('a', 1, {includesOcclusion: () => true})
+    const b = envProvider('b', 2, {specularOcclusion: () => true})
+    const off = envProvider('off', 3, {isActive: () => false})
+    const v = occProvider('v')
+    for (const p of [a, b, off, v]) c.register(p)
     expect(ext.extraDefines.GI_COMPOSER()).toBe(1)
-    expect(ext.computeCacheKey()).toBe('gicbs,ao')
+    const material = {}
+    expect(ext.computeCacheKey(material)).toBe('gicbse,aoe,vv')
 
     const s = shader()
-    ext.shaderExtender(s)
+    ext.shaderExtender(s, material)
     const f = s.fragmentShader
     expect(f).toContain('uniform float aScale;')
     expect(f).not.toContain('offScale')
-    // b (priority 2) is tried before a
+    // b (priority 2) is tried before a; the occlusion is not applied where a's light includes it
     expect(f.indexOf('// b')).toBeLessThan(f.indexOf('// a'))
+    expect(f).toContain('giEnvOwned = 1.0;')
+    expect(f).toMatch(/if \(giEnvOwned < 0\.5\) \{\s*\{ \/\/ v/)
     expect(f.indexOf('#include <lights_fragment_maps>')).toBeLessThan(f.indexOf('float giEnvOwned'))
-    expect(f.indexOf('float giEnvOwned')).toBeLessThan(f.indexOf('vec3 totalDiffuse'))
+    // without SSGI, the occlusion applies after the AO map
+    expect(f.indexOf('#include <aomap_fragment>')).toBeLessThan(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;'))
+    expect(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;')).toBeLessThan(f.indexOf('vec3 totalDiffuse'))
+    expect(f).toContain('#if !defined(SSRTAO_ENABLED) || SSRTAO_ENABLED < 1')
 
-    c.unregister(a)
-    c.unregister(b)
+    for (const p of [a, b, off]) c.unregister(p)
+    // no occlusion block without an occlusion provider
+    c.unregister(v)
+    c.register(envProvider('e', 1))
+    const s2 = shader()
+    ext.shaderExtender(s2, material)
+    expect(s2.fragmentShader).not.toContain('*= giOcclusion')
+    c.unregister(c.providers[0])
     expect(ext.extraDefines.GI_COMPOSER()).toBe(undefined)
-    c.unregister(off)
 })
 
-test('with the define set and no active provider, the declarations that SSGI reads are still added', () => {
+test('a provider applies only to the materials it accepts', () => {
     const c = GIComposer.Get(mockViewer())
-    c.register(provider('a', 1, false))
+    const ext = c.materialExtension
+    const onObjectRender = vi.fn()
+    const p = envProvider('opaque', 1, {appliesTo: (m: any) => !m.transparent, onObjectRender})
+    c.register(p)
+    const opaque = {transparent: false}, glass = {transparent: true}
+    expect(ext.computeCacheKey(opaque)).toBe('gicopaquee')
+    expect(ext.computeCacheKey(glass)).toBe('gic')
     const s = shader()
-    c.materialExtension.shaderExtender(s)
-    expect(s.fragmentShader).toContain('float giEnvOwned = 0.0, giBounceOwned = 0.0;')
-    const none = shader()
-    none.defines = {}
-    c.materialExtension.shaderExtender(none)
+    ext.shaderExtender(s, glass)
+    expect(s.fragmentShader).not.toContain('opaqueScale')
+    // the declarations that SSGI's patch reads are there all the same
+    expect(s.fragmentShader).toContain('float giEnvOwned = 0.0, giBounceOwned = 0.0, giOcclusion = 1.0, giSpecVisibility = 1.0;')
+    ext.onObjectRender({}, glass, {})
+    expect(onObjectRender).not.toHaveBeenCalled()
+    ext.onObjectRender({}, opaque, {})
+    expect(onObjectRender).toHaveBeenCalledTimes(1)
+})
+
+test('with the define set and no active provider, the declarations are still added; without the define nothing', () => {
+    const c = GIComposer.Get(mockViewer())
+    c.register(envProvider('a', 1, {isActive: () => false}))
+    const s = shader()
+    c.materialExtension.shaderExtender(s, {})
+    expect(s.fragmentShader).toContain('float giEnvOwned = 0.0')
+    const none = shader({})
+    c.materialExtension.shaderExtender(none, {})
     expect(none.fragmentShader).not.toContain('giEnvOwned')
 })
 
