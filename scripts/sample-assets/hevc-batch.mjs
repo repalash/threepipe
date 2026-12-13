@@ -11,6 +11,7 @@
 // can run twice without harm. --watch keeps taking batches while render-catalog adds frames, and stops when none came
 // for --idle minutes. --upload puts each .mov at its preview URL (files.threepipe.org/<previews>/) as it lands.
 import {execFileSync} from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
@@ -24,13 +25,50 @@ const {values: args} = parseArgs({options: {
     watch: {type: 'boolean', default: false},
     idle: {type: 'string', default: '15'},
     'part-mb': {type: 'string', default: '16'}, // the relay answers 502 after about 90 s: parts small enough to go up in that
+    // the frames go to the Mac through threepipe cloud instead of the relay (a slow relay: 0.07 MB/s up, while the Mac
+    // downloads at MB/s): each asset's frames as <via-cloud>/<name>/frames.tar (a b/ or s/ path, public), fetched there
+    // with curl and deleted from the cloud once its .mov files are up. The cloud key stays here.
+    'via-cloud': {type: 'string'},
+    'done-file': {type: 'string'},
+    parallel: {type: 'string', default: '4'}, // --via-cloud: assets encoded at once on the Mac
+    shard: {type: 'string', default: '0/1'}, // i/n: this worker takes every n-th asset (several workers at once) // the names whose .mov files are all on the CDN, one a line
 }})
 if (!args.frames || !args.out || !args.host) throw new Error('--frames, --out and --host are needed')
 const MAC = '~/threepipe-hevc'
 const PART = parseFloat(args['part-mb']) * 1024 * 1024
 const QUALITY = ['0.7', '0.9'] // as render-catalog's encodeHevc: colour and alpha
 const UPLOAD = path.join(import.meta.dirname, '../cloud-upload.mjs')
-const tmp = path.join(path.dirname(path.resolve(args.frames)), 'hevc-batch-tmp')
+const FILES = 'https://files.threepipe.org'
+
+/** The cloud key (as cloud-upload.mjs reads it), for removing the frames after: never printed, never sent to the Mac */
+function cloudKey() {
+    if (process.env.TP_CLOUD_KEY) return process.env.TP_CLOUD_KEY
+    const file = path.join(process.env.HOME, '.config/threepipe-cloud/.env')
+    return /^TP_CLOUD_KEY\s*=\s*(.+)$/m.exec(fs.readFileSync(file, 'utf8'))?.[1].trim().replace(/^["']|["']$/g, '')
+}
+
+/** A file on the files host answers 200 with this size */
+async function onCdn(url, size) {
+    for (let i = 0; i < 6; i++) {
+        const res = await fetch(url, {method: 'HEAD', cache: 'no-store'}).catch(() => null)
+        if (res?.ok && parseInt(res.headers.get('content-length')) === size) return true
+        await sleep(5000 * (i + 1))
+    }
+    return false
+}
+
+/** One file to the cloud, at `remote`, then checked on the CDN */
+async function cloudPut(file, remote) {
+    await retry(`upload ${remote}`, () => {
+        try {
+            execFileSync(process.execPath, [UPLOAD, file, remote], {stdio: ['ignore', 'pipe', 'pipe']})
+            return {ok: true}
+        } catch (e) { return {ok: false, out: `${e.stderr ?? ''}${e.message}`} }
+    }, 5)
+    if (!await onCdn(`${FILES}/${remote}`, fs.statSync(file).size)) throw new Error(`${remote}: not on the CDN with its size after the upload`)
+}
+const tmp = path.join(path.dirname(path.resolve(args.frames)), `hevc-batch-tmp-${args.shard.replace('/', 'of')}`)
+const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex')
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a)
 
@@ -97,13 +135,36 @@ async function prepare() {
 }
 
 /** The assets whose frames are complete (render-catalog writes meta.json last) */
-const ready = () => !fs.existsSync(args.frames) ? [] : fs.readdirSync(args.frames).filter(n => fs.existsSync(path.join(args.frames, n, 'meta.json'))).sort()
+const [shardI, shardN] = args.shard.split('/').map(Number)
+const inShard = name => parseInt(sha256(name).slice(0, 8), 16) % shardN === shardI
+const ready = () => !fs.existsSync(args.frames) ? [] : fs.readdirSync(args.frames).filter(n => inShard(n) && fs.existsSync(path.join(args.frames, n, 'meta.json'))).sort()
 
 async function runBatch(names) {
     const id = `b${Date.now().toString(36)}`
     const metas = names.map(n => JSON.parse(fs.readFileSync(path.join(args.frames, n, 'meta.json'), 'utf8')))
     fs.rmSync(tmp, {recursive: true, force: true})
     fs.mkdirSync(tmp, {recursive: true})
+    const encode = (m, s) => `../encode-hevc-alpha ${m.name} out/${m.name}/video-${s}-alpha.mov ${QUALITY.join(' ')} ${s}`
+    if (args['via-cloud']) {
+        // each asset's frames to the cloud; the Mac fetches, encodes and deletes them one asset at a time
+        for (const m of metas) {
+            const tarFile = path.join(tmp, `${m.name}.tar`)
+            execFileSync('tar', ['cf', tarFile, '-C', args.frames, m.name])
+            await cloudPut(tarFile, `${args['via-cloud']}/${m.name}/frames.tar`)
+            fs.rmSync(tarFile)
+        }
+        log(`${id}: ${names.length} assets' frames on the cloud`)
+        await onMac(`${id}-dir`, `mkdir -p ${MAC}/${id}`, 60)
+        const done = m => m.sizes.map(s => `[ -s out/${m.name}/video-${s}-alpha.mov ]`).join(' && ')
+        const steps = metas.map(m => `{ { ${done(m)}; } || ` +
+            `{ curl -sSfL --retry 5 -o ${m.name}.tar ${FILES}/${args['via-cloud']}/${m.name}/frames.tar && tar xf ${m.name}.tar && rm ${m.name}.tar && mkdir -p out/${m.name} && ` +
+            `${m.sizes.map(s => encode(m, s)).join(' && ')} && rm -rf ${m.name}; }; }`)
+        // the encoder uses one core: --parallel assets at once, then every output is checked (a background job's failure
+        // does not stop the others)
+        const parallel = parseInt(args.parallel)
+        const groups = Array.from({length: Math.ceil(steps.length / parallel)}, (_, i) => steps.slice(i * parallel, (i + 1) * parallel).map(c => `( ${c} ) &`).join(' ') + ' wait')
+        await onMac(`${id}-encode`, `cd ${MAC}/${id} && { ${groups.join('; ')}; } && ${metas.map(done).join(' && ')} && tar cf out.tar --exclude '*.sb-*' -C out .`, 3600)
+    } else {
     // one archive of the batch, in parts
     const tar = path.join(tmp, 'frames.tar')
     execFileSync('tar', ['cf', tar, '-C', args.frames, ...names])
@@ -115,19 +176,32 @@ async function runBatch(names) {
     await onMac(`${id}-dir`, `rm -rf ${MAC}/${id} && mkdir -p ${MAC}/${id}`, 60)
     for (const part of parts) await retry(`${id} ${part}`, () => ij(['put', `${MAC}/${id}/${part}`], path.join(tmp, part)))
     // every asset and size; an existing output is kept, so the command can run again
-    const encodes = metas.flatMap(m => m.sizes.map(s => `[ -s out/${m.name}/video-${s}-alpha.mov ] || { mkdir -p out/${m.name} && ../encode-hevc-alpha ${m.name} out/${m.name}/video-${s}-alpha.mov ${QUALITY.join(' ')} ${s}; }`))
-    await onMac(`${id}-encode`, `cd ${MAC}/${id} && { [ -d ${names[0]} ] || cat frames.tar.part-* | tar xf -; } && ${encodes.join(' && ')} && tar cf out.tar -C out .`, 3600)
+    const encodes = metas.flatMap(m => m.sizes.map(s => `[ -s out/${m.name}/video-${s}-alpha.mov ] || { mkdir -p out/${m.name} && ${encode(m, s)}; }`))
+    await onMac(`${id}-encode`, `cd ${MAC}/${id} && { [ -d ${names[0]} ] || cat frames.tar.part-* | tar xf -; } && ${encodes.join(' && ')} && tar cf out.tar --exclude '*.sb-*' -C out .`, 3600)
+    }
+    // back in small parts, each checked against its size and sha256 on the Mac: a long `ij get` can end early with exit 0
     const back = path.join(tmp, 'out.tar')
-    await retry(`${id} get`, () => {
-        const fd = fs.openSync(back, 'w')
-        try {
-            execFileSync('ij', ['get', `${MAC}/${id}/out.tar`], {stdio: ['ignore', fd, 'pipe']})
-            return {ok: true}
-        } catch (e) { return {ok: false, out: String(e.message)} } finally { fs.closeSync(fd) }
-    })
+    const listing = await onMac(`${id}-split`, `cd ${MAC}/${id} && rm -f out.part-* && split -b 1m out.tar out.part- && for f in out.part-*; do echo "PART $f $(stat -f%z $f) $(shasum -a 256 $f | cut -c1-64)"; done`, 120)
+    const backParts = [...listing.matchAll(/^PART (out\.part-\w+) (\d+) ([0-9a-f]{64})$/gm)].map(m => ({name: m[1], size: +m[2], sha: m[3]}))
+    if (!backParts.length) throw new Error(`${id}: no parts of out.tar listed: ${listing.slice(-200)}`)
+    fs.writeFileSync(back, '')
+    for (const part of backParts) {
+        const file = path.join(tmp, part.name)
+        await retry(`${id} get ${part.name}`, () => {
+            const fd = fs.openSync(file, 'w')
+            try {
+                execFileSync('ij', ['get', `${MAC}/${id}/${part.name}`], {stdio: ['ignore', fd, 'pipe']})
+            } catch (e) { return {ok: false, out: String(e.message)} } finally { fs.closeSync(fd) }
+            const bytes = fs.readFileSync(file)
+            return bytes.length === part.size && sha256(bytes) === part.sha ? {ok: true} : {ok: false, out: `${bytes.length} of ${part.size} bytes, or another sha256`}
+        })
+        fs.appendFileSync(back, fs.readFileSync(file))
+        fs.rmSync(file)
+    }
     const unpacked = path.join(tmp, 'out')
     fs.mkdirSync(unpacked, {recursive: true})
-    execFileSync('tar', ['xf', back, '-C', unpacked])
+    // -m: no times set (a mounted folder can refuse them on `.`)
+    execFileSync('tar', ['xmf', back, '-C', unpacked])
     let made = 0
     for (const m of metas) {
         const dir = path.join(args.out, m.previews)
@@ -135,14 +209,14 @@ async function runBatch(names) {
             const file = path.join(unpacked, m.name, `video-${s}-alpha.mov`)
             if (!fs.existsSync(file) || !fs.statSync(file).size) throw new Error(`${id}: no ${m.name} video-${s}-alpha.mov came back`)
             fs.copyFileSync(file, path.join(dir, `video-${s}-alpha.mov`))
-            if (args.upload) await retry(`upload ${m.name} ${s}`, () => {
-                try {
-                    execFileSync(process.execPath, [UPLOAD, path.join(dir, `video-${s}-alpha.mov`), `${m.previews}/video-${s}-alpha.mov`], {stdio: ['ignore', 'pipe', 'pipe']})
-                    return {ok: true}
-                } catch (e) { return {ok: false, out: `${e.stderr ?? ''}${e.message}`} }
-            }, 5)
+            if (args.upload) await cloudPut(path.join(dir, `video-${s}-alpha.mov`), `${m.previews}/video-${s}-alpha.mov`)
             made++
         }
+        if (args['via-cloud']) {
+            const res = await fetch(`https://cloud.threepipe.org/api/v1/uploads/${args['via-cloud']}/${m.name}/frames.tar`, {method: 'DELETE', headers: {authorization: `Bearer ${cloudKey()}`}})
+            if (!res.ok) log(`${m.name}: the frames stay on the cloud (${res.status})`)
+        }
+        if (args['done-file']) fs.appendFileSync(args['done-file'], m.name + '\n')
         // the render's marker says it has its Safari videos now
         const marker = path.join(dir, '.rendered')
         if (fs.existsSync(marker)) fs.writeFileSync(marker, JSON.stringify({...JSON.parse(fs.readFileSync(marker, 'utf8')), hevc: true}))

@@ -196,7 +196,8 @@ async function encodeHevc(frames, dir, sizes) {
 
 /** Bytes in a folder, recursively */
 const folderBytes = dir => !fs.existsSync(dir) ? 0 : fs.readdirSync(dir, {recursive: true, withFileTypes: true})
-    .filter(f => f.isFile()).reduce((n, f) => n + fs.statSync(path.join(f.parentPath, f.name)).size, 0)
+    // hevc-batch.mjs removes an asset's frames while this reads them: a file gone meanwhile counts 0
+    .filter(f => f.isFile()).reduce((n, f) => n + (fs.statSync(path.join(f.parentPath, f.name), {throwIfNoEntry: false})?.size ?? 0), 0)
 
 /**
  * The frames of an asset's alpha videos, kept for hevc-batch.mjs: lossless WebP at the largest video size (about half of
