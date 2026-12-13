@@ -22,7 +22,8 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    uses: repalash/release-tools/.github/workflows/deploy.yml@v1
+    # pinned to a commit, since this job gets secrets; to upgrade, point it at a newer release-tools commit
+    uses: repalash/release-tools/.github/workflows/deploy.yml@84d4358d500c59578179ac3cc9ca68a712be2f63 # v1
     with:
       environment: cloud-deploy
       name: threepipe cloud
