@@ -354,7 +354,7 @@ curl -s -X DELETE -H "$H0" "$A/api/v1/projects/$P/reports/$RID2" | grep -q delet
 curl -sI "$A/reports" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" && [ "$(code "$A/reports/page.js")" = "200" ] && ok "reports page" || bad "reports page"
 # the catalog of sample assets (src/catalog.ts): anyone reads it through /api/v1/catalog, only the admin token writes it
 # (POST /api/v1/catalog/assets: an asset's row, files, tags and parts in one batch), and the table API of its tables is admin-only.
-# Assets are named <source>/<name>; a kind is the viewer that shows it (model, material, environment, texture, page)
+# Assets are named <source>/<name>; a kind is the viewer that shows it (model, material, environment, texture, page, animation)
 S="e2e-$U"
 cat_post() { curl -s -o "$TMP/cat.out" -w '%{http_code}' -X POST -H "${2:-Authorization: Bearer $ADMIN_TOKEN}" -H 'content-type: application/json' --data-binary "@$1" "$A/api/v1/catalog/assets"; }
 # check <url path> <python expression on d> <message>: GET it (no auth) and test the JSON
@@ -404,6 +404,20 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][3];a['n
 [ "$(cat_post "$TMP/withid.json")" = "200" ] && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/withid'")&select=id" | j "[0]['id']")" = "$NEWID" ] \
     && ok "a new asset written with an id keeps it" || bad "catalog: write with an id: $(cat "$TMP/cat.out")"
 cat_post "$TMP/assets.json" > /dev/null # back to the fixtures
+# an animation (a clip) plays on the model it is made for: metadata.preview_model; one without it is refused
+python3 - "$S-anim" > "$TMP/anim.json" <<'PY'
+import json, sys
+s = sys.argv[1]
+clip = {'kind': 'animation', 'source': s, 'name': 'walk', 'label': 'Walk', 'url': 'https://example.com/walk.glb', 'tags': ['e2e', 'animation'], 'status': 'ok',
+        'commercial': 1, 'attribution': 1, 'license': 'MIT', 'size': 34000, 'metadata': {'duration': 1.2, 'rig': 'female', 'root_motion': 'xy', 'loop': True,
+        'preview_model': {'key': f'{s}/avatar', 'url': 'https://example.com/avatar-lod0.glb'}}, 'files': [{'format': 'glb', 'url': 'https://example.com/walk.glb', 'size': 34000, 'is_default': True}]}
+print(json.dumps({'assets': [clip]}))
+PY
+[ "$(cat_post "$TMP/anim.json")" = "200" ] && check "/api/v1/catalog/assets?source=$S-anim&kind=animation" "[i['name'] for i in d['items']]==['walk']" "an animation is written and listed by its kind" || bad "catalog: animation write: $(cat "$TMP/cat.out")"
+for bad_anim in "{}" "{'preview_model': {'key': 'x/y'}}" "{'preview_model': {'url': 'javascript:x'}}"; do
+    python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a['metadata']={**{k: v for k, v in a['metadata'].items() if k != 'preview_model'}, **$bad_anim};print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+    [ "$(cat_post "$TMP/bad.json")" = "400" ] || bad "catalog: an animation without its model was written ($bad_anim): $(cat "$TMP/cat.out")"
+done; ok "an animation without the model it plays on (metadata.preview_model's url) is refused"
 # the table API of the catalog tables: the admin token only
 for t in threepipe_assets threepipe_asset_files threepipe_asset_tags threepipe_asset_parts threepipe_asset_links; do
     [ "$(code "$A/api/v1/table/$t/select?limit=1")" != "200" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/table/$t/select?limit=1")" != "200" ] \

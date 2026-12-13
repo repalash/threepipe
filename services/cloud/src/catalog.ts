@@ -35,8 +35,10 @@ import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
  *   environment  what lights a scene and stands behind it: hdr, exr, or an image (jpg, png, webp)
  *   texture      an image
  *   page         an html or md page, framed, with a link to it
+ *   animation    a skeletal clip, played on the model it is made for: metadata.preview_model {key, url} (any model with the
+ *                clip's bone names plays it)
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 const KINDS: readonly string[] = CATALOG_KINDS
@@ -61,6 +63,7 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
     'blender': {label: 'Blender', url: 'https://www.blender.org'},
     'threejs': {label: 'three.js examples', url: 'https://threejs.org'},
+    'microsoft-rocketbox': {label: 'Microsoft Rocketbox', url: 'https://github.com/microsoft/Microsoft-Rocketbox'},
 }
 
 /** The columns of a card (a list's item); the JSON ones are parsed */
@@ -450,6 +453,10 @@ function checkAsset(a: unknown, i: number): AssetIn {
     if (a.authors !== undefined && a.authors !== null && !Array.isArray(a.authors)) throw at('authors: an array')
     if (a.metadata !== undefined && a.metadata !== null && !isObject(a.metadata)) throw at('metadata: an object')
     if (isObject(a.metadata) && 'files' in a.metadata) throw at('metadata.files: the files go in `files`')
+    // an animation has no geometry of its own: its viewer and its preview play it on the model it is made for
+    const preview = isObject(a.metadata) ? a.metadata.preview_model : undefined
+    if (a.kind === 'animation' && !(isObject(preview) && str(preview.url, 2000) && /^https:\/\//.test(preview.url as string)))
+        throw at('metadata.preview_model: an animation needs {key, url} of the model it plays on')
     if (a.created !== undefined && !(typeof a.created === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(a.created))) throw at('created: YYYY-MM-DD HH:MM:SS')
     const filesIn = a.files ?? []
     if (!Array.isArray(filesIn) || filesIn.length > 100) throw at('files: up to 100')
