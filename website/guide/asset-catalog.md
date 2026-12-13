@@ -312,6 +312,7 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   `duration`, `loop`, `root_motion` (`none`: in place; `xy`: the hips travel on the ground, `speed` in m/s; `xyz`: they
   travel and change height, `turn_deg` for a turn) and `category`. Play one on a model:
   ```ts
+  await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize() // the Rocketbox files are meshopt-compressed
   viewer.addPluginSync(GLTFAnimationPlugin)
   const clip = (await viewer.import(row.url)).animations[0]
   const model = await viewer.import(row.metadata.preview_model.url) // or any model with the same skeleton
