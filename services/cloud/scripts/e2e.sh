@@ -67,6 +67,8 @@ R=$(curl -s -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v1.txt "$CU
 [ "$(curl -sI "$CURL?fresh=1" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)" = "$E1" ] && ok "the files host serves the same etag" || bad "served etag"
 E2=$(curl -s -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v2.txt "$CU" | j "['etag']")
 [ -n "$E2" ] && [ "$E2" != "$E1" ] && [ "$(code -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v3.txt "$CU")" = "412" ] && [ "$(curl -s "$CURL?fresh=2")" = "v2" ] && ok "if-match: writes over that version only; a stale etag gets 412 and changes nothing" || bad "if-match ($E1 -> $E2)"
+E3=$(curl -s -X PUT -H "$H" -H "if-match: W/$E2" --data-binary @$TMP/v3.txt "$CU" | j "['etag']")
+[ -n "$E3" ] && [ "$E3" != "$E2" ] && [ "$(curl -s "$CURL?fresh=weak")" = "v3" ] && ok "if-match: the weak etag of a compressed response (W/...) matches its file" || bad "weak if-match (W/$E2)"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: "x"' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && [ "$(code -X PUT -H "$H" -H 'if-match: abc' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && ok "bad condition headers -> 400" || bad "condition headers"
 curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-match: *' --data-binary @$TMP/v3.txt "$CU")" = "412" ] && ok "if-match *: a removed file counts as none" || bad "if-match * over a tombstone"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
