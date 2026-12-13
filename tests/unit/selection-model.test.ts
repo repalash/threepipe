@@ -539,7 +539,15 @@ function setup() {
         getSelectedObjects: () => picker.selectedObjects,
         widgetEnabled: true,
         hoverEnabled: true,
+        // as PickingPlugin.setWidgetHidden: the owners that hide the box
+        widgetHiders: new Set<object>(),
+        setWidgetHidden(owner: object, hidden: boolean) {
+            if (hidden) this.widgetHiders.add(owner)
+            else this.widgetHiders.delete(owner)
+        },
     })
+    // a getter (Object.assign would copy its value)
+    Object.defineProperty(picking, 'widgetHidden', {get: () => picking.widgetHiders.size > 0})
     picker.addEventListener('selectedObjectChanged', e => picking.dispatchEvent(e))
     picker.addEventListener('hitObject', e => {
         // as PickingPlugin._onObjectHit: a hit on a widget selects its object, with the widget and the handle
@@ -1310,7 +1318,7 @@ describe('SelectionUxPlugin', () => {
     test('overlay: the box of the selection on the canvas; the box of the PickingPlugin is off while it draws', () => {
         const {ux, picking, table, lines, camera} = setup()
         expect(lines()).toEqual([])
-        expect(picking.widgetEnabled).toBe(false)
+        expect(picking.widgetHidden).toBe(true)
         expect(picking.hoverEnabled).toBe(false)
         ux.select([table])
         const [rect, ...rest] = lines()
@@ -1523,6 +1531,20 @@ describe('SelectionUxPlugin', () => {
         for (const type of ['scroll', 'resize']) expect(removed.mock.calls.some(c => c[0] === type)).toBe(true)
     })
 
+    test('overlay: another plugin that hides the box of the PickingPlugin (the outline) keeps it hidden after the overlay stops', () => {
+        const {ux, picking, frame} = setup()
+        const outline = {}
+        picking.setWidgetHidden(outline, true)
+        frame()
+        ux.overlay = false
+        frame()
+        expect(picking.widgetHidden).toBe(true)
+        picking.setWidgetHidden(outline, false)
+        expect(picking.widgetHidden).toBe(false)
+        // the setting of the app is never changed
+        expect(picking.widgetEnabled).toBe(true)
+    })
+
     test('overlay: a hover box of the PickingPlugin shown when the overlay starts is cleared', () => {
         const {picking, lamp, frame} = setup()
         picking.picker.setHoverObject(lamp)
@@ -1536,16 +1558,16 @@ describe('SelectionUxPlugin', () => {
         Object.defineProperty(document, 'fullscreenElement', {configurable: true, get: () => fullscreen})
         try {
             frame()
-            expect(picking.widgetEnabled).toBe(false)
+            expect(picking.widgetHidden).toBe(true)
             // FullScreenPlugin.enter() with no element: the canvas, not its overlay
             fullscreen = {contains: () => false}
             expect(frame().style.display).toBe('none')
-            expect(picking.widgetEnabled).toBe(true)
+            expect(picking.widgetHidden).toBe(false)
             expect(picking.hoverEnabled).toBe(true)
             // a container of the overlay (the viewer container): the overlay shows
             fullscreen = {contains: (n: any) => n === canvas.children[0]}
             expect(frame().style.display).toBe('')
-            expect(picking.widgetEnabled).toBe(false)
+            expect(picking.widgetHidden).toBe(true)
             fullscreen = null
             expect(frame().style.display).toBe('')
             expect(ux.overlay).toBe(true)
@@ -1559,10 +1581,10 @@ describe('SelectionUxPlugin', () => {
         frame()
         ux.enabled = false
         expect(frame().style.display).toBe('none')
-        expect(picking.widgetEnabled).toBe(true)
+        expect(picking.widgetHidden).toBe(false)
         ux.enabled = true
         expect(frame().style.display).toBe('')
-        expect(picking.widgetEnabled).toBe(false)
+        expect(picking.widgetHidden).toBe(true)
         ux.overlay = false
         expect(frame().style.display).toBe('none')
         expect(picking.hoverEnabled).toBe(true)
@@ -1570,12 +1592,12 @@ describe('SelectionUxPlugin', () => {
         frame()
         ux.onRemove(viewer)
         expect(canvas.children).toEqual([])
-        expect(picking.widgetEnabled).toBe(true)
+        expect(picking.widgetHidden).toBe(false)
         expect(picking.hoverEnabled).toBe(true)
         // added again: the overlay shows again
         ux.onAdded(viewer)
         expect(frame().style.display).toBe('')
-        expect(picking.widgetEnabled).toBe(false)
+        expect(picking.widgetHidden).toBe(true)
     })
 
     test('an editor plugin: a UI toggle for enabled, a constructor flag, and not saved in the viewer config', () => {

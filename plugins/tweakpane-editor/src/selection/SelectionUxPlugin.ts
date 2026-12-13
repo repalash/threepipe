@@ -168,8 +168,8 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     private _labels?: ElementPool<HTMLElement>
     /** The objects of the parent names in the name label, by their index in `data-sux-crumb` */
     private _crumbs: IObject3D[] = []
-    /** The box and hover settings of the PickingPlugin while the overlay draws, to restore them after */
-    private _pickingSaved?: {widget: boolean, hover: boolean}
+    /** The hover setting of the PickingPlugin while the overlay draws, to restore it after */
+    private _pickingHoverSaved?: boolean
     /** The overlay draws on the next frame: the view, the selection, the hover or a setting changed */
     private _overlayDirty = true
     private _overlayShown = false
@@ -787,21 +787,25 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         return frontFaces(info, this._eye(), (cam as any).isOrthographicCamera ? cam.getWorldDirection(new Vector3()) : undefined)
     }
 
-    /** While the overlay draws, the box and the hover box of the PickingPlugin are off; after, they are as before */
+    /**
+     * While the overlay draws, the box widget of the PickingPlugin is hidden (`setWidgetHidden`: another plugin that hides
+     * it, as the SelectionOutlinePlugin, is not undone), and its hover is off: the overlay shows what a click selects,
+     * not the object under the pointer. After, the hover is as before.
+     */
     private _takeOverPickingBox(on: boolean) {
         const p = this._picking
-        if (!p || on === !!this._pickingSaved) return
+        if (!p || on === (this._pickingHoverSaved !== undefined)) return
         if (on) {
-            this._pickingSaved = {widget: p.widgetEnabled, hover: p.hoverEnabled}
-            // a hover box shown now: clear it while the PickingPlugin still updates its box (it stops once the widget is off)
+            this._pickingHoverSaved = p.hoverEnabled
+            // the object hovered now: cleared, the PickingPlugin keeps it when its hover turns off
             p.picker?.setHoverObject(null)
-            p.widgetEnabled = false
             p.hoverEnabled = false
         } else {
-            p.widgetEnabled = this._pickingSaved!.widget
-            p.hoverEnabled = this._pickingSaved!.hover
-            this._pickingSaved = undefined
+            p.hoverEnabled = this._pickingHoverSaved!
+            this._pickingHoverSaved = undefined
         }
+        // `?.`: a threepipe without setWidgetHidden keeps the box
+        p.setWidgetHidden?.(this, on)
     }
 
     /** The canvas can move on the page without a render: place the overlay again on the next frame, when it is shown */
