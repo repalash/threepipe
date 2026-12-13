@@ -9,6 +9,8 @@ All notable changes to this plugin will be documented in this file.
 ### Added
 
 - Add `SelectionUxPlugin` (part 1, the selection model): Figma-like click and key selection in the viewport. A click selects the outermost group (a group with a single child is one level with it, a file root passes the click to its parts), a double click goes one level in, a click again on the same spot selects the object behind, Shift adds or removes, Ctrl/Cmd selects the deepest object; Esc / Shift+Enter parent, Enter children, Tab siblings, Ctrl/Cmd+A the level. As in the core picker, a drag or a press of `ObjectPicker.PointerClickMaxTime` (200 ms) or longer is not a click, and a press on the transform gizmo moves the object without a click (also a touch, where the gizmo finds its axis only after the press). With a curve point (a widget handle) selected, a click on its curve selects the curve, and the gizmo moves to it. A click that a `hitObject` listener vetoes (`consumed`, or `selectedObject` set to null, as the `DepthOfFieldPlugin` does when a click sets the focus) does not select, and a double click on the gizmo or after such a click does not go one level in. The selection stays in the `PickingPlugin` (one undo step per change). A UI folder with an Enabled toggle; not saved in the viewer config, as the other editor plugins. Not added to the editor by default. Example `selection-ux-plugin`.
+- A Pen button in the tool bar when the `PathToolPlugin` of threepipe is added: a new path (`pathTool.draw`, the key in the tooltip); while the pen is on, done; while a path is edited, the pen on. It looks selected while the pen is on. A threepipe without the plugin has no button (a type-only import).
+- The hint of a tool at the bottom of the viewer (`ScreenHandles` of threepipe, the path tool) is above the tool bar (`--sh-hint-bottom`).
 
 ### Changed
 
@@ -17,6 +19,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `SelectionOutlinePlugin`: a selected fat line (`Line2`, `LineSegments2` with a `LineMaterial`, like a line of `GeometryGeneratorPlugin`) showed the outline and the selection box of the `PickingPlugin` together. The box stayed for every line, but a fat line gets the outline. Now only a selection with no outline keeps the box: a thin line (`Line`, `LineSegments`), a camera, a light, a group without meshes. A fat line with another material is not drawn in the mask (its quads are not line-shaped) and keeps the box
 - `editorTooltip`: the key after the label has its gap and its dimmed colour (`Hide  H`, not `HideH`) also when no `UiConfigForm` is on the page; the style of the key came only with the styles of the form.
 - `LayersPanelPlugin`: an object selected inside a mesh (or a line, points, a camera or a light, the `leafTypes`) has its row. A click in the viewport can select a mesh that is the child of another mesh, as in many glTF files; the list marked the parent but had no row for the selection, and the parent could not be opened. The children of such an object still show only when they are or hold the selection (`showLeafChildren` shows all)
 
@@ -95,5 +98,5 @@ All notable changes to this plugin will be documented in this file.
 
 - Update [threepipe](https://threepipe.org/) in `peerDependencies` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/tweakpane-editor
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/tweakpane-editor
 [0.5.1]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-tweakpane-editor-0.5.1
