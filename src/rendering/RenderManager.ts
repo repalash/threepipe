@@ -146,9 +146,10 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     private _shadowBudgetOff: Light[] = []
     private _shadowBudgetOn: Light[] = [] // the lights that cast shadows in the current budget
     private _shadowBudgetHidden: Light[] = [] // group members other than the first, when their group is off
-    private _shadowBudgets = new Map<number, {off: Light[], on: Light[], hidden: Light[], limit: number, count: number, spotMaps: number}>() // by the camera's layers mask
-    private _shadowUpdate = 0 // counts the shadow map updates made by render()
-    private _shadowDrawn = new WeakMap<Light, number>() // the update (_shadowUpdate) each light's shadow map was last drawn in
+    private _shadowBudgets = new Map<number, ShadowBudget>() // by the camera's layers mask
+    private _shadowBudgetCasters = '' // the caster key of the current budget (ShadowBudget.casters)
+    private _shadowEpoch = 0 // counts resetShadows(): the scene changed, every shadow map is out of date
+    private _shadowDrawn = new WeakMap<Light, {epoch: number, casters: string}>() // the epoch and caster key each light's map was last drawn with
     private _shadowBudgetsWarned = new Map<number, string>() // the uuids of the lights a warning named, by layers mask
     private _shadowBudgetScene?: IScene // the scene of _shadowBudgets
     private _renderDepth = 0 // render() can be called from a preRender/postRender listener; only the outer call toggles shadows
@@ -193,25 +194,47 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._shadowBudgetOff = budget.off
         this._shadowBudgetOn = budget.on
         this._shadowBudgetHidden = budget.hidden
-        // shadow maps are rendered only when asked (shadowMap.autoUpdate is off): a light that casts shadows in this budget
-        // needs a new map when its map is older than the last update (it was off in the budget of the camera rendered then,
-        // or it was never drawn). Not on every change of budget: cameras rendered in turn with different budgets
-        // (VirtualCamerasPlugin) would then redraw every shadow map in every frame.
-        if (budget.on.some(l => this._shadowDrawn.get(l) !== this._shadowUpdate)) this.resetShadows()
+        this._shadowBudgetCasters = budget.casters
+        // shadow maps are rendered only when asked (shadowMap.autoUpdate is off). A light that casts shadows in this budget
+        // needs a new map when its map is out of date: drawn before the last resetShadows() (the scene changed), or never,
+        // or with other casters: three.js draws the casters in the layers of the camera being rendered, so a map drawn for
+        // a camera that sees other casters has their shadows. Not on every change of budget: cameras rendered in turn
+        // (VirtualCamerasPlugin) would then redraw every shadow map in every frame. The redraw asked here is for this
+        // budget only, not a change of the scene: it starts no new epoch, so the other budgets' maps stay current.
+        const stale = budget.on.some(l => {
+            const drawn = this._shadowDrawn.get(l)
+            return !drawn || drawn.epoch !== this._shadowEpoch || drawn.casters !== budget.casters
+        })
+        if (stale) this._renderer.shadowMap.needsUpdate = true
     }
 
-    /** After a render that updated the shadow maps: the maps of the lights that cast shadows in its budget are up to date */
-    protected _shadowMapsDrawn() {
-        this._shadowUpdate++
-        for (const l of this._shadowBudgetOn) this._shadowDrawn.set(l, this._shadowUpdate)
+    /**
+     * After a render that updated the shadow maps (three.js cleared `shadowMap.needsUpdate`): the maps of the lights that
+     * cast shadows in its budget are current for that epoch and caster key.
+     */
+    protected _shadowMapsDrawn(epoch: number) {
+        for (const l of this._shadowBudgetOn) {
+            const drawn = this._shadowDrawn.get(l)
+            if (drawn) {
+                drawn.epoch = epoch
+                drawn.casters = this._shadowBudgetCasters
+            } else this._shadowDrawn.set(l, {epoch, casters: this._shadowBudgetCasters})
+        }
     }
 
-    private _computeShadowBudget(scene: IScene, camera: ICamera | undefined, max: number) {
+    private _computeShadowBudget(scene: IScene, camera: ICamera | undefined, max: number): ShadowBudget {
         const casting: Light[] = []
         // spot lights with a map: three.js samples the map whether the light casts shadows or not (WebGLLights
         // spotLightMap), so turning their shadows off doesn't free it
         let spotMaps = 0
+        // the layers masks of the casters the camera sees (WebGLShadowMap draws an object only if
+        // `object.layers.test(camera.layers)` with the rendered camera). Receivers too: with VSMShadowMap they are drawn.
+        const casterMasks = new Set<number>()
         scene.traverseVisible((o: any) => {
+            if (o.isMesh || o.isLine || o.isPoints) {
+                if ((o.castShadow || o.receiveShadow) && (!camera || o.layers.test(camera.layers))) casterMasks.add(o.layers.mask)
+                return
+            }
             if (!o.isLight || camera && !o.layers.test(camera.layers)) return
             if (o.isSpotLight && o.map) spotMaps++
             if (o.castShadow && o.shadow && (o.isDirectionalLight || o.isPointLight || o.isSpotLight)) casting.push(o)
@@ -247,7 +270,9 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             hidden.push(...unit.slice(1))
         }
         const offSet = new Set(off)
-        return {off, on: casting.filter(l => !offSet.has(l)), hidden, limit: max, count: casting.length, spotMaps}
+        // the same casters are drawn for every camera that sees the same set of their masks
+        const casters = [...casterMasks].sort((a, b) => a - b).join()
+        return {off, on: casting.filter(l => !offSet.has(l)), hidden, limit: max, count: casting.length, spotMaps, casters}
     }
 
     private _reportedPrograms = new WeakSet<object>()
@@ -464,15 +489,18 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         }
         this._composer.renderToScreen = renderToScreen ?? this.defaultRenderToScreen
         if (this._renderDepth === 0) this._refreshShadowBudget(scene) // a lookup unless the scene changed or the camera's layers differ
+        const outer = this._renderDepth === 0
         const shadowOff = this._renderDepth === 0 ? this._shadowBudgetOff : []
-        // the shadow maps are updated in this render (three clears needsUpdate when it draws them)
-        const shadowsPending = this._renderDepth === 0 && this._renderer.shadowMap.needsUpdate
+        // whether the shadow maps are drawn in this render (three clears needsUpdate when it draws them), and for which epoch
+        let shadowsPending = false, shadowEpoch = 0
         const hidden = this._renderDepth === 0 ? this._shadowBudgetHidden : []
         for (const l of shadowOff) setQuietly(l, 'castShadow', false) // only while rendering, see maxShadowMaps
         for (const l of hidden) setQuietly(l, 'visible', false)
         this._renderDepth++
         try {
             this.dispatchEvent({type: 'preRender', scene, renderToScreen: this._composer.renderToScreen})
+            shadowsPending = outer && this._renderer.shadowMap.needsUpdate
+            shadowEpoch = this._shadowEpoch
             this._composer.render()
             this.dispatchEvent({type: 'postRender', scene, renderToScreen: this._composer.renderToScreen})
         } finally {
@@ -480,7 +508,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             for (const l of shadowOff) setQuietly(l, 'castShadow', true)
             for (const l of hidden) setQuietly(l, 'visible', true)
         }
-        if (shadowsPending && !this._renderer.shadowMap.needsUpdate) this._shadowMapsDrawn()
+        if (shadowsPending && !this._renderer.shadowMap.needsUpdate) this._shadowMapsDrawn(shadowEpoch)
         this._composer.renderToScreen = true
         this._checkShaderErrors()
         if (renderToScreen) {
@@ -519,7 +547,12 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         // do NOT call _updated from here.
     }
 
+    /**
+     * The scene changed in a way that changes the shadows: every shadow map is drawn again before the next render (a new
+     * epoch, see {@link maxShadowMaps}).
+     */
     resetShadows(): void {
+        this._shadowEpoch++
         this._renderer.shadowMap.needsUpdate = true
     }
 
@@ -1043,6 +1076,17 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
  * rendering and recompute the budget each frame; so the value is set where such an accessor keeps it (`_oc_<key>`,
  * ts-browser-helpers' `onChange`). Otherwise it's a plain property.
  */
+/** One shadow budget of {@link RenderManager}, for one layers mask of the render camera */
+interface ShadowBudget {
+    off: Light[] // the lights whose shadows are off while rendering
+    on: Light[] // the lights that cast shadows
+    hidden: Light[] // group members other than the first, when their group is off
+    limit: number // maxShadowMaps it was made with
+    count: number // the shadow-casting lights
+    spotMaps: number // the spot light maps (always sampled)
+    casters: string // the layers masks of the casters the camera sees: maps drawn with another key have other shadows
+}
+
 function setQuietly(light: Light, key: 'castShadow' | 'visible', value: boolean) {
     if ('_oc_' + key in light) (light as any)['_oc_' + key] = value
     else light[key] = value

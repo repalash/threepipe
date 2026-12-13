@@ -5,12 +5,27 @@ beforeAll(async() => {
     tp = await import('threepipe')
 }, 60_000)
 
-// RenderManager needs a WebGL context; these call its budget and error checks on a stand-in with the fields they use
+// RenderManager needs a WebGL context; these call its budget and error checks on a stand-in with the fields they use.
+// `shadowMap.requests` counts the asks for a shadow map update (needsUpdate set to true while it was false).
 function standIn(maxTextures: number, maxShadowMaps: number | 'auto' = 'auto') {
-    return {maxShadowMaps, _renderer: {capabilities: {maxTextures}, info: {programs: [] as any[]}}, _shadowBudgetOff: [], _shadowBudgetOn: [], _shadowBudgetHidden: [],
+    const shadowMap = {
+        requests: 0, _needs: false,
+        get needsUpdate() { return this._needs },
+        set needsUpdate(v: boolean) { if (v && !this._needs) this.requests++; this._needs = v }, // a new ask, not one already pending
+    }
+    const proto = tp.RenderManager.prototype as any
+    return {maxShadowMaps, _renderer: {capabilities: {maxTextures}, info: {programs: [] as any[]}, shadowMap}, _shadowBudgetOff: [], _shadowBudgetOn: [], _shadowBudgetHidden: [],
         _shadowBudgetDirty: true, _shadowBudgets: new Map(), _shadowBudgetsWarned: new Map(),
-        _shadowUpdate: 0, _shadowDrawn: new WeakMap(), _shadowMapsDrawn: (tp.RenderManager.prototype as any)._shadowMapsDrawn,
-        _computeShadowBudget: (tp.RenderManager.prototype as any)._computeShadowBudget, _reportedPrograms: new WeakSet(), dispatchEvent: vi.fn(), resetShadows: vi.fn()} as any
+        _shadowBudgetCasters: '', _shadowEpoch: 0, _shadowDrawn: new WeakMap(), _shadowMapsDrawn: proto._shadowMapsDrawn, resetShadows: proto.resetShadows,
+        _computeShadowBudget: proto._computeShadowBudget, _reportedPrograms: new WeakSet(), dispatchEvent: vi.fn()} as any
+}
+
+// what render() does after the budget: three draws the shadow maps when asked and clears the flag
+function drawShadows(rm: any) {
+    const shadowMap = rm._renderer.shadowMap
+    if (!shadowMap.needsUpdate) return
+    rm._shadowMapsDrawn(rm._shadowEpoch)
+    shadowMap._needs = false
 }
 
 function sceneWithLights(n: number) {
@@ -160,15 +175,16 @@ describe('RenderManager.maxShadowMaps', () => {
         const {scene, points} = sceneWithLights(4)
         const rm = standIn(32, 3)
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const requests = () => rm._renderer.shadowMap.requests
         refresh(rm, scene)
-        expect(rm.resetShadows).toHaveBeenCalledOnce()
-        rm._shadowMapsDrawn() // the render that follows draws them (render() calls it when three cleared needsUpdate)
+        expect(requests()).toBe(1)
+        drawShadows(rm) // the render that follows draws them
         refresh(rm, scene)
-        expect(rm.resetShadows).toHaveBeenCalledOnce()
+        expect(requests()).toBe(1)
         points[3].visible = false // a light that was off gets its shadow back
         rm._shadowBudgetDirty = true // as shadowBudgetNeedsUpdate (the viewer calls it on sceneUpdate)
         refresh(rm, scene)
-        expect(rm.resetShadows).toHaveBeenCalledTimes(2)
+        expect(requests()).toBe(2)
         warn.mockRestore()
     })
 
@@ -180,28 +196,91 @@ describe('RenderManager.maxShadowMaps', () => {
         const all = new tp.PerspectiveCamera2() // 17 lights for 6 slots: the sun and points 11 to 15
         all.layers.enableAll()
         const rm = standIn(16)
-        const render = (camera: any, shadowsDrawn = true) => {
+        const requests = () => rm._renderer.shadowMap.requests
+        const render = (camera: any) => {
             ;(scene as any).renderCamera = camera
             refresh(rm, scene)
-            if (shadowsDrawn) rm._shadowMapsDrawn()
+            drawShadows(rm)
         }
         render(main)
-        expect(rm.resetShadows).toHaveBeenCalledTimes(1) // never drawn
+        expect(requests()).toBe(1) // never drawn
         render(all)
-        expect(rm.resetShadows).toHaveBeenCalledTimes(2) // point 11 was never drawn
+        expect(requests()).toBe(2) // point 11 was never drawn
         for (let i = 0; i < 5; i++) {
-            render(main, false)
-            render(all, false)
+            render(main)
+            render(all)
         }
-        expect(rm.resetShadows).toHaveBeenCalledTimes(2) // every map of both budgets is up to date: no redraw per frame
-        // the scene changed while the main camera was rendered: its update skipped point 11 (not in its layers)
+        expect(requests()).toBe(2) // every map of both budgets is up to date: no redraw per frame
+        // the scene changes (a new epoch) while the main camera is rendered: its update skips point 11 (not in its layers)
+        rm.resetShadows()
         render(main)
+        expect(requests()).toBe(3)
         render(all)
-        expect(rm.resetShadows).toHaveBeenCalledTimes(3)
-        render(main, false) // the update of the last render drew all the lights of the main camera too
-        expect(rm.resetShadows).toHaveBeenCalledTimes(3)
+        expect(requests()).toBe(4) // point 11's map is from before the change
+        render(main) // the last update drew all the lights of the main camera too
+        expect(requests()).toBe(4)
         expect(points[11].castShadow).toBe(true)
         warn.mockRestore()
+    })
+
+    it('cameras that see other lights don\'t make each other\'s maps out of date (no redraw per frame)', () => {
+        const {scene, points} = sceneWithLights(4)
+        points.slice(0, 2).forEach(p => p.layers.set(5)) // the side camera's lights
+        const main = new tp.PerspectiveCamera2() // the sun and points 2 and 3
+        const side = new tp.PerspectiveCamera2()
+        side.layers.set(5) // points 0 and 1 only
+        const rm = standIn(32) // both fit: nothing is turned off
+        const requests = () => rm._renderer.shadowMap.requests
+        const render = (camera: any) => {
+            ;(scene as any).renderCamera = camera
+            refresh(rm, scene)
+            drawShadows(rm)
+        }
+        render(main)
+        render(side)
+        expect(requests()).toBe(2) // each budget's first draw
+        for (let i = 0; i < 5; i++) {
+            render(main)
+            render(side)
+        }
+        expect(requests()).toBe(2)
+    })
+
+    it('a map drawn for a camera that sees other shadow casters is drawn again (three.js draws the casters in the camera\'s layers)', () => {
+        const {scene} = sceneWithLights(2)
+        const caster = (layer: number) => {
+            const mesh = new tp.Mesh(new tp.BoxGeometry(1, 1, 1), new tp.MeshStandardMaterial())
+            mesh.castShadow = true
+            mesh.layers.set(layer)
+            scene.add(mesh)
+            return mesh
+        }
+        caster(0)
+        const main = new tp.PerspectiveCamera2() // layer 0: the same lights as the other camera
+        const all = new tp.PerspectiveCamera2()
+        all.layers.enableAll()
+        const rm = standIn(32)
+        const requests = () => rm._renderer.shadowMap.requests
+        const render = (camera: any) => {
+            ;(scene as any).renderCamera = camera
+            refresh(rm, scene)
+            drawShadows(rm)
+        }
+        // every caster on layer 0: both cameras draw the same casters, the maps are shared
+        render(main)
+        render(all)
+        render(main)
+        expect(requests()).toBe(1)
+        // a caster only the second camera sees: each camera's maps have different shadows
+        caster(5)
+        rm._shadowBudgetDirty = true // as the viewer on sceneUpdate
+        rm.resetShadows()
+        render(main)
+        expect(requests()).toBe(2)
+        render(all)
+        expect(requests()).toBe(3)
+        render(main)
+        expect(requests()).toBe(4)
     })
 
     it('counts the map of every spot light, with shadows or not, and takes it off the budget first', () => {
