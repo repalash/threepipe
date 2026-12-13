@@ -21,6 +21,11 @@ ssgiApply = screenPos_gi.x > ssrtaoSplitX;
 if (ssgiApply) {
     ssgi = tSSGIMapTexelToLinear( texture2D( tSSGIMap, screenPos_gi.xy) );
     float ssgiVisibility = pow(clamp(1. - ssgi.a, 0., 1.), ssaoPower);
+#ifdef GI_COMPOSER
+    // The environment light of this pixel came from a GI module that includes the occlusion of the scene (a
+    // lightmap, environment shadows; GIComposer.ts): only the material's own map applies, not the screen-space one.
+    if (giEnvOwned < 0.5)
+#endif
     ambientOcclusion = min(ambientOcclusion, ssgiVisibility);
 }
 
@@ -36,6 +41,11 @@ sheenSpecularIndirect *= ambientOcclusion;
 
 #if defined(SSGI_ENABLED) && SSGI_ENABLED > 0
 vec3 ssgiColor = ssgi.rgb * ssgiIntensity;
+#ifdef GI_COMPOSER
+// The environment light of this pixel includes the bounce of the static scene (a baked bounce sees off-screen
+// surfaces, which SSGI cannot): SSGI's bounce would count part of it twice.
+if (giBounceOwned > 0.5) ssgiColor = vec3(0.0);
+#endif
 reflectedLight.indirectDiffuse += ssgiColor * (material.diffuseColor.rgb);
 #endif
 
