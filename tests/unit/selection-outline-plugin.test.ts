@@ -1,5 +1,5 @@
 import {describe, expect, test, vi} from 'vitest'
-import {BoxGeometry, CustomBlending, DataUtils, EventDispatcher, Group, MaxEquation, Mesh, MeshBasicMaterial, NoBlending, Object3D, PerspectiveCamera, ShaderMaterial, Texture, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, CustomBlending, DataUtils, EventDispatcher, Group, Line, MaxEquation, Mesh, MeshBasicMaterial, NoBlending, Object3D, PerspectiveCamera, ShaderMaterial, Texture, Vector3} from 'three'
 import {lineMaskFragment, SelectionMaskPass, selectionMaskMaterial, SelectionOutlinePlugin} from '../../plugins/tweakpane-editor/src/SelectionOutlinePlugin'
 import {MaterialExtender} from '../../src/materials/MaterialExtender'
 import {getOrCall} from 'ts-browser-helpers'
@@ -205,10 +205,17 @@ describe('SelectionOutlinePlugin', () => {
         picking.selected = [g]
         picking.dispatchEvent({type: 'selectedObjectChanged'})
         expect(picking.widgetEnabled).toBe(false)
-        // a line keeps the widget
-        picking.selected = [Object.assign(mesh('line'), {type: 'LineSegments2'})]
+        // a fat line with a line material gets the outline, not the widget
+        const lineMaterial = Object.assign(new ShaderMaterial(), {isLineMaterial: true})
+        picking.selected = [Object.assign(mesh('line'), {type: 'LineSegments2', isLineSegments2: true, material: lineMaterial})]
         picking.dispatchEvent({type: 'selectedObjectChanged'})
-        expect(picking.widgetEnabled).toBe(true)
+        expect(picking.widgetEnabled).toBe(false)
+        // a thin line (not a mesh) and a fat line with another material get no outline: they keep the widget
+        for (const line of [new Line(new BufferGeometry()), Object.assign(mesh('fat'), {type: 'LineSegments2', isLineSegments2: true})]) {
+            picking.selected = [line]
+            picking.dispatchEvent({type: 'selectedObjectChanged'})
+            expect(picking.widgetEnabled, line.type).toBe(true)
+        }
         picking.selected = [mesh('a')]
         picking.dispatchEvent({type: 'selectedObjectChanged'})
         expect(picking.widgetEnabled).toBe(false)

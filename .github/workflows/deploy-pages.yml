@@ -1,29 +1,79 @@
-# This workflow will do a clean installation of node dependencies, cache/restore them, build the source code and run tests across different versions of node
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-nodejs
+# Builds the site, the examples and the API docs (npm run build-site) and deploys them to threepipe.org (GitHub Pages).
+# threepipe.org shows the released versions: a push to master deploys only when a version changed since the deployed
+# commit, the site's own (website/package.json: the guide, the articles, the examples) or a package's, and every
+# changed package version is on npm (scripts/site-deploy-check.mjs). A release waits for the publish run, which runs
+# this again when it ends. A manual run deploys master as it is. dev.threepipe.org (Cloudflare Pages) has every push.
 
 name: Build docs and deploy to github pages.
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["master"]
-
-  # Allows you to run this workflow manually from the Actions tab
+  # the publish run of a push ended: a release's versions are on npm now
+  workflow_run:
+    workflows: ["Publish packages to npm"]
+    types: [completed]
+    branches: ["master"]
+  # deploys master whatever changed (a fix to the docs that waits for no version)
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Allow one concurrent deployment
+# One run at a time, the next one waits: it then sees what the one before deployed. A newer pending run replaces an
+# older one, and every run looks at master as it is.
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  changes:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read # the commit threepipe.org shows
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+    - name: The commit threepipe.org shows
+      id: deployed
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # the newest deployment of github-pages whose last status is success (a newer success makes the others inactive)
+        sha=''
+        for row in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=30" --jq '.[] | "\(.id):\(.sha)"'); do
+          state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/${row%%:*}/statuses?per_page=1" --jq '.[0].state // ""')
+          if [ "$state" = success ]; then sha=${row#*:}; break; fi
+        done
+        # never back to an older commit (a run that waited while a newer one deployed)
+        if [ -n "$sha" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$sha" --jq .status)" = ahead ]; then
+          echo "::notice::threepipe.org already shows $sha, newer than $GITHUB_SHA"; echo "newer=true" >> "$GITHUB_OUTPUT"
+        fi
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-node@v4
+      if: steps.deployed.outputs.newer != 'true'
+      with:
+        node-version: 22.x
+    - name: Versions changed since then, and on npm
+      id: check
+      if: steps.deployed.outputs.newer != 'true'
+      env:
+        DEPLOYED: ${{ steps.deployed.outputs.sha }}
+        FORCE: ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+      run: node scripts/site-deploy-check.mjs "$DEPLOYED" "$GITHUB_SHA" $FORCE
+
   build-and-deploy:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -37,6 +87,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }} # the commit the check looked at
     - uses: actions/setup-node@v4
       with:
         node-version: ${{ matrix.node-version }}

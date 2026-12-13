@@ -1,5 +1,5 @@
 # Deploys services/cloud (cloud.threepipe.org, a Cloudflare Worker) when the `cloud` branch moves
-# (git push origin dev:cloud), with repalash/release-tools: the check (typecheck, e2e) runs with no secrets, Discord gets
+# (git push origin master:cloud), with repalash/release-tools: the check (typecheck, e2e) runs with no secrets, Discord gets
 # the approval link, a Claude review and the commits since the last deploy, and the deploy runs npm run deploy:ci after
 # approval of the cloud-deploy environment, with its two secrets. Setup: services/cloud/README.md, Deploy.
 name: Deploy threepipe cloud
