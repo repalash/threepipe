@@ -131,10 +131,12 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     static SHADOW_TEXTURE_RESERVE = 10
 
     private _shadowBudgetDirty = true
-    private _shadowBudgetLimit = -1
     private _shadowBudgetOff: Light[] = []
+    private _shadowBudgetOn: Light[] = [] // the lights that cast shadows in the current budget
     private _shadowBudgetHidden: Light[] = [] // group members other than the first, when their group is off
-    private _shadowBudgets = new Map<number, {off: Light[], hidden: Light[], limit: number, count: number}>() // by the camera's layers mask
+    private _shadowBudgets = new Map<number, {off: Light[], on: Light[], hidden: Light[], limit: number, count: number}>() // by the camera's layers mask
+    private _shadowUpdate = 0 // counts the shadow map updates made by render()
+    private _shadowDrawn = new WeakMap<Light, number>() // the update (_shadowUpdate) each light's shadow map was last drawn in
     private _shadowBudgetsWarned = new Map<number, string>() // the uuids of the lights a warning named, by layers mask
     private _shadowBudgetScene?: IScene // the scene of _shadowBudgets
     private _renderDepth = 0 // render() can be called from a preRender/postRender listener; only the outer call toggles shadows
@@ -175,14 +177,20 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             this._shadowBudgetsWarned.set(mask, warned)
             this._shadowBudgets.set(mask, budget)
         }
-        const off = budget.off
-        const changed = off.length !== this._shadowBudgetOff.length || off.some((l, i) => l !== this._shadowBudgetOff[i]) || max !== this._shadowBudgetLimit
-        this._shadowBudgetOff = off
+        this._shadowBudgetOff = budget.off
+        this._shadowBudgetOn = budget.on
         this._shadowBudgetHidden = budget.hidden
-        this._shadowBudgetLimit = max
-        // shadow maps are rendered only when asked (shadowMap.autoUpdate is off): lights that get their shadows back
-        // need new ones
-        if (changed) this.resetShadows()
+        // shadow maps are rendered only when asked (shadowMap.autoUpdate is off): a light that casts shadows in this budget
+        // needs a new map when its map is older than the last update (it was off in the budget of the camera rendered then,
+        // or it was never drawn). Not on every change of budget: cameras rendered in turn with different budgets
+        // (VirtualCamerasPlugin) would then redraw every shadow map in every frame.
+        if (budget.on.some(l => this._shadowDrawn.get(l) !== this._shadowUpdate)) this.resetShadows()
+    }
+
+    /** After a render that updated the shadow maps: the maps of the lights that cast shadows in its budget are up to date */
+    protected _shadowMapsDrawn() {
+        this._shadowUpdate++
+        for (const l of this._shadowBudgetOn) this._shadowDrawn.set(l, this._shadowUpdate)
     }
 
     private _computeShadowBudget(scene: IScene, camera: ICamera | undefined, max: number) {
@@ -221,7 +229,8 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             off.push(...unit)
             hidden.push(...unit.slice(1))
         }
-        return {off, hidden, limit: max, count: casting.length}
+        const offSet = new Set(off)
+        return {off, on: casting.filter(l => !offSet.has(l)), hidden, limit: max, count: casting.length}
     }
 
     private _reportedPrograms = new WeakSet<object>()
@@ -439,6 +448,8 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._composer.renderToScreen = renderToScreen ?? this.defaultRenderToScreen
         if (this._renderDepth === 0) this._refreshShadowBudget(scene) // a lookup unless the scene changed or the camera's layers differ
         const shadowOff = this._renderDepth === 0 ? this._shadowBudgetOff : []
+        // the shadow maps are updated in this render (three clears needsUpdate when it draws them)
+        const shadowsPending = this._renderDepth === 0 && this._renderer.shadowMap.needsUpdate
         const hidden = this._renderDepth === 0 ? this._shadowBudgetHidden : []
         for (const l of shadowOff) setQuietly(l, 'castShadow', false) // only while rendering, see maxShadowMaps
         for (const l of hidden) setQuietly(l, 'visible', false)
@@ -452,6 +463,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             for (const l of shadowOff) setQuietly(l, 'castShadow', true)
             for (const l of hidden) setQuietly(l, 'visible', true)
         }
+        if (shadowsPending && !this._renderer.shadowMap.needsUpdate) this._shadowMapsDrawn()
         this._composer.renderToScreen = true
         this._checkShaderErrors()
         if (renderToScreen) {

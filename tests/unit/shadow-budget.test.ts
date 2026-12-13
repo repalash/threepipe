@@ -7,8 +7,9 @@ beforeAll(async() => {
 
 // RenderManager needs a WebGL context; these call its budget and error checks on a stand-in with the fields they use
 function standIn(maxTextures: number, maxShadowMaps: number | 'auto' = 'auto') {
-    return {maxShadowMaps, _renderer: {capabilities: {maxTextures}, info: {programs: [] as any[]}}, _shadowBudgetOff: [], _shadowBudgetHidden: [],
-        _shadowBudgetLimit: -1, _shadowBudgetDirty: true, _shadowBudgets: new Map(), _shadowBudgetsWarned: new Map(),
+    return {maxShadowMaps, _renderer: {capabilities: {maxTextures}, info: {programs: [] as any[]}}, _shadowBudgetOff: [], _shadowBudgetOn: [], _shadowBudgetHidden: [],
+        _shadowBudgetDirty: true, _shadowBudgets: new Map(), _shadowBudgetsWarned: new Map(),
+        _shadowUpdate: 0, _shadowDrawn: new WeakMap(), _shadowMapsDrawn: (tp.RenderManager.prototype as any)._shadowMapsDrawn,
         _computeShadowBudget: (tp.RenderManager.prototype as any)._computeShadowBudget, _reportedPrograms: new WeakSet(), dispatchEvent: vi.fn(), resetShadows: vi.fn()} as any
 }
 
@@ -40,7 +41,7 @@ describe('RenderManager.maxShadowMaps', () => {
         const rm = standIn(16)
         refresh(rm, scene)
         const budget = 16 - tp.RenderManager.SHADOW_TEXTURE_RESERVE // 6
-        expect(rm._shadowBudgetLimit).toBe(budget)
+        expect(rm._shadowBudgetOn).toHaveLength(budget) // the sun and the brightest points
         expect(rm._shadowBudgetOff).toHaveLength(17 - budget)
         expect(rm._shadowBudgetOff).not.toContain(sun)
         // the budget - 1 brightest point lights keep their shadows
@@ -161,12 +162,45 @@ describe('RenderManager.maxShadowMaps', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
         refresh(rm, scene)
         expect(rm.resetShadows).toHaveBeenCalledOnce()
+        rm._shadowMapsDrawn() // the render that follows draws them (render() calls it when three cleared needsUpdate)
         refresh(rm, scene)
         expect(rm.resetShadows).toHaveBeenCalledOnce()
         points[3].visible = false // a light that was off gets its shadow back
         rm._shadowBudgetDirty = true // as shadowBudgetNeedsUpdate (the viewer calls it on sceneUpdate)
         refresh(rm, scene)
         expect(rm.resetShadows).toHaveBeenCalledTimes(2)
+        warn.mockRestore()
+    })
+
+    it('cameras rendered in turn with different budgets redraw the shadows only when a light\'s map is out of date', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const {scene, points} = sceneWithLights(16)
+        points.slice(0, 12).forEach(p => p.layers.set(5))
+        const main = new tp.PerspectiveCamera2() // the sun and points 12 to 15: all fit
+        const all = new tp.PerspectiveCamera2() // 17 lights for 6 slots: the sun and points 11 to 15
+        all.layers.enableAll()
+        const rm = standIn(16)
+        const render = (camera: any, shadowsDrawn = true) => {
+            ;(scene as any).renderCamera = camera
+            refresh(rm, scene)
+            if (shadowsDrawn) rm._shadowMapsDrawn()
+        }
+        render(main)
+        expect(rm.resetShadows).toHaveBeenCalledTimes(1) // never drawn
+        render(all)
+        expect(rm.resetShadows).toHaveBeenCalledTimes(2) // point 11 was never drawn
+        for (let i = 0; i < 5; i++) {
+            render(main, false)
+            render(all, false)
+        }
+        expect(rm.resetShadows).toHaveBeenCalledTimes(2) // every map of both budgets is up to date: no redraw per frame
+        // the scene changed while the main camera was rendered: its update skipped point 11 (not in its layers)
+        render(main)
+        render(all)
+        expect(rm.resetShadows).toHaveBeenCalledTimes(3)
+        render(main, false) // the update of the last render drew all the lights of the main camera too
+        expect(rm.resetShadows).toHaveBeenCalledTimes(3)
+        expect(points[11].castShadow).toBe(true)
         warn.mockRestore()
     })
 
