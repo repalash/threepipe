@@ -1573,6 +1573,21 @@ describe('SelectionUxPlugin', () => {
         expect(picking.widgetEnabled).toBe(true)
     })
 
+    test('overlay: the hover of the PickingPlugin is as before when the overlay stops, or as the app set it meanwhile', () => {
+        const {ux, picking, frame} = setup()
+        picking.hoverEnabled = false
+        frame()
+        ux.overlay = false
+        frame()
+        expect(picking.hoverEnabled).toBe(false)
+        ux.overlay = true
+        frame()
+        picking.hoverEnabled = true // the app turns it on while the overlay draws
+        ux.overlay = false
+        frame()
+        expect(picking.hoverEnabled).toBe(true)
+    })
+
     test('overlay: a hover box of the PickingPlugin shown when the overlay starts is cleared', () => {
         const {picking, lamp, frame} = setup()
         picking.picker.setHoverObject(lamp)

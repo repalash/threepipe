@@ -808,7 +808,8 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
             p.picker?.setHoverObject(null)
             p.hoverEnabled = false
         } else {
-            p.hoverEnabled = this._pickingHoverSaved!
+            // as before, unless the app turned the hover on meanwhile
+            if (!p.hoverEnabled) p.hoverEnabled = this._pickingHoverSaved!
             this._pickingHoverSaved = undefined
         }
         // `?.`: a threepipe without setWidgetHidden keeps the box
