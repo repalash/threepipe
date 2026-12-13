@@ -302,9 +302,14 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
      * double clicks and keys are the tool's.
      */
     private get _active() {
+        return this._on && !this._toolActive()
+    }
+
+    /** On, with the PickingPlugin on and picking objects, also while a tool owns the canvas */
+    private get _on() {
         const picker = this._picking?.picker
         const mode = picker?.pickingMode === 'auto' ? picker.selectionMode : picker?.pickingMode
-        return !this.isDisabled() && !!this._viewer && !!this._picking && !this._picking.isDisabled() && mode === 'object' && !this._toolActive()
+        return !this.isDisabled() && !!this._viewer && !!this._picking && !this._picking.isDisabled() && mode === 'object'
     }
 
     /** A tool that owns the canvas is on: the path tool (by its type name, so a bundle without it leaves it out) */
@@ -556,10 +561,11 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
             this._pointerHeld = true
             return
         }
-        if (!this._active) return
-        // a parent name in the name label of the overlay: select that parent
+        // also while a tool is on: a click away from the path ends the tool on its release, then the click selects
+        if (!this._on) return
+        // a parent name in the name label of the overlay (shown while this plugin selects): select that parent
         const crumb = (e.target as Element | null)?.getAttribute?.('data-sux-crumb')
-        if (crumb != null && e.button === 0) {
+        if (crumb != null && e.button === 0 && this._active) {
             e.stopPropagation()
             e.preventDefault()
             const o = this._crumbs[Number(crumb)]
