@@ -19,7 +19,8 @@
 
 ## Get the source
 
-Pages are at `https://threepipe.org/examples/<name>/`; use `dev` for `master` below for the latest, unreleased version.
+Pages are at `https://threepipe.org/examples/<name>/` (the released version) and `https://dev.threepipe.org/examples/<name>/`
+(`master`, which may be ahead of the release on npm).
 
 - One example: `https://raw.githubusercontent.com/repalash/threepipe/master/examples/<name>/index.html`, and `script.ts` next
   to it (or the file its `data-scripts` attribute names). The import map in `index.html` lists the packages it uses.
