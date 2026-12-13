@@ -76,7 +76,7 @@ export interface ITexture<TE extends ITextureEventMap = ITextureEventMap> extend
     setDirty?(): void
 
     source: Source & {
-        _sourceImgBuffer?: ArrayBuffer|Uint8Array // see KTX2LoadPlugin and serializeTextureInExtras
+        _sourceImgBuffer?: ArrayBuffer|Uint8Array<ArrayBuffer> // see KTX2LoadPlugin and serializeTextureInExtras
         _canSerialize?: boolean // see KTX2LoadPlugin and GLTFExporter.js. Disables auto decompress for glTF export
     }
 
