@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- A key or pointer event sent to the window or the document (by a script) threw in the plugin's listeners: they called `contains()` on the event target, which is not a node there (`TypeError: parameter 1 is not of type 'Node'`). Such an event is now on the page, like one on the body
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
@@ -25,4 +29,4 @@ All notable changes to this plugin will be documented in this file.
 
 - `peerDependencies.threepipe` is `>=0.7.0-next.1` (was `>=0.6.0`): the plugin registers its keys in `viewer.actions`, which threepipe has from 0.7.0. With an older threepipe npm installed it without a warning and adding the plugin threw.
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/annotations
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/annotations

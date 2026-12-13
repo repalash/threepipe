@@ -89,6 +89,25 @@ Every pull request that changes or adds an example has a preview link to that ex
 Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access
 link, and follow it. See `services/cloud/README.md`.
 
+## Branches and sites
+
+- `master` is the one branch: pull requests are based on it and squash merged into it. `lane/rNNN` is a three.js
+  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org
+  (`git push origin master:cloud`). These three are never merged back into `master`.
+- A `version` in a `package.json` changes only in a release pull request (see Publishing): a push to `master` publishes
+  every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each
+  package it changes.
+- https://dev.threepipe.org is the site, examples and docs of `master`, deployed by Cloudflare Pages on every push.
+  Each deployment also stays at its own `https://<hash>.threepipe.pages.dev`, to find when something changed; the
+  address is on the commit's `Cloudflare Pages` check on GitHub. Pull requests are not deployed there: use the preview
+  above.
+- https://threepipe.org is the released site (GitHub Pages, `.github/workflows/deploy-pages.yml`). A push to `master`
+  deploys it only when a version changed since the commit it shows: the site's own, in `website/package.json`, or a
+  package's. A changed package version must be on npm first, so the API docs show what can be installed: a release
+  deploys when its publish run ends. To put a change to the guide, the articles or the examples on threepipe.org, raise
+  the patch version in `website/package.json` in its pull request. A manual run of the workflow (Actions, Build docs
+  and deploy to github pages, Run workflow) deploys `master` as it is.
+
 ## Building
 
 Builds run through [Turborepo](https://turborepo.com): packages build in parallel in dependency order, and a package whose inputs did not change is restored from the cache in `.turbo/` instead of being built again.
@@ -104,9 +123,10 @@ Turbo options can be passed through, for example `npx turbo run build --filter=@
 
 ## Publishing
 
-For core and for each package -
-- Update the package version in `package.json` and add a `## [<version>]` entry to its `CHANGELOG.md`.
-- Merge to `master` on github. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review, waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+A release is one pull request into `master`. For the core and for each package in it -
+- Update the package version in `package.json`, and turn its `## [Unreleased]` entries into a `## [<version>]` section of its `CHANGELOG.md`. Raise the peer ranges on it in the packages that need the new version.
+- Merge it. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review, waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+- When the run ends, threepipe.org is deployed with the new versions (see Branches and sites).
 - Each package builds with its docs (`npm run build && npm run docs`), in dependency order. A package whose build fails is left out of that release, with the packages that depend on it; the notice lists them and the others are published. `npm run test:types` must pass for any release (it checks the core with plugin-tweakpane); the examples' type check only warns.
 
 ### Prereleases
@@ -118,10 +138,10 @@ Two branches publish prereleases through the same workflow, with the same checks
 | `next` | `0.7.0-next.0`, `0.7.0-next.1`, ... | `next` | `npm i threepipe@next` |
 | `lane/rNNN` (a three.js upgrade) | `0.7.0-r172.1`, ... | `three-r172` | `npm i threepipe@three-r172` |
 
-- A prerelease of `dev`: merge `dev` into `next`, set the prerelease version and `"publishConfig": {"tag": "next"}` in each package to publish, add a `## [<version>]` section to that package's own `CHANGELOG.md` (the root one for the core, `plugins/<name>/CHANGELOG.md` for a plugin; the workflow checks it), and push `next`.
+- A prerelease of `master`: merge `master` into `next`, set the prerelease version and `"publishConfig": {"tag": "next"}` in each package to publish, add a `## [<version>]` section to that package's own `CHANGELOG.md` (the root one for the core, `plugins/<name>/CHANGELOG.md` for a plugin; the workflow checks it), and push `next`.
 - Every package whose version is not on npm yet must fit the branch, or the run stops before the build: a prerelease with the branch's tag on `next` and `lane/rNNN`, a release version without `publishConfig.tag` on `master`. So `next` and the lanes are never merged back: their version bumps and tags would stop the next release from `master`.
-- A merge of `dev` brings along every version bump of `dev` that `master` has not released yet. Each such package has to become a prerelease with the branch's tag in the same push (or be `private`), else the run stops.
-- Any other branch (a manual run on `dev`) publishes nothing.
+- A merge of `master` while its release waits for approval brings along versions that are not on npm yet. Each such package has to become a prerelease with the branch's tag in the same push (or be `private`), else the run stops: merge `master` once its release is published.
+- Any other branch (a manual run on a feature branch) publishes nothing.
 - npm never counts a prerelease as matching a range like `>=0.6.0`, and every plugin has such a peer range on `threepipe`. A project that installs `threepipe@next` (or a lane) with a plugin needs `"overrides": {"threepipe": "$threepipe"}` in its `package.json`, else `npm install` fails with `ERESOLVE` (pnpm and yarn install it as is). See the [FAQ](https://threepipe.org/guide/faq.html#prereleases).
 - After a release from `master`, the dist-tag `next` still points at the last prerelease, which is now older than `latest`. Publish the next prerelease (`0.8.0-next.0`) or move the tag: `npm dist-tag add threepipe@0.7.0 next` (and for each plugin that has a `next`).
 
@@ -191,5 +211,5 @@ Checklist
 - Add info to `./website/package/plugin-name.md`
 - Add entry to sidebar in `./website/.vitepress/config.ts`
 - `npm run build` and test with example
-- Publish by merging to `master` (see Publishing). The workflow pushes the tag, like `@threepipe/plugin-name-0.0.1`
+- Publish with a release pull request into `master` (see Publishing). The workflow pushes the tag, like `@threepipe/plugin-name-0.0.1`
 - Update core CHANGELOG.md with link to new package. 

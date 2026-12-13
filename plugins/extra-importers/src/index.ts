@@ -25,11 +25,15 @@ import {BVH, BVHLoader} from 'three/examples/jsm/loaders/BVHLoader.js'
 import {Chunk, VOXLoader, VOXMesh} from 'three/examples/jsm/loaders/VOXLoader.js'
 import {MDD, MDDLoader} from 'three/examples/jsm/loaders/MDDLoader.js'
 import {PCDLoader} from 'three/examples/jsm/loaders/PCDLoader.js'
-import {TiltLoader} from 'three/examples/jsm/loaders/TiltLoader.js'
 import {VRMLLoader} from 'three/examples/jsm/loaders/VRMLLoader.js'
 import {LDrawLoader} from 'three/examples/jsm/loaders/LDrawLoader.js'
 import {VTKLoader} from 'three/examples/jsm/loaders/VTKLoader.js'
 import {XYZLoader} from 'three/examples/jsm/loaders/XYZLoader.js'
+import {AmbientCGZipLoader} from './AmbientCGZipLoader'
+import {PolyhavenMaterialGLTFLoader} from './PolyhavenMaterialGLTFLoader'
+
+export {PolyhavenMaterialGLTFLoader} from './PolyhavenMaterialGLTFLoader'
+export {AmbientCGZipLoader, AmbientCGMaterialMaps, parseAmbientCGFileName, pickAmbientCGMapFiles, findAmbientCGHDRIFile, ambientCGMaterialParameters, type AmbientCGMapFile} from './AmbientCGZipLoader'
 
 // 3ds
 /**
@@ -160,15 +164,6 @@ export class PCDLoadPlugin extends BaseImporterPlugin {
     }, ['pcd'], ['application/pcd'], false)
 }
 
-// tilt
-/**
- * Adds support for loading Tilt brush `.tilt`, `application/tilt` files and data uris
- */
-export class TiltLoadPlugin extends BaseImporterPlugin {
-    public static readonly PluginType = 'TiltLoadPlugin'
-    protected _importer = new Importer(TiltLoader, ['tilt'], ['application/tilt'], false)
-}
-
 // vrml
 /**
  * Adds support for loading VRML `.wrl`, `model/vrml` files and data uris
@@ -229,6 +224,31 @@ export class XYZLoadPlugin extends BaseImporterPlugin {
     }, ['xyz'], ['text/plain+xyz'], false)
 }
 
+// ambientCG
+/**
+ * Adds support for loading [ambientCG](https://ambientcg.com) zips with `fileExtension: 'acgzip'`: a material zip (like
+ * `Fabric087_1K-JPG.zip`) as a {@link PhysicalMaterial}, an HDRI zip (like `NightEnvironmentHDRI011_1K.zip`) as its HDR
+ * texture. A plain `.zip` loads as before. See {@link AmbientCGZipLoader}.
+ */
+export class AmbientCGLoadPlugin extends BaseImporterPlugin {
+    public static readonly PluginType = 'AmbientCGLoadPlugin'
+    protected _importer = new Importer<AmbientCGZipLoader>(AmbientCGZipLoader, ['acgzip'], [], true, (l, assetImporter) => {
+        if (l) l.importer = assetImporter // it loads the files in the zip
+        return l
+    })
+}
+
+// Poly Haven
+/**
+ * Adds support for loading a [Poly Haven](https://polyhaven.com/textures) material glTF as a {@link PhysicalMaterial}, with
+ * `fileExtension: 'phmatgltf'` (from Poly Haven's CDN or a copy of the glTF with its files). See
+ * {@link PolyhavenMaterialGLTFLoader}.
+ */
+export class PolyhavenMaterialLoadPlugin extends BaseImporterPlugin {
+    public static readonly PluginType = 'PolyhavenMaterialLoadPlugin'
+    protected _importer = new Importer(PolyhavenMaterialGLTFLoader, ['phmatgltf'], [], true)
+}
+
 export const extraImportPlugins = [
     TDSLoadPlugin,
     ThreeMFLoadPlugin,
@@ -239,9 +259,10 @@ export const extraImportPlugins = [
     VOXLoadPlugin,
     MDDLoadPlugin,
     PCDLoadPlugin,
-    TiltLoadPlugin,
     VRMLLoadPlugin,
     LDrawLoadPlugin,
     VTKLoadPlugin,
     XYZLoadPlugin,
+    AmbientCGLoadPlugin,
+    PolyhavenMaterialLoadPlugin,
 ] as const

@@ -2,7 +2,7 @@
 
 Integration and plugin for [threepipe](https://threepipe.org/) to render 3D scenes as SVG Files using [three-svg-renderer](https://github.com/LokiResearch/three-svg-renderer)
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/svg-renderer) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/svg-renderer) &mdash;
 [Examples](https://threepipe.org/examples/?q=svg#three-svg-renderer-plugin/) &mdash;
 [API Reference](https://threepipe.org/docs/)
 

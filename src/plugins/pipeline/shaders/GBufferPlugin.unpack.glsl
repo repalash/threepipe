@@ -44,7 +44,7 @@ uniform sampler2D tGBufferFlags;
 #endif
 ivec4 getGBufferFlags(const in vec2 uv){
     #if defined(GBUFFER_HAS_FLAGS) && GBUFFER_HAS_FLAGS == 1
-    return ivec4(texture2D(tGBufferFlags, uv) * 255.);
+    return ivec4(texture2D(tGBufferFlags, uv) * 255. + 0.5);
     #else
     return ivec4(1);
     #endif
