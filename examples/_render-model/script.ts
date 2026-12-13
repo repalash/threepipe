@@ -60,7 +60,7 @@ const kind = query.get('kind') ?? 'model'
 // place, their travel on the ground taken out, so the video loops where it stands
 const avatarUrl = query.get('avatar') ?? undefined
 const rootMotion = query.get('rootMotion') ?? 'none'
-const MAX_CLIP_SECONDS = 10
+const MAX_CLIP_SECONDS = 8 // as long as an animated model's turntable at most
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
 const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1], material: [0, 0.35, 1]}
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
@@ -259,8 +259,14 @@ async function renderAnimation(viewer: ThreeViewer, recorder: CanvasRecorderPlug
     camera.controlsMode = ''
     camera.userData.autoLookAtTarget = true
     camera.fov = 30
-    camera.position.set(...DIRECTIONS.model as [number, number, number]).normalize().multiplyScalar(radius / Math.sin(camera.fov * Math.PI / 360) * 1.02).add(center)
+    const distance = radius / Math.sin(camera.fov * Math.PI / 360) * 1.02
+    camera.position.set(...DIRECTIONS.model as [number, number, number]).normalize().multiplyScalar(distance).add(center)
     camera.target.copy(center)
+    // the near and far planes around the whole motion: the scene's automatic ones measure a skinned mesh in its rest pose,
+    // so a clip that moves the body towards the camera (a sit-down, a turn) would be cut by the near plane
+    camera.autoNearFar = false
+    camera.minNearPlane = camera.near = Math.max(0.01, (distance - radius) * 0.5)
+    camera.maxFarPlane = camera.far = distance + radius * 4
     camera.setDirty()
     const progressive = viewer.getPlugin(ProgressivePlugin)!
     progressive.maxFrameCount = 64
