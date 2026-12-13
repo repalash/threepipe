@@ -15,6 +15,7 @@
         "plugins/svg-renderer/src/three-svg-renderer/**",
         "plugins/svg-renderer/src/three-mesh-halfedge/**",
         "plugins/blend-importer/src/js-blend/**",
+        "plugins/draco-js/src/dracojs/**",
         "src/assetmanager/import/OBJLoader2.ts",
         "src/assetmanager/import/MTLLoader2.ts",
         "src/three/controls/PivotControls.ts"
