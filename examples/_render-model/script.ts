@@ -218,7 +218,8 @@ function previewObjects(viewer: ThreeViewer, material?: any) {
  */
 function inPlace(clip: AnimationClip) {
     const track = clip.tracks.find(t => t.name.endsWith('.position'))
-    if (!track) return clip
+    // a key per time (linear or step); a cubic spline's values also hold its tangents: left as it is
+    if (!track || track.values.length !== track.times.length * 3) return clip
     const v = track.values, n = v.length / 3, times = track.times, t0 = times[0], span = times[n - 1] - t0 || 1
     const dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2]
     for (let i = 0; i < n; i++) {

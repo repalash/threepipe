@@ -67,8 +67,9 @@ const kinds = args.kinds.split(',')
 const only = args.only?.split(',')
 const all = [...avatarsOf(paths), ...animalsOf(paths), ...clipsOf(paths)]
 const chosen = all.filter(i => kinds.includes(i.kind) && (!only || only.includes(i.name)))
-// the clips' rows point at their reference avatars: those are built with them
-const references = new Set(chosen.filter(i => i.kind === 'clip').map(i => REFERENCE_AVATARS[i.rig]))
+// the reference avatars are built with any clip (its row points at its avatar) and any avatar (which clips it plays is
+// measured against them); their files are cached, so this costs a run little
+const references = new Set(chosen.some(i => i.kind === 'clip' || i.kind === 'avatar') ? Object.values(REFERENCE_AVATARS) : [])
 const items = all.filter(i => chosen.includes(i) || i.kind === 'avatar' && references.has(i.name))
 const upstream = rel => path.join(args.src, rel)
 setContext({built: BUILT, upstream, force: args.force})

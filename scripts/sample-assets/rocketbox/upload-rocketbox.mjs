@@ -49,6 +49,12 @@ if (!args.apply) {
     process.exit(0)
 }
 
+// a/ folders come with cloud PR #327 (`cloud:upload -- <folder> a/ --folder`): without it the files would go up one by one
+// as a/<name>, at other URLs than the rows have
+if (!args['previews-only'] && !fs.readFileSync(UPLOAD, 'utf8').includes("'--folder'")) {
+    console.error(`${path.relative(process.cwd(), UPLOAD)} has no a/ folders yet (--folder): merge the cloud's a/ folders (#327) first, or upload only the previews (--previews-only)`)
+    process.exit(1)
+}
 const upload = (...a) => execFileSync(process.execPath, [UPLOAD, ...a], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']})
 if (!args['previews-only']) {
     let done = 0
