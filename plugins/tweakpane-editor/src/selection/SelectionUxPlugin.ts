@@ -131,8 +131,8 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     readonly actions: ViewerAction[] = [
         this._action('selectParent', 'Select the parent level', ['Escape', 'Shift+Enter'], () => this.selected.length > 0, () => this.selectParent()),
         this._action('selectChildren', 'Select the parts', 'Enter', () => childTargets(this._modelRoot, this.selected).length > 0, () => this.selectChildren()),
-        this._action('nextSibling', 'Select the next object', 'Tab', () => this.selected.length > 0 && !!siblingTarget(this._modelRoot, this.selected, 1), () => this.selectSibling(1)),
-        this._action('previousSibling', 'Select the previous object', 'Shift+Tab', () => this.selected.length > 0 && !!siblingTarget(this._modelRoot, this.selected, -1), () => this.selectSibling(-1)),
+        this._action('nextSibling', 'Select the next object', 'Tab', () => this._hasSibling(1), () => this.selectSibling(1)),
+        this._action('previousSibling', 'Select the previous object', 'Shift+Tab', () => this._hasSibling(-1), () => this.selectSibling(-1)),
         // with Multi-Select off, Mod+A stays for the page
         this._action('selectAll', 'Select all at the level', 'Mod+A', () => this._multi, () => this.selectAllInScope()),
     ]
@@ -537,11 +537,12 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         const p = this._local(e)
         const hit = this.raycastLeaf(p.x, p.y)
         if (!hit || hit.handle) return
-        // one level inside the selected group. Nothing deeper (a line that is selected): the double click goes on, so the
-        // path tool edits the line
+        // one level inside the selected group. Nothing deeper on a selected curve (a generated line): the double click goes
+        // on, so the path tool edits it
         const tgt = this.resolveTarget(hit.leaf, false, true)
         const sel = this.selected
-        if (!tgt || sel.length === 1 && sel[0] === tgt) return
+        if (!tgt) return
+        if (sel.length === 1 && sel[0] === tgt && (tgt.geometry?.userData as any)?.generationParams?.curve) return
         this.select([tgt])
         e.stopPropagation()
     }
@@ -654,6 +655,13 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
 
     private _onKeyUp = (e: KeyboardEvent) => {
         this._setDeepKey(e.ctrlKey || e.metaKey)
+    }
+
+    /** The level of the selection has another object (the sibling of one object alone at its level is itself) */
+    private _hasSibling(dir: 1 | -1) {
+        const sel = this.selected
+        const next = sel.length ? siblingTarget(this._modelRoot, sel, dir) : null
+        return !!next && next !== sel[0]
     }
 
     /** Ctrl/Cmd for the hover; the keys that select are {@link actions} */

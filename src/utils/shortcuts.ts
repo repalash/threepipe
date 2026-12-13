@@ -132,6 +132,9 @@ const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'H
 const MOVE_WIDGETS = 'select, input[type="range"], ' + ['tree', 'treegrid', 'grid', 'listbox', 'menu', 'menubar', 'radiogroup', 'slider', 'spinbutton', 'tablist', 'toolbar']
     .map(r => `[role="${r}"]`).join(', ')
 
+/** The controls that Space and Enter press */
+const PRESS_CONTROLS = 'button, input, summary, [role="button"], [role="checkbox"]'
+
 /** The controls that Tab moves the focus between */
 const FOCUS_CONTROLS = 'button, select, a[href], input, summary, [role="button"], [role="menuitem"], [role="tab"]'
 
@@ -148,7 +151,7 @@ function keyboardFocused(target: HTMLElement) {
  * The key belongs to the element with the focus: any key typed in a text field ({@link isTextTarget}), Space or Enter
  * on a button, a checkbox, a radio button or another input (they press it), the arrow keys, Home, End, PageUp and
  * PageDown in a widget that moves with them (a select, a range input, a tree, a list box, a menu, tabs, a toolbar…),
- * and Tab on a control that has the focus from the keyboard (Tab moves the focus on; after a mouse click on a button the
+ * Enter on a link, a menu item or a tab (it follows or runs it), and Tab on a control that has the focus from the keyboard (Tab moves the focus on; after a mouse click on a button the
  * focus stays there, not shown, and Tab is free). Keyboard shortcuts leave such a key to the element; other keys
  * (Delete, a letter) on a focused checkbox still run the shortcuts.
  */
@@ -158,5 +161,6 @@ export function isTargetKey(event: KeyboardEvent): boolean {
     if (event.key === 'Tab') return !!target?.closest?.(FOCUS_CONTROLS) && keyboardFocused(target)
     if (MOVE_KEYS.has(event.key)) return !!target?.closest?.(MOVE_WIDGETS)
     if (event.key !== ' ' && event.key !== 'Enter') return false
-    return !!target?.closest?.('button, input, summary, [role="button"], [role="checkbox"]')
+    // Enter also follows a link and runs a menu item or a tab
+    return !!target?.closest?.(event.key === 'Enter' ? PRESS_CONTROLS + ', a[href], [role="menuitem"], [role="tab"]' : PRESS_CONTROLS)
 }
