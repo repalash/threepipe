@@ -1164,7 +1164,7 @@ describe('SelectionUxPlugin', () => {
         expect(names()).toEqual([])
     })
 
-    test('a double click with nothing deeper to select goes on (the path tool edits a selected line)', () => {
+    test('a double click on a selected curve with nothing deeper goes on (the path tool edits it); on a mesh it stops', () => {
         const {ux, canvas, at, lamp, leg1, names} = setup()
         const dbl = (o: Object3D) => {
             const e = ev('dblclick', at(o))
@@ -1173,11 +1173,23 @@ describe('SelectionUxPlugin', () => {
             return stop.mock.calls.length > 0
         }
         ux.select([lamp])
+        expect(dbl(lamp)).toBe(true) // a mesh: a path tool must not edit a line near it
+        expect(names()).toEqual(['Lamp'])
+        ;(lamp as any).geometry.userData.generationParams = {curve: {}} // a generated line
         expect(dbl(lamp)).toBe(false)
         expect(names()).toEqual(['Lamp'])
         ux.select([leg1.parent!.parent as IObject3D])
         expect(dbl(leg1)).toBe(true) // one level in: Legs
         expect(names()).toEqual(['Legs'])
+    })
+
+    test('Tab with one object alone at its level is left to the page (the focus moves)', () => {
+        const {ux, key, table, lamp, wall, names} = setup()
+        lamp.visible = false
+        wall.visible = false
+        ux.select([table])
+        expect(key('Tab')).toBe(false)
+        expect(names()).toEqual(['Table'])
     })
 
     test('the keys are actions in viewer.actions, removed with the plugin', () => {

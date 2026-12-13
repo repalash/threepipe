@@ -666,6 +666,15 @@ describe('ViewerActions without a viewer', () => {
         expect(pressIn(button, 'Tab', 'Tab').defaultPrevented).toBe(false)
         keyboard = false
         expect(pressIn(button, 'Tab', 'Tab').defaultPrevented).toBe(true)
+        // Enter follows a focused link and runs a menu item: no action takes it
+        const enter = action('enter', {shortcut: 'Enter'})
+        const unbindEnter = new ViewerActions().register([enter])
+        for (const sel of ['a[href]', '[role="menuitem"]']) {
+            const el: any = {tagName: 'A', nodeType: 1, closest: (s: string) => s.split(', ').includes(sel) ? el : null}
+            expect(pressIn(el, 'Enter', 'Enter').defaultPrevented).toBe(false)
+        }
+        expect(enter.run).not.toHaveBeenCalled()
+        unbindEnter()
         // the canvas or a div with the focus is no control: the action runs
         expect(pressIn({tagName: 'CANVAS', nodeType: 1, closest: () => null}, 'Tab', 'Tab').defaultPrevented).toBe(true)
         expect(next.run).toHaveBeenCalledTimes(2)
