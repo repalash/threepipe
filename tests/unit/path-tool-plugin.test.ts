@@ -743,6 +743,23 @@ describe('PathToolPlugin', {timeout}, () => {
             expect(curveOf(o)).toBe(lines)
         })
 
+        test('Ctrl-drag a point of a 2D curve with a tilted camera: the handles stay in the plane of the curve', () => {
+            const {plugin, line, drag} = setup({top: true})
+            const o = line(new SplineCurve([new Vector2(-2, 0), new Vector2(0, 1), new Vector2(2, 0)]))
+            plugin.edit(o)
+            drag([0, 1, 0], [1, 2, 0], {ctrlKey: true})
+            const curve = curveOf(o)
+            const {next, prev} = tp.getCurvePointHandles(curve, 3)
+            const at = (i: number) => {
+                const q = plugin.getPoints()[i].vec
+                return [q.x, q.y]
+            }
+            expect(at(next!)[0]).toBeCloseTo(1)
+            expect(at(next!)[1]).toBeCloseTo(2)
+            expect(at(prev!)[0]).toBeCloseTo(-1)
+            expect(at(prev!)[1]).toBeCloseTo(0)
+        })
+
         test('Smooth all and Sharp all: each point, the points stay; Esc cancels a Ctrl-drag', async() => {
             const {plugin, line, press, ev, screen, key, undoManager} = setup()
             const o = line(bezierPath())

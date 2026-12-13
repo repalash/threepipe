@@ -1175,12 +1175,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
         const origin = this._world(object, point.vec)
         const camera = this._viewer!.scene.mainCamera
         let plane: ScreenHandleDrag['plane']
-        if (!(point.vec as Vector3).isVector3) {
-            // a 2D curve is in the xy plane of the object
-            // the normal matrix: with a sheared world matrix (a rotated child of a non-uniform scale) the z axis is not the normal
-            const n = new Vector3(0, 0, 1).applyMatrix3(new Matrix3().getNormalMatrix(object.matrixWorld)).normalize()
-            if (Math.abs(n.dot(camera.getWorldDirection(new Vector3()))) > 0.15) plane = new Plane().setFromNormalAndCoplanarPoint(n, origin)
-        } else {
+        if (!(point.vec as Vector3).isVector3) plane = this._planeOf2D(object, origin)
+        else {
             // the height stays while Shift is held: a level plane through the point now, or the camera plane at its height
             // when the camera looks along the floor
             plane = (e, current) => e.shiftKey && Math.abs(camera.getWorldDirection(new Vector3()).y) > 0.2 ?
@@ -1272,6 +1268,17 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
     }
 
     /**
+     * The plane of a 2D curve (the xy plane of the object) through a world point, for a drag of one of its points;
+     * undefined (the plane facing the camera) when the camera looks along it
+     */
+    private _planeOf2D(object: IObject3D, origin: Vector3): Plane | undefined {
+        // the normal matrix: with a sheared world matrix (a rotated child of a non-uniform scale) the z axis is not the normal
+        const n = new Vector3(0, 0, 1).applyMatrix3(new Matrix3().getNormalMatrix(object.matrixWorld)).normalize()
+        const view = this._viewer!.scene.mainCamera.getWorldDirection(new Vector3())
+        return Math.abs(n.dot(view)) > 0.15 ? new Plane().setFromNormalAndCoplanarPoint(n, origin) : undefined
+    }
+
+    /**
      * Ctrl-drag (Cmd on a Mac) of an anchor: pull out new handles, as the bend tool of Figma. The handle towards the next
      * anchor follows the pointer, the other one is its mirror; a click makes the point a corner. One undo step; a line
      * or a spline becomes cubic Beziers first.
@@ -1298,6 +1305,8 @@ export class PathToolPlugin extends AViewerPluginSync<PathToolPluginEventMap> {
             this._changed(object, 'move', false)
         }
         const drag = this._pull(this._world(object, a), s, set, {before, object})
+        // the handles of a 2D curve stay in its plane, not on the level plane of the pen
+        if (!(a as Vector3).isVector3) drag.plane = this._planeOf2D(object, drag.origin)
         const {end, restore} = drag
         // a cancel (Esc, an undo) restores the press state first: no corner then
         let cancelled = false
