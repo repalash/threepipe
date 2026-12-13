@@ -34,7 +34,7 @@ function occProvider(id: string, extra: any = {}) {
 const shader = (defines: any = {GI_COMPOSER: 1}) => ({
     defines,
     vertexShader: 'void main() {\n#include <uv_vertex>\n}',
-    fragmentShader: 'void main() {\n#include <lights_fragment_maps>\n#include <aomap_fragment>\nvec3 totalDiffuse = vec3(0.0);\n}',
+    fragmentShader: 'void main() {\n#include <lights_fragment_maps>\n#include <lights_fragment_end>\n#include <aomap_fragment>\nvec3 totalDiffuse = vec3(0.0);\n}',
 })
 
 test('one composer per viewer; the extension comes with the first provider and goes with the last', () => {
@@ -74,10 +74,13 @@ test('environment light by priority, occlusion as the minimum; the define and th
     expect(f).toContain('uniform float aScale;')
     expect(f).not.toContain('offScale')
     // b (priority 2) is tried before a; the occlusion is not applied where a's light includes it
-    expect(f.indexOf('// b')).toBeLessThan(f.indexOf('// a'))
+    expect(f.indexOf('{ // b')).toBeLessThan(f.indexOf('{ // a'))
     expect(f).toContain('giEnvOwned = 1.0;')
     expect(f).toMatch(/if \(giEnvOwned < 0\.5\) \{\s*\{ \/\/ v/)
-    expect(f.indexOf('#include <lights_fragment_maps>')).toBeLessThan(f.indexOf('float giEnvOwned'))
+    // the flags are globals; the block goes in between the environment light and its use
+    expect(f.indexOf('float giEnvOwned')).toBeLessThan(f.indexOf('void main()'))
+    expect(f.indexOf('#include <lights_fragment_maps>')).toBeLessThan(f.indexOf('{ // b'))
+    expect(f.indexOf('{ // v')).toBeLessThan(f.indexOf('#include <lights_fragment_end>'))
     // without SSGI, the occlusion applies after the AO map
     expect(f.indexOf('#include <aomap_fragment>')).toBeLessThan(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;'))
     expect(f.indexOf('reflectedLight.indirectDiffuse *= giOcclusion;')).toBeLessThan(f.indexOf('vec3 totalDiffuse'))
@@ -92,6 +95,16 @@ test('environment light by priority, occlusion as the minimum; the define and th
     expect(s2.fragmentShader).not.toContain('*= giOcclusion')
     c.unregister(c.providers[0])
     expect(ext.extraDefines.GI_COMPOSER()).toBe(undefined)
+})
+
+test('the block goes in also when another extension expanded lights_fragment_maps (AnisotropyPlugin)', () => {
+    const c = GIComposer.Get(mockViewer())
+    c.register(envProvider('a', 1))
+    const s = shader()
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', 'iblIrradiance += vec3(1.0); // expanded')
+    c.materialExtension.shaderExtender(s, {})
+    expect(s.fragmentShader.indexOf('// expanded')).toBeLessThan(s.fragmentShader.indexOf('{ // a'))
+    expect(s.fragmentShader.indexOf('{ // a')).toBeLessThan(s.fragmentShader.indexOf('#include <lights_fragment_end>'))
 })
 
 test('a provider applies only to the materials it accepts', () => {

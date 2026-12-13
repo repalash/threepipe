@@ -48,8 +48,8 @@ export interface GIEnvProvider {
 /**
  * Combines the indirect light of several GI modules in one material patch.
  *
- * Each module registers a {@link GIEnvProvider}; the composer adds one block of shader code after
- * `#include <lights_fragment_maps>`:
+ * Each module registers a {@link GIEnvProvider}; the composer adds one block of shader code before
+ * `#include <lights_fragment_end>` (after the environment light of three.js, before it is applied):
  * - the environment light of a pixel comes from the active provider with the highest priority that has a value for
  *   it, else it stays three.js's IBL;
  * - where a provider gives it, the environment reflection is scaled by that light / the open-sky light (specular
@@ -136,7 +136,13 @@ export class GIComposer {
             if (vPars) shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', vPars + '\n', {prepend: true})
             if (vMain) shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <uv_vertex>', '\n' + vMain + '\n', {append: true})
             const fPars = active.map(p => p.fragmentPars ?? '').join('\n')
-            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'void main()', fPars + '\n', {prepend: true})
+            // Globals, so they are declared wherever the block below goes in: SSGI's patch reads them.
+            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, 'void main()', `
+// GI composer (GIComposer.ts): where the environment light comes from a provider that includes the occlusion (and the
+// bounce) of the scene, and the occlusion of the occlusion providers
+float giEnvOwned = 0.0, giBounceOwned = 0.0, giOcclusion = 1.0, giSpecVisibility = 1.0;
+${fPars}
+`, {prepend: true})
             const envBlocks = active.filter(p => p.fragmentSample).map(p => `
     if (giEnvSet < 0.5) { // ${p.id}
         vec4 giEnvSample = vec4(0.0);
@@ -156,9 +162,10 @@ export class GIComposer {
         giOcclusion = min(giOcclusion, giOccSample.x);
         giSpecVisibility = min(giSpecVisibility, giOccSample.y);
     }`).join('\n')
-            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <lights_fragment_maps>', `
+            // Before lights_fragment_end, which applies iblIrradiance and radiance. Not after lights_fragment_maps:
+            // AnisotropyPlugin replaces that include with the expanded chunk before this runs (it has a higher priority).
+            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <lights_fragment_end>', `
 // GI composer: the environment light and its occlusion from the GI modules (GIComposer.ts)
-float giEnvOwned = 0.0, giBounceOwned = 0.0, giOcclusion = 1.0, giSpecVisibility = 1.0;
 #if defined( RE_IndirectDiffuse ) && defined( USE_ENVMAP )
 {
     vec3 giOpenSky = iblIrradiance;
@@ -179,7 +186,7 @@ ${envBlocks}
 #endif
 ${occBlocks ? `if (giEnvOwned < 0.5) {${occBlocks}
 }` : ''}
-`, {append: true})
+`, {prepend: true})
             // Without SSGI (its patch applies the occlusion), apply it after the material's AO map: before the line
             // after aomap_fragment, which no other plugin replaces (SSAOPlugin replaces aomap_fragment and keeps the
             // include only in a branch for transmission, so code appended to the include ran for glass only).
