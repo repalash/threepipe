@@ -75,6 +75,13 @@ async function connect() {
     throw last
 }
 
+/**
+ * A file of the catalog as the page loads it: before the upload, the copy in --out (served with CORS at --models) for our
+ * buckets' URLs (samples, and a/ files and folders of the files host); after it, or without --models, the URL itself.
+ */
+const localUrl = url => !args.models ? url : url.startsWith(`${SAMPLES}/`) ? `${args.models}/samples/${url.slice(SAMPLES.length + 1)}` :
+    url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${url.slice(FILES.length + 3)}` : url
+
 const ffmpeg = (...a) => execFileSync(args.ffmpeg, ['-v', 'error', '-y', ...a], {stdio: ['ignore', 'ignore', 'inherit']})
 const FRAMES = ['-framerate', String(FRAME_RATE), '-start_number', '1', '-i']
 // the solid backgrounds of the turntables without alpha: the name in the file name, and the colour
@@ -286,10 +293,11 @@ async function openBrowser() {
 const RESTART_EVERY = 100
 /**
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
- * environment around a chrome and a matte ball, a material on the shader ball. No renderer for a texture or a page yet:
+ * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
+ * (its metadata.preview_model), from a fixed view. No renderer for a texture or a page yet:
  * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
  */
-const RENDERERS = {model: 'model', environment: 'environment', material: 'material'}
+const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation'}
 const renderKind = row => RENDERERS[row.kind]
 const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
 // the dev server serving the page stopped: every asset after it would fail, so the run ends (rerun it, it continues)
@@ -329,8 +337,11 @@ for (const row of catalog.rows) {
             fs.rmSync(frames, {recursive: true, force: true})
             fs.mkdirSync(frames, {recursive: true})
             // the uploaded file, or the one in --out (served with CORS) before an upload
-            const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
-            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}`, {timeout: 120_000})
+            const model = row.linked ? row.url : localUrl(row.url)
+            // an animation plays on its model (metadata.preview_model), its walks in place
+            const {preview_model: previewModel, root_motion: rootMotion} = JSON.parse(row.metadata ?? '{}')
+            const animationQuery = kind === 'animation' ? `&avatar=${encodeURIComponent(localUrl(previewModel?.url ?? ''))}&rootMotion=${rootMotion ?? 'none'}` : ''
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}${animationQuery}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             let timer
             const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) => {

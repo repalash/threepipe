@@ -12,7 +12,7 @@
 import fs from 'node:fs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation']
 /** Columns of an asset row that are copied as they are */
 const COPY = ['kind', 'source', 'name', 'label', 'license', 'source_url', 'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly']
 /** A file's own fields (threepipe_asset_files); anything else of a file goes into its metadata */

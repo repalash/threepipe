@@ -6,6 +6,7 @@
 //
 //   npm run cloud:upload -- <out>/samples samples/           models, write-once
 //   npm run cloud:upload -- <out>/p/samples p/samples/       thumbnails, videos, screenshots, can be redone
+//   <out>/a/<id>/                                            a/ folders of the files host (rocketbox/upload-rocketbox.mjs)
 //   npm run assets:insert -- --out <out> [--api <url>] [--token-file <file>] [--remote] [--apply] [--purge]
 //
 // --remote checks that each file answers on its URL (after the upload) instead of in --out, for a catalog.json whose
@@ -33,7 +34,7 @@ const D1_MAX_PARAMS = 100 // bound parameters in one statement (Cloudflare's lim
 const AT_ONCE = 4
 
 // our URLs and where the file is in --out
-const LOCAL = [['https://samples.threepipe.org/', 'samples/'], ['https://files.threepipe.org/p/samples/', 'p/samples/']]
+const LOCAL = [['https://samples.threepipe.org/', 'samples/'], ['https://files.threepipe.org/p/samples/', 'p/samples/'], ['https://files.threepipe.org/a/', 'a/']]
 const localOf = url => {
     const at = LOCAL.find(([prefix]) => url.startsWith(prefix))
     return at && path.join(args.out, at[1], decodeURIComponent(url.slice(at[0].length)))
