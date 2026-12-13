@@ -17,6 +17,8 @@ export {snapObject, snapObjectPixels, snapObjectToCanvas, snapPixelsToCanvas, Sn
 export type {SnapObjectOptions, SnapObjectPixels, SnapObjectToneMapping} from './snapObject'
 export {ViewHelper2, type GizmoOrientation, type DomPlacement} from './ViewHelper2'
 export {CurvePath3} from './curve'
+export {getCurveEditPoints, getCurveVectors, snapshotCurve, restoreCurve, curvePointMover, setCurveEditPoint, getCurveSegments, canAddCurvePoints, addCurvePoint, removeCurvePoint, getCurveEnds, extendCurve, closeCurve, cloneCurve, updateCurveArcLengths, curveToBezier, getCurvePointHandles, isCurvePointSmooth, setCurvePointSmooth, setCurveSmooth} from './curve-edit'
+export type {CurveEditPoint, CurveSegment, CurveSnapshot, CurveVector, SetCurvePointOptions, CurveEnds, ExtendCurveOptions, CloseCurveOptions, CurvePointHandles} from './curve-edit'
 export {getFittingDistance} from './camera'
 
 // export {} from './constants'
