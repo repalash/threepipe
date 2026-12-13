@@ -126,12 +126,12 @@ const VIEWERS = {
     // bone names plays it. A clip that travels on the ground (root_motion xy: walks, runs) plays in place, like its video
     animation: {
         one: 'Animation', many: 'Animations', threepipe: true, open: 'Play in 3D',
-        meta: r => [r.metadata?.duration ? r.metadata.duration.toFixed(1) + ' s' : '', size(r.size)],
+        meta: r => [size(r.size)], // a card has no metadata: the duration is in the panel
         live: (f, a) => MODEL_FORMATS.has(f) && /^https:\/\//.test(a.m.preview_model?.url || ''),
         start: startAnimation,
         bar: animationBar,
         reset: () => frameAnimation(),
-        code: (r, main) => animationCode(r.metadata || {}, main.url),
+        code: (r, main) => animationCode({...r.metadata, tags: r.tags}, main.url),
     },
     // an html or md page in a frame (files.threepipe.org renders a .md file for a frame), with a link to open it
     page: {
@@ -212,6 +212,7 @@ const ROWS = [
     {title: 'Models', text: 'glTF showcase models, with turntables', query: {kind: 'model', tag: 'showcase'}, see: {kind: 'model', tag: ['showcase']}},
     {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment', order: '-created'}, see: {kind: 'environment', order: '-created'}, wide: true},
     {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material', order: '-created'}, see: {kind: 'material', order: '-created'}},
+    {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
 const HERO = ' free 3D models, procedural models and worlds, environments and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
@@ -326,12 +327,12 @@ async function drawPanel() {
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
         m.width && m.height && ['Size', m.width + ' × ' + m.height + ' px'],
-        m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
+        r.kind !== 'animation' && m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
         m.views && m.views.length && ['Views', m.views.map(v => v.label || v.name || 'camera').join(', ')],
         m.extensions && m.extensions.length && ['Extensions', m.extensions.join(', ')],
         m.exposure && m.exposure !== 1 && ['Preview exposure', String(m.exposure)],
         // an animation: what it is made for and how it moves
-        r.kind === 'animation' && m.duration && ['Duration', m.duration + ' s' + (m.frames ? ' (' + m.frames + ' frames at ' + (m.fps || 30) + ' fps)' : '')],
+        r.kind === 'animation' && m.duration && ['Duration', (+m.duration).toFixed(1) + ' s' + (m.frames ? ' (' + m.frames + ' frames at ' + (m.fps || 30) + ' fps)' : '')],
         r.kind === 'animation' && m.rig && ['Rig', m.rig + (m.preview_model?.key ? ', made on ' + m.preview_model.key.split('/').pop() : '')],
         r.kind === 'animation' && m.root_motion && ['Root motion', {none: 'none (in place)', xy: 'on the ground (xy)', xyz: 'on the ground and in height (xyz)'}[m.root_motion] || m.root_motion],
         r.kind === 'animation' && m.loop !== undefined && ['Loops', m.loop ? 'yes' : 'no'],
@@ -599,7 +600,8 @@ function animationBar() {
 /** The code that plays it: the model, the clip on it, the plugin that plays the clips of what is added */
 function animationCode(m, url) {
     const model = m.preview_model?.url || 'model.glb'
-    return 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
+    return (/meshopt/.test(JSON.stringify(m.tags || [])) ? 'await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize()\n' : '')
+        + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
         + '// the clip binds by bone names: any model with the same skeleton plays it (here the one it was made on)\n'
         + 'const clip = (await viewer.import(' + lit(url) + ')).animations[0]\n'
         + 'const model = await viewer.import(' + lit(model) + ')\n'
