@@ -14,7 +14,9 @@
 //   video-<size>.mp4                                                           a model with its own background
 // `video_url` is video-512-dark.mp4 or video-512.mp4; for the light version replace `-dark` with `-light`. All are in
 // `metadata.videos` and `metadata.thumbnails`. Frames come as PNG from a render with twice the pixels of the largest video.
-// The driver uses one tab: closing a page restarts the server.
+// The driver uses one tab: closing a page restarts the server. Several runs can render at once (each with its own --only
+// list: their temporary frames are their own); each rewrites catalog.json, so a last run without --only (it skips what is
+// rendered) leaves it with every row's URLs.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -107,6 +109,9 @@ function encodeVideos(frames, dir, sizes, hasBackground) {
 
 const ij = (...a) => execFileSync('ij', a, {encoding: 'utf8', maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'pipe']})
 const HEVC_DIR = '~/threepipe-hevc'
+// this run's own frames, here and on the Mac: several runs (disjoint --only lists) can render at once
+const RUN = `run-${process.pid}`
+const MAC_RUN = `${HEVC_DIR}/${RUN}`
 
 /** Runs a command on the Mac, also when the relay turns it into a background job. */
 async function onMac(command, seconds = 280) {
@@ -150,7 +155,7 @@ function ijFile(verb, file) {
 /** The alpha videos for Safari: the frames at each size go to the Mac, one model and size at a time, and the file comes back. */
 async function encodeHevc(frames, dir, sizes) {
     for (const s of sizes) {
-        const scaled = path.join(os.tmpdir(), `render-catalog-frames-${s}`)
+        const scaled = path.join(os.tmpdir(), `render-catalog-frames-${RUN}-${s}`)
         fs.rmSync(scaled, {recursive: true, force: true})
         fs.mkdirSync(scaled, {recursive: true})
         ffmpeg(...FRAMES, path.join(frames, 'frame_%05d.png'), '-vf', `scale=${s}:${s}:flags=lanczos`, '-start_number', '1', path.join(scaled, 'f%05d.png'))
@@ -165,17 +170,17 @@ async function encodeHevc(frames, dir, sizes) {
         execFileSync('tar', ['cf', tar, '-C', scaled, '.'])
         // in parts: the relay refuses a large upload
         execFileSync('split', ['-b', '32m', tar, `${tar}.part-`])
-        await onMac(`cd ${HEVC_DIR} && rm -rf frames frames.tar* out.mov* && mkdir frames`)
+        await onMac(`rm -rf ${MAC_RUN} && mkdir -p ${MAC_RUN}/frames`)
         const parts = fs.readdirSync(path.dirname(tar)).filter(f => f.startsWith(`${path.basename(tar)}.part-`)).sort()
         for (const part of parts) {
-            ijFile(['put', `${HEVC_DIR}/frames.tar.${part.split('.part-')[1]}`], path.join(path.dirname(tar), part))
+            ijFile(['put', `${MAC_RUN}/frames.tar.${part.split('.part-')[1]}`], path.join(path.dirname(tar), part))
             fs.rmSync(path.join(path.dirname(tar), part))
         }
-        await onMac(`cd ${HEVC_DIR} && cat frames.tar.* | tar xf - -C frames && ./encode-hevc-alpha frames out.mov 0.7 0.9 && rm -rf frames frames.tar.*`)
+        await onMac(`cd ${MAC_RUN} && cat frames.tar.* | tar xf - -C frames && ../encode-hevc-alpha frames out.mov 0.7 0.9 && rm -rf frames frames.tar.*`)
         const out = path.join(dir, `video-${s}-alpha.mov`)
         const fd = fs.openSync(out, 'w')
         try {
-            execFileSync('ij', ['get', `${HEVC_DIR}/out.mov`], {stdio: ['ignore', fd, 'pipe']})
+            execFileSync('ij', ['get', `${MAC_RUN}/out.mov`], {stdio: ['ignore', fd, 'pipe']})
         } finally {
             fs.closeSync(fd)
         }
@@ -263,7 +268,7 @@ let rendererChecked = false
 class SoftwareRenderer extends Error { constructor(renderer) { super(`software renderer: ${renderer}`) } }
 let softwareRenderer = false
 const sizes = args['video-sizes'].split(',').map(Number)
-const frames = path.join(os.tmpdir(), 'render-catalog-frames')
+const frames = path.join(os.tmpdir(), `render-catalog-frames-${RUN}`)
 let done = 0
 const size = parseInt(args.size)
 // One tab for all models: closing a page restarts the server, so it stays open and goes to the next model.

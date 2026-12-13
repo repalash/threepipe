@@ -75,11 +75,15 @@ export const CLIP_VARIANTS = {
 export function clipsOf(paths) {
     return paths.map(p => /^Assets\/Animations\/all_animations_max_motextr_(static|xy|xyz)\/([^/]+?)(\.max)?\.fbx$/i.exec(p))
         .filter(Boolean).map(m => {
-            const name = m[2]
-            const rig = /^f_/.test(name) ? 'female' : /^m_/.test(name) ? 'male' : null
-            return {kind: 'clip', name, variant: m[1], path: m[0], rig, category: clipCategory(name)}
+            // five upstream names have a space (`f_social loafing_left`): the catalog's names and the file names are slugs
+            const id = m[2], name = slugOf(id)
+            const rig = /^f_/.test(id) ? 'female' : /^m_/.test(id) ? 'male' : null
+            return {kind: 'clip', name, id, variant: m[1], path: m[0], rig, category: clipCategory(id)}
         }).sort((a, b) => a.name.localeCompare(b.name))
 }
+
+/** A name for the catalog and for paths: letters, digits, dot, dash and underscore (build-catalog's slugOf, for ASCII names) */
+export const slugOf = name => name.replace(/[^A-Za-z0-9._-]+/g, '-')
 
 /** A clip's category from its name (ch-bas' catalog.mjs animationCategory) */
 export function clipCategory(id) {
@@ -103,7 +107,7 @@ export const REFERENCE_AVATARS = {female: 'Female_Adult_01', male: 'Male_Adult_0
 /** A label from an upstream name: Female_Adult_01 → Female Adult 01, f_walk_neutral_01 → Walk neutral 01 (female) */
 export function labelOf(item) {
     if (item.kind !== 'clip') return item.name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2')
-    const words = item.name.replace(/^[fm]_/, '').replace(/[_ ]+/g, ' ').trim()
+    const words = (item.id ?? item.name).replace(/^[fm]_/, '').replace(/[_ -]+/g, ' ').trim()
     return `${words[0].toUpperCase()}${words.slice(1)} (${item.rig})`
 }
 

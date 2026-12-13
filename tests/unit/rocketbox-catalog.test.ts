@@ -24,6 +24,7 @@ describe('rocketbox sources', () => {
         'Assets/Animations/all_animations_max_motextr_xy/f_walk_neutral_01.max.fbx',
         'Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx',
         'Assets/Animations/all_animations_max_motextr_xyz/m_sit_down_chair_01.max.fbx',
+        'Assets/Animations/all_animations_max_motextr_static/f_social loafing_left.max.fbx',
     ]
     test('avatars: one per folder with its Export FBX, stray copies skipped', () => {
         const avatars = rb.avatarsOf(paths)
@@ -41,6 +42,8 @@ describe('rocketbox sources', () => {
     })
     test('clips: the variant from the folder, the rig from the prefix', () => {
         expect(rb.clipsOf(paths).map((c: any) => [c.name, c.variant, c.rig, c.category])).toEqual([
+            // a name with a space is a slug; its category reads the upstream name
+            ['f_social-loafing_left', 'static', 'female', 'sit'],
             ['f_walk_neutral_01', 'xy', 'female', 'locomotion'],
             ['m_idle_neutral_01', 'static', 'male', 'idle'],
             ['m_sit_down_chair_01', 'xyz', 'male', 'sit'],
@@ -52,6 +55,7 @@ describe('rocketbox sources', () => {
     test('labels', () => {
         expect(rb.labelOf({kind: 'avatar', name: 'Dog_GermanShepard_01'})).toBe('Dog German Shepard 01')
         expect(rb.labelOf({kind: 'clip', name: 'f_walk_neutral_01', rig: 'female'})).toBe('Walk neutral 01 (female)')
+        expect(rb.labelOf({kind: 'clip', name: 'f_social-loafing_left', id: 'f_social loafing_left', rig: 'female'})).toBe('Social loafing left (female)')
     })
 })
 
