@@ -204,6 +204,35 @@ describe('RenderManager.maxShadowMaps', () => {
         warn.mockRestore()
     })
 
+    it('counts the map of every spot light, with shadows or not, and takes it off the budget first', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const scene = new tp.Object3D2()
+        const spot = (name: string, intensity: number, castShadow: boolean) => {
+            const l = new tp.SpotLight2(0xffffff, intensity)
+            l.name = name
+            l.castShadow = castShadow
+            l.map = new tp.Texture() // a projected texture: three.js samples it whether the light casts shadows or not
+            scene.add(l)
+            return l
+        }
+        const spotA = spot('spotA', 1000, true), spotB = spot('spotB', 900, true)
+        spot('spotNoShadow', 800, false)
+        const points = [100, 200, 300, 400].map((intensity, i) => {
+            const l = new tp.PointLight2(0xffffff, intensity)
+            l.name = 'point' + i
+            l.castShadow = true
+            scene.add(l)
+            return l
+        })
+        const rm = standIn(32, 6)
+        refresh(rm, scene)
+        // 6 light textures: the 3 spot maps, then 3 shadow maps for the brightest: spotA, spotB, point3
+        expect(rm._shadowBudgetOn).toEqual([spotA, spotB, points[3]])
+        expect(rm._shadowBudgetOff).toEqual([points[2], points[1], points[0]])
+        expect(warn.mock.calls[0][0]).toContain('3 of them taken by spot light maps')
+        warn.mockRestore()
+    })
+
     it('fits on a GPU with 32 textures, and a number or Infinity overrides', () => {
         const {scene} = sceneWithLights(16)
         const rm = standIn(32)

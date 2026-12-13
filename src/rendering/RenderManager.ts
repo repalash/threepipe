@@ -98,10 +98,12 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     }
 
     /**
-     * How many shadow maps a lit material may sample. Every shadow-casting point, spot or directional light adds a shadow
-     * map to the shader of every lit material (a spot light with a `map` adds two), and a GPU allows only
-     * `renderer.capabilities.maxTextures` textures per shader: 16 on Apple GPUs, 32 on most others. Past that, no
-     * shader compiles and nothing is drawn (an imported Blender scene with 16 shadow-casting lights, for example).
+     * How many light textures a lit material may sample. Every shadow-casting point, spot or directional light adds a
+     * shadow map to the shader of every lit material, and every spot light with a `map` adds that map, whether it casts
+     * shadows or not. A GPU allows only `renderer.capabilities.maxTextures` textures per shader: 16 on Apple GPUs, 32 on
+     * most others. Past that, no shader compiles and nothing is drawn (an imported Blender scene with 16 shadow-casting
+     * lights, for example). The spot light maps can't be turned off here: they come off the budget first, and the shadow
+     * maps get the rest.
      *
      * Only visible lights in the layers of the render camera count (each layers mask gets its own budget). Lights over the budget don't cast shadows while rendering: directional lights first, then point and spot lights by
      * intensity, keep their shadows. Their `castShadow` is left as it is in the scene, the UI and exports; it's only
@@ -113,6 +115,16 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
      *
      * `'auto'` (default): `maxTextures` minus {@link SHADOW_TEXTURE_RESERVE}, which leaves room for the maps of a material
      * and the textures of the pipeline. A number sets it; `Infinity` turns the budget off.
+     *
+     * Limits:
+     * - Only {@link render} applies it. A scene rendered with `renderer.render` directly (a CubeCamera, an app's own pass)
+     *   gets every light, and can fail on the same GPU.
+     * - The budget is recomputed when the scene or a light dispatches an update (`setDirty`). Showing or hiding a light or
+     *   its parent, or changing its layers, in code without one leaves the last budget: call {@link shadowBudgetNeedsUpdate}.
+     * - The reserve is an estimate: a material with many maps, and the textures plugins add to it, can still pass the
+     *   limit. The `shaderError` event (`tooManyTextures`) reports it.
+     * - Lights are ranked by `intensity` alone, across types (lux for directional lights, candela for point and spot
+     *   lights), not by their distance or colour.
      */
     get maxShadowMaps(): number | 'auto' {
         return this._maxShadowMaps
@@ -134,7 +146,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     private _shadowBudgetOff: Light[] = []
     private _shadowBudgetOn: Light[] = [] // the lights that cast shadows in the current budget
     private _shadowBudgetHidden: Light[] = [] // group members other than the first, when their group is off
-    private _shadowBudgets = new Map<number, {off: Light[], on: Light[], hidden: Light[], limit: number, count: number}>() // by the camera's layers mask
+    private _shadowBudgets = new Map<number, {off: Light[], on: Light[], hidden: Light[], limit: number, count: number, spotMaps: number}>() // by the camera's layers mask
     private _shadowUpdate = 0 // counts the shadow map updates made by render()
     private _shadowDrawn = new WeakMap<Light, number>() // the update (_shadowUpdate) each light's shadow map was last drawn in
     private _shadowBudgetsWarned = new Map<number, string>() // the uuids of the lights a warning named, by layers mask
@@ -170,8 +182,9 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             budget = this._computeShadowBudget(scene, camera, max)
             const warned = budget.off.map(l => l.uuid).join()
             if (budget.off.length && this._shadowBudgetsWarned.get(mask) !== warned) {
-                console.warn(`RenderManager: ${budget.count} lights cast shadows, but a shader here can sample only ${max} shadow maps ` +
-                    `(maxShadowMaps, ${this._renderer.capabilities.maxTextures} textures per shader on this GPU). ` +
+                console.warn(`RenderManager: ${budget.count} lights cast shadows, but a shader here can sample only ${max} light textures ` +
+                    `(maxShadowMaps${budget.spotMaps ? `, ${budget.spotMaps} of them taken by spot light maps` : ''}, ` +
+                    `${this._renderer.capabilities.maxTextures} textures per shader on this GPU). ` +
                     `No shadows from the ${budget.off.length} dimmest: ${budget.off.map(l => l.name || l.type).join(', ')}`)
             }
             this._shadowBudgetsWarned.set(mask, warned)
@@ -195,9 +208,13 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
 
     private _computeShadowBudget(scene: IScene, camera: ICamera | undefined, max: number) {
         const casting: Light[] = []
+        // spot lights with a map: three.js samples the map whether the light casts shadows or not (WebGLLights
+        // spotLightMap), so turning their shadows off doesn't free it
+        let spotMaps = 0
         scene.traverseVisible((o: any) => {
-            if (o.isLight && o.castShadow && o.shadow && (o.isDirectionalLight || o.isPointLight || o.isSpotLight) &&
-                (!camera || o.layers.test(camera.layers))) casting.push(o)
+            if (!o.isLight || camera && !o.layers.test(camera.layers)) return
+            if (o.isSpotLight && o.map) spotMaps++
+            if (o.castShadow && o.shadow && (o.isDirectionalLight || o.isPointLight || o.isSpotLight)) casting.push(o)
         })
         // a light, or the lights of one shadowGroup (in scene order), taken or left as a whole
         const units: Light[][] = []
@@ -219,9 +236,9 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         units.sort((a, b) => rank(b) - rank(a) || b[0].intensity - a[0].intensity)
         const off: Light[] = []
         const hidden: Light[] = []
-        let used = 0
+        let used = spotMaps
         for (const unit of units) {
-            const cost = unit.reduce((c, l) => c + ((l as any).isSpotLight && (l as any).map ? 2 : 1), 0)
+            const cost = unit.length // a shadow map per light
             if (used + cost <= max) {
                 used += cost
                 continue
@@ -230,7 +247,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
             hidden.push(...unit.slice(1))
         }
         const offSet = new Set(off)
-        return {off, on: casting.filter(l => !offSet.has(l)), hidden, limit: max, count: casting.length}
+        return {off, on: casting.filter(l => !offSet.has(l)), hidden, limit: max, count: casting.length, spotMaps}
     }
 
     private _reportedPrograms = new WeakSet<object>()
