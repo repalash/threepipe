@@ -39,6 +39,19 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('scan.niixgz')).toBeUndefined()
     })
 
+    it('importFiles loads a two-part extension (nii.gz) dropped with other root files', async() => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true))
+        const loaded: string[] = []
+        ;(importer as any)._loadFile = async(path: string) => {
+            loaded.push(path)
+            return undefined
+        }
+        const file = (name: string) => Object.assign(new File([''], name), {ext: name.split('.').pop()})
+        await importer.importFiles(new Map([['a.nii', file('a.nii')], ['b.nii.gz', file('b.nii.gz')]]) as any)
+        expect(loaded.sort()).toEqual(['a.nii', 'b.nii.gz'])
+    })
+
     it('does not use the loader of a removed importer', () => {
         const importer = new tp.AssetImporter()
         const importerA = new tp.Importer(LoaderA, ['abc'], ['model/abc'], true)
