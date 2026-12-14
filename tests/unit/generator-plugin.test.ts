@@ -380,9 +380,13 @@ describe('GeneratorPlugin building', () => {
         viewer.dispatchEvent({type: 'postFrame'})
         expect(updates).toHaveLength(2)
         expect(updates[1]).toBeCloseTo(1 / 30)
+        recording = 1 / 5 // a 5 fps recording: each frame 0.2 s, not capped
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(updates[2]).toBeCloseTo(0.2)
+        recording = -1
         plugin.animate = false
         viewer.dispatchEvent({type: 'postFrame'})
-        expect(updates).toHaveLength(2)
+        expect(updates).toHaveLength(3)
         // back to the start: built again, at rest
         const before = plugin.resultOf(spun)
         await plugin.resetAnimation()

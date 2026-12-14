@@ -512,15 +512,16 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             return
         }
         const now = performance.now() / 1000
-        let delta = this._lastFrame ? now - this._lastFrame : 1 / 60
+        // the wall time since the last frame, at most 0.1 s (after a pause or a hidden tab, no jump)
+        let delta = this._lastFrame ? Math.min(now - this._lastFrame, 0.1) : 1 / 60
         this._lastFrame = now
-        // a converge-mode video recording steps by its frame time, and waits while a frame converges: nothing moves
-        // then, and the viewer is not set dirty (that would start the frame over and it would never converge)
+        // a converge-mode video recording steps by its frame time (any frame rate), and waits while a frame converges:
+        // nothing moves then, and the viewer is not set dirty (that would start the frame over and it would never converge)
         const d = viewer.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
         if (d && d > 0) delta = d
         this._animating(true)
         if (d === 0) return
-        delta = Math.min(delta, 0.1) * this.animationSpeed
+        delta *= this.animationSpeed
         if (delta === 0) return
         this._time += delta
         for (const l of moving) l.result!.update!(delta, this._time)
