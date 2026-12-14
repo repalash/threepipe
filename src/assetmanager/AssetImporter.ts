@@ -330,9 +330,11 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // files that load together as one asset (IImporter.group), claimed before the files are loaded one by one
         const groups: {importer: IImporter, group: IFileGroup}[] = []
         const claimed = new Set<string>()
+        // only the files allowedExtensions lets in, as for the files loaded one by one
+        const allowed = (file: IFile) => !allowedExtensions || allowedExtensions.includes((file.ext || file.mime || '').toLowerCase())
         for (const importer of this.importers) {
             if (!importer.group) continue
-            const rest = new Map([...files].filter(([path]) => !claimed.has(path)))
+            const rest = new Map([...files].filter(([path, file]) => !claimed.has(path) && allowed(file)))
             if (!rest.size) break
             let found: IFileGroup[] = []
             try {
@@ -357,7 +359,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             const mime = file.mime
             if ((ext || mime) && // todo: files with no extensions are not supported right now. This also includes __MacOSX
                 (allowedExtensions?.includes((ext || mime || '').toLowerCase()) ?? true)) {
-                if (this._isRootFile(ext)) baseFiles.push(path)
+                if (this._isRootFile(ext, undefined, path)) baseFiles.push(path)
                 else altFiles.push(path)
             }
 
@@ -455,8 +457,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             else
                 this._logger('AssetImporter: downloaded', path)
 
-            // loaded from its object url: itemEnd says done for that url, not this path
-            if (file || this._fileDatabase.has(path.replace(/\?.*$/, '')))
+            // loaded from its object url: itemEnd says done for that url, not this path; a group (its path is not a
+            // file) does not go through the loading manager
+            if (file || group || this._fileDatabase.has(path.replace(/\?.*$/, '')))
                 this.dispatchEvent({type: 'importFile', path, state: 'done'})
 
             if (file)
@@ -719,13 +722,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         return file.objectUrl
     }
 
-    private _isRootFile(ext?: string, mime?: string) {
-        mime = mime?.toLowerCase()
-        ext = ext?.toLowerCase()
-        return this.importers.find(value => value.root && (
-            ext && getOrCall(value.ext)?.includes(ext.toLowerCase()) ||
-            mime && value.mime.includes(mime.toLowerCase())
-        )) != null
+    // a file a root importer loads (a scene or a model, not a texture), matched as _getImporter does: also by a
+    // two-part extension of its name (`nii.gz`)
+    private _isRootFile(ext?: string, mime?: string, name = '') {
+        return !!this._getImporter(name, ext, mime, true)
     }
 
     // get an importer that can create a loader
