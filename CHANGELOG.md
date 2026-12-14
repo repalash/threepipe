@@ -76,6 +76,11 @@ All notable changes to this project will be documented in this file.
 - Fix the map being dropped on glTF export when `displacementScale` or `lightMapIntensity` is `0` but a map is set (`GLTFMaterialsDisplacementMapExtension`, `GLTFMaterialsLightMapExtension`)
 - Fix empty `WEBGI_materials_alphamap` / `WEBGI_materials_lightmap` / `WEBGI_materials_displacementmap` extensions being written to every material on glTF export
 - `GLTFDracoExportPlugin`(plugin-gltf-transform): register `EXT_materials_bump`, the bump map was dropped from materials in the glTF-Transform round-trip (draco export)
+- The GBuffer, depth and normal passes leave out a material with `allowOverride: false` (like the `ShaderMaterial` of a third-party renderer such as Spark's splats). three.js draws such a material with its own shader instead of the override material of the pass, so a transparent one with opacity 1 and no map, which the pass draws as opaque, wrote its colour into the depth and normal targets. A material is still drawn when it sets `userData.renderToGBuffer` or `renderToDepth` to `true`, or when the pass forces it on the object (`customDepthMaterial`, `customGBufferMaterial`)
+- `Box3B.expandByObject` passes `ignoreObject` on to the children, so an object it leaves out is left out at any depth, not only at the top (`expandByObjects` takes it too). `RootScene.getBounds` and `getModelBounds` skip nested widgets now; scenes whose bounds included them get tighter bounds and auto near and far planes
+- `AssetManager.unregisterGltfExtension` removes the export hook of the extension from the glTF exporters (it compared the hook's function name with the extension name, so the hook stayed), and `registerGltfExtension` with a name already registered replaces the hook instead of adding a second one
+- `Object3DManager.registerObjectExtension` calls `onRegister` for the objects that were already registered and get the extension, as its documentation says; before, only objects registered later got it
+- threepipe exports `Controls`, `TextureUtils` and `TextureSource` from three.js, so code that imports them from `three` works with `three` mapped to threepipe. A unit test checks that every three.js export is re-exported
 - `MaterialConfiguratorPlugin`: a swatch clicked while another variation animated sometimes did not show its change until its animation ended: the first animation to end (or one stopped by the next click) turned `FrameFadePlugin` on again, and each step of the other then showed the last frame again. Each animation now keeps the frame fade off with its own key. The swatch animation also blends the textures (it had no render manager for `lerpTexture`, which warned at each step)
 - `PopmotionPlugin` and `GLTFAnimationPlugin` now turn `FrameFadePlugin` off while they animate, as they were meant to: they looked it up as `'FrameFade'`, a name it does not have. `GLTFAnimationPlugin` turns it on again with the key it turned it off with, and both turn it on again when they are removed during an animation. Removing `PopmotionPlugin` stops its running animations, so their promises settle
 - `FrameFadePlugin`: a fade cut off by `disable()` stops, instead of going on with its old saved frame when the plugin is turned on again (after an animation, for example)
@@ -86,6 +91,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - `PolyhavenMaterialGLTFLoader` (`fileExtension: 'phmatgltf'`) moved from core to `@threepipe/plugins-extra-importers` (`PolyhavenMaterialLoadPlugin`): an app that loads Poly Haven material glTFs adds that plugin
+
 ## [0.7.0] - 2026-12-01
 
 ### Added
