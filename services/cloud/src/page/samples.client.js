@@ -124,7 +124,7 @@ const VIEWERS = {
         live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
         start: startModel,
         bar: () => ORBIT + RESET(),
-        reset: () => frameLikeStill(tp, 'model'),
+        reset: () => modelHome ? modelHome() : frameLikeStill(tp, 'model'),
         acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
         // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
         sections: (r, gen) => gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '',
@@ -507,6 +507,8 @@ function partsHtml(parts) {
 let tp = null, extra = null, studio = null, viewer = null, stageFor = null, stageToken = 0
 /** the generated object of the open asset: {plugin, root, info, url, defaults} */
 let genState = null
+// Reset view of the open model: back to the camera it opened with
+let modelHome = null
 // the material on its stage: the loaded material, the shader ball (loaded once), the shape shown, its maps' first tiling
 let mat = null
 async function startStage() {
@@ -604,15 +606,30 @@ async function startModel(a, token) {
         plugin.addEventListener('generate', e => { if (genState?.root === e.object) { genMotion(genState); genCode() } })
         genMotion(genState)
         await frameLikeStill(T, 'model', root)
+        modelHome = homeOf(viewer.scene.mainCamera)
         drawGenParams()
         return
     }
-    const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
-    const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
+    // the still's view (scripts/sample-assets render page): a saved file loads as it was saved, its camera set by the
+    // file; any other view is in the file's coordinates, after centering and scaling
+    const view = a.m.views && a.m.views[0] || null, saved = !!view?.saved
+    const model = await viewer.load(a.url, {...saved ? {} : {autoCenter: true, autoScale: true}, fileExtension: a.loadAs})
     if (!model) throw new Error('the file did not load')
     if (token !== stageToken) return
+    // Phong, Lambert and toon materials (OBJ, 3MF, Collada, VRML) don't use the environment map, the only light here, and
+    // would be black: those models get the lights of their still, a hemisphere light and a directional light from above the front
+    let needsLights = false
+    viewer.scene.modelRoot.traverse(o => { for (const m of [o.material ?? []].flat()) if (m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshToonMaterial) needsLights = true })
+    if (needsLights) {
+        viewer.scene.addObject(new T.HemisphereLight2(0xffffff, 0x505050, 2))
+        const sun = new T.DirectionalLight2(0xffffff, 2.5)
+        sun.position.set(1, 2, 1.5)
+        viewer.scene.addObject(sun)
+    }
     const cam = viewer.scene.mainCamera
-    if (view && view.position && view.target) {
+    if (saved) {
+        // the file's camera, set on load
+    } else if (view && view.position && view.target) {
         viewer.scene.updateMatrixWorld(true)
         const root = Array.isArray(model) ? model[0] : model
         cam.position.fromArray(view.position).applyMatrix4(root.matrixWorld)
@@ -620,6 +637,12 @@ async function startModel(a, token) {
         if (view.yfov) cam.fov = 2 * Math.atan(Math.tan(view.yfov / 2) * (view.aspect || 1)) * 180 / Math.PI
         cam.setDirty()
     } else await frameLikeStill(T, 'model')
+    modelHome = homeOf(cam)
+}
+/** Puts the camera back where the model opened (its saved camera, its still's view): Reset view */
+function homeOf(cam) {
+    const position = cam.position.clone(), target = cam.target.clone(), fov = cam.fov
+    return () => { cam.position.copy(position); cam.target.copy(target); cam.fov = fov; cam.setDirty() }
 }
 /** The material viewer: the material on the shader ball, in the studio of the stills */
 async function startMaterial(a, token) {
@@ -898,7 +921,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; genStill(genState); genState = null; anim = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; closeViewerOnly() }
 
 /**
  * What moves in a generated model follows its viewer's timeline (GeneratorPlugin: the result's `update`, and its clips
