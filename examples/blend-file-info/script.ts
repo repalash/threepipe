@@ -486,6 +486,7 @@ function setLights(on: boolean) {
     root?.traverse((o: any) => {
         if (o.isLight) o.visible = on
     })
+    viewer.setDirty() // visibility alone doesn't redraw a converged frame
 }
 
 function onLoaded(object: IObject3D | undefined) {
