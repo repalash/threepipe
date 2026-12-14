@@ -138,7 +138,11 @@ export function catmullClark(positions: V3[], cells: number[][], levels: number,
 }
 
 /** A polygon cage extracted from the mesh datablock (see geometry.ts `cageOf`). */
-export interface Cage {positions: V3[]; faces: number[][]; uvs: number[][][] | null; materialIndices?: number[] | null}
+export interface Cage {
+    positions: V3[]; faces: number[][]; uvs: number[][][] | null; materialIndices?: number[] | null
+    /** Per face: flat shaded (Blender's sharp_face). Its sub-faces are flat too, as subdiv_mesh.cc copies face data. */
+    faceFlat?: boolean[] | null
+}
 
 /**
  * Subdivide a polygon cage with `levels` of Catmull-Clark and return a triangulated, indexed BufferGeometry
@@ -153,7 +157,9 @@ export interface Cage {positions: V3[]; faces: number[][]; uvs: number[][][] | n
  * zip per output-quad corner.
  *
  * Normals are computed on the position mesh (welded by position index) and copied to the seam-split copies, so
- * a UV seam doesn't introduce a shading crease (both copies share the same smooth normal).
+ * a UV seam doesn't introduce a shading crease (both copies share the same smooth normal). The sub-faces of a
+ * flat-shaded face are flat (`Cage.faceFlat`): they get their own vertices with their face normal, and the smooth
+ * normals are averaged from the smooth sub-faces only, as Blender's corner normals next to flat faces.
  *
  * Returns null when even one level would be over `maxTriangles` (the caller keeps the mesh as it is).
  */
@@ -177,6 +183,14 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
         cellMat = []
         for (let fi = 0; fi < cage.faces.length; fi++) { const m = cage.materialIndices[fi] || 0; for (let j = cage.faces[fi].length; j > 0; j--) cellMat.push(m) }
         for (let l = 1; l < levels; l++) { const nm: number[] = []; for (const m of cellMat) { nm.push(m, m, m, m) } cellMat = nm }
+    }
+
+    // Per output quad: flat shaded, from its cage face (same order as cellMat).
+    let cellFlat: boolean[] | null = null
+    if (cage.faceFlat && cage.faceFlat.some(Boolean)) {
+        cellFlat = []
+        for (let fi = 0; fi < cage.faces.length; fi++) { const fl = !!cage.faceFlat[fi]; for (let j = cage.faces[fi].length; j > 0; j--) cellFlat.push(fl) }
+        for (let l = 1; l < levels; l++) { const nf: boolean[] = []; for (const fl of cellFlat) nf.push(fl, fl, fl, fl); cellFlat = nf }
     }
 
     // Parallel face-varying uv mesh (only when the cage carries UVs).
@@ -213,14 +227,14 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
     for (let i = 0; i < pos.positions.length; i++) { posFlat[i * 3] = pos.positions[i][0]; posFlat[i * 3 + 1] = pos.positions[i][1]; posFlat[i * 3 + 2] = pos.positions[i][2] }
     const posGeom = new ctx.BufferGeometry()
     posGeom.setAttribute('position', new ctx.BufferAttribute(posFlat, 3))
-    const posTris = triFromQuads(pos.cells)
+    const posTris = triFromQuads(cellFlat ? pos.cells.filter((_, ci) => !cellFlat![ci]) : pos.cells)
     posGeom.setIndex(new ctx.BufferAttribute(pos.positions.length > 65535 ? new Uint32Array(posTris) : new Uint16Array(posTris), 1))
     posGeom.computeVertexNormals()
     const nrm = posGeom.attributes.normal.array as Float32Array
 
     // Final geometry: vertices split at uv seams (key = posIdx|uvIdx), copying the smooth position-normal to
     // both copies; quads triangulated.
-    const finalPos: number[] = [], finalNrm: number[] = [], finalUv: number[] = [], finalVert: number[] = []
+    const finalPos: number[] = [], finalNrm: number[] = [], finalUv: number[] = [], finalVert: number[] = [], finalFlat: number[] = []
     const finalIdxOf = new Map<string, number>()
     const outIdx: number[] = []
     // Material groups: each quad's 2 triangles tagged with its slot, coalesced into contiguous runs.
@@ -232,15 +246,28 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
     }
     for (let ci = 0; ci < pos.cells.length; ci++) {
         const pc = pos.cells[ci], uc = uv ? uv.cells[ci] : null
+        const flat = !!cellFlat?.[ci]
+        // a flat sub-face: its own corners, with its polygon normal (Newell, as Blender's face normal)
+        let fx = 0, fy = 0, fz = 0
+        if (flat) {
+            for (let k = 0; k < 4; k++) {
+                const a = pos.positions[pc[k]], b = pos.positions[pc[(k + 1) % 4]]
+                fx += (a[1] - b[1]) * (a[2] + b[2]); fy += (a[2] - b[2]) * (a[0] + b[0]); fz += (a[0] - b[0]) * (a[1] + b[1])
+            }
+            const l = Math.hypot(fx, fy, fz) || 1
+            fx /= l; fy /= l; fz /= l
+        }
         const fv: number[] = []
         for (let k = 0; k < 4; k++) {
             const pIdx = pc[k], uIdx = uc ? uc[k] : -1
-            const key = pIdx + '|' + uIdx
+            const key = pIdx + '|' + uIdx + (flat ? '|' + ci : '')
             let fi = finalIdxOf.get(key)
             if (fi === undefined) {
                 fi = finalPos.length / 3
                 finalPos.push(pos.positions[pIdx][0], pos.positions[pIdx][1], pos.positions[pIdx][2])
-                finalNrm.push(nrm[pIdx * 3], nrm[pIdx * 3 + 1], nrm[pIdx * 3 + 2])
+                if (flat) finalNrm.push(fx, fy, fz)
+                else finalNrm.push(nrm[pIdx * 3], nrm[pIdx * 3 + 1], nrm[pIdx * 3 + 2])
+                finalFlat.push(flat ? 1 : 0)
                 if (uv) finalUv.push(uv.positions[uIdx][0], uv.positions[uIdx][1])
                 finalVert.push(pIdx)
                 finalIdxOf.set(key, fi)
@@ -260,6 +287,6 @@ export function subdivideCage(cage: Cage, ctx: any, levels: number, maxTriangles
     geom.setIndex(new ctx.BufferAttribute(vCount > 65535 ? new Uint32Array(outIdx) : new Uint16Array(outIdx), 1))
     if (cellMat) for (const g of groupRuns) geom.addGroup(g.start, g.count, g.mat)
     // the subdivided mesh's vertex of each render vertex: separate cage vertices stay separate points (for Solidify)
-    setMeshVertices(geom, {of: Int32Array.from(finalVert), count: pos.positions.length}, ctx)
+    setMeshVertices(geom, {of: Int32Array.from(finalVert), count: pos.positions.length, flat: Uint8Array.from(finalFlat)}, ctx)
     return geom
 }

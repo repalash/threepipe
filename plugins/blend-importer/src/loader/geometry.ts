@@ -1,4 +1,5 @@
 import {Ctx} from './ctx'
+import type {Cage} from './catmull'
 import {buildGeometry, MeshSource, withEmptyPosition} from './meshBuilder'
 
 // Reads a Blender Mesh datablock into a {@link MeshSource} and builds it with `buildGeometry`, which
@@ -391,7 +392,6 @@ function sourceFromAttributes(meshData: any, opts: GeometryOptions): MeshSource 
  * for the life of the scene: nested arrays, one per vertex, face and corner, ~200 MB of heap that nothing
  * used after the import for Blender's Mr Elephant demo.
  */
-type Cage = {positions: number[][], faces: number[][], uvs: number[][][] | null, materialIndices: number[] | null}
 
 export function cageOf(geometry: any, ctx: Ctx): Cage | undefined {
     const src = ctx.cageSources?.get(geometry)
@@ -405,6 +405,7 @@ function makeCage(src: MeshSource): Cage | undefined {
     const uv = src.cornerUVs && src.cornerUVs.length >= cv.length * 2 ? src.cornerUVs : null
     const useMats = src.materialSlots > 1 && !!src.faceMat
     const faces: number[][] = [], uvs: number[][][] | null = uv ? [] : null, mats: number[] | null = useMats ? [] : null
+    const flats: boolean[] | null = src.faceFlat ? [] : null
     for (let f = 0; f < faceCount; f++) {
         const face: number[] = [], fuv: number[][] = []
         for (let c = fo[f]; c < fo[f + 1]; c++) {
@@ -417,9 +418,10 @@ function makeCage(src: MeshSource): Cage | undefined {
         faces.push(face)
         if (uvs) uvs.push(fuv)
         if (mats) mats.push(src.faceMat![f] || 0)
+        if (flats) flats.push(!!src.faceFlat![f])
     }
     if (!faces.length) return undefined
-    return {positions, faces, uvs, materialIndices: mats}
+    return {positions, faces, uvs, materialIndices: mats, faceFlat: flats}
 }
 
 function build(src: MeshSource | null, name: string, ctx: Ctx) {
