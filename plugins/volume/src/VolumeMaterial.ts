@@ -441,7 +441,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (target) u.uResolution.value.set(target.width, target.height)
         else renderer.getDrawingBufferSize(u.uResolution.value)
 
-        ;(camera as ICamera).updateShaderProperties?.(this as any) // cameraNearFar
+        ;(camera as ICamera).updateShaderProperties?.(this as any)
+        // the march stops at the near and far planes: also for a camera that is not threepipe's
+        u.cameraNearFar.value.set((camera as any).near ?? 0.1, (camera as any).far ?? 1000)
         const rm = (renderer as any).renderManager
         if (rm) {
             rm.updateShaderProperties?.(this) // frameCount
