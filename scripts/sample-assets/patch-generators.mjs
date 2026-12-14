@@ -30,7 +30,7 @@ for (const asset of rows) {
     const head = await fetch(generator.url, {method: 'HEAD'})
     if (!head.ok) { missing.push(asset.name); continue }
     const tags = [...new Set([...asset.tags, 'generator'])].sort()
-    changed.push({...asset, tags, metadata: {...asset.metadata, generator}, files: [...asset.files.filter(f => f.format !== 'tpgen'), toFile(generatorFile(generator))]})
+    changed.push({...asset, tags, metadata: {...asset.metadata, generator}, files: [...asset.files.filter(f => f.load_as !== 'tpgen'), toFile(generatorFile(generator))]})
 }
 console.log(`${rows.length} assets of ${args.source} tagged ${args.tag}; ${changed.length} get their generator${missing.length ? `; no module for ${missing.join(', ')}` : ''}`)
 if (!args.apply) { console.log('checked; nothing written (--apply writes)'); process.exit(0) }
