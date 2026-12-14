@@ -280,3 +280,62 @@ describe('fields on the object', () => {
         }
     })
 })
+
+describe('review fixes (#238)', () => {
+    const field = (name: string, size: [number, number, number], spacing: [number, number, number] = [1, 1, 1]) =>
+        new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing, name, units: 'm'})
+
+    test('the box is sized from the field the material shows', () => {
+        const a = field('a', [2, 2, 2]), b = field('b', [4, 2, 2], [2, 1, 1])
+        const o = new VolumeObject([a, b])
+        const box = () => (o.geometry as any).parameters
+        expect(box().width).toBe(2)
+        const m = new VolumeMaterial()
+        m.sourceField = 'b'
+        o.material = m
+        expect(o.shownField).toBe(b)
+        expect(box().width).toBe(8)
+        o.dispose()
+    })
+
+    test('the shader reads the depth buffer of DepthBufferPlugin too', () => {
+        const m = new VolumeMaterial()
+        expect(m.fragmentShader).toMatch(/defined\(HAS_DEPTH_BUFFER\)[\s\S]*perspectiveDepthToViewZ/)
+        m.dispose()
+    })
+
+    test('standard settings and the range policy are saved', () => {
+        const m = new VolumeMaterial()
+        m.blending = 2 // AdditiveBlending
+        m.visible = false
+        const json = m.toJSON(undefined, true)
+        expect(json.rangeSet).toBe(false)
+        const r = new VolumeMaterial().fromJSON(json, undefined, true)!
+        expect(r.blending).toBe(2)
+        expect(r.visible).toBe(false)
+        // the range follows the data after a reload, as before saving
+        const f = field('a', [2, 2, 2])
+        f.setData({data: new Uint8Array([0, 10, 20, 30, 40, 50, 60, 200]), size: [2, 2, 2]})
+        expect(r.effectiveRange(f)).toEqual([0, 200])
+        m.range.set(5, 6)
+        expect(new VolumeMaterial().fromJSON(m.toJSON(undefined, true), undefined, true)!.effectiveRange(f)).toEqual([5, 6])
+        // files from before rangeSet: the saved range
+        const old = m.toJSON(undefined, true)
+        delete old.rangeSet
+        expect(new VolumeMaterial().fromJSON(old, undefined, true)!.effectiveRange(f)).toEqual([5, 6])
+    })
+
+    test('a node restored from the same file as another gets its own material', () => {
+        const a = field('density', [2, 2, 2])
+        const first = new VolumeObject(a)
+        ;(first.material as any).appliedMeshes.add(first)
+        const second = first.clone()
+        expect(second.material).toBe(first.material)
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'density', fields: {density: {filePath: 'x.nrrd'}}, material: {density: 3}}
+        second._copyFromEmbedded(saved as any)
+        expect(second.material).not.toBe(first.material)
+        expect(second.material.density).toBe(3)
+        expect(first.material.density).toBe(1)
+    })
+})

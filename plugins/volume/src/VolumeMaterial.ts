@@ -165,7 +165,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * relationship name). Empty: the active field of the volume being drawn.
      */
     @uiInput('Source Field')
+    @onChange(VolumeMaterial.prototype._sourceFieldChanged)
     @serialize() sourceField = ''
+
+    // the volumes showing this material size their box from the field it shows
+    private _sourceFieldChanged() {
+        for (const o of this.appliedMeshes ?? []) (o as any).refreshBox?.()
+        this.setDirty?.({change: 'sourceField'})
+    }
 
     /**
      * The field this material shows on an object: {@link sourceField} or the active field of a {@link VolumeObject},
@@ -436,7 +443,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             // stop the ray at opaque geometry when the viewer has a G-buffer with depth
             const ext = rm.gbufferUnpackExtension
             if (ext && !this.materialExtensions.includes(ext)) this.registerMaterialExtensions([ext])
-            const hasDepth = !!rm.gbufferTarget
+            // only when the shader reads the scene depth: the G-buffer depth (GBufferPlugin) or the depth buffer
+            // (DepthBufferPlugin); another primary G-buffer keeps the hardware depth test
+            const def = (k: string) => {
+                const v = ext?.extraDefines?.[k]
+                return typeof v === 'function' ? v() : v
+            }
+            const hasDepth = !!rm.gbufferTarget && !!(def('HAS_NORMAL_DEPTH_BUFFER') || def('HAS_DEPTH_BUFFER'))
             if (this.depthTest === hasDepth) {
                 // with scene depth in the shader, the back faces must not be depth tested: a mesh inside the
                 // volume would hide the part of the volume in front of it
@@ -447,12 +460,31 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     // region serialization
 
+    /**
+     * The standard material settings saved with the volume settings: the ones a user changes. The others are kept by
+     * the material itself (side, transparency, depth test, lights), and three.js `ShaderMaterial.toJSON` would also
+     * write the shader source and its uniforms.
+     */
+    static readonly SavedMaterialProperties = ['visible', 'toneMapped', 'colorWrite', 'blending', 'blendSrc', 'blendDst',
+        'blendEquation', 'blendSrcAlpha', 'blendDstAlpha', 'blendEquationAlpha'] as const
+
     toJSON(meta?: SerializationMetaType, _internal = false): any {
-        if (_internal) return {
-            uuid: this.uuid,
-            type: this.constructor.TYPE,
-            name: this.name,
-            ...ThreeSerialization.Serialize(this, meta, true),
+        if (_internal) {
+            this.effectiveRange() // notices a range changed in place (range.set)
+            const std: Record<string, any> = {}
+            for (const k of VolumeMaterial.SavedMaterialProperties) {
+                const v = (this as any)[k]
+                if (v !== null && v !== undefined) std[k] = v
+            }
+            return {
+                uuid: this.uuid,
+                type: this.constructor.TYPE,
+                name: this.name,
+                ...std,
+                ...ThreeSerialization.Serialize(this, meta, true),
+                // whether the range was set (by the user, a preset with a range, a file) or follows the data
+                rangeSet: this._rangeSet,
+            }
         }
         return ThreeSerialization.Serialize(this, meta, false)
     }
@@ -462,13 +494,21 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             const preset = data.preset
             const d = {...data}
             delete d.preset // the transfer function points are saved, do not re-apply the preset over them
+            delete d.rangeSet
+            for (const k of VolumeMaterial.SavedMaterialProperties) {
+                if (d[k] !== undefined) (this as any)[k] = d[k]
+                delete d[k]
+            }
             ThreeSerialization.Deserialize(d, this, meta, true)
             if (preset !== undefined) {
                 this._skipPresetChange = true
                 this.preset = preset
                 this._skipPresetChange = false
             }
-            this._rangeSet = true
+            // files saved before rangeSet was written: the saved range was the one shown
+            this._rangeSet = data.rangeSet ?? true
+            // a range that follows the data: the saved one is the automatic one (not a change made in place)
+            if (!this._rangeSet) this._autoRange = [this.range.x, this.range.y]
             this.transferFunction.setDirty()
             this._modeChanged()
             return this

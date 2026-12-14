@@ -120,9 +120,21 @@ void main() {
     // opaque scene geometry, from the G-buffer depth (GBufferPlugin)
     #if defined(HAS_NORMAL_DEPTH_BUFFER) && HAS_NORMAL_DEPTH_BUFFER == 1
     {
+        // GBufferPlugin: linear depth between the near and far planes
         float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
         if (sceneDepth < 0.999 && abs(vDirectionView.z) > 1e-8) {
             float sceneViewZ = -mix(cameraNearFar.x, cameraNearFar.y, sceneDepth);
+            bounds.y = min(bounds.y, (sceneViewZ - vOriginView.z) / vDirectionView.z);
+        }
+    }
+    #elif defined(HAS_DEPTH_BUFFER) && HAS_DEPTH_BUFFER == 1
+    {
+        // DepthBufferPlugin: the depth of the depth buffer (window depth), unpacked
+        float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
+        if (sceneDepth < 0.999 && abs(vDirectionView.z) > 1e-8) {
+            float sceneViewZ = isOrthographic ?
+                orthographicDepthToViewZ(sceneDepth, cameraNearFar.x, cameraNearFar.y) :
+                perspectiveDepthToViewZ(sceneDepth, cameraNearFar.x, cameraNearFar.y);
             bounds.y = min(bounds.y, (sceneViewZ - vOriginView.z) / vDirectionView.z);
         }
     }
@@ -212,13 +224,24 @@ void main() {
         if (kNext <= float(i)) break;
         vec3 next = base + stepTex * kNext;
         float v = volValue(next);
-        // a pair with a clipped sample (intersection planes) is not tested
-        bool clippedPair = VOL_CLIPPED(float(i)) || VOL_CLIPPED(kNext);
-        if (!clippedPair && (prevV - uIsoValue) * (v - uIsoValue) <= 0.0 && v != prevV) {
-            // refine between uvw and next by bisection
-            vec3 a = uvw;
-            vec3 b = next;
-            float va = prevV;
+        // the parts of the pair outside the clipped interval of the intersection planes (empty without them), in
+        // order: [i, min(kNext, c0)] and [max(i, c1), kNext]. Only those are searched for the crossing.
+        float c0 = (clipped.x - bounds.x) / dt - offset;
+        float c1 = (clipped.y - bounds.x) / dt - offset;
+        float ka = float(i);
+        for (int part = 0; part < 2; part++) {
+            float pa = ka, pb = kNext;
+            if (c0 < c1) {
+                pa = part == 0 ? ka : max(ka, c1);
+                pb = part == 0 ? min(kNext, c0) : kNext;
+            } else if (part == 1) break;
+            if (pb <= pa) continue;
+            vec3 a = base + stepTex * pa;
+            vec3 b = base + stepTex * pb;
+            float va = pa == ka ? prevV : volValue(a);
+            float vb = pb == kNext ? v : volValue(b);
+            if ((va - uIsoValue) * (vb - uIsoValue) > 0.0 || va == vb) continue;
+            // refine between a and b by bisection
             for (int k = 0; k < 6; k++) {
                 vec3 m = 0.5 * (a + b);
                 float vm = volValue(m);
@@ -228,6 +251,7 @@ void main() {
             hit = true;
             break;
         }
+        if (hit) break;
         prevV = v;
         uvw = next;
         if (kNext >= kEnd) break;
