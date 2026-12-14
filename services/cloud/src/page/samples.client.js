@@ -600,6 +600,12 @@ async function startModel(a, token) {
         cam.position.fromArray(view.position).applyMatrix4(root.matrixWorld)
         cam.target.fromArray(view.target).applyMatrix4(root.matrixWorld)
         if (view.yfov) cam.fov = 2 * Math.atan(Math.tan(view.yfov / 2) * (view.aspect || 1)) * 180 / Math.PI
+        // as the render page: a view can stand inside a room, where the automatic near plane (at least 0.1, the model
+        // scaled to a small radius) cuts away what is close; the near plane follows the size and the distance looked at
+        const radius = new T.Box3B().expandByObject(root, true, true).getSize(new T.Vector3()).length() / 2 || 1
+        cam.autoNearFar = false
+        cam.minNearPlane = cam.near = Math.min(radius * 0.001, cam.position.distanceTo(cam.target) * 0.005)
+        cam.maxFarPlane = cam.far = radius * 50
         cam.setDirty()
     } else await frameLikeStill(T, 'model')
     modelHome = homeOf(cam)
