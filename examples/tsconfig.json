@@ -25,7 +25,8 @@
         "paths": {
             "@threepipe/plugin-*": ["../plugins/*/src"],
             "@threepipe/plugins-*": ["../plugins/*/src"],
-            "threepipe": ["../src/"]
+            "threepipe": ["../src/"],
+            "uiconfig.js/agent": ["../node_modules/uiconfig.js-agent/dist/agent/index.d.ts"]
         },
         "esModuleInterop": true,
         "target": "ES2020",

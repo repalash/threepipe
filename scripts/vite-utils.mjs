@@ -185,3 +185,36 @@ export function declarations ({tsconfig = 'tsconfig.json', copyDtsFiles = false}
         },
     }
 }
+
+/**
+ * uiconfig.js's agent entry (`uiconfig.js/agent`, for @threepipe/plugin-agent-socket) on the uiconfig.js that threepipe
+ * already has. The entry imports uiconfig.js's shared code as `./index.mjs` (UiConfigRendererBase, UiConfigMethods);
+ * this makes that import the core's own copy: `threepipe` (external) in a plugin's build, `uiconfig.js` itself where
+ * threepipe is built from source (the examples' dev server). One copy, so its refresh queues and caches are shared.
+ *
+ * Until uiconfig.js is published with the agent entry, it comes from a build of it installed as `uiconfig.js-agent`
+ * (plugins/agent-socket/package.json): `agentEntry` points `uiconfig.js/agent` there.
+ * @param {{to: 'threepipe' | 'uiconfig.js'}} options
+ */
+export function uiconfigAgent ({to}) {
+    const require = createRequire(import.meta.url)
+    let agentEntry
+    try {
+        // the package's main entry is dist/index.cjs; the agent entry is next to it
+        agentEntry = path.join(path.dirname(require.resolve('uiconfig.js-agent', {paths: [path.resolve(import.meta.dirname, '..')]})), 'agent.mjs')
+        if (!existsSync(agentEntry)) agentEntry = undefined
+    } catch {
+        agentEntry = undefined // uiconfig.js has it itself
+    }
+    const isAgentEntry = id => !!id && /[\\/]uiconfig\.js(-agent)?[\\/]dist[\\/]agent\.mjs$/.test(id)
+    return {
+        name: 'uiconfig-agent',
+        enforce: 'pre',
+        async resolveId (source, importer, options) {
+            if (source === 'uiconfig.js/agent' && agentEntry) return agentEntry
+            if (source !== './index.mjs' || !isAgentEntry(importer)) return null
+            if (to === 'threepipe') return {id: 'threepipe', external: true}
+            return this.resolve('uiconfig.js', importer, {...options, skipSelf: true})
+        },
+    }
+}
