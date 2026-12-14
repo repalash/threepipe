@@ -514,8 +514,8 @@ async function render() {
                 },
             }).promise)
         } else
-        // a full turn, or a small one inside a room, where a full turn would go through the walls
-        await recorder.recordCamera360(seconds, false, view?.inside ? INSIDE_ARC : 360, undefined, animated ? () => void (clips ? animation.playClips(clips) : animation.playAnimation()) : undefined)
+            // a full turn, or a small one inside a room, where a full turn would go through the walls
+            await recorder.recordCamera360(seconds, false, view?.inside ? INSIDE_ARC : 360, undefined, animated ? () => void (clips ? animation.playClips(clips) : animation.playAnimation()) : undefined)
     }
     return {still: await toDataUrl(still), frames: frameCount, hasBackground, hasView: !!view, animated, renderer: rendererName(), needsLights, exposure: previewExposure, stats: tiles || kind !== 'model' ? undefined : measure(viewer.scene.modelRoot)}
 }
