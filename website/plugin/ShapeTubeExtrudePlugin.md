@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'GeometryGeneratorPlugin'
-    link: './GeometryGeneratorPlugin'
+    text: 'GeneratorPlugin'
+    link: './GeneratorPlugin'
 
 next:
     text: 'PathToolPlugin'

@@ -107,6 +107,7 @@ export async function setupRemoteCache(page: Page) {
 // ─── Screenshot helpers ─────────────────────────────────────────────────────
 
 export interface ScreenshotOptions {
+    /** Pauses what moves by itself while the screenshot is taken: glTF animations, and GeneratorPlugin's generated objects */
     pauseGltf?: boolean
     stopPopmotion?: boolean
     waitConvergence?: boolean
@@ -120,6 +121,11 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (o.pauseGltf) {
                 const gltfAnim = viewer.getPlugin('GLTFAnimation')
                 if (gltfAnim) gltfAnim.pauseAnimation()
+                const generators = viewer.getPlugin('GeneratorPlugin')
+                if (generators?.animate) {
+                    generators.animate = false
+                    generators.__testPaused = true
+                }
             }
             if (o.stopPopmotion) {
                 const popmotion = viewer.getPlugin('PopmotionPlugin')
@@ -167,6 +173,11 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (!viewer) return
             const gltfAnim = viewer.getPlugin('GLTFAnimation')
             if (gltfAnim) gltfAnim.playAnimation()
+            const generators = viewer.getPlugin('GeneratorPlugin')
+            if (generators?.__testPaused) {
+                generators.animate = true
+                delete generators.__testPaused
+            }
         })
     }
 }
