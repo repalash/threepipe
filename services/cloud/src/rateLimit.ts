@@ -1,6 +1,6 @@
 import type {Context} from 'hono'
 import type {CloudEnv} from './env'
-import {ipSender, redactLog} from './env'
+import {redactLog, requestSender} from './env'
 import {hasSession} from './auth'
 
 /**
@@ -24,8 +24,8 @@ export type RateBinding = 'FILES_RL' | 'PUBLIC_DB_RL' | 'USER_RL' | 'STAFF_RL' |
 /** Every binding's period (wrangler.jsonc): what Retry-After says. */
 const PERIOD_SECONDS = 60
 
-/** Who an anonymous request is: its IP, the /64 of an IPv6 address. */
-export const clientIp = (req: Request) => 'ip:' + ipSender(req.headers.get('cf-connecting-ip') || 'unknown')
+/** Who an anonymous request is: its IP, the /64 of an IPv6 address (src/env.ts requestSender). */
+export const clientIp = (req: Request) => 'ip:' + requestSender(req)
 
 /** Whether `key` is over the binding's limit. No binding, or a failing one, never stops a request. */
 async function over(env: CloudflareBindings, binding: RateBinding, key: string): Promise<boolean> {

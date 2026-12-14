@@ -216,6 +216,10 @@ rows they can edit).
 Request rates (`src/rateLimit.ts`, Workers Rate Limiting bindings in `wrangler.jsonc`): requests per minute, counted in
 each Cloudflare location and approximate. Answers from the edge cache never run the Worker and never count. The admin
 token (`ADMIN_SERVICE_TOKEN`, the admin panel) has no limit, so the catalog scripts send it on reads too.
+"IP" is the client's address (`cf-connecting-ip`, `src/env.ts` `ipSender`): an IPv4 address, or the /64 of an IPv6 one.
+An IPv6 address that carries one IPv4 client counts as that IPv4 address: IPv4-mapped (`::ffff:a.b.c.d`), IPv4-compatible
+(`::a.b.c.d`), NAT64 (`64:ff9b::a.b.c.d`) and Teredo; a local-use NAT64 address (`64:ff9b:1::/48`) counts whole.
+Cloudflare sets the header on every request (`teeny dev` too); a request without it counts as one shared sender, `unknown`.
 `RATE_LIMITS` (wrangler vars) is `log`: a request over a limit gets a `rate_limit` log line (Workers Logs) and goes
 through. `enforce` answers it with `429`, `Retry-After: 60` and `no-store`.
 

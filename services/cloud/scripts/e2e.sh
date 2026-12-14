@@ -756,6 +756,9 @@ B=$(burst 8 -H "$AH" "$CQ"); [ "$B" = "200 200 200 200 200 200 200 200 " ] && ok
 B=$(burst 6 -H "$H0" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: a member over USER_RL -> 429" || bad "enforce member: $B"
 B=$(burst 11 -H "Authorization: Bearer $TS" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 200 200 200 200 200 429 " ] && ok "enforce: staff get STAFF_RL after USER_RL" || bad "enforce staff: $B"
 B=$(burst 6 "$PURL"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: the files host over FILES_RL -> 429" || bad "enforce files: $B"
+# the sender (src/env.ts ipSender): an IPv4-mapped IPv6 address is its IPv4 client, in any spelling, not one key for all
+B="$(burst 5 -H 'cf-connecting-ip: ::ffff:198.51.100.1' "$CQ")$(code -H 'cf-connecting-ip: 198.51.100.1' "$CQ") $(code -H 'cf-connecting-ip: ::FFFF:C633:6401' "$CQ") $(code -H 'cf-connecting-ip: ::ffff:198.51.100.2' "$CQ") $(code -H 'cf-connecting-ip: 64:ff9b::198.51.100.3' "$CQ")"
+[ "$B" = "200 200 200 200 200 429 429 200 200" ] && ok "enforce: IPv4-mapped and NAT64 senders are keyed by their IPv4 address" || bad "enforce mapped IPv4: $B"
 grep -q '"rate_limit":"PUBLIC_DB_RL","mode":"enforce"' "$TMP/dev2.log" && ok "enforce: logged too" || bad "enforce log: $(grep rate_limit "$TMP/dev2.log" | tail -2)"
 echo "failures: $FAILS"
 # what the worker logged, to see why a check failed
