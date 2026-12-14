@@ -96,6 +96,7 @@ function setup(plugins: Record<string, any> = {}) {
         assetManager: {importer: {addImporter: (i: any) => importers.push(i), removeImporter: (i: any) => importers.splice(importers.indexOf(i), 1)}},
         forPlugin: () => undefined,
         getPlugin: (p: any) => plugins[typeof p === 'string' ? p : p.PluginType],
+        renderManager: {resetShadows: vi.fn()},
         setDirty: vi.fn(),
     }) as any
     const plugin = new tp.GeneratorPlugin()
@@ -284,6 +285,16 @@ describe('GeneratorPlugin building', () => {
         expect((loaded.userData.generator as GeneratorRecipe).params).toMatchObject({size: 0.75, style: 'plain', detail: 1})
     })
 
+    test('an object from the Add menu keeps what the app added under it before its first build', async() => {
+        const {plugin} = setup()
+        const root = plugin.create(url('box'))
+        const note = new Object3D()
+        root.add(note) // an annotation, added at once
+        await vi.waitFor(() => expect(plugin.resultOf(root)).toBeDefined())
+        expect(root.children.includes(note)).toBe(true)
+        expect(root.children).toHaveLength(2)
+    })
+
     test('a loaded object whose module is not trusted keeps its saved geometry', async() => {
         const {plugin, object3dManager} = setup()
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -360,6 +371,7 @@ describe('GeneratorPlugin building', () => {
         viewer.dispatchEvent({type: 'postFrame'})
         expect(updates).toHaveLength(1)
         expect(viewer.setDirty).toHaveBeenCalledTimes(1)
+        expect(viewer.renderManager.resetShadows).toHaveBeenCalledTimes(1) // shadows follow what moved
         recording = 0
         viewer.dispatchEvent({type: 'postFrame'})
         expect(updates).toHaveLength(1)

@@ -203,6 +203,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     private _folderModules = new WeakMap<UiObjectConfig, GeneratorModule>()
     private _modules = new Map<string, Promise<GeneratorModule>>()
     private _watched = new WeakSet<IObject3D>()
+    /** Objects made by this plugin (load, create): their children before the first build are the app's, not saved output */
+    private _made = new WeakSet<IObject3D>()
     /** Objects whose module is being imported: cancelled when the object is removed meanwhile */
     private _importing = new Map<IObject3D, {cancelled: boolean}>()
 
@@ -356,6 +358,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
 
     private _root(url: string, label: string, name: string, options: {params?: Record<string, any>, seed?: number}) {
         const root = new Object3D() as IObject3D
+        this._made.add(root)
         root.name = label
         // no seed given: the generator's own, set when its module has loaded (seedOf)
         root.userData.generator = {url, name, version: '', params: {...options.params}, seed: options.seed} as GeneratorRecipe
@@ -472,10 +475,10 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             live.result.dispose()
         } else {
             // a loaded object: its saved output gives way to the live one (a file from before the output was marked:
-            // all its children). Out of the scene, its geometries and materials are disposed by object3dManager when
-            // nothing else uses them (a duplicate of a generated object shares them with the original)
+            // all its children; an object made here has none). Out of the scene, its geometries and materials are
+            // disposed by object3dManager when nothing else uses them (a duplicate shares them with the original)
             const saved = root.children.filter(c => c.userData?.[OUTPUT_KEY])
-            for (const c of saved.length ? saved : [...root.children]) c.removeFromParent()
+            for (const c of saved.length || this._made.has(root) ? saved : [...root.children]) c.removeFromParent()
         }
         live.result = result
         live.built = key
@@ -521,6 +524,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (delta === 0) return
         this._time += delta
         for (const l of moving) l.result!.update!(delta, this._time)
+        // shadow maps are drawn only when the scene changes (RenderManager): what moved casts its shadow where it is now
+        viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
 
