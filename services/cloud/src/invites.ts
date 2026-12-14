@@ -3,14 +3,14 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {apiOrigin, jsonBody, randomCode, sha256Hex} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
-import {DAY, DRIVE_QUOTA, driveQuota, INVITE_DAYS_MAX, INVITE_DRIVE_QUOTA, INVITE_USES_MAX, LABEL_MAX, sizeText} from './limits'
+import {DAY, DRIVE_QUOTA, driveQuota, INVITE_DRIVE_QUOTA, LABEL_MAX} from './limits'
 
 /**
  * Invites: staff and admins make a link that gives the people who sign in with it a bigger drive (user_limits.drive_quota,
- * INVITE_DRIVE_QUOTA unless they set another). As with access links (src/access.ts), the code is the link's fragment,
+ * INVITE_DRIVE_QUOTA: 10 GB). As with access links (src/access.ts), the code is the link's fragment,
  * `/invite#<code>`, so no request URL carries it and no log has it; the table keeps its hash.
  *
- *   POST   /api/v1/invites {drive_quota?, uses?, days?, note?}  → {id, url, …}   (staff and admins)
+ *   POST   /api/v1/invites {uses?, days?, note?}  → {id, url, …}   (staff and admins; no caps on uses or days)
  *   GET    /api/v1/invites                                     → {invites}       (staff and admins)
  *   DELETE /api/v1/invites/<id>                                revokes it: no more sign-ups; the quotas it gave stay
  *   POST   /api/v1/invites/redeem {code}                       → {status: 'redeemed' | 'already', drive: {quota}}
@@ -23,13 +23,13 @@ import {DAY, DRIVE_QUOTA, driveQuota, INVITE_DAYS_MAX, INVITE_DRIVE_QUOTA, INVIT
 export function inviteRoutes(app: Hono<CloudEnv>) {
     app.post('/api/v1/invites', async c => {
         const user = await staffUser(c)
-        const body = await jsonBody<{drive_quota?: unknown, uses?: unknown, days?: unknown, note?: unknown}>(c)
-        const quota = body.drive_quota ?? INVITE_DRIVE_QUOTA
-        if (!isInt(quota, 1, DRIVE_QUOTA.staff)) throw new HTTPException(400, {message: `drive_quota: bytes, up to ${sizeText(DRIVE_QUOTA.staff)}`})
+        const body = await jsonBody<{uses?: unknown, days?: unknown, note?: unknown}>(c)
+        // every invite gives the same space; how many sign-ups and how long are up to its maker (no caps)
+        const quota = INVITE_DRIVE_QUOTA
         const uses = body.uses ?? 1
-        if (!isInt(uses, 1, INVITE_USES_MAX)) throw new HTTPException(400, {message: `uses: 1 to ${INVITE_USES_MAX} sign-ups`})
+        if (!isInt(uses, 1)) throw new HTTPException(400, {message: 'uses: the number of sign-ups, 1 or more'})
         const days = body.days ?? null
-        if (days !== null && !isInt(days, 1, INVITE_DAYS_MAX)) throw new HTTPException(400, {message: `days: 1 to ${INVITE_DAYS_MAX}, or none for an invite that does not expire`})
+        if (days !== null && !isInt(days, 1)) throw new HTTPException(400, {message: 'days: 1 or more, or none for an invite that does not expire'})
         const note = typeof body.note === 'string' ? body.note.trim().slice(0, LABEL_MAX) : ''
         const expiresAt = days === null ? null : new Date(Date.now() + days * DAY * 1000).toISOString()
         const code = randomCode(), id = crypto.randomUUID()
@@ -97,4 +97,4 @@ async function staffUser(c: Context<CloudEnv>) {
     return user
 }
 
-const isInt = (v: unknown, min: number, max: number): v is number => Number.isSafeInteger(v) && (v as number) >= min && (v as number) <= max
+const isInt = (v: unknown, min: number): v is number => Number.isSafeInteger(v) && (v as number) >= min

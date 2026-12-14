@@ -68,15 +68,14 @@ async function newInvite() {
     const num = (d, n) => { const v = d.querySelector('input[name="' + n + '"]').value.trim(); return v === '' ? null : Number(v) }
     const invite = await UI.dialog({title: 'New invite', ok: 'Create', text: 'Anyone with the link can sign up with it, as many times as it allows.',
         body: '<input name="note" autocomplete="off" placeholder="Who it is for" maxlength="100">'
-            + '<label class="kv"><b>Drive space (GB)</b><input name="gb" type="number" min="1" max="50" step="1" value="10" required></label>'
-            + '<label class="kv"><b>Sign-ups</b><input name="uses" type="number" min="1" max="1000" step="1" value="1" required></label>'
-            + '<label class="kv"><b>Expires in days</b><input name="days" type="number" min="1" max="365" step="1" placeholder="Never"></label>'
+            + '<label class="kv"><b>Sign-ups</b><input name="uses" type="number" min="1" step="1" value="1" required></label>'
+            + '<label class="kv"><b>Expires in days</b><input name="days" type="number" min="1" step="1" placeholder="Never"></label>'
             + '<p class="err" data-err hidden></p>',
         result: (d, finish) => {
             const button = d.querySelector('button.primary'), cancel = d.querySelector('[data-cancel]'), err = d.querySelector('[data-err]')
             const wait = on => { d.toggleAttribute('data-busy', on); button.disabled = cancel.disabled = on }
-            const gb = num(d, 'gb'), days = num(d, 'days')
-            const body = {note: d.querySelector('input[name="note"]').value.trim(), drive_quota: Math.round((gb ?? 0) * 1024 ** 3), uses: num(d, 'uses'), ...days === null ? {} : {days}}
+            const days = num(d, 'days')
+            const body = {note: d.querySelector('input[name="note"]').value.trim(), uses: num(d, 'uses'), ...days === null ? {} : {days}}
             wait(true); err.hidden = true
             UI.send('POST', '/api/v1/invites', body, signedOut).then(finish, e => {
                 wait(false)

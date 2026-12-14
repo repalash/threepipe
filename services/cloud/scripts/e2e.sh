@@ -262,9 +262,10 @@ quota() { curl -s -H "$1" "$A/api/v1/me" | j "['drive']['quota']"; }
 INV=$(mkinv '{"note":"e2e one"}'); IURL=$(echo "$INV" | j "['url']"); IID=$(echo "$INV" | j "['id']"); ICODE=${IURL#*/invite#}
 [ "${IURL%%#*}" = "$A/invite" ] && [ ${#ICODE} -ge 16 ] && [ "$(echo "$INV" | j "['drive_quota']")" = "$((10 * GB))" ] && [ "$(echo "$INV" | j "['uses']")" = "1" ] && [ "$(echo "$INV" | j "['expires_at']")" = "None" ] \
   && ok "invites: staff make one: /invite#<code>, 10 GB, one sign-up, no expiry" || bad "make invite: $INV"
-[ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d "{\"drive_quota\":$((51 * GB))}" "$A/api/v1/invites")" = "400" ] && [ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"uses":0}' "$A/api/v1/invites")" = "400" ] \
+[ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"uses":0}' "$A/api/v1/invites")" = "400" ] \
   && [ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"days":0}' "$A/api/v1/invites")" = "400" ] && [ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"uses":"3"}' "$A/api/v1/invites")" = "400" ] \
-  && ok "invites: quota over the staff quota, 0 uses or days, non-numbers -> 400" || bad "invite checks"
+  && [ "$(curl -s -X POST -H "$HS" -H 'content-type: application/json' -d "{\"uses\":5000,\"days\":1000,\"drive_quota\":$((51 * GB))}" "$A/api/v1/invites" | j "['uses'], d['drive_quota']")" = "5000 $((10 * GB))" ] \
+  && ok "invites: 0 uses or days, non-numbers -> 400; no caps on uses or days; always 10 GB" || bad "invite checks"
 AD=ad$RANDOM; ADR=$(newuser $AD); [ "$(admin users/update "{\"where\":\"username == '$AD'\",\"setValues\":{\"role\":\"admin\"}}")" = "200" ] || bad "fixture: make admin"
 [ "$(code -X POST -H "Authorization: Bearer $(tok "$ADR")" -H 'content-type: application/json' -d '{"uses":2,"days":3}' "$A/api/v1/invites")" = "201" ] && ok "invites: admins make them too" || bad "admin invite"
 # a new member: 5 GB; with the invite 10 GB, in user_limits (note: the invite)

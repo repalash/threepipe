@@ -115,7 +115,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file |
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
-| `POST /api/v1/invites` `{drive_quota?, uses?, days?, note?}` | staff | → `{id, url, …}`; the url is `/invite#<code>` (the code in the fragment, as for access links). `drive_quota` in bytes (default 10 GB, at most 50 GB), `uses`: sign-ups (default 1, at most 1000), `days` until it expires (none: never, at most 365) |
+| `POST /api/v1/invites` `{uses?, days?, note?}` | staff | → `{id, url, …}`; the url is `/invite#<code>` (the code in the fragment, as for access links). Every invite gives a 10 GB drive; `uses`: sign-ups (default 1), `days` until it expires (none: never); no caps |
 | `GET /api/v1/invites`, `DELETE /api/v1/invites/<id>` | staff | every invite with its `used` of `uses`; revoke one (no more sign-ups; the space it gave stays) |
 | `POST /api/v1/invites/redeem` `{code}` | signed in (not with a key) | → `{status: "redeemed" \| "already", drive: {quota}}`; 404 unknown, 410 revoked, expired or used up. The `/invite` page sends it |
 | `/invite#<code>` | browser | an invite: sign in (the code waits in the tab's sessionStorage during the sign-in), then it is redeemed and the new space shown |
