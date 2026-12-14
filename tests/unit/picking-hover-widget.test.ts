@@ -21,4 +21,29 @@ describe('PickingPlugin.widgetEnabled and the hover widget', {timeout: 60_000}, 
         plugin.widgetEnabled = true
         expect(hover.attach).toHaveBeenCalledWith(hovered)
     })
+
+    test('setWidgetHidden: the box hides while an owner hides it, and two owners do not undo each other', () => {
+        const plugin = new tp.PickingPlugin()
+        const hover = {attach: vi.fn(), detach: vi.fn()}
+        const hovered = new tp.Mesh()
+        ;(plugin as any)._hoverWidget = hover
+        ;(plugin as any)._picker = {hoverObject: hovered, selectedObject: null}
+        const outline = {}, overlay = {}
+        plugin.setWidgetHidden(outline, true)
+        expect(plugin.widgetHidden).toBe(true)
+        expect(hover.detach).toHaveBeenCalledTimes(1)
+        plugin.setWidgetHidden(overlay, true)
+        plugin.setWidgetHidden(outline, false) // the overlay still hides it
+        expect(plugin.widgetHidden).toBe(true)
+        expect(hover.attach).not.toHaveBeenCalled()
+        plugin.setWidgetHidden(overlay, false)
+        expect(plugin.widgetHidden).toBe(false)
+        expect(hover.attach).toHaveBeenCalledWith(hovered)
+        // the setting of the app is not changed, and it still turns the box off
+        expect(plugin.widgetEnabled).toBe(true)
+        plugin.widgetEnabled = false
+        plugin.setWidgetHidden(outline, true)
+        plugin.setWidgetHidden(outline, false)
+        expect(hover.attach).toHaveBeenCalledTimes(1)
+    })
 })
