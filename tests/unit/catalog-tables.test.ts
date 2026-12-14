@@ -9,7 +9,7 @@ import * as tables from '../../scripts/sample-assets/catalog-tables.mjs'
 // @ts-expect-error a script module without types
 import {migrateRows, relationOf} from '../../scripts/sample-assets/migrate-schema.mjs'
 
-const {toAsset, fileShape, mapsVariants, singleFileDefault, spdxOf, statusOf, normaliseTags, assetProblems, linkProblems, licenceTerms} = tables
+const {toAsset, fileShape, mapsVariants, singleFileDefault, spdxOf, statusOf, normaliseTags, assetProblems, linkProblems, licenceTerms, withLinks, writeBatches} = tables
 
 const row = (over: Record<string, unknown> = {}) => ({
     kind: 'material', source: 'ambientcg', name: 'Tiles137D', label: 'Tiles 137 D', license: 'CC0-1.0',
@@ -132,5 +132,22 @@ describe('migrateRows', () => {
         expect(m.links).toEqual([{id: 'l1', from_asset: 'threepipe/a', relation: 'variant_of', to_asset: 'threepipe/b'}])
         expect(m.dropLinkIds).toEqual(['l2'])
         expect(m.rows.find((r: any) => r.name === 'a').parts).toHaveLength(1)
+    })
+})
+
+describe('writing with links', () => {
+    const asset = (name: string) => ({source: 's', name, files: [], tags: [], parts: []})
+    it('writes a link\'s target first, and a cycle of links in one request', () => {
+        const assets = [...Array.from({length: 99}, (_, i) => asset(`a${i}`)), asset('x'), asset('y'), asset('page')]
+        const links = [{from_asset: 's/x', relation: 'variant_of', to_asset: 's/y'}, {from_asset: 's/y', relation: 'variant_of', to_asset: 's/x'},
+            {from_asset: 's/page', relation: 'uses', to_asset: 's/x'}]
+        const written = withLinks(assets, links)
+        const order = written.map((a: any) => a.name)
+        expect(order.indexOf('page')).toBeGreaterThan(Math.max(order.indexOf('x'), order.indexOf('y')))
+        const batches = writeBatches(written)
+        const at = (n: string) => batches.findIndex((b: any[]) => b.some(a => a.name === n))
+        expect(at('x')).toBe(at('y'))
+        expect(batches.every((b: any[]) => b.length <= 100)).toBe(true)
+        expect(written.find((a: any) => a.name === 'page').links).toEqual([{relation: 'uses', asset: 's/x'}])
     })
 })
