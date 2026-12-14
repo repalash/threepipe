@@ -29,8 +29,12 @@ async function redeem() {
     let r
     try { r = await UI.send('POST', '/api/v1/invites/redeem', {code}, signedOut) } catch (e) {
         if (e.message === 'signed out') return // the sign-in or "Choose your handle" card is on the page
-        if (!/try again|too many/i.test(e.message)) store.clear() // unknown, revoked, expired or used up: it won't work later either
-        card('This invite cannot be used', esc(e.message), toDrive)
+        // unknown, revoked, expired or used up (or no code): it won't work later either
+        if ([400, 404, 410].includes(e.status)) { store.clear(); card('This invite cannot be used', esc(e.message), toDrive); return }
+        // anything else (no connection, a server error, too many requests): the code stays in this tab for another try
+        card('The invite could not be accepted yet', esc(e.message) + '. It is kept in this tab: try again in a moment.',
+            '<div class="stack"><button class="primary lg" data-retry>Try again</button></div>')
+        el('login').querySelector('[data-retry]').addEventListener('click', redeem)
         return
     }
     store.clear()
