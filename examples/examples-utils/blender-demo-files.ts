@@ -115,6 +115,8 @@ interface Obj3D {
 export interface CameraView {
     position: Vec3
     target: Vec3
+    /** The camera's up (its local +Y) in the world: a camera rolled about its view keeps the roll */
+    up: Vec3
     /** Vertical field of view, degrees, for the render's shape (`aspect`) */
     fov: number
     /** Width / height of Blender's render */
@@ -133,7 +135,7 @@ export function fitFov(view: CameraView, aspect: number): number {
 
 /**
  * The view of the Blender camera `cameraName` in `root` (the imported scene), for a perspective camera with orbit
- * controls: the same position and direction, the same field of view, and an orbit target in front of it at the
+ * controls: the same position, direction and roll (`up`), the same field of view, and an orbit target in front of it at the
  * distance of `center` (the middle of the scene). An orthographic Blender camera becomes a perspective one with
  * `fallbackFov`, far enough back to show the same height.
  */
@@ -144,13 +146,14 @@ export function blenderCameraView(root: Obj3D, cameraName: string | undefined, c
     const position = root.position.clone().setFromMatrixPosition(camera.matrixWorld)
     // cameras look down their local -Z
     const direction = root.position.clone().set(0, 0, -1).transformDirection(camera.matrixWorld)
+    const up = root.position.clone().set(0, 1, 0).transformDirection(camera.matrixWorld)
     const ahead = Math.max(center.clone().sub(position).dot(direction), 0.1)
     if (camera.isOrthographicCamera && camera.top !== undefined && camera.bottom !== undefined) {
         const height = (camera.top - camera.bottom) / (camera.zoom || 1)
         const width = camera.right !== undefined && camera.left !== undefined ? (camera.right - camera.left) / (camera.zoom || 1) : height
         const distance = height / 2 / Math.tan(fallbackFov * Math.PI / 360)
         const target = position.clone().addScaledVector(direction, ahead)
-        return {position: target.clone().addScaledVector(direction, -distance), target, fov: fallbackFov, aspect: width / height}
+        return {position: target.clone().addScaledVector(direction, -distance), target, up, fov: fallbackFov, aspect: width / height}
     }
-    return {position, target: position.clone().addScaledVector(direction, ahead), fov: camera.fov || fallbackFov, aspect: camera.aspect || 1.5}
+    return {position, target: position.clone().addScaledVector(direction, ahead), up, fov: camera.fov || fallbackFov, aspect: camera.aspect || 1.5}
 }

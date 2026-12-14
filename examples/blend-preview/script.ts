@@ -198,9 +198,13 @@ function showModel(root: IObject3D) {
     if (view) {
         camera.position.copy(view.position as Vector3)
         camera.target.copy(view.target as Vector3)
+        camera.up.copy(view.up as Vector3) // a rolled Blender camera stays rolled
         camera.fov = fitFov(view, viewer.canvas.clientWidth / Math.max(viewer.canvas.clientHeight, 1))
         camera.setDirty()
-    } else viewer.fitToView(root, 1.2)
+    } else {
+        camera.up.set(0, 1, 0)
+        viewer.fitToView(root, 1.2)
+    }
 }
 
 // ── The card ────────────────────────────────────────────────────────────────────────────────────────────────────────

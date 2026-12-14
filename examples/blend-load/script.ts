@@ -91,6 +91,7 @@ function showBlenderView() {
     if (view) {
         camera.position.copy(view.position as Vector3)
         camera.target.copy(view.target as Vector3)
+        camera.up.copy(view.up as Vector3) // a rolled Blender camera stays rolled (the orbit stays about world Y)
         const canvas = viewer.canvas
         camera.fov = fitFov(view, canvas.clientWidth / Math.max(canvas.clientHeight, 1))
     } else { // no camera in the file: frame the whole scene
@@ -98,6 +99,7 @@ function showBlenderView() {
         const center = box.getCenter(new Vector3())
         camera.position.copy(center).add(new Vector3(0.6, 0.4, 1).normalize().multiplyScalar(box.getSize(new Vector3()).length() * 0.8))
         camera.target.copy(center)
+        camera.up.set(0, 1, 0)
         camera.fov = 40
     }
     camera.setDirty()

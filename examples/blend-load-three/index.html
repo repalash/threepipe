@@ -207,7 +207,9 @@ scene.add(model)</pre>
         if (view) {
             camera.position.copy(view.position)
             controls.target.copy(view.target)
+            camera.up.copy(view.up) // a rolled Blender camera stays rolled; OrbitControls still orbits about world Y
         } else if (model) {
+            camera.up.set(0, 1, 0)
             const box = new THREE.Box3().setFromObject(model)
             const center = box.getCenter(new THREE.Vector3())
             controls.target.copy(center)
