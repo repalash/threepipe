@@ -700,7 +700,9 @@ function animationCode(r, main, card) {
     const model = on ? location.origin + '/api/v1/assets/' + assetPath(on) : 'model.glb'
     // the asset link has no extension: the model's own format (known once its card is read)
     const modelExt = card ? fileExt(cardFile(card)) : ''
-    return (/meshopt/.test(JSON.stringify(r.tags || [])) ? 'await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize()\n' : '')
+    // the meshopt decoder when the clip or the model needs it (the model: by its card's tags; until its card is read, kept)
+    const meshopt = (r.tags || []).includes('meshopt') || !card || (card.tags || []).includes('meshopt')
+    return (meshopt ? 'await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize()\n' : '')
         + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
         + '// the clip binds by bone names: any model with the same skeleton (the same rig: tag) plays it\n'
         + 'const clip = (await viewer.import(' + lit(main.url) + (extOption(main) ? ', {fileExtension: ' + lit(extOption(main)) + '}' : '') + ')).animations[0]\n'
