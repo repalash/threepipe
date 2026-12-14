@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
+import {BatchedMesh, Bone, BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {TransmissionSorter, transmissionHullPoints} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
@@ -525,5 +525,9 @@ test('transmissionHullPoints: kept until the positions change; none for points i
     expect(moved).not.toBe(hull)
     expect(Math.min(...moved.filter((_, i) => i % 3 === 0))).toBeCloseTo(0.5)
     expect(transmissionHullPoints(new PlaneGeometry(1, 1, 4, 4))).toBeUndefined()
+    // points in one plane whose first four make QuickHull's initial (flat) tetrahedron, its faces of positive area:
+    // the last point is never added, so the hull would miss a corner of the pane
+    const pane = new Float32Array([0, 0, 0, 2, 0, 0, 0, 2, 0, 0.5, 0.5, 0, 2, 2, 0])
+    expect(transmissionHullPoints(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(pane, 3)))).toBeUndefined()
 })
 

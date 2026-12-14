@@ -46,6 +46,14 @@ uniform sampler2D tTransmissionDenoisedDepth;
 // ratio is about 1, and filtering it removes the noise without spreading the refracted image; the glass multiplies it
 // back onto its own prefiltered sample. TRANSMISSION_RATIO_OFFSET keeps dark samples from blowing it up.
 #define TRANSMISSION_RATIO_OFFSET 0.01
+// The denoiser keeps the moments of the luminance (and its square) in half floats (at most 65504): a ratio of a
+// brighter luminance (a sampled ray that finds a light the prefiltered blur of its pixel has almost none of) is scaled
+// down to it, keeping its colour. sqrt(65504) is 255.9, and the denoiser's luminance adds the alpha (1).
+#define TRANSMISSION_RATIO_MAX 254.
+vec3 transmissionBoundRatio(const in vec3 ratio) {
+    float luminance = dot(ratio, vec3(0.2126, 0.7152, 0.0722));
+    return luminance > TRANSMISSION_RATIO_MAX ? ratio * (TRANSMISSION_RATIO_MAX / luminance) : ratio;
+}
 vec3 transmissionRawSample = vec3(0.);
 bool transmissionDenoisedSample = false; // getTransmissionSampleRefraction0 found the denoised ratio of this pixel
 vec3 transmissionDenoisedRatio = vec3(1.);
@@ -1045,7 +1053,7 @@ vec4 getTransmissionSampleRefraction(const in vec2 fragCoord, const in float rou
     base.rgb = base.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
 #endif
     transmissionForcePrefiltered = false;
-    transmissionRawSample = (sampledLight + TRANSMISSION_RATIO_OFFSET) / (max(base.rgb, 0.) + TRANSMISSION_RATIO_OFFSET);
+    transmissionRawSample = transmissionBoundRatio((sampledLight + TRANSMISSION_RATIO_OFFSET) / (max(base.rgb, 0.) + TRANSMISSION_RATIO_OFFSET));
     return c;
 #else
     // the transmission render: the denoised ratio on this pixel's prefiltered sample
@@ -1066,6 +1074,9 @@ vec4 getTransmissionSampleRefractionChannel(const in int channel, const in vec2 
     vec4 c = getTransmissionSampleRefraction(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
     transmissionTraceChannel = -1;
     raw[channel] = transmissionRawSample[channel];
+#if TRANSMISSION_OUTPUT_RAW == 1
+    raw = transmissionBoundRatio(raw); // the channels of other calls: bounded again together
+#endif
     transmissionRawSample = raw;
     return c;
 }

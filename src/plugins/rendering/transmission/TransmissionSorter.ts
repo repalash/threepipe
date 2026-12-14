@@ -373,13 +373,17 @@ export function transmissionHullPoints(geometry: BufferGeometry): Float32Array |
     const vertices: Vector3[] = []
     for (let i = 0; i < attribute.count; i++) vertices.push(new Vector3().fromBufferAttribute(attribute, i))
     const hull = new ConvexHull().setFromPoints(vertices)
+    // points in one plane: QuickHull starts from a flat tetrahedron whose faces have an area, and adds no point to it,
+    // so its vertices can miss a corner. No hull when its volume (divergence theorem: the sum of area * the signed
+    // distance of each face to the origin, / 3) is none for its area: thinner than a millionth of its size.
+    let volume = 0, area = 0
+    for (const face of hull.faces) {
+        volume += face.area * face.constant / 3
+        area += face.area
+    }
     const unique = new Set<Vector3>()
     for (const face of hull.faces) {
-        // a face of no area (points in one plane): no hull
-        if (!(face.area > 0)) {
-            unique.clear()
-            break
-        }
+        if (!(3 * volume > 1e-6 * area * Math.sqrt(area))) break
         let edge = face.edge
         do {
             unique.add(edge.head().point)
