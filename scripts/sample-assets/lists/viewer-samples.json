@@ -33,7 +33,7 @@
             "license": "CC0-1.0", "authors": ["LSU Cloud Forest"], "source_url": "https://xyz.cct.lsu.edu/data/cloud-forest/schlumbergera-bridgesil-01/"},
         {"source": "ldraw", "label": "X-wing Fighter (LDraw 7140-1)", "url": "https://threejs.org/examples/models/ldraw/officialLibrary/models/7140-1-X-wingFighter.mpd_Packed.mpd",
             "license": "CC-BY-2.0", "authors": ["Daniel Goerner [TK-949]", "LDraw.org Parts Library"], "source_url": "https://library.ldraw.org/"},
-        {"source": "plateau", "name": "shinjuku-lod2", "label": "Shinjuku buildings (PLATEAU LOD2)", "crawl": "tileset", "link": true,
+        {"source": "plateau", "name": "shinjuku-lod2", "label": "Shinjuku buildings (PLATEAU LOD2)", "wip": "tilted: its tiles are in Earth-centred coordinates and the viewers don't reorient them (ReorientationPlugin) (issues/open/tileset-ecef-tilt-2026-12-14.md)", "crawl": "tileset", "link": true,
             "url": "https://assets.cms.plateau.reearth.io/assets/ad/52340f-3f7f-470e-918e-38eb9c27e2db/13104_shinjuku-ku_pref_2023_citygml_2_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json",
             "license": "LicenseRef-PDL-1.0", "authors": ["出典：国土交通省 PLATEAU (MLIT Japan)"], "source_url": "https://www.mlit.go.jp/plateau/",
             "links": [{"label": "Public Data License 1.0 (compatible with CC BY 4.0)", "url": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0"}]},
