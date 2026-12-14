@@ -102,7 +102,9 @@ async function readTexts() {
         try { text = await (await api(textUrl(f.path), {cache: 'no-cache'})).text() } catch (e) { error = String(e.message || e) }
         if (gen !== textsGen) return
         if (error === undefined) { S.texts.set(f.path, {text, lower: text.toLowerCase(), info: null, etag: f.etag}); S.errors.delete(f.path) }
-        else { S.failed++; S.errors.set(f.path, error) } // the panel says why (a file over the size limit, ...)
+        // the panel says why (a file over the size limit, ...); a text read before is of an older version (only files whose
+        // etag changed are read again): dropped, so its title, status and search don't stand for the new one
+        else { S.failed++; S.errors.set(f.path, error); S.texts.delete(f.path) }
         S.loaded++
         if (S.loaded === S.loading || Date.now() - last > 250) { last = Date.now(); render(); if (S.open === f.path) drawFile() }
     }
