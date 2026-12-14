@@ -2,7 +2,7 @@
 // metadata, files, tags, parts) as it is: writes the assets and links under the new name, then deletes the old rows,
 // files, tags, parts and links. The files keep their URLs.
 //
-//   npm run assets:rename-source -- --from <old> --to <new> [--api <url>] [--token-file <file>] [--apply] [--purge]
+//   npm run assets -- rename-source --from <old> --to <new> [--api <url>] [--token-file <file>] [--apply] [--purge]
 //
 // Without --apply it only says what it would do. The admin token (the catalog tables are admin-only, reads too):
 // ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.

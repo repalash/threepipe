@@ -1,7 +1,7 @@
 // Builds the catalog of sample models from their sources: one GLB per model and catalog.json with what the table
 // holds (`threepipe_assets` in services/cloud/teenybase.ts). It only reads the sources and writes locally; nothing is uploaded.
 //
-//   npm run assets:catalog -- [--src /tmp/models-src] [--out tmp/models] [--group khronos|gltf-research-scenes|bucket] [--only Name] [--list world-assets.json]
+//   npm run assets -- catalog [--src /tmp/models-src] [--out tmp/models] [--group khronos|gltf-research-scenes|bucket] [--only Name] [--list world-assets.json]
 //
 // An asset has a kind (the viewer that shows it: model, material, environment, texture, page) and a source (who made it:
 // threepipe, poly-haven, khronos, ...); it is named <source>/<name>. Its files are in a folder of the buckets, the
