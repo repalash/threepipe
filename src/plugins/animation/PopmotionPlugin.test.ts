@@ -1,6 +1,7 @@
 import {describe, expect, test} from 'vitest'
 import {EventDispatcher} from 'three'
 import {PopmotionPlugin} from './PopmotionPlugin'
+import {FrameFadePlugin} from '../pipeline/FrameFadePlugin'
 
 // the parts of a viewer the timeline driver uses: frame events and the timeline time
 function fakeViewer() {
@@ -47,5 +48,37 @@ describe('PopmotionPlugin timelineDriver', () => {
             viewer.dispatchEvent({type: 'preFrame'})
             expect(t).toBeCloseTo(time * 1000)
         }
+    })
+})
+
+describe('PopmotionPlugin frame fade', () => {
+    test('the frame fade is off while an animation runs, and on again after it', () => {
+        const viewer = fakeViewer()
+        const frameFade = new FrameFadePlugin()
+        viewer.getPlugin = (t: string) => t === FrameFadePlugin.PluginType ? frameFade : undefined
+        const pop = new PopmotionPlugin()
+        pop.onAdded(viewer)
+        const driver = pop.defaultDriver(() => undefined)
+        driver.start()
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(frameFade.isDisabled()).toBe(true)
+        driver.stop()
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(frameFade.isDisabled()).toBe(false)
+    })
+
+    test('removing the plugin while an animation runs turns the frame fade on again and stops the animation', async() => {
+        const viewer = fakeViewer()
+        const frameFade = new FrameFadePlugin()
+        viewer.getPlugin = (t: string) => t === FrameFadePlugin.PluginType ? frameFade : undefined
+        const pop = new PopmotionPlugin()
+        pop.onAdded(viewer)
+        const anim = pop.animateNumber({from: 0, to: 1, duration: 1000})
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(frameFade.isDisabled()).toBe(true)
+        pop.onRemove(viewer)
+        expect(frameFade.isDisabled()).toBe(false)
+        await anim.promise // settles, nothing drives it anymore
+        expect(Object.keys(pop.animations)).toHaveLength(0)
     })
 })

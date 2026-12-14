@@ -383,7 +383,7 @@ export default {
             // 1 when the licence asks for credit (CC BY, MIT, ...) or is not known, 0 when it doesn't (CC0)
             {name: 'attribution', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(1), check: 'attribution IN (0, 1)'},
             // JSON array, every resolution of the default file's format (the same format, load_as, maps and lod), smallest first:
-            // [{resolution, size, url, load_as?}]; the default file alone when it has no resolution; empty when it has no files
+            // [{resolution, size, url, format, load_as?}]; the default file alone when it has no resolution; empty when it has no files
             {name: 'files_main', type: 'json', sqlType: 'json'},
         ],
         // one per query of src/catalog.ts; `key` last, so a page of a list continues after (value, key) in index order

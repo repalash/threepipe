@@ -5,7 +5,9 @@
 //   npm run cloud:upload -- <local folder> a/ --folder             the folder as one permanent, sealed a/<id>/ folder (a glTF
 //                                                                  with its textures, an OBJ with its MTL, a tileset); prints its URL
 //   npm run cloud:upload-preview -- <pr-123 or commit sha>       uploads what `npm run build:all` built (dist/, examples/,
-//                                                                plugins/*/dist/) to b/threepipe/<ref>/ and prints the link
+//                                                                plugins/*/dist/) to b/threepipe/<ref>/ and prints the link,
+//                                                                and the links to the examples the branch changes, as a
+//                                                                list for the pull request (--base <ref>, default origin/master)
 //
 // Remote paths: s/<slug>/…  p/<name>/…  b/<repo>/<ref>/…  a/<name>  a/ --folder     (/api/v1/uploads/…)
 //               drive:/<folder>/   the file or folder becomes one private item there  (/api/v1/drive/items)
@@ -33,7 +35,7 @@ const ENV_FILE = path.join(os.homedir(), '.config/threepipe-cloud/.env')
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback
-const positional = args.filter((a, i) => !a.startsWith('--') && !['--concurrency', '--entry'].includes(args[i - 1]))
+const positional = args.filter((a, i) => !a.startsWith('--') && !['--concurrency', '--entry', '--base'].includes(args[i - 1]))
 const dryRun = flag('--dry-run')
 const asFolder = flag('--folder')
 const concurrency = Number(option('--concurrency', 10))
@@ -132,7 +134,9 @@ console.log(`${done} of ${files.length} uploaded${failed ? `, ${failed} request(
 if (folder) console.log(failed ? `\nRun it again to upload the rest of a/${folder.id}/` : `\nThe folder: ${folder.url}`)
 if (drive) console.log(`\nThe item: ${api}/drive (${drive.folder}, ${drive.name}; private until you share it)`)
 if (flag('--preview') && !failed) {
-    console.log(`\nExamples of this build: ${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/index.html`)
+    const examples = `${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/`
+    console.log(`\nExamples of this build: ${examples}index.html`)
+    printTryIt(examples, option('--base', 'origin/master'))
 }
 process.exit(failed ? 1 : 0)
 
@@ -151,6 +155,39 @@ function buildFiles(prefix) {
     if (globals) globals.content = Buffer.from(fs.readFileSync(globals.local, 'utf8')
         .replace(/^export const (\w+) = .*$/gm, (_, k) => `export const ${k} = ${JSON.stringify(k === 'DUMMY' ? '1' : '')}`))
     return out
+}
+
+/**
+ * The examples this branch adds or changes since it left `baseRef` (commits and the working tree), as a markdown list
+ * of their preview links, for the Try it section of the pull request. An example is a folder of examples/ with an
+ * index.html; a change to a shared folder (examples-utils) is listed by name, the examples using it are not found.
+ */
+function printTryIt(examples, baseRef) {
+    const git = (...a) => execFileSync('git', ['-C', root, ...a], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim()
+    let paths
+    try {
+        const mergeBase = git('merge-base', baseRef, 'HEAD')
+        paths = [
+            ...git('diff', '--name-only', mergeBase, '--', 'examples/').split('\n'),
+            ...git('ls-files', '--others', '--exclude-standard', '--', 'examples/').split('\n'),
+        ].filter(Boolean)
+    } catch {
+        console.log(`\n(No list of changed examples: ${baseRef} is not known here. Fetch it, or pass --base <ref>.)`)
+        return
+    }
+    // examples/<folder>/… (files directly in examples/, like index.html, are not an example)
+    const folders = [...new Set(paths.map(p => p.split('/')).filter(p => p.length > 2).map(p => p[1]))].sort()
+    const pages = folders.filter(d => fs.existsSync(path.join(root, 'examples', d, 'index.html')))
+    const shared = folders.filter(d => !pages.includes(d) && fs.existsSync(path.join(root, 'examples', d)))
+    if (!pages.length && !shared.length) return
+    console.log(`\nTry it (changed since ${baseRef}; add what to look at on each):\n`)
+    console.log(`- [All examples of this build](${examples}index.html)`)
+    for (const d of pages) {
+        const html = fs.readFileSync(path.join(root, 'examples', d, 'index.html'), 'utf8')
+        const title = html.match(/<title>([^<]*)<\/title>/i)?.[1].trim() || d
+        console.log(`- [${title}](${examples}${d}/index.html): `)
+    }
+    if (shared.length) console.log(`\nAlso changed, used by other examples: ${shared.map(d => `examples/${d}/`).join(', ')}`)
 }
 
 /**
