@@ -184,3 +184,27 @@ test('a traced material is drawn with sphere where its surfaces are not in the B
     unused.geometry.addGroup(0, 6, 1) // drawn now: not all traced
     expect(plugin._groupOf(unused)).toBe(undefined)
 })
+
+test('in the sorted render, glass reads the denoised light unless its rectangle is over a refreshed part of the chain', () => {
+    const plugin = new tp.TransmissionPlugin()
+    const scene = new tp.Scene()
+    const glass = new tp.PhysicalMaterial({transmission: 1, thickness: 1, roughness: 0.4})
+    const left = new tp.Mesh(new tp.SphereGeometry(0.4), glass)
+    const right = new tp.Mesh(new tp.SphereGeometry(0.4), glass)
+    left.position.x = -1.5
+    right.position.x = 1.5
+    scene.add(left, right)
+    scene.updateMatrixWorld()
+    const camera = new tp.PerspectiveCamera2()
+    camera.position.set(0, 0, 6)
+    camera.updateMatrixWorld()
+    plugin._sorter.begin(camera, scene, () => true)
+    // outside the sorted render: always
+    expect(plugin.readsDenoised(left)).toBe(true)
+    plugin._sceneSoFar = () => undefined
+    expect(plugin.readsDenoised(left)).toBe(true)
+    // a refresh of the left half of the screen (uv): the left glass is over it, the right one is not
+    plugin._refreshedRects.push(new tp.Box2(new tp.Vector2(0, 0), new tp.Vector2(0.45, 1)))
+    expect(plugin.readsDenoised(left)).toBe(false)
+    expect(plugin.readsDenoised(right)).toBe(true)
+})

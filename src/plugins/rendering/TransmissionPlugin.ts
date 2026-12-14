@@ -230,8 +230,10 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * again before each object that overlaps glass drawn since the last one (on the screen), but glass its own ray
      * follows ('traced' over 'traced', 'peeled' over 'peeled'), and one render of the back faces of each 'backface'
      * object. Needs a blur mode other than 'mipmap'; works with MSAA (the changed rectangle
-     * is resolved before each refresh). The real-time denoiser of rough glass is off on the frames where glass overlaps
-     * glass; when none does (one layer), the frame is drawn as without this, at no extra cost. On by default. Known
+     * is resolved before each refresh). Glass over a part of the chain refreshed earlier in the frame takes the
+     * prefiltered blur instead of the real-time denoiser ({@link readsDenoised}); the rest stays denoised. The rectangle
+     * of an object on the screen is of the convex hull of its vertices, so glass next to glass does not overlap; when
+     * none does (one layer), the frame is drawn as without this, at no extra cost. On by default. Known
      * limit: 'traced' (or 'peeled') glass behind glass of another model, with more of its own model in front, is counted
      * twice (the one in front sees it in the scene drawn behind and along its own ray).
      */
@@ -288,6 +290,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     private _glassDepthPass?: TransmissionGlassDepthPass
     private _sortedFrame = false // the transmission render of this frame is sorted (beforeTransmission)
     private _sceneSoFar?: (rect: Box2) => WebGLRenderTarget // set only during the sorted transmission render
+    private readonly _refreshedRects: Box2[] = [] // the rectangles (uv) of the chain refreshed so far in the sorted render of this frame
     private readonly _loadLib: () => Promise<TransmissionTracerBVHLib>
     private _libLoading = false
 
@@ -452,8 +455,10 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         }
         const chain = blurPass?.render(renderer, source)
         this._sortedFrame = sorted && !!chain
+        this._refreshedRects.length = 0
         const denoisePass = this._denoisePass?.enabled ? this._denoisePass : undefined
-        if (chain && denoisePass && !this._sortedFrame) {
+        // also in a sorted frame: the glass whose chain is not refreshed reads it ({@link readsDenoised})
+        if (chain && denoisePass) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
             denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
         }
@@ -520,6 +525,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const levels = chainLevelsOf(object)
         const dirty = this._sorter.refreshRect(object)
         if (dirty) {
+            this._refreshedRects.push(dirty.clone())
             blurPass.render(renderer, sceneSoFar(dirty), dirty, levels)
             // the front faces of the glass the refresh added, for the trace of the exit ray
             if (this.sortedGlassDepth === 'refresh')
@@ -531,6 +537,20 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         backfacePass?.renderLayerOf(renderer, scene, camera, object)
         renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
         this._sceneSoFar = sceneSoFar
+    }
+
+    /**
+     * @internal for the refraction extension: whether `object` reads the light of the real-time denoiser
+     * ({@link denoisePass}) when it has it. Its raw samples are of the chain made before the transmission render, so in
+     * the sorted render ({@link sortedTransmission}) only glass whose rectangle no refresh of the chain has touched so
+     * far reads it (the same chain); glass over a refreshed part takes the prefiltered blur. Always outside that render.
+     */
+    readsDenoised(object: Object3D): boolean {
+        if (!this._sceneSoFar || !this._refreshedRects.length) return true
+        const r = this._sorter.rectOf(object)
+        tempUvRect.min.set((r.min.x + 1) / 2, (r.min.y + 1) / 2)
+        tempUvRect.max.set((r.max.x + 1) / 2, (r.max.y + 1) / 2)
+        return !this._refreshedRects.some(rect => rect.intersectsBox(tempUvRect))
     }
 
     /**
@@ -624,6 +644,7 @@ function tracedIntersectFunction(shaderIntersectFunction: string): string {
 
 const zeroMask = new Vector4(0, 0, 0, 0) // Vector4() is (0, 0, 0, 1)
 const emptyRect = new Box2() // makeEmpty by default
+const tempUvRect = new Box2()
 
 // The levels of the chain the transmission shader can read for `object`: 1 (level 0) when all its transmissive
 // materials are smooth (roughness 0: transmissionDepthAware.glsl and three's getTransmissionSample read level 0), all
@@ -762,7 +783,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             const raw = model > 0 && denoisePass?.rawActive ? 1 : 0
             // 'traced' with clipping planes: the shader skips the clipped hits
             const clipping = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') && plugin.tracer.clipped ? 1 : 0
-            const denoised = model > 0 && !raw && denoisePass?.outputReady && denoisePass.isDenoisedMaterial(material) ? 1 : 0
+            const denoised = model > 0 && !raw && denoisePass?.outputReady && denoisePass.isDenoisedMaterial(material) && plugin.readsDenoised(object) ? 1 : 0
             // a medium with dispersion on the rays of 'traced' or 'peeled': the shader traces per colour channel
             const media = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') ? plugin.tracer.media :
                 model === TRANSMISSION_REFRACTION_MODELS.indexOf('peeled') ? plugin.peelPass?.media : undefined
