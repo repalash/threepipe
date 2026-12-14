@@ -165,6 +165,24 @@ export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): st
     return ''
 }
 
+/**
+ * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash (Palash,
+ * 2026-12-14: "pin by hash, run on the page"): {url, sha256, chunks?: [{url, sha256}], ...} where url is the module and
+ * chunks the files it imports, all on the files host's a/ (immutable), each with the sha256 of its bytes. /samples runs
+ * only a module whose files match.
+ */
+export function generatorProblem(g: unknown): string {
+    if (g === undefined || g === null) return ''
+    if (!g || typeof g !== 'object' || Array.isArray(g)) return 'metadata.generator: {url, sha256, chunks?: [{url, sha256}]}'
+    const o = g as Record<string, unknown>
+    const sha = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+    if (!httpUrl(o.url) || !sha(o.sha256)) return 'metadata.generator: url and sha256 (the hex sha256 of the module\'s bytes) are needed'
+    if (o.chunks !== undefined && !(Array.isArray(o.chunks) && o.chunks.length <= 100
+        && o.chunks.every(c => c && typeof c === 'object' && httpUrl((c as Record<string, unknown>).url) && sha((c as Record<string, unknown>).sha256))))
+        return 'metadata.generator.chunks: up to 100 {url, sha256}'
+    return ''
+}
+
 /** A file of an asset as the asset link reads it */
 export interface LinkFile {format: string, variant: string | null, version: string | null, resolution: string | null, lod: number | null, url: string | null, is_default: number}
 /** What an asset link asks for (empty: any) */

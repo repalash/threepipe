@@ -575,7 +575,8 @@ async function* manifestRows(a, list) {
         // a port of someone else's work keeps their credit, as the original (amiens: a port of mrdoob's Codevember 2026 / 18)
         const authors = toAuthors(common.authors, {original: metadata.port_of})
         // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's GeneratorPlugin
-        const generator = a.generators ? generatorOf(a.generators, p.name, recipe?.seed) : undefined
+        // pinned: its URL and the sha256 of it and of the chunks it imports, read where the list's base has them
+        const generator = a.generators ? await generatorOf(a.generators, p.name, recipe?.seed) : undefined
         if (generator) files.push(generatorFile(generator))
         // facets (facets.mjs): the manifest's own (style, setting, material...) and the size class from the bounds
         const size = p.bounds?.min && p.bounds?.max ? sizeFacet(p.bounds.max.map((v, i) => v - p.bounds.min[i])) : undefined

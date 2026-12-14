@@ -23,7 +23,9 @@ const {values: args} = parseArgs({options: {
 }})
 if (!args.out) throw new Error('--out <dir with catalog.json> is needed')
 const UPLOAD = path.join(import.meta.dirname, '../cloud-upload.mjs')
-const catalog = JSON.parse(fs.readFileSync(path.join(args.out, 'catalog.json'), 'utf8'))
+// a build with rows (catalog.json) uploads the folders its rows use; one without (patch-generators --build) all of <out>/a/
+const catalogFile = path.join(args.out, 'catalog.json')
+const catalog = fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8')) : {rows: []}
 
 // the a/ folders the rows use (their url and every file), each checked against its files on disk
 const FOLDER = new RegExp(`^${FILES}/a/([0-9a-f]{${A_FOLDER_ID_HEX}})/`)
@@ -35,6 +37,7 @@ for (const row of catalog.rows) {
         if (m) ids.add(m[1])
     }
 }
+if (!fs.existsSync(catalogFile) && fs.existsSync(path.join(args.out, 'a'))) for (const id of fs.readdirSync(path.join(args.out, 'a'))) ids.add(id)
 let bytes = 0
 for (const id of ids) {
     const dir = path.join(args.out, 'a', id)

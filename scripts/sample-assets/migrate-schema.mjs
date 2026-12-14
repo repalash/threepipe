@@ -44,6 +44,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
+import {toAuthors} from './authors.mjs'
 import {BUCKET_FOLDER_TAGS, BUCKET_MODELS, bucketOldKey} from './bucket-models.mjs'
 import {adminToken, linkProblems, purgeCatalog, selectAll, singleFileDefault, spdxOf, toAsset, writeAssets} from './catalog-tables.mjs'
 
@@ -155,6 +156,9 @@ export function migrateRows(rows, links) {
             if (copy.variant_of) extraLinks.push({from_asset: `${source}/${name}`, relation: 'variant_of', to_asset: copy.variant_of})
             if (copy.source || copy.hidden || copy.variant_of) copies.push(`${keyOf(r)} → ${source}/${name}${copy.hidden ? ' (hidden)' : ''}${copy.variant_of ? `, variant_of ${copy.variant_of}` : ''}`)
         }
+        // authors written as plain names (catalogs of before 2026-12-05): as objects (authors.mjs); objects stay as they are
+        const authors = parse(rest.authors, null)
+        if (Array.isArray(authors) && authors.some(a => typeof a === 'string')) rest.authors = JSON.stringify(toAuthors(authors))
         // a licence written as a note: its SPDX expression, the note kept
         const spdx = spdxOf(rest.license)
         if (spdx.note) {
