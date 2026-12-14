@@ -367,7 +367,8 @@ async function main() {
 function convert(file, to, from) {
     if (!to) throw new Error('--convert <catalog.json> needs --to <dir>')
     const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
-    let rows = catalog.rows, links = catalog.links ?? []
+    let rows = catalog.rows
+    const links = catalog.links ?? []
     if (from) {
         const exported = JSON.parse(fs.readFileSync(path.join(from, 'assets.json'), 'utf8'))
         const keys = new Set(rows.map(r => `${r.set_name ?? r.source}/${r.name}`))
