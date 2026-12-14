@@ -190,6 +190,7 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
         computeCacheKey: (_: PhysicalMaterial) => {
             return this.isDisabled() ? '0' : '1'
         },
+        ownedDefines: () => [...Object.keys(this._defines), 'SSCS_ENABLED'], // set in onObjectRender
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial
         },

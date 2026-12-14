@@ -207,6 +207,8 @@ export class AnisotropyPlugin extends AViewerPluginSync {
         computeCacheKey: material1 => {
             return (this.enabled ? '1' : '0') + (material1.userData?._isAnisotropic ? '1' : '0') + material1.userData?._anisotropyDirectionMap?.uuid // todo: srgb ext + material1.userData?._anisotropyDirectionMap?.encoding
         },
+        // set in onObjectRender and shaderExtender
+        ownedDefines: () => [...Object.keys(this._defines), 'ANISOTROPY_ENABLED', 'ANISOTROPY_TEX_MODE', 'USE_ANISOTROPY_BRDF', 'USE_UV'],
         isCompatible: (material1: PhysicalMaterial) => material1.isPhysicalMaterial,
         updaters: () =>
             [
