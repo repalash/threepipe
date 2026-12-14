@@ -1,6 +1,6 @@
 /**
  * @threepipe/cannon: what is particular to CannonPhysicsPlugin (the shared contract is in physics-engines.test.ts):
- * the shapes cannon-es lacks, breakable joints, the editor's old cannon components loading as the core ones, and
+ * the shapes cannon-es lacks, breakable joints, the cannon-es version it needs, and
  * switching engines live with the same scene.
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
@@ -92,6 +92,15 @@ describe('CannonPhysicsPlugin', () => {
         } finally {
             warn.mockRestore()
         }
+    })
+
+    test('a cannon-es module older than 0.22 (or upstream cannon-es) is refused with the version it needs', () => {
+        // upstream cannon-es 0.20 and the fork before 0.21.1 have no Body.alignCenterOfMass; 0.21.x has no WarmStartCache
+        const old = {...CANNON, Body: class extends CANNON.Body {}} as any
+        old.Body.prototype.alignCenterOfMass = undefined
+        expect(() => new cp.CannonPhysicsPlugin(old)).toThrow(/needs @threepipe\/cannon-es 0\.22/)
+        expect(() => new cp.CannonPhysicsPlugin({...CANNON, WarmStartCache: undefined} as any)).toThrow(/0\.22/)
+        expect(new cp.CannonPhysicsPlugin(CANNON).world).toBeTruthy()
     })
 
     test('a joint with a break force breaks under load', () => {

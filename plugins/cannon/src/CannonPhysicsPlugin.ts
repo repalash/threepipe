@@ -525,6 +525,9 @@ export class CannonPhysicsPlugin extends AViewerPluginSync<CannonPhysicsPluginEv
     /** Creates the world with the cannon-es module. */
     init(cannon: CannonModule) {
         if (this.world) return this.world
+        // upstream cannon-es, or an older fork, fails later on a body's centre of mass with no word of why
+        if (typeof cannon.Body?.prototype?.alignCenterOfMass !== 'function' || typeof cannon.WarmStartCache !== 'function')
+            throw new Error('CannonPhysicsPlugin: needs @threepipe/cannon-es 0.22 or later (this module has no Body.alignCenterOfMass or WarmStartCache)')
         ;(this as {C: CannonModule | null}).C = cannon
         const world = this.world = new cannon.World({gravity: new cannon.Vec3(this.gravity.x, this.gravity.y, this.gravity.z)})
         world.allowSleep = true
