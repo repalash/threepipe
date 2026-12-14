@@ -266,7 +266,7 @@ is any slug.
 
 ```bash
 curl -s 'https://cloud.threepipe.org/api/v1/catalog/tags?prefix=style:&kind=model'
-# {"items":[{"tag":"style:americana-1950s","n":16},{"tag":"style:mediterranean","n":15},…],"facets":{…}}
+# {"items":[{"tag":"style:americana-1950s","n":16},{"tag":"style:mediterranean","n":16},…],"facets":{…,"rig":null}}
 ```
 
 A status is not a tag: `wip`, `broken` and `hidden` are `status` (above).
