@@ -497,13 +497,12 @@ async function makeViewer(a, token, stage, progress) {
         viewer.addPluginSync(loader)
     }
     // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
-    // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
-    if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + JSON.stringify(a.r.tags || []))) {
-        window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
-        await window.MeshoptDecoder.ready
-        // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
-        if (token !== stageToken) return false
-    }
+    // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it. Always,
+    // not only when the catalog says a file is meshopt-compressed: a file can be without saying so (25 KB, kept a year)
+    window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
+    await window.MeshoptDecoder.ready
+    // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
+    if (token !== stageToken) return false
     viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
     // a model's clips play and loop, like its turntable
     const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
