@@ -46,6 +46,12 @@ export interface DicomFrame {
     instanceNumber: number
     /** ImagePositionPatient: the centre of the first pixel, LPS, mm. */
     position?: [number, number, number]
+    /**
+     * Which of the frames at one position this is: the echo (EchoNumbers) and the time point (TemporalPositionIdentifier,
+     * or TemporalPositionIndex of an enhanced image), when the file gives them. Frames at the same position are split
+     * into series by it.
+     */
+    stackKey?: string
     /** Values of the frame after the rescale (modality LUT), x fastest. */
     read: () => Promise<TypedArray>
     slope: number
@@ -166,7 +172,12 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
         dataSet: ds,
     }
     const instanceNumber = ds.intString('x00200013') ?? 0
+    const echo = ds.intString('x00180086')
+    const temporal = ds.intString('x00200100')
     for (let i = 0; i < nFrames; i++) {
+        const content = fg(i, 'x00209111') // FrameContentSequence
+        const time = content?.intString('x00209128') ?? temporal // TemporalPositionIndex
+        const stackKey = echo !== undefined || time !== undefined ? `${echo ?? ''}/${time ?? ''}` : undefined
         // rescale: per frame (enhanced), else the file's
         const vt = fg(i, 'x00289145') // PixelValueTransformationSequence
         const slope = (vt ?? ds).floatString('x00281053') ?? ds.floatString('x00281053') ?? 1
@@ -174,7 +185,7 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
         let pos = numbers(fg(i, 'x00209113') ?? ds, 'x00200032', 3) as DicomFrame['position'] // PlanePositionSequence
         if (offsets && position && normal && offsets[i] !== undefined) pos = [0, 1, 2].map(a => position[a] + normal[a] * offsets[i]!) as DicomFrame['position']
         img.frames.push({
-            path, index: i, instanceNumber: instanceNumber * 100000 + i,
+            path, index: i, instanceNumber: instanceNumber * 100000 + i, stackKey,
             position: perFrame || offsets ? pos : position,
             slope: Number.isFinite(slope) && slope !== 0 ? slope : 1,
             intercept: Number.isFinite(intercept) ? intercept : 0,
@@ -182,6 +193,35 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
         })
     }
     return img
+}
+
+/**
+ * Frames sorted along the slice normal, with several at some positions (echoes, time points): one stack per echo and
+ * time point when the frames give them (EchoNumbers, TemporalPositionIdentifier) and they tell the frames at each
+ * position apart, else the first frame of each position, the second, and so on. No frame is left out: a stack that
+ * misses a position has a gap (it is irregular).
+ */
+function splitRepeatedPositions(frames: DicomFrame[], dist: (f: DicomFrame) => number): DicomFrame[][] {
+    const per = new Map<string, DicomFrame[]>()
+    for (const f of frames) {
+        const k = dist(f).toFixed(3)
+        if (!per.has(k)) per.set(k, [])
+        per.get(k)!.push(f)
+    }
+    const lists = [...per.values()]
+    const most = Math.max(...lists.map(l => l.length))
+    if (most <= 1) return [frames]
+    const keyed = frames.every(f => f.stackKey !== undefined) &&
+        lists.every(l => new Set(l.map(f => f.stackKey)).size === l.length)
+    if (keyed) {
+        const byKey = new Map<string, DicomFrame[]>()
+        for (const f of frames) {
+            if (!byKey.has(f.stackKey!)) byKey.set(f.stackKey!, [])
+            byKey.get(f.stackKey!)!.push(f)
+        }
+        return [...byKey.values()]
+    }
+    return Array.from({length: most}, (_, s) => lists.filter(l => l.length > s).map(l => l[s]))
 }
 
 function cross(a: number[], b: number[]): [number, number, number] {
@@ -309,20 +349,24 @@ export function buildDicomSeries(images: DicomImage[]): DicomSeries[] {
         const dist = (f: DicomFrame) => f.position && normal ? f.position[0] * normal[0] + f.position[1] * normal[1] + f.position[2] * normal[2] : NaN
         const positioned = frames.every(f => Number.isFinite(dist(f)))
         frames.sort((a, b) => positioned ? dist(a) - dist(b) || a.instanceNumber - b.instanceNumber : a.instanceNumber - b.instanceNumber)
-        // frames at the same position: as many series as frames per position
-        let stacks = [frames]
-        if (positioned) {
-            const per = new Map<string, DicomFrame[]>()
-            for (const f of frames) {
-                const k = dist(f).toFixed(3)
-                if (!per.has(k)) per.set(k, [])
-                per.get(k)!.push(f)
-            }
-            const n = Math.min(...[...per.values()].map(l => l.length))
-            if (n > 1) stacks = Array.from({length: n}, (_, s) => [...per.values()].map(l => l[s]))
-        }
+        const stacks = positioned ? splitRepeatedPositions(frames, dist) : [frames]
         for (const stack of stacks) {
-            const ds = stack.map(dist)
+            let axes: DicomSeries['axes']
+            // the stacking direction: from the positions (a tilted gantry shears the stack), else the normal
+            let k = normal
+            if (img.orientation) {
+                const o = img.orientation
+                const first = stack[0].position, last = stack[stack.length - 1].position
+                if (positioned && stack.length > 1 && first && last) {
+                    const d = [last[0] - first[0], last[1] - first[1], last[2] - first[2]]
+                    const l = Math.hypot(d[0], d[1], d[2])
+                    if (l > 0) k = [d[0] / l, d[1] / l, d[2] / l]
+                }
+                axes = [[o[0], o[1], o[2]], [o[3], o[4], o[5]], k!]
+            }
+            // the slice spacing along that direction, so origin + k * spacing * slice gives the positions back
+            const along = (f: DicomFrame) => f.position && k ? f.position[0] * k[0] + f.position[1] * k[1] + f.position[2] * k[2] : NaN
+            const ds = stack.map(along)
             const steps = ds.slice(1).map((d, i) => d - ds[i])
             const sorted = [...steps].sort((a, b) => a - b)
             const median = sorted.length ? sorted[sorted.length >> 1] : 0
@@ -331,19 +375,6 @@ export function buildDicomSeries(images: DicomImage[]): DicomSeries[] {
                     img.sliceThickness && img.sliceThickness > 0 ? img.sliceThickness : 1
             const irregular = positioned && steps.some(s => Math.abs(s - median) > Math.max(0.01 * median, 1e-3))
             const [rowSpacing, colSpacing] = img.pixelSpacing ?? [1, 1]
-            let axes: DicomSeries['axes']
-            if (img.orientation) {
-                const o = img.orientation
-                let k = normal!
-                const first = stack[0].position, last = stack[stack.length - 1].position
-                // the stacking direction from the positions (a tilted gantry shears the stack), else the normal
-                if (positioned && stack.length > 1 && first && last) {
-                    const d = [last[0] - first[0], last[1] - first[1], last[2] - first[2]]
-                    const l = Math.hypot(d[0], d[1], d[2])
-                    if (l > 0) k = [d[0] / l, d[1] / l, d[2] / l]
-                }
-                axes = [[o[0], o[1], o[2]], [o[3], o[4], o[5]], k]
-            }
             out.push({
                 seriesUid: img.seriesUid,
                 description: img.seriesDescription,
