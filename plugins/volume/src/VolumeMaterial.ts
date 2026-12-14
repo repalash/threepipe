@@ -97,11 +97,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     readonly appliedMeshes: Set<IObject3D> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
-    dispose(): this {
-        this._field?.events.removeEventListener('update', this._fieldUpdate)
-        this.transferFunction.removeEventListener('update', this._tfUpdate)
+    /**
+     * Frees the GPU resources, as for other threepipe materials: the material stays usable, and is often shared by
+     * several volumes (disposing one of them disposes its material). `force` false keeps a material with
+     * `userData.disposeOnIdle` false.
+     */
+    dispose(force = true): this {
+        if (!force && this.userData.disposeOnIdle === false) return this
         this.transferFunction.dispose()
-        return iMaterialCommons.dispose(super.dispose).call(this)
+        iMaterialCommons.dispose(super.dispose).call(this, force)
+        return this
     }
     /**
      * A copy with the same settings and field ({@link setValues} copies the volume settings).
