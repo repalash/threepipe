@@ -30,6 +30,26 @@ test('the trace pass mode has a reflection denoiser and an upsample pass', () =>
     expect(inline.upsamplePass).toBeUndefined()
 })
 
+test('the reflection-only denoiser settings show in the UI of the reflection denoiser only', async() => {
+    const {SpatioTemporalDenoiser} = await import('../../plugins/webgi-plugins/src/passes/SpatioTemporalDenoiser')
+    const labels = ['History clamp (reflections)', 'Parallax history (reflections)', 'Prefilter radius (reflections)', 'Prefilter max radius (reflections)']
+    const hiddenOf = (denoiser: any) => {
+        const configs = tp.UiConfigMethods.GetChildren(denoiser.uiConfig)
+        return labels.map(l => {
+            const c = configs.find((x: any) => tp.UiConfigMethods.GetLabel(x) === l)
+            expect(c, l).toBeDefined()
+            return tp.UiConfigMethods.GetBaseProps(c).hidden
+        })
+    }
+    const reflection = new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser
+    expect(hiddenOf(reflection)).toEqual([false, false, false, false])
+    // the SSGI denoiser: these settings do nothing there (REFLECTION_MODE code, no prefilter pass)
+    expect(hiddenOf(new SpatioTemporalDenoiser())).toEqual([true, true, true, true])
+    // History kept on stop works in both modes
+    const onStop = tp.UiConfigMethods.GetChildren(new SpatioTemporalDenoiser().uiConfig).find((x: any) => tp.UiConfigMethods.GetLabel(x) === 'History kept on stop')
+    expect(tp.UiConfigMethods.GetBaseProps(onStop).hidden).toBe(false)
+})
+
 test('in the trace pass mode, mirrors and materials that do not write the G-buffer trace inline', () => {
     const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
     const renderer = {userData: {}}
@@ -135,24 +155,4 @@ test('the ray noise follows renderManager.stableNoise: fixed while moving with i
     // without stableNoise: the total frame count (bounded)
     expect(seed(rm(false, 0, 100))).not.toBe(seed(rm(false, 0, 101)))
     expect(seed(rm(false, 0, 4096 + 7))).toBe(7)
-})
-
-test('the reflection-only denoiser settings show in the UI of the reflection denoiser only', async() => {
-    const {SpatioTemporalDenoiser} = await import('../../plugins/webgi-plugins/src/passes/SpatioTemporalDenoiser')
-    const labels = ['History clamp (reflections)', 'Parallax history (reflections)', 'Prefilter radius (reflections)', 'Prefilter max radius (reflections)']
-    const hiddenOf = (denoiser: any) => {
-        const configs = tp.UiConfigMethods.GetChildren(denoiser.uiConfig)
-        return labels.map(l => {
-            const c = configs.find((x: any) => tp.UiConfigMethods.GetLabel(x) === l)
-            expect(c, l).toBeDefined()
-            return tp.UiConfigMethods.GetBaseProps(c).hidden
-        })
-    }
-    const reflection = new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser
-    expect(hiddenOf(reflection)).toEqual([false, false, false, false])
-    // the SSGI denoiser: these settings do nothing there (REFLECTION_MODE code, no prefilter pass)
-    expect(hiddenOf(new SpatioTemporalDenoiser())).toEqual([true, true, true, true])
-    // History kept on stop works in both modes
-    const onStop = tp.UiConfigMethods.GetChildren(new SpatioTemporalDenoiser().uiConfig).find((x: any) => tp.UiConfigMethods.GetLabel(x) === 'History kept on stop')
-    expect(tp.UiConfigMethods.GetBaseProps(onStop).hidden).toBe(false)
 })
