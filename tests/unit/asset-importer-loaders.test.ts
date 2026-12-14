@@ -39,6 +39,43 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('scan.niixgz')).toBeUndefined()
     })
 
+    it('loads files claimed by an importer as one asset (IImporter.group), the rest one by one', async() => {
+        const groupLoads: string[][] = []
+        class SliceLoader extends LoaderA {
+            async loadAsync(url: string) {
+                return {single: url}
+            }
+            async loadGroupAsync(files: Map<string, Blob>) {
+                const names = [...files.keys()]
+                groupLoads.push(names)
+                return {slices: names, bytes: (await Promise.all([...files.values()].map(f => f.arrayBuffer()))).map(b => b.byteLength)}
+            }
+        }
+        class OtherLoader extends LoaderB {
+            async loadAsync(url: string) {
+                return {other: url}
+            }
+        }
+        const importer = new tp.AssetImporter()
+        const slices = new tp.Importer(SliceLoader, ['slice'], [], true)
+        // claims the files without an extension and .slice files of the folder 'scan', as one group
+        slices.group = async(files) => {
+            const paths = [...files.keys()].filter(p => p.startsWith('scan/'))
+            return paths.length ? [{path: 'scan', files: paths}] : []
+        }
+        importer.addImporter(slices, new tp.Importer(OtherLoader, ['xyz'], [], true))
+        const file = (name: string, n: number) => Object.assign(new File([new Uint8Array(n)], name), {ext: name.includes('.') ? name.split('.').pop() : undefined})
+        const files = new Map<string, any>([
+            ['scan/IM0001', file('scan/IM0001', 3)], ['scan/IM0002', file('scan/IM0002', 4)], ['scan/a.slice', file('scan/a.slice', 5)],
+            ['model.xyz', file('model.xyz', 1)],
+        ])
+        const res = await importer.importFiles(files, {processRaw: false})
+        expect(groupLoads).toEqual([['scan/IM0001', 'scan/IM0002', 'scan/a.slice']])
+        expect(res.get('scan')).toEqual([{slices: ['scan/IM0001', 'scan/IM0002', 'scan/a.slice'], bytes: [3, 4, 5]}])
+        expect(res.has('scan/a.slice')).toBe(false) // claimed: not loaded on its own
+        expect(res.get('model.xyz')?.[0]).toMatchObject({other: expect.any(String)})
+    })
+
     it('does not use the loader of a removed importer', () => {
         const importer = new tp.AssetImporter()
         const importerA = new tp.Importer(LoaderA, ['abc'], ['model/abc'], true)

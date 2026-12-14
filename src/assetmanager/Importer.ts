@@ -1,5 +1,6 @@
 import {IAssetImporter} from './IAssetImporter'
-import {IImporter, ILoader} from './IImporter'
+import {IFileGroup, IImporter, ILoader} from './IImporter'
+import type {IFile} from './IAsset'
 import {Class, ValOrFunc} from 'ts-browser-helpers'
 
 /**
@@ -29,6 +30,11 @@ export class Importer<T extends ILoader = ILoader> implements IImporter {
     root: boolean
 
     extensions: any[] = []
+
+    /**
+     * See {@link IImporter.group}.
+     */
+    group?(files: Map<string, IFile>): IFileGroup[] | Promise<IFileGroup[]>
 
     constructor(cls: Class<T>, ext: ValOrFunc<string[]>, mime: string[], root: boolean, onCtor?: (l: T|undefined, ai: IAssetImporter, i: Importer) => T|undefined) {
         this.cls = cls

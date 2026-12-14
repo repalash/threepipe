@@ -18,7 +18,7 @@ import {
     RootSceneImportResult,
 } from './IAssetImporter'
 import {IAsset, IFile} from './IAsset'
-import {IImporter, ILoader} from './IImporter'
+import {IFileGroup, IImporter, ILoader} from './IImporter'
 import {Importer} from './Importer'
 import {escapeRegExp, getOrCall, parseFileExtension} from 'ts-browser-helpers'
 import {AssetManagerOptions, ImportAddOptions} from './AssetManager'
@@ -327,10 +327,32 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         const baseFiles: string[] = []
         const altFiles: string[] = []
 
+        // files that load together as one asset (IImporter.group), claimed before the files are loaded one by one
+        const groups: {importer: IImporter, group: IFileGroup}[] = []
+        const claimed = new Set<string>()
+        for (const importer of this.importers) {
+            if (!importer.group) continue
+            const rest = new Map([...files].filter(([path]) => !claimed.has(path)))
+            if (!rest.size) break
+            let found: IFileGroup[] = []
+            try {
+                found = await importer.group(rest) ?? []
+            } catch (e) {
+                console.error('AssetImporter: error grouping files', e)
+            }
+            for (const g of found) {
+                const paths = g.files.filter(p => rest.has(p) && !claimed.has(p))
+                if (!paths.length) continue
+                paths.forEach(p => claimed.add(p))
+                groups.push({importer, group: {path: g.path, files: paths}})
+            }
+        }
+
         // Note: mostly path === file.name
         files.forEach((file, path) => { // todo: handle only one file at the top
 
             this.registerFile(path, file)
+            if (claimed.has(path)) return
             const ext = file.ext
             const mime = file.mime
             if ((ext || mime) && // todo: files with no extensions are not supported right now. This also includes __MacOSX
@@ -340,6 +362,17 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
 
         })
+        for (const {importer, group} of groups) {
+            const loader = this._loaderFor(importer)
+            if (!loader?.loadGroupAsync) {
+                console.error('AssetImporter: the loader of an importer that groups files has no loadGroupAsync', importer)
+                continue
+            }
+            const groupFiles = new Map(group.files.map(p => [p, files.get(p)!]))
+            let res = await this._loadFile(group.path, undefined, {...options, fileHandler: loader, fileExtension: getOrCall(importer.ext)?.[0]}, undefined, true, groupFiles)
+            if (res) res = await this.processRaw(res, options, group.path)
+            loaded.set(group.path, res)
+        }
         if (baseFiles.length > 0) {
             for (const value of baseFiles) {
                 let res = await this._loadFile(value, undefined, options, undefined, true)
@@ -370,6 +403,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         options: LoadFileOptions = {},
         onDownloadProgress?: (e: ProgressEvent)=>void,
         isInternal = false, // if its being loaded from a File/Blob and not from a url/reference
+        group?: Map<string, IFile>, // the files of a group (IImporter.group), loaded with loader.loadGroupAsync
     ): Promise<ImportResult | ImportResult[] | undefined> {
         // if (file?.__loadedAsset) return file.__loadedAsset
         if (this._cacheStoreInitPromise) await this._cacheStoreInitPromise
@@ -394,7 +428,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
 
             loader.importOptions = options
-            res = await loader.loadAsync(path + (options.queryString ? (path.includes('?') ? '&' : '?') + options.queryString : ''), (e)=>{
+            const onProgress = (e: ProgressEvent)=>{
                 if (onDownloadProgress) onDownloadProgress(e)
                 const total = e.lengthComputable ? e.total : undefined
                 this.dispatchEvent({
@@ -404,7 +438,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                     totalBytes: total && total < e.loaded ? e.loaded : e.total || undefined, // sometimes total is more than e.loaded
                     progress: total && total > 0 && total > e.loaded ? e.loaded / total : 1,
                 })
-            })
+            }
+            res = group && loader.loadGroupAsync ?
+                await loader.loadGroupAsync(group, onProgress) :
+                await loader.loadAsync(path + (options.queryString ? (path.includes('?') ? '&' : '?') + options.queryString : ''), onProgress)
             if (loader.transform) res = await loader.transform(res, options)
             delete loader.importOptions
 
@@ -712,6 +749,13 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
     private _createLoader(name:string, ext?:string, mime?: string): ILoader | undefined {
         const importer = this._getImporter(name, ext, mime)
         if (!importer) return undefined
+        return this._loaderFor(importer)
+    }
+
+    // the cached loader of an importer, created on first use
+    private _loaderFor(importer: IImporter): ILoader | undefined {
+        const cached = this._loaderCache.find(lc => lc.importer === importer)
+        if (cached) return cached.loader
         const loader = importer.ctor(this)
         if (!loader) return undefined
         const handlers: RegExp[] = [] // saved to remove from the loading manager when the loader is disposed
