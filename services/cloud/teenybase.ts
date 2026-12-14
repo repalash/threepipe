@@ -358,7 +358,8 @@ export default {
             // the status is broken), license_note, maps (a material's map names), dimensions.
             // version, versions [{version, url, date}]: assets we author keep each version's files (<collection>/v1/...), the row
             // points at the latest. Scenes and procedural assets add: recipe {generator, version, params, seed}, generator
-            // {url, load_as, seed} (a module GeneratorPlugin builds live), params, presets, views [{name, position, target, fov}],
+            // {url, sha256, chunks [{url, sha256}], seed} (a module pinned by hash, which RuntimeGeneratorPlugin builds live), params,
+            // presets, views [{name, position, target, fov}],
             // times, requires, page_url, code_url, frame_ms. The assets it is made of are rows too, linked in threepipe_asset_links.
             // Its files are not here: threepipe_asset_files (files_main has the default format's resolutions); nor the textures in
             // its file: threepipe_asset_parts.
