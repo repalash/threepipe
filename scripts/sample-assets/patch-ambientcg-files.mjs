@@ -1,7 +1,7 @@
 // Adds ambientCG's single files (preview maps, preview EXRs: ambientcg.mjs) to the files of the ambientCG assets already
 // in the tables, keeping everything else of them. New builds have them already (build-catalog.mjs).
 //
-//   npm run assets:patch-ambientcg -- [--api <url>] [--token-file <file>] [--apply]
+//   npm run assets -- patch-ambientcg [--api <url>] [--token-file <file>] [--apply]
 //
 // Run it when nothing else writes those rows (the render loops insert rows from their own catalogs).
 import {parseArgs} from 'node:util'
