@@ -151,6 +151,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._gbufferMaterial = undefined
         this._depthMaterial?.dispose()
         this._depthMaterial = undefined
+        if (this._fieldDisposeListeners) {
+            for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
+            this._fieldDisposeListeners.clear()
+        }
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this
@@ -463,6 +467,23 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     // the shadow light of each volume object (none: no shadow, as for a light at its centre); set by updateDerived
     private _shadowLights = new Map<IObject3D, {type: number, index: number} | null>()
     private _lightingVersion = 0
+    // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
+    private _fieldDisposeListeners = new Map<VolumeData, () => void>()
+
+    private _watchField(field: VolumeData) {
+        if (this._fieldDisposeListeners.has(field)) return
+        const listener = () => {
+            field.events.removeEventListener('dispose', listener)
+            this._fieldDisposeListeners.delete(field)
+            this._emptySpace.get(field)?.dispose()
+            this._emptySpace.delete(field)
+            this._aoVolumes.get(field)?.dispose()
+            this._aoVolumes.delete(field)
+            if (this._lastField === field) this._lastField = undefined
+        }
+        field.events.addEventListener('dispose', listener)
+        this._fieldDisposeListeners.set(field, listener)
+    }
 
     constructor(parameters?: {field?: VolumeData, mode?: VolumeRenderMode, preset?: string}) {
         super()
@@ -678,6 +699,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (!emptySpace) {
             emptySpace = new EmptySpaceMap(minMax)
             this._emptySpace.set(field, emptySpace)
+            this._watchField(field)
         }
         return {minMax, emptySpace}
     }
@@ -801,7 +823,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (this._usesAO()) {
             const key = this._aoKey(object, field, renderer)
             let ao = this._aoVolumes.get(key)
-            if (!ao) this._aoVolumes.set(key, ao = new AmbientOcclusionVolume())
+            if (!ao) {
+                this._aoVolumes.set(key, ao = new AmbientOcclusionVolume())
+                this._watchField(field)
+            }
             ao.setParams({
                 ...this._opacityParams(field, object, renderer),
                 sourceSize: field.textureSize,
@@ -907,7 +932,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
             if (!minMax.ready) return true
-            if (this._usesEmptySpaceMap() && !emptySpace.ready) return true
+            if (this._usesEmptySpaceMap()) {
+                // the current settings first: a map built for others is not ready (the volume may have had no budget
+                // this frame, so updateDerived did not set them)
+                this._setEmptySpaceParams(field, emptySpace)
+                if (!emptySpace.ready) return true
+            }
         }
         if (object ? this._lightingPendingFor(object as IObject3D, field) : this._lightingPending) return true
         return this.gradientTexture && !GradientField.of(field).ready
@@ -1062,7 +1092,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (target) u.uResolution.value.set(target.width, target.height)
         else renderer.getDrawingBufferSize(u.uResolution.value)
 
-        ;(camera as ICamera).updateShaderProperties?.(this as any) // cameraNearFar
+        ;(camera as ICamera).updateShaderProperties?.(this as any)
+        // the march stops at the near and far planes: also for a camera that is not threepipe's
+        u.cameraNearFar.value.set((camera as any).near ?? 0.1, (camera as any).far ?? 1000)
         const rm = (renderer as any).renderManager
         if (rm) {
             rm.updateShaderProperties?.(this) // frameCount
