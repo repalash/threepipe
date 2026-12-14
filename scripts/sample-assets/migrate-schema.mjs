@@ -40,6 +40,7 @@
 // Without --from it reads the tables of --api (with --apply, after saving them to --backup, default
 // tmp/catalog-migrate-<time>/, the shape --from reads). --purge: purges the catalog's cached responses at the edge after.
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
@@ -189,7 +190,13 @@ export function migrateRows(rows, links) {
         seen.add(k)
         linksOut.push({id: l.id, from_asset: from, relation, to_asset: to})
     }
-    for (const l of extraLinks) if (!seen.has(`${l.from_asset}|${l.relation}|${l.to_asset}`)) { seen.add(`${l.from_asset}|${l.relation}|${l.to_asset}`); linksOut.push(l) }
+    // the links the migration adds (a bucket copy's variant_of) get an id from what they link: the same on every run
+    for (const l of extraLinks) {
+        const k = `${l.from_asset}|${l.relation}|${l.to_asset}`
+        if (seen.has(k)) continue
+        seen.add(k)
+        linksOut.push({id: crypto.createHash('sha256').update(k).digest('base64url').slice(0, 22), ...l})
+    }
     const keys = new Set(out.map(r => `${r.source}/${r.name}`))
     for (const l of linksOut) problems.push(...linkProblems(l, keys))
     const moved = [...renamed].filter(([a, b]) => a !== b)
@@ -333,7 +340,7 @@ async function main() {
     const staleLinks = (await selectAll(args.api, 'threepipe_asset_links', {token, select: 'id,from_asset,to_asset'})).filter(l => goneKeys.has(l.from_asset) || goneKeys.has(l.to_asset))
     await deleteWhere('threepipe_asset_links', 'id', staleLinks.map(l => l.id))
     for (let i = 0; i < m.links.length; i += 24) await admin('threepipe_asset_links', 'insert', {values: m.links.slice(i, i + 24), or: 'REPLACE'})
-    console.log(`${assets.length} assets written, ${first.length + leftover.length} old rows deleted, ${m.dropLinkIds.length + staleLinks.length} old links deleted, ${m.links.length} links in ${((Date.now() - start) / 1000).toFixed(1)} s`)
+    console.log(`${assets.length} assets written, ${first.length + leftover.length} old rows deleted, the export's ${m.dropLinkIds.length} dropped links and ${staleLinks.length} links of gone keys removed, ${m.links.length} links written in ${((Date.now() - start) / 1000).toFixed(1)} s`)
     if (args.purge) console.log(await purgeCatalog(args.api, token))
 
     // every asset read back through the API and compared with what was written; the counts of the tables
