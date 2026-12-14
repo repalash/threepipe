@@ -15,6 +15,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
+import {setUrls} from './previews.mjs'
 
 const {values: args} = parseArgs({options: {
     frames: {type: 'string'},
@@ -242,3 +243,13 @@ for (;;) {
     await sleep(30_000)
 }
 log(`done: ${total} .mov files`)
+// the rows of <out>/catalog.json get the .mov files in metadata.videos (setUrls reads the folders), as a render would: an
+// insert advertises only what the row lists. A render-catalog run still going writes its catalog.json at its end, from
+// the folders too.
+const catalogPath = path.join(args.out, 'catalog.json')
+if (total && fs.existsSync(catalogPath)) {
+    const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
+    for (const row of catalog.rows) if (row.previews && fs.existsSync(path.join(args.out, row.previews))) setUrls(row, path.join(args.out, row.previews))
+    fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
+    log(`${catalogPath}: the rows' videos from their folders`)
+}

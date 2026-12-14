@@ -25,6 +25,7 @@ import {execFileSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
+import {BACKGROUNDS, DONE, setUrls} from './previews.mjs'
 
 const {values: args} = parseArgs({options: {
     out: {type: 'string', default: 'tmp/models'},
@@ -105,8 +106,6 @@ function previewModelUrl(row) {
 
 const ffmpeg = (...a) => execFileSync(args.ffmpeg, ['-v', 'error', '-y', ...a], {stdio: ['ignore', 'ignore', 'inherit']})
 const FRAMES = ['-framerate', String(FRAME_RATE), '-start_number', '1', '-i']
-// the solid backgrounds of the turntables without alpha: the name in the file name, and the colour
-const BACKGROUNDS = [['dark', '000000'], ['light', 'ffffff']]
 // a keyframe every second and the index first: a browser can seek without the whole file
 const MP4 = ['-c:v', 'libx264', '-crf', args.crf, '-preset', 'veryslow', '-g', String(FRAME_RATE), '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
 
@@ -226,8 +225,6 @@ function keepFrames(frames, row, sizes) {
     fs.writeFileSync(path.join(dest, 'meta.json'), JSON.stringify({name: row.name, previews: row.previews, sizes}))
 }
 
-const DONE = '.rendered'
-const CODECS = {mp4: 'h264', webm: 'vp9', mov: 'hevc'}
 
 /**
  * The preview files in a folder that a render did not write, by name (file times can lag the clock, or come from the
@@ -244,57 +241,6 @@ function renderedNames(sizes, frames, hasBackground, hevc) {
     if (frames) for (const s of sizes) names.push(...hasBackground ? [`video-${s}.mp4`] :
         [...BACKGROUNDS.map(([name]) => `video-${s}-${name}.mp4`), `video-${s}-alpha.webm`, ...hevc ? [`video-${s}-alpha.mov`] : []])
     return new Set(names)
-}
-
-/** The URLs of a row from the files in its folder, so a rebuilt catalog.json keeps what is rendered. */
-function setUrls(row, dir) {
-    const url = name => `${FILES}/${row.previews}/${name}`
-    const names = fs.existsSync(dir) ? fs.readdirSync(dir) : []
-    const videos = names.flatMap(name => {
-        const m = /^video-(\d+)(?:-(dark|light|alpha))?\.(mp4|webm|mov)$/.exec(name)
-        if (!m) return []
-        const width = parseInt(m[1])
-        return [{url: url(name), width, height: width, size: fs.statSync(path.join(dir, name)).size, codec: CODECS[m[3]], alpha: m[2] === 'alpha', ...m[2] && m[2] !== 'alpha' ? {background: m[2], color: '#' + Object.fromEntries(BACKGROUNDS)[m[2]]} : {}}]
-    })
-    // thumb-<size>.webp (square) and thumb-<width>x<height>.webp (render-hdris' 4:3, layout polyhaven)
-    const thumbnails = names.flatMap(name => {
-        const m = /^thumb-(\d+)(?:x(\d+))?\.webp$/.exec(name)
-        if (!m) return []
-        const width = parseInt(m[1]), height = m[2] ? parseInt(m[2]) : width
-        return [{url: url(name), width, height, size: fs.statSync(path.join(dir, name)).size, ...m[2] && row.kind === 'environment' ? {layout: 'polyhaven'} : {}}]
-    })
-    const metadata = JSON.parse(row.metadata ?? '{}')
-    // a format the catalog can't read: the counts of what the page loaded, kept in the marker of the render
-    const done = names.includes(DONE) ? JSON.parse(fs.readFileSync(path.join(dir, DONE), 'utf8')) : {}
-    const stats = row.measure ? done.stats : undefined
-    // its materials need lights besides the environment map (Phong, Lambert): the render added them, an app should too
-    if (done.needsLights) row.tags = JSON.stringify([...new Set([...JSON.parse(row.tags), 'needs-lights'])].sort())
-    if (stats) {
-        row.triangles = stats.triangles
-        row.poly = stats.triangles < 50_000 ? 'low' : stats.triangles < 500_000 ? 'mid' : 'high' // as build-catalog's polyClass
-        for (const key of ['vertices', 'points', 'meshes', 'materials', 'textures']) if (stats[key]) metadata[key] = stats[key]
-        if (stats.animations?.length) metadata.animations = stats.animations
-        const tags = new Set(JSON.parse(row.tags))
-        if (stats.animations?.length) tags.add('animated')
-        if (stats.textures) tags.add('textured')
-        if (stats.points && !stats.triangles) tags.add('pointcloud')
-        row.tags = JSON.stringify([...tags].sort())
-    }
-    // the exposure its preview was rendered with (auto for environments a source doesn't normalise), for apps to start from
-    if (row.kind === 'environment') metadata.exposure = done.exposure ?? 1
-    // and its light, measured by render-hdris (its marker keeps it): a rebuilt row gets it back
-    if (row.kind === 'environment' && done.light) metadata.light = done.light
-    if (videos.length) metadata.videos = videos
-    if (thumbnails.length) metadata.thumbnails = thumbnails
-    row.metadata = JSON.stringify(metadata)
-    const named = list => list.find(n => names.includes(n))
-    // thumb.webp and preview.mp4: an older render, until this model is rendered again
-    const thumb = named(['thumb-512.webp', 'thumb.webp']), video = named(['video-512-dark.mp4', 'video-512.mp4', 'preview.mp4'])
-    // our render replaces what the row had (a source's preview for linked HDRIs and materials); none yet: the row keeps it
-    row.thumb_url = thumb ? url(thumb) : row.thumb_url ?? null
-    row.video_url = video ? url(video) : row.video_url ?? null
-    // every file of the last render is there: it wrote the marker last (a dotfile: cloud:upload leaves it out)
-    return names.includes(DONE)
 }
 
 const catalogPath = path.join(args.out, 'catalog.json')
@@ -451,6 +397,8 @@ for (const row of catalog.rows) {
     }
     await page.goto('about:blank').catch(() => {}) // frees the model before the next one
 }
+// every row again from its folder: files that came after its render (hevc-batch's .mov files) are in its metadata too
+for (const row of catalog.rows) if (renderKind(row)) setUrls(row, path.join(args.out, row.previews))
 fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
 await browser.close()
 console.log(`rendered ${done}, failed ${failed.length}${failed.length ? ': ' + failed.join(' ') : ''}`)
