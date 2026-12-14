@@ -413,8 +413,8 @@ async function render() {
                 },
             }).promise)
         } else
-        // a full turn, or a small one inside a room, where a full turn would go through the walls
-        await recorder.recordCamera360(seconds, false, view?.inside ? INSIDE_ARC : 360, undefined, animated ? () => void (clips ? animation.playClips(clips) : animation.playAnimation()) : undefined)
+            // a full turn, or a small one inside a room, where a full turn would go through the walls
+            await recorder.recordCamera360(seconds, false, view?.inside ? INSIDE_ARC : 360, undefined, animated ? () => void (clips ? animation.playClips(clips) : animation.playAnimation()) : undefined)
     }
     const gl = viewer.renderManager.webglRenderer.getContext()
     const info = gl.getExtension('WEBGL_debug_renderer_info')
