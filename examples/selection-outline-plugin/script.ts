@@ -26,7 +26,6 @@ async function init() {
     // the outline follows the selection and the hover of the PickingPlugin
     const picking = viewer.addPluginSync(PickingPlugin)
     picking.hoverEnabled = true
-    picking.widgetEnabled = false // the outline replaces the box widget
     // adds the GBufferPlugin (the depth for the x-ray outline) when it is not there
     const outline = viewer.addPluginSync(SelectionOutlinePlugin)
     outline.antialias = true // smooth outline edges (off by default); turn it off in the UI to compare

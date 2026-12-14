@@ -1,7 +1,7 @@
 // Depth-aware lod for rough transmission (TransmissionPlugin mode 'depth-aware').
 // Inserted by makeTransmissionRefractionExtension into three's transmission_pars_fragment, before getIBLVolumeRefraction,
 // so textureBicubic, applyIorToRoughness, transmissionSamplerMap and transmissionSamplerSize are defined above.
-// Needs before it: GBufferPlugin.unpack.glsl (getDepth, tNormalDepth) and cameraHelpers.glsl (depthToViewZ, cameraNearFar).
+// Needs before it: the G-buffer unpack (unpackDepth, tNormalDepth) and cameraHelpers.glsl (depthToViewZ, cameraNearFar).
 //
 // The blur is a Gaussian on the plane of the surface seen through the glass (Filament, PostProcessManager.cpp,
 // prepareMipmapSSR, and surface_light_indirect.fs, evaluateRefraction):
@@ -16,6 +16,14 @@
 
 uniform float transmissionBlurStepVariance; // variance one level adds, in texels of the level it reads (TransmissionBlurPass.stepVariance)
 uniform float transmissionThicknessWeight; // weight of the length inside the glass in the distance
+
+// The G-buffer depth of the texel at uv. The depth is packed in two bytes (unpack16) of a linearly filtered target, so
+// getDepth between two texels unpacks a mix of their bytes, a depth of neither: at the edges of objects the trace of
+// the exit ray met surfaces that are not there (streaks through glass in front of an edge).
+float transmissionDepth(const in vec2 uv) {
+    ivec2 size = textureSize(tNormalDepth, 0);
+    return unpackDepth(texelFetch(tNormalDepth, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).xy);
+}
 
 // Written by getTransmissionSampleDepthAware for debug views (see the transmission examples): the lod sampled, the gap behind
 // the glass in world units (-1: nothing behind but the background) and 1 when the same-side check rejected the
@@ -56,9 +64,23 @@ vec2 transmissionViewToScreen(const in vec3 viewPosition, const in mat4 projMatr
 
 // The transmission at uv, at the level of the depth-aware blur: the GGX cone over `dist` (world units) at the surface
 // seen there (view z `surfaceViewZ`), or at infinity for the background (`background`, surfaceViewZ unused).
+// Scales the blur of transmissionSampleDepthAwareAt: < 1 for the sampled rough glass of transmissionRefraction.glsl,
+// where each frame keeps only part of the blur and the accumulated GGX samples make the rest.
+float transmissionBlurScale = 1.;
+// The GGX alpha squared of the rough glass a 'traced' or 'peeled' ray entered on its way (transmissionRefraction.glsl):
+// their lobes widen the one of the drawn glass (the variances add); 0 for the other models.
+float transmissionPathAlpha2 = 0.;
+
+// The roughness of the drawn glass with its ior applied (three's applyIorToRoughness), widened by the rough glass on
+// the path (transmissionPathAlpha2). The same as applyIorToRoughness without it.
+float transmissionRoughnessWithPath(const in float roughness, const in float ior) {
+    float r = applyIorToRoughness(roughness, ior);
+    return transmissionPathAlpha2 > 0. ? sqrt(sqrt(r * r * r * r + transmissionPathAlpha2)) : r;
+}
+
 vec4 transmissionSampleDepthAwareAt(const in vec2 uv, const in float roughness, const in float ior, const in bool background,
         const in float dist, const in float surfaceViewZ, const in mat4 projMatrix) {
-    if (roughness == 0.0) {
+    if (roughness == 0.0 && transmissionPathAlpha2 == 0.) {
         transmissionDebugLod = 0.;
         // level 0, not texture2D's level from the screen derivatives: the refracted uv jumps where the refraction is
         // discontinuous (facet edges, the helper pixels of a quad over a triangle edge), and a derivative there picks
@@ -66,7 +88,7 @@ vec4 transmissionSampleDepthAwareAt(const in vec2 uv, const in float roughness, 
         return transmissionSamplerMapTexelToLinear(textureLod(transmissionSamplerMap, uv, 0.));
     }
 
-    float alpha = pow2(applyIorToRoughness(roughness, ior));
+    float alpha = pow2(transmissionRoughnessWithPath(roughness, ior));
     float sigmaTan = alpha * 0.70710678; // a / sqrt(2)
     // projMatrix[1][1] * H / 2: pixels per world unit at view depth 1 (perspective), or everywhere (orthographic)
     float pixelsPerUnit = projMatrix[1][1] * transmissionSamplerSize.y * 0.5;
@@ -79,6 +101,8 @@ vec4 transmissionSampleDepthAwareAt(const in vec2 uv, const in float roughness, 
     } else {
         sigmaPixels = sigmaTan * dist * pixelsPerUnit / (perspective ? max(-surfaceViewZ, 1e-6) : 1.);
     }
+
+    sigmaPixels *= transmissionBlurScale;
 
     // the last level read is floor(log2(size)) - 1: textureBicubic also reads the size of level int(lod) + 1
     float maxLod = max(0., floor(log2(max(transmissionSamplerSize.x, transmissionSamplerSize.y))) - 1.);
@@ -100,7 +124,7 @@ vec4 getTransmissionSampleDepthAware(const in vec2 fragCoord, const in float rou
     float insideLength = thicknessLength;
 
     vec2 uv = fragCoord;
-    float depth = getDepth(uv);
+    float depth = transmissionDepth(uv);
     vec3 behindView = transmissionScreenToView(uv, depthToViewZ(depth), projMatrix);
 
     // Same-side check (pixotronics refractionpass, refractionShader.frag, sameSide): the G-buffer surface at the
@@ -112,7 +136,7 @@ vec4 getTransmissionSampleDepthAware(const in vec2 fragCoord, const in float rou
     if (depth < 0.999 && dot(behindView - entryView, normalView) > 1e-5) {
         transmissionDebugRejected = 1.;
         uv = transmissionViewToScreen(entryView, projMatrix);
-        depth = getDepth(uv);
+        depth = transmissionDepth(uv);
         behindView = transmissionScreenToView(uv, depthToViewZ(depth), projMatrix);
         exitView = entryView;
         insideLength = 0.;
