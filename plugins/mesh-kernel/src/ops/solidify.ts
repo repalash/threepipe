@@ -41,7 +41,7 @@
 import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
 import {diskEdgeExists} from '../bmesh/structure'
-import {copyElemAttrs, getComponent, setComponent} from '../bmesh/customdata'
+import {copyElemAttrs, copyElemHeader, getComponent, setComponent} from '../bmesh/customdata'
 import {AttrName, ElemFlag} from '../constants'
 import {faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
 import {Vec3, v3add, v3cross, v3dot, v3len, v3mul, v3normalize, v3sub} from '../math'
@@ -524,6 +524,15 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
             nf.hflag &= ~ElemFlag.Select
             const dst = [...nf.eachLoop()]
             for (let i = 0; i < order.length; i++) copyElemAttrs(order[i], dst[i], bm.ldata)
+            // The copy's edges are copies of the input's edges, attributes and flags included (Blender copies
+            // the edge domain into its second block, so a sharp edge or seam is one on the copy too). Corner i
+            // of the reversed copy runs from order[i] to order[i + 1], which the input walks as order[i + 1]'s
+            // loop: that loop's edge is its source. faceCreate made the copy's edges plain.
+            for (let i = 0; i < order.length; i++) {
+                const srcEdge = order[(i + 1) % order.length].e!
+                copyElemHeader(srcEdge, dst[i].e!, 'edge')
+                copyElemAttrs(srcEdge, dst[i].e!, bm.edata)
+            }
             // `dst_material_index.span[faces_num + i] += mat_ofs; CLAMP(..., 0, mat_nr_max)`.
             if (matOfs) nf.matNr = Math.max(0, Math.min(matNrMax, nf.matNr + matOfs))
             innerFaces.push(nf)
@@ -876,6 +885,10 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
             const dst = [...rim.eachLoop()]
             const src = [l.next, l, l, l.next]
             for (let i = 0; i < 4; i++) copyElemAttrs(src[i], dst[i], bm.ldata)
+            // `a2 -> b2` is the copy of `e` (Blender's second edge block). With a shell it was copied with the
+            // shell's faces; with Rim Only the rim makes it, plain.
+            copyElemHeader(e, dst[2].e!, 'edge')
+            copyElemAttrs(e, dst[2].e!, bm.edata)
             if (matOfsRim) rim.matNr = Math.max(0, Math.min(matNrMax, rim.matNr + matOfsRim))
             rimFaces.push(rim)
 

@@ -134,3 +134,39 @@ It was generated with **Blender 3.4.1** (Debian's package). Neither `bmo_poke.cc
 (within 1e-4, Blender being float32) and every face as a cyclic vertex sequence, so winding is
 checked too. Element *order* is not compared: Blender's mempool reuses the slot of a face that poke
 kills mid-operator, so its order is not creation order.
+
+## Modifier fixtures: Array and Solidify
+
+`modifiers-array-solidify.json` checks the ports of two *modifiers* against Blender's evaluated
+meshes: Array (`generate/array.ts`, `MOD_array.cc`) and Solidify's Simple mode (`ops/solidify.ts`,
+`MOD_solidify_extrude.cc`). [`gen-modifier-fixtures.py`](./gen-modifier-fixtures.py) builds each
+input mesh in Blender at the origin with an identity transform, gives it one modifier, and records
+the input, the settings (under the kernel's option names) and the evaluated mesh:
+
+- positions and faces;
+- per face, the UV of each corner, its material slot, and whether it is flat (`sharp_face`);
+- the sharp edges (`sharp_edge`) as vertex pairs.
+
+Every input has a UV map that differs per face (a seam at every edge), faces on two of three
+material slots, every third face flat and every fourth edge sharp, so these are carried corner by
+corner and edge by edge.
+
+```sh
+blender --background --factory-startup --python plugins/mesh-kernel/tests/fixtures/gen-modifier-fixtures.py
+```
+
+It was generated with **Blender 5.3** (the `bpy` module). The cases cover:
+- **Array:** relative, constant and object offsets; fit length; merge with and without a gap; first-last
+  merge on a ring; UV offset; an n-gon.
+- **Solidify:** offset -1, 0 and 1; even thickness; high-quality normals; clamp and angle clamp; no rim and rim
+  only; flipped normals; an open box; a closed cube; an n-gon; material offsets.
+
+[`../modifier-parity.test.ts`](../modifier-parity.test.ts) compares them as
+`bmesh-ops-parity.test.ts` does (`../parity.ts`), plus the UVs, material slots and shading flags.
+Writing it found two differences, both fixed:
+- Solidify's shell did not copy the input's edge flags (Blender copies the edge domain into the copy).
+- Array merged the flags of welded edges and faces (BMesh Weld Verts) instead of keeping the
+  survivor's (`mesh_merge_verts` without mixing).
+
+Not covered yet: Array's start and end caps and curve fit; Solidify's Complex mode (not ported), vertex
+groups, creases and bevel weights.

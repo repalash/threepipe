@@ -38,6 +38,15 @@ export interface WeldOptions {
      * rather than keeping the survivor's own. Blender's `average_vert_data`.
      */
     averageVertData?: boolean
+    /**
+     * Union the header flags of what merges into the survivor (`BM_elem_flag_merge_ex`), as Blender's
+     * Weld Verts / Merge by Distance does. Default true. The Array modifier merges with
+     * `geometry::mesh_merge_verts(..., do_mix_data = false)` instead, which keeps the surviving vertex,
+     * edge and face as they are (the lowest index of each group of duplicates, which is the one the weld
+     * reuses here): pass false for that. With the union, an edge merged with a smooth one loses its
+     * sharpness, because sharp is the absence of {@link ElemFlag.Smooth}.
+     */
+    mergeFlags?: boolean
 }
 
 export interface WeldResult {
@@ -238,6 +247,7 @@ export function weldVerts(
     bm: BMesh, targetmap: Map<BMVert, BMVert>, options: WeldOptions = {},
 ): WeldResult {
     const useCentroid = options.useCentroid === true
+    const mergeFlags = options.mergeFlags !== false
     const averageVertData = options.averageVertData === true || useCentroid
 
     const result: WeldResult = {
@@ -254,7 +264,7 @@ export function weldVerts(
         if (v === vDst) continue
         if (!bm.verts.has(v) || !bm.verts.has(vDst)) continue
         doomedVerts.add(v)
-        elemFlagMergeEx(v, vDst, ElemFlag.Hidden)
+        if (mergeFlags) elemFlagMergeEx(v, vDst, ElemFlag.Hidden)
         if (averageVertData) {
             const group = clusters.get(vDst)
             if (group) group.push(v)
@@ -313,7 +323,7 @@ export function weldVerts(
                 result.edgeReuse.set(e, eNew)
             }
             // "Always merge flags, even for edges we already created."
-            elemFlagMergeEx(eNew, e, ElemFlag.Hidden)
+            if (mergeFlags) elemFlagMergeEx(eNew, e, ElemFlag.Hidden)
         }
         doomedEdges.add(e)
     }
@@ -342,7 +352,7 @@ export function weldVerts(
             result.newFaces.push(fNew)
             result.faceReplace.set(f, fNew)
         } else {
-            elemFlagMergeEx(fNew, f, ElemFlag.Hidden)
+            if (mergeFlags) elemFlagMergeEx(fNew, f, ElemFlag.Hidden)
             result.faceReuse.set(f, fNew)
         }
         if (bm.actFace === f) bm.actFace = fNew

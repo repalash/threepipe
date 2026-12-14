@@ -578,7 +578,9 @@ export function arrayGeometry(bm: BMesh, input: ArrayInput, opts: ArrayOptions =
                 const dst = allVerts[t]
                 if (src && dst && src !== dst) targetmap.set(src, dst)
             }
-            const weld = weldVerts(bm, targetmap)
+            // `geometry::mesh_merge_verts(*tmp, doubles, tot_doubles, false)` (`MOD_array.cc:855`): no mixing, so
+            // each merged edge and face keeps the survivor's flags (a sharp edge where copies meet stays sharp)
+            const weld = weldVerts(bm, targetmap, {mergeFlags: false})
             merged.push(...weld.killedVerts)
         }
     }
