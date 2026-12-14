@@ -443,21 +443,27 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const viewer = this._viewer
         if (!viewer) return
         const recipe = root.userData.generator as GeneratorRecipe
+        // the values of this build: the recipe can change while it runs (then one more build follows, see _build)
+        const params = {...recipe.params}, seed = recipe.seed
         // nothing changed since the last build (a panel refresh sends the controls' values back): no build
-        const key = JSON.stringify([recipe.params, recipe.seed])
+        const key = JSON.stringify([params, seed])
         if (live.result && live.built === key) return
+        const current = () => this._live.get(root) === live && !!this._viewer // not released meanwhile
         // what the result can apply in place (a scene's view or time of day): no new build
-        if (live.result?.setParams && live.built && JSON.parse(live.built)[1] === recipe.seed && await live.result.setParams({...recipe.params})) {
-            if (this._live.get(root) !== live) return
-            live.built = key
-            viewer.setDirty()
-            this._refreshUi(root)
-            return
+        if (live.result?.setParams && live.built && JSON.parse(live.built)[1] === seed) {
+            const applied = await live.result.setParams({...params})
+            if (!current()) return
+            if (applied) {
+                live.built = key
+                viewer.setDirty()
+                this._refreshUi(root)
+                return
+            }
         }
         // the new result is made before the old one is disposed: a scene that stages the viewer keeps the app's state
         // saved once, and gives it back when the last one goes
-        const result = await live.module.generate({params: {...recipe.params}, seed: recipe.seed, viewer, provided: this.provided})
-        if (this._live.get(root) !== live || !this._viewer) { // released meanwhile
+        const result = await live.module.generate({params, seed, viewer, provided: this.provided})
+        if (!current()) {
             result.dispose()
             return
         }

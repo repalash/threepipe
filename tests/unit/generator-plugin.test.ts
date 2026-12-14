@@ -51,6 +51,21 @@ export async function generate() {
     return {object: new tp.Object3D(), dispose() {}, update(delta, time) { globalThis.__genSpin.updates.push(delta) }}
 }
 `
+// a scene-like result: setParams resolves later, false (a new build is needed)
+const STAGED = `
+const tp = globalThis.__threepipeGenerators.threepipe
+globalThis.__genStaged = {generated: 0}
+const wait = ms => new Promise(r => setTimeout(r, ms))
+export const generator = {name: 'staged', label: 'Staged', kind: 'scene', version: '1', seed: 1,
+    params: {size: {type: 'number', default: 1, min: 0.1, max: 5, doc: 'Size'}}}
+export async function generate({params}) {
+    globalThis.__genStaged.generated++
+    await wait(30)
+    const o = new tp.Object3D()
+    o.userData.size = params.size
+    return {object: o, dispose() {}, async setParams() { await wait(30); return false }}
+}
+`
 const NOT_A_GENERATOR = 'export const something = 1\n'
 const UNTRUSTED = 'globalThis.__genTestUntrustedRan = true\nexport const generator = {name: "x", params: {}}\nexport async function generate() {}\n'
 
@@ -66,6 +81,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'box.mjs'), BOX)
     writeFileSync(join(dir, 'trusted', 'nothing.mjs'), NOT_A_GENERATOR)
     writeFileSync(join(dir, 'trusted', 'spin.mjs'), SPIN)
+    writeFileSync(join(dir, 'trusted', 'staged.mjs'), STAGED)
     writeFileSync(join(dir, 'other', 'untrusted.mjs'), UNTRUSTED)
 }, 60_000)
 
@@ -223,6 +239,32 @@ describe('GeneratorPlugin building', () => {
         expect(counts().built - before).toBe(2) // the first change, then one with the last
         expect(root.children).toHaveLength(1)
         expect((root.children[0] as Mesh).geometry.parameters.width).toBe(1.1)
+    })
+
+    test('a build uses the values it started with: changes while setParams and generate wait end in the recipe\'s values', async() => {
+        const {plugin} = setup()
+        const root = await plugin.load(url('staged'))
+        const size = () => root.children.find(c => c.userData.generatorOutput)?.userData.size
+        const first = plugin.regenerate(root, {params: {size: 0.5}}) // setParams waits 30 ms, then a new build of 30 ms
+        await new Promise(r => setTimeout(r, 10))
+        const second = plugin.regenerate(root, {params: {size: 2}}) // while setParams waits
+        await new Promise(r => setTimeout(r, 35))
+        const third = plugin.regenerate(root, {params: {size: 0.5}}) // while generate runs
+        await Promise.all([first, second, third])
+        expect((root.userData.generator as GeneratorRecipe).params.size).toBe(0.5)
+        expect(size()).toBe(0.5)
+    })
+
+    test('an object released while setParams waits starts no new build', async() => {
+        const {plugin, object3dManager} = setup()
+        const root = await plugin.load(url('staged'))
+        object3dManager.registerObject(root)
+        const before = (globalThis as any).__genStaged.generated
+        const building = plugin.regenerate(root, {params: {size: 3}})
+        await new Promise(r => setTimeout(r, 10))
+        object3dManager.unregisterObject(root)
+        await building
+        expect((globalThis as any).__genStaged.generated).toBe(before)
     })
 
     test('a loaded object with a recipe is built again: the saved output gives way, the app\'s own children stay', async() => {
