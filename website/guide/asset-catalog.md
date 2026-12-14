@@ -351,9 +351,10 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   ```ts
   await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize() // the Rocketbox files are meshopt-compressed
   viewer.addPluginSync(GLTFAnimationPlugin)
-  const clip = (await viewer.import(asset.url)).animations[0]
-  // the model of its preview_on link (an asset read from …/assets/<source>/<name>), or any model with its rig: tag
-  const model = await viewer.import(`https://cloud.threepipe.org/api/v1/assets/${asset.links.preview_on[0]}`, {fileExtension: 'glb'})
+  const clip = (await viewer.import(asset.url)).animations[0] // asset: kind animation
+  // the model of its preview_on link (`asset` read from …/catalog/assets/<source>/<name>), or any model with its rig: tag
+  const on = asset.links.uses.find(l => l.relation === 'preview_on').asset
+  const model = await viewer.import(`https://cloud.threepipe.org/api/v1/assets/${on}`, {fileExtension: 'glb'})
   model.animations = [clip]
   viewer.scene.addObject(model)
   viewer.getPlugin(GLTFAnimationPlugin).playAnimation()
