@@ -144,12 +144,20 @@ export class VolumePlugin extends AViewerPluginSync {
 
     // render targets lose their contents with the context
     private _contextRestored = () => {
-        for (const v of this.volumes) v.material?.invalidateDerived?.()
+        for (const v of this.volumes) {
+            // also the fields not drawn now: their maps are kept, and would read as built when drawn again
+            for (const f of Object.values(v.fields)) f.invalidateDerived()
+            v.material?.invalidateDerived?.()
+        }
     }
 
     private _updateDerived() {
         const viewer = this._viewer
-        if (!viewer || !this.enabled) return
+        if (!viewer || !this.enabled) {
+            // nothing is built while disabled: do not keep rendering frames for it
+            this._derivedPending = false
+            return
+        }
         const renderer = viewer.renderManager.webglRenderer
         // each volume: a shared material builds the maps of the field of each volume
         let budget = this.kernelBudget

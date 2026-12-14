@@ -220,6 +220,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.range.set(r[0], r[1])
         this._autoRange = [r[0], r[1]]
     }
+
+    // the drawn field changed (in updateDerived or onBeforeRender, whichever runs first): the range shown in the
+    // UI follows the field until it is set
+    private _recordField(field: VolumeData) {
+        this._lastField = field
+        if (!this._rangeSet && this.effectiveRange(field) === field.valueRange) this._setAutoRange(field.valueRange)
+    }
     // set at the end of the constructor: the @onChange callbacks also run for the initial values of the fields
     private declare _constructed?: boolean
     private _fieldUpdate = () => this.setDirty({change: 'field'})
@@ -521,7 +528,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     updateDerived(renderer: WebGLRenderer, budget = Infinity, context: VolumeDerivedContext = {}): number {
         const field = this.resolveField(context.object) ?? this._lastField
         if (!field) return 0
-        this._lastField = field
+        if (field !== this._lastField) this._recordField(field)
         let spent = 0
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
@@ -600,11 +607,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uMinMaxReady.value = 0
         u.uGradientReady.value = 0
         if (field) {
-            if (field !== this._lastField) {
-                this._lastField = field
-                // the range shown in the UI follows the field until it is set
-                if (!this._rangeSet && this.effectiveRange(field) === field.valueRange) this._setAutoRange(field.valueRange)
-            }
+            if (field !== this._lastField) this._recordField(field)
             // linear filtering of float textures needs OES_texture_float_linear, else they read as 0
             VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
             field.interpolate = this.interpolate

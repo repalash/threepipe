@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, UnsignedByteType} from 'three'
+import {DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, UnsignedByteType} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
@@ -7,6 +7,10 @@ import {VolumeMaterial} from '../../plugins/volume/src/VolumeMaterial'
 import {VolumeObject} from '../../plugins/volume/src/VolumeObject'
 import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src/library'
 import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
+import {GradientField} from '../../plugins/volume/src/derived/GradientField'
+import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
+import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
+import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -411,5 +415,81 @@ describe('review fixes (#238)', () => {
         expect(second.material).not.toBe(first.material)
         expect(second.material.density).toBe(3)
         expect(first.material.density).toBe(1)
+    })
+})
+
+describe('review fixes (#243)', () => {
+    const field = (name: string, values = [0, 10, 20, 30, 40, 50, 60, 200]) =>
+        new VolumeData({data: new Uint8Array(values), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the range follows the field when the derived maps see it first', () => {
+        const o = new VolumeObject(field('a'))
+        const m = o.material
+        m.emptySpaceSkipping = false
+        m.updateDerived(null as any, 0, {object: o})
+        expect([m.range.x, m.range.y]).toEqual([0, 200])
+        // onBeforeRender then sees the same field: the range stays synced and not set by the user
+        expect(m.toJSON(undefined, true).rangeSet).toBe(false)
+        o.dispose()
+    })
+
+    test('fromVolume keeps the memory budget', () => {
+        const v = {data: new Uint8Array(8), xLength: 2, yLength: 2, zLength: 2, spacing: [1, 1, 1], matrix: undefined} as any
+        expect(VolumeData.fromVolume(v, {maxGpuBytes: 1234}).maxGpuBytes).toBe(1234)
+    })
+
+    test('the transfer counts are made again for another texture of the same version', () => {
+        const map = new EmptySpaceMap(MinMaxBlocks.of(field('a')))
+        const tex = (alpha: number) => {
+            const t = new DataTexture(new Uint8Array(4 * 4).fill(alpha), 4, 1, RGBAFormat)
+            t.version = 3
+            return t
+        }
+        const counts = () => Array.from((map as any)._tfCount.image.data)
+        ;(map as any)._updateTfCount(tex(0))
+        expect(counts()).toEqual([0, 0, 0, 0])
+        ;(map as any)._updateTfCount(tex(255))
+        expect(counts()).toEqual([1, 2, 3, 4])
+        map.dispose()
+    })
+
+    test('disposing a volume frees the derived targets and they can be built again', () => {
+        const a = field('a')
+        const o = new VolumeObject(a)
+        const g = GradientField.of(a)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        ;(g as any)._built = true
+        o.dispose()
+        expect(g.texture).toBeUndefined()
+        expect(g.ready).toBe(false)
+        // still cached and listening to the field
+        expect(GradientField.of(a)).toBe(g)
+        ;(g as any)._built = true
+        a.setDirty()
+        expect(g.ready).toBe(false)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        a.dispose()
+    })
+
+    test('a restored context rebuilds the maps of every field, and a disabled plugin stops asking for frames', () => {
+        const a = field('a'), b = field('b')
+        const o = new VolumeObject([a, b])
+        const p = new VolumePlugin()
+        p.volumes.add(o)
+        const gb = GradientField.of(b)
+        ;(gb as any)._built = true
+        ;(p as any)._contextRestored()
+        expect(gb.ready).toBe(false)
+
+        let dirty = 0
+        ;(p as any)._viewer = {renderManager: {setDirty: () => dirty++}}
+        ;(p as any)._derivedPending = true
+        p.enabled = false
+        ;(p as any)._updateDerived()
+        ;(p as any)._postRender()
+        expect(dirty).toBe(0)
+        o.dispose()
     })
 })
