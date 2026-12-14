@@ -553,7 +553,7 @@ check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('e
 # the public page of the catalog (src/samples.ts): every script it runs is this Worker's (no CDN, no upload), the import map
 # allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /samples/lib/, kept a year
 HDR=$(curl -sI "$A/samples" | tr -d '\r'); PAGE=$(curl -s "$A/samples")
-echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' $A/_files/a/ 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && echo "$PAGE" | grep -q '<meta name="files-a" content="'"$A"'/_files/a/">' && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
+echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && echo "$PAGE" | grep -q '<meta name="files-a" content="/_files/a/">' && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
   && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page: scripts from this origin only, no inline script" || bad "samples page: $HDR"
 LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder','three-mesh-bvh'} and all(u.startswith('/samples/lib/') for u in m['imports'].values()) and len(m['integrity'])==6")
 LIBOK=1; for u in $LIBS; do

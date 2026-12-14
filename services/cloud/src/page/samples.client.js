@@ -57,7 +57,7 @@ function genCall(url, params, seed) {
  * hashed here before the module is imported from the same URL; the page's policy allows scripts from that a/ prefix only
  * (src/samples.ts). Its prefix comes with the page (meta files-a).
  */
-const FILES_A = document.querySelector('meta[name="files-a"]')?.content || ''
+const FILES_A = (m => m ? new URL(m, location.href).href : '')(document.querySelector('meta[name="files-a"]')?.content)
 const pinnedGenerator = g => g && typeof g.url === 'string' && /^[0-9a-f]{64}$/.test(g.sha256 || '') && !!FILES_A && g.url.startsWith(FILES_A)
     && (g.chunks || []).every(c => c && typeof c.url === 'string' && c.url.startsWith(FILES_A) && /^[0-9a-f]{64}$/.test(c.sha256 || '')) ? g : null
 async function verifyGenerator(g) {

@@ -33,7 +33,7 @@ const BASE_HEADERS = {
 const policy = (mapHash: string, filesA: string) => [
     'default-src \'none\'',
     // + the files host's a/ (immutable): pinned generator modules, each hashed by the page before it is imported
-    `script-src 'self' ${filesA} 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
+    `script-src 'self'${filesA ? ' ' + filesA : ''} 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
     'worker-src \'self\' blob:',
     'style-src \'self\'',
     'img-src \'self\' https: data: blob:',
@@ -55,11 +55,11 @@ function samplesPage(c: Context<CloudEnv>) {
         if (!r.ok) throw new Error(`the page's scripts are not built (samples-lib/manifest.json: ${r.status}; npm run build:samples)`)
         const manifest = await r.json<Manifest>()
         const map = JSON.stringify(manifest.importmap)
-        // the a/ prefix of the files host (local: /_files/a/ on this origin)
-        const filesA = c.env.FILES_HOST ? `https://${c.env.FILES_HOST}/a/` : new URL('/_files/a/', c.req.url).href
+        // the a/ prefix of the files host; locally /_files/a/ on this origin ('self' covers it, whatever host the browser used)
+        const filesA = c.env.FILES_HOST ? `https://${c.env.FILES_HOST}/a/` : '/_files/a/'
         const html = SAMPLES.replace('<script type="importmap"></script>', () => `<script type="importmap">${map}</script>`)
             .replace('<meta name="files-a" content="">', () => `<meta name="files-a" content="${filesA}">`)
-        return {html, csp: policy(base64(await sha256(map)), filesA), etag: await etagOf(html), commit: manifest.commit}
+        return {html, csp: policy(base64(await sha256(map)), c.env.FILES_HOST ? filesA : ''), etag: await etagOf(html), commit: manifest.commit}
     })().catch(e => { page = undefined; throw e })
 }
 
