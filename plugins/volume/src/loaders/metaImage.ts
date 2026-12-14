@@ -128,8 +128,8 @@ export function readMetaImage(buffer: ArrayBuffer, data?: ArrayBuffer, options: 
     }
     if (compressed) {
         // CompressedDataSize, when given, ends the compressed stream
-        const size = parseInt(h.CompressedDataSize ?? '0') || 0
-        const u = decompressSync(new Uint8Array(raw, 0, size > 0 ? Math.min(size, raw.byteLength) : raw.byteLength))
+        const compressedSize = parseInt(h.CompressedDataSize ?? '0') || 0
+        const u = decompressSync(new Uint8Array(raw, 0, compressedSize > 0 ? Math.min(compressedSize, raw.byteLength) : raw.byteLength))
         raw = u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer as ArrayBuffer : u.slice().buffer
     }
     const all = binary ? readRawValues(raw, 0, count * frames, type, littleEndian, 'MetaImage') : readTextValues(raw, count * frames, type)
