@@ -3,7 +3,7 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, Bone, BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
+import {BatchedMesh, Bone, BoxGeometry, BufferGeometry, GLBufferAttribute, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {TransmissionSorter, transmissionHullPoints} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
@@ -532,5 +532,8 @@ test('transmissionHullPoints: kept until the positions change; none for points i
     // points on one line, or all at one point: three's QuickHull throws on these, so they get no hull (not an error)
     expect(transmissionHullPoints(new BoxGeometry(0, 1, 0))).toBeUndefined()
     expect(transmissionHullPoints(new BoxGeometry(0, 0, 0))).toBeUndefined()
+    // positions only on the GPU (GLBufferAttribute): nothing to read, so no hull (not an error)
+    const gpu = new BufferGeometry().setAttribute('position', new GLBufferAttribute(null as any, 0x1406, 3, 4, 24) as any)
+    expect(transmissionHullPoints(gpu)).toBeUndefined()
 })
 

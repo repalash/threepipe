@@ -380,12 +380,13 @@ const hulls = new WeakMap<BufferGeometry, {attribute: BufferAttribute | Interlea
  * The vertices of the convex hull of the positions of `geometry` (x, y, z, in the geometry's space; three's
  * ConvexHull), for the screen rectangle of an object in the sorted transmission render (TransmissionSorter.rectOf):
  * its projection is as tight as the outline of the mesh, where the box of a round object reaches out at its corners.
- * Kept per geometry until its positions change. Undefined when there is no hull: fewer than four points, or all in
- * one plane (the rectangle of the box is used then).
+ * Kept per geometry until its positions change. Undefined when there is no hull: fewer than four points, all in one
+ * plane, or positions only on the GPU (GLBufferAttribute); the rectangle of the box is used then.
  */
 export function transmissionHullPoints(geometry: BufferGeometry): Float32Array | undefined {
     const attribute = geometry.getAttribute('position') as BufferAttribute | InterleavedBufferAttribute | undefined
-    if (!attribute) return undefined
+    // positions only on the GPU (GLBufferAttribute) have no values to read: no hull, the box is used
+    if (!attribute || (attribute as {isGLBufferAttribute?: boolean}).isGLBufferAttribute) return undefined
     const version = (attribute as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (attribute as InterleavedBufferAttribute).data.version : (attribute as BufferAttribute).version
     const cached = hulls.get(geometry)
     if (cached && cached.attribute === attribute && cached.version === version) return cached.points
