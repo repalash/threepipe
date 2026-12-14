@@ -1718,10 +1718,11 @@ export class RapierPhysicsPlugin extends AViewerPluginSync<RapierPhysicsPluginEv
         p.bind(o, body)
         const cr: CharacterRecord = {comp: c, record: r, mover: null}
         this._characters.set(c, cr)
-        // the core movers' queries filtered as the collider collides (Rapier's groups: membership in the high 16 bits,
-        // the filter in the low 16)
-        const groups = col.collisionGroups()
-        const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c, {layer: groups >>> 16, mask: groups & 0xffff})
+        // the movers' queries (the ground probe of Rapier's controller too) filtered as the collider collides (Rapier's
+        // groups: membership in the high 16 bits, the filter in the low 16)
+        const groups = col.collisionGroups(), filter = {layer: groups >>> 16, mask: groups & 0xffff}
+        const mover = cr.mover = (engine ? this.createCharacter(c) : null) ?? createCoreCharacter(this, c, filter)
+        mover.setCollisionFilter?.(filter.layer, filter.mask)
         if (live) {
             if (spec.type === 'dynamic') body.setLinvel(live.linvel, true)
             if (live.mover) mover.carryOver?.(live.mover)

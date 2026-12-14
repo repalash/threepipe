@@ -466,6 +466,25 @@ describe.each(engines)('core character movers on $name', engine => {
     })
 })
 
+describe('Rapier\'s character controller', () => {
+    test('its ground probe follows the collider\'s filter: a plank the character doesn\'t collide with is not what it stands on', () => {
+        const ctx = setup(engines[0])
+        // a thin plank lying on the floor that collides with nothing: the probe meets it first
+        const plank = ctx.add(new Mesh(new BoxGeometry(4, 0.02, 4)))
+        plank.position.set(0, 0.011, 0)
+        plank.updateMatrixWorld(true)
+        ctx.ecp.addComponent(plank as any, {type: tp.PhysicsColliderComponent.ComponentType, state: {filterMask: 0}})
+        const hero = ctx.add(new Group())
+        hero.position.set(0, 0.05, 0)
+        hero.updateMatrixWorld(true)
+        const c = ctx.ecp.addComponent(hero as any, {type: tp.CharacterControllerComponent.ComponentType, state: {mode: 'kinematic'}}).component
+        ctx.plugin.reset()
+        ctx.frames(30)
+        // before, the probe took no filter: the plank was its ground (and a moving one would have carried it)
+        expect(c.groundObject).toBe(ctx.ground)
+    })
+})
+
 describe.each(engines)('fallback collider on $name', engine => {
     test('a body without collider components gets the core collider defaults (the same on every engine)', () => {
         const ctx = setup(engine)
