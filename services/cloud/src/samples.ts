@@ -1,5 +1,7 @@
-import type {Hono} from 'hono'
+import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
+import {logError} from './env'
+import {etagOf, revalidated, sha256} from './page'
 import SAMPLES from './page/samples.html'
 import SAMPLES_SCRIPT from './page/samples.client.js'
 import SAMPLES_CSS from './page/samples.css'
@@ -7,32 +9,28 @@ import SAMPLES_CSS from './page/samples.css'
 /**
  * The public page of the sample asset catalog (`threepipe_assets`, teenybase.ts): /samples, for everyone, signed in or
  * not. It reads the catalog through its public API (src/catalog.ts: /api/v1/catalog/...), like any app.
- * Its policy differs from the portal pages' (src/page.ts): the previews come from files.threepipe.org, and the live viewer
- * loads threepipe by an import map and the assets from wherever their files are (Poly Haven, ambientCG, GitHub...); a page
- * asset opens in a frame.
+ *
+ * Its live viewer runs threepipe on this origin, which has the session cookie: every script it runs comes from this
+ * Worker. threepipe, its plugins, the material studio and the decoders are built from the same commit as the Worker
+ * (scripts/build-samples.mjs, npm run build:samples) and deployed with it as static assets (wrangler.jsonc `assets`,
+ * binding ASSETS), served here under /samples/lib/ with a hash in each name; the page's import map (from the build's
+ * manifest.json) names them, with their integrity. Nothing comes from a CDN or an overwritable upload. The previews and
+ * the assets' files are data, loaded from wherever they are (files.threepipe.org, Poly Haven, ambientCG, GitHub...); a page
+ * asset opens in a sandboxed frame.
  */
 const BASE_HEADERS = {
-    'cache-control': 'no-cache',
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'strict-origin-when-cross-origin',
     'x-frame-options': 'DENY',
 }
-/** The page's import map (samples.html): its exact text, allowed by hash. Computed from the page, so it cannot drift. */
-const IMPORT_MAP = /<script type="importmap">([\s\S]*?)<\/script>/.exec(SAMPLES)?.[1] ?? ''
-let importMapHash: Promise<string> | undefined
-const sha256 = async(text: string) => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))))
-async function headers() {
-    importMapHash ??= sha256(IMPORT_MAP)
-    return {...BASE_HEADERS, 'content-security-policy': policy(await importMapHash)}
-}
 /**
- * threepipe and its plugins (ES modules, from the import map: a build on files.threepipe.org) and the meshopt decoder from
- * unpkg; Draco and Basis decoders are fetched (cdn.jsdelivr.net) and run in a blob worker with WebAssembly; asset files
- * and previews come from any https host.
+ * Scripts: this origin only (the page, ui.js, /samples/lib/), WebAssembly (the decoders) and the import map by its hash;
+ * workers from this origin or a blob (the Draco and Basis decoders' workers, made from their scripts in /samples/lib/);
+ * asset files and previews from any https host.
  */
 const policy = (mapHash: string) => [
     'default-src \'none\'',
-    `script-src 'self' https://unpkg.com https://files.threepipe.org 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
+    `script-src 'self' 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
     'worker-src \'self\' blob:',
     'style-src \'self\'',
     'img-src \'self\' https: data: blob:',
@@ -43,8 +41,47 @@ const policy = (mapHash: string) => [
     'base-uri \'none\'', 'form-action \'none\'', 'frame-ancestors \'none\'',
 ].join('; ')
 
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
+
+interface Manifest {commit: string, importmap: {imports: Record<string, string>, integrity: Record<string, string>}}
+/** The page with its import map and the policy that allows it, per Worker instance (they change only with a deploy) */
+let page: Promise<{html: string, csp: string, etag: string, commit: string}> | undefined
+function samplesPage(c: Context<CloudEnv>) {
+    return page ??= (async() => {
+        const r = await c.env.ASSETS.fetch(new URL('/manifest.json', c.req.url))
+        if (!r.ok) throw new Error(`the page's scripts are not built (samples-lib/manifest.json: ${r.status}; npm run build:samples)`)
+        const manifest = await r.json<Manifest>()
+        const map = JSON.stringify(manifest.importmap)
+        const html = SAMPLES.replace('<script type="importmap"></script>', () => `<script type="importmap">${map}</script>`)
+        return {html, csp: policy(base64(await sha256(map))), etag: await etagOf(html), commit: manifest.commit}
+    })().catch(e => { page = undefined; throw e })
+}
+
+/** /samples/lib/<file>: the built scripts, by the name the import map gives (hashed: kept a year) */
+const LIB = /^\/samples\/lib\/([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?)$/
+
 export function samplesRoutes(app: Hono<CloudEnv>) {
-    app.get('/samples', async c => c.body(SAMPLES, 200, {'content-type': 'text/html; charset=utf-8', ...await headers()}))
-    app.get('/samples/page.js', async c => c.body(SAMPLES_SCRIPT, 200, {'content-type': 'text/javascript; charset=utf-8', ...await headers()}))
-    app.get('/samples/page.css', async c => c.body(SAMPLES_CSS, 200, {'content-type': 'text/css; charset=utf-8', ...await headers()}))
+    app.get('/samples', async c => {
+        let p
+        try { p = await samplesPage(c) } catch (e) {
+            logError('samples page', {error: String(e)})
+            return c.text('The sample assets page is not available right now.', 503, {'cache-control': 'no-store'})
+        }
+        return revalidated(c, p.html, {'content-type': 'text/html; charset=utf-8', ...BASE_HEADERS, 'content-security-policy': p.csp}, p.etag)
+    })
+    const headers = {...BASE_HEADERS, 'content-security-policy': 'default-src \'none\'; frame-ancestors \'none\''}
+    app.get('/samples/page.js', c => revalidated(c, SAMPLES_SCRIPT, {'content-type': 'text/javascript; charset=utf-8', ...headers}))
+    app.get('/samples/page.css', c => revalidated(c, SAMPLES_CSS, {'content-type': 'text/css; charset=utf-8', ...headers}))
+    app.get('/samples/lib/*', async c => {
+        const m = LIB.exec(c.req.path)
+        if (!m || m[1] === 'manifest.json' || m[1].split('/').some(s => s.startsWith('.'))) return c.text('not found', 404)
+        const inm = c.req.header('if-none-match')
+        const r = await c.env.ASSETS.fetch(new URL('/' + m[1], c.req.url), inm ? {headers: {'if-none-match': inm}} : undefined)
+        if (r.status !== 200 && r.status !== 304) return c.text('not found', 404, {'cache-control': 'no-store'})
+        // a name with its hash never changes: a year in browsers and at the edge (Workers Cache)
+        return new Response(r.status === 304 ? null : r.body, {status: r.status, headers: {
+            'content-type': r.headers.get('content-type') || 'application/octet-stream', ...(r.headers.get('etag') ? {etag: r.headers.get('etag')!} : {}),
+            'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin',
+        }})
+    })
 }

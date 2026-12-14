@@ -7,16 +7,19 @@
 const {el, esc, icon, toast} = UI
 
 const API = '/api/v1/catalog/'
-// threepipe and @threepipe/plugins-extra-importers come by the page's import map (samples.html): one version of each
+// threepipe, its plugins, the material studio and the decoders come by the page's import map: built with the Worker from
+// its commit and served by it (src/samples.ts, scripts/build-samples.mjs). Nothing else runs here: this origin has the session
 const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, the previews' light too
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
-// a source's label: the summary has them (src/catalog.ts CATALOG_SOURCES)
-const sourceLabel = s => S.summary?.source_info?.[s]?.label || s
+// a source's label: the summary (and an asset) has them (src/catalogRules.ts CATALOG_SOURCES); its slug until the summary
+// lands, then every [data-source] label is drawn again
+const sourceLabel = s => S.summary?.source_info?.[s]?.label || S.labels[s] || s
+const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(s)) + '</span>'
 // the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
 const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
-const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', '3dm'])
+const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc'])
 const MATERIAL_FORMATS = new Set(['phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
@@ -35,28 +38,27 @@ const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
 /* ---------- small helpers ---------- */
 const lit = JSON.stringify // a string in a line of code
+/** A link target from the catalog: an http(s) URL, else nothing (the API checks them on write; the page does not rely on it) */
+const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : ''
 /**
  * The authors of a row: {name, role, kind, url?, credit?} objects (the catalog since 2026-12-05) or plain names (before).
  * A link where the author has a page; the role in brackets when it isn't plain authorship ("mrdoob (original)",
  * "Daniel Greenheck (tool: EZ-Tree)"), an ai author marked.
  */
-/** The threepipe code that loads a generator with these parameters */
-function genCall(url, params, seed) {
-    const p = Object.keys(params).length ? ', params: ' + JSON.stringify(params) : ''
-    return 'viewer.addPluginSync(GeneratorPlugin)\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
-}
 function authorsHtml(authors) {
     const ROLE = {'co-author': 'co-author', original: 'original', tool: 'tool'}
     return authors.map(a => {
         if (typeof a === 'string') return esc(a)
-        const name = a.url ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.name) + '</a>' : esc(a.name)
+        const name = safeUrl(a.url) ? '<a href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + esc(a.name) + '</a>' : esc(a.name)
         const notes = [ROLE[a.role] && (a.role === 'tool' && a.credit ? 'tool: ' + a.credit : ROLE[a.role]), a.kind === 'ai' && 'AI'].filter(Boolean)
         return name + (notes.length ? ' <span class="muted">(' + esc(notes.join(', ')) + ')</span>' : '')
     }).join(', ')
 }
 const size = n => n == null ? '' : n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' MB'
 const count = n => n == null ? '' : n < 1e3 ? String(n) : n < 1e6 ? (n / 1e3).toFixed(n < 1e4 ? 1 : 0) + 'k' : (n / 1e6).toFixed(1) + 'M'
-const ext = u => (String(u || '').split(/[?#]/)[0].split('.').pop() || '').toLowerCase()
+const ext = u => (String(u || '').split(/[?#]/)[0].split('/').pop().split('.').slice(1).pop() || '').toLowerCase()
+/** '1k' → 1024, '2048' → 2048; anything else after them */
+const pixels = r => { const m = /^(\d+(?:\.\d+)?)(k?)$/i.exec(String(r ?? '')); return m ? Number(m[1]) * (m[2] ? 1024 : 1) : Infinity }
 const assetId = r => r.source + '/' + r.name
 const validId = s => /^[\w.-]{1,80}\/[\w.()-]{1,160}$/.test(String(s || '')) ? String(s) : ''
 /** A GET of the catalog API; params: an object, an array value repeats the parameter (tag, key) */
@@ -68,8 +70,11 @@ async function api(path, params) {
     return r.json()
 }
 const assetPath = id => id.split('/').map(encodeURIComponent).join('/')
-const fmt = (u, loadAs) => loadAs || ext(u)
-const loadCall = (fn, url, loadAs) => fn + '(' + lit(url) + (loadAs ? ', {fileExtension: ' + lit(loadAs) + '}' : '') + ')'
+/** The loader of a file: its load_as, else its format (the loader's extension), else its url's extension */
+const fileExt = f => f.load_as || f.format || ext(f.url)
+/** fileExtension to load a file with, when its url's own extension doesn't pick the loader */
+const extOption = f => fileExt(f) !== ext(f.url) ? fileExt(f) : undefined
+const loadCall = (fn, f) => fn + '(' + lit(f.url) + (extOption(f) ? ', {fileExtension: ' + lit(extOption(f)) + '}' : '') + ')'
 
 /* ---------- the viewers: one per kind (src/catalog.ts CATALOG_KINDS) ----------
    A kind is a viewer; the format of an asset's file only picks the loader in it. Each viewer: its names (one, many), its
@@ -83,13 +88,12 @@ const VIEWERS = {
     model: {
         one: 'Model', many: 'Models', threepipe: true, open: 'View in 3D',
         meta: r => [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)],
-        live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
+        live: f => MODEL_FORMATS.has(f),
         start: startModel,
         bar: () => ORBIT + RESET(),
         reset: () => frameLikeStill(tp, 'model'),
-        acts: (r, main) => ['glb', 'gltf'].includes(fmt(main.url, main.load_as)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
-        sections: (r, gen) => gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '',
-        code: (r, main, gen) => gen ? genCall(gen.url, {}, gen.seed) : loadCall('await viewer.load', main.url, main.load_as),
+        acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
+        code: (r, main) => loadCall('await viewer.load', main),
     },
     // a material on the shader ball of the catalog's stills, its shapes and lights
     material: {
@@ -99,19 +103,25 @@ const VIEWERS = {
         start: startMaterial,
         bar: materialBar,
         reset: () => frameShape(),
-        code: (r, main) => 'const material = ' + loadCall('await viewer.load', main.url, main.load_as),
+        code: (r, main) => 'const material = ' + loadCall('await viewer.load', main),
     },
     // what lights a scene and stands behind it: an HDR or EXR, or an image, around a chrome and a matte ball
     environment: {
         one: 'Environment', many: 'Environments', threepipe: true, open: 'View in 3D',
         meta: r => [size(r.size)],
         live: f => ENVIRONMENT_FORMATS.has(f),
-        // the live view loads its 1k file when it has one: enough for the balls and the background, a third of the 2k
-        file: (files, main) => files.find(f => /^1k$/i.test(f.resolution || '') && (f.load_as || f.format) === (main.load_as || main.format)),
+        // the live view loads a 1k file when there is one (enough for the balls and the background, a third of the 2k): of
+        // the default's own kind when it opens here, else of a format that does (an EXR next to an ambientCG zip)
+        file: (files, main) => {
+            const like = f => fileExt(f) === fileExt(main) && (f.variant || '') === (main.variant || '')
+            const opens = files.filter(f => f.url && ENVIRONMENT_FORMATS.has(fileExt(f)))
+            const pool = ENVIRONMENT_FORMATS.has(fileExt(main)) ? opens.filter(like) : opens
+            return pool.find(f => /^1k$/i.test(f.resolution || '')) || (pool.includes(main) ? main : pool.sort((x, y) => pixels(x.resolution) - pixels(y.resolution))[0])
+        },
         start: startEnvironment,
         bar: a => ORBIT + '<label class="muted exposure">Exposure <input type="range" min="-4" max="4" step="0.1" value="' + Math.log2(a.m.exposure || 1).toFixed(1) + '" data-exposure aria-label="Exposure"></label>' + RESET(),
         reset: () => frameLikeStill(tp, 'environment'),
-        code: (r, main) => loadCall('await viewer.setEnvironmentMap', main.url, main.load_as),
+        code: (r, main) => loadCall('await viewer.setEnvironmentMap', main),
     },
     // an image, at its own size in the stage
     texture: {
@@ -119,8 +129,8 @@ const VIEWERS = {
         meta: r => [size(r.size)],
         live: f => IMAGE_FORMATS.has(f),
         start: startImage,
-        bar: a => '<span class="muted">' + esc(a.dims || '') + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + icon('open') + 'Full size</a>',
-        code: (r, main) => 'const texture = ' + loadCall('await viewer.load', main.url, main.load_as),
+        bar: a => '<span class="muted">' + esc(a.dims || '') + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Full size</a>',
+        code: (r, main) => 'const texture = ' + loadCall('await viewer.load', main),
     },
     // an html or md page in a frame (files.threepipe.org renders a .md file for a frame), with a link to open it
     page: {
@@ -128,8 +138,8 @@ const VIEWERS = {
         meta: r => [hostOf(r.url)],
         live: (f, a) => /^https:\/\//.test(a.url),
         start: startPage,
-        bar: a => '<span class="muted">' + esc(hostOf(a.url)) + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + icon('open') + 'Open in a new tab</a>',
-        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(main.url) + '">' + icon('open') + 'Open the page</a>',
+        bar: a => '<span class="muted">' + esc(hostOf(a.url)) + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Open in a new tab</a>',
+        acts: (r, main) => '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(safeUrl(main.url)) + '">' + icon('open') + 'Open the page</a>',
         codeTitle: 'Embed it',
         code: (r, main) => '<iframe src=' + lit(main.url) + ' style="width: 100%; aspect-ratio: 16 / 9; border: 0" allow="fullscreen; xr-spatial-tracking"></iframe>',
     },
@@ -142,7 +152,8 @@ const hostOf = u => { try { return new URL(u).host } catch (e) { return '' } }
 
 /* ---------- the view, in the URL ---------- */
 // tag: the tags chosen, all of them apply
-const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], a: '', summary: null}
+// labels: the sources' labels the assets opened so far gave (before the summary has them all)
+const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], a: '', summary: null, labels: {}}
 const FILTERS = ['kind', 'q', 'source', 'license', 'order', 'tag']
 function readUrl() {
     const p = new URLSearchParams(location.search)
@@ -233,10 +244,10 @@ async function drawResults() {
     const token = ++grid.token
     grid = {next: null, started: false, total: 0, shown: 0, loading: false, token}
     // what narrows the list, each removable on its own (a tag on its own: data-untag)
-    const chips = [S.q && ['data-unset="q"', '“' + S.q + '”'], ...S.tag.map(t => ['data-untag="' + esc(t) + '"', '#' + t]),
-        S.source && ['data-unset="source"', sourceLabel(S.source)], S.license && ['data-unset="license"', LICENCES[S.license].label]].filter(Boolean)
+    const chips = [S.q && ['data-unset="q"', esc('“' + S.q + '”')], ...S.tag.map(t => ['data-untag="' + esc(t) + '"', esc('#' + t)]),
+        S.source && ['data-unset="source"', sourceSpan(S.source)], S.license && ['data-unset="license"', esc(LICENCES[S.license].label)]].filter(Boolean)
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
-        + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + esc(label) + icon('x') + '</button>').join('')
+        + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + label + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
         + '<div class="grid" id="grid"></div><div id="more"></div><div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
@@ -280,7 +291,7 @@ function draw() {
 
 /* ---------- the asset panel ---------- */
 /** A file's name in the list: its own label, its level of detail, or its format and resolution */
-const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' + f.lod + ' · ' + (f.format || ext(f.url)) : [f.format || ext(f.url), f.resolution].filter(Boolean).join(' '))
+const fileLabel = (f, several) => f.label || (several && f.lod != null ? 'LOD ' + f.lod + ' · ' : '') + [f.format || ext(f.url), f.variant, f.resolution, f.version].filter(Boolean).join(' ')
 let open = '' // the asset in the panel
 async function drawPanel() {
     if (!S.a) { closeStage(); el('panel').innerHTML = ''; open = ''; return }
@@ -299,18 +310,20 @@ async function drawPanel() {
     const m = r.metadata || {}, tags = r.tags || [], authors = r.authors || [], V = viewerOf(r.kind)
     // its files, the default first; an asset without files is its url alone
     const files = r.files && r.files.length ? r.files : [{url: r.url, size: r.size, format: ext(r.url), is_default: true}]
-    const main = files[0], loadAs = main.load_as
-    const format = fmt(main.url, loadAs)
-    // a procedural asset with its generator module: the model viewer builds it (GeneratorPlugin), with its parameters
-    const gen = m.generator && m.generator.url ? m.generator : null
+    const main = files[0]
+    // the file the live view opens: the default, or the one its viewer picks (an environment's 1k file)
     const shown = V.file?.(files, main) || main
-    const a = {r, m, V, url: shown.url, loadAs, format, size: shown.size, gen}
+    const format = fileExt(shown)
+    const a = {r, m, V, url: shown.url, loadAs: extOption(shown), format, size: shown.size, videos: videosOf(r)}
     const live = V.live(format, a)
+    if (r.source_label) S.labels[r.source] = r.source_label
     // a CC licence without a version (LicenseRef-CC-BY...) links Creative Commons' page of the licences
     const spdx = !r.license ? '' : /^LicenseRef-CC-/.test(r.license) ? 'https://creativecommons.org/share-your-work/cclicenses/'
         : !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : ''
-    const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[loadAs]
-    const code = V.code(r, main, gen)
+    // the code loads the default file; an environment whose default doesn't open here (an ambientCG zip) the one shown
+    const codeFile = V.live(fileExt(main), a) ? main : shown
+    const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[fileExt(codeFile)]
+    const code = V.code(r, codeFile)
     const details = [
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
@@ -322,7 +335,7 @@ async function drawPanel() {
     ].filter(Boolean)
     const pageLink = location.origin + '/samples?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
-    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + esc(sourceLabel(r.source)) + '</span></h2>'
+    el('panel').innerHTML = '<div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
         + (r.thumb_url ? '<img src="' + esc(r.thumb_url.replace('thumb-512', 'thumb-1024')) + '" alt="">' : '')
@@ -330,12 +343,11 @@ async function drawPanel() {
         + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         + '</div>'
         + '<div class="stage-bar" id="stagebar" hidden></div>'
-        + (V.sections?.(r, gen) || '')
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
         + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
         + '<button data-copy="' + esc(pageLink) + '" title="A link to this page">' + icon('link') + 'Share</button>'
-        + (r.source_url ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(r.source_url) + '">' + icon('globe') + 'Source</a>' : '')
+        + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
@@ -350,7 +362,6 @@ async function drawPanel() {
         + (m.license_note ? '<div class="muted">' + esc(m.license_note) + '</div>' : '') + '</div></div>'
         + '<div class="sec"><div class="sh">' + esc(V.codeTitle || 'Use in threepipe') + '</div><div class="sb"><div class="code"><pre id="usecode">' + esc(code) + '</pre>'
         + '<button class="icon" data-copy="' + esc(code) + '" id="usecopy" title="Copy" aria-label="Copy">' + icon('copy') + '</button></div>'
-        + (gen ? '<div class="muted">GeneratorPlugin builds it live (its parameters, seed, animation); the GLB under Files opens in any viewer.</div>' : '')
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + partsHtml(r.parts || [])
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
@@ -363,6 +374,7 @@ async function drawPanel() {
     // small files open live at once; large ones (a world of 60 MB) and pages on a click
     const auto = live && (V.auto ?? (shown.size || 0) < (phone.matches ? 12e6 : 30e6))
     stageFor = a
+    if (a.videos.length && !auto) { el('stagebar').hidden = false; el('stagebar').innerHTML = previewBar(a, 'still') }
     if (auto) startStage()
 }
 
@@ -370,7 +382,39 @@ async function drawPanel() {
 const fileRow = (url, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
     + '<span class="z">' + esc(info.filter(Boolean).join(' · ')) + '</span>'
     + '<button class="icon ghost" data-copy="' + esc(url) + '" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
-    + '<a class="btn icon ghost" href="' + esc(url) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>'
+    + '<a class="btn icon ghost" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener" title="Download" aria-label="Download">' + icon('download') + '</a></div>'
+
+/**
+ * The preview turntables of an asset to play in the stage before its live view: [key, label, url] for the transparent one
+ * (WebM, HEVC in Safari), the dark and the light one (models, metadata.videos), or its one video (a material's turning
+ * light): the largest up to 1024 px.
+ */
+function videosOf(r) {
+    const list = (r.metadata?.videos || []).filter(v => v && safeUrl(v.url) && (v.width || 0) <= 1024)
+    const best = vs => vs.sort((x, y) => (y.width || 0) - (x.width || 0))[0]
+    const out = []
+    const alpha = best(list.filter(v => v.alpha && (safari ? v.codec === 'hevc' : v.codec !== 'hevc')))
+    if (alpha) out.push(['alpha', 'Transparent', alpha.url])
+    for (const [bg, label] of [['dark', 'Dark'], ['light', 'Light']]) { const v = best(list.filter(x => !x.alpha && x.background === bg)); if (v) out.push([bg, label, v.url]) }
+    if (!out.length) { const v = best(list.filter(x => !x.alpha)) || (safeUrl(r.video_url) ? {url: r.video_url} : null); if (v) out.push(['video', 'Video', v.url]) }
+    return out
+}
+/** The stage's bar before the live view: the still or one of its preview videos */
+const previewBar = (a, on) => '<span class="seg">' + [['still', 'Still'], ...a.videos].map(([k, label]) =>
+    '<button type="button" data-preview="' + esc(k) + '" class="' + (k === on ? 'on' : '') + '">' + esc(label) + '</button>').join('') + '</span><span class="grow"></span>'
+function showPreview(k) {
+    const stage = el('stage'), a = stageFor
+    if (!stage || !a || viewer) return
+    stage.querySelector(':scope > video.pv')?.remove()
+    const v = a.videos.find(([key]) => key === k)
+    if (v) {
+        const video = document.createElement('video')
+        video.className = 'pv'; video.muted = true; video.loop = true; video.playsInline = true; video.src = v[2]
+        stage.insertBefore(video, el('progress'))
+        video.play().catch(() => undefined)
+    }
+    el('stagebar').innerHTML = previewBar(a, k)
+}
 
 /** What is inside the asset's file (its parts): a tile per texture with its slots, the first PARTS_SHOWN */
 const PARTS_SHOWN = 48
@@ -392,8 +436,6 @@ function partsHtml(parts) {
 
 /* ---------- the live 3D view (threepipe by the import map, loaded when an asset opens) ---------- */
 let tp = null, extra = null, studio = null, viewer = null, stageFor = null, stageToken = 0
-/** the generated object of the open asset: {plugin, root, info, url, defaults} */
-let genState = null
 // the material on its stage: the loaded material, the shader ball (loaded once), the shape shown, its maps' first tiling
 let mat = null
 async function startStage() {
@@ -408,7 +450,7 @@ async function startStage() {
         } else if (over) over.innerHTML = '<span class="note">Loading…</span>'
         await a.V.start(a, token, stage)
         if (token !== stageToken) return
-        stage.querySelector(':scope > img:not(.live)')?.remove()
+        stage.querySelectorAll(':scope > img:not(.live), :scope > video.pv').forEach(x => x.remove())
         if (over) over.remove()
         if (progress) progress.remove()
         drawStageBar(a)
@@ -424,26 +466,30 @@ async function makeViewer(a, token, stage, progress) {
     tp = tp || await import('threepipe')
     // the effects and the material studio of the catalog's stills, so the live view looks like its still
     studio = studio || await import('material-studio')
-    if (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
+    if (a.format === 'acgzip' || a.format === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
     if (token !== stageToken) return false
     const T = tp, canvas = document.createElement('canvas')
     canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
     stage.appendChild(canvas)
     // rgbm off: RGBM uses the alpha channel, and the stage is transparent over the page's colour
     viewer = new T.ThreeViewer({canvas, msaa: true, rgbm: false, renderScale: Math.min(2, devicePixelRatio)})
-    viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin, T.Rhino3dmLoadPlugin])
+    // the decoders from this Worker (the import map), not their CDN defaults
+    T.DRACOLoader2.DRACO_LIBRARY_PATH = import.meta.resolve('@samples/draco/')
+    T.KTX2LoadPlugin.TRANSCODER_LIBRARY_PATH = import.meta.resolve('@samples/basis/')
+    T.GLTFMeshOptDecodePlugin.DECODER_URL = import.meta.resolve('@samples/meshopt-decoder')
+    viewer.addPluginsSync([T.GLTFAnimationPlugin, T.KTX2LoadPlugin, T.PLYLoadPlugin, T.STLLoadPlugin, T.USDZLoadPlugin])
     viewer.scene.backgroundColor = null
     studio.setupCatalogEffects(viewer)
     // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
-    if (extra && (a.loadAs === 'acgzip' || a.loadAs === 'phmatgltf')) {
-        const loader = a.loadAs === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
-        if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.loadAs)
+    if (extra && (a.format === 'acgzip' || a.format === 'phmatgltf')) {
+        const loader = a.format === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
+        if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.format)
         viewer.addPluginSync(loader)
     }
-    // threepipe 0.7.0's GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
+    // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
     // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
     if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + JSON.stringify(a.r.tags || []))) {
-        window.MeshoptDecoder = window.MeshoptDecoder || (await import(T.GLTFMeshOptDecodePlugin.DECODER_URL)).MeshoptDecoder
+        window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
         await window.MeshoptDecoder.ready
         // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
         if (token !== stageToken) return false
@@ -455,24 +501,14 @@ async function makeViewer(a, token, stage, progress) {
     viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
     return true
 }
-/** The model viewer: the file in the studio light, from its own first view or the still's; or built by its generator */
+/**
+ * The model viewer: the file in the studio light, from its own first view or the still's. A procedural model opens as its
+ * GLB: its generator module (metadata.generator) is code from an upload, which this page does not run (src/samples.ts).
+ */
 async function startModel(a, token) {
     const T = tp
     await viewer.setEnvironmentMap(STUDIO)
     if (token !== stageToken) return
-    if (a.gen) {
-        // built by its generator module, in this viewer; the parameters panel rebuilds it
-        const plugin = viewer.addPluginSync(T.GeneratorPlugin)
-        const root = await viewer.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
-        if (token !== stageToken) return
-        if (!root) throw new Error('the generator did not load')
-        const module = await plugin.module(a.gen.url)
-        if (token !== stageToken) return
-        genState = {plugin, root, info: module.generator, url: a.gen.url, defaults: {...root.userData.generator.params}}
-        await frameLikeStill(T, 'model')
-        drawGenParams()
-        return
-    }
     const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
     const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
     if (!model) throw new Error('the file did not load')
@@ -647,47 +683,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; genState = null; closeViewerOnly() }
-
-/** The parameters of the open generator: a control per documented parameter, the seed, reset, download */
-function drawGenParams() {
-    const box = el('genparams'), sec = el('gensec')
-    if (!box || !genState) return
-    const {info, root} = genState, recipe = root.userData.generator
-    const row = (k, spec) => {
-        const v = recipe.params[k], tip = esc(spec.doc || '')
-        if (spec.type === 'boolean') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="checkbox" data-gp="' + esc(k) + '"' + (v ? ' checked' : '') + '></label>'
-        if (spec.type === 'color') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="color" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
-        if (spec.options) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><select data-gp="' + esc(k) + '">' + spec.options.map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>'
-        if (spec.type === 'number' && spec.min !== undefined && spec.max !== undefined) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="range" min="' + spec.min + '" max="' + spec.max + '" step="' + (spec.step || 'any') + '" value="' + v + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
-        return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="' + (spec.type === 'number' ? 'number' : 'text') + '" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"></label>'
-    }
-    // style presets, then the parameters in their sections (shape, look, detail)
-    const presets = info.presets && Object.keys(info.presets).length ? '<label class="gp"><span>preset</span><select data-gpreset><option value="">(custom)</option>'
-        + Object.keys(info.presets).map(n => '<option>' + esc(n) + '</option>').join('') + '</select></label>' : ''
-    const groups = {}
-    for (const [k, spec] of Object.entries(info.params)) (groups[spec.group || 'shape'] = groups[spec.group || 'shape'] || []).push(row(k, spec))
-    box.innerHTML = presets + Object.entries(groups).sort(([a], [b]) => (a === 'shape' ? -1 : b === 'shape' ? 1 : 0))
-        .map(([g, rows]) => (g === 'shape' ? '' : '<div class="gp-group">' + esc(g[0].toUpperCase() + g.slice(1)) + '</div>') + rows.join('')).join('')
-        + '<label class="gp"><span>seed</span><input type="number" step="1" value="' + recipe.seed + '" data-gseed><button type="button" data-gnewseed>New seed</button></label>'
-        + '<div class="gp-acts"><button type="button" data-greset>' + icon('refresh') + 'Reset</button><button type="button" data-gglb>' + icon('download') + 'Download GLB</button></div>'
-    sec.hidden = false
-    genCode()
-}
-/** The code line with the current values (only what differs from the defaults) */
-function genCode() {
-    if (!genState) return
-    const recipe = genState.root.userData.generator, changed = {}
-    for (const [k, v] of Object.entries(recipe.params)) if (v !== genState.defaults[k]) changed[k] = v
-    const code = genCall(genState.url, changed, recipe.seed)
-    if (el('usecode')) el('usecode').textContent = code
-    if (el('usecopy')) el('usecopy').dataset.copy = code
-}
-function genChange(changes) {
-    if (!genState) return
-    const s = genState
-    s.plugin.regenerate(s.root, changes).then(() => { if (genState === s) genCode() }, err => toast(String(err.message || err), true))
-}
+function closeStage() { stageToken++; stageFor = null; mat = null; closeViewerOnly() }
 
 /* ---------- events ---------- */
 const filtersKey = () => FILTERS.map(k => S[k]).join('\u0001')
@@ -700,21 +696,7 @@ function go(changes, push) {
     drawPanel()
 }
 document.addEventListener('click', e => {
-    const g = e.target.closest('[data-gnewseed],[data-greset],[data-gglb]')
-    if (g && genState) {
-        const s = genState
-        if (g.hasAttribute('data-gnewseed')) { const seed = Math.floor(Math.random() * 1e6); s.plugin.regenerate(s.root, {seed}).then(() => genState === s && drawGenParams()) }
-        else if (g.hasAttribute('data-greset')) s.plugin.regenerate(s.root, {params: {...s.defaults}, seed: stageFor?.gen?.seed ?? s.info.seed}).then(() => genState === s && drawGenParams())
-        else if (g.hasAttribute('data-gglb')) {
-            viewer.export(s.root, {exportExt: 'glb'}).then(blob => {
-                if (!blob) throw new Error('nothing to export')
-                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (s.info.name || 'model') + '.glb'; a.click()
-                setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-            }).catch(err => toast(String(err.message || err), true))
-        }
-        return
-    }
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -734,6 +716,7 @@ document.addEventListener('click', e => {
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: []}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()
+    else if (t.dataset.preview) showPreview(t.dataset.preview)
     else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))
     else if (t.dataset.light && mat && viewer) {
         const light = LIGHTS.find(([k]) => k === t.dataset.light)
@@ -751,20 +734,6 @@ document.addEventListener('click', e => {
 })
 let lightRequest = 0
 document.addEventListener('input', e => {
-    const gp = e.target.closest?.('[data-gp]')
-    if (gp && genState) {
-        const spec = genState.info.params[gp.dataset.gp]
-        const v = gp.type === 'checkbox' ? gp.checked : spec?.type === 'number' ? Number(gp.value) : gp.value
-        const out = gp.parentElement.querySelector('output'); if (out) out.textContent = String(v)
-        genChange({params: {[gp.dataset.gp]: v}})
-        return
-    }
-    if (e.target.matches?.('[data-gseed]') && genState && e.target.value !== '') { genChange({seed: Math.round(Number(e.target.value))}); return }
-    if (e.target.matches?.('[data-gpreset]') && genState) {
-        const p = genState.info.presets?.[e.target.value]
-        if (p) { const s = genState; s.plugin.regenerate(s.root, {params: p}).then(() => genState === s && drawGenParams()) }
-        return
-    }
     if (e.target.matches?.('[data-exposure]') && viewer && tp) {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)
@@ -828,5 +797,6 @@ UI.side('samples', '', false, true)
 draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()
+    document.querySelectorAll('[data-source]').forEach(x => { x.textContent = sourceLabel(x.dataset.source) })
     if (!browsing()) { const p = document.querySelector('.hero p'); if (p) p.textContent = s.total.toLocaleString() + HERO }
 }).catch(() => undefined)
