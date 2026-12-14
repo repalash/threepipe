@@ -23,8 +23,11 @@
 //
 //   npm run assets:migrate-schema -- --export <dir> --token-file <file>   before the deploy: saves every row and link (reads only)
 //   npm run assets:migrate-schema -- [--from <dir>] [--api <url>]        what it would do (reads only)
-//   npm run assets:migrate-schema -- --from <dir> --api <url> --token-file <file> --apply [--purge]
-//   npm run assets:migrate-schema -- --convert <catalog.json> --to <dir> [--from <export dir>]
+//   npm run assets:migrate-schema -- --from <dir> --api <url> --token-file <file> --generators <a/ URL> --apply [--purge]
+// --generators (with --generators-dir, its local copy, before the upload): the a/ folder of the generator modules' build
+// (patch-generators --build); every procedural model's generator is pinned to it (url, sha256, chunks), as the Worker
+// requires. Without it a row with a generator is a problem.
+//   npm run assets:migrate-schema -- --convert <catalog.json> --to <dir> [--from <export dir>] [--generators <a/ URL> [--generators-dir <copy>]]
 //                                                                         rows built before 2026-12-10 (set_name) for assets:insert
 //
 // The deploy (services/cloud/README.md): --export the rows right before it, with the token (an anonymous read can come
@@ -46,6 +49,7 @@ import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {toAuthors} from './authors.mjs'
 import {BUCKET_FOLDER_TAGS, BUCKET_MODELS, bucketOldKey} from './bucket-models.mjs'
+import {pinRow} from './generators.mjs'
 import {adminToken, linkProblems, purgeCatalog, selectAll, singleFileDefault, spdxOf, toAsset, writeAssets} from './catalog-tables.mjs'
 
 /** threepipe's own sets before 2026-12-10, in the order they keep a name taken twice */
@@ -237,8 +241,13 @@ async function main() {
         apply: {type: 'boolean', default: false},
         purge: {type: 'boolean', default: false},
         backup: {type: 'string'},
+        generators: {type: 'string'},
+        'generators-dir': {type: 'string'},
     }})
-    if (args.convert) return convert(args.convert, args.to, args.from)
+    // the generator modules' build (an a/ folder URL, and its local copy before the upload): every row's generator is
+    // pinned to it (sha256 and chunks); a row with a generator and no pin is refused, as the Worker refuses it
+    const pins = args.generators ? {base: args.generators.endsWith('/') ? args.generators : args.generators + '/', dir: args['generators-dir']} : undefined
+    if (args.convert) return convert(args.convert, args.to, args.from, pins)
     const token = adminToken(args['token-file'])
     const copy = !!args.from
     const save = (dir, rows, links) => {
@@ -264,6 +273,7 @@ async function main() {
 
     const count = (list, f) => list.reduce((m, x) => { const k = String(f(x)); m[k] = (m[k] ?? 0) + 1; return m }, {})
     const m = migrateRows(rows, links)
+    if (pins) m.rows = await Promise.all(m.rows.map(r => pinRow(r, pins)))
     const assets = [], problems = [...m.problems]
     for (const row of m.rows) {
         const {id, asset, problems: p} = toAsset(row, {keepCreated: true})
@@ -284,6 +294,7 @@ async function main() {
     console.log(`links: ${links.length} → ${m.links.length}: ${m.linksDropped} model-uses-texture links dropped (parts now), ${m.linksRewritten} rewritten (keys, relation names), ${m.linksDangling} dangling dropped; relations ${JSON.stringify(count(m.links, l => l.relation))}`)
     console.log(`files rows: ${files} (${JSON.stringify(count(assets.flatMap(a => a.files), f => `${f.format}${f.variant ? '/' + f.variant : ''}`))}); tags rows: ${tags} (${new Set(assets.flatMap(a => a.tags)).size} distinct)`)
     console.log(`status: ${JSON.stringify(count(assets, a => a.status))}; commercial: ${JSON.stringify(count(assets, a => a.commercial))}; attribution: ${JSON.stringify(count(assets, a => a.attribution))}`)
+    console.log(`generators: ${assets.filter(a => a.metadata.generator).length}${pins ? `, pinned to ${pins.base}` : ' (not pinned: --generators)'}`)
     console.log(`request bodies: ${(JSON.stringify(assets).length / 1e6).toFixed(1)} MB in all`)
     if (problems.length) console.log(`problems (nothing is written for these rows):\n  ${problems.join('\n  ')}`)
     if (!args.apply) {
@@ -375,7 +386,7 @@ async function main() {
  * well as the file's: assets:insert replaces an asset's links, so a gallery written again keeps linking every model
  * (batch-2's gallery: the 77 of the export and its 20 new ones).
  */
-function convert(file, to, from) {
+async function convert(file, to, from, pins) {
     if (!to) throw new Error('--convert <catalog.json> needs --to <dir>')
     const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
     let rows = catalog.rows
@@ -390,11 +401,13 @@ function convert(file, to, from) {
         const all = migrateRows([...rows, ...extra], [...links, ...theirs])
         const extraKeys = new Set(extra.map(r => r.id))
         rows = all.rows.filter(r => !extraKeys.has(r.id))
-        const m = {...all, rows}
+        const m = {...all, rows: pins ? await Promise.all(rows.map(r => pinRow(r, pins))) : rows}
         console.log(`--from ${from}: ${theirs.length} links of the export from the file's assets kept (${extra.length} assets they name are in the catalog already)`)
         return writeConverted(catalog, m, file, to)
     }
-    return writeConverted(catalog, migrateRows(rows, links), file, to)
+    const m = migrateRows(rows, links)
+    if (pins) m.rows = await Promise.all(m.rows.map(r => pinRow(r, pins)))
+    return writeConverted(catalog, m, file, to)
 }
 
 function writeConverted(catalog, m, file, to) {

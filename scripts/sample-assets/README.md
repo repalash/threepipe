@@ -221,44 +221,51 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets:migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
 | `npm run assets:upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets:rename-source` | a source under a new name, with its files, tags, parts and links |
-| `npm run assets:patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash: `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
+| `npm run assets:patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
 | `npm run assets:patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets:migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 
 ## The catalog deploy (the migration of 2026-12-14)
 
-The order (services/cloud/README.md has the Worker's side): export production → deploy → migrate → inserts. Nothing
-may write the catalog between the export and the migration.
+The order (services/cloud/README.md has the Worker's side): export production → deploy → a/ uploads → migrate →
+inserts. Nothing may write the catalog between the export and the migration. The Worker refuses a procedural model
+whose `metadata.generator` is not pinned by hash, and /samples runs a module only when its a/ URL and sha256 match:
+the migration and the inserts write the generators pinned to the a/ folder of their build (`G` below:
+`https://files.threepipe.org/a/d985790a6625dea0/`, staged in `tmp/generators-2026-12-14/a/d985790a6625dea0` by
+`assets:patch-generators -- --build`), so that folder is uploaded before them.
 
 1. **Export**, right before the deploy, with the admin token (an anonymous read of the table API can be an answer the
    edge cached, so stale): `npm run assets:migrate-schema -- --export tmp/catalog-export-<date> --token-file <.prod.vars>`.
    It saves `assets.json`, `links.json` and `export.json` (when, from where, the counts) and writes nothing. It is the
    only copy of the rows the migration deletes: keep it until the read-back passes.
-2. **Check it:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date>` says what the migration writes:
-   kinds, sources, re-keyed rows, bucket copies moved to their sources, statuses, files by format and variant, links by
-   relation, and any problem (a row with a problem stops `--apply`).
-3. **Deploy** the Worker (it renames `set_name` to `source` and adds the columns and tables).
-4. **Migrate:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date> --token-file <.prod.vars> --apply --purge`.
-   It writes every asset, deletes the export's rows it replaced (old keys, the embedded textures) and the files, tags,
-   parts and links of keys of the export that no asset has now, writes the export's links by their new keys, and reads
-   every asset back. It refuses to run when the tables hold rows of the old shape that are not in the export (written
-   after it: export again).
-5. **Inserts**, each checked first without `--apply` (with `--remote`: their links to assets of the export are looked up
-   on the migrated catalog): the 41 models' previews (`tmp/catalog-previews-41`), the glass assets' new previews
-   (`tmp/catalog-glass`), batch-2 (converted: `--convert` below), then, once the a/ folders (#327) are deployed,
-   Rocketbox, the 3D Viewer's samples and the research scenes of v1.3.0 (`tmp/research-2026-12-14`) (`assets:upload`,
-   then `assets:insert`).
-6. **Generators**, after the a/ folders are deployed: `npm run assets:upload -- --out tmp/generators-2026-12-14 --apply`
-   (the build of the 97 modules, their chunk and index.json as one a/ folder), then
-   `npm run assets:patch-generators -- --source threepipe --base https://files.threepipe.org/a/<id>/ --dir tmp/generators-2026-12-14/a/<id> --prefix model- --token-file <.prod.vars> --apply --purge`:
-   every procedural model's generator pinned to the a/ folder (the p/generators/v1/ copies stay for now).
+2. **Check it:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date> --generators G --generators-dir tmp/generators-2026-12-14/a/d985790a6625dea0`
+   says what the migration writes: kinds, sources, re-keyed rows, bucket copies moved to their sources, statuses, files
+   by format and variant, links by relation, the generators pinned, and any problem (a row with a problem stops `--apply`).
+3. **Deploy** the Worker (it renames `set_name` to `source` and adds the columns and tables) with the a/ folders (#327).
+4. **a/ uploads** (`npm run assets:upload -- --out <dir> --apply`: each folder's id checked against the server's): the
+   generators (`tmp/generators-2026-12-14`), the research scenes of v1.3.0 (`tmp/research-2026-12-14`), the 3D Viewer's
+   samples (`tmp/viewer-samples-2026-12-14`) and Rocketbox (`tmp/rocketbox/rows`). Their previews are on p/ already.
+5. **Migrate:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date> --generators G --token-file <.prod.vars> --apply --purge`
+   (the generators' hashes are read from G, uploaded in step 4). It writes every asset, deletes the export's rows it
+   replaced (old keys, the embedded textures) and the files, tags, parts and links of keys of the export that no asset
+   has now, writes the export's links by their new keys, and reads every asset back. It refuses to run when the tables
+   hold rows of the old shape that are not in the export (written after it: export again).
+6. **Inserts** (`npm run assets:insert -- --out <dir> --remote --token-file <.prod.vars> --apply`), each checked first
+   without `--apply` (`--remote` checks every file on the web and looks up on the migrated catalog the assets a link
+   names outside the set): the 41 models' previews (`tmp/catalog-previews-41`), the glass assets' new previews
+   (`tmp/catalog-glass`), batch-2 with the props gallery (`tmp/models-batch2/rows-2026-12-14`: converted with
+   `--convert … --from <export> --generators G`, below), the viewer samples, the research scenes, Rocketbox. Then
+   `POST /api/v1/catalog/purge` once (`--purge` on the last).
 
-**A rerun** of step 4 with the same export gives the same tables for the export's assets and links. Rows and links
+`assets:patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
+pins the rows in the tables). The p/generators/v1/ copies stay for now; no row points at them after step 5.
+
+**A rerun** of step 5 with the same export gives the same tables for the export's assets and links. Rows and links
 other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written
 back as the export has it: run those inserts again after a rerun (they replace in place).
 
 **Rows built before 2026-12-10** (`set_name`, kinds scene and hdri, links by the old keys, like batch-2's
-`tmp/models-batch2/rows/catalog.json`): `npm run assets:migrate-schema -- --convert <catalog.json> --to <dir>` converts
-them by the migration's own rules into `<dir>/catalog.json` for `assets:insert`; with `--from <export>`, an asset the
+`tmp/models-batch2/rows/catalog.json`): `npm run assets:migrate-schema -- --convert <catalog.json> --to <dir> --generators G`
+converts them by the migration's own rules (their generators pinned to G) into `<dir>/catalog.json` for `assets:insert`; with `--from <export>`, an asset the
 export has too keeps the export's links from it (an insert replaces an asset's links: batch-2's gallery links the 77
 models of the export and its 20 new ones). `assets:insert` refuses the old shape.

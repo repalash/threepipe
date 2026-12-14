@@ -9,7 +9,7 @@ import * as tables from '../../scripts/sample-assets/catalog-tables.mjs'
 // @ts-expect-error a script module without types
 import {migrateRows, relationOf} from '../../scripts/sample-assets/migrate-schema.mjs'
 // @ts-expect-error a script module without types
-import {generatorOf, importsOf} from '../../scripts/sample-assets/generators.mjs'
+import {generatorOf, importsOf, pinRow} from '../../scripts/sample-assets/generators.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -181,5 +181,15 @@ describe('generators, pinned by hash', () => {
             {url: 'https://files.threepipe.org/a/0123456789abcdef/chunks/util-B.js', sha256: hash('chunks/util-B.js')},
             {url: 'https://files.threepipe.org/a/0123456789abcdef/chunks/lazy-C.js', sha256: hash('chunks/lazy-C.js')},
         ]})
+        // a row whose generator is a URL only (p/generators/v1/) gets the build's, and its tpgen file follows
+        const oak = {source: 'threepipe', name: 'oak', kind: 'model', label: 'Oak', url: 'https://x.org/oak.glb', tags: '[]', license: 'CC-BY-4.0',
+            metadata: JSON.stringify({generator: {url: 'https://files.threepipe.org/p/generators/v1/model-oak.js', load_as: 'tpgen', seed: 2},
+                files: [{default: true, format: 'glb', url: 'https://x.org/oak.glb'}, {format: 'js', load_as: 'tpgen', url: 'https://files.threepipe.org/p/generators/v1/model-oak.js'}]})}
+        expect(toAsset(oak).problems.join()).toMatch(/metadata.generator: url and sha256/)
+        const pinned = await pinRow(oak, {base: 'https://files.threepipe.org/a/0123456789abcdef/', dir})
+        const m = JSON.parse(pinned.metadata)
+        expect([m.generator.url, m.generator.sha256, m.generator.seed, m.generator.chunks.length]).toEqual(['https://files.threepipe.org/a/0123456789abcdef/model-oak.js', hash('model-oak.js'), 2, 3])
+        expect(m.files.filter((f: any) => f.load_as === 'tpgen').map((f: any) => f.url)).toEqual([m.generator.url])
+        expect(toAsset(pinned).problems).toEqual([])
     })
 })

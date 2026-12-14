@@ -322,6 +322,8 @@ async function render() {
     for (const plugin of [SSGIPlugin, SSContactShadowsPlugin, DepthOfFieldPlugin, ChromaticAberrationPlugin, VignettePlugin, FilmicGrainPlugin, CascadedShadowsPlugin, HDRiGroundPlugin]) viewer.getPlugin(plugin as any)!.enabled = false
     // SSR, bloom and the rest at the catalog's settings (shared with the catalog page's live view)
     setupCatalogEffects(viewer)
+    // a file with KHR_materials_variants shows its own (default) materials, as the glTF spec has it, not its first variant
+    viewer.getPlugin(GLTFKHRMaterialVariantsPlugin)!.applyFirstVariantOnLoad = false
     const animation = viewer.addPluginSync(GLTFAnimationPlugin)
     const recorder = viewer.addPluginSync(CanvasRecorderPlugin)
     const tonemap = viewer.getPlugin(TonemapPlugin)

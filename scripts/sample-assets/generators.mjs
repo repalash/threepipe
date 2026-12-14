@@ -63,3 +63,20 @@ export function stageGenerators(buildDir, out) {
     const folder = stageFolder(out, files)
     return {id: folder.id, base: folder.url(''), dir: folder.dir, files: files.length}
 }
+
+/**
+ * A row (the shape of catalog.json: JSON text metadata, its files in metadata.files) whose generator names a module by
+ * URL only (p/generators/v1/, before 2026-12-14) or another build, pinned to the build at `base` (an a/ folder; its bytes
+ * from `dir`, a local copy, or fetched): the same module file name, with sha256 and chunks, and the files' generator entry
+ * (load_as tpgen) at the new URL. → the row, changed; unchanged when it has no generator.
+ */
+export async function pinRow(row, {base, dir}) {
+    const metadata = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata ?? {}
+    if (!metadata.generator?.url) return row
+    const file = decodeURIComponent(new URL(metadata.generator.url).pathname.split('/').pop()).replace(/\.js$/, '')
+    const generator = await generatorOf({base, dir}, file, metadata.generator.seed ?? metadata.recipe?.seed)
+    metadata.generator = generator
+    metadata.files = [...(metadata.files ?? []).filter(f => f.load_as !== 'tpgen'), generatorFile(generator)]
+    return {...row, metadata: typeof row.metadata === 'string' ? JSON.stringify(metadata) : metadata}
+}
+
