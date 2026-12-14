@@ -505,7 +505,10 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][1];a['t
 C2=$(cat_post "$TMP/bad.json")
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][1];a['label']='Avatar again';d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/ok.json"
 C3=$(cat_post "$TMP/ok.json")
-[ "$C1 $C2 $C3" = "400 400 200" ] && ok "a stored preview_on link holds: the clip's or the model's rig can't change under it (the model rewritten with its rig: fine)" || bad "catalog: stored preview_on rigs: $C1 $C2 $C3 $(cat "$TMP/cat.out")"
+# the clip rewritten as a model, without links (its stored preview_on kept): refused, the link is an animation's
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.pop('links');a['kind']='model';d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+C4=$(cat_post "$TMP/bad.json")
+[ "$C1 $C2 $C3 $C4" = "400 400 200 400" ] && ok "a stored preview_on link holds: the clip's or the model's rig can't change under it, nor the clip become another kind (the model rewritten with its rig: fine)" || bad "catalog: stored preview_on rigs: $C1 $C2 $C3 $C4 $(cat "$TMP/cat.out")"
 for bad_anim in "{'links': []}" "{'tags': ['e2e']}" "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/other'}]}" "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/nothing'}]}" \
     "{'links': [{'relation': 'preview_on', 'asset': '$S/external'}], 'tags': ['e2e', 'rig:$S-anim-female']}" "{'metadata': {'preview_model': {'key': '$S-anim/avatar', 'url': 'https://example.com/avatar.glb'}}}" \
     "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/avatar'}, {'relation': 'preview_on', 'asset': '$S-anim/other'}]}"; do

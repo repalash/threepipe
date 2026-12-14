@@ -464,7 +464,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const RIGS = (alias: string) => `(SELECT json_group_array(tag) FROM threepipe_asset_tags WHERE asset = ${alias}.key AND tag >= 'rig:' AND tag < 'rig;')`
         const [targetRows, storedRows] = await db.batch([
             db.prepare(`SELECT key, kind, ${RIGS('a')} AS rigs FROM threepipe_assets a WHERE key IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(targets)),
-            db.prepare(`SELECT l.from_asset, l.to_asset, t.kind AS to_kind, ${RIGS('f')} AS from_rigs, ${RIGS('t')} AS to_rigs FROM threepipe_asset_links l
+            db.prepare(`SELECT l.from_asset, l.to_asset, f.kind AS from_kind, t.kind AS to_kind, ${RIGS('f')} AS from_rigs, ${RIGS('t')} AS to_rigs FROM threepipe_asset_links l
                     JOIN threepipe_assets f ON f.key = l.from_asset JOIN threepipe_assets t ON t.key = l.to_asset
                     WHERE l.relation = 'preview_on' AND (l.from_asset IN (SELECT value FROM json_each(?1)) OR l.to_asset IN (SELECT value FROM json_each(?1)))`)
                 .bind(JSON.stringify(keys)),
@@ -475,18 +475,20 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         // every preview_on link as it will be after this write: the ones sent, and the stored ones this write keeps (from an
         // asset written without `links`, or not written), each end with its rig tags after the write
         const byKey = new Map(assets.map(a => [a.key, a]))
-        const previews: {from: string, to: string, toKind: string, fromRigs: string[], toRigs: string[]}[] = []
+        const previews: {from: string, to: string, fromKind: string, toKind: string, fromRigs: string[], toRigs: string[]}[] = []
         for (const a of assets) for (const l of a.links ?? []) if (l.relation === 'preview_on') {
             const to = known.get(l.asset)!
-            previews.push({from: a.key, to: l.asset, toKind: to.kind, fromRigs: rigsOf(a.tags), toRigs: to.rigs})
+            previews.push({from: a.key, to: l.asset, fromKind: a.row.kind as string, toKind: to.kind, fromRigs: rigsOf(a.tags), toRigs: to.rigs})
         }
-        for (const r of storedRows.results as {from_asset: string, to_asset: string, to_kind: string, from_rigs: string, to_rigs: string}[]) {
+        for (const r of storedRows.results as {from_asset: string, to_asset: string, from_kind: string, to_kind: string, from_rigs: string, to_rigs: string}[]) {
             const from = byKey.get(r.from_asset), to = byKey.get(r.to_asset)
             if (from?.links) continue // its links are replaced: checked above
-            previews.push({from: r.from_asset, to: r.to_asset, toKind: (to?.row.kind as string) ?? r.to_kind,
+            previews.push({from: r.from_asset, to: r.to_asset, fromKind: (from?.row.kind as string) ?? r.from_kind, toKind: (to?.row.kind as string) ?? r.to_kind,
                 fromRigs: from ? rigsOf(from.tags) : JSON.parse(r.from_rigs || '[]'), toRigs: to ? rigsOf(to.tags) : JSON.parse(r.to_rigs || '[]')})
         }
         for (const p of previews) {
+            // a stored link kept by a write that makes its asset another kind too: preview_on is an animation's
+            if (p.fromKind !== 'animation') throw bad(`links: preview_on comes from an animation, ${p.from} would be a ${p.fromKind}: send its links without it`)
             if (p.toKind !== 'model') throw bad(`links: preview_on goes to a model, ${p.to} is a ${p.toKind}`)
             if (!p.fromRigs.some(t => p.toRigs.includes(t))) throw bad(`links: ${p.from} is previewed on ${p.to}, which would have no rig: tag of it (${p.fromRigs.join(', ') || 'none'} / ${p.toRigs.join(', ') || 'none'}): send the link again, or keep the rig tags`)
         }
