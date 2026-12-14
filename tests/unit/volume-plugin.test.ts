@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
@@ -16,6 +16,8 @@ import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
 import {opacityParamsKey, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
 import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
+import {generateVolume} from '../../plugins/volume/src/procedural'
+import {VolumeKernel} from '../../plugins/volume/src/derived/VolumeKernel'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -722,5 +724,31 @@ describe('review fixes (#244)', () => {
         expect(d.defines.VOL_LIGHTING).toBeUndefined()
         expect(o.clone().customDepthMaterial).toBeDefined()
         o.dispose()
+    })
+})
+
+describe('review fixes (#245)', () => {
+    test('float volumes are in 0..1 also when the GPU renders them as bytes', () => {
+        const run = vi.spyOn(VolumeKernel.prototype, 'run').mockImplementation(() => undefined)
+        try {
+            for (const floatTargets of [true, false]) {
+                const renderer = {
+                    extensions: {has: (n: string) => n === 'EXT_color_buffer_float' ? floatTargets : true},
+                    // every voxel at density 0.5
+                    readRenderTargetPixels: (_t: any, _x: number, _y: number, w: number, h: number, px: Float32Array | Uint8Array) => px.fill(px instanceof Uint8Array ? 255 : 1, 0, w * h * 4).fill(px instanceof Uint8Array ? 127.5 : 0.5),
+                } as any
+                const v = generateVolume(renderer, {size: [2, 2, 2], glsl: 'float density(vec3 p) { return 0.5; }', precision: 'float'})
+                expect(v.data).toBeInstanceOf(Float32Array)
+                expect(v.valueRange).toEqual([0, 1])
+                expect(v.data[0]).toBeCloseTo(0.5, 2)
+            }
+            // bytes when asked: 0..255
+            const bytes = generateVolume({extensions: {has: () => true}, readRenderTargetPixels: (_t: any, _x: any, _y: any, _w: any, _h: any, px: Uint8Array) => px.fill(128)} as any,
+                {size: [2, 2, 2], glsl: 'float density(vec3 p) { return 0.5; }'})
+            expect(bytes.data).toBeInstanceOf(Uint8Array)
+            expect(bytes.valueRange).toEqual([0, 255])
+        } finally {
+            run.mockRestore()
+        }
     })
 })
