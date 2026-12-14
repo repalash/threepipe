@@ -313,7 +313,7 @@ describe('GeneratorPlugin building', () => {
     test('what moves is updated every frame; not while a converge-mode recording waits for its frame', async() => {
         let recording = -1 // ProgressivePlugin.postFrameConvergedRecordingDelta: -1 not recording, 0 waiting, > 0 the frame time
         const {plugin, viewer} = setup({ProgressivePlugin: {postFrameConvergedRecordingDelta: () => recording}})
-        await plugin.load(url('spin'))
+        const spun = await plugin.load(url('spin'))
         const updates = (globalThis as any).__genSpin.updates as number[]
         viewer.dispatchEvent({type: 'postFrame'})
         expect(updates).toHaveLength(1)
@@ -329,6 +329,17 @@ describe('GeneratorPlugin building', () => {
         plugin.animate = false
         viewer.dispatchEvent({type: 'postFrame'})
         expect(updates).toHaveLength(2)
+        // back to the start: built again, at rest
+        const before = plugin.resultOf(spun)
+        await plugin.resetAnimation()
+        expect(plugin.resultOf(spun)).not.toBe(before)
+    })
+
+    test('load rejects when the plugin is removed during the import', async() => {
+        const {plugin, viewer} = setup()
+        const loading = plugin.load(url('box'))
+        plugin.onRemove(viewer)
+        await expect(loading).rejects.toThrow(/removed/)
     })
 
     test('removing the plugin releases every result', async() => {

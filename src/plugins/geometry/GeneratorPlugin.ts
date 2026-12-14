@@ -329,6 +329,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     /** Builds the generator at `url` into a new object (what `viewer.load` returns for a `tpgen` file); not added to the scene */
     async load(url: string, options: GeneratorImportOptions = {}): Promise<IObject3D> {
         const module = await this.module(url)
+        if (!this._viewer) throw new Error('GeneratorPlugin: removed from the viewer while ' + url + ' was imported')
         const info = module.generator
         const root = this._root(this.resolveUrl(url), info.label, info.name, options)
         const live: Live = {module}
@@ -397,6 +398,19 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (changes.params) setParams(recipe, this.resolveParams(live.module.generator, {...recipe.params, ...changes.params}))
         if (changes.seed !== undefined) recipe.seed = seedOf(changes.seed, recipe.seed)
         await this._build(object, live)
+    }
+
+    /**
+     * Puts what moves back to its start: the objects whose result has `update` are built again (at rest) and the
+     * animation time is 0. For a recording or a screenshot that starts from the same state every time.
+     */
+    async resetAnimation() {
+        this._time = 0
+        this._lastFrame = 0
+        await Promise.all([...this._live].filter(([, l]) => l.result?.update).map(([o, l]) => {
+            l.built = undefined // the same parameters: built anyway
+            return this._build(o, l)
+        }))
     }
 
     /** What the generator returned for a generated object (its views, times, credits), while it is live */

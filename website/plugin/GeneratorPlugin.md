@@ -69,7 +69,7 @@ are checked against their specs: a number is clamped to its range, an unknown op
 default, unknown parameters are dropped.
 
 Generated objects that move (a windmill's sails, wind in leaves) animate while `animate` is on, like
-[GLTFAnimationPlugin](./GLTFAnimationPlugin) clips, at `animationSpeed`. With `selectWholeObject` (on), a click on any
+[GLTFAnimationPlugin](./GLTFAnimationPlugin) clips, at `animationSpeed`. `resetAnimation()` puts them back to their start (built again, at rest), for a recording or a screenshot that starts from the same state. With `selectWholeObject` (on), a click on any
 part of a generated object selects the whole object, whose panel has the parameters.
 
 After each build the plugin dispatches `generate` (`{object, result}`): `generators.addEventListener('generate', e => ...)`.
