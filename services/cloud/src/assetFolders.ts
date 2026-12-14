@@ -4,7 +4,7 @@ import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex, sha256Hex} from './env'
 import {assertScope, isStaff, requireUserAndScope} from './auth'
 import {contentTypeFor, formFiles, inParallel, putStreamed, uploadSize} from './uploads'
-import {ASSET_FOLDER_FILES, ASSET_FOLDER_MANIFEST_BYTES, UPLOAD_MAX_BYTES, sizeText} from './limits'
+import {ASSET_FOLDER_FILES, ASSET_FOLDER_ID_HEX, ASSET_FOLDER_MANIFEST_BYTES, ASSET_FOLDER_REMOVE_BATCH, UPLOAD_MAX_BYTES, sizeText} from './limits'
 import {purgeCache, scopeTag} from './cache'
 
 /**
@@ -17,8 +17,9 @@ import {purgeCache, scopeTag} from './cache'
  *   DELETE /api/v1/uploads/a/<id>/       staff: every file answers 410, one purge
  *
  * The manifest is the sorted lines `<path>\t<sha256>\t<size>\n` (sorted by the UTF-8 bytes of the path; paths
- * NFC-normalized, checked like every upload path by cleanSegments); the folder's id is the first 8 hex characters of its
- * sha256, its files `a/<id>/<path>`. The manifest is the folder's row in `scopes` (scope `a/<id>`, owner the user who
+ * NFC-normalized, checked like every upload path by cleanSegments); the folder's id is the first 16 hex characters of its
+ * sha256 (ASSET_FOLDER_ID_HEX: 64 bits; an a/ file's short hash has 8, so a file and a folder never share a prefix), its
+ * files `a/<id>/<path>`. The manifest is the folder's row in `scopes` (scope `a/<id>`, owner the user who
  * declared it), so each request reads it with the user in the one D1 query (requireUserAndScope); a new folder is one
  * insert. Its files are R2 objects with `sha256` and `folder` in their metadata: served like a/ files with one R2 read,
  * tagged `a/<id>` (src/files.ts), so a removal purges the folder with one tag.
@@ -46,8 +47,8 @@ function manifestOf(files: unknown): {text: string, entries: Entry[]} {
     if (files.length > ASSET_FOLDER_FILES) throw new HTTPException(413, {message: `max ${ASSET_FOLDER_FILES} files in a folder`})
     const seen = new Set<string>()
     const entries = files.map((f: Partial<Entry>) => {
-        // the folder's key is a/<8 hex>/<path>: R2 keys are up to 1024 bytes
-        const segs = typeof f?.path === 'string' && enc.encode(f.path).length <= 1000 - 'a/00000000/'.length ? cleanSegments(f.path) : null
+        // the folder's key is a/<id>/<path>: R2 keys are up to 1024 bytes
+        const segs = typeof f?.path === 'string' && enc.encode(f.path).length <= 1000 - `a/${'0'.repeat(ASSET_FOLDER_ID_HEX)}/`.length ? cleanSegments(f.path) : null
         if (!segs) throw new HTTPException(400, {message: `bad path: ${String(f?.path).slice(0, 200)} (relative, no . or .. parts, no \\ ? # % or control characters)`})
         const path = segs.join('/')
         const sha256 = typeof f.sha256 === 'string' ? f.sha256.toLowerCase() : ''
@@ -77,7 +78,7 @@ function parseManifest(text: string): Map<string, Entry> {
 /** The id in the URL, and the folder's manifest from its scope row (404 when it was never declared). */
 async function folderOf(c: Context<CloudEnv>) {
     const id = c.req.param('id')!
-    if (!/^[0-9a-f]{8}$/.test(id)) throw new HTTPException(400, {message: 'a/<id>/: the id is the 8 hex characters the declare answered'})
+    if (id.length !== ASSET_FOLDER_ID_HEX || !/^[0-9a-f]+$/.test(id)) throw new HTTPException(400, {message: `a/<id>/: the id is the ${ASSET_FOLDER_ID_HEX} hex characters the declare answered`})
     const {user, scopeRow} = await requireUserAndScope(c, `a/${id}`)
     assertScope(user)
     if (!scopeRow?.manifest) throw new HTTPException(404, {message: `no folder a/${id}/: declare it first (POST /api/v1/uploads/a/)`})
@@ -122,11 +123,11 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         if (length > 2 * ASSET_FOLDER_MANIFEST_BYTES) throw new HTTPException(413, {message: `max ${ASSET_FOLDER_FILES} files, a manifest of ${sizeText(ASSET_FOLDER_MANIFEST_BYTES)}`})
         const body = await c.req.json<{files?: unknown}>().catch(() => ({} as {files?: unknown}))
         const {text, entries} = manifestOf(body.files)
-        const id = (await sha256Hex(text)).slice(0, 8)
+        const id = (await sha256Hex(text)).slice(0, ASSET_FOLDER_ID_HEX)
         const scope = `a/${id}`
         const {user, scopeRow} = await requireUserAndScope(c, scope)
         assertScope(user)
-        const differs = () => new HTTPException(409, {message: `another folder has the id ${id} (the first 8 hex of its manifest's sha256): change a file or a path and declare again`})
+        const differs = () => new HTTPException(409, {message: `another folder has the id ${id} (the first ${ASSET_FOLDER_ID_HEX} hex of its manifest's sha256): change a file or a path and declare again`})
         let missing: Entry[]
         if (scopeRow) {
             if (scopeRow.manifest !== text) throw differs()
@@ -135,8 +136,6 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
             if (removed) throw new HTTPException(410, {message: `removed: ${removed.deleted}`})
             missing = entries.filter(e => !present.has(e.path))
         } else {
-            // a/ files (`a/<short hash>/<name>`) may have this id already: the folder would not be sealed
-            if ((await c.env.CLOUD_BUCKET.list({prefix: `${scope}/`, limit: 1})).objects.length) throw differs()
             // of two declares at the same time one inserts; the other reads its manifest
             const won = await c.env.PRIMARY_DB.prepare(`INSERT INTO scopes (id, scope, owner_id, manifest) VALUES (?1, ?2, ?3, ?4)
                     ON CONFLICT (scope) DO UPDATE SET owner_id = scopes.owner_id RETURNING manifest`)
@@ -205,9 +204,10 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         return c.json({url: fileUrl(c, key), path: key, size, sha256, etag: stored.httpEtag})
     })
 
-    // staff remove a whole folder: a tombstone at every path of its manifest (uploaded or not), one purge of its tag.
-    // Resumable: a removal cut short (an R2 write failed, the request ended) is finished by the next DELETE, which writes
-    // the tombstones still missing and purges again, so no file of a removed folder stays served
+    // staff remove a whole folder: a tombstone at every path of its manifest (uploaded or not), a purge of its tag.
+    // ASSET_FOLDER_REMOVE_BATCH tombstones per request, so a request stays far inside its subrequests whatever the plan;
+    // `remaining` > 0: DELETE again. Resumable the same way: a removal cut short (an R2 write failed, the request ended) is
+    // finished by the next DELETE, which writes the tombstones still missing and purges again
     app.delete('/api/v1/uploads/a/:id{[0-9a-f]+}/', async(c) => {
         const {id, user, files} = await folderOf(c)
         if (!isStaff(user)) throw new HTTPException(403, {message: 'permanent assets are removed by staff only'})
@@ -215,8 +215,9 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         const pending = [...files.values()].filter(e => !present.get(e.path)?.deleted)
         const reason = (c.req.query('reason') || [...present.values()].find(m => m.deleted)?.deleted || 'removed by staff').slice(0, 200)
         const meta = {deleted: reason, deleted_at: new Date().toISOString(), deleted_by: user.id, folder: '1'}
-        await inParallel(pending, 6, e => c.env.CLOUD_BUCKET.put(`a/${id}/${e.path}`, '', {customMetadata: meta}))
+        const now = pending.slice(0, ASSET_FOLDER_REMOVE_BATCH)
+        await inParallel(now, 6, e => c.env.CLOUD_BUCKET.put(`a/${id}/${e.path}`, '', {customMetadata: meta}))
         await purgeCache(c, [await scopeTag(`a/${id}`)])
-        return c.json({deleted: `a/${id}/`, files: files.size, removed_now: pending.length, reason})
+        return c.json({deleted: `a/${id}/`, files: files.size, removed_now: now.length, remaining: pending.length - now.length, reason})
     })
 }

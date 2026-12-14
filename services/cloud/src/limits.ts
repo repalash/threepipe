@@ -24,6 +24,15 @@ export const UPLOAD_BATCH_FILES = 500
  */
 export const ASSET_FOLDER_FILES = 5000
 export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
+/**
+ * Hex characters of an a/ folder's id (the start of its manifest's sha256): 64 bits. With n folders two share an id with
+ * a chance of about n² / 2^65: 3e-8 at a million folders, 3e-4 at a hundred million (8 characters, 32 bits, gave 1% at
+ * ten thousand and 50% at 77,000). Also never the length of an a/ file's short hash (8), so the two never meet. A URL
+ * keeps its id forever: never shortened.
+ */
+export const ASSET_FOLDER_ID_HEX = 16
+/** Tombstones one DELETE of an a/ folder writes (R2 puts are subrequests); a bigger folder: DELETE again until `remaining` is 0. */
+export const ASSET_FOLDER_REMOVE_BATCH = 2000
 /** A .md file bigger than this is served as it is, not rendered (the worker's CPU time). */
 export const MARKDOWN_RENDER_BYTES = 2 * 1024 * 1024
 /** POST /api/v1/buckets/<bucket>/missing: paths per call. */

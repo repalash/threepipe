@@ -392,7 +392,7 @@ for d, _, names in os.walk(root):
         p = os.path.join(d, n); b = open(p, 'rb').read()
         files.append({'path': os.path.relpath(p, root).replace(os.sep, '/'), 'sha256': hashlib.sha256(b).hexdigest(), 'size': len(b)})
 text = ''.join(f"{f['path']}\t{f['sha256']}\t{f['size']}\n" for f in sorted(files, key=lambda f: f['path']))
-print(hashlib.sha256(text.encode()).hexdigest()[:8], json.dumps({'files': files}))
+print(hashlib.sha256(text.encode()).hexdigest()[:16], json.dumps({'files': files}))
 PY
 }
 FH="Authorization: Bearer $TOK"; FD=$TMP/folder; mkdir -p $FD/textures
@@ -434,14 +434,15 @@ C3=$(code -X PUT -H "$FH" -H "x-content-sha256: $MSHA" --data-binary @$TMP/extra
 C5=$(code -X PUT -H "$FH" --data-binary @$FD2/model.obj "$A/api/v1/uploads/a/$FID2/model.obj")
 [ "$C1 $C2 $C3 $C4 $C5" = "400 400 400 400 400" ] && [ "$(code "$A/_files/a/$FID2/model.obj")" = "404" ] && [ "$(code -X PUT -H "$FH" -H "x-content-sha256: $MSHA" --data-binary @$FD2/model.obj "$A/api/v1/uploads/a/$FID2/model.obj")" = "200" ] \
   && ok "a/ folder: bytes that don't match the manifest are refused and not kept (POST; PUT streamed, another size, another or no x-content-sha256); the right ones go in" || bad "a/ folder sha mismatch: $C1 $C2 $C3 $C4 $C5"
-# the same id with another manifest -> 409 (an id is 8 hex: the stored manifest is changed to make one), and an undeclared id -> 404
+# the same id with another manifest -> 409 (an id is 16 hex: the stored manifest is changed to make one), an undeclared id -> 404, an id of
+# another length (an a/ file's 8) -> 400
 [ "$(admin scopes/update "{\"where\":\"scope == 'a/$FID2'\",\"setValues\":{\"manifest\":\"other.obj\\t$FSHA\\t3000\\n\"}}")" = "200" ] || bad "fixture: another manifest"
-[ "$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY2" "$A/api/v1/uploads/a/")" = "409" ] && [ "$(code -X POST -H "$FH" -F "x=@$TMP/extra.txt" "$A/api/v1/uploads/a/0badf00d/")" = "404" ] \
+[ "$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY2" "$A/api/v1/uploads/a/")" = "409" ] && [ "$(code -X POST -H "$FH" -F "x=@$TMP/extra.txt" "$A/api/v1/uploads/a/0badf00d0badf00d/")" = "404" ] \
+  && [ "$(code -X POST -H "$FH" -F "x=@$TMP/extra.txt" "$A/api/v1/uploads/a/0badf00d/")" = "400" ] \
   && ok "a/ folder: the same id with another manifest -> 409; an id never declared -> 404" || bad "a/ folder 409/404"
-# an a/ file whose short hash is a folder's id -> 409 (the folder row moved to that id to make one)
+# an a/ file next to a folder: its short hash has 8 hex, a folder's id 16, so they never share a prefix
 echo "short hash $U" > $TMP/sh.txt; SHSHA=$(sha256sum $TMP/sh.txt | cut -d' ' -f1)
-[ "$(admin scopes/update "{\"where\":\"scope == 'a/$FID2'\",\"setValues\":{\"scope\":\"a/${SHSHA:0:8}\"}}")" = "200" ] || bad "fixture: a folder at a file's short hash"
-[ "$(code -X PUT -H "$FH" -H "x-content-sha256: $SHSHA" --data-binary @$TMP/sh.txt "$A/api/v1/uploads/a/sh.txt")" = "409" ] && ok "a/ file whose short hash is a folder's id -> 409" || bad "a/ file into a folder's id"
+[ "$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $SHSHA" --data-binary @$TMP/sh.txt "$A/api/v1/uploads/a/sh.txt" | j "['path']")" = "a/${SHSHA:0:8}/sh.txt" ] && ok "a/ file: its own 8-hex prefix, never a folder's" || bad "a/ file short hash"
 C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"../x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
 C2=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":".hidden/x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
 C3=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"/x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
@@ -468,6 +469,13 @@ C3=$(code -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scene.
 R2=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$FID/"); sleep 1
 [ "$(echo "$R2" | j "['removed_now']")" = "0" ] && [ "$(echo "$R2" | j "['reason']")" = "copyright" ] && [ "$(code "$A/_files/a/$FID/scene.bin")" = "410" ] && [ "$(grep -c "\"cache_purge\":\[\"a/$FID" "$TMP/dev.log")" = "2" ] \
   && ok "a/ folder: removing again finishes a removal (nothing left: removed_now 0, the first reason kept, purged again)" || bad "a/ folder removal again: $R2"
+# a big folder goes in parts: 2000 tombstones per DELETE (every path of the manifest, uploaded or not), `remaining` until 0
+python3 -c "import json,hashlib;print(json.dumps({'files':[{'path':f'f{i:05d}.bin','sha256':hashlib.sha256(b'$U%d' % i).hexdigest(),'size':1} for i in range(2001)]}))" > $TMP/big-folder.json
+BFID=$(curl -s -X POST -H "$FH" -H 'content-type: application/json' --data-binary @$TMP/big-folder.json "$A/api/v1/uploads/a/" | j "['id']")
+R1=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$BFID/"); R2=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$BFID/"); R3=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$BFID/")
+[ "$(echo "$R1" | j "['removed_now'], d['remaining']")" = "2000 1" ] && [ "$(echo "$R2" | j "['removed_now'], d['remaining']")" = "1 0" ] && [ "$(echo "$R3" | j "['removed_now'], d['remaining']")" = "0 0" ] \
+  && [ "$(code "$A/_files/a/$BFID/f02000.bin")" = "410" ] && [ "$(code "$A/_files/a/$BFID/f00000.bin")" = "410" ] \
+  && ok "a/ folder: a removal of 2001 files in two DELETEs (2000, then 1: remaining)" || bad "a/ folder big removal: $R1 / $R2 / $R3"
 H404=$(hdr "$A/_files/p/$U-page/missing.txt")
 echo "$H404" | head -1 | grep -q 404 && [ "$(echo "$H404" | hv cache-control)" = "no-store" ] && [ "$(echo "$H404" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] && [ "$(echo "$H404" | hv cache-tag)" = "p/$U-page" ] && echo "$H404" | hv vary | grep -qi host \
   && ok "404 of a public path: not in browsers, a minute at the edge" || bad "404 headers: $H404"

@@ -180,12 +180,10 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
     app.put('/api/v1/uploads/:prefix/:path{.+}', async(c) => {
         const {prefix, segs} = requestKey(c)
         const t = target(prefix, segs, c)
-        // a/: the folder that has this short hash as its id, if any (src/assetFolders.ts), read in the same query
-        const folder = prefix === 'a' ? t.key.split('/').slice(0, 2).join('/') : undefined
-        const {user, scopeRow} = await requireUserAndScope(c, t.scope ?? folder)
+        // an a/ file's short hash (8 hex) is never an a/ folder's id (16 hex, src/assetFolders.ts): no folder to look for
+        const {user, scopeRow} = await requireUserAndScope(c, t.scope)
         const size = uploadSize(c)
         assertScope(user)
-        if (folder && scopeRow) throw new HTTPException(409, {message: `${folder}/ is a folder (its manifest has the same short hash); upload this file into a folder of its own`})
         if (t.scope) await claimScope(c.env, t.scope, user, scopeRow)
         const contentType = contentTypeFor(t.key, c.req.header('content-type'))
         const body = c.req.raw.body
