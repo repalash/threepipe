@@ -50,7 +50,7 @@ test('readFile: the range is read from the version its size is of', async() => {
 
 test('readFile: a file replaced between the head and the get gets its range evaluated again', async() => {
     // the head sees v1 (1000 bytes), then v2 (2000 bytes) is uploaded before the get
-    const b = bucket([v1], (b) => { if (b.heads === 1) b.now = v2 })
+    const b = bucket([v1], (bk) => { if (bk.heads === 1) bk.now = v2 })
     const {obj, range} = await readFile(b, 'k', req({range: 'bytes=-100'}))
     assert.deepEqual(range, {offset: 1900, length: 100}) // not 900-999 of v2
     assert.equal(obj.etag, 'v2')
@@ -59,12 +59,12 @@ test('readFile: a file replaced between the head and the get gets its range eval
 })
 
 test('readFile: a file that keeps changing is a 503, never a mixed answer', async() => {
-    const b = bucket([v1], (b) => { b.now = b.now === v1 ? v2 : v1 })
+    const b = bucket([v1], (bk) => { bk.now = bk.now === v1 ? v2 : v1 })
     await assert.rejects(readFile(b, 'k', req({range: 'bytes=0-9'})), (e) => e.status === 503)
 })
 
 test('readFile: deleted between the head and the get is not found', async() => {
-    const b = bucket([v1], (b) => { b.now = null })
+    const b = bucket([v1], (bk) => { bk.now = null })
     assert.equal((await readFile(b, 'k', req({range: 'bytes=0-9'}))).obj, null)
 })
 
@@ -93,20 +93,20 @@ test('readFile: If-Range of another version, or no Range: the whole file; a bad 
 
 test('a range the file cannot answer: a failed precondition decides first (304/412, not 416)', async() => {
     const b = bucket([{etag: 'v1', bytes: new Uint8Array(10)}])
-    const req = h => new Request('https://x/f', {headers: {range: 'bytes=100-', ...h}})
+    const request = h => new Request('https://x/f', {headers: {range: 'bytes=100-', ...h}})
     // a matching If-None-Match: no body and no range field, which files.ts answers 304
-    let r = await readFile(b, 'f', req({'if-none-match': '"v1"'}))
+    let r = await readFile(b, 'f', request({'if-none-match': '"v1"'}))
     assert.ok(r.obj && !('range' in r)); assert.equal(r.failed, 304)
     // a stale If-Match: 412 the same way
-    r = await readFile(b, 'f', req({'if-match': '"v0"'}))
+    r = await readFile(b, 'f', request({'if-match': '"v0"'}))
     assert.ok(r.obj && !('range' in r)); assert.equal(r.failed, 412)
     // If-Match passes, If-None-Match fails: 304 (the old guess from the headers said 412)
-    r = await readFile(b, 'f', req({'if-match': '"v1"', 'if-none-match': '"v1"'}))
+    r = await readFile(b, 'f', request({'if-match': '"v1"', 'if-none-match': '"v1"'}))
     assert.equal(r.failed, 304)
     // no precondition, or one that passes: 416
-    r = await readFile(b, 'f', req({}))
+    r = await readFile(b, 'f', request({}))
     assert.equal(r.range, null)
-    r = await readFile(b, 'f', req({'if-match': '"v1"', 'if-none-match': '"v0"'}))
+    r = await readFile(b, 'f', request({'if-match': '"v1"', 'if-none-match': '"v0"'}))
     assert.equal(r.range, null)
 })
 

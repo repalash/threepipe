@@ -246,7 +246,7 @@ export function tagsQuery(q: (k: string) => string | undefined, status = q('stat
         const end = prefix.slice(0, -1) + String.fromCodePoint(prefix.codePointAt(prefix.length - 1)! + 1)
         where.push('t.tag >= ? AND t.tag < ?'); params.push(prefix, end)
     }
-    const sql = `SELECT t.tag AS tag, COUNT(*) AS n FROM threepipe_asset_tags t JOIN threepipe_assets a ON a.key = t.asset`
+    const sql = 'SELECT t.tag AS tag, COUNT(*) AS n FROM threepipe_asset_tags t JOIN threepipe_assets a ON a.key = t.asset'
         + `${where.length ? ' WHERE ' + where.join(' AND ') : ''} GROUP BY t.tag ORDER BY ${order === 'tag' ? 't.tag' : 'n DESC, t.tag'} LIMIT ?`
     return {sql, params: [...params, limit]}
 }
