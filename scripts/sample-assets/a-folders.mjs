@@ -9,8 +9,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export const FILES = 'https://files.threepipe.org'
-/** The hex characters of the manifest's sha256 that name a folder (assetFolders.ts: `.slice(0, 8)`) */
-export const A_FOLDER_ID_HEX = 8
+/**
+ * The hex characters of the manifest's sha256 that name a folder (services/cloud/src/limits.ts ASSET_FOLDER_ID_HEX: 64
+ * bits, so ids don't collide at any number of folders; an a/ file's short hash has 8)
+ */
+export const A_FOLDER_ID_HEX = 16
 
 const utf8 = s => Buffer.from(s.normalize('NFC'), 'utf8')
 export const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex')

@@ -18,10 +18,16 @@ export const FACETS = {
     size: ['tiny', 'small', 'medium', 'large', 'huge'],
     material: ['stone', 'marble', 'wood', 'metal', 'plaster', 'brick', 'glass', 'fabric', 'ceramic', 'foliage', 'concrete'],
     palette: ['warm', 'cool', 'neutral', 'white', 'dark', 'saturated'],
-    // the skeleton an avatar has and an animation is made for: a clip plays on every model with its rig tag (Palash,
-    // 2026-12-14: a rig tag on both, and one preview_on link from a clip to the avatar its preview plays it on)
-    rig: ['rocketbox-female', 'rocketbox-male'],
 }
+
+/**
+ * Open facets: any slug is a value. `rig:` is the skeleton a model has and an animation is made for: a clip plays on
+ * every model with its rig tag (Palash, 2026-12-14: a rig tag on both, and one preview_on link from a clip to the avatar
+ * its preview plays it on), e.g. rig:rocketbox-female (services/cloud/src/catalogRules.ts OPEN_FACETS).
+ */
+export const OPEN_FACETS = ['rig']
+const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/
+const known = (name, value) => OPEN_FACETS.includes(name) ? SLUG.test(value) : !!FACETS[name]?.includes(value)
 
 /**
  * The size class from the largest dimension of the bounds (m): tiny < 0.3 (a cup), small < 1.2 (a chair, a barrel),
@@ -35,11 +41,11 @@ export function sizeFacet(dims) {
 
 /** `facet:value` for a known facet and value, else throws: values are added to FACETS first */
 export function facet(name, value) {
-    if (!FACETS[name]?.includes(value)) throw new Error(`unknown facet ${name}:${value}: add it to FACETS (scripts/sample-assets/facets.mjs) first`)
+    if (!known(name, value)) throw new Error(`unknown facet ${name}:${value}: add it to FACETS (scripts/sample-assets/facets.mjs) first`)
     return `${name}:${value}`
 }
 
 /** The facet tags of a list that are not in the vocabulary (to check a manifest or a row) */
 export function unknownFacets(tags) {
-    return tags.filter(t => t.includes(':')).filter(t => { const [n, v] = t.split(':'); return !FACETS[n]?.includes(v) })
+    return tags.filter(t => t.includes(':')).filter(t => { const i = t.indexOf(':'); return !known(t.slice(0, i), t.slice(i + 1)) })
 }
