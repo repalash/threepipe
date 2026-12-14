@@ -414,6 +414,32 @@ describe('SelectionUxPlugin', () => {
         }
     })
 
+    test('a Ctrl/Cmd+click again on the same spot selects the part behind; a click of another kind does not go behind', () => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+        try {
+            const {click, lamp, wait, names} = setup()
+            click(lamp, {ctrlKey: true})
+            wait(500)
+            click(lamp, {ctrlKey: true})
+            vi.advanceTimersByTime(SelectionUxPlugin.ClickAgainDelay)
+            expect(names()).toEqual(['Wall'])
+            // a Ctrl/Cmd+click after a click on the same spot is a new click; then a Ctrl/Cmd+click again goes behind
+            click({clientX: 2, clientY: 2}) // empty space
+            wait(500)
+            click(lamp)
+            wait(500)
+            click(lamp, {ctrlKey: true})
+            vi.advanceTimersByTime(SelectionUxPlugin.ClickAgainDelay)
+            expect(names()).toEqual(['Lamp'])
+            wait(500)
+            click(lamp, {ctrlKey: true})
+            vi.advanceTimersByTime(SelectionUxPlugin.ClickAgainDelay)
+            expect(names()).toEqual(['Wall'])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
     test('a selection change or a disabled plugin during the wait cancels the click behind', () => {
         vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
         try {
@@ -1038,7 +1064,7 @@ describe('SelectionUxPlugin', () => {
         ux.select([lamp])
         drag(...around(leg1, leg2))
         expect(names()).toEqual(['Lamp', 'Leg 1', 'Leg 2'])
-        expect(camera.setInteractions.mock.calls).toEqual([[false, 'SelectionUxPlugin'], [true, 'SelectionUxPlugin']])
+        expect(camera.setInteractions.mock.calls).toEqual([[false, 'SelectionUxPlugin', false], [true, 'SelectionUxPlugin', false]])
         // a click selects groups: the objects at the level of the selection (here the top level)
         ux.usePreset('levels')
         ux.select([])
