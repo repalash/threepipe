@@ -2758,8 +2758,13 @@ test('mesh-kernel-playground', async({page}) => {
     expect(cube).toEqual({verts: 8, edges: 12, faces: 6, problems: []})
     expect(cube.verts - cube.edges + cube.faces).toBe(2)
 
+    // the example card's buttons, by label
+    const labels: Record<string, string> = {
+        subdivide: 'Split every edge', triangulate: 'Split every face', dissolve: 'Dissolve an edge', poke: 'Poke faces (fan)',
+        roundtrip: 'Round trip through BMesh', reset: 'Reset', ngon: '12-gon', grid: 'Grid 4×4',
+    }
     const op = async(name: string) => {
-        await page.locator(`[data-op="${name}"]`).click()
+        await page.getByRole('button', {name: labels[name], exact: true}).click()
         await page.waitForTimeout(120)
         return stats()
     }
