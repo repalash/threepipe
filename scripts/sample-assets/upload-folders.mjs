@@ -2,12 +2,12 @@
 // files as its a/ folder of threepipe cloud (<out>/a/<id>/, a-folders.mjs), and the previews to p/samples/
 // (<out>/p/samples/). Nothing goes to the samples bucket.
 //
-//   npm run assets:upload -- --out <out> [--apply] [--previews-only] [--folders-only]
+//   npm run assets -- upload --out <out> [--apply] [--previews-only] [--folders-only]
 //
 // Without --apply it checks and says what it would upload: every a/ folder a row's files use is in <out>/a/<id>/, and
 // its files hash to that id (as the server computes it): each upload's answer must be that id too, else it stops. The
 // a/ folders need the cloud's a/ folders (PR #327) deployed, and cloud-upload.mjs with --folder. Then
-// `npm run assets:insert -- --out <out> --remote --apply` writes the rows. The key: ~/.config/threepipe-cloud/.env, as
+// `npm run assets -- insert --out <out> --remote --apply` writes the rows. The key: ~/.config/threepipe-cloud/.env, as
 // cloud:upload reads it.
 import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -77,4 +77,4 @@ if (!args['folders-only'] && fs.existsSync(previews)) {
     // previews: thumbnails, videos, the sources' images and the parts' texture thumbnails; they can be redone
     console.log(upload(previews, 'p/samples/').split('\n').slice(-3).join('\n'))
 }
-console.log(`uploaded; now: npm run assets:insert -- --out ${args.out} --remote --apply`)
+console.log(`uploaded; now: npm run assets -- insert --out ${args.out} --remote --apply`)
