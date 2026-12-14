@@ -1,10 +1,10 @@
-import {AttrDomain, AttrName, arrayGeometry, ArrayOptions, bmFromMesh, bmToMesh, MeshData, solidify, SolidifyOptions, weldVerts} from '@threepipe/mesh-kernel'
+import {AttrDomain, AttrName, arrayGeometry, ArrayOptions, bmFromMesh, bmToMesh, MeshData, solidifyMeshData, SolidifyOptions, weldVerts} from '@threepipe/mesh-kernel'
 import type {BMVert} from '@threepipe/mesh-kernel'
 import {UV_MAP} from './meshStack'
 
 /**
  * Mirror, Array and Solidify on a `MeshData` (Blender's space), as Blender's modifiers compute them. Array and
- * Solidify are the kernel's ports (`generate/array.ts`, `ops/solidify.ts`), checked against Blender 5.3's evaluated
+ * Solidify are the kernel's ports (`generate/array.ts`, `ops/solidifyMesh.ts`), checked against Blender 5.3's evaluated
  * meshes in the kernel's `tests/modifier-parity.test.ts`; Mirror is ported here from `mesh_mirror.cc`. Each returns a
  * new mesh. `warn` collects what a modifier's settings ask for and the port doesn't do, once per modifier.
  */
@@ -81,9 +81,8 @@ export function solidifyMesh(mesh: MeshData, smd: any, warn: Warn): MeshData {
         materialOffset: smd.mat_ofs | 0,
         materialOffsetRim: smd.mat_ofs_rim | 0,
     }
-    const bm = bmFromMesh(mesh)
-    solidify(bm, [...bm.faces], opts)
-    return bmToMesh(bm)
+    // on the mesh's arrays, as the modifier runs (`solidifyMeshData`: Blender's layout, and no BMesh to build and convert)
+    return solidifyMeshData(mesh, opts)
 }
 
 /**

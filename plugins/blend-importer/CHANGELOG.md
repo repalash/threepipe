@@ -26,7 +26,8 @@ All notable changes to this plugin will be documented in this file.
   UDIM, offsets and merge distance.
 - **Array and Solidify are `@threepipe/mesh-kernel`'s ports of Blender's modifiers**, bundled into the build. They
   are checked against Blender 5.3's evaluated meshes in the kernel: geometry, UVs, material slots and shading flags.
-  Solidify now also does:
+  Solidify runs on the mesh's arrays as Blender's modifier does (`solidifyMeshData`), as fast as 0.4.0's on Mr
+  Elephant. It now also does:
   - Even Thickness;
   - High Quality Normals;
   - Clamp and Angle Clamp;
