@@ -775,6 +775,7 @@ ${getShaders().ssReflection}
         computeCacheKey: () => {
             return (this.enabled ? '1' : '0') + getOrCall(this.target)?.texture?.colorSpace + Object.values(this.material.defines).map(v=>v + '').join(',')
         },
+        ownedDefines: ['SSREFL_ENABLED', 'SSR_NON_PHYSICAL'], // set in onObjectRender
         uuid: SSReflectionPlugin.PluginType,
         ...uiConfigMaterialExtension(this._getUiConfig.bind(this), SSReflectionPlugin.PluginType),
         isCompatible: material => {

@@ -666,6 +666,7 @@ ${ssgiTrace}
             const tex = getOrCall(this.target)?.texture
             return (this.enabled ? '1' : '0') + tex?.colorSpace + tex?.uuid + Object.values(this.material.defines).map(v=>v + '').join(',')
         },
+        ownedDefines: ['SSRTAO_ENABLED'], // set in onObjectRender
         uuid: SSGIPlugin.PluginType,
         ...uiConfigMaterialExtension(this._getUiConfig.bind(this), SSGIPlugin.PluginType),
         isCompatible: material => {

@@ -113,6 +113,7 @@ export class FragmentClippingExtensionPlugin extends AViewerPluginSync {
         computeCacheKey: (material1: PhysicalMaterial) => {
             return (this.enabled ? '1' : '0') + (material1.userData._fragmentClippingExt?.clipEnabled ? '1' : '0')
         },
+        ownedDefines: () => [...Object.keys(this._defines), 'FRAG_CLIPPING_MODE', 'FRAG_CLIPPING_INVERSE'], // set in onObjectRender
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial || material1.userData.isGBufferMaterial // todo isGBufferMaterial
         },
