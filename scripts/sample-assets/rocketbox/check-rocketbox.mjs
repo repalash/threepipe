@@ -126,9 +126,9 @@ console.log(`${models.length} models, ${[...loaded.values()].reduce((n, m) => n 
 
 /* ---------- clips ---------- */
 
-// a clip's body: the model its preview_on link names
-const previewOn = row => catalog.links.find(l => l.from_asset === `${row.source}/${row.name}` && l.relation === 'preview_on')?.to_asset
-const clips = catalog.rows.filter(r => r.kind === 'animation' && (!only || only.includes(r.name) || only.includes(previewOn(r)?.split('/')[1])))
+// --only: the clips named, and those of the rigs of the avatars named (an avatar plays its rig's clips: metadata.rig.clips)
+const onlyRigs = new Set(catalog.rows.filter(r => r.kind === 'model' && only?.includes(r.name)).map(r => JSON.parse(r.metadata).rig?.clips).filter(Boolean))
+const clips = catalog.rows.filter(r => r.kind === 'animation' && (!only || only.includes(r.name) || onlyRigs.has(JSON.parse(r.metadata).rig)))
 const clipCache = new Map()
 async function clipOf(row) {
     if (!clipCache.has(row.name)) clipCache.set(row.name, (await load(local(row.url))).animations[0])
