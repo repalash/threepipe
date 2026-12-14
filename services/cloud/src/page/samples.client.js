@@ -108,6 +108,9 @@ const fileExt = f => f.load_as || f.format || ext(f.url)
 /** fileExtension to load a file with, when its url's own extension doesn't pick the loader */
 const extOption = f => fileExt(f) !== ext(f.url) ? fileExt(f) : undefined
 const loadCall = (fn, f) => fn + '(' + lit(f.url) + (extOption(f) ? ', {fileExtension: ' + lit(extOption(f)) + '}' : '') + ')'
+/** The line that adds the loaders of @threepipe/plugins-extra-importers, when a file is in one of their formats (zipped: all) */
+const extraCall = (...files) => files.some(f => f && (fileExt(f) === 'zip' || EXTRA_MODEL_FORMATS.includes(fileExt(f))))
+    ? 'viewer.addPluginsSync(extraImportPlugins) // from @threepipe/plugins-extra-importers\n' : ''
 
 /* ---------- the viewers: one per kind (src/catalog.ts CATALOG_KINDS) ----------
    A kind is a viewer; the format of an asset's file only picks the loader in it. Each viewer: its names (one, many), its
@@ -128,7 +131,7 @@ const VIEWERS = {
         acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
         // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
         sections: (r, gen) => gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '',
-        code: (r, main) => loadCall('await viewer.load', main),
+        code: (r, main) => extraCall(main) + loadCall('await viewer.load', main),
     },
     // a material on the shader ball of the catalog's stills, its shapes and lights
     material: {
