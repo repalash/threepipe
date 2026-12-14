@@ -157,8 +157,10 @@ function remapMaterials(out: MeshData, inputs: JoinInput[]): void {
     out.materials = slots
     if (slots.length < 2) return
 
+    // An absent `material_index` is every face on slot 0, which is still a slot to remap: two meshes on one slot
+    // each, of different materials, need the layer to keep them apart.
     const layer = out.attributes.get(AttrName.materialIndex)
-    if (!layer) return
+        ?? out.attributes.add({name: AttrName.materialIndex, domain: AttrDomain.Face, type: 'int32'})
     const data = layer.data as Int32Array
     let faceOffset = 0
     for (let i = 0; i < inputs.length; i++) {
@@ -306,12 +308,33 @@ export function extractSubset(mesh: MeshData, verts: number[], faces: number[]):
     }
     out.faceOffsets[faces.length] = corner
 
+    // The edges: those of the included faces, and the wire edges (no face at all) between included vertices, with
+    // their attributes (sharp edges, seams...). Deriving them from the faces lost both. An edge only remaining
+    // faces use is not taken, so separating does not leave a copy of it on the separated part.
+    const usedByIncluded = new Uint8Array(mesh.edgesNum), usedByAny = new Uint8Array(mesh.edgesNum)
+    const srcCornerEdges = mesh.cornerEdges
+    for (let c = 0; c < mesh.cornersNum; c++) usedByAny[srcCornerEdges[c]] = 1
+    for (const c of cornerMap) usedByIncluded[srcCornerEdges[c]] = 1
+    const srcEdgeVerts = mesh.edgeVerts
+    const edges: number[] = []
+    for (let e = 0; e < mesh.edgesNum; e++) {
+        const wire = !usedByAny[e] && vertMap.has(srcEdgeVerts[e * 2]) && vertMap.has(srcEdgeVerts[e * 2 + 1])
+        if (usedByIncluded[e] || wire) edges.push(e)
+    }
+    out.resize({edges: edges.length})
+    const dstEdgeVerts = out.edgeVerts
+    edges.forEach((e, i) => {
+        dstEdgeVerts[i * 2] = vertMap.get(srcEdgeVerts[e * 2])!
+        dstEdgeVerts[i * 2 + 1] = vertMap.get(srcEdgeVerts[e * 2 + 1])!
+    })
+
     copyLayers(mesh, out, AttrDomain.Point, verts)
+    copyLayers(mesh, out, AttrDomain.Edge, edges)
     copyLayers(mesh, out, AttrDomain.Face, faces)
     copyLayers(mesh, out, AttrDomain.Corner, cornerMap)
 
     out.materials = [...mesh.materials]
-    out.calculateEdges()
+    out.calculateCornerEdges()
     return out
 }
 

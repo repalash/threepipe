@@ -429,3 +429,32 @@ describe('joinEdgeKillVert across every configuration', () => {
         expect(bm.describe()).toBe('verts 8, edges 12, faces 6, loops 24')
     })
 })
+
+describe('Codex review: index lookups after Euler operators', () => {
+    it('faceAt and edgeAt see a join that killed the first face and the shared edge', () => {
+        const {bm, f1, f2, shared} = twoQuads()
+        expect(bm.faceAt(0)).toBe(f1) // builds the tables
+        const lastEdge = bm.edgeAt(bm.totedge - 1)
+        expect(joinFaceKillEdge(bm, f2, f1, shared)).toBe(f2) // f1 (index 0) goes
+        expect(bm.faceAt(0)).toBe(f2)
+        expect(bm.faceAt(1)).toBeUndefined()
+        expect([...bm.edges]).not.toContain(shared)
+        expect(bm.edgeAt(bm.totedge - 1)).toBe(lastEdge)
+        expect(bm.edgeAt(bm.totedge)).toBeUndefined()
+    })
+
+    it('faceAt sees the face a split made', () => {
+        const {bm, a, c, f} = quad()
+        expect(bm.faceAt(1)).toBeUndefined() // builds the table
+        const la = [...f.eachLoop()].find(l => l.v === a)!, lc = [...f.eachLoop()].find(l => l.v === c)!
+        const {fNew} = splitFaceMakeEdge(bm, f, la, lc)
+        expect(bm.faceAt(1)).toBe(fNew)
+    })
+
+    it('vertAt sees a vertex joinEdgeKillVert removed', () => {
+        const {bm, a, b, c} = quad()
+        expect(bm.vertAt(1)).toBe(b) // builds the table
+        joinEdgeKillVert(bm, diskEdgeExists(a, b)!, b)
+        expect(bm.vertAt(1)).toBe(c)
+    })
+})
