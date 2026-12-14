@@ -58,3 +58,25 @@ test('UnregisterExtensions removes the extension\'s extraDefines keys and ownedD
     expect(material.defines.B_OWN).toBeUndefined()
     expect(material.defines.MATERIAL_OWN).toBe(1)
 })
+
+// USE_UV is set by several extensions (clearcoat tint, noise bump, custom bump...): it stays while any of them is on
+// the material, and goes with the last one
+test('a define that several plugin extensions own (USE_UV) stays until the last one is removed', () => {
+    const material = new tp.PhysicalMaterial()
+    const tint = new tp.ClearcoatTintPlugin().materialExtension
+    const noise = new tp.NoiseBumpMaterialPlugin().materialExtension
+    const parallax = new tp.ParallaxMappingPlugin()._bumpMapExtension // does not set USE_UV
+    material.registerMaterialExtensions([tint, noise, parallax])
+    expect(material.materialExtensions).toEqual(expect.arrayContaining([tint, noise, parallax]))
+    material.defines.USE_UV = '' // as their shaderExtender sets it
+    material.defines.CLEARCOAT_TINT_ENABLED = 1
+    material.defines.NOISE_BUMP_MATERIAL_ENABLED = 1
+
+    material.unregisterMaterialExtensions([tint])
+    expect(material.defines.CLEARCOAT_TINT_ENABLED).toBeUndefined()
+    expect(material.defines.USE_UV).toBe('')
+    material.unregisterMaterialExtensions([noise])
+    expect(material.defines.NOISE_BUMP_MATERIAL_ENABLED).toBeUndefined()
+    // only parallax is left, which does not list USE_UV
+    expect(material.defines.USE_UV).toBeUndefined()
+})
