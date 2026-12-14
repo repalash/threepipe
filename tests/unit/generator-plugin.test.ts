@@ -298,6 +298,18 @@ describe('GeneratorPlugin building', () => {
         await vi.waitFor(() => expect(plugin.resultOf(root)).toBeDefined())
     })
 
+    test('the plugin removed while a module is imported: added again, it builds the object', async() => {
+        const {plugin, viewer, object3dManager} = setup()
+        const loaded = new Object3D() as IObject3D
+        loaded.userData.generator = {url: url('box'), name: 'box', version: '1', params: {}, seed: 2}
+        object3dManager.registerObject(loaded) // its module is being imported
+        plugin.onRemove(viewer)
+        await new Promise(r => setTimeout(r, 50))
+        expect(plugin.resultOf(loaded)).toBeUndefined()
+        plugin.onAdded(viewer)
+        await vi.waitFor(() => expect(plugin.resultOf(loaded)).toBeDefined())
+    })
+
     test('what moves is updated every frame; not while a converge-mode recording waits for its frame', async() => {
         let recording = -1 // ProgressivePlugin.postFrameConvergedRecordingDelta: -1 not recording, 0 waiting, > 0 the frame time
         const {plugin, viewer} = setup({ProgressivePlugin: {postFrameConvergedRecordingDelta: () => recording}})

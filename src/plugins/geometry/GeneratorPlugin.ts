@@ -204,7 +204,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     private _modules = new Map<string, Promise<GeneratorModule>>()
     private _watched = new WeakSet<IObject3D>()
     /** Objects whose module is being imported: cancelled when the object is removed meanwhile */
-    private _importing = new WeakMap<IObject3D, {cancelled: boolean}>()
+    private _importing = new Map<IObject3D, {cancelled: boolean}>()
 
     private _importer = (() => {
         // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -243,7 +243,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         viewer.object3dManager.removeEventListener('objectRemove', this._objectRemove)
         viewer.object3dManager.unregisterObjectExtension(this._extension)
         viewer.assetManager.importer.removeImporter(this._importer)
-        for (const o of [...this._live.keys()]) this._release(o)
+        for (const o of [...this._live.keys(), ...this._importing.keys()]) this._release(o)
         super.onRemove(viewer)
     }
 
@@ -375,7 +375,9 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             } finally {
                 if (this._importing.get(object) === pending) this._importing.delete(object)
             }
-            if (pending.cancelled) return // removed from the scene or disposed meanwhile
+            // removed from the scene or disposed meanwhile, or the plugin was removed (added again, it builds the objects
+            // in the scene then)
+            if (pending.cancelled || !this._viewer) return
             live = this._live.get(object) // made meanwhile by another call
             if (!live) {
                 live = {module}
