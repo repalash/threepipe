@@ -1,13 +1,9 @@
 import {Loader, Object3D} from 'three'
-import {serialize} from 'ts-browser-helpers'
-import {uiFolderContainer, UiObjectConfig, uiSlider, uiToggle} from 'uiconfig.js'
+import {UiObjectConfig} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {ILoader, ImportAddOptions, Importer} from '../../assetmanager'
 import {IObject3D, IObjectExtension} from '../../core/IObject'
 import type {Object3DGeneratorPlugin} from '../extras/Object3DGeneratorPlugin'
-import {FrameFadePlugin} from '../pipeline/FrameFadePlugin'
-import {ProgressivePlugin} from '../pipeline/ProgressivePlugin'
-import {PickingPlugin} from '../interaction/PickingPlugin'
 // The app's threepipe, which generator modules use instead of bundling their own copy. A namespace import: it is read
 // only when a module is imported, after the whole library has loaded, so the cycle with the index is fine.
 import * as threepipe from '../../index'
@@ -31,7 +27,6 @@ export interface GeneratorParam {
 export interface GeneratorInfo {
     name: string
     label: string
-    kind: 'model' | 'scene'
     /** Changes when the output changes for the same parameters and seed */
     version: string
     doc?: string
@@ -40,6 +35,11 @@ export interface GeneratorInfo {
     seed: number
     /** Named style presets of the same family: the parameter values each sets */
     presets?: Record<string, Record<string, any>>
+    /**
+     * Anything else the module wants to tell its app (a catalog's tags, a category): GeneratorPlugin passes it through
+     * untouched. Other fields of the export are ignored too.
+     */
+    extras?: Record<string, any>
 }
 
 /** What `generate` gets */
@@ -58,21 +58,19 @@ export interface GenerateResult {
     /** Frees what the result made (geometries, materials) and gives back what it changed in the viewer */
     dispose(): void
     /**
-     * Advances what moves (wind, turning parts), in seconds. While a result has it, GeneratorPlugin calls it every frame
-     * and keeps the viewer rendering, like GLTFAnimationPlugin.
+     * Moves what moves (wind, turning parts) to `time`, the viewer's timeline time in seconds; `delta` is the change
+     * since the last call (negative after a seek back; the first call after a build gets the time since 0). Called before
+     * a frame when the timeline time changed. For keyframed motion, put `AnimationClip`s on `object.animations`
+     * instead: GLTFAnimationPlugin plays them, and they are saved in a GLB.
      */
     update?(delta: number, time: number): void
     /**
-     * Applies parameters without a new build (a scene's view or time of day): resolves true when it did, false when
-     * they need a new build. GeneratorPlugin tries it first when the seed did not change.
+     * Applies parameters without a new build: resolves true when it did, false when they need a new build.
+     * GeneratorPlugin tries it first when the seed did not change.
      */
     setParams?(params: Record<string, any>): boolean | Promise<boolean>
-    /** Named camera views (a scene's), the first is the opening view */
-    views?: Record<string, () => void>
-    /** Named times of day (a scene's) */
-    times?: Record<string, () => void | Promise<void>>
-    /** Credits of the assets it uses */
-    credits?: string
+    /** Anything else the result wants to give its app (camera views, credits): GeneratorPlugin passes it through untouched */
+    extras?: Record<string, any>
 }
 
 /** A generator module: an ES module with these two exports */
@@ -114,6 +112,8 @@ interface Live {
     again?: boolean
     /** The params and seed of the current result: a build with the same ones is skipped */
     built?: string
+    /** The timeline time the result was last moved to (its `update`); 0 for a new result */
+    time: number
 }
 
 /** Marks the object a generator returned, under the generated object (saved in glTF extras) */
@@ -126,7 +126,8 @@ const OUTPUT_KEY = 'generatorOutput'
  * and the object's panel has a control per parameter. A change builds it again.
  *
  * ```ts
- * viewer.addPluginSync(GeneratorPlugin)
+ * const generators = viewer.addPluginSync(GeneratorPlugin)
+ * generators.trustedUrls.push('https://files.threepipe.org/p/generators/v1/') // a module runs only from a trusted folder
  * const barrel = await viewer.load('https://files.threepipe.org/p/generators/v1/model-barrel.js', {
  *     fileExtension: 'tpgen', params: {staves: 18}, seed: 3,
  * })
@@ -135,40 +136,36 @@ const OUTPUT_KEY = 'generatorOutput'
  * The object keeps its recipe in `userData.generator` ({@link GeneratorRecipe}). A saved file keeps the generated
  * geometry, so any viewer opens it, and the recipe: with this plugin it is built again live when it loads.
  *
- * Importing a module runs its code. Only modules under {@link trustedUrls} run: by default the page's own origin and
- * threepipe's generators (`https://files.threepipe.org/p/generators/`).
+ * What moves follows the viewer's timeline (`viewer.timeline`: start, stop, seek): the result's `update` is called with
+ * the timeline time, and `AnimationClip`s on the generated object are played by GLTFAnimationPlugin.
+ *
+ * Importing a module runs its code. Only modules under {@link trustedUrls} run: by default the page's own origin.
  *
  * @category Plugins
  */
-@uiFolderContainer('Generators')
 export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> {
     public static readonly PluginType = 'GeneratorPlugin'
 
     /**
-     * The global object a built generator module reads its packages from (`globalThis.__threepipeGenerators.threepipe`):
-     * the plugin puts {@link provided} there before it imports a module. Part of the module format, do not change.
+     * The page-global object a bundled generator module reads its packages from while it is imported
+     * (`globalThis.__threepipeGenerators.threepipe`): the plugin copies {@link provided} there before it imports a
+     * module. Part of the module format, do not change. See {@link provided}.
      */
     static readonly PROVIDED_GLOBAL = '__threepipeGenerators'
 
-    /** The URLs whose modules may run, besides the page's own origin: threepipe's generators */
-    static DEFAULT_TRUSTED_URLS = ['https://files.threepipe.org/p/generators/']
-
     enabled = true
-
-    /** Generated objects that move (their result has `update`) animate */
-    @uiToggle() @serialize() animate = true
-
-    /** Speed of that animation */
-    @uiSlider('Animation speed', [0, 4], 0.01) @serialize() animationSpeed = 1
-
-    /** A click on any part of a generated object selects the object (its panel has the parameters), not the part (PickingPlugin) */
-    @uiToggle('Select whole object') @serialize() selectWholeObject = true
+    toJSON: any = undefined
 
     /**
      * The packages a generator module uses from the app instead of bundling them: threepipe, and what the app adds,
      * like `'@threepipe/webgi-plugins'` for generators that use its effects
      * (`plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')`).
-     * A module reads them once, when it is first imported in the page.
+     *
+     * `generate` gets them in its context (`ctx.provided`): that is the way to use them. A bundled module's code that
+     * runs while it is imported (its top level) can only read the page-global {@link GeneratorPlugin.PROVIDED_GLOBAL}:
+     * a module is imported once per page, so with two viewers that provide different packages, its top level sees what
+     * the viewer that imported it first provided. Before each import the plugin adds its packages there without
+     * removing the other viewers' ones.
      */
     provided: Record<string, any> = {threepipe}
 
@@ -179,12 +176,11 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
      * modules run, never `blob:` or `data:`.
      *
      * Default: the page's origin (its own files: the document's origin, so a sandboxed page, like one on a file host,
-     * has none) and {@link GeneratorPlugin.DEFAULT_TRUSTED_URLS}. To run a module from
-     * somewhere else, add its folder: `plugin.trustedUrls.push('https://example.com/generators/')`. Trust a folder
+     * has none). To run a module from somewhere else, add its folder: `plugin.trustedUrls.push('https://example.com/generators/')`. Trust a folder
      * only when you trust everyone who can write to it (on a file host where anyone can upload, trust the one folder,
      * not the host).
      */
-    trustedUrls: string[] = [...pageOrigin(), ...GeneratorPlugin.DEFAULT_TRUSTED_URLS]
+    trustedUrls: string[] = pageOrigin()
 
     /**
      * Generators offered in the editor's Add menu (Object3DGeneratorPlugin, as `generator-<key>`): key to module URL.
@@ -234,13 +230,11 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         viewer.object3dManager.addEventListener('objectAdd', this._objectAdd)
         viewer.object3dManager.addEventListener('objectRemove', this._objectRemove)
         viewer.forPlugin<Object3DGeneratorPlugin>('Object3DGeneratorPlugin', p => this.refreshAddMenu(p), p => p.removeObject3DGenerators('generator-'), this)
-        viewer.addEventListener('postFrame', this._postFrame)
-        viewer.forPlugin(PickingPlugin, p => p.addEventListener('hitObject', this._hitObject), p => p.removeEventListener('hitObject', this._hitObject), this)
+        viewer.addEventListener('preFrame', this._preFrame)
     }
 
     onRemove(viewer: ThreeViewer) {
-        viewer.removeEventListener('postFrame', this._postFrame)
-        this._animating(false)
+        viewer.removeEventListener('preFrame', this._preFrame)
         viewer.object3dManager.removeEventListener('objectAdd', this._objectAdd)
         viewer.object3dManager.removeEventListener('objectRemove', this._objectRemove)
         viewer.object3dManager.unregisterObjectExtension(this._extension)
@@ -334,7 +328,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (!this._viewer) throw new Error('GeneratorPlugin: removed from the viewer while ' + url + ' was imported')
         const info = module.generator
         const root = this._root(this.resolveUrl(url), info.label, info.name, options)
-        const live: Live = {module}
+        const live: Live = {module, time: 0}
         this._live.set(root, live)
         const recipe = root.userData.generator as GeneratorRecipe
         setParams(recipe, this.resolveParams(info, options.params))
@@ -360,6 +354,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const root = new Object3D() as IObject3D
         this._made.add(root)
         this._watch(root) // disposed before it is added to a scene (viewer.import), its result is released too
+        root.userData.selectWhole = true // a click on a part selects the generated object, whose panel has the parameters
         root.name = label
         // no seed given: the generator's own, set when its module has loaded (seedOf)
         root.userData.generator = {url, name, version: '', params: {...options.params}, seed: options.seed} as GeneratorRecipe
@@ -385,7 +380,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             if (pending.cancelled || !this._viewer) return
             live = this._live.get(object) // made meanwhile by another call
             if (!live) {
-                live = {module}
+                live = {module, time: 0}
                 this._live.set(object, live)
                 const info = module.generator
                 if (!recipe.name) {
@@ -404,20 +399,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         await this._build(object, live)
     }
 
-    /**
-     * Puts what moves back to its start: the objects whose result has `update` are built again (at rest) and the
-     * animation time is 0. For a recording or a screenshot that starts from the same state every time.
-     */
-    async resetAnimation() {
-        this._time = 0
-        this._lastFrame = 0
-        await Promise.all([...this._live].filter(([, l]) => l.result?.update).map(([o, l]) => {
-            l.built = undefined // the same parameters: built anyway
-            return this._build(o, l)
-        }))
-    }
-
-    /** What the generator returned for a generated object (its views, times, credits), while it is live */
+    /** What the generator returned for a generated object (its object, its `extras`), while it is live */
     resultOf(object: IObject3D): GenerateResult | undefined {
         return this._live.get(object)?.result
     }
@@ -483,6 +465,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         }
         live.result = result
         live.built = key
+        live.time = 0 // what moves starts at rest: the next frame moves it to the timeline time
         result.object.userData[OUTPUT_KEY] = true
         root.add(result.object)
         root.setDirty?.({refreshScene: true})
@@ -499,54 +482,29 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         folder.uiRefresh?.(true, 'postFrame')
     }
 
-    private _time = 0
-    private _lastFrame = 0
-    private _fadeDisabled = false
-
-    /** Moves the generated objects that move, as GLTFAnimationPlugin does its clips: on postFrame, then setDirty for the next frame */
-    private _postFrame = () => {
+    /**
+     * Moves what moves to the timeline time, before the frame, like PopmotionPlugin's timeline driver: each result from
+     * its own time (a new result from 0), so a seek, a reset and a result built while the timeline is stopped all
+     * follow. While a converge-mode recording waits for its frame, the time does not change (ViewerTimeline): nothing
+     * moves and nothing is set dirty. What moved: the shadows and the frame are drawn again, as GLTFAnimationPlugin does.
+     */
+    private _preFrame = () => {
         const viewer = this._viewer
-        const moving = viewer && this.animate && !this.isDisabled() ? [...this._live.values()].filter(l => l.result?.update) : []
-        if (!viewer || !moving.length) {
-            this._lastFrame = 0
-            this._animating(false)
-            return
+        if (!viewer || this.isDisabled()) return
+        const time = viewer.timeline.time
+        let moved = false
+        for (const live of this._live.values()) {
+            const update = live.result?.update
+            if (!update) continue
+            const delta = time - live.time
+            if (Math.abs(delta) < 1e-6) continue
+            live.time = time
+            update.call(live.result, delta, time)
+            moved = true
         }
-        const now = performance.now() / 1000
-        // the wall time since the last frame, at most 0.1 s (after a pause or a hidden tab, no jump)
-        let delta = this._lastFrame ? Math.min(now - this._lastFrame, 0.1) : 1 / 60
-        this._lastFrame = now
-        // a converge-mode video recording steps by its frame time (any frame rate), and waits while a frame converges:
-        // nothing moves then, and the viewer is not set dirty (that would start the frame over and it would never converge)
-        const d = viewer.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
-        if (d && d > 0) delta = d
-        this._animating(true)
-        if (d === 0) return
-        delta *= this.animationSpeed
-        if (delta === 0) return
-        this._time += delta
-        for (const l of moving) l.result!.update!(delta, this._time)
-        // shadow maps are drawn only when the scene changes (RenderManager): what moved casts its shadow where it is now
+        if (!moved) return
         viewer.renderManager.resetShadows()
         viewer.setDirty()
-    }
-
-    /** No frame fade while something moves (it would blur the motion), as GLTFAnimationPlugin */
-    private _animating(on: boolean) {
-        if (on === this._fadeDisabled) return
-        const fade = this._viewer?.getPlugin(FrameFadePlugin)
-        if (on) fade?.disable(this)
-        else fade?.enable(this)
-        this._fadeDisabled = on
-    }
-
-    private _hitObject = (e: any) => {
-        if (!this.selectWholeObject || this.isDisabled()) return
-        const hit = e.intersects?.selectedObject as IObject3D | null | undefined
-        if (!hit || e.intersects.selectedWidget) return
-        let o: IObject3D | null = hit
-        while (o && !o.userData?.generator) o = o.parent as IObject3D | null
-        if (o && o !== hit) e.intersects.selectedObject = o
     }
 
     /** The object's result is released when the object is disposed */
@@ -574,6 +532,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const recipe = o?.userData?.generator as GeneratorRecipe | undefined
         if (!o || !recipe || typeof recipe.url !== 'string') return
         this._watch(o)
+        // a loaded one too (the app can set false to select its parts)
+        if (o.userData.selectWhole === undefined) o.userData.selectWhole = true
         if (this._live.has(o)) return // being built
         if (!this.isTrusted(recipe.url)) {
             console.warn(`GeneratorPlugin: ${recipe.url} is not under a trusted URL (GeneratorPlugin.trustedUrls): the saved geometry stays`)

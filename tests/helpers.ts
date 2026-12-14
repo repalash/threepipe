@@ -107,7 +107,7 @@ export async function setupRemoteCache(page: Page) {
 // ─── Screenshot helpers ─────────────────────────────────────────────────────
 
 export interface ScreenshotOptions {
-    /** Pauses what moves by itself while the screenshot is taken: glTF animations, and GeneratorPlugin's generated objects (put back to their start) */
+    /** Pauses what moves by itself while the screenshot is taken: glTF animations, and (with GeneratorPlugin) the viewer timeline, at 0 */
     pauseGltf?: boolean
     stopPopmotion?: boolean
     waitConvergence?: boolean
@@ -121,12 +121,13 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (o.pauseGltf) {
                 const gltfAnim = viewer.getPlugin('GLTFAnimation')
                 if (gltfAnim) gltfAnim.pauseAnimation()
-                // generated objects that move: back to their start (the time before the screenshot varies), and paused
-                const generators = viewer.getPlugin('GeneratorPlugin')
-                if (generators?.animate) {
-                    generators.animate = false
-                    generators.__testPaused = true
-                    await generators.resetAnimation()
+                // generated objects move on the viewer timeline: stopped and back at 0 (the time before the screenshot
+                // varies), so they are at rest
+                if (viewer.getPlugin('GeneratorPlugin') && viewer.timeline.running) {
+                    viewer.timeline.stop()
+                    viewer.timeline.setTime(0)
+                    viewer.__testTimelineStopped = true
+                    await new Promise<void>(r => viewer.doOnce('postFrame', () => r()))
                 }
             }
             if (o.stopPopmotion) {
@@ -175,10 +176,9 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (!viewer) return
             const gltfAnim = viewer.getPlugin('GLTFAnimation')
             if (gltfAnim) gltfAnim.playAnimation()
-            const generators = viewer.getPlugin('GeneratorPlugin')
-            if (generators?.__testPaused) {
-                generators.animate = true
-                delete generators.__testPaused
+            if (viewer.__testTimelineStopped) {
+                viewer.timeline.start()
+                delete viewer.__testTimelineStopped
             }
         })
     }

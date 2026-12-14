@@ -31,15 +31,18 @@ export const generator = {
         detail: {type: 'number', default: 1, min: 0.25, max: 2, doc: 'Detail', group: 'detail'},
     },
     presets: {big: {size: 2, style: 'framed'}},
+    extras: {tags: ['crate']},
+    somethingElse: 1,
 }
 export async function generate({params, seed, provided}) {
     if (provided.threepipe !== tp) throw new Error('not the app threepipe')
+    globalThis.__genTest.provided = provided
     await new Promise(r => setTimeout(r, globalThis.__genTest.slow))
     globalThis.__genTest.built++
     const s = params.size
     const mesh = new tp.Mesh(new tp.BoxGeometry(s, s, s), new tp.PhysicalMaterial({color: params.color}))
     mesh.name = 'box ' + seed
-    return {object: mesh, dispose() { globalThis.__genTest.disposed++ }}
+    return {object: mesh, dispose() { globalThis.__genTest.disposed++ }, extras: {credits: 'test'}}
 }
 `
 // a model that moves: the plugin calls update every frame
@@ -51,7 +54,18 @@ export async function generate() {
     return {object: new tp.Object3D(), dispose() {}, update(delta, time) { globalThis.__genSpin.updates.push(delta) }}
 }
 `
-// a scene-like result: setParams resolves later, false (a new build is needed)
+// motion as a keyframed clip on the object (GLTFAnimationPlugin plays it)
+const CLIPPED = `
+const tp = globalThis.__threepipeGenerators.threepipe
+export const generator = {name: 'clipped', label: 'Clipped', version: '1', seed: 1,
+    params: {speed: {type: 'number', default: 1, min: 0.5, max: 2, doc: 'Speed'}}}
+export async function generate({params}) {
+    const o = new tp.Object3D()
+    o.animations = [new tp.AnimationClip('turn', 1 / params.speed, [new tp.NumberKeyframeTrack('.rotation[y]', [0, 1 / params.speed], [0, 6.28])])]
+    return {object: o, dispose() {}}
+}
+`
+// a result with setParams: setParams resolves later, false (a new build is needed)
 const STAGED = `
 const tp = globalThis.__threepipeGenerators.threepipe
 globalThis.__genStaged = {generated: 0}
@@ -82,12 +96,13 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'nothing.mjs'), NOT_A_GENERATOR)
     writeFileSync(join(dir, 'trusted', 'spin.mjs'), SPIN)
     writeFileSync(join(dir, 'trusted', 'staged.mjs'), STAGED)
+    writeFileSync(join(dir, 'trusted', 'clipped.mjs'), CLIPPED)
     writeFileSync(join(dir, 'other', 'untrusted.mjs'), UNTRUSTED)
 }, 60_000)
 
 afterAll(() => rmSync(dir, {recursive: true, force: true}))
 
-/** A viewer with the parts the plugin uses: the object manager, the importer and the postFrame event */
+/** A viewer with the parts the plugin uses: the object manager, the importer, the timeline and the preFrame event */
 function setup(plugins: Record<string, any> = {}) {
     const object3dManager = new tp.Object3DManager()
     const importers: any[] = []
@@ -98,6 +113,7 @@ function setup(plugins: Record<string, any> = {}) {
         getPlugin: (p: any) => plugins[typeof p === 'string' ? p : p.PluginType],
         renderManager: {resetShadows: vi.fn()},
         setDirty: vi.fn(),
+        timeline: {time: 0},
     }) as any
     const plugin = new tp.GeneratorPlugin()
     plugin.trustedUrls.push(trusted)
@@ -115,8 +131,10 @@ const flat = (c: UiObjectConfig): UiObjectConfig[] => [c, ...((Array.isArray(c.c
 const find = (c: UiObjectConfig, label: string) => flat(c).find(x => x.label === label)
 
 describe('GeneratorPlugin trusted URLs', () => {
-    test('by default only threepipe\'s generators folder on the files host, not other uploads there', () => {
+    test('by default nothing on the files host; a trusted folder covers only what is under it', () => {
         const plugin = new tp.GeneratorPlugin()
+        expect(plugin.isTrusted('https://files.threepipe.org/p/generators/v1/model-barrel.js')).toBe(false)
+        plugin.trustedUrls.push('https://files.threepipe.org/p/generators/')
         expect(plugin.isTrusted('https://files.threepipe.org/p/generators/v1/model-barrel.js')).toBe(true)
         expect(plugin.isTrusted('https://files.threepipe.org/s/someone/evil.js')).toBe(false)
         expect(plugin.isTrusted('https://files.threepipe.org/a/d985790a6625dea0/model-barrel.js')).toBe(false)
@@ -148,7 +166,9 @@ describe('GeneratorPlugin trusted URLs', () => {
             expect(new tp.GeneratorPlugin().isTrusted('https://app.example.com/generators/x.js')).toBe(true)
             g.origin = 'null'
             const sandboxed = new tp.GeneratorPlugin()
-            expect(sandboxed.trustedUrls).toEqual(tp.GeneratorPlugin.DEFAULT_TRUSTED_URLS)
+            expect(sandboxed.trustedUrls).toEqual([])
+            delete g.origin
+            expect(new tp.GeneratorPlugin().trustedUrls).toEqual([]) // Node: no page
         } finally {
             if (before === undefined) delete g.origin
             else g.origin = before
@@ -174,11 +194,8 @@ describe('GeneratorPlugin trusted URLs', () => {
         await expect(plugin.load(url('nothing'))).rejects.toThrow(/not a generator module/)
     })
 
-    test('trustedUrls is not saved with the plugin\'s settings (a file must not widen it)', () => {
-        const plugin = new tp.GeneratorPlugin()
-        const json = plugin.toJSON()
-        expect(json).not.toHaveProperty('trustedUrls')
-        expect(json).toMatchObject({animate: true, animationSpeed: 1, selectWholeObject: true})
+    test('the plugin has no saved settings: a file can\'t widen trustedUrls', () => {
+        expect(new tp.GeneratorPlugin().toJSON).toBeUndefined()
     })
 })
 
@@ -198,6 +215,29 @@ describe('GeneratorPlugin building', () => {
         expect(mesh.userData.generatorOutput).toBe(true)
         expect(events.map(e => e.object)).toEqual([root])
         expect(plugin.resultOf(root)?.object).toBe(mesh)
+        // what the module adds is passed through; unknown fields of its export are ignored
+        expect(plugin.resultOf(root)?.extras).toEqual({credits: 'test'})
+        expect((await plugin.module(url('box'))).generator.extras).toEqual({tags: ['crate']})
+        expect(events[0].result.extras).toEqual({credits: 'test'})
+        // a click on its mesh selects it (PickingPlugin)
+        expect(root.userData.selectWhole).toBe(true)
+        expect(tp.selectWholeTarget(mesh as any)).toBe(root)
+    })
+
+    test('generate gets the plugin\'s packages; the page global keeps every viewer\'s, the last one for a shared name', async() => {
+        const g = globalThis as any
+        const a = setup(), b = setup()
+        a.plugin.provided.extraA = {a: 1}
+        b.plugin.provided.extraB = {b: 1}
+        b.plugin.provided.shared = 'b'
+        a.plugin.provided.shared = 'a'
+        await a.plugin.load(url('box'))
+        expect(counts().provided).toBe(a.plugin.provided)
+        await b.plugin.load(url('box'))
+        expect(counts().provided).toBe(b.plugin.provided) // per call, not the page global
+        expect(g.__threepipeGenerators.extraA).toEqual({a: 1}) // b's import kept a's packages
+        expect(g.__threepipeGenerators.extraB).toEqual({b: 1})
+        expect(g.__threepipeGenerators.shared).toBe('b')
     })
 
     test('the tpgen importer reads params and seed from the import options', async() => {
@@ -363,34 +403,55 @@ describe('GeneratorPlugin building', () => {
         await vi.waitFor(() => expect(plugin.resultOf(loaded)).toBeDefined())
     })
 
-    test('what moves is updated every frame; not while a converge-mode recording waits for its frame', async() => {
-        let recording = -1 // ProgressivePlugin.postFrameConvergedRecordingDelta: -1 not recording, 0 waiting, > 0 the frame time
-        const {plugin, viewer} = setup({ProgressivePlugin: {postFrameConvergedRecordingDelta: () => recording}})
+    test('what moves follows the timeline time: start, seek back, a stopped timeline, a rebuilt result', async() => {
+        const {plugin, viewer} = setup()
+        const frame = () => viewer.dispatchEvent({type: 'preFrame'})
         const spun = await plugin.load(url('spin'))
         const updates = (globalThis as any).__genSpin.updates as number[]
-        viewer.dispatchEvent({type: 'postFrame'})
-        expect(updates).toHaveLength(1)
+        frame()
+        expect(updates).toEqual([]) // time 0, at rest
+        expect(viewer.setDirty).not.toHaveBeenCalled()
+        viewer.timeline.time = 0.5
+        frame()
+        expect(updates).toEqual([0.5])
+        expect(viewer.renderManager.resetShadows).toHaveBeenCalledTimes(1) // its shadow follows
         expect(viewer.setDirty).toHaveBeenCalledTimes(1)
-        expect(viewer.renderManager.resetShadows).toHaveBeenCalledTimes(1) // shadows follow what moved
-        recording = 0
-        viewer.dispatchEvent({type: 'postFrame'})
-        expect(updates).toHaveLength(1)
-        expect(viewer.setDirty).toHaveBeenCalledTimes(1) // a dirty viewer would start the frame over: it never converges
-        recording = 1 / 30
-        viewer.dispatchEvent({type: 'postFrame'})
-        expect(updates).toHaveLength(2)
-        expect(updates[1]).toBeCloseTo(1 / 30)
-        recording = 1 / 5 // a 5 fps recording: each frame 0.2 s, not capped
-        viewer.dispatchEvent({type: 'postFrame'})
+        frame() // the time did not change (stopped, or a converge-mode recording waits): nothing moves or is redrawn
+        expect(updates).toEqual([0.5])
+        expect(viewer.setDirty).toHaveBeenCalledTimes(1)
+        viewer.timeline.time = 0.2 // a seek back
+        frame()
+        expect(updates[1]).toBeCloseTo(-0.3)
+        // a rebuilt result starts at rest and moves to the timeline time
+        await plugin.regenerate(spun, {seed: 4})
+        frame()
         expect(updates[2]).toBeCloseTo(0.2)
-        recording = -1
-        plugin.animate = false
-        viewer.dispatchEvent({type: 'postFrame'})
+        plugin.enabled = false
+        viewer.timeline.time = 1
+        frame()
         expect(updates).toHaveLength(3)
-        // back to the start: built again, at rest
-        const before = plugin.resultOf(spun)
-        await plugin.resetAnimation()
-        expect(plugin.resultOf(spun)).not.toBe(before)
+    })
+
+    test('clips on the generated object are played by GLTFAnimationPlugin; a rebuild replaces them', async() => {
+        // a scene whose objects register with the object manager, as in a viewer
+        const object3dManager = new tp.Object3DManager()
+        const scene = new tp.RootScene(new tp.PerspectiveCamera2(), {processObject: (o: any) => object3dManager.registerObject(o)})
+        object3dManager.setRoot(scene)
+        const {plugin} = setup()
+        const gltf = new tp.GLTFAnimationPlugin() as any
+        gltf._viewer = {scene, renderManager: {resetShadows() {}}, setDirty() {}, getPlugin() {}}
+        gltf.uiConfig.uiRefresh = () => undefined
+        object3dManager.addEventListener('objectAdd', gltf._objectAdd)
+        object3dManager.addEventListener('objectRemove', gltf._objectRemove)
+        const root = await plugin.load(url('clipped'))
+        scene.modelRoot.add(root)
+        const first = root.children[0]
+        expect(gltf.animations.map((a: any) => a.object)).toEqual([first])
+        await plugin.regenerate(root, {params: {speed: 2}})
+        const second = root.children[0]
+        expect(second).not.toBe(first)
+        expect(gltf.animations.map((a: any) => a.object)).toEqual([second]) // the old object's clips are gone
+        expect(gltf.animations[0].clips[0].duration).toBeCloseTo(0.5)
     })
 
     test('load rejects when the plugin is removed during the import', async() => {

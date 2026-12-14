@@ -27,7 +27,9 @@ the [asset catalog](../guide/asset-catalog) with the tag `generator`.
 import {ThreeViewer, GeneratorPlugin} from 'threepipe'
 
 const viewer = new ThreeViewer({...})
-viewer.addPluginSync(GeneratorPlugin)
+const generators = viewer.addPluginSync(GeneratorPlugin)
+// a module is code: only modules from trusted folders run (see Security)
+generators.trustedUrls.push('https://files.threepipe.org/p/generators/v1/')
 
 // the module's URL, the parameters to change and a seed: the other parameters keep their defaults
 const barrel = await viewer.load('https://files.threepipe.org/p/generators/v1/model-barrel.js', {
@@ -55,7 +57,6 @@ Select the object (with [PickingPlugin](./PickingPlugin) and a UI plugin such as
 From code:
 
 ```typescript
-const generators = viewer.getPlugin(GeneratorPlugin)!
 await generators.regenerate(barrel, {params: {height: 1.2}})  // the other parameters stay
 await generators.regenerate(barrel, {seed: 42})
 
@@ -68,11 +69,28 @@ While a build runs, more changes (a dragged slider) are folded into one build wi
 are checked against their specs: a number is clamped to its range, an unknown option or a bad colour takes the
 default, unknown parameters are dropped.
 
-Generated objects that move (a windmill's sails, wind in leaves) animate while `animate` is on, like
-[GLTFAnimationPlugin](./GLTFAnimationPlugin) clips, at `animationSpeed`. `resetAnimation()` puts them back to their start (built again, at rest), for a recording or a screenshot that starts from the same state. With `selectWholeObject` (on), a click on any
-part of a generated object selects the whole object, whose panel has the parameters.
+A click on any part of a generated object selects the whole object, whose panel has the parameters: the plugin sets
+`userData.selectWhole` on it, which [PickingPlugin](./PickingPlugin) follows (set it to `false` on an object to select
+its parts).
 
 After each build the plugin dispatches `generate` (`{object, result}`): `generators.addEventListener('generate', e => ...)`.
+`generators.resultOf(object)` is the current result, with the `extras` the module gave it.
+
+## Motion and the timeline
+
+What moves in a generated object (a windmill's sails, wind in leaves) follows the viewer's timeline
+(`viewer.timeline`), like the other timeline-driven animations: it moves while the timeline runs, stops with it, and
+follows a seek or a reset. The timeline does not run by default:
+
+```typescript
+viewer.timeline.endTime = 0 // no end (by default it loops every 2 s)
+viewer.timeline.start()
+viewer.timeline.stop()
+viewer.timeline.setTime(0) // seek: everything at rest
+```
+
+A converge-mode video recording ([CanvasRecorderPlugin](./CanvasRecorderPlugin)) steps the timeline one frame at a
+time, so generated motion is recorded at the video's frame rate. Disabling the plugin (`enabled = false`) stops it.
 
 ## Saving and loading
 
@@ -89,15 +107,16 @@ the plugin runs only modules under `trustedUrls`:
 
 ```typescript
 const generators = viewer.addPluginSync(GeneratorPlugin)
-generators.trustedUrls // [the page's origin + '/', 'https://files.threepipe.org/p/generators/']
+generators.trustedUrls // [the page's origin + '/']
 generators.trustedUrls.push('https://example.com/my-generators/') // a folder (ends with /): every module under it
 ```
 
 - An entry is a folder URL ending in `/` (every module under it), an origin (`https://example.com`: every module on
   it) or the URL of one module.
-- The default trusts the page's own origin (the app's own files; the document's origin, so a sandboxed page, like a
-  page on a file host, has none) and threepipe's generators folder (`GeneratorPlugin.DEFAULT_TRUSTED_URLS`). Not the
-  rest of `files.threepipe.org`: anyone with an account can upload files there.
+- The default trusts only the page's own origin (the app's own files; the document's origin, so a sandboxed page, like
+  a page on a file host, has none). Anything else is added by the app, which knows where its modules come from: for
+  threepipe's models `https://files.threepipe.org/p/generators/v1/` (or a pinned `a/` folder, below), never all of
+  `files.threepipe.org`, where anyone with an account can upload files.
 - Only `http:`, `https:` and `file:` (Node.js) modules run, never `blob:` or `data:` (a dropped file).
 - `trustedUrls` is not saved with the plugin's settings, so a file can't widen it.
 - Trust a folder only when you trust everyone who can write to it. On a host where anyone can upload, trust the one
@@ -121,7 +140,6 @@ A generator module is an ES module with two exports:
 export const generator = {
     name: 'crate',            // id
     label: 'Crate',           // the object's name
-    kind: 'model',            // 'model' or 'scene'
     version: '1',             // change it when the output changes for the same parameters and seed
     seed: 1,                  // the default seed
     doc: 'A wooden crate',
@@ -153,15 +171,26 @@ export async function generate({params, seed, viewer, provided}) {
 - `params`: each parameter has `type` (`number`, `boolean`, `string`, `color`: a `#rrggbb` string), `default`, `doc`,
   and optionally `min`, `max`, `step`, `options` (the values of a string) and `group` (the panel section: `shape`,
   the default, `look` or `detail`). `generate` gets every parameter, resolved.
-- `generate({params, seed, viewer, provided})` returns `{object, dispose}`, and optionally `update(delta, time)` (called
-  every frame while `animate` is on: what moves), `setParams(params)` (applies parameters without a new build and
-  resolves `true`, else `false`), `views`, `times` (named camera views and times of day of a scene) and `credits`.
-- **Use the app's threepipe, never bundle one**: `provided.threepipe` in `generate`, or for module-level code
-  `globalThis.__threepipeGenerators.threepipe` (`GeneratorPlugin.PROVIDED_GLOBAL`), which the plugin sets before it
-  imports a module. A bundled build of a generator maps its `import … from 'threepipe'` (and `'three'`) to that global,
-  so the module works in any app, bundled or with an import map, with one copy of three.js. An app adds other packages
-  the same way: `generators.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')`. A module
-  reads them once, when it is first imported in the page.
+- `generate({params, seed, viewer, provided})` returns `{object, dispose}`, and optionally `update(delta, time)`,
+  `setParams(params)` (applies parameters without a new build and resolves `true`, else `false`) and `extras`.
+- `extras` (on the `generator` export and on the result) is anything else the module wants to tell its app (a
+  catalog's tags, camera views, credits): the plugin passes it through untouched (`module(url).generator.extras`,
+  `resultOf(object).extras`, the `generate` event). Other fields of the export are ignored.
+- **Motion**: for keyframable motion, put `AnimationClip`s on the generated object (`object.animations`).
+  [GLTFAnimationPlugin](./GLTFAnimationPlugin) plays them like a loaded glTF's (on the viewer timeline when its
+  `autoIncrementTime` is off), a rebuild replaces them, and they are saved in a GLB. For motion that is not a clip
+  (wind in a shader, a mechanism), `update(delta, time)` is called with the timeline time when it changes: `delta` is
+  the change since the last call, negative after a seek back, and the first call after a build gets the time since 0.
+  Keep the state a function of `time` (or of the sum of the deltas), so a seek and a reset land on the same pose.
+- **Use the app's threepipe, never bundle one**: `provided.threepipe`, from the context of `generate`. That is the
+  viewer's own `generators.provided`; an app adds other packages there:
+  `generators.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')`.
+  A bundled module's top-level code (what runs while it is imported) has no context: a generator build maps its
+  `import … from 'threepipe'` (and `'three'`) to the page global `globalThis.__threepipeGenerators`
+  (`GeneratorPlugin.PROVIDED_GLOBAL`), which the plugin fills before each import. Caveat: the global is the page's, and
+  a module is imported once per page, so with two viewers that provide different packages, a module's top level sees
+  the ones of the viewer that imported it first (each viewer adds its packages there without removing the others').
+  Use `ctx.provided` in `generate` for anything per viewer.
 - The same parameters and seed must give the same object: the seed varies small details (stones, leaves, wear), the
   parameters the shape.
 - A module is imported once per page and URL; a new version needs a new URL (a versioned or content-addressed

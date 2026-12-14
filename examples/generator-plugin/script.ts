@@ -13,8 +13,8 @@ import {
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
-// threepipe's procedural models, the generator modules of the asset catalog. This folder is trusted by default
-// (GeneratorPlugin.trustedUrls); a module from anywhere else must be trusted first.
+// threepipe's procedural models, the generator modules of the asset catalog. Importing a module runs its code: only
+// modules under GeneratorPlugin.trustedUrls run (by default the page's own origin), so this folder is trusted below.
 const GENERATORS = 'https://files.threepipe.org/p/generators/v1/'
 
 async function init() {
@@ -25,6 +25,7 @@ async function init() {
         plugins: [LoadingScreenPlugin, ContactShadowGroundPlugin],
     })
     const generators = viewer.addPluginSync(GeneratorPlugin)
+    generators.trustedUrls.push(GENERATORS)
     const picking = viewer.addPluginSync(PickingPlugin)
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
@@ -32,7 +33,7 @@ async function init() {
     // a generator loads like a file: its module URL, the parameters to change and a seed. The others keep their defaults
     const house = await viewer.load<IObject3D>(GENERATORS + 'model-house.js', {fileExtension: 'tpgen', seed: 3})
     const barrel = await viewer.load<IObject3D>(GENERATORS + 'model-barrel.js', {fileExtension: 'tpgen', params: {staves: 18}})
-    // its sails turn: the plugin animates what moves
+    // its sails turn on the viewer's timeline, started below
     const windmill = await viewer.load<IObject3D>(GENERATORS + 'model-windmill.js', {fileExtension: 'tpgen'})
     const models = [barrel, house, windmill].filter((m): m is IObject3D => !!m)
 
@@ -76,6 +77,7 @@ async function init() {
         ],
         actions: [
             {type: 'monitor', label: 'Selected', property: [state, 'selected']},
+            {type: 'button', label: 'Play or pause the timeline', icon: 'play', value: () => viewer.timeline.running ? viewer.timeline.stop() : viewer.timeline.start()},
             {type: 'button', label: 'New seed', icon: 'sparkles', value: async() => {
                 const o = picking.getSelectedObject<IObject3D>()
                 if (o?.userData.generator) await generators.regenerate(o, {seed: Math.floor(Math.random() * 1e6)})
@@ -92,6 +94,10 @@ async function init() {
             }},
         ],
     })
+
+    // what moves follows the timeline: no end, so it does not loop back
+    viewer.timeline.endTime = 0
+    viewer.timeline.start()
 
     // for checks (tests, agents): the viewer, the plugin and the models
     ;(window as any).generatorExample = {viewer, generators, models}
