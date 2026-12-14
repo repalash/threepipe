@@ -44,6 +44,30 @@ describe('OutlinePlugin and the box widget of the PickingPlugin', {timeout: 60_0
         expect(hiders.has(animating)).toBe(false)
     })
 
+    test('removed with a mesh selected: the box shows again, also after the teardown sets the texture', () => {
+        const hiders = new Set<object>()
+        const picking: any = {selected: null, getSelectedObject() {
+            return this.selected
+        }, setWidgetHidden: (o: object, h: boolean) => h ? hiders.add(o) : hiders.delete(o), removeEventListener: vi.fn()}
+        const {plugin, select} = setup(picking)
+        select(new tp.Mesh())
+        expect(hiders.size).toBe(1)
+        const viewer = Object.assign(plugin._viewer, {
+            getPlugin: (t: any) => t === tp.PickingPlugin ? picking : undefined,
+            console: {error: vi.fn()},
+            removeEventListener: vi.fn(),
+            renderManager: {screenPass: {setDirty: vi.fn(), material: {unregisterMaterialExtensions: vi.fn()}}, disposeTarget: vi.fn(), unregisterPass: vi.fn()},
+        })
+        plugin.target = {} // the teardown disposes it and sets the texture (a uniform: setDirty)
+        vi.stubGlobal('document', {removeEventListener: vi.fn()}) // the mouse move listener (no DOM in Node)
+        try {
+            plugin.onRemove(viewer)
+        } finally {
+            vi.unstubAllGlobals()
+        }
+        expect(hiders.size).toBe(0)
+    })
+
     test('a threepipe before setWidgetHidden: through widgetEnabled, and only what it turned off is turned on again', () => {
         const picking: any = {selected: null, widgetEnabled: true, getSelectedObject() {
             return this.selected

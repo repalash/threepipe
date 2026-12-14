@@ -241,8 +241,6 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
         document.addEventListener('mousemove', this._onMouseMove, {passive: true})
     }
     onRemove(viewer: ThreeViewer): void {
-        const picking = viewer.getPlugin(PickingPlugin)
-        if (picking) this._hidePickingWidget(picking, false)
         document.removeEventListener('mousemove', this._onMouseMove)
         this._pickingPlugin?.removeEventListener('selectedObjectChanged', this._onSelectedObjectChanged)
         this._pickingPlugin = undefined
@@ -254,7 +252,10 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
             if (this._pass.dispose) this._pass.dispose()
         }
         this._pass = undefined
-        return super.onRemove(viewer)
+        super.onRemove(viewer)
+        // after the teardown: its setters (the texture) update the box again while the plugin is still attached
+        const picking = viewer.getPlugin(PickingPlugin)
+        if (picking) this._hidePickingWidget(picking, false)
     }
 
     target?: OutlinePluginTarget
