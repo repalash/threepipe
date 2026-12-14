@@ -1436,7 +1436,8 @@ export class AnnotationsPlugin extends AViewerPluginSync<AnnotationsPluginEventM
     /** Escape closes the open card or ends the adding (a popup key, so not an action); any key stops the tour */
     private _onKeyDown = (e: KeyboardEvent) => {
         if (this.isDisabled() || !this._layer) return
-        const t = e.target as HTMLElement | null
+        // an element; a key sent to the window or the document (by a script) is on the page, like one on the body
+        const t = elementOf(e.target)
         if (isTextTarget(t)) return
         this.stopTour()
         // only when the focus is in this viewer (its canvas, the card, the placing overlay) or on the page, not in another
@@ -1458,7 +1459,8 @@ export class AnnotationsPlugin extends AViewerPluginSync<AnnotationsPluginEventM
     private _onWindowDown = (e: PointerEvent) => {
         const canvas = e.target === this._viewer?.canvas
         if (canvas) this.stopTour()
-        if (canvas || this._layer?.contains(e.target as Node)) this._used()
+        const t = elementOf(e.target)
+        if (canvas || t && this._layer?.contains(t)) this._used()
         this._down = {x: e.clientX, y: e.clientY, canvas, primary: !(e.button > 0)}
     }
 
@@ -1525,6 +1527,11 @@ const ICONS = {
 }
 
 /** An object, not an array or null */
+/** The target of an event when it is an element: not the window or the document (a script can send events to them) */
+function elementOf(t: EventTarget | null): HTMLElement | null {
+    return t && (t as Node).nodeType === 1 ? t as HTMLElement : null
+}
+
 function isPlainObject(v: unknown): v is Record<string, any> {
     return !!v && typeof v === 'object' && !Array.isArray(v)
 }

@@ -59,7 +59,7 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 
     ray_dir = ray_dir - ray_origin;
 
-    ray_dir.xyw *= correction.x;
+    ray_dir *= correction.x;
 //    tolerance /= correction.x;
 
 //    if(len(ray_dir.xyw) < 0.1){

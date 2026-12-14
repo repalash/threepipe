@@ -47,8 +47,9 @@ const importPlugin = (_: GLTFParser): GLTFLoaderPlugin => ({
                 // the asset manager loads the file again and calls VolumeObject._copyFromEmbedded with this node
                 o.userData.rootPath = field.filePath
                 o.userData.rootPathRefresh = true
-                // the grid of the file to read again (the frame of a 4D NIfTI, the channel of a MetaImage)
-                if (field.fieldIndex) o.userData.rootPathOptions = {...o.userData.rootPathOptions, fieldIndex: field.fieldIndex}
+                // the grid of the file to read again (the frame of a 4D NIfTI, the channel of a MetaImage); always set, so
+                // an index saved by an earlier load of the node does not stay
+                o.userData.rootPathOptions = {...o.userData.rootPathOptions, fieldIndex: field.fieldIndex ?? 0}
                 o.userData.__volumeSettings = ext
             })
         }

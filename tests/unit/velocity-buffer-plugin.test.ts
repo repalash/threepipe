@@ -1,0 +1,79 @@
+/**
+ * VelocityBufferPlugin: the per-instanced-mesh history (two float textures of the previous instance matrices, and a
+ * dispose listener on the mesh) is released when the plugin is removed, not only when the mesh is disposed.
+ */
+import {beforeAll, expect, test} from 'vitest'
+
+let tp: any, VelocityBufferPlugin: any
+beforeAll(async() => {
+    // through the package entry first: importing a plugin module alone runs into an import cycle
+    tp = await import('../../src/index')
+    VelocityBufferPlugin = (await import('../../plugins/webgi-plugins/src/plugins/buffer/VelocityBufferPlugin')).VelocityBufferPlugin
+}, 60_000)
+
+test('removing the plugin disposes the instance-history textures and drops its listener on the mesh', () => {
+    const plugin = new VelocityBufferPlugin()
+    const mesh = new tp.InstancedMesh(new tp.BoxGeometry(1, 1, 1), new tp.MeshBasicMaterial(), 4)
+    const listeners = () => (mesh as any)._listeners?.dispose?.length ?? 0
+    const before = listeners()
+    // what a velocity draw of the mesh does (the material's onBeforeRender, frame 1)
+    ;(plugin.material as any)._instancePrevious(mesh, 1)
+    const entry = (plugin.material as any)._previousInstanceMatrices[mesh.uuid]
+    expect(entry.textures.length).toBe(2)
+    expect(listeners()).toBe(before + 1)
+    let disposed = 0
+    const count = () => { disposed++ }
+    for (const t of entry.textures) t.addEventListener('dispose', count)
+    const viewer: any = {renderManager: {disposeTarget: () => {}, unregisterPass: () => {}}, addEventListener: () => {}, removeEventListener: () => {}}
+    plugin._viewer = viewer
+    plugin.onRemove(viewer)
+    expect(disposed).toBe(2)
+    expect(listeners()).toBe(before)
+})
+
+test('the velocity split compiles in only while it is on (camera motion left of it), and its x is the uniform', () => {
+    const plugin = new VelocityBufferPlugin()
+    const m = plugin.material as any
+    expect(m.defines.VELOCITY_SPLIT).toBeUndefined()
+    const v0 = m.version
+    plugin.split = 0.4
+    expect(m.defines.VELOCITY_SPLIT).toBe(1)
+    expect(m.uniforms.velocitySplitX.value).toBe(0.4)
+    expect(m.version).toBeGreaterThan(v0)
+    // moving it is a uniform change, no recompile
+    const v1 = m.version
+    plugin.split = 0.7
+    expect(m.uniforms.velocitySplitX.value).toBe(0.7)
+    expect(m.version).toBe(v1)
+    plugin.split = 0
+    expect(m.defines.VELOCITY_SPLIT).toBeUndefined()
+})
+
+test('the TAA split compiles in only while it is on (the current frame left of it)', async() => {
+    const {TemporalAAPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/TemporalAAPlugin')
+    const pass = new TemporalAAPluginPass('taa', undefined) as any
+    expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
+    pass.split = 0.5
+    expect(pass.material.defines.TAA_SPLIT).toBe(1)
+    expect(pass.uniforms.taaSplitX.value).toBe(0.5)
+    expect(pass.material.fragmentShader).toContain('taaSplitX')
+    pass.split = 0
+    expect(pass.material.defines.TAA_SPLIT).toBeUndefined()
+})
+
+test('the TAA clamp is compiled out only while it is off (the history kept as reprojected), and back on', async() => {
+    const {TemporalAAPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/TemporalAAPlugin')
+    const pass = new TemporalAAPluginPass('taa', undefined) as any
+    expect(pass.clamp).toBe(true)
+    expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
+    // the clamp is in the shader, under the define
+    const fs: string = pass.material.fragmentShader
+    expect(fs).toContain('TAA_NO_CLAMP')
+    expect(fs.indexOf('TAA_NO_CLAMP')).toBeLessThan(fs.indexOf('clip_aabb(cmin'))
+    const v0 = pass.material.version
+    pass.clamp = false
+    expect(pass.material.defines.TAA_NO_CLAMP).toBe(1)
+    expect(pass.material.version).toBeGreaterThan(v0)
+    pass.clamp = true
+    expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
+})

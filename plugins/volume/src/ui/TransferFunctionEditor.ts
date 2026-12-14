@@ -68,7 +68,9 @@ export class TransferFunctionEditor {
     private _width = 0
     private _drawQueued = false
     private _resize?: ResizeObserver
-    private _drag?: {kind: DragKind, index: number, startX: number, startY: number, moved: boolean, before: Snapshot, rangeStart: [number, number]}
+    // perPx: data units per pixel of the window bar, fixed for the drag (the bar's scale grows when the window leaves
+    // the value range of the field)
+    private _drag?: {kind: DragKind, index: number, startX: number, startY: number, moved: boolean, before: Snapshot, rangeStart: [number, number], perPx?: number}
     private _longPress?: ReturnType<typeof setTimeout>
     private _colorInput: HTMLInputElement
     // the colour stop being picked; the picker opens after the double-click time, so a double-click removes instead
@@ -429,7 +431,8 @@ export class TransferFunctionEditor {
             const toX = (v: number) => this._pad + (v - d0) / ((d1 - d0) || 1) * (this._width - 2 * this._pad)
             const x0 = toX(before.range[0]), x1 = toX(before.range[1])
             const kind: DragKind = Math.abs(x - x0) <= r ? 'range-low' : Math.abs(x - x1) <= r ? 'range-high' : 'range-move'
-            this._drag = {kind, index: -1, ...start}
+            const perPx = ((d1 - d0) || 1) / Math.max(1, this._width - 2 * this._pad)
+            this._drag = {kind, index: -1, ...start, perPx}
         } else if (y >= this._stripTop - 2) {
             const i = this._nearestColor(x, r)
             if (i < 0) return
@@ -475,8 +478,7 @@ export class TransferFunctionEditor {
             cols[d.index][0] = Math.min(hi, Math.max(lo, this._xToT(x)))
             tf.setDirty()
         } else {
-            const [d0, d1] = this._dataRange()
-            const perPx = ((d1 - d0) || 1) / Math.max(1, this._width - 2 * this._pad)
+            const perPx = d.perPx!
             const dv = (x - d.startX) * perPx
             let [lo, hi] = d.rangeStart
             if (d.kind === 'range-move') {

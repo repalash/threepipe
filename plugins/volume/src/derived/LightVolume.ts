@@ -12,7 +12,7 @@ import {
 } from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
-import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
 
 export interface LightVolumeParams extends VolumeOpacityParams {
     /**
@@ -174,8 +174,10 @@ export class LightVolume extends DerivedField {
         }
     }
 
+    // a light at the centre of the volume has no direction: the volume is not built (the material then draws the light
+    // without shadows)
     protected _canBuild() {
-        return !!this._params
+        return !!this._params && this._params.lightDirection.lengthSq() > 1e-12
     }
 
     protected _onBuilt() {
@@ -230,6 +232,7 @@ export class LightVolume extends DerivedField {
                 uGrid: {value: [1, 1, 1]}, uToTexture: {value: new Matrix3()}, uVoxelScale: {value: new Vector3()},
             },
         })
+        setOpacityDefines([this._step], p)
         if (!this._copy) this._copy = new VolumeKernel({name: 'VolumeLightCopy', fragment: copyKernel, uniforms: {uSlice: {value: null}}})
         if (!this._propagation || this._propagation.sliceType !== sliceType) {
             this._propagation?.dispose()
@@ -257,7 +260,7 @@ export class LightVolume extends DerivedField {
         }]
     }
 
-    dispose() {
+    protected _releaseGpu() {
         this._front?.dispose()
         this._back?.dispose()
         this._front = this._back = undefined
@@ -265,6 +268,5 @@ export class LightVolume extends DerivedField {
         this._copy?.dispose()
         this._propagation?.dispose()
         this._step = this._copy = this._propagation = undefined
-        super.dispose()
     }
 }

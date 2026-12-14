@@ -67,6 +67,7 @@ export default {
             // who served the app when it was approved: the grant only applies while the same user owns that scope
             {name: 'app_owner', type: 'text', sqlType: 'text'},
         ],
+        indexes: [{fields: ['owner_id']}], // the account page lists a user's links
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
@@ -78,7 +79,7 @@ export default {
         } as TableRulesExtensionData],
     }, {
         // The files of drive items (src/drive.ts) and of the staff buckets (src/buckets.ts); never read when a file is served.
-        // s/ b/ p/ a/ uploads have no rows: their owner and expiry are on the R2 objects (src/uploads.ts).
+        // s/ b/ p/ a/ uploads have no rows: their owner is on the R2 objects (src/uploads.ts).
         name: 'files',
         autoSetUid: true,
         fields: [
@@ -115,7 +116,7 @@ export default {
     }, {
         // Who owns an upload scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`): claimed by the first upload (the unique
         // index), read with the user in one query (src/auth.ts requireUserAndScope, src/uploads.ts). One row per scope, none per
-        // file. `expires_at`: a share's last file expiry, after which another user may claim the slug; null for b/ and p/.
+        // file. `expires_at`: no longer written or read (shares expired until 2026-12-04; a scope now stays its first owner's).
         name: 'scopes',
         autoSetUid: true,
         fields: [

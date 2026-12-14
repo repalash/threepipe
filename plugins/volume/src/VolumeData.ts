@@ -205,6 +205,7 @@ export class VolumeData extends Volume {
             name: options.name,
             valueRange: options.valueRange ?? (v.windowLow !== undefined && v.windowHigh !== undefined && isFinite(v.windowLow) && isFinite(v.windowHigh) ? [v.windowLow, v.windowHigh] : undefined),
             gpuFormat: options.gpuFormat,
+            maxGpuBytes: options.maxGpuBytes,
         })
         return res
     }
@@ -272,16 +273,43 @@ export class VolumeData extends Volume {
     /**
      * The GPU format used for the texture, after resolving `auto`.
      */
+    /**
+     * Whether the GPU can filter the texture of this field linearly: a float (`r32f`) texture needs
+     * OES_texture_float_linear ({@link VolumeData.floatLinearFiltering}).
+     */
+    get linearFilterSupported(): boolean {
+        return this.resolvedGpuFormat !== 'r32f' || VolumeData.floatLinearFiltering
+    }
+
     get resolvedGpuFormat(): Exclude<VolumeGpuFormat, 'auto'> {
         const u8 = this.data instanceof Uint8Array || this.data instanceof Uint8ClampedArray
         // label ids are stored as they are, exact: bytes, half floats up to 2048 (exact integers), else floats
-        if (this._labelMap) return u8 ? 'r8' : this.valueRange[0] >= 0 && this.valueRange[1] <= 2048 ? 'r16f' : 'r32f'
+        // (from the values in the data: valueRange can be set narrower)
+        if (this._labelMap) {
+            if (u8) return 'r8'
+            const [lo, hi] = this._dataExtent()
+            return lo >= -2048 && hi <= 2048 ? 'r16f' : 'r32f'
+        }
         if (this.gpuFormat !== 'auto') return this.gpuFormat
         return u8 ? 'r8' : 'r16f'
     }
 
     private _labelMap = false
     private _labelIds?: number[]
+    private _extent?: [number, number]
+
+    // the smallest and largest value in the data (kept until the data changes)
+    private _dataExtent(): [number, number] {
+        if (!this._extent) {
+            let lo = Infinity, hi = -Infinity
+            for (const v of this.data as TypedArray) {
+                if (v < lo) lo = v
+                if (v > hi) hi = v
+            }
+            this._extent = [lo, hi]
+        }
+        return this._extent
+    }
 
     /**
      * The look of the labels as the file gives them (the segments of a 3D Slicer `.seg.nrrd`), for the
@@ -357,7 +385,7 @@ export class VolumeData extends Volume {
     }
 
     private _applyFilter(t: Data3DTexture) {
-        const linear = this._interpolate && !this._labelMap && (t.type !== FloatType || VolumeData.floatLinearFiltering)
+        const linear = this._interpolate && !this._labelMap && this.linearFilterSupported
         const f = linear ? LinearFilter : NearestFilter
         if (t.minFilter !== f || t.magFilter !== f) {
             t.minFilter = f
@@ -419,6 +447,14 @@ export class VolumeData extends Volume {
      */
     invalidateDerived() {
         for (const d of this._derived.values()) d.invalidate()
+    }
+
+    /**
+     * Free the GPU targets of the derived fields cached on this field. They stay cached, and are built again when the
+     * field is drawn again (it can be shared by another volume).
+     */
+    releaseDerivedGpu() {
+        for (const d of this._derived.values()) d.releaseGpu()
     }
 
     /**
@@ -626,6 +662,7 @@ export class VolumeData extends Volume {
      */
     setDirty() {
         this._labelIds = undefined
+        this._extent = undefined
         this._baseHistogram = undefined
         this._lastHistogram = undefined
         this._texture?.dispose()

@@ -429,7 +429,7 @@ The OutlinePlugin is ideal for:
 
 ## API Reference
 
-See the [OutlinePlugin API documentation](https://threepipe.org/docs/classes/OutlinePlugin.html) for detailed information on all properties and methods.
+See the [OutlinePlugin API documentation](https://threepipe.org/plugins/webgi-plugins/docs/classes/OutlinePlugin.html) for detailed information on all properties and methods.
 
 ## Related Plugins
 

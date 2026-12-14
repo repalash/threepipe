@@ -134,14 +134,17 @@ export class LabelColorVolume extends DerivedField {
         }]
     }
 
-    dispose() {
-        this._params?.source.events.removeEventListener('update', this._sourceUpdate)
-        this._params = undefined
+    protected _releaseGpu() {
         this._front?.dispose()
         this._back?.dispose()
         this._front = this._back = undefined
         this._kernel?.dispose()
         this._kernel = undefined
+    }
+
+    dispose() {
+        this._params?.source.events.removeEventListener('update', this._sourceUpdate)
+        this._params = undefined
         super.dispose()
     }
 }
