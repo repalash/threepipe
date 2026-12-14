@@ -7,6 +7,8 @@ import path from 'node:path'
 const FILES = 'https://files.threepipe.org'
 /** The marker a finished render writes last in the folder (a dotfile: cloud:upload leaves it out) */
 export const DONE = '.rendered'
+/** render-hdris.mjs' marker of an environment's stills */
+export const DONE_HDRI = '.rendered-hdri'
 export const CODECS = {mp4: 'h264', webm: 'vp9', mov: 'hevc'}
 /** the solid backgrounds of the turntables without alpha: the name in the file name, and the colour */
 export const BACKGROUNDS = [['dark', '000000'], ['light', 'ffffff']]
@@ -31,6 +33,8 @@ export function setUrls(row, dir) {
     const metadata = JSON.parse(row.metadata ?? '{}')
     // a format the catalog can't read: the counts of what the page loaded, kept in the marker of the render
     const done = names.includes(DONE) ? JSON.parse(fs.readFileSync(path.join(dir, DONE), 'utf8')) : {}
+    // render-hdris' stills of an environment, with the light it measured (its own marker)
+    const hdri = names.includes(DONE_HDRI) ? JSON.parse(fs.readFileSync(path.join(dir, DONE_HDRI), 'utf8')) : {}
     const stats = row.measure ? done.stats : undefined
     // its materials need lights besides the environment map (Phong, Lambert): the render added them, an app should too
     if (done.needsLights) row.tags = JSON.stringify([...new Set([...JSON.parse(row.tags), 'needs-lights'])].sort())
@@ -46,9 +50,10 @@ export function setUrls(row, dir) {
         row.tags = JSON.stringify([...tags].sort())
     }
     // the exposure its preview was rendered with (auto for environments a source doesn't normalise), for apps to start from
-    if (row.kind === 'environment') metadata.exposure = done.exposure ?? 1
-    // and its light, measured by render-hdris (its marker keeps it): a rebuilt row gets it back
-    if (row.kind === 'environment' && done.light) metadata.light = done.light
+    if (row.kind === 'environment') metadata.exposure = done.exposure ?? hdri.exposure ?? 1
+    // and its light, measured by render-hdris (its marker keeps it; an older render-hdris wrote it in `.rendered`): a
+    // rebuilt row gets it back
+    if (row.kind === 'environment' && (hdri.light ?? done.light)) metadata.light = hdri.light ?? done.light
     if (videos.length) metadata.videos = videos
     if (thumbnails.length) metadata.thumbnails = thumbnails
     row.metadata = JSON.stringify(metadata)
