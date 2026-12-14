@@ -65,5 +65,5 @@ test:e2e -- --grep <example>. What was looked at in a browser, on which device. 
 - [ ] A fix has a test that fails without it
 - [ ] An entry under `## [Unreleased]` in the CHANGELOG.md of each package it changes
 - [ ] Docs updated for an API it adds or changes
-- [ ] No `version` changed (only in a release PR)
-- [ ] Milestone and labels set (`lane`, `stacked`, `blocked`, `later`)
+- [ ] No `version` changed (only in a release PR, which has the `release` label)
+- [ ] Milestone and labels set (`release`, `lane`, `stacked`, `blocked`, `later`)

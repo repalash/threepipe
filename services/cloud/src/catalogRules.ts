@@ -18,8 +18,10 @@ import {FACETS} from '../../../scripts/sample-assets/facets.mjs'
  *   environment  what lights a scene and stands behind it: hdr, exr, or an image (jpg, png, webp)
  *   texture      an image
  *   page         an html or md page, framed, with a link to it
+ *   animation    a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag, and one
+ *                `preview_on` link names the model its preview uses (any model with the clip's bone names plays it)
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**

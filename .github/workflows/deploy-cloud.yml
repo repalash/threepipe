@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    uses: repalash/release-tools/.github/workflows/deploy.yml@84d4358d500c59578179ac3cc9ca68a712be2f63 # v1
+    uses: repalash/release-tools/.github/workflows/deploy.yml@31a561ea1892990f5128d62fde65406afb2ae3ed # main after repalash/release-tools#12
     with:
       environment: cloud-deploy
       name: threepipe cloud
