@@ -221,7 +221,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 | `npm run assets:migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
 | `npm run assets:upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets:rename-source` | a source under a new name, with its files, tags, parts and links |
-| `npm run assets:patch-generators` | adds the generator module to assets already in the tables |
+| `npm run assets:patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash: `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
 | `npm run assets:patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets:migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 
@@ -244,9 +244,14 @@ may write the catalog between the export and the migration.
    every asset back. It refuses to run when the tables hold rows of the old shape that are not in the export (written
    after it: export again).
 5. **Inserts**, each checked first without `--apply` (with `--remote`: their links to assets of the export are looked up
-   on the migrated catalog): the 41 models' previews (`tmp/catalog-previews-41`), batch-2 (converted: `--convert`
-   below), then, once the a/ folders (#327) are deployed, Rocketbox and the 3D Viewer's samples (`assets:upload`, then
-   `assets:insert`).
+   on the migrated catalog): the 41 models' previews (`tmp/catalog-previews-41`), the glass assets' new previews
+   (`tmp/catalog-glass`), batch-2 (converted: `--convert` below), then, once the a/ folders (#327) are deployed,
+   Rocketbox, the 3D Viewer's samples and the research scenes of v1.3.0 (`tmp/research-2026-12-14`) (`assets:upload`,
+   then `assets:insert`).
+6. **Generators**, after the a/ folders are deployed: `npm run assets:upload -- --out tmp/generators-2026-12-14 --apply`
+   (the build of the 97 modules, their chunk and index.json as one a/ folder), then
+   `npm run assets:patch-generators -- --source threepipe --base https://files.threepipe.org/a/<id>/ --dir tmp/generators-2026-12-14/a/<id> --prefix model- --token-file <.prod.vars> --apply --purge`:
+   every procedural model's generator pinned to the a/ folder (the p/generators/v1/ copies stay for now).
 
 **A rerun** of step 4 with the same export gives the same tables for the export's assets and links. Rows and links
 other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written
