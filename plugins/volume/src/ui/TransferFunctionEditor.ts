@@ -248,9 +248,10 @@ export class TransferFunctionEditor {
         }
         ctx.beginPath()
         ctx.moveTo(this._tToX(0), this._curveBottom)
-        ctx.lineTo(this._tToX(0), this._opacityToY(ops[0][1]))
+        // (no points: zero opacity everywhere, as TransferFunction.evaluate)
+        ctx.lineTo(this._tToX(0), this._opacityToY(ops[0]?.[1] ?? 0))
         for (const [t, a] of ops) ctx.lineTo(this._tToX(t), this._opacityToY(a))
-        ctx.lineTo(this._tToX(1), this._opacityToY(ops[ops.length - 1][1]))
+        ctx.lineTo(this._tToX(1), this._opacityToY(ops[ops.length - 1]?.[1] ?? 0))
         ctx.lineTo(this._tToX(1), this._curveBottom)
         ctx.closePath()
         ctx.globalAlpha = 0.55

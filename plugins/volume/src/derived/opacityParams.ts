@@ -1,4 +1,4 @@
-import type {DataTexture, Data3DTexture} from 'threepipe'
+import {type DataTexture, type Data3DTexture, Vector4} from 'threepipe'
 import samplingGLSL from '../shaders/sampling.glsl'
 
 /**
@@ -46,12 +46,19 @@ export interface VolumeOpacityParams {
      */
     cropMin?: [number, number, number]
     cropMax?: [number, number, number]
+    /**
+     * The clip planes of the material in texture coordinates (`nx, ny, nz, constant` each, a point is cut where
+     * `n . p + constant < 0`, as three.js), and whether a point is cut by any of them (union) or only by all
+     * (`intersection`, the material's `clipIntersection`). Default: none.
+     */
+    clip?: {planes: number[], intersection: boolean}
 }
 
 export function opacityParamsKey(p: VolumeOpacityParams) {
     return [p.source.uuid, p.source.version, p.transferTexture.uuid, p.transferTexture.version, p.valueMap[0], p.valueMap[1], p.mode,
         p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), JSON.stringify(p.samplingDefines ?? {}),
-        (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x')].join(',')
+        (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
+        p.clip ? (p.clip.intersection ? 'and:' : 'or:') + p.clip.planes.map(v => v.toFixed(5)).join(' ') : ''].join(',')
 }
 
 /**
@@ -68,8 +75,25 @@ uniform float uIso;
 uniform float uDensity;
 uniform vec3 uCropMin;
 uniform vec3 uCropMax;
+#ifdef VOL_CLIP_PLANES
+uniform vec4 uClipPlanes[VOL_CLIP_PLANES];
+uniform int uClipIntersection;
+// cut by the clip planes of the material, as three.js: by any of them, or with clipIntersection by all
+bool volClipped(vec3 uvw) {
+    bool cutByAll = true, cutByAny = false;
+    for (int i = 0; i < VOL_CLIP_PLANES; i++) {
+        bool c = dot(uClipPlanes[i].xyz, uvw) + uClipPlanes[i].w < 0.0;
+        cutByAll = cutByAll && c;
+        cutByAny = cutByAny || c;
+    }
+    return uClipIntersection == 1 ? cutByAll : cutByAny;
+}
+#endif
 float volOpacity(vec3 uvw) {
     if (any(lessThan(uvw, uCropMin)) || any(greaterThan(uvw, uCropMax))) return 0.0;
+    #ifdef VOL_CLIP_PLANES
+    if (volClipped(uvw)) return 0.0;
+    #endif
     float v = volReconstruct(uSource, uvw) * uValueMap.x + uValueMap.y;
     if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, v);
     // at the texel positions the material uses (TransferFunction.bake)
@@ -91,6 +115,8 @@ export function opacityUniforms() {
         uDensity: {value: 1},
         uCropMin: {value: [0, 0, 0]},
         uCropMax: {value: [1, 1, 1]},
+        uClipPlanes: {value: [] as Vector4[]},
+        uClipIntersection: {value: 0},
     }
 }
 
@@ -103,20 +129,24 @@ export function setOpacityUniforms(uniforms: Record<string, {value: any}>, p: Vo
     uniforms.uDensity.value = p.density
     uniforms.uCropMin.value = p.cropMin ?? [0, 0, 0]
     uniforms.uCropMax.value = p.cropMax ?? [1, 1, 1]
+    const planes = p.clip?.planes ?? []
+    uniforms.uClipPlanes.value = Array.from({length: planes.length / 4}, (_, i) => new Vector4(planes[i * 4], planes[i * 4 + 1], planes[i * 4 + 2], planes[i * 4 + 3]))
+    uniforms.uClipIntersection.value = p.clip?.intersection ? 1 : 0
 }
 
 /**
  * Sets the sampling defines of {@link VolumeOpacityParams.samplingDefines} on the kernels that read the opacity.
  */
 export function setOpacityDefines(kernels: ({material: {defines: Record<string, any>, needsUpdate: boolean}} | undefined)[], p: VolumeOpacityParams) {
-    const want = p.samplingDefines ?? {}
+    const want: Record<string, number> = {...p.samplingDefines}
+    if (p.clip?.planes.length) want.VOL_CLIP_PLANES = p.clip.planes.length / 4
     for (const k of kernels) {
         if (!k) continue
         const d = k.material.defines
         let changed = false
-        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR']) {
-            if (!!d[name] === !!want[name]) continue
-            if (want[name]) d[name] = 1
+        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR', 'VOL_CLIP_PLANES']) {
+            if ((d[name] ?? 0) === (want[name] ?? 0)) continue
+            if (want[name]) d[name] = want[name]
             else delete d[name]
             changed = true
         }
