@@ -520,8 +520,7 @@ async function makeViewer(a, token, stage, progress) {
     // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
     // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it
     if (/meshopt/.test(JSON.stringify(a.m.extensions || []) + JSON.stringify(a.r.tags || []))) {
-        window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
-        await window.MeshoptDecoder.ready
+        await meshoptDecoder()
         // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
         if (token !== stageToken) return false
     }
@@ -531,6 +530,11 @@ async function makeViewer(a, token, stage, progress) {
     if (clips) { clips.autoplayOnLoadForce = true; clips.loopAnimations = true }
     viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
     return true
+}
+/** The meshopt decoder, imported once (from the import map) and ready: GLTFMeshOptDecodePlugin uses window.MeshoptDecoder */
+async function meshoptDecoder() {
+    window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
+    await window.MeshoptDecoder.ready
 }
 /**
  * The model viewer: the file in the studio light, from its own first view or the still's. A procedural model opens as its
@@ -607,13 +611,16 @@ async function modelsForRig(a) {
         a.previewOn ? api('assets', {key: a.previewOn}).then(x => x.items) : []])
     return [...preview, ...byRig.filter(x => !preview.some(p => assetId(p) === assetId(x)))]
 }
-/** Plays the clip on one of its models (its key), in place of the one shown */
+/** Plays the clip on one of its models (its key), in place of the one shown; a later choice wins over one still loading */
 async function playOn(key) {
     const T = tp, state = anim
     const card = state?.models.find(x => assetId(x) === key)
     if (!card || !viewer) return
+    const request = state.request = (state.request || 0) + 1
+    // the model's own compression, which the clip's tags may not tell (makeViewer reads the clip's)
+    if ((card.tags || []).includes('meshopt')) await meshoptDecoder()
     const model = await viewer.import(card.url, {fileExtension: extOption(cardFile(card))})
-    if (anim !== state || state.token !== stageToken) return
+    if (anim !== state || state.token !== stageToken || state.request !== request) { model?.dispose?.(); return }
     if (!model) throw new Error('the model it plays on did not load')
     if (state.model) state.model.dispose?.(true)
     state.model = model; state.on = key
