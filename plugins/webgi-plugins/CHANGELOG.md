@@ -42,6 +42,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `SSGIPlugin`, `SSReflectionPlugin`: a transparent material that draws as opaque (opacity 1, no map or alpha map) but is left out of the G-buffer (`userData.renderToGBuffer` or `renderToDepth` false) took the SSGI and SSR of the surface behind it; it is now treated as not in the G-buffer, as `GBufferRenderPass` does
 - `OutlinePlugin` hides the box widget of the `PickingPlugin` with `PickingPlugin.setWidgetHidden`, not `widgetEnabled`, so it does not undo another plugin that hides it (`SelectionOutlinePlugin` of the tweakpane editor), and a removed `OutlinePlugin` stops hiding it (the box stayed off). The box also follows a change of the selection made while the transparency animation runs (a selected line keeps its box). On a threepipe before `setWidgetHidden` it hides the box through `widgetEnabled`, as before
 - `SSGIPlugin`, `SSReflectionPlugin`, `SSContactShadowsPlugin`, `AnisotropyPlugin` and the `ShadowMapBaker` extension list the defines they set on materials (`MaterialExtension.ownedDefines`), so they are removed with the plugin
 - `AdvancedGroundPlugin` baked shadows (`ShadowMapBaker`): the lights at the scene root (CascadedShadowsPlugin's cascades, ViewOverridesPlugin's lights) keep lighting the scene after a bake. Each bake frame left every other light out (an empty `layers`), but put back only the lights under the model root, so those kept the empty layers and gave no light or shadow. The bake now puts back exactly the lights it changed (`hideLightsExcept`)

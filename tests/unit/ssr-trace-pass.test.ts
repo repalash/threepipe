@@ -41,6 +41,12 @@ test('in the trace pass mode, mirrors and materials that do not write the G-buff
     expect(inlineOf({roughness: 0.05})).toBe(1) // below mirrorRoughness (0.1)
     expect(inlineOf({roughness: 0.5, transmission: 1})).toBe(1)
     expect(inlineOf({roughness: 0.5, transparent: true, opacity: 0.5})).toBe(1)
+    // transparent but drawn as opaque: in the G-buffer, unless it is left out explicitly
+    expect(inlineOf({roughness: 0.5, transparent: true, opacity: 1})).toBe(0)
+    const leftOut = new tp.PhysicalMaterial({roughness: 0.5, transparent: true, opacity: 1})
+    leftOut.userData.renderToGBuffer = false
+    pass.materialExtension.onObjectRender(new tp.Mesh(), leftOut, renderer)
+    expect(leftOut.defines.SSR_INLINE).toBe(1)
     pass.mirrorRoughness = 0
     expect(inlineOf({roughness: 0.05})).toBe(0)
     expect(inlineOf({roughness: 0.5}, new SSReflectionPluginPass('ssrefl', () => undefined, true))).toBe(1)

@@ -9,7 +9,8 @@ export function writesGBuffer(material: IMaterial) {
     const ud = material.userData
     if (ud.pluginsDisabled) return false
     const render = ud.renderToDepth ?? ud.renderToGBuffer
-    if (material.transparent) return !!render || material.opacity > 0.99 && !material.map && !material.alphaMap
+    // a transparent material that draws as opaque goes in, unless it is left out explicitly
+    if (material.transparent) return !!render || render !== false && material.opacity > 0.99 && !material.map && !material.alphaMap
     if (Math.abs((material as PhysicalMaterial).transmission || 0) > 0) return !!render
     return render !== false
 }
