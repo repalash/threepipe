@@ -368,11 +368,11 @@ export default {
             // writes them again. No CHECK against source and name: teenybase 0.1.1 adds a column before it renames another in
             // the same migration, so a check naming `source` fails the deploy that renames set_name (no such column: source)
             {name: 'key', type: 'text', sqlType: 'text'},
-            // src/catalog.ts CATALOG_STATUSES, checked there (no CHECK here, so a new status is a code change, not a table
-            // rebuild): ok | wip (not final, `url` is on p/ until it is; why: metadata.wip) | broken (doesn't load or render
-            // right; why: metadata.broken) | hidden (kept for its links, left out of lists: a duplicate) | pending (sent, not
-            // reviewed). Only our own markers set it, never a source's tags. Lists show `ok` unless asked; hidden and pending
-            // only to admins
+            // src/catalogRules.ts CATALOG_STATUSES, checked there (no CHECK here, so a new status is a code change, not a table
+            // rebuild): ok | wip (shows and works, with a known problem; which: metadata.wip) | broken (doesn't load or render
+            // right; why: metadata.broken) | hidden (kept, with its key and links, out of the default lists: a duplicate, with a
+            // variant_of link) | pending (sent, not reviewed). Only our own markers set it, never a source's tags. Lists show
+            // `ok` unless asked; hidden and pending only to admins
             {name: 'status', type: 'text', sqlType: 'text', notNull: true, default: sqlValue('ok')},
             // who may change it: a user id (users.id); empty: threepipe's staff (every row so far). Writes are admin-only now
             {name: 'owner', type: 'text', sqlType: 'text'},
