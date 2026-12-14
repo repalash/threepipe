@@ -63,6 +63,8 @@ const kind = query.get('kind') ?? 'model'
 // animation: the model it plays on (its preview_on link's model), and how its root moves: `xy` clips (walks) play in
 // place, their travel on the ground taken out, so the video loops where it stands
 const avatarUrl = query.get('avatar') ?? undefined
+// the extension to load it with (its file's format or load_as): a URL without one (an asset link) picks no loader
+const avatarFormat = query.get('avatarFormat') ?? undefined
 const rootMotion = query.get('rootMotion') ?? 'none'
 const MAX_CLIP_SECONDS = 8 // as long as an animated model's turntable at most
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
@@ -245,7 +247,7 @@ async function renderAnimation(viewer: ThreeViewer, recorder: CanvasRecorderPlug
     const clip = ((Array.isArray(source) ? source[0] : source)?.animations ?? [])[0] as AnimationClip | undefined
     if (!clip) throw new Error('no clip in the file')
     if (rootMotion === 'xy') inPlace(clip)
-    const model = await viewer.load<any>(avatarUrl)
+    const model = await viewer.load<any>(avatarUrl, {fileExtension: avatarFormat})
     if (!model) throw new Error('the model did not load')
     const mixer = new AnimationMixer(model)
     mixer.clipAction(clip).play()

@@ -92,16 +92,25 @@ const localUrl = url => !args.models ? url : url.startsWith(`${SAMPLES}/`) ? `${
     url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${url.slice(FILES.length + 3)}` : url
 
 /**
- * The URL of the model an animation's preview plays on: its preview_on link's model, the row in this catalog.json (its
- * file in --out before an upload) or, for a model outside it, its asset link on the catalog (CATALOG_API)
+ * The model an animation's preview plays on, {url, format} (the extension to load it with): its preview_on link's model,
+ * the row in this catalog.json (its file in --out before an upload) or, for a model outside it, its default file as the
+ * catalog (CATALOG_API) lists it (the page picks the loader before it downloads, so it needs the format)
  */
 const CATALOG_API = 'https://cloud.threepipe.org'
-function previewModelUrl(row) {
+async function previewModel(row) {
     const key = `${row.source}/${row.name}`
     const to = catalog.links.find(l => l.from_asset === key && l.relation === 'preview_on')?.to_asset
     if (!to) throw new Error(`${key}: an animation needs a preview_on link to the model its preview plays on`)
     const model = catalog.rows.find(r => `${r.source}/${r.name}` === to)
-    return model ? model.linked ? model.url : localUrl(model.url) : `${CATALOG_API}/api/v1/assets/${to}`
+    if (model) {
+        const file = JSON.parse(model.metadata ?? '{}').files?.find(f => f.default) ?? {}
+        return {url: model.linked ? model.url : localUrl(model.url), format: file.load_as ?? file.format}
+    }
+    const res = await fetch(`${CATALOG_API}/api/v1/catalog/assets/${to}/files`)
+    if (!res.ok) throw new Error(`${key}: its model ${to} answers ${res.status} on ${CATALOG_API}`)
+    const file = (await res.json()).files?.find(f => f.is_default)
+    if (!file?.url) throw new Error(`${key}: its model ${to} has no default file`)
+    return {url: file.url, format: file.load_as ?? file.format}
 }
 
 const ffmpeg = (...a) => execFileSync(args.ffmpeg, ['-v', 'error', '-y', ...a], {stdio: ['ignore', 'ignore', 'inherit']})
@@ -331,7 +340,8 @@ for (const row of catalog.rows) {
             // an animation plays on the model its preview_on link names (the model's row in this catalog.json, or its
             // asset link on the catalog), its walks in place
             const {root_motion: rootMotion} = JSON.parse(row.metadata ?? '{}')
-            const animationQuery = kind === 'animation' ? `&avatar=${encodeURIComponent(previewModelUrl(row))}&rootMotion=${rootMotion ?? 'none'}` : ''
+            const avatar = kind === 'animation' ? await previewModel(row) : undefined
+            const animationQuery = avatar ? `&avatar=${encodeURIComponent(avatar.url)}${avatar.format ? `&avatarFormat=${encodeURIComponent(avatar.format)}` : ''}&rootMotion=${rootMotion ?? 'none'}` : ''
             await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}${animationQuery}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             let timer
