@@ -19,7 +19,13 @@ const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(
 // the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
 const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
-const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc'])
+/**
+ * The model formats of @threepipe/plugins-extra-importers (extraImportPlugins), loaded with it when an asset needs one. A
+ * zip (a model and its files, a zipped STL, DAE, WRL, VTK, XYZ or LDraw file) gets them too: what is inside is only known
+ * once it is open. Splats, 3D tiles and .blend need plugins this page doesn't load: their still and files show.
+ */
+const EXTRA_MODEL_FORMATS = ['3mf', 'amf', 'dae', 'wrl', 'vtk', 'vtp', 'xyz', 'pcd', 'mpd', 'ldr', '3ds', 'vox', 'gcode']
+const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', 'zip', ...EXTRA_MODEL_FORMATS])
 const MATERIAL_FORMATS = new Set(['phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
 const IMAGE_FORMATS = new Set(['jpg', 'jpeg', 'png', 'webp', 'avif', 'gif', 'svg'])
@@ -497,7 +503,8 @@ async function makeViewer(a, token, stage, progress) {
     tp = tp || await import('threepipe')
     // the effects and the material studio of the catalog's stills, so the live view looks like its still
     studio = studio || await import('material-studio')
-    if (a.format === 'acgzip' || a.format === 'phmatgltf') extra = extra || await import('@threepipe/plugins-extra-importers')
+    const extraModel = a.V === VIEWERS.model && (a.format === 'zip' || EXTRA_MODEL_FORMATS.includes(a.format))
+    if (a.format === 'acgzip' || a.format === 'phmatgltf' || extraModel) extra = extra || await import('@threepipe/plugins-extra-importers')
     if (token !== stageToken) return false
     const T = tp, canvas = document.createElement('canvas')
     canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
@@ -512,6 +519,8 @@ async function makeViewer(a, token, stage, progress) {
     viewer.scene.backgroundColor = null
     studio.setupCatalogEffects(viewer)
     // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
+    // a model in a format of the extra importers, or zipped: all of them (the loaders the zip's files need)
+    if (extraModel) viewer.addPluginsSync(extra.extraImportPlugins.filter(p => !viewer.getPlugin(p)))
     if (extra && (a.format === 'acgzip' || a.format === 'phmatgltf')) {
         const loader = a.format === 'acgzip' ? extra.AmbientCGLoadPlugin : extra.PolyhavenMaterialLoadPlugin
         if (!loader) throw new Error('this build of @threepipe/plugins-extra-importers has no loader for ' + a.format)
