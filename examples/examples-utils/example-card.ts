@@ -172,6 +172,25 @@ export function exampleAction(viewer: ThreeViewer, action: ViewerAction): UiObje
     return config
 }
 
+/**
+ * A button of the example card for an action a plugin registered in `viewer.actions` (like `picking.focus`): it runs
+ * the action, follows its label, icon and enabled state, and the tooltip shows its key. Nothing when there is no such
+ * action.
+ */
+export function viewerActionButton(viewer: ThreeViewer, id: string): UiObjectConfig[] {
+    const action = viewer.actions.get(id)
+    if (!action) return []
+    const config: UiObjectConfig = {
+        type: 'button',
+        label: () => action.label,
+        icon: () => action.icon,
+        disabled: () => !!action.enabled && !action.enabled(),
+        value: async() => viewer.actions.run(action.id),
+    }
+    actionOf.set(config, action)
+    return [config]
+}
+
 function addStyles() {
     if (styled) return
     styled = true
