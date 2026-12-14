@@ -36,14 +36,14 @@ async function init() {
         return
     }
 
-    // Check the source of SampleBodyComponent - https://github.com/repalash/threepipe/blob/dev/src/plugins/extras/components/SampleBodyComponent.ts#L10
+    // Check the source of SampleBodyComponent - https://github.com/repalash/threepipe/blob/master/src/plugins/extras/components/SampleBodyComponent.ts#L10
     const ecs = viewer.getPlugin(EntityComponentPlugin)!
     ecs.componentTypes.set(SampleBodyComponent.ComponentType, SampleBodyComponent)
 
     ecs.addComponent(helmet, SampleBodyComponent.ComponentType)
 
     // Setup a basic UI for development
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
     ui.setupPluginUi(EntityComponentPlugin, {expanded: true})
     ui.appendChild(helmet.uiConfig)
 

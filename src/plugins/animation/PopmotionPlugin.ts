@@ -74,10 +74,7 @@ export class PopmotionPlugin extends AViewerPluginSync {
         if (this.isDisabled() || Object.keys(this._updaters).length < 1) {
             this._lastFrameTime = 0
             // console.log('not anim')
-            if (this._fadeDisabled) {
-                this._viewer.getPlugin<FrameFadePlugin>('FrameFade')?.enable(this)
-                this._fadeDisabled = false
-            }
+            this._releaseFrameFade(this._viewer)
             return
         }
 
@@ -120,7 +117,7 @@ export class PopmotionPlugin extends AViewerPluginSync {
         })
 
         if (!this._fadeDisabled && this.disableFrameFade) {
-            const ff = this._viewer.getPlugin<FrameFadePlugin>('FrameFade')
+            const ff = this._viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')
             if (ff) {
                 ff.disable(this)
                 this._fadeDisabled = true
@@ -172,8 +169,19 @@ export class PopmotionPlugin extends AViewerPluginSync {
     }
 
     onRemove(viewer: ThreeViewer): void {
+        // nothing drives the running animations after this: stop them, so that their promises settle
+        Object.values(this.animations).forEach(a => a.stop())
         viewer.removeEventListener('postFrame', this._postFrame)
+        viewer.removeEventListener('preFrame', this._preFrame)
+        // _postFrame, which turns the frame fade on again, does not run anymore
+        this._releaseFrameFade(viewer)
         super.onRemove(viewer)
+    }
+
+    private _releaseFrameFade(viewer: ThreeViewer) {
+        if (!this._fadeDisabled) return
+        viewer.getPlugin<FrameFadePlugin>('FrameFadePlugin')?.enable(this)
+        this._fadeDisabled = false
     }
 
     readonly animations: Record<string, AnimationResult> = {}

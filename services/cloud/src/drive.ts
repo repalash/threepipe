@@ -183,7 +183,7 @@ export async function createFolder(c: Context<CloudEnv>, ownerId: string, parent
 
 /** The bytes of the user's drive files (the account page). */
 export async function driveUsage(c: Context<CloudEnv>, userId: string): Promise<{used: number}> {
-    const r = await c.env.PRIMARY_DB.prepare(`SELECT COALESCE(SUM(size), 0) AS used FROM files WHERE owner_id = ? AND prefix = 'd' AND deleted_at IS NULL`)
+    const r = await c.env.PRIMARY_DB.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM files WHERE owner_id = ? AND prefix = \'d\' AND deleted_at IS NULL')
         .bind(userId).first<{used: number}>()
     return {used: r?.used ?? 0}
 }
@@ -295,13 +295,27 @@ const deleteKeys = async(bucket: R2Bucket, keys: string[]) => {
     for (let i = 0; i < keys.length; i += 1000) await bucket.delete(keys.slice(i, i + 1000))
 }
 
+/** `deleted_reason` of the rows a new id writes in its batch (step 2): the old objects, still read by its step 3. */
+const NEW_ID_RUNNING = 'new id: running'
+/** `deleted_reason` of those rows once the new id no longer reads them: their objects only wait to be deleted. */
+const NEW_ID_PENDING = 'new id: the old object is not deleted yet'
+/** How long the rows of a new id that stopped without settling them (the Worker ended) keep the item locked. */
+const NEW_ID_LOCK_MS = 10 * 60_000
+
 /**
  * Old objects a new id could not delete yet (rows of the item marked `deleted_at`, maybe still shared): deleted before
  * anything else changes the item's files (a visibility change, a new id). R2 failing again stops the request there.
+ * While a new id still copies from them (rows `NEW_ID_RUNNING`, younger than `NEW_ID_LOCK_MS`), they are its sources:
+ * the request gets a 409 instead, and nothing changes. The rows are in the batch that gives the item its new id, so a
+ * request that finds the item under the new id also finds them.
  */
 async function purgePending(c: Context<CloudEnv>, item: Item) {
-    const {results} = await c.env.PRIMARY_DB.prepare('SELECT path FROM files WHERE item_id = ? AND deleted_at IS NOT NULL').bind(item.id).all<{path: string}>()
+    const {results} = await c.env.PRIMARY_DB.prepare('SELECT path, deleted_at, deleted_reason FROM files WHERE item_id = ? AND deleted_at IS NOT NULL')
+        .bind(item.id).all<{path: string, deleted_at: string, deleted_reason: string | null}>()
     if (!results.length) return
+    const since = new Date(Date.now() - NEW_ID_LOCK_MS).toISOString()
+    if (results.some(r => r.deleted_reason === NEW_ID_RUNNING && r.deleted_at > since))
+        throw new HTTPException(409, {message: 'the item is getting a new id; try again in a moment'})
     await deleteKeys(c.env.CLOUD_BUCKET, results.map(r => r.path))
     await c.env.PRIMARY_DB.prepare('DELETE FROM files WHERE item_id = ? AND deleted_at IS NOT NULL').bind(item.id).run()
 }
@@ -314,16 +328,16 @@ async function itemFiles(c: Context<CloudEnv>, item: Item) {
 
 
 /**
- * Copies `from` to `to` for the item `itemId` (a try again on a failure). → the etag of the object it copied, null when
- * there is no object at `from`, undefined when the copy failed.
+ * Copies `from` to `to` for the item `itemId` (a try again on a failure). → the etag and the version (`uploaded`, as
+ * writeFile writes it in the row) of the object it copied, null when there is no object at `from`, undefined when the copy failed.
  */
-async function copyObject(c: Context<CloudEnv>, from: string, to: string, itemId: string): Promise<string | null | undefined> {
+async function copyObject(c: Context<CloudEnv>, from: string, to: string, itemId: string): Promise<{etag: string, version: string} | null | undefined> {
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
             const obj = await c.env.CLOUD_BUCKET.get(from)
             if (!obj) return null
             await c.env.CLOUD_BUCKET.put(to, obj.body, {httpMetadata: obj.httpMetadata, customMetadata: {...obj.customMetadata, item: itemId}})
-            return obj.etag
+            return {etag: obj.etag, version: obj.uploaded.toISOString()}
         } catch { /* once more */ }
     }
     return undefined
@@ -357,7 +371,7 @@ export async function verifySigned(env: CloudflareBindings, token: string, key: 
 const folderOut = (f: Folder) => ({id: f.id, name: f.name, parent: f.parent_id})
 
 export function driveRoutes(app: Hono<CloudEnv>) {
-    app.get('/api/v1/drive', async (c) => {
+    app.get('/api/v1/drive', async(c) => {
         const user = await requireUser(c)
         const start = await startFolder(c, user)
         const id = c.req.query('folder') ?? start
@@ -375,7 +389,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
     })
 
     // Outside an app key's folder it answers 404, like a path that does not exist: an app learns nothing of the rest.
-    app.get('/api/v1/drive/resolve', async (c) => {
+    app.get('/api/v1/drive/resolve', async(c) => {
         const user = await requireUser(c)
         try {
             return await resolvePath(c, user)
@@ -384,7 +398,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
             throw e
         }
     })
-    const resolvePath = async (c: Context<CloudEnv>, user: CloudUser) => {
+    const resolvePath = async(c: Context<CloudEnv>, user: CloudUser) => {
         const parts = (c.req.query('path') || '').normalize('NFC').split('/').filter(Boolean)
         if (!parts.length) return c.json({folder: {id: ROOT, name: '', parent: null}})
         // down the folders by name, as far as they go: one query
@@ -404,7 +418,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         throw new HTTPException(404, {message: 'not found'})
     }
 
-    app.post('/api/v1/drive/folders', async (c) => {
+    app.post('/api/v1/drive/folders', async(c) => {
         const user = await requireUser(c)
         const body = await jsonBody<{name?: string, parent?: string}>(c)
         const start = await startFolder(c, user)
@@ -415,7 +429,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return c.json(folderOut(await createFolder(c, user.id, parent, name)), 201)
     })
 
-    app.patch('/api/v1/drive/folders/:id', async (c) => {
+    app.patch('/api/v1/drive/folders/:id', async(c) => {
         const user = await requireUser(c)
         const f = await folderOf(c, user, c.req.param('id'))
         await scopedChain(c, user, f.id)
@@ -439,7 +453,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return c.json(folderOut({id: f.id, name, parent_id: parent}))
     })
 
-    app.delete('/api/v1/drive/folders/:id', async (c) => {
+    app.delete('/api/v1/drive/folders/:id', async(c) => {
         const user = await requireUser(c)
         const f = await folderOf(c, user, c.req.param('id'))
         await scopedChain(c, user, f.id)
@@ -453,7 +467,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
     })
 
     // A new item with one file: the usual save. The name is the label; the stored file name is the same, made safe.
-    app.put('/api/v1/drive/files', async (c) => {
+    app.put('/api/v1/drive/files', async(c) => {
         const user = await requireUser(c)
         const start = await startFolder(c, user)
         const folder = c.req.query('folder') ?? start
@@ -477,7 +491,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return c.json(itemOut(c, user, await itemOf(c, user, item.id)), 201)
     })
 
-    app.post('/api/v1/drive/items', async (c) => {
+    app.post('/api/v1/drive/items', async(c) => {
         const user = await requireUser(c)
         const body = await jsonBody<{name?: string, folder?: string, entry?: string, visibility?: Visibility}>(c)
         const visibility = newVisibility(body.visibility)
@@ -496,20 +510,20 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return c.json(itemOut(c, user, await itemOf(c, user, id)), 201)
     })
 
-    app.put('/api/v1/drive/items/:id/:path{.+}', async (c) => {
+    app.put('/api/v1/drive/items/:id/:path{.+}', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         return c.json(await writeFile(c, user, item, c.req.param('path')))
     })
 
-    app.get('/api/v1/drive/items/:id', async (c) => {
+    app.get('/api/v1/drive/items/:id', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const base = itemBase(user, item.id)
         return c.json({...itemOut(c, user, item), files: (await itemFiles(c, item)).map(f => ({...f, path: f.path.slice(base.length)}))})
     })
 
-    app.get('/api/v1/drive/items/:id/:path{.+}', async (c) => {
+    app.get('/api/v1/drive/items/:id/:path{.+}', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const segs = cleanSegments(c.req.param('path'))
@@ -525,7 +539,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return new Response(obj.body, {headers})
     })
 
-    app.patch('/api/v1/drive/items/:id', async (c) => {
+    app.patch('/api/v1/drive/items/:id', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const body = await jsonBody<{name?: string, folder?: string, visibility?: Visibility, entry?: string}>(c)
@@ -556,9 +570,9 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         // a rename or move: only into a folder that still exists, under a name no folder there has (parentExists, nameFreeOf)
         const renames = body.name !== undefined || body.folder !== undefined
         if (set.length) {
-            const n = set.length, [id, at, owner, label] = [n + 1, n + 2, n + 3, n + 4].map(i => '?' + i)
+            const n = set.length, [id, at, owner, nameArg] = [n + 1, n + 2, n + 3, n + 4].map(i => '?' + i)
             const r = await naming(name, c.env.PRIMARY_DB.prepare(`UPDATE drive_items SET ${set.map(([k], i) => `${k} = ?${i + 1}`).join(', ')} WHERE id = ${id}
-                    ${renames ? `AND ${parentExists(at, owner)} AND ${nameFreeOf('folders', at, label, owner)}` : ''}`)
+                    ${renames ? `AND ${parentExists(at, owner)} AND ${nameFreeOf('folders', at, nameArg, owner)}` : ''}`)
                 .bind(...set.map(([, v]) => v), item.id, ...renames ? [folder, user.id, name] : []).run())
             if (renames) placed(r, name)
         }
@@ -589,7 +603,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
                 // The item says `link` either way, never private while a file of it is public: an unshare cut short
                 // goes back to `link`, a share cut short stays `link`. Sending the visibility again finishes the files left.
                 logError('drive visibility: cut short', {item: item.id, visibility: want, done, files: files.length, error: String(e)})
-                if (want === 'private') await c.env.PRIMARY_DB.prepare(`UPDATE drive_items SET visibility = 'link' WHERE id = ? AND visibility = 'private'`)
+                if (want === 'private') await c.env.PRIMARY_DB.prepare('UPDATE drive_items SET visibility = \'link\' WHERE id = ? AND visibility = \'private\'')
                     .bind(item.id).run()
                 throw new HTTPException(503, {message: want === 'private'
                     ? `It is still shared: ${files.length - done} of ${files.length} file(s) could not be made private. Try again.`
@@ -601,7 +615,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
 
     // A new id for the item: its files are copied under the new id and the old ones deleted, so every URL of the item
     // given out before (links, signed URLs) stops working. Name, folder and visibility stay.
-    app.post('/api/v1/drive/items/:id/new-id', async (c) => {
+    app.post('/api/v1/drive/items/:id/new-id', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const oldBase = itemBase(user, item.id), id = randomCode(16), newBase = itemBase(user, id)
@@ -610,47 +624,74 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         await purgePending(c, item)
         const {results: rows} = await db.prepare('SELECT path FROM files WHERE item_id = ?').bind(item.id).all<{path: string}>()
         // 1. The objects first, under the new id: until every one is there the item does not change (a failure leaves it as it was).
-        const copied = new Map<string, string>() // file → the etag of the object copied
+        const copied = new Map<string, {etag: string, version: string}>() // file → the object copied
         for (const {path} of rows) {
             const rel = path.slice(oldBase.length)
-            const etag = await copyObject(c, path, newBase + rel, id)
-            if (etag === undefined) {
+            const obj = await copyObject(c, path, newBase + rel, id)
+            if (obj === undefined) {
                 await deleteKeys(bucket, [...copied.keys()].map(r => newBase + r))
                 throw new HTTPException(503, {message: 'a file could not be copied; the item did not change, try again'})
             }
-            if (etag) copied.set(rel, etag)
+            if (obj) copied.set(rel, obj)
         }
         // 2. D1 in one batch: the item and its rows take the new id. An upload to the old id that registers after this
         // cleans up after itself (writeFile) and gets a 409. (No row has `deleted_at` now: step 0.)
+        // In the same batch, the objects that must go are kept as rows of the item marked `deleted_at` (not listed, not
+        // counted in the quota): the old object of each file, and the copies made in 1 that no file has (deleted while 1
+        // ran). They are `NEW_ID_RUNNING` until step 3 has read the old objects: a visibility change or another new id
+        // of the item (purgePending) would delete them, so it gets a 409 until then. When anything after this batch
+        // fails (an R2 read, a copy, the visibility, the deletes), the rows stay, and deleting the item or the next new
+        // id removes the objects, so the old links do not stay readable for good.
+        const at = new Date().toISOString()
         const [, moved] = await db.batch([
             db.prepare('UPDATE drive_items SET id = ? WHERE id = ?').bind(id, item.id),
-            db.prepare(`UPDATE files SET item_id = ?1, path = ?2 || substr(path, ?3) WHERE item_id = ?4 RETURNING path`).bind(id, newBase, oldBase.length + 1, item.id),
-        ]) as D1Result<{path: string}>[]
-        // 3. A file an upload replaced or added while 1 ran (it registered before 2) is copied again: its old object is newer.
-        const rels = moved.results.map(r => r.path.slice(newBase.length))
+            db.prepare('UPDATE files SET item_id = ?1, path = ?2 || substr(path, ?3) WHERE item_id = ?4 RETURNING path, version').bind(id, newBase, oldBase.length + 1, item.id),
+            db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
+                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', ?3 || substr(path, ?4), 0, ?5, ?6, ?7 FROM files WHERE item_id = ?5 AND deleted_at IS NULL
+                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, oldBase, newBase.length + 1, id, at, NEW_ID_RUNNING),
+            db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
+                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', value, 0, ?3, ?4, ?5 FROM json_each(?6) WHERE true
+                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, id, at, NEW_ID_RUNNING, JSON.stringify([...copied.keys()].map(r => newBase + r))),
+        ]) as D1Result<{path: string, version: string | null}>[]
+        // The rows of 2 that step 4 deleted the objects of go; the others (R2 failed, a file not copied again) become
+        // `NEW_ID_PENDING`, for the next delete, visibility change or new id. Also when this request fails before 4, so
+        // the item is not locked longer than this request (a Worker that ends here leaves them to NEW_ID_LOCK_MS).
+        let deleted: string[] = []
+        const settle = () => db.batch([
+            db.prepare('DELETE FROM files WHERE item_id = ?1 AND deleted_reason = ?2 AND path IN (SELECT value FROM json_each(?3))').bind(id, NEW_ID_RUNNING, JSON.stringify(deleted)),
+            db.prepare('UPDATE files SET deleted_reason = ?1 WHERE item_id = ?2 AND deleted_reason = ?3').bind(NEW_ID_PENDING, id, NEW_ID_RUNNING),
+        ]).catch(e => logError('new id: rows of the old objects not settled; the item stays locked until they expire', {item: id, error: String(e)}))
         const failed: string[] = []
-        for (const rel of rels) {
-            const now = await bucket.head(oldBase + rel)
-            if (now && now.etag !== copied.get(rel) && await copyObject(c, oldBase + rel, newBase + rel, id) === undefined) failed.push(rel)
-        }
-        // The copies carry the visibility their objects had in 1; a visibility change that ended before 2 changed only the
-        // old objects (and the row, which moved): the new ones take the item's visibility now. Without it, an unshare
-        // during 1 leaves a private item whose new unsigned URLs still work.
-        const now = await db.prepare('SELECT visibility FROM drive_items WHERE id = ?').bind(id).first<{visibility: Visibility}>()
-        await followItem(c, id, rels.filter(rel => !failed.includes(rel)).map(rel => newBase + rel), now?.visibility)
-        // 4. The old objects go, but those of files not copied again; copies of files deleted while 1 ran go too.
-        //    When R2 fails here, the keys left are kept as rows of the item marked `deleted_at` (not listed, not counted in the
-        //    quota): deleting the item or the next new id removes them, so the old links do not stay readable for good.
-        const keep = new Set(failed), kept = new Set(rels)
-        const stale = [...rels.filter(r => !keep.has(r)).map(r => oldBase + r), ...[...copied.keys()].filter(r => !kept.has(r)).map(r => newBase + r)]
+        const rels = moved.results.map(r => r.path.slice(newBase.length))
         try {
-            await deleteKeys(bucket, stale)
-        } catch (e) {
-            await db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
-                    SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', value, 0, ?3, ?4, 'new id: the old object is not deleted yet' FROM json_each(?5) WHERE true
-                    ON CONFLICT (bucket, path) DO NOTHING`).bind(user.id, BUCKET, id, new Date().toISOString(), JSON.stringify(stale)).run()
-            logError('new id: old objects not deleted; kept as pending rows', {item: id, keys: stale.length, error: String(e)})
-            throw new HTTPException(503, {message: `the item has the new id ${id}, but its old files could not be deleted yet; they go when you delete the item or change its id again`})
+            // 3. A file an upload replaced or added while 1 ran (it registered before 2) is copied again: its old object is newer.
+            //    No old object: right only when the copy of 1 is the version the row has (an upload that replaced it after 2
+            //    got a 409 and deleted its bytes); else the bytes the row has are gone, and the file is reported, not skipped.
+            for (const {path, version} of moved.results) {
+                const rel = path.slice(newBase.length), was = copied.get(rel)
+                const now = await bucket.head(oldBase + rel)
+                if (now ? now.etag !== was?.etag && await copyObject(c, oldBase + rel, newBase + rel, id) === undefined
+                    : !was || (version !== null && version !== was.version)) failed.push(rel)
+            }
+            // The copies carry the visibility their objects had in 1; a visibility change that ended before 2 changed only the
+            // old objects (and the row, which moved): the new ones take the item's visibility now. Without it, an unshare
+            // during 1 leaves a private item whose new unsigned URLs still work.
+            const now = await db.prepare('SELECT visibility FROM drive_items WHERE id = ?').bind(id).first<{visibility: Visibility}>()
+            await followItem(c, id, rels.filter(rel => !failed.includes(rel)).map(rel => newBase + rel), now?.visibility)
+            // 4. The old objects go, but those of files not copied again; copies of files deleted while 1 ran go too. Then
+            //    their rows (settle). When R2 fails here, the rows stay (see 2). The old object of a file not copied again
+            //    keeps its row: it goes with the next delete or new id, so its old link does not stay readable for good either.
+            const keep = new Set(failed), kept = new Set(rels)
+            const stale = [...rels.filter(r => !keep.has(r)).map(r => oldBase + r), ...[...copied.keys()].filter(r => !kept.has(r)).map(r => newBase + r)]
+            try {
+                await deleteKeys(bucket, stale)
+            } catch (e) {
+                logError('new id: old objects not deleted; kept as pending rows', {item: id, keys: stale.length, error: String(e)})
+                throw new HTTPException(503, {message: `the item has the new id ${id}, but its old files could not be deleted yet; they go when you delete the item or change its id again`})
+            }
+            deleted = stale
+        } finally {
+            await settle()
         }
         if (failed.length) {
             logError('new id: files changed during the change were not copied again; their old objects stay', {item: id, from: oldBase, to: newBase, files: failed})
@@ -659,7 +700,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return c.json(itemOut(c, user, await itemOf(c, user, id)))
     })
 
-    app.delete('/api/v1/drive/items/:id', async (c) => {
+    app.delete('/api/v1/drive/items/:id', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const db = c.env.PRIMARY_DB
@@ -678,7 +719,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         return c.json({deleted: item.id})
     })
 
-    app.post('/api/v1/drive/items/:id/sign', async (c) => {
+    app.post('/api/v1/drive/items/:id/sign', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const ttl = (await jsonBody<{ttl?: number}>(c)).ttl ?? SIGN_DEFAULT_SECONDS

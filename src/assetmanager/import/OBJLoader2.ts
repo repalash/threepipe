@@ -455,12 +455,11 @@ class OBJLoader2 extends Loader implements ILoader{
         loader.setPath( this.path );
         loader.setRequestHeader( this.requestHeader );
         loader.setWithCredentials( this.withCredentials );
-        scope.currentUrl = url;
         loader.load( url, async function ( text ) {
 
             try {
 
-                onLoad( await scope.parse( text ) );
+                onLoad( await scope.parse( text, url ) );
 
             } catch ( e ) {
 
@@ -478,8 +477,6 @@ class OBJLoader2 extends Loader implements ILoader{
 
             }
 
-            scope.currentUrl = undefined;
-
         }, onProgress, onError );
 
     }
@@ -494,8 +491,15 @@ class OBJLoader2 extends Loader implements ILoader{
 
     }
 
-    async parse( text ) {
+    /**
+     * @param text - the content of the .obj file
+     * @param url - where it was loaded from: an .mtl file it names (mtllib) is loaded from the same folder
+     */
+    async parse( text, url?: string ) {
 
+        // the materials of this file: the ones set with setMaterials, or the ones of its mtllib. Kept per call, not on
+        // the loader, which the asset importer shares between files that can load at the same time
+        let mtlMaterials = this.materials;
         const state = new ParserState();
 
         if ( text.indexOf( '\r\n' ) !== - 1 ) {
@@ -678,8 +682,8 @@ class OBJLoader2 extends Loader implements ILoader{
                     handler.setCrossOrigin(this.crossOrigin)
                 }
                 // todo isNonRelativeUrl
-                if(this.currentUrl.startsWith('http') && !mtl_file.startsWith('http')) {
-                    mtl_file = this.currentUrl.substring(0, this.currentUrl.lastIndexOf('/') + 1) + mtl_file
+                if(url?.startsWith('http') && !mtl_file.startsWith('http')) {
+                    mtl_file = url.substring(0, url.lastIndexOf('/') + 1) + mtl_file
                 }
 
                 if (!handler) {
@@ -688,7 +692,7 @@ class OBJLoader2 extends Loader implements ILoader{
                     const materials = await handler.loadAsync(mtl_file).catch(reason => {
                         console.warn(reason)
                     })
-                    if (materials) this.setMaterials(materials);
+                    if (materials) mtlMaterials = materials;
                 }
 
             } else if ( _map_use_pattern.test( line ) ) {
@@ -759,9 +763,9 @@ class OBJLoader2 extends Loader implements ILoader{
 
             // Start used materials together, preserving one create call per occurrence.
             // Material creators decide whether repeated names share an instance.
-            const loadedMaterials = this.materials === null ? [] : await Promise.all(
+            const loadedMaterials = !mtlMaterials ? [] : await Promise.all(
                 state.objects.map(object => object.geometry.vertices.length === 0 ? [] :
-                    Promise.all(object.materials.map(material => this.materials.create(material.name))))
+                    Promise.all(object.materials.map(material => mtlMaterials.create(material.name))))
             );
 
             for ( let i = 0, l = state.objects.length; i < l; i ++ ) {
@@ -809,7 +813,7 @@ class OBJLoader2 extends Loader implements ILoader{
                     const materialHash = sourceMaterial.name + '_' + sourceMaterial.smooth + '_' + hasVertexColors;
                     let material = state.materials[ materialHash ];
 
-                    if ( this.materials !== null ) {
+                    if ( mtlMaterials ) {
 
                         material = loadedMaterials[i][mi];
 

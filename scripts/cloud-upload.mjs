@@ -3,13 +3,15 @@
 //
 //   npm run cloud:upload -- <local file or folder> <remote path>   one file to that path, or a folder under it (path ends with /)
 //   npm run cloud:upload-preview -- <pr-123 or commit sha>       uploads what `npm run build:all` built (dist/, examples/,
-//                                                                plugins/*/dist/) to b/threepipe/<ref>/ and prints the link
+//                                                                plugins/*/dist/) to b/threepipe/<ref>/ and prints the link,
+//                                                                and the links to the examples the branch changes, as a
+//                                                                list for the pull request (--base <ref>, default origin/master)
 //
 // Remote paths: s/<slug>/…  p/<name>/…  b/<repo>/<ref>/…  a/<name>                  (PUT /api/v1/uploads/…)
 //               drive:/<folder>/   the file or folder becomes one private item there  (/api/v1/drive/items)
 //               samples/<path>  e2e/blobs/<sha256><ext>                              (staff, PUT /api/v1/buckets/…)
 // s/ b/ p/ files go many per request (POST, multipart); a/, drive:/ and staff buckets one PUT per file.
-// Options: --ttl <days> (s/, default 7), --dry-run, --concurrency <n> requests at a time (default 10),
+// Options: --dry-run, --concurrency <n> requests at a time (default 10),
 //          --entry <file> (drive:/, the file the item opens; default index.html, else the model, else the first file)
 //
 // The key: TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env. Get one from an access link (signed in at
@@ -17,7 +19,8 @@
 //
 // Never uploaded: dotfiles and dot folders (.git, .env), node_modules, and, for a folder git tracks, what .gitignore
 // excludes (a folder that is itself ignored, like a build output, is uploaded as it is). A build (--preview) uploads
-// all of its files, gitignored outputs too (examples/*/script.js); its examples/globals.js gets empty values.
+// all of its files, gitignored outputs too (examples/*/script.js), except the source maps (*.map: they hold the
+// sources, and are most of the size); its examples/globals.js gets empty values.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -30,14 +33,13 @@ const ENV_FILE = path.join(os.homedir(), '.config/threepipe-cloud/.env')
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback
-const positional = args.filter((a, i) => !a.startsWith('--') && !['--ttl', '--concurrency', '--entry'].includes(args[i - 1]))
+const positional = args.filter((a, i) => !a.startsWith('--') && !['--concurrency', '--entry', '--base'].includes(args[i - 1]))
 const dryRun = flag('--dry-run')
 const concurrency = Number(option('--concurrency', 10))
 /** One POST of many files (the worker's limits: 40 MB, 500 files) */
 // A worker request writes 6 files to R2 at a time (Cloudflare: 6 connections waiting for an answer), so many smaller
 // requests at once beat a few big ones; each request is one D1 read on the server.
 const BATCH_BYTES = 32 * 1024 * 1024, BATCH_FILES = 100, FIRST_FILES = 6
-const ttl = option('--ttl')
 /** Files a drive item opens as a model (its entry, before textures and buffers) */
 const MODEL = /\.(?:glb|gltf|vjson|usdz|fbx|obj|ply|stl|3dm|drc|3ds|dae)$/i
 
@@ -108,7 +110,9 @@ await parallel(requests.slice(1), send1)
 console.log(`${done} of ${files.length} uploaded${failed ? `, ${failed} request(s) failed` : ''}`)
 if (drive) console.log(`\nThe item: ${api}/drive (${drive.folder}, ${drive.name}; private until you share it)`)
 if (flag('--preview') && !failed) {
-    console.log(`\nExamples of this build: ${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/index.html`)
+    const examples = `${base}${files[0].remote.split('/').slice(0, 3).join('/')}/examples/`
+    console.log(`\nExamples of this build: ${examples}index.html`)
+    printTryIt(examples, option('--base', 'origin/master'))
 }
 process.exit(failed ? 1 : 0)
 
@@ -122,10 +126,44 @@ function buildFiles(prefix) {
         usage('build first: npm run build:all')
     // a build: everything in it, also what .gitignore excludes (examples/*/script.js are build outputs)
     const out = dirs.flatMap(d => listFiles(path.join(root, d), `${prefix}${d}/`, {gitignore: false}))
+        .filter(f => !f.remote.endsWith('.map')) // the source maps: the sources themselves, not needed to run the examples
     const globals = out.find(f => f.remote === `${prefix}examples/globals.js`)
     if (globals) globals.content = Buffer.from(fs.readFileSync(globals.local, 'utf8')
         .replace(/^export const (\w+) = .*$/gm, (_, k) => `export const ${k} = ${JSON.stringify(k === 'DUMMY' ? '1' : '')}`))
     return out
+}
+
+/**
+ * The examples this branch adds or changes since it left `baseRef` (commits and the working tree), as a markdown list
+ * of their preview links, for the Try it section of the pull request. An example is a folder of examples/ with an
+ * index.html; a change to a shared folder (examples-utils) is listed by name, the examples using it are not found.
+ */
+function printTryIt(examples, baseRef) {
+    const git = (...a) => execFileSync('git', ['-C', root, ...a], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim()
+    let paths
+    try {
+        const mergeBase = git('merge-base', baseRef, 'HEAD')
+        paths = [
+            ...git('diff', '--name-only', mergeBase, '--', 'examples/').split('\n'),
+            ...git('ls-files', '--others', '--exclude-standard', '--', 'examples/').split('\n'),
+        ].filter(Boolean)
+    } catch {
+        console.log(`\n(No list of changed examples: ${baseRef} is not known here. Fetch it, or pass --base <ref>.)`)
+        return
+    }
+    // examples/<folder>/… (files directly in examples/, like index.html, are not an example)
+    const folders = [...new Set(paths.map(p => p.split('/')).filter(p => p.length > 2).map(p => p[1]))].sort()
+    const pages = folders.filter(d => fs.existsSync(path.join(root, 'examples', d, 'index.html')))
+    const shared = folders.filter(d => !pages.includes(d) && fs.existsSync(path.join(root, 'examples', d)))
+    if (!pages.length && !shared.length) return
+    console.log(`\nTry it (changed since ${baseRef}; add what to look at on each):\n`)
+    console.log(`- [All examples of this build](${examples}index.html)`)
+    for (const d of pages) {
+        const html = fs.readFileSync(path.join(root, 'examples', d, 'index.html'), 'utf8')
+        const title = html.match(/<title>([^<]*)<\/title>/i)?.[1].trim() || d
+        console.log(`- [${title}](${examples}${d}/index.html): `)
+    }
+    if (shared.length) console.log(`\nAlso changed, used by other examples: ${shared.map(d => `examples/${d}/`).join(', ')}`)
 }
 
 /**
@@ -185,7 +223,7 @@ async function uploadMany(group) {
     const scope = scopeOf(group[0].remote)
     const form = new FormData()
     for (const f of group) form.append(f.remote.slice(scope.length + 1), new Blob([f.content ?? fs.readFileSync(f.local)]), path.basename(f.remote))
-    const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/${ttl && scope.startsWith('s/') ? `?ttl=${ttl}` : ''}`
+    const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/`
     for (let attempt = 0; ; attempt++) {
         let res
         try {
@@ -205,7 +243,7 @@ async function upload(f) {
     const staff = /^(samples|e2e)\//.test(f.remote)
     const remote = f.remote.split('/').map(encodeURIComponent).join('/')
     const url = drive ? `${api}/api/v1/drive/items/${drive.id}/${remote}`
-        : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}${ttl && f.remote.startsWith('s/') ? `?ttl=${ttl}` : ''}`
+        : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
     const headers = {authorization: `Bearer ${key}`}
     if (staff || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
     for (let attempt = 0; ; attempt++) {

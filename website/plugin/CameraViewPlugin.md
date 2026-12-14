@@ -100,7 +100,7 @@ await viewer.fitToView(myObject, 1.5, 0)    // instant
 
 `animateToFitObject` accepts `Object3D`, materials, textures, or geometries — materials/textures/geometries are resolved to their applied meshes automatically.
 
-For instant (non-animated) fitting directly on the camera, see [`camera.fitObject()`](../guide/viewer-api#camera).
+For instant (non-animated) fitting directly on the camera, see [`camera.fitObject()`](../guide/viewer-api#icamera).
 
 ### Animation Duration Scaling
 

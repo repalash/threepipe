@@ -144,29 +144,77 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
     }
     dependencies = [PickingPlugin, GBufferPlugin]
 
-    private _pickingWidgetDisabled = false
+    private _pickingPlugin?: PickingPlugin
+
+    private _onSelectedObjectChanged = () => {
+        this._updatePickingWidget()
+        if (this._animationCallBack) return
+        if (this._pickingPlugin?.getSelectedObject()) {
+            if (this.enableDynamicSelection) {
+                this.transparency = 1
+                this._animationCallBack = this._startTransparencyAnimation(1, this.highlightTransparency, 400)
+            } else {
+                this.transparency = this.highlightTransparency
+            }
+        } else {
+            this.transparency = 1
+        }
+    }
+
+    private _onMouseMove = (e: MouseEvent) => {
+        if (!this.mouseInOutAnimationEnabled) return
+        if (!this.enableHighlight) return
+        const selectedObject = this._pickingPlugin?.getSelectedObject()
+        if (selectedObject && this.enableDynamicSelection) {
+            if (e.target !== this._viewer?.canvas) {
+                if (!this._animationCallBack && this._state === 'in') {
+                    this._animationCallBack = this._startTransparencyAnimation(this.highlightTransparency, 1, 600)
+                    this._state = 'out'
+                }
+            } else {
+                if (!this._animationCallBack && this._state === 'out') {
+                    this._animationCallBack = this._startTransparencyAnimation(1, this.highlightTransparency, 600)
+                    this._state = 'in'
+                }
+            }
+        } else {
+            this.transparency = selectedObject ? this.highlightTransparency : 1
+        }
+    }
+
     setDirty() {
         super.setDirty()
+        // the pass renders the selection into the outline buffer: not while the plugin is disabled
+        if (this._pass) this._pass.enabled = !this.isDisabled()
         if (!this._viewer) return
-        const picking = this._viewer.getPlugin(PickingPlugin)
-        let enabled = !this.isDisabled()
-        if (enabled) {
-            // special check for lines, as they look bad with the outline
-            const selected = picking?.getSelectedObject<IObject3D>() // primary object for line check
-            if (typeof selected?.type === 'string' && selected?.type?.includes('Line')) {
-                enabled = false
-            }
-        }
-        if (picking) {
-            if (enabled && picking.widgetEnabled) {
-                picking.widgetEnabled = false
-                this._pickingWidgetDisabled = true
-            } else if (!enabled && this._pickingWidgetDisabled) {
-                picking.widgetEnabled = true
-                this._pickingWidgetDisabled = false
-            }
-        }
+        this._updatePickingWidget()
         this._viewer.setDirty()
+    }
+
+    /** The box widget of the PickingPlugin that this plugin turned off, on a threepipe before `setWidgetHidden` */
+    private _legacyWidgetOff = false
+
+    /**
+     * The outline replaces the box widget of the selection while it shows; a selected line keeps the box (it looks bad
+     * with the outline). Read on each change of the selection.
+     */
+    private _updatePickingWidget() {
+        const picking = this._viewer?.getPlugin(PickingPlugin)
+        if (!picking) return
+        const selected = picking.getSelectedObject<IObject3D>() // primary object for line check
+        this._hidePickingWidget(picking, !this.isDisabled() && !(typeof selected?.type === 'string' && selected.type.includes('Line')))
+    }
+
+    private _hidePickingWidget(picking: PickingPlugin, hide: boolean) {
+        if (picking.setWidgetHidden) picking.setWidgetHidden(this, hide)
+        // a threepipe before setWidgetHidden (the peer range): through widgetEnabled, as before
+        else if (hide && picking.widgetEnabled) {
+            picking.widgetEnabled = false
+            this._legacyWidgetOff = true
+        } else if (!hide && this._legacyWidgetOff) {
+            picking.widgetEnabled = true
+            this._legacyWidgetOff = false
+        }
     }
 
     // @serialize('pass')
@@ -177,58 +225,37 @@ export class OutlinePlugin extends AScreenPassExtensionPlugin {
         this.setDirty() // for picking widget
 
         this._pass = this._createPass()
+        this._pass.enabled = !this.isDisabled()
         this._pass.onDirty?.push(viewer.setDirty)
         // this._pass.beforeRender = wrapThisFunction2(this._beforeRender, this._pass.beforeRender) // not needed at the moment
         viewer.renderManager.registerPass(this._pass)
 
-        // todo use forPlugin and remove listener
-        const pickingPlugin = viewer.getPlugin(PickingPlugin)
-        pickingPlugin?.addEventListener('selectedObjectChanged', ()=> {
-            if (!this._animationCallBack && this) {
-                if (pickingPlugin?.getSelectedObject()) {
-                    if (this.enableDynamicSelection) {
-                        this.transparency = 1
-                        this._animationCallBack = this._startTransparencyAnimation(1, this.highlightTransparency, 400)
-                    } else {
-                        this.transparency = this.highlightTransparency
-                    }
-                } else {
-                    this.transparency = 1
-                }
-            }
-        })
+        viewer.forPlugin(PickingPlugin, (p) => {
+            this._pickingPlugin = p
+            p.addEventListener('selectedObjectChanged', this._onSelectedObjectChanged)
+        }, (p) => {
+            p.removeEventListener('selectedObjectChanged', this._onSelectedObjectChanged)
+            this._pickingPlugin = undefined
+        }, this)
 
-        // todo remove listener
-        document.addEventListener('mousemove', (e: MouseEvent)=> {
-            if (!this) return
-            if (!this.mouseInOutAnimationEnabled) return
-            if (!this.enableHighlight) return
-            const selectedObject = pickingPlugin?.getSelectedObject()
-            if (selectedObject && this.enableDynamicSelection) {
-                if (e.target !== viewer.canvas) {
-                    if (!this._animationCallBack && this._state === 'in') {
-                        this._animationCallBack = this._startTransparencyAnimation(this.highlightTransparency, 1, 600)
-                        this._state = 'out'
-                    }
-                } else {
-                    if (!this._animationCallBack && this._state === 'out') {
-                        this._animationCallBack = this._startTransparencyAnimation(1, this.highlightTransparency, 600)
-                        this._state = 'in'
-                    }
-                }
-            } else {
-                this.transparency = selectedObject ? this.highlightTransparency : 1
-            }
-        })
+        document.addEventListener('mousemove', this._onMouseMove, {passive: true})
     }
     onRemove(viewer: ThreeViewer): void {
+        document.removeEventListener('mousemove', this._onMouseMove)
+        this._pickingPlugin?.removeEventListener('selectedObjectChanged', this._onSelectedObjectChanged)
+        this._pickingPlugin = undefined
+        this._animationCallBack = undefined
+
         this._disposeTarget()
         if (this._pass) {
             viewer.renderManager.unregisterPass(this._pass)
             if (this._pass.dispose) this._pass.dispose()
         }
         this._pass = undefined
-        return super.onRemove(viewer)
+        super.onRemove(viewer)
+        // after the teardown: its setters (the texture) update the box again while the plugin is still attached
+        const picking = viewer.getPlugin(PickingPlugin)
+        if (picking) this._hidePickingWidget(picking, false)
     }
 
     target?: OutlinePluginTarget

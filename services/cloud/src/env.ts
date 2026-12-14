@@ -20,6 +20,16 @@ export function randomCode(bytes = 24): string {
     return base64url(crypto.getRandomValues(new Uint8Array(bytes)))
 }
 
+/** The /64 of an IPv6 address — one home or one server gets that much — or the IPv4 address. */
+export function ipSender(ip: string): string {
+    if (!ip.includes(':')) return ip
+    const [head, tail = ''] = ip.split('::')
+    const left = head ? head.split(':') : []
+    const right = tail ? tail.split(':') : []
+    const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left
+    return full.slice(0, 4).map(g => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64'
+}
+
 /** The request's JSON body, or `{}` when there is none (every field is then checked as missing). */
 export const jsonBody = <T>(c: Context<CloudEnv>) => c.req.json<T>().catch(() => ({} as Partial<T>))
 
@@ -33,8 +43,8 @@ export async function hmacSha256(secret: string, data: string): Promise<ArrayBuf
 export const apiOrigin = (c: Context<CloudEnv>) => new URL(c.req.url).origin
 
 /** The origin files are served from: FILES_HOST, or `<api origin>/_files` when it is not set (local dev). */
-export function filesOrigin(env: CloudflareBindings, apiOrigin: string): string {
-    return env.FILES_HOST ? `https://${env.FILES_HOST}` : `${apiOrigin}/_files`
+export function filesOrigin(env: CloudflareBindings, origin: string): string {
+    return env.FILES_HOST ? `https://${env.FILES_HOST}` : `${origin}/_files`
 }
 
 /** The bucket name of drive files in the `files` table (src/buckets.ts registers `samples` and `e2e`). */
@@ -73,5 +83,14 @@ export function prefixRange(prefix: string): [string, string] {
  * logpush bucket (wrangler.jsonc). Search for `[cloud]` to see what broke since the last look.
  */
 export function logError(what: string, data: Record<string, unknown> = {}) {
-    console.error(JSON.stringify({alert: `[cloud] ${what}`, ...data}))
+    console.error(redactLog(JSON.stringify({alert: `[cloud] ${what}`, ...data})))
 }
+
+/**
+ * Credentials in a URL, an access code (src/access.ts) and a signed drive URL's signature (src/drive.ts): logs show them as `…`.
+ * An access link is /api/v1/access/agents.md#<code> (before: /api/v1/access/<code>/…); the code after # never reaches the Worker
+ * in a request, but a link pasted into a field that is logged (logError) would. The same pattern as reports.ts redactTokens.
+ */
+export const redactLog = (line: string) => line
+    .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1…')
+    .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1…')

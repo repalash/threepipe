@@ -6,9 +6,11 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
+## [0.3.4] - 2026-12-01
 
-- NA
+### Fixed
+
+- `TilesRendererPlugin`: `CesiumIonAuthPlugin: true` in the import options threw (the plugin needs `{apiToken}`); only the object form adds the plugin
 
 ## [0.3.3] - 2026-10-23
 
@@ -24,6 +26,6 @@ All notable changes to this plugin will be documented in this file.
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/3d-tiles-renderer
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/3d-tiles-renderer
 [0.3.3]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-3d-tiles-renderer-0.3.3
 [0.3.2]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-3d-tiles-renderer-0.3.2

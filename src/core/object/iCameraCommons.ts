@@ -1,9 +1,16 @@
 import {iObjectCommons} from './iObjectCommons'
-import {Camera, IUniform, Object3D, Vector3} from 'three'
+import {Camera, IUniform, Matrix4, Object3D, Vector3} from 'three'
 import type {ICamera, ICameraEventMap, ICameraSetDirtyOptions} from '../ICamera'
 import {CameraView, ICameraView} from '../camera/CameraView'
 import {Box3B} from '../../three/math/Box3B'
 import {getFittingDistance} from '../../three/utils/camera'
+import {worldToLocalQuaternion} from '../../three/utils/misc'
+import {cameraLooksAtTargetOnDirty} from '../camera/cameraLooksAtTarget'
+
+/** The distance of a camera's target while controls without a target move it, and the target last put there */
+interface TargetAhead {distance: number, target: Vector3}
+const targetAhead = new WeakMap<ICamera, TargetAhead>()
+const cameraPosition = new Vector3()
 
 export const iCameraCommons = {
     setDirty: function(this: ICamera, options?: ICameraSetDirtyOptions): void {
@@ -30,10 +37,14 @@ export const iCameraCommons = {
             this.controls.target.copy(this.target)
             // this.controls.update() // this should be done automatically postFrame
         }
-        // if (!this.controls || !this.controls.enabled) {
-        else if (this.userData.autoLookAtTarget) {
+        // controls without a target (first person, pointer lock, device orientation) turn the camera themselves: while the
+        // user can use them, looking at the target would undo each turn
+        else if (cameraLooksAtTargetOnDirty(this)) {
             this.lookAt(this.target)
         }
+        // set from outside (setView, fitObject, an animation, the app): the distance to the target that controls without a
+        // target keep is the one now, also when the target itself is the same
+        if (changeKey !== 'controls' && this.controls && !this.controls.target && targetAhead.has(this)) iCameraCommons.rememberTargetDistance.call(this)
         // todo refresh target on rotation change if autoLookAtTarget is false? (calculate distanceToTarget from the current/prev target and position
 
         this.dispatchEvent({...options, type: 'update', bubbleToParent: false, camera: this}) // does not bubble
@@ -86,6 +97,39 @@ export const iCameraCommons = {
         // todo
         this.uiConfig?.uiRefresh?.(true, 'postFrame', 1)
     },
+    /**
+     * For controls without a target (first person, pointer lock, device orientation), which turn and move the camera
+     * themselves: puts the camera's target straight ahead of it, so that looking at the target (when interactions are
+     * off, at the start of an animation) keeps the view.
+     *
+     * The target keeps the same distance from the camera while it turns and walks: the distance it had when these
+     * controls first moved the camera, or after it was last set from outside (setView, fitObject, an animation).
+     */
+    keepTargetAhead: function(this: ICamera) {
+        this.getWorldPosition(cameraPosition)
+
+        // the target is not the one put here last time: someone set it, keep how far it is now
+        const last = targetAhead.get(this)
+        const state = last && last.target.equals(this.target) ? last : iCameraCommons.rememberTargetDistance.call(this)
+
+        // straight ahead of the camera, at that distance
+        this.getWorldDirection(this.target).multiplyScalar(state.distance).add(cameraPosition)
+        state.target.copy(this.target)
+    },
+
+    /**
+     * Remembers how far the target is from the camera (4 if it is at the camera), the distance that
+     * {@link keepTargetAhead} keeps. The camera calls it when it makes controls without a target, before they move it,
+     * and {@link setDirty} when the camera or its target is set from outside.
+     */
+    rememberTargetDistance: function(this: ICamera): TargetAhead {
+        let state = targetAhead.get(this)
+        if (!state) targetAhead.set(this, state = {distance: 0, target: new Vector3()})
+        state.distance = this.target.distanceTo(this.getWorldPosition(cameraPosition)) || 4
+        state.target.copy(this.target)
+        return state
+    },
+
     refreshTarget: function(this: ICamera, distanceFromTarget = 4, setDirty = true) {
         if (this.controls?.enabled && this.controls.target) {
             if (this.controls.target !== this.target) this.target.copy(this.controls.target)
@@ -194,9 +238,17 @@ export const iCameraCommons = {
 
     setView: function<T extends ICameraView = CameraView>(this: ICamera, view: T): void {
         this.position.copy(view.position)
-        this.target.copy(view.target)
+        this.target.copy(view.target) // always in world space
         // this.up.copy(view.up)
         this.quaternion.copy(view.quaternion)
+        // a view in world space (getView(true), the default) for a camera under a parent: its position and rotation in
+        // the parent's space, as getView made them from
+        const parent = this.parent
+        if (parent && view.isWorldSpace !== false) {
+            parent.updateWorldMatrix(true, false)
+            parent.worldToLocal(this.position)
+            worldToLocalQuaternion(parent, this.quaternion)
+        }
         this.zoom = view.zoom
         this.setDirty()
     },
@@ -227,6 +279,8 @@ export const iCameraCommons = {
         view.target.copy(center)
         const direction = new Vector3().subVectors(view.target, view.position).normalize()
         view.position.copy(direction.multiplyScalar(-distance).add(view.target))
+        // face the target here: setDirty does not turn the camera to it while controls without a target are in use
+        view.quaternion.setFromRotationMatrix(new Matrix4().lookAt(view.position, view.target, this.up))
         this.setView(view)
     },
 

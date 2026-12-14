@@ -27,6 +27,14 @@ export interface MaterialExtension{
     extraDefines?: Record<string, ValOrFunc<number|string|undefined|boolean>>;
 
     /**
+     * Defines that the extension sets on the material itself (in {@link onObjectRender} or {@link shaderExtender}), not
+     * through {@link extraDefines}. When the extension is removed from a material, these and the keys of
+     * {@link extraDefines} are removed from its defines, except the ones that another extension still on the material
+     * lists too, so the material compiles as without the extension.
+     */
+    ownedDefines?: ValOrFunc<string[]>;
+
+    /**
      * Custom callback to extend/modify/replace shader code and other shader properties
      * @param shader
      * @param material
@@ -102,7 +110,7 @@ export interface MaterialExtension{
      * Custom callback to run code when this material extension is unregistered from a material.
      * @param material
      */
-    onUnregister?: (material: IMaterial) => void // when this extension is registered to a material
+    onUnregister?: (material: IMaterial) => void // when this extension is removed from a material
 
     /**
      * Function to check if this material extension is compatible with the given material.

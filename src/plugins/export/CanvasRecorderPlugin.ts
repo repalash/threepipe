@@ -1,5 +1,5 @@
 import {Spherical} from 'three'
-import {getOrCall, onChange, PartialRecord, serialize, timeout} from 'ts-browser-helpers'
+import {getOrCall, onChange, serialize, timeout} from 'ts-browser-helpers'
 import {generateUiConfig, UiObjectConfig} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, type ThreeViewer} from '../../viewer'
 import type {IConvergedCanvasRecorder, ProgressivePlugin} from '../pipeline/ProgressivePlugin'
@@ -9,8 +9,10 @@ import type {AnimationResult, PopmotionPlugin} from '../animation/PopmotionPlugi
 import type {AnimationObjectPlugin} from '../animation/AnimationObjectPlugin'
 import type {FileTransferPlugin} from './FileTransferPlugin'
 import {type Easing, EasingFunctions} from '../../utils/animation'
-import type {ICanvasRecorder} from '../../utils/canvas-recorder/ACanvasRecorder'
+import type {CanvasFrameSink, CanvasRecorderOptions, ICanvasRecorder} from '../../utils/canvas-recorder/ACanvasRecorder'
 import {ImageSequenceRecorder} from '../../utils/canvas-recorder/ImageSequenceRecorder'
+import {ZipFrameSink} from '../../utils/canvas-recorder/ZipFrameSink'
+import {DirectoryFrameSink} from '../../utils/canvas-recorder/DirectoryFrameSink'
 import {CanvasMediaRecorder} from '../../utils/canvas-recorder/CanvasMediaRecorder'
 import {FFMPEGRecorder} from '../../utils/canvas-recorder/FFMPEGRecorder'
 import {RemovalWaits} from '../../utils/canvas-recorder/RemovalWaits'
@@ -18,10 +20,17 @@ import {RemovalWaits} from '../../utils/canvas-recorder/RemovalWaits'
 /** A listener of {@link CanvasRecorderPlugin} on one of its recorders: the event type and the listener */
 type RecorderListener = [string, (e: any) => void]
 
+/** The keys of registered recorders, apart from the built-in ones */
+const REGISTERED = 'registered:'
+
+/** Makes a recorder for {@link CanvasRecorderPlugin.registerRecorder} */
+export type CanvasRecorderFactory = (canvas: HTMLCanvasElement, options: Partial<CanvasRecorderOptions>) => ICanvasRecorder
+
 export interface CanvasRecorderPluginEventMap extends AViewerPluginEventMap {
     start: object
     stop: object
-    error: object
+    /** A recording failed; `error` is why (an Error, or the recorder's error event), when the recorder says */
+    error: {error?: unknown}
     // eslint-disable-next-line @typescript-eslint/naming-convention
     'encode-progress': {progress: number, frame: number, totalFrames: number}
 }
@@ -70,7 +79,26 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
     @serialize()
         videoFrameRate = 30
 
-    private _recorders: PartialRecord<'ffmpeg.js' | 'canvas-media' | 'image', ICanvasRecorder> = {}
+    /**
+     * Where the frames of an image sequence go. Default: a folder the user picks ({@link DirectoryFrameSink}) in a browser
+     * that can (Chromium), and one zip download ({@link ZipFrameSink}) in the others (Safari, Firefox). A zip works in every
+     * browser, and holds the frames in memory until the end; a function or your own
+     * {@link ICanvasFrameSink} can send them to a server or memory. In converge mode the next frame waits for the sink.
+     * A failure is reported when the recording stops. Not saved with the plugin's settings.
+     */
+    @onChange(CanvasRecorderPlugin.prototype.refreshRecorderOptions)
+        frameSink: CanvasFrameSink | undefined = undefined
+
+    /**
+     * A failed recording shows why in a toast (`viewer.dialog.toast`, where the viewer's dialog has toasts), like a
+     * browser that can't save to a folder or a write that failed. Cancelling the folder picker shows none. The `error`
+     * event and a rejected {@link record} report it in code either way. The toast options have `source: 'CanvasRecorder'`
+     * and `error`, the error of the recorder, for an app that wraps `toast` (`ThreeViewer.Dialog`).
+     */
+    toastErrors = true
+
+    private _recorders: Record<string, ICanvasRecorder> = {}
+    private _registeredRecorders = new Map<string, {factory: CanvasRecorderFactory, match: (mimeType: string) => boolean, ui?: {label: string, mimeType: string}}>()
     /** The listeners of the plugin on each recorder that it made ({@link _getRecorder}) */
     private _recorderListeners = new Map<ICanvasRecorder, RecorderListener[]>()
     private _recorder?: ICanvasRecorder
@@ -165,8 +193,12 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
             return
         }
         this._optionsPending = false
-        let recorderType: 'ffmpeg.js' | 'canvas-media' | 'image' = 'image'
-        if (this.mimeType === 'video/mp4') {
+        // the last one registered for this format, else the built-in one
+        const registered = [...this._registeredRecorders].reverse().find(([, r]) => r.match(this.mimeType))?.[0]
+        let recorderType = 'image'
+        if (registered) {
+            recorderType = REGISTERED + registered
+        } else if (this.mimeType === 'video/mp4') {
             recorderType = 'ffmpeg.js'
         } else if (this.mimeType === 'auto') {
             recorderType = 'canvas-media'
@@ -179,8 +211,87 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
             frameRate: this.videoFrameRate,
             mimeType: this.mimeType,
             stepMode: this.convergeMode,
+            frameSink: this.frameSink,
         })
         this.uiConfig.uiRefresh?.(true, 'postFrame')
+    }
+
+    /**
+     * Adds a recorder, for a new output with no change to this plugin. It's used when {@link mimeType} matches, and over
+     * the built-in ones. The last one registered for a format wins. Not while a recording runs.
+     * @param name - unique; registering a name again replaces that recorder
+     * @param factory - makes the recorder from the viewer's canvas, once, when it's first needed
+     * @param match - which values of {@link mimeType} it records. Default: the one equal to `name`
+     * @param ui - an entry in the format list of the plugin's UI: its label and the {@link mimeType} it sets
+     * @returns false when a recording runs, and nothing changed
+     */
+    registerRecorder(name: string, factory: CanvasRecorderFactory, match: (mimeType: string) => boolean = m => m === name, ui?: {label: string, mimeType: string}): boolean {
+        if (!this._releaseRecorderNamed(name)) return false
+        // to the end of the order, so it wins over the ones registered before (a Map keeps the place of a key it has)
+        this._registeredRecorders.delete(name)
+        this._registeredRecorders.set(name, {factory, match, ui})
+        this.refreshRecorderOptions()
+        this._refreshUi()
+        return true
+    }
+
+    /**
+     * Removes a recorder added with {@link registerRecorder}. Not while a recording runs.
+     * @returns false when a recording runs, or nothing has that name
+     */
+    unregisterRecorder(name: string): boolean {
+        if (!this._registeredRecorders.has(name) || !this._releaseRecorderNamed(name)) return false
+        this._registeredRecorders.delete(name)
+        this.refreshRecorderOptions()
+        this._refreshUi()
+        return true
+    }
+
+    /** The formats of the UI: the built-in ones, the registered ones with a label, and a value set from code */
+    private _formatOptions() {
+        const options: {label: string, value: string}[] = [
+            {label: 'Auto Video (x264)', value: 'auto'},
+            {label: 'PNG sequence', value: 'image/png'},
+            {label: 'JPEG sequence', value: 'image/jpeg'},
+            {label: 'WEBP sequence', value: 'image/webp'},
+            {label: 'MP4 Video (ffmpeg)', value: 'video/mp4'},
+        ]
+        for (const {ui} of this._registeredRecorders.values()) {
+            if (ui && !options.some(o => o.value === ui.mimeType)) options.push({label: ui.label, value: ui.mimeType})
+        }
+        if (!options.some(o => o.value === this.mimeType)) options.push({label: this.mimeType, value: this.mimeType})
+        return options
+    }
+
+    /** Disposes the recorder made under this name, if any. False when a recording runs. */
+    private _releaseRecorderNamed(name: string): boolean {
+        if (this._recorderBusy()) {
+            this._viewer?.console.warn('CanvasRecorderPlugin: recorders cannot change during a recording')
+            return false
+        }
+        const recorder = this._recorders[REGISTERED + name]
+        if (!recorder) return true
+        this._releaseRecorder(recorder)
+        delete this._recorders[REGISTERED + name]
+        if (this._recorder === recorder) this._recorder = undefined
+        return true
+    }
+
+    /** Disposes a recorder and takes the plugin's listeners off it */
+    /** A recorder is being let go: the error that ends its start is not a failure to show */
+    private _releasing = false
+
+    private _releaseRecorder(recorder: ICanvasRecorder) {
+        this._releasing = true
+        try {
+            recorder.dispose()
+        } finally {
+            this._releasing = false
+        }
+        // after the dispose, whose own events still come here: an event that the disposed recorder sends later
+        // (e.g. the native stop of a MediaRecorder) does not reach a recording after an add again
+        this._recorderListeners.get(recorder)?.forEach(([event, listener]) => recorder.removeEventListener(event, listener))
+        this._recorderListeners.delete(recorder)
     }
 
     onAdded(viewer: ThreeViewer): void {
@@ -332,6 +443,7 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.renderManager.stopRenderingWhenHidden?.(CanvasRecorderPlugin.PluginType)
         viewer.renderManager.removeEventListener('preRender', this._preRender)
         viewer.removeEventListener('postRender', this._postRender)
         viewer.removeEventListener('postFrame', this._postFrame)
@@ -341,11 +453,7 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
         this._removalWaits.endAll()
         // each recorder once (the current one is one of them, unless a subclass made it)
         new Set([this._recorder, ...Object.values(this._recorders)]).forEach(r => {
-            if (!r) return
-            r.dispose()
-            // after the dispose, whose own events still come here: an event that the disposed recorder sends later
-            // (e.g. the native stop of a MediaRecorder) does not reach a recording after an add again
-            this._recorderListeners.get(r)?.forEach(([event, listener]) => r.removeEventListener(event, listener))
+            if (r) this._releaseRecorder(r)
         })
         this._recorderListeners.clear()
         // a disposed recorder (an ended MP4 worker) is not used again: an add makes new ones
@@ -410,9 +518,10 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
                         reject(e)
                     }
                 }
-                const listenerError = async() => {
+                // a failed recording rejects with its error; a removal before the start with nothing
+                const listenerError = async(e?: {error?: unknown}) => {
                     listener2()
-                    reject()
+                    reject(e?.error)
                 }
                 this.addEventListener('start', listenerStart)
                 this.addEventListener('stop', listener2)
@@ -525,11 +634,16 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
                     noStep = 0
                     busyUntil = 0
                 } else if (!this.canRecordFrame()) {
-                    // the browser recorder records a frame for a frame time of the video, which fast loops pass in more
-                    // than maxFrameCount frames: the scene is converged
-                    const t = performance.now()
-                    if (!busyUntil) busyUntil = t + 2000 / fps
-                    else if (t > busyUntil) noStep++
+                    if (this._recorder?.isWriting?.()) {
+                        // a frame sink still writes (an upload): no frame is taken until it is done, however long
+                        busyUntil = 0
+                    } else {
+                        // the browser recorder records a frame for a frame time of the video, which fast loops pass in
+                        // more than maxFrameCount frames: the scene is converged
+                        const t = performance.now()
+                        if (!busyUntil) busyUntil = t + 2000 / fps
+                        else if (t > busyUntil) noStep++
+                    }
                 } else {
                     busyUntil = 0
                     noStep++
@@ -583,8 +697,14 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
                     // the last pose converged while the browser recorder still recorded a frame: a still loop takes it once
                     // the recorder is ready. The recorder ends its frame within a frame time of the video, which fast loops
                     // can pass in fewer than max loops.
-                    const readyBy = performance.now() + 2000 / (this._active ?? this).videoFrameRate
+                    const frameTime = 1000 / (this._active ?? this).videoFrameRate
+                    let readyBy = performance.now() + 2 * frameTime
                     for (let i = 0; this._uncapturedRender && this._rendering() && this._recorder?.isRecording() && (i < max || performance.now() < readyBy); i++) {
+                        // a frame sink still writes the frame before (an upload): the last pose waits for it, however long
+                        if (this._recorder?.isWriting?.()) {
+                            i = 0
+                            readyBy = performance.now() + 2 * frameTime
+                        }
                         await this._nextFrame()
                         if (removed()) return undefined
                     }
@@ -667,16 +787,24 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
                 type: 'dropdown',
                 label: 'Mime type',
                 property: [this, 'mimeType'],
-                children: ([
-                    ['Auto Video (x264)', 'auto'],
-                    ['PNG sequence', 'image/png'],
-                    ['JPEG sequence', 'image/jpeg'],
-                    ['WEBP sequence', 'image/webp'],
-                    ['MP4 Video (ffmpeg)', 'video/mp4'],
-                ] as [string, string][]).map(value => ({
-                    label: value[0],
-                    value: value[1],
-                })),
+                children: [() => this._formatOptions()],
+            },
+            {
+                // an image sequence: a folder needs a browser with a folder picker (Chromium); a zip works in all
+                type: 'dropdown',
+                label: 'Save frames to',
+                hidden: () => !this.mimeType.startsWith('image/'),
+                // no sink set: the default, a folder where the browser can pick one, else a zip
+                getValue: () => this.frameSink instanceof ZipFrameSink ? 'zip' : this.frameSink ? 'custom' : DirectoryFrameSink.supported ? 'folder' : 'zip',
+                setValue: (v: string) => {
+                    if (v === 'zip') this.frameSink = new ZipFrameSink()
+                    else if (v === 'folder') this.frameSink = undefined
+                },
+                children: [() => [
+                    ...DirectoryFrameSink.supported ? [{label: 'Folder', value: 'folder'}] : [],
+                    {label: 'Zip download', value: 'zip'},
+                    ...this.frameSink && !(this.frameSink instanceof ZipFrameSink) ? [{label: 'Custom', value: 'custom'}] : [],
+                ]],
             },
             {
                 type: 'folder',
@@ -877,15 +1005,33 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
     }
 
     /** A recorder event can come after a removal (a recording that a dispose stops): there is no indicator then */
+    /** A failed recording shows why, see {@link toastErrors} */
+    private _toastError(error: unknown) {
+        const viewer = this._viewer
+        if (!this.toastErrors || this._releasing || !viewer) return
+        // a MediaRecorder's error event holds its error
+        const e: any = (error as any)?.error ?? error
+        if (e?.name === 'AbortError') return // the folder picker was cancelled
+        viewer.dialog.toast?.('Canvas Recorder: ' + (e?.message || String(e ?? 'the recording failed')), {kind: 'error', container: viewer.container, source: CanvasRecorderPlugin.PluginType, error: e})
+    }
+
     private _showIndicator(visible: boolean) {
         if (this._recordIndicator) this._recordIndicator.style.visibility = visible ? 'visible' : 'hidden'
     }
 
-    protected _getRecorder(type: 'ffmpeg.js' | 'canvas-media' | 'image') {
+    protected _getRecorder(type: string) {
         if (!this._viewer) throw new Error('No viewer')
         if (this._recorders[type]) return this._recorders[type]
         let recorder: ICanvasRecorder
-        if (type === 'canvas-media')
+        // a registered recorder has its own names: one called `image` doesn't replace the built-in image recorder
+        const registered = type.startsWith(REGISTERED) ? this._registeredRecorders.get(type.slice(REGISTERED.length)) : undefined
+        if (registered)
+            recorder = registered.factory(this._viewer.canvas, {
+                frameRate: this.videoFrameRate,
+                mimeType: this.mimeType,
+                stepMode: this.convergeMode,
+            })
+        else if (type === 'canvas-media')
             recorder = new CanvasMediaRecorder(this._viewer.canvas, {
                 frameRate: this.videoFrameRate,
                 mimeType: this.mimeType,
@@ -905,21 +1051,30 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
         const listeners: RecorderListener[] = [
             ['starting', () => this._stateChange(false)],
             ['recording', () => {
+                // a hidden tab doesn't pause the recording
+                this._viewer?.renderManager?.keepRenderingWhenHidden?.(CanvasRecorderPlugin.PluginType)
                 this._showIndicator(true)
                 this.dispatchEvent({type: 'start'})
                 this._stateChange(!this._convergeNow)
             }],
             // an error ends the recording too: the indicator hides and the viewer stops rendering every frame for it
-            ['error', () => {
+            ['error', (e) => {
+                this._viewer?.renderManager?.stopRenderingWhenHidden?.(CanvasRecorderPlugin.PluginType)
+                this._toastError(e.error)
                 this._active = undefined
                 if (this._optionsPending) this.refreshRecorderOptions()
                 this._showIndicator(false)
-                this.dispatchEvent({type: 'error'})
+                this.dispatchEvent({type: 'error', error: e.error})
                 this._stateChange(false)
             }],
-            ['paused', () => this._stateChange(false)],
+            // a paused recording takes no frames: no rendering in a hidden tab for it (a resume holds it again)
+            ['paused', () => {
+                this._viewer?.renderManager?.stopRenderingWhenHidden?.(CanvasRecorderPlugin.PluginType)
+                this._stateChange(false)
+            }],
             // ['resume', () => this._stateChange(!this.convergeMode)],
             ['stopped', () => {
+                this._viewer?.renderManager?.stopRenderingWhenHidden?.(CanvasRecorderPlugin.PluginType)
                 this._active = undefined
                 if (this._optionsPending) this.refreshRecorderOptions()
                 this._showIndicator(false)

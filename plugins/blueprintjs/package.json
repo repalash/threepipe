@@ -1,15 +1,15 @@
 {
     "name": "@threepipe/plugin-blueprintjs",
     "description": "Blueprint.js UI Plugin for ThreePipe",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "devDependencies": {
-        "uiconfig-blueprint": "0.1.0-dev.18"
+        "uiconfig-blueprint": "0.1.0-dev.20"
     },
     "dependencies": {
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "uiconfig-blueprint": "0.1.0-dev.18",
+        "uiconfig-blueprint": "0.1.0-dev.20",
         "threepipe": ">=0.4.0"
     },
     "exports": {

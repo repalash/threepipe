@@ -22,6 +22,8 @@ By default, these files are loaded from one of the reliable CDNs, or from [three
 
 ### Core
 
+- `BVHPlugin.LIBRARY_MODULE` - The module specifier the BVHPlugin's default loader imports three-mesh-bvh from (a native `import()`, not bundled). Map it in an import map, set a full URL, or pass the module to the plugin instead (`{lib}` or `{load: () => import('three-mesh-bvh')}`).
+  - Default: `three-mesh-bvh`
 - `DRACOLoader2.DRACO_LIBRARY_PATH` - The URL to the Draco decoder/encoder library used for loading compressed 3D models.
   - Default: `https://cdn.jsdelivr.net/gh/google/draco@1.5.6/javascript/`
   - Alternatives:
@@ -151,7 +153,6 @@ These files are used in the examples for testing and development. Not to be used
   - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/ldraw/officialLibrary/models/car.ldr_Packed.mpd
   - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/mdd/cube.mdd
   - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/pcd/binary/Zaghetto.pcd
-  - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/tilt/BRUSH_DOME.tilt
   - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vox/monu10.vox
   - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vrml/meshWithTexture.wrl
   - https://cdn.jsdelivr.net/gh/repalash/three.js-modded@v0.157.1004/examples/models/vtk/bunny.vtk
