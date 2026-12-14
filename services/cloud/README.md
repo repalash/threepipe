@@ -118,7 +118,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file |
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
-| `/drive`, `/reports`, `/account` | browser | the drive, reports (with project settings) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
+| `GET /api/v1/findings[?deleted=1]`, `GET /api/v1/findings/text/<path>` | staff (session or key) | the files under `s/report/` (bug write-ups, plans, notes: `src/findings.ts`), newest first; one as text (text files up to 2 MB, with its ETag) |
+| `/drive`, `/reports`, `/findings`, `/account` | browser | the drive, reports (with project settings), findings (staff: search the `s/report/` files) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
 | `/samples` | anyone | the sample asset catalog to browse, search and filter, with a live 3D view of an asset (`src/samples.ts`; its scripts from `/samples/lib/`, built with the Worker, so its own content-security policy) |
 | `GET /api/v1/catalog/assets?kind&source&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count` | anyone | catalog cards (no metadata) → `{items, next, total?}`: `kind` model, material, environment, texture or page, `source` who made it, `status` ok by default (or wip, broken; hidden, pending and all for admins), `tag` repeats (all of them), `not_tag` (none of them), `key` (`<source>/<name>`, up to 100), `q` in the label or name, or a whole tag or facet value (`q=gothic` finds `style:gothic`), `order` name, created, size, triangles (`-` for descending), `limit` up to 100 (50), `cursor` the `next` of the last page, `count=1` adds the number of matches |
 | `GET /api/v1/catalog/assets/<source>/<name>`, `…/files` | anyone | one asset with its metadata, files (the default first), tags, parts (the textures in its file) and links (`uses`, `used_by`); or only its files |
@@ -272,7 +273,15 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 - R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
   R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
-  2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw.
+  2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw. A video in it plays: `![caption](clip.mp4)`
+  or a raw `<video>`. A video (`.mp4 .m4v .webm .mov`) opened in a browser gets a player page the same way
+  (`src/video.js`, from ij-share); its `<video>`, curl and `?raw=1` get the file.
+- One byte range per request (a video seeking, a resumed download): checked against the size before R2 is read
+  (`src/range.ts`), `206` with `content-range`, `416` with `bytes */<size>` for a range past the end, several ranges or
+  a malformed one (R2 would answer those with the whole object). The read is pinned to the version the size is of
+  (`If-Match` its ETag), and evaluated again when an upload replaced the file in between. An `If-Range` that is not the
+  current ETag gets the whole file. Deployed, the edge cache answers ranges of public files itself, from the whole file
+  it stores (below).
 - Drive (`src/drive.ts`): each upload is an item, R2 keys `d/<handle>/<item id>/<name at upload | relative path>`
   that never change; folders and names are D1 labels (rename/move = one row; a path is one recursive query). A private
   item is read through `files…/t/<exp>.<hmac>/d/<handle>/<item>/…` (covers the whole item, so relative files load; no
@@ -309,7 +318,9 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   | `s/ b/ p/` files | `public, max-age=60` | `max-age=60` | the scope: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` |
   | a 404 or 410 there | `no-store` | `max-age=60` | the scope |
   | `d/`, `t/` (drive) | `private` | not stored | |
-  | `.md` files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page) | | |
+  | `.md` and video files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page or the player), drive files too | `no-store` for an answer decided by the User-Agent (an HTML `Accept`, no `Sec-Fetch-Dest`) | |
+  | the rendered `.md` page, the video player page | `private, no-cache`, `Vary: Accept, Sec-Fetch-Dest, User-Agent` | not stored | |
+  | a `Range` (`206`, `416`) | the file's; a `416` `private` | never stored: the edge asks the Worker for the whole file without the `Range`, stores that and slices it | |
   | catalog reads (`/api/v1/table/threepipe_asset*`, anonymous) | `public, max-age=60` | `max-age=86400, stale-while-revalidate=3600` | `catalog` |
   | everything else without its own `Cache-Control` | `private` | not stored | |
 
