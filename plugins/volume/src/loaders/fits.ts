@@ -115,8 +115,15 @@ export function readFits(buffer: ArrayBuffer, options: ReadFitsOptions = {}): Vo
     let bytes: Uint8Array = new Uint8Array(buffer)
     if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes)
     const hdus = fitsHdus(bytes)
-    const index = options.hdu ?? hdus.findIndex(h => h.axes.length >= 2 && h.axes[0] > 0 && !(h.header.get('XTENSION') === 'BINTABLE'))
+    // images: the primary HDU and IMAGE extensions (IUEIMAGE, the old name, FITS 4.0 section 7.1); tables (TABLE,
+    // BINTABLE) have axes too, of bytes
+    const isImage = (h: typeof hdus[number]) => {
+        const x = h.header.get('XTENSION')
+        return x === undefined || x === 'IMAGE' || x === 'IUEIMAGE'
+    }
+    const index = options.hdu ?? hdus.findIndex(h => isImage(h) && h.axes.length >= 2 && h.axes[0] > 0)
     const hdu = hdus[index]
+    if (hdu && !isImage(hdu)) throw new Error('FITS: HDU ' + index + ' is a ' + hdu.header.get('XTENSION') + ', not an image')
     if (!hdu) {
         const tiled = hdus.some(h => h.header.get('ZIMAGE') === true)
         throw new Error(tiled ? 'FITS: tile-compressed images (fpack, .fz) are not supported' : 'FITS: no image in the file')

@@ -45,5 +45,21 @@ for k in range(Z):
     tifffile.imwrite('slices/slice_%03d.tif' % (k + 1), sl[k], metadata=None)
 record('slices', sl, [1, 1, 1], 'px')
 
+# single images in other photometric models, read as RGB(A) textures; the reference is Pillow's RGB, CMYK is turned
+# into RGB as geotiff does (r = (1 - c) (1 - k), TIFF defines no colour conversion for it)
+from PIL import Image
+pal_idx = rng.integers(0, 4, (Y, X)).astype(np.uint8)
+cmap = np.zeros((3, 256), np.uint16)
+cmap[:, :4] = (np.array([[0, 0, 0], [65535, 0, 0], [0, 32768, 65535], [65535, 65535, 0]]).T)
+tifffile.imwrite('palette.tif', pal_idx, photometric='palette', colormap=cmap, metadata=None)
+grey = rng.integers(0, 255, (Y, X)).astype(np.uint8)
+tifffile.imwrite('white.tif', grey, photometric='miniswhite', metadata=None)
+cmyk = rng.integers(0, 255, (Y, X, 4)).astype(np.uint8)
+tifffile.imwrite('cmyk.tif', cmyk, photometric='separated', metadata=None)
+for name in ['palette.tif', 'white.tif']:
+    out[name] = {'size': [X, Y], 'rgb': [int(c) for c in np.asarray(Image.open(name).convert('RGB'))[3, 4]], 'probe': [4, 3]}
+c, m, y, k = (cmyk[3, 4].astype(np.float64) / 255)
+out['cmyk.tif'] = {'size': [X, Y], 'rgb': [round(255 * (1 - c) * (1 - k)), round(255 * (1 - m) * (1 - k)), round(255 * (1 - y) * (1 - k))], 'probe': [4, 3]}
+
 json.dump(out, open('expect.json', 'w'), indent=1)
 print({k: v['size'] for k, v in out.items()})

@@ -57,6 +57,23 @@ describe('TIFF', () => {
         expect(tex.colorSpace).toBe('srgb')
     })
 
+    for (const name of ['palette.tif', 'white.tif', 'cmyk.tif']) {
+        test(`${name}: the texture follows the photometric interpretation (review fixes #359)`, async() => {
+            const e = expected[name]
+            const tex = await readTiffTexture(await lib.fromArrayBuffer(buffer(name)))
+            const [x, y] = e.probe, [w, h] = e.size
+            const o = ((h - 1 - y) * w + x) * 4
+            const px = Array.from((tex.image.data as Uint8Array).slice(o, o + 4))
+            for (let i = 0; i < 3; i++) expect(Math.abs(px[i] - e.rgb![i])).toBeLessThanOrEqual(1)
+            expect(px[3]).toBe(255)
+        })
+    }
+
+    test('a stack read at a field index keeps it, for saving (review fixes #359)', async() => {
+        const d = await readTiffVolume(await lib.fromArrayBuffer(buffer('stack.ome.tif')), {frame: 3})
+        expect(d.fieldIndex).toBe(3)
+    })
+
     test('numbered slices make one stack', async() => {
         const e = expected.slices
         const pages = []

@@ -55,5 +55,11 @@ record('int64.fits')
 fits.PrimaryHDU(rng.integers(0, 255, (Z, Y, X)).astype(np.uint8)).writeto('uint8.fits', overwrite=True)
 record('uint8.fits')
 
+# an empty primary HDU, an ASCII table (it has 2 axes too), then the image: the image is read
+img = rng.random((Z, Y, X)).astype(np.float32)
+cols = fits.ColDefs([fits.Column(name='name', format='A8', array=np.array(['abcdefgh'] * 6)), fits.Column(name='v', format='E12.4', array=np.arange(6.0))])
+fits.HDUList([fits.PrimaryHDU(), fits.TableHDU.from_columns(cols), fits.ImageHDU(img)]).writeto('table_first.fits', overwrite=True)
+record('table_first.fits', hdu=2)
+
 json.dump(out, open('expect.json', 'w'), indent=1)
 print({k: (v['size'], v['blanks']) for k, v in out.items()})

@@ -29,6 +29,10 @@ describe('FITS', () => {
         })
     }
 
+    test('a table is not read as an image (review fixes #359)', () => {
+        expect(() => readFits(buffer('table_first.fits'), {hdu: 1})).toThrow(/TABLE, not an image/)
+    })
+
     test('types: unsigned conventions stay unsigned, the header keeps its keywords', () => {
         expect(readFits(buffer('uint16.fits')).data).toBeInstanceOf(Uint16Array)
         expect(readFits(buffer('uint8.fits')).data).toBeInstanceOf(Uint8Array)

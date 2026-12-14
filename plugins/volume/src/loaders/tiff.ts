@@ -23,6 +23,7 @@ export interface GeoTiffImage {
     getBitsPerSample(sample?: number): number
     fileDirectory: Record<string, any> & {getValue?(name: string): any, loadValue?(name: string): Promise<any>}
     readRasters(options?: {interleave?: boolean, samples?: number[]}): Promise<TypedArray | TypedArray[]>
+    readRGB(options?: {interleave?: boolean, enableAlpha?: boolean}): Promise<TypedArray | TypedArray[]>
 }
 
 /**
@@ -211,7 +212,10 @@ export async function readTiffVolume(tiff: GeoTiff, options: ReadTiffOptions = {
         const r = await img.readRasters({samples: [samples > 1 ? frame : 0]})
         pages.push(Array.isArray(r) ? r[0] : r)
     }
-    return stackPages(pages, layout, 'TIFF')
+    const res = stackPages(pages, layout, 'TIFF')
+    // saved with the volume, to read the same one when the scene is opened again
+    res.fieldIndex = frame
+    return res
 }
 
 /**
@@ -236,22 +240,44 @@ export function stackPages(pages: TypedArray[], layout: TiffLayout, what = 'TIFF
     return res
 }
 
+// PhotometricInterpretation (TIFF 6.0, section 3 and 21-23)
+const WhiteIsZero = 0, BlackIsZero = 1, RGB = 2
+
 /**
  * A single TIFF image as a texture: 8-bit images as sRGB RGBA bytes, others as linear RGBA floats (integers over their
- * type's range). The rows are turned so the texture is the right way up, as images from the browser are.
+ * type's range). Grey (BlackIsZero, WhiteIsZero) and RGB images keep their precision; palette, CMYK, YCbCr and CIELab
+ * images are turned into 8-bit RGB by geotiff (`readRGB`). The rows are turned so the texture is the right way up, as
+ * images from the browser are.
  */
 export async function readTiffTexture(tiff: GeoTiff): Promise<DataTexture> {
     const img = await tiff.getImage(0)
-    const w = img.getWidth(), h = img.getHeight(), spp = img.getSamplesPerPixel()
-    const bits = img.getBitsPerSample(0)
-    const r = await img.readRasters({interleave: true}) as TypedArray
+    const w = img.getWidth(), h = img.getHeight()
+    const pi = await tag(img, 'PhotometricInterpretation') ?? BlackIsZero
+    let spp = img.getSamplesPerPixel()
+    let bits = img.getBitsPerSample(0)
+    let r: TypedArray
+    if (pi === WhiteIsZero || pi === BlackIsZero || pi === RGB) r = await img.readRasters({interleave: true}) as TypedArray
+    else {
+        // RGB bytes, with the alpha of the extra samples
+        r = await img.readRGB({interleave: true, enableAlpha: true}) as TypedArray
+        spp = r.length / (w * h)
+        bits = 8
+    }
     const byte = bits === 8 && (r instanceof Uint8Array || r instanceof Uint8ClampedArray)
-    const max = r instanceof Uint16Array ? 65535 : r instanceof Int16Array ? 32767 : r instanceof Uint32Array ? 4294967295 : r instanceof Int32Array ? 2147483647 : 1
+    // integers over the range of their bits (12-bit samples in 16-bit arrays: 4095 is white)
+    const unsigned = r instanceof Uint16Array || r instanceof Uint32Array
+    const signed = r instanceof Int16Array || r instanceof Int32Array
+    const max = unsigned ? 2 ** bits - 1 : signed ? 2 ** (bits - 1) - 1 : 1
     const out = byte ? new Uint8Array(w * h * 4) : new Float32Array(w * h * 4)
     const one = byte ? 255 : 1
+    // WhiteIsZero: 0 is white (the grey sample only)
+    const white = pi === WhiteIsZero
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const i = ((h - 1 - y) * w + x) * spp, o = (y * w + x) * 4
-        const v = (k: number) => byte ? r[i + k] : r[i + k] / max
+        const v = (k: number) => {
+            const n = byte ? r[i + k] : r[i + k] / max
+            return white && k === 0 ? one - n : n
+        }
         if (spp >= 3) {
             out[o] = v(0)
             out[o + 1] = v(1)
