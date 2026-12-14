@@ -59,7 +59,7 @@ The API is at `https://cloud.threepipe.org/api/v1/catalog/`:
 | `GET …/assets/<source>/<name>` | one asset: its card with `source_url`, `metadata`, `files`, `tags`, `parts` and `links` |
 | `GET …/assets/<source>/<name>/files` | `{files}`: only its files |
 | `GET …/parts?kind=texture&role=…` | `{items, next}`: what is inside the assets' files, across assets (below) |
-| `GET …/tags?prefix=…&kind=…&source=…` | the tags with how many assets have each: the facets of a prefix (`prefix=style:`) to build filters from |
+| `GET …/tags?prefix=…&kind=…&source=…` | `{items: [{tag, n}], facets}`: the tags in use with how many assets have each (`prefix=style:` for one facet's), and the facets' vocabulary to build filters from |
 | `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' labels |
 
 Every error of the API (`/api/v1/catalog/…` and the asset links) has one shape, `{code, message, data}`: the HTTP status,
@@ -90,8 +90,8 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 | `commercial` | `1`: the licence allows commercial use; `0`: it doesn't; `unknown` |
 | `attribution` | `0`: the licence asks for no credit; `1`: it does (or isn't known) |
 | `key` | one asset by `<source>/<name>`; repeat it for several (up to 100) |
-| `q` | text in the label or the name, or a whole tag |
-| `status` | `ok` (the default), `wip`, `broken`, `hidden`, `pending`, or `all` (below) |
+| `q` | text in the label or the name, a whole tag, or a facet's value (`q=gothic` finds `style:gothic`) |
+| `status` | `ok` (the default), `wip` or `broken` (below); `hidden`, `pending` and `all` for threepipe's admins |
 | `order` | `name` (the default), `created`, `size`, `triangles`; a `-` first for largest or newest first: `-created` |
 | `limit` | cards per page, up to 100 (50 without it) |
 | `cursor` | the `next` of the page before: the page after it. `next` is `null` on the last page |
@@ -247,11 +247,12 @@ Credit for a CC BY asset is the names of its `author`, `co-author` and `original
   `category:` (`tree`, `building`, `furniture`, `vehicle`, ...), `style:` (`cycladic`, `gothic`, `japanese`,
   `industrial`, ...), `setting:` (`coastal`, `forest`, `urban`, `interior`, ...), `era:` (`ancient`, `medieval`,
   `modern`, ...), `size:` (`tiny` under 0.3 m, `small` under 1.2 m, `medium` under 4 m, `large` under 20 m, `huge`),
-  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...) and `rig:` (the skeleton an
-  avatar has and an animation is made for: a clip plays on the models with its rig tag). The procedural models and the
+  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facet `rig:` (any
+  slug: the skeleton a model has and an animation is made for; a clip plays on the models with its rig tag). The procedural models and the
   avatars have them; the other assets follow. `tag=style:cycladic&tag=size:large` finds the large Cycladic ones, and
-  `…/tags?prefix=style:` lists the styles there are. The values are a fixed list
-  ([`facets.mjs`](https://github.com/repalash/threepipe/blob/master/scripts/sample-assets/facets.mjs)).
+  `…/tags?prefix=style:` lists the styles in use. The values are a fixed list
+  ([`facets.mjs`](https://github.com/repalash/threepipe/blob/master/scripts/sample-assets/facets.mjs); `…/tags` sends it
+  as `facets`).
 
 A status is not a tag: `wip`, `broken` and `hidden` are `status` (above).
 
@@ -346,8 +347,8 @@ preview until threepipe's render of it replaces it.
 
 ## Links between assets
 
-One asset's `links` names the assets it links to (`links.uses`, `links.variant_of`, ...) and the ones that link to it
-(`used_by`), each by its key:
+One asset's `links` has the links from it (`links.uses`) and to it (`links.used_by`), each `{relation, asset}` with
+the other asset's key:
 
 ```bash
 curl -s https://cloud.threepipe.org/api/v1/catalog/assets/threepipe/worlds   # links.uses: the worlds the gallery shows
@@ -357,9 +358,12 @@ The relations, from one list:
 
 | Relation | |
 |---|---|
-| `uses` | a gallery page or a world uses the assets it shows (the worlds, the procedural models) |
-| `variant_of` | the same asset in another form or copy: a demo scene of a source's model, a hidden copy of an asset the catalog has from its source |
-| `preview_on` | an animation's preview plays on this model (its other models are those with the same `rig:` tag) |
+| `uses` | a gallery page or a world uses the assets it shows or loads (the worlds, the procedural models) |
+| `preview_on` | an animation's preview and live view play it on this model (any model with the same `rig:` tag can) |
+| `variant_of` | the same asset in another form, look or copy: a demo scene of a source's model, a hidden copy of an asset the catalog has from its source |
+| `generated_by` | the generator or kit that builds it |
+| `derived_from` | a remix or a seed variant of it |
+| `optimized_from` | an optimized copy of it |
 
 ## Licences and credit
 
