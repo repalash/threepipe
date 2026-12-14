@@ -125,13 +125,14 @@ export class SpatioTemporalDenoiser {
      * Reflection mode only: on changing frames, the raw reflections are blurred over the size of their lobe on screen
      * (roughness^2 x hit distance) before the temporal pass, and the history is clamped against that low-noise
      * neighborhood (as the AMD FidelityFX reflection denoiser does). This scales the lobe size; 0 turns it off.
-     * Still frames use the raw reflections, so a still image converges without this blur. On a rough metal test floor at
-     * 960x540 in a camera orbit, 0.5 flickered least (frame-to-frame flicker of fine detail 0.71, without the
-     * prefilter 1.02) and blurred less than 1.
+     * Still frames use the raw reflections, so a still image converges without this blur. Off by default: in orbits of
+     * the SSR examples (rough dielectric and metal floors, two speeds) it flickered as much without it, with 2 a-trous
+     * iterations, as with 0.5 and 4 iterations, and it costs 2-4 ms at 1080p. It can help to clamp the history of
+     * moving objects against a smoother neighborhood (not measured).
      */
     @uiSlider('Prefilter radius (reflections)', [0, 4], 0.05)
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
-    @serialize() prefilterRadius = 0.5
+    @serialize() prefilterRadius = 0
 
     /**
      * Reflection mode only: upper bound of the prefilter radius, as a fraction of the screen height.
@@ -261,12 +262,14 @@ export class SpatioTemporalDenoiser {
         }, 'tRaw', 'tHistColor', 'tHistMoments')
         this.temporalPass.clear = false
         if (reflection) {
-            // With the prefilter, the history clamp works on a low-noise neighborhood, so a 16-frame history keeps the
-            // reflections steady in motion (32 measured no better); the parallax term shortens it where a glossy
-            // reflection and its surface move apart.
+            // A 16-frame history keeps the reflections steady in motion (32 measured no better); the parallax term
+            // shortens it where a glossy reflection and its surface move apart. 2 a-trous iterations (the spatial filter
+            // is limited by the roughness anyway): in camera orbits of the SSR examples as steady as 4 (frame-to-frame
+            // flicker of fine detail 0.37 vs 0.36, rough metal 0.87 vs 0.86), at half the cost.
             this.maxHistory = 16
             this.parallaxHistory = 2
             this.historyOnStop = 4
+            this.spatialIterations = 2
         }
 
         this.atrousPass = new ExtendedShaderPass({

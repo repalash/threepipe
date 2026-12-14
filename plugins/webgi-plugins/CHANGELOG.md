@@ -25,6 +25,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Changed
 
+- `SpatioTemporalDenoiser` reflection mode (the `SSReflectionPlugin` trace pass): `prefilterRadius` defaults to 0 (off, was 0.5) and `spatialIterations` to 2 (was 4). In camera orbits of the SSR examples the reflections flickered as little as with the old defaults (frame-to-frame flicker of fine detail 0.37 vs 0.36; rough metal floor 0.87 vs 0.86), and the SSR pass costs half: 7.3 -> 3.7 ms (watch example), 13.9 -> 6.7 ms (Sponza) at 1920x1080 in motion
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 - `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
 - `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)

@@ -21,6 +21,8 @@ test('the trace pass mode has a reflection denoiser and an upsample pass', () =>
     expect(d.temporalPass.material.defines.REFLECTION_MODE).toBe(1)
     expect(d.atrousPass.material.defines.REFLECTION_MODE).toBe(1)
     expect([d.maxHistory, d.parallaxHistory, d.historyOnStop]).toEqual([16, 2, 4])
+    // half the spatial cost, no prefilter: as steady in motion as 4 iterations with the prefilter (see the setting)
+    expect([d.prefilterRadius, d.spatialIterations]).toEqual([0, 2])
     expect(pass.upsamplePass).toBeDefined()
 
     // inline: the denoiser exists for its saved settings, nothing else
