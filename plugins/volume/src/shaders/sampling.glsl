@@ -2,8 +2,10 @@
 // both see the same field.
 //   VOL_CUBIC         tricubic B-spline from 8 linear lookups (Sigg and Hadwiger, "Fast Third-Order Texture
 //                     Filtering", GPU Gems 2, chapter 20). Needs linear filtering.
-//   VOL_FETCH_LINEAR  the texture has no hardware linear filtering (a float texture without OES_texture_float_linear):
-//                     each linear lookup is made from 8 texel fetches.
+//   VOL_FETCH_LINEAR  each linear lookup is made from 8 texel fetches: for a texture without hardware linear filtering
+//                     (a float texture without OES_texture_float_linear), and in the lighting kernels, which do not
+//                     depend on the filter of the texture (another material sharing the field may set it).
+//   VOL_FETCH_NEAREST the nearest texel, fetched (the lighting kernels of a material that does not interpolate).
 
 precision highp sampler3D;
 
@@ -33,7 +35,10 @@ float volLinearLookup(sampler3D s, vec3 uvw) {
 }
 
 float volReconstruct(sampler3D s, vec3 uvw) {
-    #ifdef VOL_CUBIC
+    #if defined(VOL_FETCH_NEAREST)
+    ivec3 size = textureSize(s, 0);
+    return texelFetch(s, clamp(ivec3(floor(uvw * vec3(size))), ivec3(0), size - 1), 0).r;
+    #elif defined(VOL_CUBIC)
     vec3 size = vec3(textureSize(s, 0));
     vec3 coord = uvw * size - 0.5;
     vec3 i = floor(coord);
@@ -62,6 +67,6 @@ float volReconstruct(sampler3D s, vec3 uvw) {
     float c11 = g0.x * c011 + g1.x * c111;
     return g0.z * (g0.y * c00 + g1.y * c10) + g1.z * (g0.y * c01 + g1.y * c11);
     #else
-    return texture(s, uvw).r;
+    return volLinearLookup(s, uvw); // the texture's own filter, or with VOL_FETCH_LINEAR 8 fetches
     #endif
 }
