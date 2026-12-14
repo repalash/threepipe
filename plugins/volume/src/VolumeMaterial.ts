@@ -147,12 +147,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         for (const v of this._aoVolumes.values()) v.dispose()
         this._lightVolumes.clear()
         this._aoVolumes.clear()
-        for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
-        this._fieldDisposeListeners.clear()
         this._gbufferMaterial?.dispose()
         this._gbufferMaterial = undefined
         this._depthMaterial?.dispose()
         this._depthMaterial = undefined
+        if (this._fieldDisposeListeners) {
+            for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
+            this._fieldDisposeListeners.clear()
+        }
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this
@@ -779,7 +781,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             iso: this._isoCoordinate(field),
             density: this.density,
             unitScale: this._unitScale(field),
-            samplingDefines: this._samplingDefines(field),
+            samplingDefines: this._kernelSamplingDefines(),
             cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
             cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
         }
@@ -950,7 +952,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
             if (!minMax.ready) return true
-            if (this._usesEmptySpaceMap() && !emptySpace.ready) return true
+            if (this._usesEmptySpaceMap()) {
+                // the current settings first: a map built for others is not ready (the volume may have had no budget
+                // this frame, so updateDerived did not set them)
+                this._setEmptySpaceParams(field, emptySpace)
+                if (!emptySpace.ready) return true
+            }
         }
         if (object ? this._lightingPendingFor(object as IObject3D, field) : this._lightingPending) return true
         return this.gradientTexture && !GradientField.of(field).ready
@@ -987,6 +994,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     /**
      * The reconstruction of the field the march and the lighting fields use, see shaders/sampling.glsl.
      */
+    /**
+     * The reconstruction of the lighting kernels: as the march, from texel fetches, so they do not depend on the
+     * filter that the last draw of a field left on its texture (another material sharing the field may not interpolate).
+     */
+    private _kernelSamplingDefines(): Record<string, number> {
+        if (!this.interpolate) return {VOL_FETCH_NEAREST: 1}
+        return this._cubic() ? {VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1} : {VOL_FETCH_LINEAR: 1}
+    }
+
     private _samplingDefines(field: VolumeData): Record<string, number> {
         const d: Record<string, number> = {}
         if (this._cubic()) {
@@ -1107,7 +1123,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (target) u.uResolution.value.set(target.width, target.height)
         else renderer.getDrawingBufferSize(u.uResolution.value)
 
-        ;(camera as ICamera).updateShaderProperties?.(this as any) // cameraNearFar
+        ;(camera as ICamera).updateShaderProperties?.(this as any)
+        // the march stops at the near and far planes: also for a camera that is not threepipe's
+        u.cameraNearFar.value.set((camera as any).near ?? 0.1, (camera as any).far ?? 1000)
         const rm = (renderer as any).renderManager
         if (rm) {
             rm.updateShaderProperties?.(this) // frameCount
