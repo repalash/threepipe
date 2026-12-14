@@ -206,7 +206,7 @@ void main() {
     }
     #endif
 
-    // opaque scene geometry, from the G-buffer depth (GBufferPlugin)
+    // opaque scene geometry, from the G-buffer depth (GBufferPlugin) or the depth buffer (DepthBufferPlugin)
     // (not when the surface writes its depth, iso mode: the depth test does it, and the G-buffer may hold this surface)
     #if defined(HAS_NORMAL_DEPTH_BUFFER) && HAS_NORMAL_DEPTH_BUFFER == 1 && !defined(VOL_WRITE_DEPTH)
     {
@@ -217,7 +217,7 @@ void main() {
             bounds.y = min(bounds.y, (sceneViewZ - vOriginView.z) / vDirectionView.z);
         }
     }
-    #elif defined(HAS_DEPTH_BUFFER) && HAS_DEPTH_BUFFER == 1
+    #elif defined(HAS_DEPTH_BUFFER) && HAS_DEPTH_BUFFER == 1 && !defined(VOL_WRITE_DEPTH)
     {
         // DepthBufferPlugin: the depth of the depth buffer (window depth), unpacked
         float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
@@ -448,6 +448,20 @@ void main() {
     vec3 gbViewPosition = (modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0)).xyz;
     // defined by VolumeGBufferMaterial; vViewPosition is -mvPosition, as in three.js
     volGBufferOutput(normal, -gbViewPosition);
+    #elif defined(VOL_DEPTH_OUTPUT)
+    // depth pass of an isosurface (VolumeDepthMaterial, DepthBufferPlugin): the depth of the hit, packed as
+    // MeshDepthMaterial does (DEPTH_PACKING)
+    vec4 depthClip = projectionMatrix * modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0);
+    float fragCoordZ = 0.5 * depthClip.z / depthClip.w + 0.5;
+    #if DEPTH_PACKING == 3200
+    gl_FragColor = vec4(vec3(1.0 - fragCoordZ), 1.0);
+    #elif DEPTH_PACKING == 3201
+    gl_FragColor = packDepthToRGBA(fragCoordZ);
+    #elif DEPTH_PACKING == 3202
+    gl_FragColor = vec4(packDepthToRGB(fragCoordZ), 1.0);
+    #elif DEPTH_PACKING == 3203
+    gl_FragColor = vec4(packDepthToRG(fragCoordZ), 0.0, 1.0);
+    #endif
     #else
     gl_FragColor = acc;
     #endif
@@ -463,7 +477,7 @@ void main() {
     gl_FragDepth = (hitClip.z / hitClip.w) * 0.5 + 0.5;
     #endif
     #endif
-    #ifndef VOL_GBUFFER
+    #if !defined(VOL_GBUFFER) && !defined(VOL_DEPTH_OUTPUT)
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     #endif
@@ -611,37 +625,7 @@ vec3 volLight(vec3 albedo, vec3 uvw, int model) {
 
 #ifndef VOL_CUSTOM_SAMPLE
 float volSample(vec3 uvw) {
-    #ifdef VOL_CUBIC
-    // tricubic B-spline from 8 linear lookups: Sigg and Hadwiger, "Fast Third-Order Texture Filtering", GPU Gems 2
-    vec3 coord = uvw * uVolumeSize - 0.5;
-    vec3 i = floor(coord);
-    vec3 f = coord - i;
-    vec3 f2 = f * f;
-    vec3 f3 = f2 * f;
-    vec3 w0 = (1.0 - 3.0 * f + 3.0 * f2 - f3) / 6.0;
-    vec3 w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0;
-    vec3 w2 = (1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3) / 6.0;
-    vec3 w3 = f3 / 6.0;
-    vec3 g0 = w0 + w1;
-    vec3 g1 = w2 + w3;
-    vec3 p0 = (i - 0.5 + w1 / g0) / uVolumeSize; // texel centres at (i + 0.5) / size
-    vec3 p1 = (i + 1.5 + w3 / g1) / uVolumeSize;
-    float c000 = texture(volumeMap, vec3(p0.x, p0.y, p0.z)).r;
-    float c100 = texture(volumeMap, vec3(p1.x, p0.y, p0.z)).r;
-    float c010 = texture(volumeMap, vec3(p0.x, p1.y, p0.z)).r;
-    float c110 = texture(volumeMap, vec3(p1.x, p1.y, p0.z)).r;
-    float c001 = texture(volumeMap, vec3(p0.x, p0.y, p1.z)).r;
-    float c101 = texture(volumeMap, vec3(p1.x, p0.y, p1.z)).r;
-    float c011 = texture(volumeMap, vec3(p0.x, p1.y, p1.z)).r;
-    float c111 = texture(volumeMap, vec3(p1.x, p1.y, p1.z)).r;
-    float c00 = g0.x * c000 + g1.x * c100;
-    float c10 = g0.x * c010 + g1.x * c110;
-    float c01 = g0.x * c001 + g1.x * c101;
-    float c11 = g0.x * c011 + g1.x * c111;
-    return g0.z * (g0.y * c00 + g1.y * c10) + g1.z * (g0.y * c01 + g1.y * c11);
-    #else
-    return texture(volumeMap, uvw).r;
-    #endif
+    return volReconstruct(volumeMap, uvw); // sampling.glsl
 }
 #endif
 

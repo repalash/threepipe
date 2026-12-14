@@ -49,10 +49,12 @@ import {GradientField, gradientMaxLength} from './derived/GradientField'
 import {LightVolume} from './derived/LightVolume'
 import {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
 import type {VolumeOpacityParams} from './derived/opacityParams'
+import {VolumeDepthMaterial} from './VolumeDepthMaterial'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 import {findShadowLight, lightDirectionInTexture} from './lighting'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
+import samplingGLSL from './shaders/sampling.glsl'
 
 /**
  * How samples along a ray become a pixel.
@@ -146,6 +148,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._aoVolumes.clear()
         this._gbufferMaterial?.dispose()
         this._gbufferMaterial = undefined
+        this._depthMaterial?.dispose()
+        this._depthMaterial = undefined
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this
@@ -426,7 +430,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() ambientOcclusion = false
 
     /**
-     * Reach of the ambient occlusion, in voxels.
+     * Reach of the ambient occlusion, in voxels of the data (also when its texture is downsampled).
      */
     @uiSlider('AO Radius', [1, 32], 1)
     @serialize() aoRadius = 8
@@ -464,7 +468,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader,
+            fragmentShader: samplingGLSL + '\n' + fragmentShader,
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
@@ -581,6 +585,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _gbufferMaterial?: VolumeGBufferMaterial
+    private _depthMaterial?: VolumeDepthMaterial
+
+    /**
+     * The material that draws the isosurface into a depth pass, such as that of DepthBufferPlugin (iso mode), see
+     * {@link VolumeDepthMaterial}.
+     */
+    get depthMaterial(): VolumeDepthMaterial {
+        if (!this._depthMaterial) this._depthMaterial = new VolumeDepthMaterial(this)
+        return this._depthMaterial
+    }
 
     /**
      * The material that draws the isosurface into the G-buffer (iso mode), see {@link VolumeGBufferMaterial}.
@@ -600,7 +614,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this.needsUpdate = true
         }
         set('VOL_SKIP', this.emptySpaceSkipping)
-        set('VOL_CUBIC', this.sampling === 'cubic')
+        set('VOL_CUBIC', this._cubic())
         const shading = shadingDefine[this.shading] ?? 0
         if ((d.VOL_LIGHTING ?? 0) !== shading) {
             if (shading) d.VOL_LIGHTING = shading
@@ -654,7 +668,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _blocks(field: VolumeData) {
-        const minMax = MinMaxBlocks.of(field, this.skipBlockSize, this.sampling === 'cubic' ? 2 : 1)
+        const minMax = MinMaxBlocks.of(field, this.skipBlockSize, this._cubic() ? 2 : 1)
         let emptySpace = this._emptySpace.get(field)
         if (emptySpace && emptySpace.minMax !== minMax) {
             emptySpace.dispose()
@@ -685,6 +699,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         const field = this.resolveField(context.object) ?? this._lastField
         if (!field) return 0
         if (field !== this._lastField) this._recordField(field)
+        // the lighting kernels sample as the march (see _samplingDefines)
+        if (renderer) VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
         let spent = 0
         spent += this._updateLighting(renderer, budget, field, context)
         if (this._usesMinMax()) {
@@ -721,6 +737,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             iso: this._isoCoordinate(field),
             density: this.density,
             unitScale: this._unitScale(field),
+            samplingDefines: this._samplingDefines(field),
+            cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
+            cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
         }
     }
 
@@ -759,12 +778,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         const object = context.object
         if (this._usesShadows() && context.scene && object) {
             const found = findShadowLight(context.scene, context.camera)
-            if (found) {
+            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object))
+            // a light at the centre of the volume has no direction to sweep along: it is drawn without shadows
+            if (found && dir && dir.lengthSq() > 1e-12) {
                 this._shadowLightType = found.type
                 this._shadowLightIndex = found.index
                 let lv = this._lightVolumes.get(object)
                 if (!lv) this._lightVolumes.set(object, lv = new LightVolume())
-                const dir = lightDirectionInTexture(found.light, object, this._boxSize(object))
                 lv.setParams({
                     ...this._opacityParams(field),
                     lightDirection: dir,
@@ -783,6 +803,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             ao.setParams({
                 ...this._opacityParams(field),
                 sourceSize: field.textureSize,
+                dataSize: [field.xLength, field.yLength, field.zLength],
                 scale: this.lightingResolution,
                 radius: this.aoRadius,
             })
@@ -857,7 +878,26 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _interpolateChanged() {
+        // cubic sampling interpolates: off with interpolate
+        this._definesChanged()
         this.setDirty({change: 'interpolate'})
+    }
+
+    // the B-spline is made from linear lookups: with interpolate off the field is sampled nearest
+    private _cubic() {
+        return this.sampling === 'cubic' && this.interpolate
+    }
+
+    /**
+     * The reconstruction of the field the march and the lighting fields use, see shaders/sampling.glsl.
+     */
+    private _samplingDefines(field: VolumeData): Record<string, number> {
+        const d: Record<string, number> = {}
+        if (this._cubic()) {
+            d.VOL_CUBIC = 1
+            if (!field.linearFilterSupported) d.VOL_FETCH_LINEAR = 1
+        }
+        return d
     }
 
     /**
@@ -907,6 +947,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             // linear filtering of float textures needs OES_texture_float_linear, else they read as 0
             VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
             field.interpolate = this.interpolate
+            const fetch = !!this._samplingDefines(field).VOL_FETCH_LINEAR
+            if (!!this.defines.VOL_FETCH_LINEAR !== fetch) {
+                if (fetch) this.defines.VOL_FETCH_LINEAR = 1
+                else delete this.defines.VOL_FETCH_LINEAR
+                this.needsUpdate = true
+            }
             const tex = field.texture
             u.volumeMap.value = tex
             const [sx, sy, sz] = field.textureSize
@@ -1074,6 +1120,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.gradientTexture = source.gradientTexture
         this.sourceField = source.sourceField
         this.opacityUnitDistance = source.opacityUnitDistance
+        this.sampling = source.sampling
+        this.shading = source.shading
+        this.gradientFactor = source.gradientFactor
+        this.anisotropy = source.anisotropy
+        this.roughness = source.roughness
+        this.specular = source.specular
+        this.shadows = source.shadows
+        this.ambientOcclusion = source.ambientOcclusion
+        this.aoRadius = source.aoRadius
+        this.lightingResolution = source.lightingResolution
         source.effectiveRange() // notices a range changed in place
         this._rangeSet = source._rangeSet
         this._autoRange = [source._autoRange[0], source._autoRange[1]]

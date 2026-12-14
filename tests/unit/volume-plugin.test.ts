@@ -13,6 +13,9 @@ import {GradientField} from '../../plugins/volume/src/derived/GradientField'
 import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
 import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
 import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
+import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
+import {opacityParamsKey, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
+import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -560,6 +563,116 @@ describe('review fixes (#243)', () => {
         ;(p as any)._updateDerived()
         ;(p as any)._postRender()
         expect(dirty).toBe(0)
+        o.dispose()
+    })
+})
+
+describe('review fixes (#244)', () => {
+    const field = (name: string, gpuFormat?: 'r32f') =>
+        new VolumeData({data: new Float32Array(8).map((_, i) => i), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm', gpuFormat})
+    const params = (): VolumeOpacityParams => ({
+        source: new Data3DTexture(), transferTexture: new DataTexture(), valueMap: [1, 0], mode: 'transfer', iso: 0.5, density: 1, unitScale: [1, 1, 1],
+    })
+
+    test('a clone keeps the lighting and sampling settings', () => {
+        const m = new VolumeMaterial()
+        Object.assign(m, {sampling: 'cubic', shading: 'surface', gradientFactor: 3, anisotropy: 0.4, roughness: 0.2, specular: 0.7,
+            shadows: true, ambientOcclusion: true, aoRadius: 12, lightingResolution: 0.25})
+        const c = m.clone()
+        for (const k of ['sampling', 'shading', 'gradientFactor', 'anisotropy', 'roughness', 'specular', 'shadows', 'ambientOcclusion', 'aoRadius', 'lightingResolution'])
+            expect((c as any)[k]).toBe((m as any)[k])
+    })
+
+    test('cubic sampling needs interpolation, and fetches texels when float filtering is missing', () => {
+        const m = new VolumeMaterial()
+        m.sampling = 'cubic'
+        expect(m.defines.VOL_CUBIC).toBe(1)
+        const f = field('a', 'r32f')
+        const saved = VolumeData.floatLinearFiltering
+        try {
+            VolumeData.floatLinearFiltering = true
+            expect((m as any)._samplingDefines(f)).toEqual({VOL_CUBIC: 1})
+            VolumeData.floatLinearFiltering = false
+            expect((m as any)._samplingDefines(f)).toEqual({VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1})
+            // the cubic lookups are linear: none with interpolate off
+            m.interpolate = false
+            expect(m.defines.VOL_CUBIC).toBeUndefined()
+            expect((m as any)._samplingDefines(f)).toEqual({})
+        } finally {
+            VolumeData.floatLinearFiltering = saved
+        }
+    })
+
+    test('the lighting fields follow the sampling and the crop of the material', () => {
+        const p = params()
+        const key = opacityParamsKey(p)
+        expect(opacityParamsKey({...p, samplingDefines: {VOL_CUBIC: 1}})).not.toBe(key)
+        expect(opacityParamsKey({...p, cropMin: [0.5, 0, 0]})).not.toBe(key)
+        const m = new VolumeMaterial()
+        m.sampling = 'cubic'
+        m.cropMin.set(0.25, 0, 0)
+        const o = (m as any)._opacityParams(field('a')) as VolumeOpacityParams
+        expect(o.samplingDefines).toEqual({VOL_CUBIC: 1})
+        expect(o.cropMin).toEqual([0.25, 0, 0])
+        // the kernels get the defines and the crop
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...o, source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CUBIC).toBe(1)
+        expect(pass.kernel.uniforms.uCropMin.value).toEqual([0.25, 0, 0])
+        ao.dispose()
+    })
+
+    test('the occlusion radius is in data voxels when the texture is downsampled', () => {
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params(), sourceSize: [32, 64, 64], dataSize: [64, 64, 64], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.uniforms.uRadius.value).toEqual([4, 8, 8])
+        ao.dispose()
+    })
+
+    test('a light at the centre of the volume draws it without shadows', () => {
+        const lv = new LightVolume()
+        lv.setParams({...params(), lightDirection: new Vector3(), sourceSize: [8, 8, 8], scale: 1})
+        expect(lv.update({extensions: {has: () => true}} as any)).toBe(0)
+        expect(lv.ready).toBe(false)
+        lv.dispose()
+
+        const scene = new Scene()
+        const light = new PointLight()
+        light.castShadow = true
+        const o = new VolumeObject(field('a'))
+        scene.add(light, o)
+        const m = o.material
+        m.shading = 'surface'
+        m.shadows = true
+        m.emptySpaceSkipping = false
+        m.updateDerived(null as any, 0, {scene, object: o})
+        expect((m as any)._shadowLightType).toBe(0)
+        expect((m as any)._lightVolumes.size).toBe(0)
+        light.position.set(5, 0, 0)
+        m.updateDerived(null as any, 0, {scene, object: o})
+        expect((m as any)._shadowLightType).toBe(2)
+        o.dispose()
+    })
+
+    test('an isosurface draws its surface into depth passes', () => {
+        const o = new VolumeObject(field('a'))
+        expect(o.customDepthMaterial).toBeUndefined()
+        o.material.mode = 'iso'
+        o.material.shading = 'surface'
+        const d = o.customDepthMaterial as VolumeDepthMaterial
+        expect(d.isVolumeDepthMaterial).toBe(true)
+        expect(d.defines.VOL_DEPTH_OUTPUT).toBe(1)
+        expect(d.defines.VOL_WRITE_DEPTH).toBe(1)
+        expect(d.defines.DEPTH_PACKING).toBe(3201)
+        expect(d.uniforms).toBe(o.material.uniforms)
+        ;(d as any)._syncDefines(3200)
+        expect(d.defines.DEPTH_PACKING).toBe(3200)
+        expect(d.defines.VOL_LIGHTING).toBeUndefined()
+        expect(o.clone().customDepthMaterial).toBeDefined()
         o.dispose()
     })
 })

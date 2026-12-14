@@ -54,6 +54,20 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         this.addEventListener('dispose', this._onDispose)
         // another material can show another field: size the box for it
         this.addEventListener('materialChanged' as any, this._materialChanged)
+        // in iso mode, the surface instead of the box in depth passes like that of DepthBufferPlugin
+        // (VolumeMaterial.depthMaterial); three.js declares it as a property, so it is defined here, as threepipe does
+        // for fat lines
+        Object.defineProperty(this, 'customDepthMaterial', {
+            configurable: true,
+            enumerable: true,
+            get: (): Material | undefined => {
+                const m = this.material
+                return m?.isVolumeMaterial && m.mode === 'iso' ? m.depthMaterial : undefined
+            },
+            set: () => {
+                // follows the mode of the material
+            },
+        })
     }
 
     /**
@@ -78,6 +92,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     set customGBufferMaterial(_v: Material | undefined) {
         // follows the mode of the material
     }
+
 
     /**
      * Name of the field the material shows.
