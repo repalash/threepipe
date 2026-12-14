@@ -20,11 +20,14 @@ Who notices: users of a plugin, an example, the editor, the API? Link the issue,
 Links a reviewer can open, each with what to look at or click and what they should see.
 `npm run build:all`, then `npm run cloud:upload-preview -- pr-<number>`: it prints this list for the examples the
 branch changes. Screenshots and videos: `npm run cloud:upload -- shot.png b/threepipe/pr-<number>/shot.png`.
+When no example shows the change well (a fix in the core, a material setting, a timing bug), add a demo page that
+shows only it, before and after side by side: copy `scripts/pr-demo/` (CONTRIBUTING.md, Pull requests, Demo pages).
 For an API change, a short code snippet that uses it. Delete only when nothing can be tried (CI, types, docs wording).
 -->
 
 - [All examples of this build](https://files.threepipe.org/b/threepipe/pr-<number>/examples/index.html)
 - [<Example title>](https://files.threepipe.org/b/threepipe/pr-<number>/examples/<example>/index.html): what to look at, and what it should show
+- [Demo: <what it shows>](https://files.threepipe.org/b/threepipe/pr-<number>/demo/<name>/index.html): before (released) on the left, this PR on the right; what differs
 
 ## What to test
 
