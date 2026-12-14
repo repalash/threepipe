@@ -1,0 +1,1592 @@
+{
+ "about": "The world assets of threepipe-webgi's worlds kit (PR #12): decimated Poly Haven scans and EZ-Tree trees, at files.threepipe.org/p/ssgi-worlds/v1/ (manifest.json), linked where they are. Source: who made each one, poly-haven for the scans (their authors are Poly Haven's artists) and threepipe for the EZ-Tree trees; their previews stay in the folder models (Palash, 2026-12-04: set 'webgi-props', since renamed props, then models; 2026-12-10: source instead of set). Generated from the manifest; credits from Poly Haven's API.",
+ "tag": "world-asset",
+ "assets": [
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "namaqualand_cliff_01",
+   "label": "Namaqualand Cliff 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_cliff_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/namaqualand_cliff_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 39,999 triangles (from 94,369), KHR_mesh_quantization, WebP textures. Used in: canyon. 8 m warm sandstone cliff, main bounce wall"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "namaqualand_cliff_02",
+   "label": "Namaqualand Cliff 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_cliff_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/namaqualand_cliff_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 50,000 triangles (from 194,080), KHR_mesh_quantization, WebP textures. Used in: canyon. 20 m sandstone cliff, main bounce wall"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "rock_face_01",
+   "label": "Rock Face 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/rock_face_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "rocks",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 20,174 triangles (from 20,174), KHR_mesh_quantization, WebP textures. Used in: canyon, forest, alpine. 7 m rock face, kept at source density"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "rock_face_02",
+   "label": "Rock Face 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_face_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "All"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "co-author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "processing"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/rock_face_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "rocks",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 24,998 triangles (from 29,566), KHR_mesh_quantization, WebP textures. Used in: canyon, forest, alpine. 5 m rock face"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "namaqualand_boulder_03",
+   "label": "Namaqualand Boulder 03",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulder_03.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "modeling"
+    },
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/namaqualand_boulder_03",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 12,000 triangles (from 64,826), KHR_mesh_quantization, WebP textures. Used in: canyon. boulder"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "namaqualand_boulder_04",
+   "label": "Namaqualand Boulder 04",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_boulder_04.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/namaqualand_boulder_04",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 12,000 triangles (from 59,066), KHR_mesh_quantization, WebP textures. Used in: canyon. boulder"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "namaqualand_stones_01",
+   "label": "Namaqualand Stones 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/namaqualand_stones_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Greg Zaal",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Greg%20Zaal",
+     "credit": "Photography"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/namaqualand_stones_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 17,324 triangles (from 70,124), KHR_mesh_quantization, WebP textures. Used in: canyon. small stones for scatter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "quiver_tree_02",
+   "label": "Quiver Tree 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/quiver_tree_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/quiver_tree_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "trees",
+    "plants"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 25,000 triangles (from 82,074), KHR_mesh_quantization, WebP textures. Used in: canyon. desert quiver tree silhouette"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "dead_quiver_trunk",
+   "label": "Dead Quiver Trunk",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dead_quiver_trunk.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "Photography"
+    },
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/dead_quiver_trunk",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "trees"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 10,000 triangles (from 17,978), KHR_mesh_quantization, WebP textures. Used in: canyon. dead trunk silhouette"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "wild_rooibos_bush",
+   "label": "Wild Rooibos Bush",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wild_rooibos_bush.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "modeling"
+    },
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "photography"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/wild_rooibos_bush",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "plants"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 25,454 triangles (from 27,519), KHR_mesh_quantization, WebP textures. Used in: canyon. sparse desert bush"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "rock_moss_set_01",
+   "label": "Rock Moss Set 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_moss_set_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kless Gyzen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kless%20Gyzen",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/rock_moss_set_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "rocks",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 24,994 triangles (from 63,127), KHR_mesh_quantization, WebP textures. Used in: forest. mossy rock set (several rocks)"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "rock_moss_set_02",
+   "label": "Rock Moss Set 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rock_moss_set_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kless Gyzen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kless%20Gyzen",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/rock_moss_set_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "rocks",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 24,992 triangles (from 57,647), KHR_mesh_quantization, WebP textures. Used in: forest. mossy rock set (several rocks)"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "tree_stump_01",
+   "label": "Tree Stump 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/tree_stump_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/tree_stump_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "plants",
+    "trees"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 11,999 triangles (from 41,046), KHR_mesh_quantization, WebP textures. Used in: forest. stump"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "dead_tree_trunk_02",
+   "label": "Dead Tree Trunk 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dead_tree_trunk_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Jenelle van Heerden",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Jenelle%20van%20Heerden",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "processing"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/dead_tree_trunk_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "plants",
+    "trees"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 15,000 triangles (from 83,128), KHR_mesh_quantization, WebP textures. Used in: forest. fallen trunk"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "fern_02",
+   "label": "Fern 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/fern_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "scanning"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/fern_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "plants",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 6,232 triangles (from 6,232), KHR_mesh_quantization, WebP textures. Used in: forest. fern cards, instancing"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "shrub_03",
+   "label": "Shrub 03",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/shrub_03.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/shrub_03",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "plants"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 8,287 triangles (from 8,287), KHR_mesh_quantization, WebP textures. Used in: forest. shrub cards"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "grass_medium_02",
+   "label": "Grass Medium 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/grass_medium_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/grass_medium_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "plants"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 7,842 triangles (from 7,842), KHR_mesh_quantization, WebP textures. Used in: forest, alpine. grass clumps; BLEND switched to MASK"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "moss_01",
+   "label": "Moss 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/moss_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/moss_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "plants"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 204 triangles (from 204), KHR_mesh_quantization, WebP textures. Used in: forest. moss decals"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "stone_fire_pit",
+   "label": "Stone Fire Pit",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/stone_fire_pit.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Sebastian Platen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Sebastian%20Platen",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/stone_fire_pit",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 3,887 triangles (from 3,887), KHR_mesh_quantization, WebP textures. Used in: forest. campfire ring"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "boulder_01",
+   "label": "Boulder 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/boulder_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/boulder_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "rocks",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 15,000 triangles (from 66,122), KHR_mesh_quantization, WebP textures. Used in: forest, alpine. boulder"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "mountainside",
+   "label": "Mountainside",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/mountainside.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Dario Barresi",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Dario%20Barresi",
+     "credit": "Photography"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "processing"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/mountainside",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 39,999 triangles (from 153,472), KHR_mesh_quantization, WebP textures. Used in: alpine, forest. 10x10 m rock slope"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "coastal_cliff_01",
+   "label": "Coastal Cliff 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/coastal_cliff_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "Photography, processing"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "cleanup"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/coastal_cliff_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 59,999 triangles (from 461,824), KHR_mesh_quantization, WebP textures. Used in: beach. 92 m coastal cliff"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "coast_rocks_01",
+   "label": "Coast Rocks 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/coast_rocks_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "Photography, processing"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "cleanup"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/coast_rocks_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature",
+    "rocks"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 59,999 triangles (from 679,936), KHR_mesh_quantization, WebP textures. Used in: beach. 60x43 m rock shelf"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "modular_wooden_pier",
+   "label": "Modular Wooden Pier",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_wooden_pier.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/modular_wooden_pier",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 59,991 triangles (from 84,780), KHR_mesh_quantization, WebP textures. Used in: beach. modular pier; pieces kept as nodes"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "modular_fort_01",
+   "label": "Modular Fort 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_fort_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/modular_fort_01",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 28,218 triangles (from 28,218), KHR_mesh_quantization, WebP textures. Used in: beach, courtyard. 71x43 m fort, whitewashed bounce wall; pieces kept as nodes"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "wooden_barrels_01",
+   "label": "Wooden Barrels 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wooden_barrels_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/wooden_barrels_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "props"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 14,212 triangles (from 33,142), KHR_mesh_quantization, WebP textures. Used in: beach. barrel set"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "wooden_crate_01",
+   "label": "Wooden Crate 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wooden_crate_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/wooden_crate_01",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 6,576 triangles (from 6,576), KHR_mesh_quantization, WebP textures. Used in: beach, city. crate"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "wooden_lantern_01",
+   "label": "Wooden Lantern 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/wooden_lantern_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/wooden_lantern_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "props"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 8,321 triangles (from 8,321), KHR_mesh_quantization, WebP textures. Used in: beach, courtyard. lantern, emissive at dusk"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "lambis_shell",
+   "label": "Lambis Shell",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/lambis_shell.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kuutti Siitonen",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kuutti%20Siitonen",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/lambis_shell",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 5,000 triangles (from 12,498), KHR_mesh_quantization, WebP textures. Used in: beach. shell clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "pachira_aquatica_01",
+   "label": "Pachira Aquatica 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/pachira_aquatica_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rob Tuytel",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rob%20Tuytel",
+     "credit": "scanning"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "modeling"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/pachira_aquatica_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "plants",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 25,724 triangles (from 76,914), KHR_mesh_quantization, WebP textures. Used in: beach, courtyard. tropical plant"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "grass_bermuda_01",
+   "label": "Grass Bermuda 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/grass_bermuda_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/grass_bermuda_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 941 triangles (from 941), KHR_mesh_quantization, WebP textures. Used in: beach. beach grass"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "dutch_ship_medium",
+   "label": "Dutch Ship Medium",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/dutch_ship_medium.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "model, textures, cleanup"
+    },
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "sails model, textures"
+    },
+    {
+     "name": "Nicolò Zubbini",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Nicol%C3%B2%20Zubbini",
+     "credit": "original model"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/dutch_ship_medium",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 39,996 triangles (from 69,162), KHR_mesh_quantization, WebP textures. Used in: beach. ship"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "modular_urban_apartments_facade",
+   "label": "Modular Urban Apartments Facade",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_urban_apartments_facade.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/modular_urban_apartments_facade",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 103,190 triangles (from 270,045), KHR_mesh_quantization, WebP textures. Used in: city. 51 m apartment facade, the hero bounce wall; pieces kept as nodes"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "modular_factory_facade",
+   "label": "Modular Factory Facade",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_factory_facade.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/modular_factory_facade",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 79,246 triangles (from 175,014), KHR_mesh_quantization, WebP textures. Used in: city. 53 m brick factory facade; pieces kept as nodes"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "modular_fire_escape",
+   "label": "Modular Fire Escape",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_fire_escape.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Juniix",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Juniix",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/modular_fire_escape",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 11,322 triangles (from 11,322), KHR_mesh_quantization, WebP textures. Used in: city. fire escape"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "rollershutter_door",
+   "label": "Rollershutter Door",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rollershutter_door.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "MP",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/rollershutter_door",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 1,104 triangles (from 1,104), KHR_mesh_quantization, WebP textures. Used in: city. roller shutter door (mover)"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "rollershutter_window_01",
+   "label": "Rollershutter Window 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/rollershutter_window_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "MP",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/rollershutter_window_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 1,104 triangles (from 1,104), KHR_mesh_quantization, WebP textures. Used in: city. roller shutter window (mover)"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "street_lamp_01",
+   "label": "Street Lamp 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/street_lamp_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Josh Dean",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Josh%20Dean",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/street_lamp_01",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 10,249 triangles (from 30,610), KHR_mesh_quantization, WebP textures. Used in: city. street lamp, emissive at dusk"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "security_light",
+   "label": "Security Light",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/security_light.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Maximilian Schuster",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Maximilian%20Schuster",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/security_light",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 4,668 triangles (from 4,668), KHR_mesh_quantization, WebP textures. Used in: city. small emissive source"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "metal_trash_can",
+   "label": "Metal Trash Can",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/metal_trash_can.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "GurJas Studios",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=GurJas%20Studios",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/metal_trash_can",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 8,301 triangles (from 13,960), KHR_mesh_quantization, WebP textures. Used in: city. clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "utility_box_02",
+   "label": "Utility Box 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/utility_box_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "James Ray Cock",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=James%20Ray%20Cock",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/utility_box_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 6,268 triangles (from 6,268), KHR_mesh_quantization, WebP textures. Used in: city. clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "exterior_aircon_unit",
+   "label": "Exterior Aircon Unit",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/exterior_aircon_unit.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Monsta3D",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Monsta3D",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/exterior_aircon_unit",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 8,062 triangles (from 18,986), KHR_mesh_quantization, WebP textures. Used in: city. clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "concrete_road_barrier_02",
+   "label": "Concrete Road Barrier 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/concrete_road_barrier_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Amal Kumar",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Amal%20Kumar",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/concrete_road_barrier_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 8,000 triangles (from 23,822), KHR_mesh_quantization, WebP textures. Used in: city. clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "water_manhole_cover",
+   "label": "Water Manhole Cover",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/water_manhole_cover.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Raunox",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Raunox",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/water_manhole_cover",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 6,301 triangles (from 6,301), KHR_mesh_quantization, WebP textures. Used in: city. clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "covered_car",
+   "label": "Covered Car",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/covered_car.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "MP",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=MP",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/covered_car",
+   "tags": [
+    "scan",
+    "world-asset",
+    "props",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 12,592 triangles (from 12,592), KHR_mesh_quantization, WebP textures. Used in: city. covered car"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "modular_metal_gutter",
+   "label": "Modular Metal Gutter",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/modular_metal_gutter.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Maxim Domnin",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Maxim%20Domnin",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/modular_metal_gutter",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 8,699 triangles (from 16,490), KHR_mesh_quantization, WebP textures. Used in: city. gutter pieces"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "fire_hydrant",
+   "label": "Fire Hydrant",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/fire_hydrant.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Gonçalo Felício",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Gon%C3%A7alo%20Fel%C3%ADcio",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/fire_hydrant",
+   "tags": [
+    "scan",
+    "world-asset",
+    "industrial"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 17,372 triangles (from 86,316), KHR_mesh_quantization, WebP textures. Used in: city. clutter"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "large_castle_door",
+   "label": "Large Castle Door",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/large_castle_door.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Tina",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Tina",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/large_castle_door",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 12,640 triangles (from 12,640), KHR_mesh_quantization, WebP textures. Used in: courtyard. door (mover)"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "potted_plant_02",
+   "label": "Potted Plant 02",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/potted_plant_02.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Rico Cilliers",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Rico%20Cilliers",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/potted_plant_02",
+   "tags": [
+    "scan",
+    "world-asset",
+    "plants",
+    "nature"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 22,466 triangles (from 69,806), KHR_mesh_quantization, WebP textures. Used in: courtyard. potted plant"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "brass_diya_lantern",
+   "label": "Brass Diya Lantern",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/brass_diya_lantern.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Bhargav Kubal",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Bhargav%20Kubal",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/brass_diya_lantern",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 12,742 triangles (from 12,742), KHR_mesh_quantization, WebP textures. Used in: courtyard. emissive lantern"
+  },
+  {
+   "source": "poly-haven",
+   "folder": "models",
+   "name": "lantern_chandelier_01",
+   "label": "Lantern Chandelier 01",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/lantern_chandelier_01.glb",
+   "license": "CC0-1.0",
+   "authors": [
+    {
+     "name": "Kirill Sannikov",
+     "role": "author",
+     "kind": "person",
+     "url": "https://polyhaven.com/all?a=Kirill%20Sannikov",
+     "credit": "All"
+    }
+   ],
+   "source_url": "https://polyhaven.com/a/lantern_chandelier_01",
+   "tags": [
+    "scan",
+    "world-asset"
+   ],
+   "changes": "Poly Haven's model decimated for the worlds kit: 5,971 triangles (from 5,971), KHR_mesh_quantization, WebP textures. Used in: courtyard. emissive chandelier"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_pine_a",
+   "label": "EZ-Tree pine a",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_pine_a.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 15,521 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, alpine. EZ-Tree pine, tall"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_pine_b",
+   "label": "EZ-Tree pine b",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_pine_b.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 21,707 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, alpine. EZ-Tree pine, medium"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_pine_c",
+   "label": "EZ-Tree pine c",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_pine_c.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 19,099 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, alpine. EZ-Tree pine, young"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_oak_a",
+   "label": "EZ-Tree oak a",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_oak_a.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 16,476 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, courtyard. EZ-Tree oak, large"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_oak_b",
+   "label": "EZ-Tree oak b",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_oak_b.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 13,806 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, courtyard. EZ-Tree oak, medium"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_aspen_a",
+   "label": "EZ-Tree aspen a",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_aspen_a.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 10,544 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, alpine. EZ-Tree aspen (birch bark)"
+  },
+  {
+   "source": "threepipe",
+   "folder": "models",
+   "name": "eztree_bush_a",
+   "label": "EZ-Tree bush a",
+   "link": true,
+   "url": "https://files.threepipe.org/p/ssgi-worlds/v1/eztree_bush_a.glb",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "Daniel Greenheck",
+     "role": "tool",
+     "kind": "person",
+     "url": "https://github.com/dgreenheck/ez-tree",
+     "credit": "EZ-Tree"
+    }
+   ],
+   "source_url": "https://github.com/dgreenheck/ez-tree",
+   "tags": [
+    "tree",
+    "procedural",
+    "world-asset"
+   ],
+   "changes": "Generated with EZ-Tree (npm @dgreenheck/ez-tree 1.1.0) for the worlds kit: 10,673 triangles, KHR_mesh_quantization, WebP textures; bark textures CC0 (Poly Haven, TextureCan), the leaf texture MIT. Used in: forest, courtyard, beach. EZ-Tree bush"
+  }
+ ]
+}

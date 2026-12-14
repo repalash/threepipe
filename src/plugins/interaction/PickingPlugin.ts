@@ -126,11 +126,44 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
     // @serialize()  // todo
     autoApplyMaterialOnDrop = true
 
+    /** The owners that hide the box widget now ({@link setWidgetHidden}); before {@link widgetEnabled}, whose change reads it */
+    private _widgetHiders = new Set<object>()
+
     /**
+     * The box widget of the selection and of the hover. A plugin that shows the selection its own way (an outline, an
+     * overlay) hides the box with {@link setWidgetHidden}, and leaves this setting to the app and the person.
+     *
      * Note: this is for runtime use only, not serialized
      */
     @onChange(PickingPlugin.prototype._widgetEnabledChange)
         widgetEnabled = true
+
+    /**
+     * Hide the box widget of the selection and the hover for an owner, as long as it shows the selection its own way: an
+     * outline (`OutlinePlugin`, `SelectionOutlinePlugin`), an overlay (`SelectionUxPlugin`). The box shows again when no
+     * owner hides it, as {@link widgetEnabled} says. Each owner sets only its own wish, so two of them never undo each
+     * other, and {@link widgetEnabled} stays the setting of the app.
+     * @param owner - the object that hides the box (the plugin)
+     * @param hidden - true to hide it, false to stop hiding it
+     */
+    setWidgetHidden(owner: object, hidden: boolean) {
+        const had = this._widgetHiders.has(owner)
+        if (had === hidden) return
+        if (hidden) this._widgetHiders.add(owner)
+        else this._widgetHiders.delete(owner)
+        // shown or hidden only when the first owner hides it or the last one stops
+        if (this._widgetHiders.size === (hidden ? 1 : 0)) this._widgetEnabledChange()
+    }
+
+    /** True when an owner hides the box widget ({@link setWidgetHidden}) */
+    get widgetHidden() {
+        return this._widgetHiders.size > 0
+    }
+
+    /** The box widget shows: {@link widgetEnabled}, and no owner hides it */
+    private get _widgetShown() {
+        return this.widgetEnabled && !this._widgetHiders.size
+    }
 
     @bindToValue({obj: '_picker', key: 'multiSelectEnabled'})
         multiSelectEnabled = true
@@ -152,10 +185,10 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
     protected _widgetEnabledChange() {
         // the hover widget too: its updates stop while the widgets are off, so it would stay on the last hovered object
         const hovered = this._picker?.hoverObject as IObject3D | undefined
-        if (this.widgetEnabled && hovered?.isObject3D) this._hoverWidget?.attach(hovered)
+        if (this._widgetShown && hovered?.isObject3D) this._hoverWidget?.attach(hovered)
         else this._hoverWidget?.detach()
         if (!this._widget) return
-        if (this.widgetEnabled && (this._picker?.selectedObject as IObject3D)?.isObject3D)
+        if (this._widgetShown && (this._picker?.selectedObject as IObject3D)?.isObject3D)
             this._widget.attach(this._picker!.selectedObject as IObject3D)
         else
             this._widget.detach()
@@ -185,7 +218,7 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
                 this._extraWidgets.push(w)
                 this._viewer.scene.addObject(w, {addToRoot: true})
             }
-            if (this.widgetEnabled) this._extraWidgets[i].attach(extras[i])
+            if (this._widgetShown) this._extraWidgets[i].attach(extras[i])
             else this._extraWidgets[i].detach()
         }
     }
@@ -741,7 +774,7 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
         this.refreshUiChildren(selected)
 
         const widget = this._widget
-        if (widget && this.widgetEnabled) {
+        if (widget && this._widgetShown) {
             if ((selected as IObject3D)?.isObject3D) widget.attach((selected as IObject3D))
             else widget.detach()
         }
@@ -763,7 +796,7 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
         const selected = this._picker?.hoverObject || undefined
 
         const widget = this._hoverWidget
-        if (widget && this.widgetEnabled) {
+        if (widget && this._widgetShown) {
             if ((selected as IObject3D)?.isObject3D) widget.attach((selected as IObject3D))
             else widget.detach()
         }
