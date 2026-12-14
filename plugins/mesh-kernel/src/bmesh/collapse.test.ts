@@ -94,6 +94,20 @@ describe('joinVertKillEdge', () => {
         }
     })
 
+    // Blender guards the splice with `v_target->e && v_kill->e`; with a target whose only edge was eKill, its
+    // v_kill keeps its other edges and `bm_kill_only_vert` asserts (debug) or leaves them dangling (release)
+    it('moves the killed vertex\'s other edges to a target that had no other edge (wire chain A-B-C, collapse A-B onto A)', () => {
+        const bm = new BMesh()
+        const [a, b, c] = [bm.vertCreate(0, 0, 0), bm.vertCreate(1, 0, 0), bm.vertCreate(2, 0, 0)]
+        const ab = bm.edgeCreate(a, b)
+        bm.edgeCreate(b, c)
+        expect(edgeCollapse(bm, ab, b, true, true)).toBe(a)
+        expect(bm.verts.has(b)).toBe(false)
+        expect(diskEdgeExists(a, c)).toBeTruthy()
+        expect(bm.describe()).toBe('verts 2, edges 1, faces 0, loops 0')
+        expect(bm.validate()).toEqual([])
+    })
+
     it('keeps the killed vertex when doDel is off', () => {
         const bm = new BMesh()
         const {v} = quad(bm)

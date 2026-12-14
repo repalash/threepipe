@@ -32,7 +32,6 @@ import {
     diskVertReplace,
     edgeIsManifold,
     radialLoopAppend,
-    radialLoopRemove,
     radialLoops,
 } from './structure'
 import {copyElemAttrs} from './customdata'
@@ -217,29 +216,21 @@ export function joinEdgeKillVert(bm: BMesh, eKill: BMEdge, vKill: BMVert): BMEdg
         if (l.f.len <= 3) return null
     }
 
-    // Drop one loop per adjacent face: the one sitting at vKill.
-    for (const l of [...radialLoops(eKill)]) {
-        const f = l.f
-        // A loop spans (l.v, l.next.v). The radial loops of eKill span vKill and vTarget, so the
-        // loop positioned *at* vKill is either this one or the next.
-        const lDrop = l.v === vKill ? l : l.next
-        const lPrev = lDrop.prev
-        const lNext = lDrop.next
-
-        lPrev.next = lNext
-        lNext.prev = lPrev
-        if (f.lFirst === lDrop) f.lFirst = lNext
+    // Kill the loops of eKill, one per adjacent face, as Blender does: the loops of eOther stay in
+    // eOther's radial cycle, so nothing has to move between cycles. A loop spans (l.v, l.next.v); when
+    // the loop after a killed one starts at vKill, it now starts at vTarget (eOther runs from vTarget
+    // once the disk is rewired below). Killing the loop at vKill instead, and pointing the survivor at
+    // eOther, left the survivor in eKill's cycle: eOther lost its faces in one winding of the two.
+    for (const lKill of [...radialLoops(eKill)]) {
+        const f = lKill.f
+        if (lKill.next.v === vKill) lKill.next.v = vTarget
+        lKill.next.prev = lKill.prev
+        lKill.prev.next = lKill.next
+        if (f.lFirst === lKill) f.lFirst = lKill.next
         f.len--
-
-        // radialLoopRemove, not radialLoopUnlink: the dropped loop may be the one its edge's `l`
-        // points at, and unlink leaves that pointer dangling. This was a real bug, caught only by
-        // the exhaustive split-then-rejoin test - the common configurations happen to be safe.
-        if (lDrop.e) radialLoopRemove(lDrop.e, lDrop)
-        bm.loops.delete(lDrop)
-
-        // Whichever edge the surviving loop referenced, it now spans the merged edge.
-        lPrev.e = eOther
+        bm.loops.delete(lKill)
     }
+    eKill.l = null
 
     // Detach eKill entirely, then move eOther onto the target vertex.
     diskEdgeRemove(eKill, eKill.v1)

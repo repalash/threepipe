@@ -155,7 +155,7 @@ export function meshDataFromTriangles(input: UnbakeInput, options: UnbakeOptions
  * operator that already knows how to do it safely.
  *
  * Opt-in, because it guesses at intent: a deliberately triangulated surface will be quietly turned
- * into quads. It runs on a BMesh and writes back, so all the legality checks in `joinFaceKillEdge`
+ * into quads. Faces on different materials are never joined. It runs on a BMesh and writes back, so all the legality checks in `joinFaceKillEdge`
  * apply and an illegal merge is simply skipped.
  */
 export function mergeCoplanarFaces(mesh: MeshData, angleTolerance = 1e-4): number {
@@ -170,6 +170,9 @@ export function mergeCoplanarFaces(mesh: MeshData, angleTolerance = 1e-4): numbe
         const f1 = l1.f
         const f2 = l2.f
         if (f1 === f2) continue
+        // Blender's material delimit (Limited Dissolve, Tris to Quads' Compare Materials): the joined face would
+        // keep f1's material and lose f2's
+        if (f1.matNr !== f2.matNr) continue
 
         const n1 = bmFaceNormal(f1)
         const n2 = bmFaceNormal(f2)

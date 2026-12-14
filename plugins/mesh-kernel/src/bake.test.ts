@@ -83,6 +83,19 @@ describe('bakeGeometry', () => {
         expect(data.faceIndex![23]).toBe(5)
     })
 
+    it('groups faces by material_index also without slot names (fromFaces, meshDataFromTriangles)', () => {
+        const positions = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 2, 0, 0, 2, 1, 0]
+        const faces = [[0, 1, 2, 3], [1, 4, 5, 2]]
+        const two = MeshData.fromFaces({positions, faces, materialIndices: [0, 1]})
+        expect(two.materials).toEqual([])
+        expect(bakeGeometry(two).data.groups).toEqual([{start: 0, count: 6, materialIndex: 0}, {start: 6, count: 6, materialIndex: 1}])
+        // one slot used, but not slot 0: a material array still needs the group to pick it
+        expect(bakeGeometry(MeshData.fromFaces({positions, faces, materialIndices: [1, 1]})).data.groups)
+            .toEqual([{start: 0, count: 12, materialIndex: 1}])
+        // every face on slot 0 and at most one slot: one material, no groups
+        expect(bakeGeometry(MeshData.fromFaces({positions, faces, materialIndices: [0, 0]})).data.groups).toEqual([])
+    })
+
     it('refuses to bake an invalid mesh', () => {
         const mesh = cube()
         mesh.cornerVerts[0] = 99

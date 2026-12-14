@@ -121,6 +121,17 @@ describe('mergeCoplanarFaces', () => {
         expect(mesh.validate()).toEqual([])
     })
 
+    it('leaves a flat pair on different materials apart, as Blender\'s material delimit does', () => {
+        const mesh = MeshData.fromFaces({
+            positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],
+            faces: [[0, 1, 2], [0, 2, 3]],
+            materialIndices: [0, 1],
+        })
+        expect(mergeCoplanarFaces(mesh)).toBe(0)
+        expect(mesh.facesNum).toBe(2)
+        expect([...mesh.attributes.get('material_index')!.data]).toEqual([0, 1])
+    })
+
     it('leaves a folded pair alone', () => {
         const mesh = MeshData.fromFaces({
             positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1],

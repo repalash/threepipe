@@ -73,7 +73,11 @@ export function joinVertKillEdge(
 
     bm.edgeKill(eKill)
 
-    if (vTarget.e && vKill.e) {
+    // Blender's guard is `v_target->e && v_kill->e`. When eKill was the target's only edge (a wire chain
+    // A-B-C collapsed onto A), that skips the splice, and `bm_kill_only_vert` then asserts that v_kill has
+    // no edges (debug) or leaves them pointing at a freed vertex (release); here `vertKill` would delete
+    // them. Moving them onto a target with an empty disk cycle is well defined, so only v_kill is checked.
+    if (vKill.e) {
         // Inlined `BM_vert_splice(bm, v_target, v_kill)`, as Blender does here: the splice has to
         // interleave with the double check, so it cannot be the shared `vertSplice`.
         let e: BMEdge | null

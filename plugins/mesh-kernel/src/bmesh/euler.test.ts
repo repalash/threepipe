@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {BMesh} from './BMesh'
 import {BMVert} from './types'
 import {joinEdgeKillVert, joinFaceKillEdge, splitEdgeMakeVert, splitFaceMakeEdge} from './euler'
-import {diskCount, diskEdgeExists, edgeIsManifold, radialLength} from './structure'
+import {diskCount, diskEdgeExists, edgeIsManifold, radialLength, radialLoops} from './structure'
 import {getComponent, setValue} from './customdata'
 
 function quad() {
@@ -281,7 +281,37 @@ describe('joinFaceKillEdge', () => {
     })
 })
 
+/** Every loop of `f` spans its edge and is in that edge's radial cycle (validate() does not check the second). */
+function loopsInRadialCycles(f: {lFirst: any, len: number}) {
+    const problems: string[] = []
+    let l = f.lFirst
+    for (let i = 0; i < f.len; i++, l = l.next) {
+        if (!l.e.uses(l.v) || !l.e.uses(l.next.v)) problems.push(`loop ${i} does not span its edge`)
+        if (![...radialLoops(l.e)].includes(l)) problems.push(`loop ${i} is not in its edge's radial cycle`)
+    }
+    return problems
+}
+
 describe('joinEdgeKillVert', () => {
+    // eKill on either side of vKill in the face's winding: Blender kills the loops of eKill and keeps those of the
+    // other edge (bmesh_kernel_join_edge_kill_vert), so the surviving loop stays in the surviving edge's radial cycle
+    for (const [name, kill] of [['the edge before it in the winding', 'ab'], ['the edge after it', 'bc']] as const) {
+        it(`dissolves a quad corner, killing ${name}: the face stays linked to the merged edge`, () => {
+            const {bm, a, b, c, f} = quad()
+            const eKill = kill === 'ab' ? diskEdgeExists(a, b)! : diskEdgeExists(b, c)!
+            const merged = joinEdgeKillVert(bm, eKill, b)
+            expect(merged).not.toBeNull()
+            expect(merged!.uses(a) && merged!.uses(c)).toBe(true)
+            expect(f.len).toBe(3)
+            expect(radialLength(merged!)).toBe(1)
+            expect(loopsInRadialCycles(f)).toEqual([])
+            expect(bm.validate()).toEqual([])
+            bm.faceKill(f)
+            expect(bm.validate()).toEqual([])
+            expect(bm.describe()).toBe('verts 3, edges 3, faces 0, loops 0')
+        })
+    }
+
     it('dissolves a vertex inserted into a quad edge, restoring the quad', () => {
         const {bm, a, b, f} = quad()
         const e = diskEdgeExists(a, b)!

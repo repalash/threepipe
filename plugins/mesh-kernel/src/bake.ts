@@ -285,8 +285,15 @@ export function bakeGeometry(mesh: MeshData, options: BakeOptions = {}): BakeRes
     }
 
     // --- material groups, one run per contiguous material slot ---
+    // From the faces' material_index, not the slot names: a mesh from fromFaces or meshDataFromTriangles has
+    // indices without names. Groups are needed unless it is one material: more than one slot, or a face on a
+    // slot other than 0 (a material array picks that slot only through its group).
     const materialIndex = mesh.attributes.get(AttrName.materialIndex)
-    if (materialIndex && mesh.materials.length > 1) {
+    let grouped = !!materialIndex && mesh.materials.length > 1
+    if (materialIndex && !grouped) {
+        for (let f = 0; f < mesh.facesNum; f++) if (materialIndex.data[f] !== 0) { grouped = true; break }
+    }
+    if (materialIndex && grouped) {
         let runStart = 0
         let runMat = triangleToFaceList.length ? materialIndex.data[triangleToFaceList[0]] : 0
         for (let t = 1; t <= triangleToFaceList.length; t++) {
