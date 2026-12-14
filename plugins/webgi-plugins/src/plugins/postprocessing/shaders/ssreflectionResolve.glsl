@@ -7,7 +7,8 @@
 // filter, which then needs no spatial filter.
 //
 // Inputs: tHalf (declared by the pass): reflection, premultiplied (ssreflectionMain.glsl output 0); tHalfData (output
-// 1): r = hit distance, g = roughness; tHalfRay (output 2): xyz = the ray direction in view space, w = its density.
+// 1): r = hit distance, g = roughness; tHalfRay (output 2): xyz = the ray direction in view space (0: no ray), w = log2
+// of its density.
 // Outputs: the same as ssreflectionMain.glsl outputs 0 and 1, at full resolution.
 
 layout(location = 0) out highp vec4 outReflection;
@@ -76,7 +77,7 @@ void main() {
             getDepthNormal(tracedUv, tracedDepth, tracedNormal);
             if (tracedDepth >= 0.999) continue;
             vec4 ray = texelFetch(tHalfRay, q, 0);
-            if (ray.w <= 0.) continue; // no ray there (too rough, or the trace skipped it)
+            if (dot(ray.xyz, ray.xyz) < 0.25) continue; // no ray there (too rough, or the trace skipped it)
             vec3 tracedPos = screenToView3(tracedUv, depthToViewZ(tracedDepth));
             float wGeometric = exp(-abs(dot(N, tracedPos - viewPos)) / planeTolerance) *
                 pow(max(0., dot(N, normalize(tracedNormal))), 32.);
@@ -89,7 +90,7 @@ void main() {
             sumGeometric += wGeometric * c;
             weightGeometric += wGeometric;
             if (nl <= 0.) continue;
-            float w = wGeometric * ssrResolveLobe(N, V, L, rough) * nl / ray.w;
+            float w = wGeometric * ssrResolveLobe(N, V, L, rough) * nl * exp2(-ray.w);
             sum += w * c;
             weightSum += w;
             if (hitDistance > 0.) {

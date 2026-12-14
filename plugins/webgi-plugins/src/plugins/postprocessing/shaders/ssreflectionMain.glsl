@@ -8,7 +8,8 @@
 layout(location = 0) out highp vec4 outReflection;
 layout(location = 1) out highp vec4 outReflectionData;
 #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
-// Output 2 (ray reuse): xyz = the ray direction in view space, w = its density (0: no ray)
+// Output 2 (ray reuse): xyz = the ray direction in view space (0: no ray), w = log2 of its density (the density of a
+// narrow lobe exceeds the range of half float, 65504)
 layout(location = 2) out highp vec4 outRay;
 #endif
 
@@ -66,6 +67,6 @@ void main() {
     outReflection = hits > 0. ? vec4(min(sum.rgb / hits, vec3(16.)), 1.) : vec4(0.);
     outReflectionData = vec4(hits > 0. ? distanceSum / hits : 0., roughness, 0., 0.);
     #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
-    outRay = roughness < SSR_MAX_ROUGHNESS ? vec4(ssrRayDir, ssrRayDensity) : vec4(0.);
+    outRay = roughness < SSR_MAX_ROUGHNESS && ssrRayDensity > 0. ? vec4(ssrRayDir, log2(ssrRayDensity)) : vec4(0.);
     #endif
 }
