@@ -1,4 +1,4 @@
-import type {Vector2} from 'threepipe'
+import type {Vector2} from 'three'
 import {Ctx} from './ctx'
 import {setMeshVertices} from './meshVertices'
 

@@ -307,7 +307,9 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
         super.onRemove(viewer)
     }
 
-    protected _importer = new Importer(class extends FileLoader implements ILoader {
+    // Typed as the base class declares it, so the declaration matches `BaseImporterPlugin` also in threepipe before
+    // 0.6.0, where `Importer.onCtor` is a property and a subclass's Importer isn't assignable to it.
+    protected _importer: Importer = new Importer(class extends FileLoader implements ILoader {
         // The AssetImporter that constructed this loader (injected via the Importer onCtor below). Used to
         // load external textures through the full pipeline (correct loader per format + cache).
         assetImporter?: IAssetImporter

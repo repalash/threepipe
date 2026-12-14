@@ -6,7 +6,7 @@ import {mirrorGeometry} from './mirror'
 import {arrayGeometry} from './array'
 import {solidifyGeometry} from './solidify'
 import {Ctx} from './ctx'
-import type {Material, Object3D, Texture} from 'threepipe'
+import type {Material, Object3D, Texture} from 'three'
 
 // A Blender material as a three.js material, with Blender's name (as the glTF exporter keeps it). Remembered in
 // `ctx.materialSources` for rebuildExternalMaterials.

@@ -8,7 +8,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [0.4.0] - 2026-12-10
 
-Works with threepipe 0.3.0 and later: every name the build imports from threepipe is exported by 0.3.0. The `onBlendLoad` callback and the parsed file it receives are unchanged (`blend.thumbnail`, `blend.objects`, the raw DNA structs such as `Object.modifiers.first`/`.next` and `ModifierData.type`).
+Works with threepipe 0.1.0 and later, as its peer range says: every name the build imports from threepipe is exported by 0.1.0, the same files load to the same scenes with threepipe 0.1.0, 0.2.0, 0.3.0 and 0.7.0 (checked in Chromium), and the declarations compile with 0.1.0, 0.2.0, 0.3.0, 0.4.4, 0.5.1, 0.6.0 and 0.7.0 with `skipLibCheck` off. The `onBlendLoad` callback and the parsed file it receives are unchanged (`blend.thumbnail`, `blend.objects`, the raw DNA structs such as `Object.modifiers.first`/`.next` and `ModifierData.type`).
 
 ### Added
 
@@ -81,8 +81,8 @@ Works with threepipe 0.3.0 and later: every name the build imports from threepip
 
 ### Changed
 
-- The loader core (`src/loader/`) no longer imports from threepipe at runtime: three.js classes and constants come through `Ctx` (`createCtx(threeNamespace, overrides)`), which `BlendLoadPlugin` fills with threepipe's classes. `decompressBlend` takes the gunzip function as an argument. No change for threepipe users.
-- `three` is an optional peer dependency (>= 0.125), and so is `threepipe`: install the one you use.
+- The loader core (`src/loader/`) no longer imports from threepipe: three.js classes and constants come through `Ctx` (`createCtx(threeNamespace, overrides)`), which `BlendLoadPlugin` fills with threepipe's classes, and its types are three's. The `/three` entry's declarations compile in a project with only `three` and `@types/three` (r126 to r187, `skipLibCheck` off). `decompressBlend` takes the gunzip function as an argument. No change for threepipe users.
+- `three` is an optional peer dependency (>= 0.125), and so is `threepipe`: install the one you use. npm installs neither and doesn't warn when one is missing.
 - The geometry is indexed: corners are welded into shared vertices and split only at hard edges and UV seams, so meshes have fewer vertices than before (1.35M instead of 3.1M on Blender's Mr Elephant demo, for the same faces).
 
 ## [0.3.1] - 2026-10-24
