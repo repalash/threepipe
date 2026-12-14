@@ -110,3 +110,22 @@ test('removing SSR removes the defines it set on a material, SSR_INLINE included
     expect(material.defines.SSR_INLINE).toBeUndefined()
     expect(material.defines.SSREFL_ENABLED).toBeUndefined()
 })
+
+test('the ray noise follows renderManager.stableNoise: fixed while moving with it, changing on every frame without it', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    const noop = {updateShaderProperties: () => undefined}
+    const rm = (stableNoise: boolean, frameCount: number, totalFrameCount: number) => ({
+        ...noop, stableNoise, frameCount, totalFrameCount,
+        renderer: {extensions: {has: () => true}, capabilities: {isWebGL2: true}},
+    })
+    const seed = (r: any) => {
+        pass.beforeRender(noop, {...noop, uuid: 'cam'}, r)
+        return pass.uniforms.ssrFrameIndex.value
+    }
+    // moving frames (frameCount 0 after every change) with stableNoise: the same noise
+    expect(seed(rm(true, 0, 100))).toBe(seed(rm(true, 0, 101)))
+    expect(seed(rm(true, 5, 106))).toBe(5)
+    // without stableNoise: the total frame count (bounded)
+    expect(seed(rm(false, 0, 100))).not.toBe(seed(rm(false, 0, 101)))
+    expect(seed(rm(false, 0, 4096 + 7))).toBe(7)
+})

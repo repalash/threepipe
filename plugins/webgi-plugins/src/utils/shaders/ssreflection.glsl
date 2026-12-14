@@ -9,7 +9,7 @@ uniform float currentFrameCount;
 #define D_frameCount
 uniform float frameCount;
 #endif
-uniform float ssrFrameIndex; // frame index (mod 4096) that changes on every frame, moving or still (see SSReflectionPluginPass.beforeRender)
+uniform float ssrFrameIndex; // noise seed (mod 4096): frameCount with renderManager.stableNoise, else totalFrameCount (see SSReflectionPluginPass.beforeRender)
 uniform float objectRadius;
 uniform float radius;
 //uniform float power;
@@ -63,10 +63,9 @@ vec3 ComputeReflectionL(vec3 N, vec2 E, vec3 V, float rough){
 
 }
 
-// Noise seed of this frame. It does not use frameCount: that is 0 on every moving frame (renderManager.stableNoise),
-// so the noise would repeat in motion and TAA could not average it out. The pattern repeats every 64 frames (a small
-// seed keeps interleavedGradientNoise precise); each block of 64 frames is shifted by a golden-ratio offset, so a
-// still image keeps getting new samples past 64 frames.
+// Noise seed of this frame (ssrFrameIndex follows renderManager.stableNoise, as the frameCount uniform). The pattern
+// repeats every 64 frames (a small seed keeps interleavedGradientNoise precise); each block of 64 frames is shifted by
+// a golden-ratio offset, so a still image keeps getting new samples past 64 frames.
 float ssrNoiseFrame(){ return mod(ssrFrameIndex, 64.); }
 float ssrNoiseBlock(){ return floor(ssrFrameIndex / 64.); }
 

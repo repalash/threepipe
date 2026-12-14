@@ -523,7 +523,8 @@ void main() {
             const pu = this.prefilterPass.uniforms
             camera.updateShaderProperties(this.prefilterPass.material)
             pu.tReflectionData.value = reflectionData
-            pu.frameIndex.value = rm.totalFrameCount % 4096
+            // the rotation of the sample spiral: the same in every moving frame with stableNoise (see SSReflectionPluginPass)
+            pu.frameIndex.value = ((rm as {stableNoise?: boolean}).stableNoise ? rm.frameCount : rm.totalFrameCount) % 4096
             pu.radiusScale.value = this.prefilterRadius
             pu.maxRadius.value = Math.max(1, this.prefilterMaxRadius * prefiltered.height)
             this.prefilterPass.material.uniformsNeedUpdate = true

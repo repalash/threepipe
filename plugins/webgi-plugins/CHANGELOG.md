@@ -58,7 +58,7 @@ All notable changes to this plugin will be documented in this file.
   meshes), not only disposing each mesh.
 - `VelocityBufferPlugin`: an object with several material groups had no motion in every group after the first (the
   previous matrix was copied at each group's draw); previous matrices now advance once per velocity render.
-- `SSReflectionPlugin`: the noise of rough reflections changes on every frame, also while the camera or objects move. It was seeded with `frameCount`, which is 0 on every moving frame when `renderManager.stableNoise` is on, so in motion the reflections showed one frozen noise pattern that TAA could not average out. Moving frames are seeded with a free-running frame index (`ssrFrameIndex`); still frames with `stableNoise` keep `frameCount`, so a still image does not change. Still camera with every frame a moving frame: reflection error against the converged image 47 -> 18 (RMSE, 0-255)
+- `SSReflectionPlugin`: the ray noise is seeded with `ssrFrameIndex` (the frame count since the last change with `renderManager.stableNoise`, so the noise stays the same in motion; the total frame count without it), taken mod 64 with a golden-ratio offset for each block of 64 frames, so a still image keeps getting new samples past 64 frames
 - `SSReflectionPlugin`: the non-inline path (`inlineShaderRayTrace = false`) compiles again; `#if SSREFL_ENABLED == 2` ran in the pass material, where the macro is not defined
 
 ### Removed

@@ -676,13 +676,13 @@ ${ssrUpsample}`,
         if (traceInline && !this._traceInline) console.warn('SSReflectionPluginPass: the trace pass needs half-float render targets; tracing inline')
         this._traceInline = traceInline
         this.updateShaderProperties([scene, camera, renderManager])
-        // The ray noise must change on every frame, moving or still. frameCount is 0 on every moving frame with
-        // renderManager.stableNoise, so noise seeded with it repeats in motion and TAA cannot average it out: moving
-        // frames use the free-running count. Still frames with stableNoise keep frameCount, so a still image converges
-        // to the same result whatever ran before it.
+        // The seed of the ray noise, as the frameCount uniform of RenderManager: with renderManager.stableNoise the frame
+        // count since the last change, so the noise stays the same while the camera or the scene moves (the trace pass's
+        // denoiser would otherwise turn a new noise on every frame into waves) and a still image converges to the same
+        // result; without it the total frame count, so the noise changes on every frame and TAA averages it.
         // (stableNoise is a setting of RenderManager, not of the IRenderManager interface)
         const stableNoise = (renderManager as {stableNoise?: boolean}).stableNoise
-        this.uniforms.ssrFrameIndex.value = (stableNoise && renderManager.frameCount > 0 ? renderManager.frameCount : renderManager.totalFrameCount) % 4096
+        this.uniforms.ssrFrameIndex.value = (stableNoise ? renderManager.frameCount : renderManager.totalFrameCount) % 4096
     }
 
     readonly materialExtension: MaterialExtension = {
