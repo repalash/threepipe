@@ -72,7 +72,9 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
 
     onMouseMove(event: MouseEvent) {
 
-        if (!this.isLocked) return
+        // disabled (also while the camera's interactions are off, when the viewer does not update the controls): the move
+        // is dropped, so it does not turn the camera at once when they are enabled again
+        if (!this.isLocked || !this.enabled) return
 
         this._movementX += event.movementX || (event as any).mozMovementX || (event as any).webkitMovementX || 0
         this._movementY += event.movementY || (event as any).mozMovementY || (event as any).webkitMovementY || 0
@@ -151,6 +153,7 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
         _vector.crossVectors(this.object.up, _vector)
 
         this.object.position.addScaledVector(_vector, distance)
+        this.dispatchEvent(_changeEvent) // the camera moves its target along
 
     }
 
@@ -159,6 +162,7 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
         _vector.setFromMatrixColumn(this.object.matrix, 0)
 
         this.object.position.addScaledVector(_vector, distance)
+        this.dispatchEvent(_changeEvent) // the camera moves its target along
 
     }
 
@@ -176,6 +180,12 @@ export class PointerLockControls2 extends EventDispatcher<PointerLockControls2Ev
 
     update() {
 
+        // disabled controls do not turn the camera: the mouse moves made meanwhile are dropped, not applied later at once
+        if (!this.enabled) {
+            this._movementX = 0
+            this._movementY = 0
+            return
+        }
         if (Math.abs(this._movementX) < 0.0001 && Math.abs(this._movementY) < 0.0001) return
 
         _euler.setFromQuaternion(this.object.quaternion)

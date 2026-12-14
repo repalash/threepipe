@@ -1,7 +1,7 @@
 import {Data3DTexture, RedFormat, UnsignedByteType, WebGL3DRenderTarget} from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
-import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
 
 export interface AmbientOcclusionParams extends VolumeOpacityParams {
     /**
@@ -13,7 +13,12 @@ export interface AmbientOcclusionParams extends VolumeOpacityParams {
      */
     scale: number
     /**
-     * Length of the occlusion rays, in source voxels. Default 8.
+     * Voxel counts of the data, when the texture is downsampled from it ({@link VolumeData.textureSize}). Default
+     * {@link sourceSize}.
+     */
+    dataSize?: [number, number, number]
+    /**
+     * Length of the occlusion rays, in data voxels. Default 8.
      */
     radius: number
 }
@@ -33,11 +38,11 @@ const aoKernel = `
 ${opacityKernelGLSL}
 uniform vec3 uSourceSize;
 uniform vec3 uUnitScale;     // opacity unit distances per source texel along x, y, z
-uniform float uRadius;       // in source voxels
+uniform vec3 uRadius;        // in source texels along x, y, z
 const vec3 aoDirs[14] = vec3[14](${directions.join(', ')});
 vec4 kernel(ivec3 p) {
     vec3 uvw = (vec3(p) + 0.5) / vec3(uOutputSize);
-    float h = uRadius / float(${STEPS});
+    vec3 h = uRadius / float(${STEPS});
     float sum = 0.0;
     for (int d = 0; d < 14; d++) {
         vec3 stepTex = aoDirs[d] * h / uSourceSize;
@@ -90,7 +95,7 @@ export class AmbientOcclusionVolume extends DerivedField {
     }
 
     setParams(params: AmbientOcclusionParams) {
-        const key = [opacityParamsKey(params), params.sourceSize.join('x'), params.scale, params.radius].join(',')
+        const key = [opacityParamsKey(params), params.sourceSize.join('x'), (params.dataSize ?? params.sourceSize).join('x'), params.scale, params.radius].join(',')
         this._params = params
         if (key !== this._key) {
             this._key = key
@@ -115,8 +120,12 @@ export class AmbientOcclusionVolume extends DerivedField {
         if (!this._kernel) this._kernel = new VolumeKernel({
             name: 'VolumeAmbientOcclusion',
             fragment: aoKernel,
-            uniforms: {...opacityUniforms(), uSourceSize: {value: [1, 1, 1]}, uUnitScale: {value: [1, 1, 1]}, uRadius: {value: 8}},
+            uniforms: {...opacityUniforms(), uSourceSize: {value: [1, 1, 1]}, uUnitScale: {value: [1, 1, 1]}, uRadius: {value: [8, 8, 8]}},
         })
+        setOpacityDefines([this._kernel], p)
+        // the radius is in data voxels: a downsampled texture has fewer texels over the same reach
+        const data = p.dataSize ?? p.sourceSize
+        const radius = p.sourceSize.map((s, i) => p.radius * s / data[i])
         return [{
             kernel: this._kernel,
             target: this._back,
@@ -126,17 +135,16 @@ export class AmbientOcclusionVolume extends DerivedField {
                 setOpacityUniforms(u, p)
                 u.uSourceSize.value = p.sourceSize
                 u.uUnitScale.value = p.unitScale
-                u.uRadius.value = p.radius
+                u.uRadius.value = radius
             },
         }]
     }
 
-    dispose() {
+    protected _releaseGpu() {
         this._front?.dispose()
         this._back?.dispose()
         this._front = this._back = undefined
         this._kernel?.dispose()
         this._kernel = undefined
-        super.dispose()
     }
 }

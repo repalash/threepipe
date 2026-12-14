@@ -12,8 +12,11 @@ import {
 } from 'threepipe'
 import type {VolumeMaterial} from './VolumeMaterial'
 
-// defines of the volume material that only matter for the colour
-const colourDefines = ['VOL_LIGHTING', 'VOL_SHADOWS', 'VOL_AO', 'VOL_DEBUG_STEPS']
+/**
+ * Defines of the volume material that only matter for the colour, left out of its G-buffer and depth materials.
+ * @internal
+ */
+export const volumeColourDefines = ['VOL_LIGHTING', 'VOL_SHADOWS', 'VOL_AO', 'VOL_DEBUG_STEPS']
 
 /**
  * Draws an isosurface of a {@link VolumeMaterial} into the G-buffer of `GBufferPlugin`: the depth and the normal of the
@@ -38,7 +41,7 @@ export class VolumeGBufferMaterial extends GBufferMaterial {
         const d = this.defines as Record<string, any>
         let changed = false
         const want: Record<string, any> = {...src, VOL_GBUFFER: 1, IS_GLSL3: d.IS_GLSL3}
-        for (const k of colourDefines) delete want[k]
+        for (const k of volumeColourDefines) delete want[k]
         for (const k of Object.keys(d)) if (!(k in want)) {
             delete d[k]
             changed = true
@@ -55,7 +58,12 @@ export class VolumeGBufferMaterial extends GBufferMaterial {
         // the uniforms of the march, for this target and camera
         this.volumeMaterial.onBeforeRender(renderer, scene, camera, geometry, object, group)
         this._syncDefines()
-        this.side = this.volumeMaterial.side
+        const vm = this.volumeMaterial
+        this.side = vm.side
+        // the surface is clipped as in the colour pass
+        this.clipping = vm.clipping
+        this.clippingPlanes = vm.clippingPlanes
+        this.clipIntersection = vm.clipIntersection
         this.depthTest = true
         this.depthWrite = true
     }

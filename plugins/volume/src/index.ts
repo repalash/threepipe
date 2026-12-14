@@ -16,6 +16,7 @@ export type {VolumeDataOptions, VolumeGpuFormat, VolumeDataEventMap} from './Vol
 export {VolumeMaterial} from './VolumeMaterial'
 export type {VolumeRenderMode, VolumeShading, VolumeDerivedContext} from './VolumeMaterial'
 export {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
+export {VolumeDepthMaterial} from './VolumeDepthMaterial'
 export {VolumeObject, defaultUnitScale} from './VolumeObject'
 export type {VolumeObjectOptions, VolumeFieldLink} from './VolumeObject'
 export {TransferFunction} from './TransferFunction'

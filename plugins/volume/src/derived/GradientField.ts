@@ -84,12 +84,15 @@ export class GradientField extends DerivedField {
         }]
     }
 
-    dispose() {
-        this.source.events.removeEventListener('update', this._sourceUpdate)
+    protected _releaseGpu() {
         this._target?.dispose()
         this._target = undefined
         this._kernel?.dispose()
         this._kernel = undefined
+    }
+
+    dispose() {
+        this.source.events.removeEventListener('update', this._sourceUpdate)
         super.dispose()
     }
 }
