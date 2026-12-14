@@ -69,11 +69,32 @@ describe('AssetImporter loaders', () => {
             ['scan/IM0001', file('scan/IM0001', 3)], ['scan/IM0002', file('scan/IM0002', 4)], ['scan/a.slice', file('scan/a.slice', 5)],
             ['model.xyz', file('model.xyz', 1)],
         ])
+        const states: string[] = []
+        importer.addEventListener('importFile', (e: any) => e.path === 'scan' && states.push(e.state))
         const res = await importer.importFiles(files, {processRaw: false})
+        // the group's load ends with done (it does not go through the loading manager)
+        expect(states.at(-1)).toBe('done')
         expect(groupLoads).toEqual([['scan/IM0001', 'scan/IM0002', 'scan/a.slice']])
         expect(res.get('scan')).toEqual([{slices: ['scan/IM0001', 'scan/IM0002', 'scan/a.slice'], bytes: [3, 4, 5]}])
         expect(res.has('scan/a.slice')).toBe(false) // claimed: not loaded on its own
         expect(res.get('model.xyz')?.[0]).toMatchObject({other: expect.any(String)})
+    })
+
+    it('an extension allowlist applies to the files of groups too', async() => {
+        const groups: string[][] = []
+        const importer = new tp.AssetImporter()
+        const slices = new tp.Importer(LoaderA, ['slice'], [], true)
+        slices.group = async(files) => {
+            groups.push([...files.keys()])
+            return []
+        }
+        importer.addImporter(slices)
+        ;(importer as any)._loadFile = async() => undefined
+        const file = (name: string) => Object.assign(new File([''], name), {ext: name.includes('.') ? name.split('.').pop() : undefined})
+        await importer.importFiles(new Map([['scan/a.slice', file('scan/a.slice')], ['scan/IM0001', file('scan/IM0001')], ['m.glb', file('m.glb')]]) as any, {allowedExtensions: ['glb']})
+        expect(groups).toEqual([['m.glb']])
+        await importer.importFiles(new Map([['scan/a.slice', file('scan/a.slice')]]) as any, {allowedExtensions: ['slice']})
+        expect(groups[1]).toEqual(['scan/a.slice'])
     })
 
     it('importFiles loads a two-part extension (nii.gz) dropped with other root files', async() => {

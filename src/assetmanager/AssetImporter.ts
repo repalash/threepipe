@@ -330,9 +330,11 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // files that load together as one asset (IImporter.group), claimed before the files are loaded one by one
         const groups: {importer: IImporter, group: IFileGroup}[] = []
         const claimed = new Set<string>()
+        // only the files allowedExtensions lets in, as for the files loaded one by one
+        const allowed = (file: IFile) => !allowedExtensions || allowedExtensions.includes((file.ext || file.mime || '').toLowerCase())
         for (const importer of this.importers) {
             if (!importer.group) continue
-            const rest = new Map([...files].filter(([path]) => !claimed.has(path)))
+            const rest = new Map([...files].filter(([path, file]) => !claimed.has(path) && allowed(file)))
             if (!rest.size) break
             let found: IFileGroup[] = []
             try {
@@ -455,8 +457,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             else
                 this._logger('AssetImporter: downloaded', path)
 
-            // loaded from its object url: itemEnd says done for that url, not this path
-            if (file || this._fileDatabase.has(path.replace(/\?.*$/, '')))
+            // loaded from its object url: itemEnd says done for that url, not this path; a group (its path is not a
+            // file) does not go through the loading manager
+            if (file || group || this._fileDatabase.has(path.replace(/\?.*$/, '')))
                 this.dispatchEvent({type: 'importFile', path, state: 'done'})
 
             if (file)
