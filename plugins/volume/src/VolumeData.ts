@@ -743,3 +743,17 @@ export function slicerSegments(header?: Record<string, any>): [number, VolumeLab
     }
     return out
 }
+
+/**
+ * Metres per one of `units` (a length unit of {@link VolumeData.units}), or undefined for units that are not a known
+ * length (voxels, `px`, none).
+ */
+export function unitInMetres(units: string): number | undefined {
+    const u = (units || '').trim().toLowerCase()
+    if (u === 'm' || u === 'meter' || u === 'metre' || u === 'meters' || u === 'metres') return 1
+    if (u === 'mm' || u === 'millimeter' || u === 'millimetre' || u === 'millimeters' || u === 'millimetres') return 0.001
+    if (u === 'cm' || u === 'centimeter' || u === 'centimetre' || u === 'centimeters' || u === 'centimetres') return 0.01
+    if (u === 'um' || u === 'µm' || u === 'μm' || u === 'micron' || u === 'microns' || u === 'micrometer' || u === 'micrometre') return 1e-6
+    if (u === 'nm' || u === 'nanometer' || u === 'nanometre') return 1e-9
+    return undefined
+}

@@ -44,7 +44,7 @@ import {
     UniformsUtils,
 } from 'threepipe'
 import {TransferFunction} from './TransferFunction'
-import {VolumeData} from './VolumeData'
+import {unitInMetres, VolumeData} from './VolumeData'
 import {defaultVolumePresetName, volumePresets} from './library'
 import {MinMaxBlocks} from './derived/MinMaxBlocks'
 import {EmptySpaceMap} from './derived/EmptySpaceMap'
@@ -310,6 +310,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     labelTransform(field: VolumeData, labels: VolumeData, target = new Matrix4()): Matrix4 {
         const a = field.patientMatrix, b = labels.patientMatrix
         if (!a || !b || field === labels) return target.identity()
+        // each patient matrix is in its field's units: compare them in metres when both are lengths
+        const ma = unitInMetres(field.units), mb = unitInMetres(labels.units)
+        if (ma !== undefined && mb !== undefined && ma !== mb) {
+            a.premultiply(new Matrix4().makeScale(ma, ma, ma))
+            b.premultiply(new Matrix4().makeScale(mb, mb, mb))
+        }
         return target.copy(b).invert().multiply(a)
     }
 
