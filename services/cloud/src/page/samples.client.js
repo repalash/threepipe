@@ -706,10 +706,10 @@ async function modelsForRig(a) {
 /** Plays the clip on one of its models (its key), in place of the one shown; a later choice wins over one still loading */
 async function playOn(key) {
     const T = tp, state = anim
-    const card = state?.models.find(x => assetId(x) === key)
-    if (!card || !viewer) return
+    const row = state?.models.find(x => assetId(x) === key)
+    if (!row || !viewer) return
     const request = state.request = (state.request || 0) + 1
-    const model = await viewer.import(card.url, {fileExtension: extOption(cardFile(card))})
+    const model = await viewer.import(row.url, {fileExtension: extOption(cardFile(row))})
     if (anim !== state || state.token !== stageToken || state.request !== request) { model?.dispose?.(); return }
     if (!model) throw new Error('the model it plays on did not load')
     if (state.model) state.model.dispose?.(true)
@@ -719,12 +719,12 @@ async function playOn(key) {
     viewer.scene.addObject(model)
     await frameAnimation()
     if (stageFor) drawStageBar(stageFor)
-    showCode(animationCode(stageFor.r, stageFor.main, card))
+    showCode(animationCode(stageFor.r, stageFor.main, row))
 }
 /** A card's default file, as fileExt reads it: its format and load_as from files_main (the url may have no extension) */
-const cardFile = card => {
-    const f = (card.files_main || []).find(x => x.url === card.url) || {}
-    return {url: card.url, format: f.format, load_as: f.load_as}
+const cardFile = row => {
+    const f = (row.files_main || []).find(x => x.url === row.url) || {}
+    return {url: row.url, format: f.format, load_as: f.load_as}
 }
 /** A clip held in place: its root's travel on the ground (the first position track, from its first key to its last) taken out of x and z */
 function inPlace(clip) {
@@ -778,13 +778,13 @@ function animationBar() {
  * The code that plays it: the clip, the model its preview uses (by its stable asset link: any model with the clip's rig
  * tag plays it), the plugin that plays the clips of what is added
  */
-function animationCode(r, main, card) {
-    const on = card ? assetId(card) : (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset
+function animationCode(r, main, row) {
+    const on = row ? assetId(row) : (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset
     const model = on ? location.origin + '/api/v1/assets/' + assetPath(on) : 'model.glb'
-    // the asset link has no extension: the model's own format (known once its card is read)
-    const modelExt = card ? fileExt(cardFile(card)) : ''
-    // the meshopt decoder when the clip or the model needs it (the model: by its card's tags; until its card is read, kept)
-    const meshopt = (r.tags || []).includes('meshopt') || !card || (card.tags || []).includes('meshopt')
+    // the asset link has no extension: the model's own format (known once its row is read)
+    const modelExt = row ? fileExt(cardFile(row)) : ''
+    // the meshopt decoder when the clip or the model needs it (the model: by its row's tags; until its row is read, kept)
+    const meshopt = (r.tags || []).includes('meshopt') || !row || (row.tags || []).includes('meshopt')
     return (meshopt ? 'await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize()\n' : '')
         + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
         + '// the clip binds by bone names: any model with the same skeleton (the same rig: tag) plays it\n'
