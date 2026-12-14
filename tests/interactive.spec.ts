@@ -676,6 +676,61 @@ test('tonemap-plugin', async({page}, testInfo) => {
     await screenshotMatch(page, testInfo, 'reinhard-bright-grayscale')
 })
 
+// SSGI with two cameras on software WebGL: a frame every few seconds
+test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
+    await expect(page).toHaveTitle('SSGI Plugin')
+
+    // With a virtual camera rendering before the main camera in each frame, each camera keeps its own GI history: the
+    // warm-up ends and rendering stops (with one shared history it restarted on every render and never stopped), and
+    // the history of a removed camera is freed.
+    const result = await page.evaluate(async() => {
+        const {PerspectiveCamera2, VirtualCamerasPlugin} = await import('threepipe')
+        const viewer = (window as any).threeViewers[0]
+        const rm = viewer.renderManager
+        const pass = viewer.getPlugin('SSGIPlugin').pass
+        // Fewer still frames and warm-up frames: with software WebGL a frame with two cameras takes seconds, and this
+        // test checks the history per camera, not the converged image.
+        viewer.getPlugin('ProgressivePlugin').maxFrameCount = 4
+        pass.warmupFrames = 4
+        // true when no frame rendered for 2 s, false if frames still render after 60 s (the page's clock: the test
+        // harness advances it 16 ms per animation frame, so 2 s is 125 animation frames without a render)
+        const settle = async() => {
+            const start = performance.now()
+            let last = -1, since = start
+            while (performance.now() - start < 60000) {
+                await new Promise(r => setTimeout(r, 250))
+                if (rm.totalFrameCount !== last) {
+                    last = rm.totalFrameCount
+                    since = performance.now()
+                } else if (performance.now() - since > 2000) return true
+            }
+            return false
+        }
+        const main = viewer.scene.mainCamera
+        const camera = new PerspectiveCamera2('', viewer.canvas, false, 45, 1)
+        camera.position.copy(main.position).add({x: 0.5, y: 0.5, z: 0})
+        camera.target.copy(main.target)
+        camera.userData.autoLookAtTarget = true
+        camera.setDirty()
+        const virtualCameras = viewer.getOrAddPluginSync(VirtualCamerasPlugin)
+        virtualCameras.addCamera(camera)
+        viewer.setDirty()
+        const settled = await settle()
+        const warmupPending = pass.warmupPending
+        const cameras = [...pass.denoiser?.viewCameras ?? []].sort()
+        const expected = [main.uuid, camera.uuid].sort()
+        virtualCameras.removeCamera(camera)
+        viewer.setDirty()
+        const settledAfterRemove = await settle()
+        return {settled, warmupPending, cameras, expected, settledAfterRemove, camerasAfterRemove: pass.denoiser?.viewCameras, mainCamera: main.uuid}
+    })
+    expect(result.settled).toBe(true)
+    expect(result.warmupPending).toBe(false)
+    expect(result.cameras).toEqual(result.expected)
+    expect(result.settledAfterRemove).toBe(true)
+    expect(result.camerasAfterRemove).toEqual([result.mainCamera])
+})
+
 test('gbuffer-plugin', async({page}, testInfo) => {
     await expect(page).toHaveTitle('GBuffer Plugin')
 

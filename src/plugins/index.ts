@@ -91,10 +91,10 @@ export {TransmissionPlugin, type TransmissionBlurMode, type TransmissionPluginOp
 export {TransmissionBlurPass, gaussianKernelRadius, transmissionBlurStepVariance, transmissionBlurVariance, transmissionBlurLod, transmissionSamplerColorSpace, makeTransmissionColorSpaceExtension, hasVisibleTransmissive} from './rendering/transmission/TransmissionBlurPass'
 export {TransmissionBackfacePass, TransmissionBackfaceMaterial, renderTransmissiveObjects, TRANSMISSION_BACKFACE_LAYER} from './rendering/transmission/TransmissionBackfacePass'
 export {type TransmissionRefractionModel, TRANSMISSION_REFRACTION_MODELS, type TransmissionExit, refractGlsl, transmissionRefractOut, transmissionExitSphere, transmissionExitSlab, wymanDistance, wymanRatio, octEncode, octDecode} from './rendering/transmission/TransmissionRefraction'
-export {TransmissionSorter} from './rendering/transmission/TransmissionSorter'
+export {TransmissionSorter, transmissionDrawnMaterials} from './rendering/transmission/TransmissionSorter'
 export {TransmissionGlassDepthPass, TransmissionGlassDepthMaterial, type TransmissionGlassDepthMode, TRANSMISSION_GLASS_DEPTH_MODES} from './rendering/transmission/TransmissionGlassDepthPass'
 export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './rendering/transmission/TransmissionGlassTracer'
-export {TransmissionMediaTable, transmissionMediumKey} from './rendering/transmission/TransmissionMediaTable'
+export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
 export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
 export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
 export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
@@ -120,6 +120,7 @@ export {ArchWallGeometryGenerator, type ArchWallGeometryGeneratorParams} from '.
 export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/ShapePresets'
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
+export {PathToolPlugin, type PathToolOptions, type PathToolPluginEventMap} from './geometry/PathToolPlugin'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'

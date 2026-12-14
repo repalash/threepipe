@@ -40,9 +40,13 @@ uniform float transmissionSampleBlurScale; // the blur each sample keeps, a frac
 // which reads the denoised light at its pixel instead of tracing.
 uniform sampler2D tTransmissionDenoised;
 vec3 transmissionRawSample = vec3(0.);
+bool transmissionDenoisedSample = false; // getTransmissionSampleRefraction0 returned the denoised light
 
 // The length of the path inside the glass, for volumeAttenuation (written by getTransmissionSampleRefraction).
 float transmissionPathLength = 0.;
+// the colour channel of this call in three's dispersion loop (getTransmissionSampleRefractionChannel), -1 outside it:
+// the ior of each other medium on the ray is the one of this channel, spread as three spreads the drawn one's
+int transmissionTraceChannel = -1;
 
 // Per-pixel noise of a frame (interleaved gradient noise, Jimenez 2014, as screen-space reflections use it).
 float transmissionNoise(const in float seed) {
@@ -332,7 +336,7 @@ vec3 transmissionTraceRay(const in vec3 originView, const in vec3 rayView, const
 //   BVH, its structs and bvhIntersectFirstHit are inserted above);
 // - 'peeled' (TransmissionPeelPass): the depth-peeled layers of the glass on the screen (depth
 //   peeling, Everitt 2001); the ray marches to the next layer.
-uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, 0, 0), (attenuation colour, 0)
+uniform sampler2D tTransmissionTraceMaterials; // per material: (ior, attenuation distance or -1, dispersion, ends rays), (attenuation colour, roughness), (base colour, 0)
 uniform float transmissionTraceSelf; // the index of the drawn material: its ior is the one of this call (dispersion)
 #ifndef TRANSMISSION_TRACE_BOUNCES
 #define TRANSMISSION_TRACE_BOUNCES 8
@@ -606,13 +610,13 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         int exited = depth;
         if (leaving) for (int j = 1; j < 5; j++) if (j <= depth && matStack[j] == int(materialIndex + 0.5)) exited = j;
         vec4 m0 = vec4(1.5, -1., 0., 0.);
-        if (hit) m0 = texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 2, 0), 0);
+        if (hit) m0 = texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3, 0), 0);
         // the medium travelled through on this segment (absorption): the innermost
         vec4 c0 = vec4(1.5, -1., 0., 0.);
         vec4 c1 = vec4(1.);
         if (matStack[depth] >= 0) {
-            c0 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 2, 0), 0);
-            c1 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 2 + 1, 0), 0);
+            c0 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 3, 0), 0);
+            c1 = texelFetch(tTransmissionTraceMaterials, ivec2(matStack[depth] * 3 + 1, 0), 0);
         }
         bool inMedium = depth > 0;
 #if TRANSMISSION_HAS_DEPTH == 1
@@ -638,8 +642,27 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         }
 #endif
         if (!hit) break; // left all glass
+        // a material that is partly diffuse (transmission < 1) or blended (transparent, opacity < 1) is not a medium the
+        // ray goes through: it ends there as on an opaque surface, and samples it in the scene drawn before (in no group
+        // of the sorter, it is refreshed into what the glass in front samples, shaded and blended)
+        if (!leaving && m0.w > 0.5) {
+            vec3 hitView = (viewMatrix * vec4(ro + rd * dist, 1.)).xyz;
+            transmissionTracedOpaque = true;
+            transmissionTracedOpaqueHit = vec3(transmissionViewToScreen(hitView, projMatrix), hitView.z);
+            transmissionTracedOpaqueGap = dist;
+            if (inMedium) {
+                if (c0.y > 0.) transmissionTracedTransmittance *= exp(log(max(c1.rgb, vec3(1e-4))) / c0.y * dist);
+                e.inside += dist;
+            }
+#if TRANSMISSION_HAS_DEPTH != 1
+            // the opaque hit is read with the depth only: without it the exit point is sampled, so it is the hit
+            ro += rd * dist;
+#endif
+            break;
+        }
         transmissionDebugSurfaces += 1.;
-        float mIor = abs(materialIndex - transmissionTraceSelf) < 0.5 ? ior : m0.x;
+        float mIor = abs(materialIndex - transmissionTraceSelf) < 0.5 ? ior :
+            transmissionTraceChannel < 0 ? m0.x : m0.x + float(transmissionTraceChannel - 1) * (m0.x - 1.) * 0.025 * m0.z;
         // the shading normal facing against the ray (smooth normals can disagree with the face's side)
         vec3 against = dot(rd, normal) > 0. ? -normal : normal;
         // the segment travelled inside the current medium (Beer-Lambert, as volumeAttenuation)
@@ -654,7 +677,19 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
         float n2;
         if (leaving) n2 = exited < depth ? n1 : depth > 0 ? iorStack[depth - 1] : 1.;
         else n2 = mIor;
-        vec3 next = refract(rd, against, n1 / n2);
+        // the roughness of each glass entered: through a sampled microfacet when sampling, and its lobe added to the blur
+        // (transmissionPathAlpha2) once the ray is in. Any entry here is another pass through glass (the drawn glass's
+        // own first one, at its front surface, is its roughness): another object, also of the same material, or the
+        // drawn object entered again (a hollow glass)
+        float hitAlpha = 0.;
+        if (!leaving)
+            hitAlpha = pow2(applyIorToRoughness(texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3 + 1, 0), 0).w, m0.x));
+        vec3 nRefract = against;
+        if (transmissionSampleAlpha > 0. && hitAlpha > 0.) {
+            vec3 mf = transmissionSampleGgx(against, hitAlpha, vec2(transmissionNoise(transmissionSampleFrame * 17.3 + float(i) * 3.7 + 11.), transmissionNoise(transmissionSampleFrame * 19.1 + float(i) * 5.3 + 13.)));
+            if (dot(mf, rd) < 0.) nRefract = mf;
+        }
+        vec3 next = refract(rd, nRefract, n1 / n2);
         ro += rd * dist;
         vec3 reflected = reflect(rd, against);
         if (dot(next, next) < 1e-8) {
@@ -670,6 +705,10 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 #endif
             transmissionTracedWeight *= 1. - fresnel;
             rd = normalize(next);
+            // the tint of a medium entered, as three multiplies the light through a material by its diffuseColor (the
+            // drawn material's own by three, after this sample)
+            if (!leaving) transmissionTracedTransmittance *= texelFetch(tTransmissionTraceMaterials, ivec2(int(materialIndex + 0.5) * 3 + 2, 0), 0).rgb;
+            transmissionPathAlpha2 += hitAlpha * hitAlpha;
             if (leaving) {
                 // the medium left is removed, the ones above it move down
                 for (int j = 1; j < 4; j++) if (j >= exited && j < depth) {
@@ -693,19 +732,19 @@ TransmissionExit transmissionExitTraced(const in vec3 position, const in vec3 t1
 #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
 // The environment in a world direction, blurred for the roughness (as getIBLRadiance reads it).
 vec4 transmissionEnvironmentSample(const in vec3 direction, const in float roughness, const in float ior) {
-    return vec4(textureCubeUV(envMap, envMapRotation * direction, applyIorToRoughness(roughness, ior)).rgb * envMapIntensity, 1.);
+    return vec4(textureCubeUV(envMap, envMapRotation * direction, transmissionRoughnessWithPath(roughness, ior)).rgb * envMapIntensity, 1.);
 }
 #endif
 
 // The level of three's transmission shader, from the roughness only (getTransmissionSample).
 vec4 transmissionSampleRoughness(const in vec2 uv, const in float roughness, const in float ior) {
-    transmissionDebugLod = roughness == 0. ? 0. : log2(transmissionSamplerSize.x) * applyIorToRoughness(roughness, ior);
-    if (transmissionBlurScale < 1. && roughness > 0.) {
-        // sampled: the blur scaled as in transmissionSampleDepthAwareAt (a level is twice the blur of the one above)
-        transmissionDebugLod = max(0., transmissionDebugLod + log2(transmissionBlurScale));
-        return transmissionSamplerMapTexelToLinear(textureBicubic(transmissionSamplerMap, uv, transmissionDebugLod));
-    }
-    return getTransmissionSample(uv, roughness, ior);
+    // getTransmissionSample, with the rough glass on the path (transmissionRoughnessWithPath); smooth glass at level 0
+    // explicitly, as there (not texture2D: its level from the screen derivatives of the refracted uv, which jump at edges)
+    bool noBlur = roughness == 0. && transmissionPathAlpha2 == 0.;
+    transmissionDebugLod = noBlur ? 0. : log2(transmissionSamplerSize.x) * transmissionRoughnessWithPath(roughness, ior);
+    // sampled: the blur scaled as in transmissionSampleDepthAwareAt (a level is twice the blur of the one above)
+    if (transmissionBlurScale < 1.) transmissionDebugLod = max(0., transmissionDebugLod + log2(transmissionBlurScale));
+    return transmissionSamplerMapTexelToLinear(textureBicubic(transmissionSamplerMap, uv, transmissionDebugLod));
 }
 
 // getTransmissionSample for the models 1-4: where the ray leaves the glass (transmissionExit), then where it meets the
@@ -716,6 +755,7 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
 
+    transmissionPathAlpha2 = 0.; // the rough glass on the path, only 'traced' and 'peeled' add to it
     vec3 entryView = (viewMatrix * vec4(position, 1.)).xyz;
     bool perspective = isPerspectiveMatrix(projMatrix);
     // towards the camera along the view ray: three's v is from the camera position, which is wrong in orthographic
@@ -820,7 +860,10 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     // the denoised sampled light of this pixel (TransmissionDenoisePass); the path inside the glass above is this
     // pixel's own (the attenuation uses it), up to an opaque object inside it. Smooth pixels (a roughness map with
     // zeros) keep their own ray below.
-    if (roughness > 0.) return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
+    if (roughness > 0.) {
+        transmissionDenoisedSample = true;
+        return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
+    }
 #endif
 
     if (entryTir) {
@@ -960,14 +1003,18 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 vec4 getTransmissionSampleRefraction(const in vec2 fragCoord, const in float roughness, const in float ior,
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
+    transmissionDenoisedSample = false;
     vec4 c = getTransmissionSampleRefraction0(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
-    // the raw sample is before the absorption, as for the other models (volumeAttenuation after the denoised sample):
-    // the denoised light then gets this pixel's own absorption once, not the one in the raw samples again
-    transmissionRawSample = c.rgb;
 #if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
-    // the refracted branch with its absorption and share, and the reflected shares of the surfaces it crossed
-    c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
+    // the refracted branch with its absorption and share, and the reflected shares of the surfaces it crossed. They
+    // change with each sampled ray (one crosses the glass behind, the next misses it), so the raw sample has them, and
+    // the denoised light already has them: not again on it. volumeAttenuation then has no path (in the traced one).
+    if (!transmissionDenoisedSample)
+        c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
 #endif
+    // the other models: the raw sample is before the absorption (volumeAttenuation after the denoised sample), so the
+    // denoised light gets this pixel's own absorption once, not the one in the raw samples again
+    transmissionRawSample = c.rgb;
     return c;
 }
 
@@ -977,7 +1024,9 @@ vec4 getTransmissionSampleRefractionChannel(const in int channel, const in vec2 
         const in vec3 position, const in vec3 n, const in vec3 threeV, const in float thickness, const in mat4 modelMatrix,
         const in mat4 viewMatrix, const in mat4 projMatrix, const in vec3 rayExit) {
     vec3 raw = transmissionRawSample;
+    transmissionTraceChannel = channel;
     vec4 c = getTransmissionSampleRefraction(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
+    transmissionTraceChannel = -1;
     raw[channel] = transmissionRawSample[channel];
     transmissionRawSample = raw;
     return c;

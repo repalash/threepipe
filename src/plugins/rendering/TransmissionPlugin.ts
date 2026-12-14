@@ -19,9 +19,10 @@ import {TransmissionBackfacePass} from './transmission/TransmissionBackfacePass'
 import {TransmissionDenoisePass} from './transmission/TransmissionDenoisePass'
 import {TransmissionGlassTracer, TransmissionTracerBVHLib} from './transmission/TransmissionGlassTracer'
 import {TransmissionPeelPass} from './transmission/TransmissionPeelPass'
+import {transmissionEndsRays} from './transmission/TransmissionMediaTable'
 import {TRANSMISSION_REFRACTION_MODELS, TransmissionRefractionModel} from './transmission/TransmissionRefraction'
 import {TRANSMISSION_GLASS_DEPTH_MODES, TransmissionGlassDepthMode, TransmissionGlassDepthPass} from './transmission/TransmissionGlassDepthPass'
-import {TransmissionSorter} from './transmission/TransmissionSorter'
+import {transmissionDrawnMaterials, TransmissionSorter} from './transmission/TransmissionSorter'
 
 export type TransmissionBlurMode = 'mipmap' | 'gaussian' | 'depth-aware'
 
@@ -345,19 +346,22 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         viewer.materialManager.registerMaterialExtension(this.materialExtension)
         viewer.materialManager.registerMaterialExtension(this.refractionExtension)
         this._pass = new TransmissionBlurPass(viewer.renderManager)
-        this.tracer.isTracedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && (m as any).transmission > 0 &&
-            (m as any).thickness > 0 && this.refractionModelOf(m) === 'traced'
+        // A material with plugins disabled gets no model (refractionDefines): it is not in the BVH, the back faces or the
+        // layers, nor in a group of the sorter (groupOf), so the glass behind it is refreshed into what it samples
+        this.tracer.isTracedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && !m.userData?.pluginsDisabled &&
+            (m as any).transmission > 0 && (m as any).thickness > 0 && this.refractionModelOf(m) === 'traced'
         this._backfacePass = new TransmissionBackfacePass(viewer.renderManager)
         // thickness 0 is thin-walled: the shader does not read the back faces then
-        this._backfacePass.isBackfaceMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && (m as any).thickness > 0 &&
-            this.refractionModelOf(m) === 'backface'
+        this._backfacePass.isBackfaceMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && !m.userData?.pluginsDisabled &&
+            (m as any).thickness > 0 && this.refractionModelOf(m) === 'backface'
         this._peelPass = new TransmissionPeelPass(viewer.renderManager)
-        this._peelPass.isPeeledMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && (m as any).thickness > 0 &&
-            this.refractionModelOf(m) === 'peeled'
+        this._peelPass.isPeeledMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && !m.userData?.pluginsDisabled &&
+            (m as any).thickness > 0 && this.refractionModelOf(m) === 'peeled'
         this._denoisePass = new TransmissionDenoisePass(viewer.renderManager)
-        // smooth glass (roughness 0) has one ray per pixel and nothing to denoise: the spatial filter would only blur it
-        this._denoisePass.isDenoisedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && this.refractionModelOf(m) !== 'fixed' &&
-            (m as any).roughness > 0
+        // smooth glass (roughness 0) has one ray per pixel and nothing to denoise: the spatial filter would only blur it.
+        // Not a material with plugins disabled: its raw render is its shaded colour
+        this._denoisePass.isDenoisedMaterial = (m) => (m as any).isMeshPhysicalMaterial === true && !m.userData?.pluginsDisabled &&
+            this.refractionModelOf(m) !== 'fixed' && (m as any).roughness > 0
         viewer.renderManager.renderPass.transmissionHook = this
         this.setDirty()
     }
@@ -457,12 +461,13 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     }
 
     // The group of a transmissive object in the sorted render (TransmissionSorter.groupOf): 'traced' when it is in the
-    // BVH and all its transmissive materials are traced, 'peeled' when it is in the layers of this frame and all are
-    // peeled. Their rays follow every glass of the group, so the group's glass is not refreshed into what they sample.
+    // BVH and all the transmissive materials it draws (transmissionDrawnMaterials: not an entry of a material array that
+    // no group draws) are traced, 'peeled' when it is in the layers of this frame and all are peeled. Their rays follow every glass of the group, so the group's glass is not refreshed into what they sample.
+    // An object with a partly diffuse or blended material (transmissionEndsRays) is in none: the rays end on it, so it
+    // is refreshed into what the glass in front samples.
     private _groupOf(object: Object3D): string | undefined {
-        const material = (object as any).material as Material | Material[] | undefined
-        const materials = (Array.isArray(material) ? material : material ? [material] : []).filter(m => m.visible && (m as any).transmission > 0)
-        if (!materials.length) return undefined
+        const materials = transmissionDrawnMaterials(object).filter(m => m.visible && (m as any).transmission > 0)
+        if (!materials.length || materials.some(transmissionEndsRays)) return undefined
         if (this.tracer.traces(object) && materials.every(m => this.tracer.tracesMaterial(m))) return 'traced'
         const peelPass = this._peelPass
         if (peelPass?.peels(object) && materials.every(m => peelPass.drawsMaterial(m))) return 'peeled'
@@ -552,9 +557,13 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * @internal for the refraction extension: the defines of this render of a material (all 0: not patched, three's
      * shader). The G-buffer and the back faces are of the main view only, so only screen-space renders while the
      * plugin is enabled get a model or the depth. A 'traced' material is 'sphere' until the BVH can be read
-     * (three-mesh-bvh loaded, {@link TransmissionGlassTracer.ready}).
+     * (three-mesh-bvh loaded, {@link TransmissionGlassTracer.ready}), and where the drawn surfaces are not in the BVH,
+     * even when the material is traced on other meshes or groups: a material left out of it (alpha cut, displacement:
+     * {@link TransmissionGlassTracer.tracesMaterial}; on a mesh with a material array the other groups can still be in
+     * it), or an `object` that is not in it (instanced, batched, skinned, morphed: {@link TransmissionGlassTracer.traces}).
+     * Its ray would start inside the glass and find no surface to leave it by.
      */
-    refractionDefines(material: Material, renderer: WebGLRenderer): {depthAware: 0 | 1, model: number, depth: 0 | 1} {
+    refractionDefines(material: Material, renderer: WebGLRenderer, object?: Object3D): {depthAware: 0 | 1, model: number, depth: 0 | 1} {
         const ud = (renderer as IWebGLRenderer).userData
         if (!this._pass || this.isDisabled() || material.userData.pluginsDisabled || ud?.screenSpaceRendering === false)
             return {depthAware: 0, model: 0, depth: 0}
@@ -565,7 +574,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const depthAware = depth && this.mode === 'depth-aware' && !!target && this._pass.enabled &&
             ud?.transmissionRenderTarget === target ? 1 : 0 // the chain is sampled, not the mipmaps
         let modelName = this.refractionModelOf(material)
-        if (modelName === 'traced' && !this.tracer.ready) modelName = 'sphere'
+        if (modelName === 'traced' && (!this.tracer.ready || !this.tracer.tracesMaterial(material) || object && !this.tracer.traces(object)))
+            modelName = 'sphere'
         const model = TRANSMISSION_REFRACTION_MODELS.indexOf(modelName)
         return {depthAware, model, depth}
     }
@@ -687,6 +697,8 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 plugin.setDirty() // the defines follow on the next render
             },
         }), TransmissionPlugin.PluginType),
+        // set in onObjectRender
+        ownedDefines: ['TRANSMISSION_DEPTH_AWARE', 'TRANSMISSION_MODEL', 'TRANSMISSION_HAS_DEPTH', 'TRANSMISSION_MARCH_STEPS', 'PERSPECTIVE_CAMERA'],
         isCompatible: (material) => (material as any).isMeshPhysicalMaterial === true,
         extraUniforms: uniforms,
         shaderExtender: (shader, material) => {
@@ -704,6 +716,11 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 chunk = shaderReplaceString(chunk, callDispersion, 'getTransmissionSampleRefractionChannel( i, refractionCoords, roughness, iors[ i ], ' + args)
                 // after the sample in both branches: the path of the model for Beer's law
                 chunk = shaderReplaceString(chunk, 'volumeAttenuation( length( transmissionRay ),', 'volumeAttenuation( transmissionPathLength,', {replaceAll: true})
+                // glass without dispersion in front of glass with it ('traced', 'peeled'): three's loop over the channels
+                // with no spread of its own ior, so each channel follows its own path through the glass behind
+                chunk = shaderReplaceString(chunk, '#ifdef USE_DISPERSION', '#if defined( USE_DISPERSION ) || TRANSMISSION_MEDIA_DISPERSION == 1')
+                chunk = shaderReplaceString(chunk, 'float halfSpread = ( ior - 1.0 ) * 0.025 * dispersion;',
+                    '#ifdef USE_DISPERSION\nfloat halfSpread = ( ior - 1.0 ) * 0.025 * dispersion;\n#else\nfloat halfSpread = 0.0;\n#endif')
             } else {
                 const args = 'position, n, refractedRayExit, length( transmissionRay ), viewMatrix, projMatrix )'
                 chunk = shaderReplaceString(chunk, callSingle, 'getTransmissionSampleDepthAware( refractionCoords, roughness, ior, ' + args)
@@ -735,7 +752,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             if (!((material as any).transmission > 0)) return
             // the sorted transmission render refreshes the chain and the back faces for this object
             plugin.beforeTransmissiveObject(object, renderer)
-            const {depthAware, model, depth} = plugin.refractionDefines(material, renderer)
+            const {depthAware, model, depth} = plugin.refractionDefines(material, renderer, object)
             const steps = [8, 16, 32].includes(plugin.traceSteps) ? plugin.traceSteps : 32
             // for cameraHelpers.glsl (viewZ from the depth), the camera the G-buffer was rendered with; a string as the
             // camera's updateShaderProperties sets it (an extension with the camera in its updaters writes it here too)
@@ -746,9 +763,13 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
             // 'traced' with clipping planes: the shader skips the clipped hits
             const clipping = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') && plugin.tracer.clipped ? 1 : 0
             const denoised = model > 0 && !raw && denoisePass?.outputReady && denoisePass.isDenoisedMaterial(material) ? 1 : 0
+            // a medium with dispersion on the rays of 'traced' or 'peeled': the shader traces per colour channel
+            const media = model === TRANSMISSION_REFRACTION_MODELS.indexOf('traced') ? plugin.tracer.media :
+                model === TRANSMISSION_REFRACTION_MODELS.indexOf('peeled') ? plugin.peelPass?.media : undefined
+            const mediaDispersion = media?.dispersive ? 1 : 0
             if (d.TRANSMISSION_DEPTH_AWARE !== depthAware || d.TRANSMISSION_MODEL !== model || d.TRANSMISSION_HAS_DEPTH !== depth ||
                 d.TRANSMISSION_MARCH_STEPS !== steps || d.TRANSMISSION_OUTPUT_RAW !== raw || d.TRANSMISSION_DENOISED !== denoised ||
-                d.PERSPECTIVE_CAMERA !== perspective || d.TRANSMISSION_TRACE_CLIPPING !== clipping) {
+                d.PERSPECTIVE_CAMERA !== perspective || d.TRANSMISSION_TRACE_CLIPPING !== clipping || d.TRANSMISSION_MEDIA_DISPERSION !== mediaDispersion) {
                 d.TRANSMISSION_DEPTH_AWARE = depthAware
                 d.TRANSMISSION_MODEL = model
                 d.TRANSMISSION_HAS_DEPTH = depth
@@ -757,6 +778,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 d.TRANSMISSION_DENOISED = denoised
                 d.PERSPECTIVE_CAMERA = perspective
                 d.TRANSMISSION_TRACE_CLIPPING = clipping
+                d.TRANSMISSION_MEDIA_DISPERSION = mediaDispersion
                 material.needsUpdate = true
             }
             if (denoised) uniforms.tTransmissionDenoised.value = denoisePass!.output ?? null
@@ -805,7 +827,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         },
         computeCacheKey: (material) => {
             const d = defines(material)
-            return isOn(material) ? `tr${d.TRANSMISSION_DEPTH_AWARE}${d.TRANSMISSION_MODEL}${d.TRANSMISSION_HAS_DEPTH}${d.TRANSMISSION_MARCH_STEPS}${d.TRANSMISSION_OUTPUT_RAW}${d.TRANSMISSION_DENOISED}${d.PERSPECTIVE_CAMERA}${d.TRANSMISSION_TRACE_CLIPPING}` : 'tr0'
+            return isOn(material) ? `tr${d.TRANSMISSION_DEPTH_AWARE}${d.TRANSMISSION_MODEL}${d.TRANSMISSION_HAS_DEPTH}${d.TRANSMISSION_MARCH_STEPS}${d.TRANSMISSION_OUTPUT_RAW}${d.TRANSMISSION_DENOISED}${d.PERSPECTIVE_CAMERA}${d.TRANSMISSION_TRACE_CLIPPING}${d.TRANSMISSION_MEDIA_DISPERSION}` : 'tr0'
         },
     }
 }

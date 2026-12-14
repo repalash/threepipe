@@ -26,7 +26,7 @@ await viewer.load('path/to/file.blend', {
 
 Don't write `blend` data onto `userData` — it gets serialized by export pipelines and large typed arrays (the thumbnail is ~64 KB) will balloon outputs or fail JSON encoding.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/blend-importer) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/blend-importer) &mdash;
 [Examples](https://threepipe.org/examples/?q=blend#blend-load/) &mdash;
 [API Reference](https://threepipe.org/docs/)
 

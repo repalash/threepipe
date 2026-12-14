@@ -192,8 +192,9 @@ export class TransmissionGlassTracer {
         for (const m of this._meshes) m.updateWorldMatrix(true, false)
         const key = this._meshes.map(m => {
             const mats = Array.isArray(m.material) ? m.material : [m.material]
-            // which materials are traced too: on a mesh with several, another one can start or stop being traced
-            return m.uuid + ':' + transmissionGeometryKey(m.geometry) + ':' +
+            // which materials are traced too: on a mesh with several, another one can start or stop being traced. A
+            // material array ('[') draws the groups only, a single material the whole geometry: [mat] is not mat
+            return m.uuid + ':' + transmissionGeometryKey(m.geometry) + (Array.isArray(m.material) ? '[' : '') + ':' +
                 m.matrixWorld.elements.map(e => e.toFixed(6)).join(',') + ':' +
                 mats.map(mat => mat ? (this.tracesMaterial(mat) ? 't' : '-') + ((mat as any).flatShading ? 'f' : '') + transmissionMediumKey(mat) : '').join('/')
         }).join('|')

@@ -2,7 +2,6 @@ import computeScreenSpaceVelocity from './shaders/computeScreenSpaceVelocity.gls
 import getWorldPositionFromViewZ from './shaders/getWorldPositionFromViewZ.glsl'
 import temporalaa from './shaders/temporalaa.glsl'
 import ssreflection from './shaders/ssreflection.glsl'
-import ssrtao from './shaders/ssrtao.glsl'
 import {RenderManager} from "threepipe";
 
 const shadersUtils2 = {
@@ -10,7 +9,6 @@ const shadersUtils2 = {
     getWorldPositionFromViewZ: getWorldPositionFromViewZ,
     temporalAA: temporalaa,
     ssReflection: ssreflection,
-    calculateGI: ssrtao,
 
     ['__inited']: false,
 }

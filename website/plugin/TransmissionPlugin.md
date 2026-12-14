@@ -85,7 +85,7 @@ import * as bvh from 'three-mesh-bvh'
 viewer.addPluginSync(new TransmissionPlugin(true, {lib: bvh}))
 ```
 
-Without options the plugin loads `three-mesh-bvh` with a native dynamic import, which needs an import map entry (CDN builds). Until it is loaded, traced materials render with `sphere`. The BVH is of the static geometry, in world space: it is built again only when the traced meshes, their geometry, transforms or materials change. Instanced, skinned and morphed meshes are not traced (use `peeled`).
+Without options the plugin loads `three-mesh-bvh` with a native dynamic import, which needs an import map entry (CDN builds). Until it is loaded, traced materials render with `sphere`. The BVH is of the static geometry, in world space: it is built again only when the traced meshes, their geometry, transforms or materials change. Instanced, skinned and morphed meshes are not traced: a `traced` material on them is drawn with `sphere`, also where it is traced on other meshes (use `peeled` for them).
 
 ## Glass through glass
 
@@ -94,6 +94,8 @@ Without options the plugin loads `three-mesh-bvh` with a native dynamic import, 
 - `sortedGlassDepth` (`off`, `layers` or `refresh`, default `refresh`): how the exit ray of a glass meets the glass drawn before it, so a liquid fills its glass up to the walls. `refresh` adds the front faces of the glass drawn at each refresh of the chain; `layers` renders them once, a channel per layer (up to 4); `off` traces to the opaque scene only. Not for `traced` and `peeled`, which meet the glass along the ray themselves.
 
 It needs a blur mode other than `mipmap`, and works with MSAA and RGBM.
+
+A `traced` or `peeled` ray goes through glass with `transmission` 1 only, and takes the absorption, the `color` tint and the `roughness` of each glass it enters: the rough glass on the way widens the blur of what is seen through it, and with sampling (`sampled`, `denoise`) the ray goes through a sampled microfacet there. The values are the material's own, not its maps. A partly diffuse material (`transmission` below 1) or a blended one (`transparent`, `opacity` below 1) stops it like an opaque surface: the glass in front samples that object, shaded and blended, in the scene drawn before it. Without `sortedTransmission`, that scene doesn't have the object yet.
 
 Known limit: `traced` (or `peeled`) glass behind glass of another model, with more of its own model in front, is counted twice. With traced glass A at the back, glass B of another model in the middle and traced glass C in front, drawing B puts A into the scene behind, and C then sees A both in that scene and along its own ray. Use one model for glass that overlaps this way.
 
@@ -107,6 +109,8 @@ The blur chain is a good estimate of rough glass, but a single blur level per pi
 ## Cost
 
 The plugin adds a pass only for what is visible: the blur chain in `gaussian` and `depth-aware` while a transmissive object is in view, the back faces while a material in view uses `backface` (one render of the glass objects), the peeled layers for `peeled`, the BVH for `traced` (built once for a static scene), the denoiser for rough glass, and the refreshes of the chain only where glass overlaps glass. Without glass in view it adds nothing and allocates no target. `mipmap` with `fixed` is three.js's own shader and render.
+
+With `traced` and `peeled`, a material with `dispersion` (three.js r163) splits each ray into its three colour channels, as three.js does; while a glass with dispersion is among the glass of the model, glass without it is traced per channel too (three traces instead of one), so the colours of the glass behind it stay apart.
 
 ## Disabling
 
