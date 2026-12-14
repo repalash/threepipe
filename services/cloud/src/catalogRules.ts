@@ -114,12 +114,20 @@ export function tagProblem(t: string): string {
     return ''
 }
 
+/** Whether `v` has a control character (U+0000-U+001F, U+007F) */
+function hasControl(v: string) {
+    for (let i = 0; i < v.length; i++) {
+        const c = v.charCodeAt(i)
+        if (c < 0x20 || c === 0x7f) return true
+    }
+    return false
+}
 /**
  * Whether `v` is an absolute http(s) URL with nothing a browser or a Location header would read otherwise (no spaces or
  * control characters): never javascript:, data: or a relative path.
  */
 export function httpUrl(v: unknown, max = 2000): v is string {
-    if (typeof v !== 'string' || !v || v.length > max || /[\s\u0000-\u001f\u007f]/.test(v)) return false
+    if (typeof v !== 'string' || !v || v.length > max || /\s/.test(v) || hasControl(v)) return false
     try {
         const u = new URL(v)
         return (u.protocol === 'https:' || u.protocol === 'http:') && !!u.hostname
