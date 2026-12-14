@@ -225,3 +225,25 @@ test('in a sorted frame the medium around glass is the sorter\'s, also before th
     expect(plugin.outerIorOf(ice)).toBeCloseTo(1.333)
     expect(plugin.outerIorOf(water)).toBe(1)
 })
+
+test('the raw render of the denoiser in a sorted frame renders the back faces of the layer of each glass, without a refresh', () => {
+    const plugin = new tp.TransmissionPlugin() as any
+    const glass = new tp.Mesh(new tp.SphereGeometry(1), new tp.PhysicalMaterial({transmission: 1, roughness: 0.5}))
+    const calls: any[] = []
+    const target = {}
+    const renderer = {
+        getRenderTarget: () => target, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+        setRenderTarget: (t: any) => calls.push(['target', t]),
+    }
+    plugin._viewer = {renderManager: {renderPass: {scene: new tp.Scene(), camera: new tp.PerspectiveCamera2()}}}
+    plugin._backfacePass = {enabled: true, renderLayerOf: (_r: any, _s: any, _c: any, o: any) => calls.push(['layer', o])}
+    plugin._pass = {render: () => calls.push(['chain'])}
+    plugin._denoisePass = {rawActive: true}
+    // not a sorted frame: nothing
+    plugin.beforeTransmissiveObject(glass, renderer)
+    expect(calls).toEqual([])
+    // a sorted frame, the raw render (no scene so far): the back faces of its layer, the target restored, no chain
+    plugin._sortedFrame = true
+    plugin.beforeTransmissiveObject(glass, renderer)
+    expect(calls).toEqual([['layer', glass], ['target', target]])
+})
