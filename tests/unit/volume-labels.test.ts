@@ -181,6 +181,20 @@ describe('review fixes (#250)', () => {
         expect(d.resolvedGpuFormat).toBe('r16f')
     })
 
+    test('label maps in other units line up (mm scan, m labels)', () => {
+        const scan = new VolumeData({data: new Uint8Array(4 * 4 * 4), size: [4, 4, 4], spacing: [1, 1, 1], units: 'mm'})
+        scan.direction = new Matrix3()
+        scan.origin = [0, 0, 0]
+        // the same grid as the scan, in metres
+        const labels = new VolumeData({data: new Uint8Array(4 * 4 * 4), size: [4, 4, 4], spacing: [0.001, 0.001, 0.001], units: 'm'})
+        labels.direction = new Matrix3()
+        labels.origin = [0, 0, 0]
+        const m = new VolumeMaterial()
+        const q = new Vector3(0.375, 0.625, 0.875).applyMatrix4(m.labelTransform(scan, labels))
+        expect(q.toArray().map(x => +x.toFixed(6))).toEqual([0.375, 0.625, 0.875])
+        m.dispose()
+    })
+
     test('the lookup table covers the largest id in the data, not the value range', () => {
         const m = new VolumeMaterial()
         const d = new VolumeData({data: new Uint16Array([0, 5000, 1, 2, 3, 4, 5, 6]), size: [2, 2, 2], valueRange: [0, 100]})

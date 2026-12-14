@@ -1,7 +1,7 @@
 import {Data3DTexture, RedFormat, UnsignedByteType, WebGL3DRenderTarget} from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
-import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
 
 export interface AmbientOcclusionParams extends VolumeOpacityParams {
     /**
@@ -129,7 +129,7 @@ export class AmbientOcclusionVolume extends DerivedField {
         return [{
             kernel: this._kernel,
             target: this._back,
-            cost: 14 * STEPS,
+            cost: 14 * STEPS * opacityReadCost(p),
             before: () => {
                 const u = this._kernel!.uniforms
                 setOpacityUniforms(u, p)
