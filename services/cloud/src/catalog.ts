@@ -635,7 +635,8 @@ const pixels = (r: unknown) => {
 
 /**
  * Every resolution of the default file's format (the same format, variant, version, load_as, maps and lod), smallest
- * first: [{resolution, size, url, load_as?}]. The default file alone when it has no resolution; null without a default file.
+ * first: [{resolution, size, url, format, load_as?}] (format: what an app passes as fileExtension when the url doesn't
+ * say). The default file alone when it has no resolution; null without a default file.
  */
 export function filesMain(files: FileIn[]) {
     const def = files.find(f => f.is_default)
@@ -647,7 +648,7 @@ export function filesMain(files: FileIn[]) {
     const seen = new Set<unknown>()
     return [def, ...group.filter(f => f !== def)].filter(f => !seen.has(f.resolution) && !!seen.add(f.resolution))
         .sort((a, b) => pixels(a.resolution) - pixels(b.resolution))
-        .map(f => ({resolution: f.resolution ?? null, size: f.size ?? null, url: f.url, ...f.load_as ? {load_as: f.load_as} : {}}))
+        .map(f => ({resolution: f.resolution ?? null, size: f.size ?? null, url: f.url, format: f.format, ...f.load_as ? {load_as: f.load_as} : {}}))
 }
 
 /** Multi-row INSERTs of `rows`, each under the bound-parameter limit */
