@@ -5,6 +5,7 @@
     "devDependencies": {
     },
     "dependencies": {
+        "dicom-parser": "^1.8.21",
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {

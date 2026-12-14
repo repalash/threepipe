@@ -78,3 +78,14 @@ src/VolumeData.ts (slicerSegments)
 src/scaling.ts
   The log, sqrt and asinh scales are the formulas of SAOImage DS9 (Smithsonian Astrophysical Observatory), as given
   in its reference manual (no code copied).
+
+src/loaders/dicom (dicom-parser, bundled)
+  dicom-parser, https://github.com/cornerstonejs/dicomParser, Copyright (c) 2017 Chris Hafey, MIT License. The series
+  building follows the DICOM standard (PS3.3 C.7.6.2, C.7.6.16, C.11.1; PS3.5 Annex G for RLE); MONOCHROME1 is
+  inverted as ITK and GDCM do.
+
+src/loaders/dicom/codecs.ts (fetched at run time, not bundled)
+  The Cornerstone codecs (OpenJPEG, CharLS, libjpeg-turbo, OpenJPH built to WebAssembly),
+  https://github.com/cornerstonejs/codecs, MIT License (libjpeg-turbo: ISC and BSD-style licences of its parts), and
+  jpeg-lossless-decoder-js, https://github.com/rii-mango/JPEGLosslessDecoderJS, Copyright (c) 2015 RII-UTHSCSA,
+  MIT License.
