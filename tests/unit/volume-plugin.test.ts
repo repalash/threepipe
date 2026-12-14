@@ -811,7 +811,7 @@ describe('review fixes (#244)', () => {
         m.sampling = 'cubic'
         m.cropMin.set(0.25, 0, 0)
         const o = (m as any)._opacityParams(field('a')) as VolumeOpacityParams
-        expect(o.samplingDefines).toEqual({VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1})
+        expect(o.samplingDefines).toEqual({VOL_CUBIC: 1})
         expect(o.cropMin).toEqual([0.25, 0, 0])
         // the kernels get the defines and the crop
         const ao = new AmbientOcclusionVolume()
@@ -1046,19 +1046,24 @@ describe('review fixes (#243, third pass)', () => {
 })
 
 describe('review fixes (#244, third pass)', () => {
-    test('the lighting kernels reconstruct the field from fetches, whatever filter its texture has', () => {
+    test('the lighting kernels read the field with the filter of this material, set before they run', () => {
         const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
         const m = new VolumeMaterial()
-        expect((m as any)._opacityParams(d).samplingDefines).toEqual({VOL_FETCH_LINEAR: 1})
+        m.emptySpaceSkipping = false
         m.interpolate = false
-        expect((m as any)._opacityParams(d).samplingDefines).toEqual({VOL_FETCH_NEAREST: 1})
+        // another material drew the field with linear filtering last
+        d.interpolate = true
+        m.updateDerived(null as any, 0, {object: new VolumeObject(d, {material: m})})
+        expect(d.interpolate).toBe(false)
+        expect(d.texture.magFilter).toBe(NearestFilter)
         // a filter change (another material drawing the field) does not invalidate the lighting fields
         const p = (m as any)._opacityParams(d)
         const key = opacityParamsKey(p)
         d.interpolate = !d.interpolate
         void d.texture
         expect(opacityParamsKey((m as any)._opacityParams(d))).toBe(key)
-        // and the reads are counted in the budget
+        // the reads of a lookup are counted in the budget
+        expect(opacityReadCost({...p, samplingDefines: {VOL_CUBIC: 1}})).toBe(8)
         expect(opacityReadCost({...p, samplingDefines: {VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1}})).toBe(64)
         m.dispose()
     })
