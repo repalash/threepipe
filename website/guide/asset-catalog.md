@@ -260,7 +260,7 @@ A texture row is a texture found inside a model, so its `url` is the model's fil
   each level of detail (tag `lods`). A `scene` with the tag `page` is a live page (`url`, `metadata.page_url`), and it
   `uses` the assets it shows (see Links below). threepipe's own are in the sets `models` (procedural models, and the assets
   the scenes use: tag `world-asset`) and `scenes`. A procedural model with `metadata.generator` is also a generator
-  module, built live with its parameters by threepipe's GeneratorPlugin (`viewer.load(generator.url,
+  module, built live with its parameters by threepipe's RuntimeGeneratorPlugin (`viewer.load(generator.url,
   {fileExtension: 'tpgen', params, seed})`). The plugin is not in a threepipe release yet: until it is, load `url`, the
   baked GLB, which works in any viewer.
 
