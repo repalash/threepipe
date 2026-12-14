@@ -2,7 +2,7 @@
 
 [WebGi](https://webgi.dev/) - Realistic Rendering Plugins for [threepipe](https://threepipe.org/)
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/webgi-plugins) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/webgi-plugins) &mdash;
 [Examples](https://threepipe.org/examples/?q=webgi) &mdash;
 [API Reference](https://threepipe.org/plugins/webgi-plugins/docs)
 
@@ -12,7 +12,7 @@
 
 ## Licensing
 
-All plugins in this package are free and open source under the [Apache License 2.0](https://github.com/repalash/threepipe/blob/dev/plugins/webgi-plugins/LICENSE), like threepipe: use, modify and ship them in any project, commercial and closed source included. Keep the license and notices (LICENSE, THIRD_PARTY_NOTICES.md) with copies of the package.
+All plugins in this package are free and open source under the [Apache License 2.0](https://github.com/repalash/threepipe/blob/master/plugins/webgi-plugins/LICENSE), like threepipe: use, modify and ship them in any project, commercial and closed source included. Keep the license and notices (LICENSE, THIRD_PARTY_NOTICES.md) with copies of the package.
 
 Paid jewellery plugins (Diamond, gemstones, inclusions, bevel, rainbow diamond) will be a
 separate package, `@ijewel3d/threepipe-plugins`, under the iJewel3D SDK License. See

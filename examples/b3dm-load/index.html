@@ -30,33 +30,54 @@
     <script id="example-script" type="module">
         import {_testFinish, _testStart, LoadingScreenPlugin, ThreeViewer} from 'threepipe'
         import {B3DMLoadPlugin} from '@threepipe/plugin-3d-tiles-renderer'
+        import {createExampleCard} from '../examples-utils/example-card.js'
+        import {modelStats} from '../examples-utils/model-stats.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
-        const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas')})
+        // the three levels of detail of the dragon tileset in Cesium's 3D Tiles samples (Apache-2.0): a tileset streams
+        // the low one far away and swaps in the others as the camera comes closer
+        const base = 'https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/a30bfdf2d6cc55f4c3078e8aea3a793af6ebfd56/1.0/TilesetWithDiscreteLOD/'
+        const levels = ['low', 'medium', 'high']
+
+        const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas'), msaa: true})
         viewer.addPluginsSync([B3DMLoadPlugin, LoadingScreenPlugin])
 
         async function init() {
 
-            viewer.scene.backgroundColor.set(0)
+            setupStage(viewer, {background: '#d9d5cc'})
+            const loadStart = performance.now()
+            const [, ...dragons] = await Promise.all([
+                viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'),
+                ...levels.map(l => viewer.load(base + 'dragon_' + l + '.b3dm', {autoCenter: false, autoScale: false})),
+            ])
+            const loadMs = Math.round(performance.now() - loadStart)
 
-            viewer.scene.mainCamera.position.set(2,2,3)
+            // the triangles of each level, before they stand side by side
+            const triangles = dragons.map(d => {
+                let n = 0
+                d?.traverse(o => o.isMesh && (n += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3))
+                return n
+            })
+            dragons.forEach((d, i) => d && (d.name = 'Dragon, ' + levels[i]))
+            arrange(dragons, {size: 1, gap: 0.3})
+
+            viewer.scene.mainCamera.position.set(0.4, 1.2, 3.4)
+            viewer.scene.mainCamera.target.set(0, 0.3, 0)
             viewer.scene.mainCamera.setDirty()
+            frame(viewer, 0.9)
 
-            await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+            const stats = modelStats(viewer)
+            createExampleCard(viewer, {
+                description: [
+                    'B3DMLoadPlugin loads Batched 3D Model tiles (.b3dm) of 3D Tiles: a glTF with a table of per-feature data, the format of city and terrain tilesets.',
+                    'The three levels of detail of Cesium\'s sample dragon, side by side: a tileset shows the low one from far away and loads the others as the camera comes closer.',
+                ],
+                actions: [
+                    ...levels.map((l, i) => ({type: 'monitor', label: l[0].toUpperCase() + l.slice(1), getValue: () => `${triangles[i].toLocaleString()} triangles`})),
+                    {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
+                ],
+            })
 
-            // https://github.com/CesiumGS/3d-tiles-samples
-            // from https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/master/example/data/root.b3dm
-            const result = await viewer.load('https://samples.threepipe.org/minimal/root-tile.b3dm', {
-                autoCenter: true,
-                autoScale: true,
-            })
-            const result2 = await viewer.load('https://raw.githubusercontent.com/CesiumGS/cesium/main/Apps/SampleData/Cesium3DTiles/Hierarchy/BatchTableHierarchy/tile.b3dm', {
-                autoCenter: true,
-                autoScale: true,
-                autoScaleRadius: 1.5,
-            })
-            console.log(result2)
-            result2.position.set(0, .25, 0)
-            result2.setDirty()
         }
 
         _testStart()
