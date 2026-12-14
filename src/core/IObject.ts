@@ -253,6 +253,12 @@ export interface IObject3DUserData extends IImportResultUserData {
     userSelectable?: boolean
 
     /**
+     * A click on any part of this object selects the object itself, not the part (PickingPlugin). The nearest such parent
+     * of the clicked part is selected. RuntimeGeneratorPlugin sets it on the objects it generates.
+     */
+    selectWhole?: boolean
+
+    /**
      * Disables `bubbleToParent` in setDirty calls on the object. As an effect scene, viewer are not updated on property change. See progressive-hdr-shadows-exp or any baker.
      */
     autoUpdateParent?: boolean
