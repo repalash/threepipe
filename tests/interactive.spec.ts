@@ -1,6 +1,6 @@
 import {test, expect} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
-import {setupTestHooks, screenshotMatch, downloadFileMatch, btnClick} from './helpers'
+import {setupTestHooks, screenshotMatch, downloadFileMatch, btnClick, testConsoleLogs} from './helpers'
 
 setupTestHooks()
 
@@ -2579,4 +2579,67 @@ test('cloud-feedback', async({page}) => {
     await expect(dialog).toContainText('R-TEST01')
     expect(posted?.auth).toBe('Bearer test-key')
     expect(posted?.body).toContain('Love the cube')
+})
+
+// Controls without a target turn the camera themselves; with autoLookAtTarget, each camera update used to turn it back
+// to its target, so looking around did nothing (broken from 0.0.38 to 0.7.0)
+const cameraQuaternion = async(page: import('@playwright/test').Page) =>
+    page.evaluate(() => (window as any).threeViewers[0].scene.mainCamera.quaternion.toArray() as number[])
+/** The angle between two camera rotations, in degrees */
+const turnedDegrees = (a: number[], b: number[]) =>
+    2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180 / Math.PI
+
+test('three-first-person-controls-plugin', async({page}) => {
+    const canvas = page.locator('#mcanvas')
+    await page.locator('#firstPersonControlsOverlay').click() // starts the first person controls
+    await expect(page.locator('#firstPersonControlsOverlay')).toBeHidden()
+    const box = (await canvas.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const before = await cameraQuaternion(page)
+    // the camera turns towards the pointer while it is off centre
+    await page.mouse.move(box.x + box.width * 0.9, box.y + box.height / 2, {steps: 5})
+    await page.waitForTimeout(1500)
+    expect(turnedDegrees(before, await cameraQuaternion(page)), 'the camera turns towards the pointer').toBeGreaterThan(5)
+})
+
+test('pointer-lock-controls-plugin', async({page}) => {
+    const canvas = page.locator('#mcanvas')
+    await canvas.click() // locks the pointer
+    await expect.poll(() => page.evaluate(() => document.pointerLockElement?.id)).toBe('mcanvas')
+    await expect(page.locator('#pointerLockOverlay')).toBeHidden()
+    const before = await cameraQuaternion(page)
+    // while locked, the browser sends mouse moves with movementX/Y; the controls read them on the document
+    await page.evaluate(() => {
+        for (let i = 0; i < 10; i++) document.dispatchEvent(new MouseEvent('mousemove', {movementX: 30, movementY: 5}))
+    })
+    await page.waitForTimeout(500)
+    expect(turnedDegrees(before, await cameraQuaternion(page)), 'the camera turns with the mouse').toBeGreaterThan(5)
+})
+
+test('transmission-plugin', async({page}, testInfo) => {
+    await expect(page).toHaveTitle('Transmission Plugin')
+    const card = (name: string) => page.getByRole('combobox', {name, exact: true})
+    const shaderErrors = () => testConsoleLogs.filter(l => /Shader Error|program not valid/.test(l.text)).map(l => l.text.split('\n')[0])
+
+    // each debug view compiles its snippet into the glass shaders
+    for (const view of ['Blur level', 'Gap behind glass', 'Same-side rejected', 'Exit point', 'Path inside', 'Total internal reflection', 'Trace and back face', 'Transmission source']) {
+        await card('Debug view').selectOption({label: view})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'view-' + view.toLowerCase().replace(/[^a-z]+/g, '-'))
+    }
+    await card('Debug view').selectOption({label: 'Final'})
+
+    // the blur modes, and the refraction models with each of their shader variants
+    for (const mode of ['mipmap', 'gaussian']) {
+        await card('Blur mode').selectOption({label: mode})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'mode-' + mode)
+    }
+    await card('Blur mode').selectOption({label: 'depth-aware'})
+    for (const model of ['fixed', 'thin', 'sphere', 'slab']) {
+        await card('Refraction').selectOption({label: model})
+        await page.waitForTimeout(500)
+        await screenshotMatch(page, testInfo, 'model-' + model)
+    }
+    expect(shaderErrors(), 'no shader errors').toEqual([])
 })

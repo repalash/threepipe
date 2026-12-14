@@ -68,13 +68,14 @@ export interface ProceduralVolumeOptions {
     size: [number, number, number]
     /**
      * GLSL that defines `float density(vec3 p)`, with `p` from 0 to 1 over the volume (voxel centres). The value is
-     * stored in 0..1. {@link volumeNoiseGLSL} is available, and the uniforms of {@link uniforms}.
+     * clamped to 0..1 and stored as {@link precision} says. {@link volumeNoiseGLSL} is available, and the uniforms of {@link uniforms}.
      */
     glsl: string
     uniforms?: Record<string, {value: any}>
     /**
-     * `uint8` (default): 1 byte per voxel. `float`: 32-bit values, when the GPU can render floats
-     * (`EXT_color_buffer_float`), else bytes.
+     * `uint8` (default): 1 byte per voxel, the value times 255 (value range 0..255). `float`: 32-bit values in 0..1;
+     * when the GPU cannot render floats (`EXT_color_buffer_float`) they are rendered as bytes, so with 8-bit
+     * steps, and stored as floats in 0..1 all the same.
      */
     precision?: 'uint8' | 'float'
     name?: string
@@ -99,7 +100,9 @@ export interface ProceduralVolumeOptions {
  */
 export function generateVolume(renderer: WebGLRenderer, options: ProceduralVolumeOptions): VolumeData {
     const [nx, ny, nz] = options.size.map(s => Math.max(1, Math.floor(s)))
-    const float = options.precision === 'float' && renderer.extensions.has('EXT_color_buffer_float')
+    const wantFloat = options.precision === 'float'
+    // the render target: floats when the GPU can render them
+    const float = wantFloat && renderer.extensions.has('EXT_color_buffer_float')
     const target = new WebGLRenderTarget(nx, ny, {format: RGBAFormat, type: float ? FloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: false})
     const kernel = new VolumeKernel({
         name: 'VolumeProcedural',
@@ -116,15 +119,17 @@ vec4 kernel(ivec3 v) {
         uniforms: {uZ: {value: 0}, uSize: {value: [nx, ny, nz]}, ...options.uniforms},
     })
     const layer = nx * ny
-    const data = float ? new Float32Array(layer * nz) : new Uint8Array(layer * nz)
+    // the data: in 0..1 when floats are asked for, also from bytes
+    const data = wantFloat ? new Float32Array(layer * nz) : new Uint8Array(layer * nz)
     const pixels = float ? new Float32Array(layer * 4) : new Uint8Array(layer * 4)
+    const scale = wantFloat && !float ? 1 / 255 : 1
     try {
         for (let z = 0; z < nz; z++) {
             kernel.uniforms.uZ.value = z
             kernel.run(renderer, target, 0, 1)
             renderer.readRenderTargetPixels(target, 0, 0, nx, ny, pixels)
             const o = z * layer
-            for (let i = 0; i < layer; i++) data[o + i] = pixels[i * 4]
+            for (let i = 0; i < layer; i++) data[o + i] = pixels[i * 4] * scale
         }
     } finally {
         kernel.dispose()
@@ -136,6 +141,6 @@ vec4 kernel(ivec3 v) {
         spacing: options.spacing ?? [1, 1, 1],
         units: options.units ?? 'mm',
         name: options.name ?? 'density',
-        valueRange: float ? [0, 1] : [0, 255],
+        valueRange: wantFloat ? [0, 1] : [0, 255],
     })
 }

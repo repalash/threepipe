@@ -4,8 +4,8 @@ prev:
     link: './GBufferPlugin'
 
 next: 
-    text: 'CascadedShadowsPlugin'
-    link: './CascadedShadowsPlugin'
+    text: 'TransmissionPlugin'
+    link: './TransmissionPlugin'
 
 aside: false
 ---

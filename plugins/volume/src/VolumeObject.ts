@@ -81,6 +81,22 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         })
         // threepipe sets dispose() on the instance, so listen to its event instead of overriding it
         this.addEventListener('dispose', this._onDispose)
+        // another material can show another field: size the box for it
+        this.addEventListener('materialChanged' as any, this._materialChanged)
+        // in iso mode, the surface instead of the box in depth passes like that of DepthBufferPlugin
+        // (VolumeMaterial.depthMaterial); three.js declares it as a property, so it is defined here, as threepipe does
+        // for fat lines
+        Object.defineProperty(this, 'customDepthMaterial', {
+            configurable: true,
+            enumerable: true,
+            get: (): Material | undefined => {
+                const m = this.material
+                return m?.isVolumeMaterial && m.mode === 'iso' ? m.depthMaterial : undefined
+            },
+            set: () => {
+                // follows the mode of the material
+            },
+        })
     }
 
     /**
@@ -144,6 +160,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         // follows the mode of the material
     }
 
+
     /**
      * Name of the field the material shows.
      */
@@ -163,16 +180,27 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         return this.fields[this._activeField]
     }
 
+    private _materialChanged = () => this.refreshBox()
+
     private _onFieldUpdate = () => {
         this.refreshBox()
         ;(this as unknown as IObject3D).setDirty?.({change: 'volumeData'})
     }
 
     /**
-     * Resize the box to the physical size of the active field.
+     * The field the material shows on this volume ({@link VolumeMaterial.sourceField}, else the active field): the box
+     * is sized from it.
+     */
+    get shownField(): VolumeData | undefined {
+        const m = this.material as unknown as VolumeMaterial
+        return m?.isVolumeMaterial ? m.resolveField(this) : this.data
+    }
+
+    /**
+     * Resize the box to the physical size of the field the material shows ({@link shownField}).
      */
     refreshBox() {
-        const d = this.data
+        const d = this.shownField
         if (!d) return
         const scale = this.unitScale || defaultUnitScale(d.units)
         const [sx, sy, sz] = d.physicalSize.map(s => s * scale)
@@ -267,7 +295,13 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
                 .filter(([name, l]: [string, any]) => !this.fields[name] && l?.filePath)
                 .map(([name, l]: [string, any]) => ({name, filePath: l.filePath, fieldName: l.fieldName, fieldIndex: l.fieldIndex}))
             if (saved.activeField && this.fields[saved.activeField]) this.activeField = saved.activeField
-            if (saved.material) this.material.fromJSON(saved.material, undefined, true)
+            if (saved.material) {
+                // a clone restored for another node of the same file shares the first one's material: its own settings
+                // need its own material
+                const others = [...(this.material.appliedMeshes ?? [])].some(o => o !== (this as unknown as IObject3D))
+                if (others) this.material = this.material.clone()
+                this.material.fromJSON(saved.material, undefined, true)
+            }
             this.refreshBox()
         }
         delete this.userData.__volumeSettings
@@ -279,8 +313,9 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     private _onDispose = () => {
         for (const d of Object.values(this.fields)) {
             d.events.removeEventListener('update', this._onFieldUpdate)
-            // free the GPU memory; a field still used elsewhere builds its texture again when drawn
+            // free the GPU memory; a field still used elsewhere builds its texture and derived maps again when drawn
             d.disposeTexture()
+            d.releaseDerivedGpu()
         }
     }
 

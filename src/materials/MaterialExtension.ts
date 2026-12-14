@@ -102,7 +102,7 @@ export interface MaterialExtension{
      * Custom callback to run code when this material extension is unregistered from a material.
      * @param material
      */
-    onUnregister?: (material: IMaterial) => void // when this extension is registered to a material
+    onUnregister?: (material: IMaterial) => void // when this extension is removed from a material
 
     /**
      * Function to check if this material extension is compatible with the given material.

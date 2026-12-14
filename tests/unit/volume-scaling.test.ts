@@ -25,7 +25,7 @@ describe('value scales', () => {
         const m = new VolumeMaterial()
         expect(m.fragmentShader).toContain('float volScale(float t)')
         expect(m.fragmentShader).not.toContain('#include <vol_value_scale>')
-        expect(opacityKernelGLSL).toContain('volScale(texture(uSource, uvw).r')
+        expect(opacityKernelGLSL).toContain('volScale(volReconstruct(uSource, uvw)')
         expect(valueScaleGLSL).toContain('asinh(10.0 * x) / 3.0')
         const field = new VolumeData({data: new Float32Array([0, 1, 2, 3, 4, 5, 6, 10]), size: [2, 2, 2]})
         m.range.set(0, 10)

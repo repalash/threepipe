@@ -1,4 +1,4 @@
-import {Object3D, Vector3} from 'three'
+import {Matrix4, Object3D, Vector3} from 'three'
 import {Easing} from '@repalash/popmotion'
 import {AViewerPluginEventMap, AViewerPluginSync, type ThreeViewer} from '../../viewer'
 import {Box3B} from '../../three'
@@ -466,6 +466,9 @@ export class CameraViewPlugin extends AViewerPluginSync<CameraViewPluginEventMap
         view.target.copy(center)
         const direction = new Vector3().subVectors(view.target, view.position).normalize()
         view.position.copy(direction.multiplyScalar(-distanceFromTarget).add(view.target))
+        // the view faces its target: setDirty does not turn the camera to it while controls without a target are in use
+        const up = this._viewer?.scene.mainCamera.up ?? Object3D.DEFAULT_UP
+        view.quaternion.setFromRotationMatrix(new Matrix4().lookAt(view.position, view.target, up))
         if (duration === 0) {
             this.setView(view)
             this._viewer?.setDirty()

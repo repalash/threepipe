@@ -57,6 +57,21 @@ export function parseMetaImageHeader(buffer: ArrayBuffer): {header: MetaImageHea
 const numbers = (s?: string) => (s ?? '').split(/\s+/).filter(Boolean).map(Number)
 const isTrue = (s?: string) => /^(true|1)$/i.test((s ?? '').trim())
 
+// BinaryData = False: numbers separated by white space, cast to the element type as MetaIO's MET_DoubleToValue does
+// (64-bit integers become floats, as in readRawValues)
+function readTextValues(raw: ArrayBuffer, count: number, type: RawArrayType) {
+    const words = new TextDecoder('latin1').decode(raw).trim().split(/\s+/)
+    if (words.length < count || !words[0]) throw new Error(`MetaImage: the text data has ${words[0] ? words.length : 0} values, ${count} are needed`)
+    const Ctor = type[0] === BigInt64Array || type[0] === BigUint64Array ? Float32Array : type[0] as Float32ArrayConstructor
+    const out = new Ctor(count)
+    for (let i = 0; i < count; i++) {
+        const v = parseFloat(words[i])
+        if (isNaN(v)) throw new Error('MetaImage: ' + words[i] + ' in the text data is not a number')
+        out[i] = v
+    }
+    return out
+}
+
 /**
  * The file that holds the data: undefined when it follows the header (`LOCAL`).
  */
@@ -100,15 +115,19 @@ export function readMetaImage(buffer: ArrayBuffer, data?: ArrayBuffer, options: 
     const external = metaImageDataFile(h)
     if (external && !data) throw new Error('MetaImage: the data file ' + external + ' is needed')
     let raw: ArrayBuffer = external ? data! : buffer.slice(dataStart)
-    if (isTrue(h.CompressedData)) {
+    // BinaryData = False: the values as text, separated by white space (MetaIO reads each as a double and casts it
+    // to the element type, and compresses only binary data)
+    const binary = h.BinaryData === undefined || isTrue(h.BinaryData)
+    if (binary && isTrue(h.CompressedData)) {
         const u = decompressSync(new Uint8Array(raw))
         raw = u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer as ArrayBuffer : u.slice().buffer
     } else if (external) {
         // HeaderSize: bytes to skip at the start of the data file, -1 for the data at its end
         const skip = parseInt(h.HeaderSize ?? '0') || 0
+        if (skip < 0 && !binary) throw new Error('MetaImage: HeaderSize -1 needs binary data')
         if (skip) raw = raw.slice(skip < 0 ? raw.byteLength - total : skip)
     }
-    const all = readRawValues(raw, 0, count * frames, type, littleEndian, 'MetaImage')
+    const all = binary ? readRawValues(raw, 0, count * frames, type, littleEndian, 'MetaImage') : readTextValues(raw, count * frames, type)
     // the values of one volume: one channel (interleaved) of one frame
     const channel = frame % channels, frameStart = Math.floor(frame / channels) * count * channels
     let values = all
