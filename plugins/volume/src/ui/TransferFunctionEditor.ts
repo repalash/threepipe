@@ -241,10 +241,13 @@ export class TransferFunctionEditor {
 
         // the area under the opacity curve, in the colours of the function
         const ops = sorted(tf.opacityPoints)
+        // the colours at the stops (and the ends, where they are clamped): the gradient interpolates linearly between them,
+        // as the transfer function does, so narrow features show
         const grad = ctx.createLinearGradient(this._tToX(0), 0, this._tToX(1), 0)
-        for (let i = 0; i <= 16; i++) {
-            const [cr, cg, cb] = tf.evaluate(i / 16)
-            grad.addColorStop(i / 16, rgb(cr, cg, cb))
+        const at = new Set([0, 1, ...tf.colorPoints.map(p => Math.min(1, Math.max(0, p[0])))])
+        for (const t of [...at].sort((a, b) => a - b)) {
+            const [cr, cg, cb] = tf.evaluate(t)
+            grad.addColorStop(t, rgb(cr, cg, cb))
         }
         ctx.beginPath()
         ctx.moveTo(this._tToX(0), this._curveBottom)
