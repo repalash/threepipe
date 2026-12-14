@@ -336,6 +336,15 @@ export function assetProblems(a) {
         const bad = metadataUrlProblem(a.metadata)
         if (bad) out.push(`${bad}: an http(s) URL`)
         if (a.metadata.preview_model?.url) out.push('metadata.preview_model.url: an animation names its model by a preview_on link, not a URL')
+        // a generator is pinned by hash (catalogRules.ts generatorProblem): the module and every chunk with its sha256
+        const g = a.metadata.generator
+        if (g !== undefined && g !== null) {
+            const sha = v => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)
+            if (!isObject(g) || !isUrl(g.url) || !sha(g.sha256)) out.push('metadata.generator: url and sha256 of its module are needed (pin it: --generators)')
+            else if (g.chunks !== undefined && !(Array.isArray(g.chunks) && g.chunks.length <= 100 && g.chunks.every(c => isObject(c) && isUrl(c.url) && sha(c.sha256)))) out.push('metadata.generator.chunks: up to 100 {url, sha256}')
+            const tpgen = (a.files ?? []).filter(f => f.load_as === 'tpgen')
+            if (isObject(g) && tpgen.some(f => f.url !== g.url)) out.push(`the generator's file (load_as tpgen) is not metadata.generator.url (${g.url})`)
+        }
     }
     const files = a.files ?? []
     if (files.length > 100) out.push('files: up to 100')
