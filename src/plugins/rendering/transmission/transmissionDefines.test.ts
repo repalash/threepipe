@@ -208,3 +208,20 @@ test('in the sorted render, glass reads the denoised light unless its rectangle 
     expect(plugin.readsDenoised(left)).toBe(false)
     expect(plugin.readsDenoised(right)).toBe(true)
 })
+
+test('in a sorted frame the medium around glass is the sorter\'s, also before the sorted draw (the raw render of the denoiser)', () => {
+    const plugin = new tp.TransmissionPlugin()
+    const scene = new tp.Scene()
+    const water = new tp.Mesh(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial({transmission: 1, thickness: 1, ior: 1.333}))
+    const ice = new tp.Mesh(new tp.BoxGeometry(0.3, 0.3, 0.3), new tp.PhysicalMaterial({transmission: 1, thickness: 0.3, ior: 1.31, roughness: 0.4}))
+    scene.add(water, ice)
+    scene.updateMatrixWorld()
+    const camera = new tp.PerspectiveCamera2()
+    camera.position.set(0, 0, 5)
+    camera.updateMatrixWorld()
+    plugin._sorter.begin(camera, scene, (m: any) => m.transmission > 0 && m.thickness > 0)
+    expect(plugin.outerIorOf(ice)).toBe(1) // not a sorted frame
+    plugin._sortedFrame = true // beforeTransmission: sorted, before the denoiser's raw render and the sorted draw
+    expect(plugin.outerIorOf(ice)).toBeCloseTo(1.333)
+    expect(plugin.outerIorOf(water)).toBe(1)
+})

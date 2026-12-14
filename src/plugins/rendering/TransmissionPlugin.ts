@@ -554,12 +554,13 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
     }
 
     /**
-     * @internal for the refraction extension: the index of refraction of the medium around `object` in the sorted
-     * transmission render ({@link TransmissionSorter.outerIorOf}): drawn alone over the scene, an object inside another
-     * one refracts by the ratio of the two. 1 (air) outside that render.
+     * @internal for the refraction extension: the index of refraction of the medium around `object` in a sorted frame
+     * ({@link TransmissionSorter.outerIorOf}): drawn alone over the scene, an object inside another one refracts by the
+     * ratio of the two, in the transmission render and in the raw render of the denoiser before it, whose light it
+     * reads. 1 (air) in the other frames.
      */
     outerIorOf(object: Object3D): number {
-        return this._sceneSoFar ? this._sorter.outerIorOf(object) : 1
+        return this._sortedFrame ? this._sorter.outerIorOf(object) : 1
     }
 
     /**
@@ -701,6 +702,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         transmissionSampleFrame: {value: 0},
         transmissionSampleBlurScale: {value: 1},
         tTransmissionDenoised: {value: null as Texture | null},
+        tTransmissionDenoisedDepth: {value: null as Texture | null},
     }
     const defines = (material: Material) => material.defines ?? {}
     const isOn = (material: Material) => defines(material).TRANSMISSION_DEPTH_AWARE === 1 || defines(material).TRANSMISSION_MODEL > 0
@@ -802,12 +804,16 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 d.TRANSMISSION_MEDIA_DISPERSION = mediaDispersion
                 material.needsUpdate = true
             }
-            if (denoised) uniforms.tTransmissionDenoised.value = denoisePass!.output ?? null
+            if (denoised) {
+                uniforms.tTransmissionDenoised.value = denoisePass!.output ?? null
+                uniforms.tTransmissionDenoisedDepth.value = denoisePass!.normalDepth ?? null
+            }
             if (depthAware) {
                 uniforms.transmissionBlurStepVariance.value = plugin.pass!.stepVariance
                 uniforms.transmissionThicknessWeight.value = plugin.thicknessWeight
             }
-            if (depth) plugin.updateDepthUniforms(uniforms)
+            // the denoised light is checked against the depth of the glass it is of (cameraNearFar, viewZToDepth)
+            if (depth || denoised) plugin.updateDepthUniforms(uniforms)
             if (model > 0) {
                 uniforms.transmissionRayThickness.value = plugin.traceThickness
                 const sample = plugin.sampleState()
