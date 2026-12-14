@@ -1,0 +1,13 @@
+ObjectType = Image
+NDims = 3
+BinaryData = True
+BinaryDataByteOrderMSB = False
+CompressedData = True
+DimSize = 6 5 4
+ElementSpacing = 1 1 1
+TransformMatrix = 1 0 0 0 1 0 0 0 1
+Offset = 0 0 0
+ElementType = MET_USHORT
+CompressedDataSize = 251
+HeaderSize = 100
+ElementDataFile = prefixed.zraw
