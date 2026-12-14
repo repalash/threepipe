@@ -115,7 +115,7 @@ async function claimScope(env: CloudflareBindings, scope: string, user: CloudUse
 
 /**
  * The condition of a PUT to an `s/`, `b/` or `p/` file, from the request: `If-Match: <etag>` writes only over the file
- * with that ETag (the one files.threepipe.org sent with it), `If-Match: *` only over a file that is there,
+ * with that ETag (the one files.threepipe.org sent with it, weak `W/"…"` or not), `If-Match: *` only over a file that is there,
  * `If-None-Match: *` only where there is no file, so two
  * clients that read, change and write the same file can't overwrite each other unseen (a failed condition is a 412).
  * A removed file's tombstone counts as no file. None without those headers.
@@ -125,7 +125,9 @@ async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Header
     if (ifMatch && ifNoneMatch) throw new HTTPException(400, {message: 'send if-match or if-none-match, not both'})
     if (ifNoneMatch !== undefined && ifNoneMatch !== '*') throw new HTTPException(400, {message: 'if-none-match takes only *'})
     if (ifMatch !== undefined && !/^(?:W\/)?"[^"]*"$|^\*$/.test(ifMatch)) throw new HTTPException(400, {message: 'if-match takes a quoted etag, as the file was served with'})
-    if (ifMatch && ifMatch !== '*') return new Headers({'if-match': ifMatch})
+    // Cloudflare weakens the ETag of a response it compresses (W/"…", text files from the files host): it is still the
+    // etag of this R2 object, and R2 compares If-Match strongly, so it goes to R2 without the W/
+    if (ifMatch && ifMatch !== '*') return new Headers({'if-match': ifMatch.replace(/^W\//, '')})
     if (!ifMatch && !ifNoneMatch) return undefined
     // a tombstone (src/uploads.ts delete) is an object in R2, so `*` can't go to R2 as it is: write over the version
     // seen here (if-match *: a live file; if-none-match *: no file or that same tombstone)

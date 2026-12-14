@@ -319,6 +319,8 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 plugin.setDirty() // the defines follow on the next render
             },
         }), TransmissionPlugin.PluginType),
+        // set in onObjectRender
+        ownedDefines: ['TRANSMISSION_DEPTH_AWARE', 'TRANSMISSION_MODEL', 'TRANSMISSION_HAS_DEPTH', 'TRANSMISSION_MARCH_STEPS', 'PERSPECTIVE_CAMERA'],
         isCompatible: (material) => (material as any).isMeshPhysicalMaterial === true,
         extraUniforms: uniforms,
         shaderExtender: (shader, material) => {

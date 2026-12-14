@@ -26,16 +26,6 @@
             margin: 0;
             overflow: hidden;
         }
-        p{
-            position: absolute;
-            top: 5%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 1.25em;
-            color: #8cd55b;
-            font-family: sans-serif;
-            pointer-events: none;
-        }
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
@@ -43,7 +33,6 @@
 <body>
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
 <div id="canvas-container">
-    <p>Drop .3ds .3mf .collada .amf .bvh .vox .gcode .mdd .pcd .tilt .wrl .mpd .vtk .xyz files here</p>
     <canvas id="mcanvas"></canvas>
 </div>
 

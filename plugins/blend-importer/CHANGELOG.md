@@ -140,7 +140,8 @@ Works with threepipe 0.3.0 and later: every name the build imports from threepip
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/blend-importer
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/blend-importer
+[0.4.0]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-blend-importer-0.4.0
 [0.3.1]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-blend-importer-0.3.1
 [0.3.0]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-blend-importer-0.3.0
 [0.2.0]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-blend-importer-0.2.0
