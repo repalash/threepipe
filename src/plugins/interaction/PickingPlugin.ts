@@ -834,7 +834,10 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
                 e.intersects.selectedObject = (selected as IObject3D&IWidget).object
                 e.intersects.selectedWidget = (selected as IObject3D&IWidget)
                 e.intersects.selectedHandle = obj.userData.isWidgetHandle ? obj : undefined
-            } else e.intersects.selectedObject = selectWholeTarget(obj) // a part of an object selected as a whole
+            } else if (this._picker && (this._picker.pickingMode === 'auto' ? this._picker.selectionMode : this._picker.pickingMode) === 'object') {
+                // a part of an object selected as a whole; picking a material, a geometry or a texture keeps the part
+                e.intersects.selectedObject = selectWholeTarget(obj)
+            }
         }
         this.dispatchEvent(e)
     }

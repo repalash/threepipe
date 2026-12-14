@@ -80,6 +80,18 @@ export async function generate({params}) {
     return {object: o, dispose() {}, async setParams() { await wait(30); return false }}
 }
 `
+// a result that applies parameters in place (setParams true)
+const INPLACE = `
+const tp = globalThis.__threepipeGenerators.threepipe
+globalThis.__genInPlace = {applied: 0}
+export const generator = {name: 'inplace', label: 'In place', version: '1', seed: 1,
+    params: {size: {type: 'number', default: 1, min: 0.1, max: 5, doc: 'Size'}}}
+export async function generate({params}) {
+    const o = new tp.Object3D()
+    o.scale.setScalar(params.size)
+    return {object: o, dispose() {}, setParams(p) { o.scale.setScalar(p.size); globalThis.__genInPlace.applied++; return true }}
+}
+`
 const NOT_A_GENERATOR = 'export const something = 1\n'
 const UNTRUSTED = 'globalThis.__genTestUntrustedRan = true\nexport const generator = {name: "x", params: {}}\nexport async function generate() {}\n'
 
@@ -97,6 +109,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'spin.mjs'), SPIN)
     writeFileSync(join(dir, 'trusted', 'staged.mjs'), STAGED)
     writeFileSync(join(dir, 'trusted', 'clipped.mjs'), CLIPPED)
+    writeFileSync(join(dir, 'trusted', 'inplace.mjs'), INPLACE)
     writeFileSync(join(dir, 'other', 'untrusted.mjs'), UNTRUSTED)
 }, 60_000)
 
@@ -294,6 +307,16 @@ describe('GeneratorPlugin building', () => {
         await Promise.all([first, second, third])
         expect((root.userData.generator as GeneratorRecipe).params.size).toBe(0.5)
         expect(size()).toBe(0.5)
+    })
+
+    test('parameters applied in place refresh the scene (bounds, shadows) as a new build does', async() => {
+        const {plugin} = setup()
+        const root = await plugin.load(url('inplace'))
+        const setDirty = vi.fn()
+        ;(root as any).setDirty = setDirty
+        await plugin.regenerate(root, {params: {size: 2}})
+        expect((globalThis as any).__genInPlace.applied).toBe(1) // no new build
+        expect(setDirty).toHaveBeenCalledWith(expect.objectContaining({refreshScene: true}))
     })
 
     test('an object released while setParams waits starts no new build', async() => {

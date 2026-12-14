@@ -441,6 +441,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             if (!current()) return
             if (applied) {
                 live.built = key
+                // the scene changed in place: its bounds and shadows too, as after a new build
+                root.setDirty?.({refreshScene: true})
                 viewer.setDirty()
                 this._refreshUi(root)
                 return

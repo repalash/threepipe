@@ -99,9 +99,16 @@ describe('PickingPlugin userData.selectWhole', () => {
         const m = mesh(group)
         const plugin = new tp.PickingPlugin() as any
         plugin._viewer = {}
+        plugin._picker = {pickingMode: 'auto', selectionMode: 'object'}
         const hit = {type: 'hitObject', intersects: {selectedObject: m}} as any
         plugin._onObjectHit(hit)
         expect(hit.intersects.selectedObject).toBe(group)
+        // picking a material (or a geometry, a texture) keeps the part: the material is the part's
+        plugin._picker.selectionMode = 'material'
+        const hitMat = {type: 'hitObject', intersects: {selectedObject: m}} as any
+        plugin._onObjectHit(hitMat)
+        expect(hitMat.intersects.selectedObject).toBe(m)
+        plugin._picker.selectionMode = 'object'
         // a widget of another object, under a marked parent: its object, as before
         const target = mesh(tree().group)
         const widget = new Object3D() as any
