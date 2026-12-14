@@ -255,7 +255,7 @@ async function init() {
         ],
         actions: [
             {type: 'button', label: 'Play', icon: 'play', value: async() => play()},
-            {type: 'slider', label: 'Frost', property: [game, 'frost'], bounds: [0.1, 0.9], stepSize: 0.01, onChange: setFrost},
+            {type: 'slider', label: 'Frost', property: [game, 'frost'], bounds: [0, 1], stepSize: 0.01, onChange: setFrost},
             {type: 'monitor', label: 'Score', getValue: () => String(game.score)},
             {type: 'monitor', label: 'Best', getValue: () => String(game.best)},
             {type: 'checkbox', label: 'Better glass', property: [transmission, 'enabled']},
@@ -277,9 +277,9 @@ function cupLathe() {
     ].map(([r, y]) => new Vector2(r, y))
     // the profile runs from the axis back to the axis: three.js lathes it with the faces outwards when it is
     // reversed (the solid on the left of the walk)
-    const geometry = new LatheGeometry(points.reverse(), 96)
-    geometry.computeVertexNormals()
-    return geometry
+    // LatheGeometry's own normals: smooth across its seam (computeVertexNormals would crease it, a line facing the
+    // camera that the rough glass shows)
+    return new LatheGeometry(points.reverse(), 96)
 }
 
 /** Green felt with a fine weave and a faint grid of lines, so the frosted glass has something to blur */
