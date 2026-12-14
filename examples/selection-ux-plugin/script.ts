@@ -33,6 +33,10 @@ async function init() {
     const style = document.getElementById('box-style') as HTMLSelectElement
     style.onchange = () => ux.boxStyle = style.value as SelectionBoxStyle
 
+    // what a click selects: the group (levels), the part (parts) or every part with its material (materials)
+    const rule = document.getElementById('click-rule') as HTMLSelectElement
+    rule.onchange = () => ux.usePreset(rule.value as keyof typeof SelectionUxPlugin.Presets)
+
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
     buildScene(viewer)
     await viewer.fitToView(undefined, 1.1, 0)

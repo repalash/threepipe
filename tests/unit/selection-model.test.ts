@@ -511,7 +511,8 @@ function setup() {
     const root = group('modelRoot', table, lamp, wall)
     root.updateMatrixWorld(true)
 
-    const camera = new PerspectiveCamera(45, 1, 0.1, 100)
+    // setInteractions: a Shift press holds the camera (a box select), as ICamera does
+    const camera = Object.assign(new PerspectiveCamera(45, 1, 0.1, 100), {setInteractions: vi.fn()})
     camera.position.set(0, 0, 10)
     camera.updateMatrixWorld(true)
 
@@ -1036,7 +1037,7 @@ describe('SelectionUxPlugin', () => {
         line('Far', 1.3) // 0.5 units off the ray: about 24 px away
         const p = new Vector3(1.2, 0.8, -2.02).project(camera)
         const x = (p.x + 1) / 2 * SIZE, y = (1 - p.y) / 2 * SIZE
-        expect(ux.targetsAt(x, y).map(o => o.name)).toEqual(['On wall', 'Wall']) // also before any raycastLeaf
+        expect(ux.targetsAt(x, y).map(list => list[0].name)).toEqual(['On wall', 'Wall']) // also before any raycastLeaf
         expect(ux.raycastLeaf(x, y)?.leaf).toBe(onWall)
     })
 
@@ -1053,7 +1054,7 @@ describe('SelectionUxPlugin', () => {
         wall.parent!.add(pts)
         pts.updateMatrixWorld(true)
         const {x, y} = px(at)
-        expect(ux.targetsAt(x, y).map(o => o.name)).toEqual(['Wall'])
+        expect(ux.targetsAt(x, y).map(list => list[0].name)).toEqual(['Wall'])
     })
 
     test('the line tolerance stays a few pixels when the perspective camera is zoomed (FoV zoom)', () => {
@@ -1072,7 +1073,7 @@ describe('SelectionUxPlugin', () => {
         wall.parent!.add(l)
         l.updateMatrixWorld(true)
         const {x, y} = px(at)
-        expect(ux.targetsAt(x, y).map(o => o.name)).toEqual(['Wall'])
+        expect(ux.targetsAt(x, y).map(list => list[0].name)).toEqual(['Wall'])
     })
 
     test('a hidden object is not selected: the click goes to the visible one behind it', () => {
@@ -1192,9 +1193,144 @@ describe('SelectionUxPlugin', () => {
         expect(names()).toEqual(['Table'])
     })
 
+    /** Leg 1, Leg 2 and the lamp share the material "Metal" (two copies: the same name), the top and the wall have their own */
+    function metalSetup() {
+        const t = setup()
+        const named = (name: string) => Object.assign(new MeshBasicMaterial(), {name})
+        const metal = named('Metal')
+        ;(t.leg1 as any).material = metal
+        ;(t.leg2 as any).material = named('Metal')
+        ;(t.lamp as any).material = metal
+        ;(t.top as any).material = named('Wood')
+        ;(t.wall as any).material = named('Plaster')
+        return t
+    }
+
+    test('presets: levels (group, Ctrl the part), parts (part, Ctrl the material), materials (material, Ctrl the part)', () => {
+        const {ux, click, leg1, names} = metalSetup()
+        expect([ux.clickSelects, ux.modClickSelects]).toEqual(['group', 'part'])
+        ux.usePreset('parts')
+        click(leg1)
+        expect(names()).toEqual(['Leg 1'])
+        click(leg1, {ctrlKey: true})
+        expect(names()).toEqual(['Leg 1', 'Leg 2', 'Lamp']) // the same material object, or the same name
+        ux.usePreset('materials')
+        ux.select([])
+        click(leg1)
+        expect(names()).toEqual(['Leg 1', 'Leg 2', 'Lamp'])
+        click(leg1, {ctrlKey: true})
+        expect(names()).toEqual(['Leg 1'])
+        ux.usePreset('levels')
+        expect([ux.clickSelects, ux.modClickSelects]).toEqual(['group', 'part'])
+    })
+
+    test('materials: Shift+click adds or removes the whole material; a double click on one of its parts selects that part', () => {
+        const {ux, click, dblclick, leg1, lamp, top, names} = metalSetup()
+        ux.usePreset('materials')
+        click(top)
+        click(lamp, {shiftKey: true})
+        expect(names()).toEqual(['Lamp', 'Leg 1', 'Leg 2', 'Top'])
+        click(leg2Of(ux), {shiftKey: true})
+        expect(names()).toEqual(['Top'])
+        click(leg1)
+        dblclick(leg1)
+        expect(names()).toEqual(['Leg 1'])
+    })
+
+    /** Leg 2 of the scene of the plugin */
+    function leg2Of(ux: SelectionUxPlugin) {
+        return (ux as any)._viewer.scene.modelRoot.getObjectByName('Leg 2')
+    }
+
+    test('a click on empty space with Shift or Ctrl/Cmd keeps the selection; without, it selects nothing', () => {
+        const {ux, click, lamp, names} = setup()
+        ux.select([lamp])
+        click({clientX: 2, clientY: 2}, {shiftKey: true})
+        expect(names()).toEqual(['Lamp'])
+        click({clientX: 2, clientY: 2}, {ctrlKey: true})
+        expect(names()).toEqual(['Lamp'])
+        click({clientX: 2, clientY: 2})
+        expect(names()).toEqual([])
+    })
+
+    test('clickBehind off: a click again on the same spot keeps the selection', () => {
+        vi.useFakeTimers()
+        try {
+            const {ux, click, wait, lamp, names} = setup()
+            ux.clickBehind = false
+            click(lamp)
+            wait(600)
+            click(lamp)
+            vi.advanceTimersByTime(500)
+            expect(names()).toEqual(['Lamp'])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    test('hoveredTargets: what a click would select, all the parts of a material', () => {
+        const {ux, viewer, canvas, at, leg1} = metalSetup()
+        ux.usePreset('materials')
+        canvas.dispatchEvent(ev('pointermove'))
+        window.dispatchEvent(ev('pointermove', at(leg1)))
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(ux.hoveredTargets.map(o => o.name)).toEqual(['Leg 1', 'Leg 2', 'Lamp'])
+        expect(ux.hovered?.name).toBe('Leg 1')
+    })
+
+    test('Select every part with this material: the action adds the parts that share a material with the selection', async() => {
+        const {ux, viewer, leg1, top, names} = metalSetup()
+        const action = viewer.actions.get('selectionUx.selectSameMaterial')
+        ux.select([top])
+        expect(action.enabled()).toBe(false) // no other part has wood
+        ux.select([leg1])
+        expect(action.enabled()).toBe(true)
+        await viewer.actions.run('selectionUx.selectSameMaterial')
+        expect(names()).toEqual(['Leg 1', 'Leg 2', 'Lamp'])
+        // a selected group: the parts inside it count
+        ux.select([leg1.parent!.parent as IObject3D])
+        ux.selectSameMaterial()
+        expect(names()).toEqual(['Table', 'Lamp'])
+    })
+
+    test('Ctrl/Cmd+A selects all parts when a click selects parts or materials', () => {
+        const {ux, key, names} = setup()
+        ux.usePreset('parts')
+        key('KeyA', {ctrlKey: true})
+        expect(names()).toEqual(['Top', 'Leg 1', 'Leg 2', 'Lamp', 'Wall'])
+    })
+
+    test('Shift+drag selects with a box: the parts (or the objects at the level) whose centre is inside join the selection; the camera stays still', () => {
+        const {ux, canvas, camera, at, leg1, leg2, lamp, names} = setup()
+        const drag = (a: {clientX: number, clientY: number}, b: {clientX: number, clientY: number}) => {
+            canvas.dispatchEvent(ev('pointerdown', {...a, shiftKey: true}))
+            window.dispatchEvent(ev('pointermove', {...b, buttons: 1, shiftKey: true}))
+            window.dispatchEvent(ev('pointerup', {...b, shiftKey: true}))
+        }
+        const around = (...os: Object3D[]) => {
+            const ps = os.map(at)
+            return [{clientX: Math.min(...ps.map(p => p.clientX)) - 12, clientY: Math.min(...ps.map(p => p.clientY)) - 12},
+                {clientX: Math.max(...ps.map(p => p.clientX)) + 12, clientY: Math.max(...ps.map(p => p.clientY)) + 12}] as const
+        }
+        ux.usePreset('parts')
+        ux.select([lamp])
+        drag(...around(leg1, leg2))
+        expect(names()).toEqual(['Lamp', 'Leg 1', 'Leg 2'])
+        expect(camera.setInteractions.mock.calls).toEqual([[false, 'SelectionUxPlugin'], [true, 'SelectionUxPlugin']])
+        // a click selects groups: the objects at the level of the selection (here the top level)
+        ux.usePreset('levels')
+        ux.select([])
+        drag(...around(lamp))
+        expect(names()).toEqual(['Lamp'])
+        // a Shift press with no drag is a Shift+click
+        ux.select([])
+        drag(at(lamp), at(lamp))
+        expect(names()).toEqual(['Lamp'])
+    })
+
     test('the keys are actions in viewer.actions, removed with the plugin', () => {
         const {ux, viewer} = setup()
-        expect(viewer.actions.list('Selection').map((a: any) => a.id)).toEqual(['selectionUx.selectParent', 'selectionUx.selectChildren', 'selectionUx.nextSibling', 'selectionUx.previousSibling', 'selectionUx.selectAll'])
+        expect(viewer.actions.list('Selection').map((a: any) => a.id)).toEqual(['selectionUx.selectParent', 'selectionUx.selectChildren', 'selectionUx.nextSibling', 'selectionUx.previousSibling', 'selectionUx.selectAll', 'selectionUx.selectSameMaterial'])
         ux.onRemove(viewer)
         expect(viewer.actions.list('Selection')).toEqual([])
     })
@@ -1446,6 +1582,18 @@ describe('SelectionUxPlugin', () => {
         expect(lines()).toHaveLength(1)
     })
 
+    test('overlay: with a click by material, a hover box around each part of the material', () => {
+        const {ux, viewer, canvas, at, leg1, leg2, lamp, lines} = setup()
+        const metal = Object.assign(new MeshBasicMaterial(), {name: 'Metal'})
+        for (const o of [leg1, leg2, lamp]) (o as any).material = metal
+        ux.usePreset('materials')
+        canvas.dispatchEvent(ev('pointermove'))
+        window.dispatchEvent(ev('pointermove', at(leg1)))
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(ux.hoveredTargets.map(o => o.name)).toEqual(['Leg 1', 'Leg 2', 'Lamp'])
+        expect(lines()).toHaveLength(3)
+    })
+
     test('overlay: the box and brackets styles', () => {
         const {ux, lamp, lines} = setup()
         ux.select([lamp])
@@ -1658,11 +1806,11 @@ describe('SelectionUxPlugin', () => {
         const ui = ux.uiConfig as any
         const items = ui.children.map((c: any) => typeof c === 'function' ? c() : c)
         const props = items.map((c: any) => c.property?.[1])
-        expect(props).toEqual(['enabled', 'overlay', 'boxStyle', 'boxSpace', 'xray', 'showHover', 'showName', 'showSize', 'unit', 'accent'])
-        expect(items[2].children.map((c: any) => c.label)).toEqual(['rect', 'box', 'brackets'])
+        expect(props).toEqual(['enabled', 'clickSelects', 'modClickSelects', 'clickBehind', 'overlay', 'boxStyle', 'boxSpace', 'xray', 'showHover', 'showName', 'showSize', 'unit', 'accent'])
+        expect(items[5].children.map((c: any) => c.label)).toEqual(['rect', 'box', 'brackets'])
         ux.select([lamp])
         expect(lines()[0].tagName).toBe('rect')
-        const [obj, key] = items[2].property
+        const [obj, key] = items[5].property
         obj[key] = 'brackets' // as the UI sets it
         expect(lines()[0].tagName).toBe('path')
     })
