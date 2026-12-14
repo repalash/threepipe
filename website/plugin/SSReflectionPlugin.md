@@ -214,6 +214,18 @@ const ssr = new SSReflectionPlugin(
 - Materials with a roughness below `ssr.pass.mirrorRoughness` (default 0.1) still trace inline: a mirror needs no denoiser and keeps its detail. Glass and alpha-blended materials, which do not write the G-buffer, also trace inline
 - Needs half-float render targets; without them every material traces inline. The buffer size multiplier must be 1
 
+### Ray Reuse (Trace Pass Mode)
+
+Each traced pixel shoots one ray in its reflection lobe, and a resolve pass combines the rays of the 3x3 traced pixels
+around each pixel, weighted by that pixel's lobe over the probability of each ray (Stachowiak, "Stochastic
+Screen-Space Reflections", SIGGRAPH 2015). The noise drops before the temporal filter, so the denoiser runs without its
+spatial filter. Glossy reflections keep the shape of the lobe (stretched towards the viewer on a floor).
+
+```typescript
+ssr.rayReuse = true
+ssr.pass.denoiser.prefilterRadius = 0 // the resolve replaces the prefilter too
+```
+
 ### Reflection Denoiser (Trace Pass Mode)
 
 ```typescript

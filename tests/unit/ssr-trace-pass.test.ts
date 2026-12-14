@@ -135,3 +135,19 @@ test('the ray noise follows renderManager.stableNoise: fixed while moving with i
     expect(seed(rm(false, 0, 100))).not.toBe(seed(rm(false, 0, 101)))
     expect(seed(rm(false, 0, 4096 + 7))).toBe(7)
 })
+
+test('ray reuse: the trace writes its rays (a define), a resolve pass in the trace pass mode, a reset of the history', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    expect(pass.resolvePass).toBeDefined()
+    expect(new SSReflectionPluginPass('ssrefl', () => undefined, true).resolvePass).toBeUndefined()
+    const reset = vi.spyOn(pass.denoiser, 'reset')
+    const version = pass.material.version
+    pass.rayReuse = true
+    expect(pass.material.defines.SSR_RAY_REUSE).toBe(1)
+    expect(pass.material.version).toBeGreaterThan(version)
+    expect(reset).toHaveBeenCalled()
+    // the resolve has the roughness factor of the trace (copied in render: the materials clone their uniforms)
+    expect(pass.resolvePass!.material.uniforms.roughnessFactor).toBeDefined()
+    pass.rayReuse = false
+    expect('SSR_RAY_REUSE' in pass.material.defines).toBe(false)
+})

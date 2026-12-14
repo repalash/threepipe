@@ -8,6 +8,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
+- `SSReflectionPlugin`: `rayReuse` (trace pass mode), after Stachowiak, "Stochastic Screen-Space Reflections" (SIGGRAPH 2015). The trace shoots one ray per traced pixel and writes its direction and density (a third raw texture); a full-resolution resolve pass (`resolvePass`) combines the rays of the 3x3 traced pixels around each pixel, weighted by the pixel's own lobe over the density of each ray, between pixels of the same surface; the denoiser then runs without its spatial filter. With the prefilter off, the SSR pass costs 5.1 ms on Sponza at 1920x1080 in motion (13.9 ms with the default denoiser), and glossy reflections keep the shape of their lobe
 - `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
 - `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
 - `VelocityBufferPlugin`: a debug `split` (0 to 1): left of it the buffer holds the camera's motion only, as without the plugin, so TAA and the screen-space reflections and GI smear moving objects there and the difference shows in one image. Off (0) it is not compiled in

@@ -631,7 +631,7 @@ ${ssrResolve}`,
                     traceOffset: {value: new Vector2()},
                     fullSize: {value: new Vector2()},
                     halfTrace: {value: 1},
-                    roughnessFactor: this.material.uniforms.ssrRoughnessFactor,
+                    roughnessFactor: {value: 1}, // the pass's ssrRoughnessFactor, set in render (the material clones its uniforms)
                     cameraNearFar: {value: new Vector2(0.1, 1000)},
                     projection: {value: new Matrix4()},
                 },
@@ -715,6 +715,7 @@ ${ssrResolve}`,
             u.traceOffset.value.copy(offset)
             u.fullSize.value.set(rawFull!.width, rawFull!.height)
             u.halfTrace.value = half ? 1 : 0
+            u.roughnessFactor.value = this.uniforms.ssrRoughnessFactor.value
             camera.updateShaderProperties(this.resolvePass!.material)
             this.resolvePass!.material.uniformsNeedUpdate = true
             this.resolvePass!.render(renderer, rawFull!, raw)
