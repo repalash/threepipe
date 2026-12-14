@@ -205,7 +205,7 @@ there are in `data.files`:
 ```ts
 await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset?format=exr&res=2k', {fileExtension: 'exr'})
 await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator?lod=1', {fileExtension: 'glb'})
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet?format=gltf&variant=draco', {fileExtension: 'gltf'})
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/Avocado?format=gltf&variant=draco', {fileExtension: 'gltf'})
 ```
 
 The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It works anonymously
