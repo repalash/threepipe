@@ -1,7 +1,7 @@
 // Writes catalog.json (npm run assets:catalog, assets:render, a converted set) to the catalog: each asset's row, files,
-// tags and parts (the textures in a model's file) in one D1 batch through POST /api/v1/catalog/assets (catalog-tables.mjs
-// toAsset: the files out of metadata.files, the status from our markers, the tags normalised, commercial and attribution
-// from the licence), then the links to `threepipe_asset_links`.
+// tags, parts (the textures in a model's file) and outgoing links in one D1 batch through POST /api/v1/catalog/assets
+// (catalog-tables.mjs toAsset: the files out of metadata.files, the status from our markers, the tags normalised,
+// commercial and attribution from the licence; withLinks: its links, the targets written first).
 // Without --apply it only checks the set and says what it would do: every row as the Worker checks it (the contract of
 // 2026-12-14: kinds, statuses, http(s) URLs, SPDX licences, author objects, normalised tags and facets, files a stable
 // link can tell apart), the links (relations, both ends known, one preview_on per animation), and that every file is
@@ -15,15 +15,15 @@
 // parts' thumbnails, for a set uploaded from another machine. A link to an asset outside the set is looked up on --api
 // with --remote, else it is a problem.
 //
-// Rerun after a change: a row with the same source and name is updated (its id and created stay), its files, tags and
-// parts replaced; links are added (REPLACE). A request that fails writes none of its assets; the links of an asset
-// not written are not written, and the run lists what is left to rerun.
+// Rerun after a change: a row with the same source and name is updated (its id and created stay), its files, tags, parts
+// and outgoing links replaced. A request that fails writes none of its assets and links (one D1 batch), a link to an
+// asset that isn't written fails its request, and the run lists what is left to rerun.
 // --purge: purges the catalog's cached responses at the edge once at the end (the edge cache's endpoint).
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {adminToken, linkProblems, purgeCatalog, toAsset, writeAssets, writeBatches} from './catalog-tables.mjs'
+import {adminToken, linkProblems, purgeCatalog, toAsset, withLinks, writeAssets, writeBatches} from './catalog-tables.mjs'
 
 const {values: args} = parseArgs({options: {
     out: {type: 'string', default: 'tmp/models'},
@@ -34,9 +34,6 @@ const {values: args} = parseArgs({options: {
     purge: {type: 'boolean', default: false},
 }})
 
-const LINK_COLUMNS = ['from_asset', 'relation', 'to_asset']
-const D1_MAX_PARAMS = 100 // bound parameters in one statement (Cloudflare's limit), one per column of each row
-const AT_ONCE = 4
 
 // our URLs and where the file is in --out
 const LOCAL = [['https://samples.threepipe.org/', 'samples/'], ['https://files.threepipe.org/p/samples/', 'p/samples/'], ['https://files.threepipe.org/a/', 'a/']]
@@ -128,10 +125,8 @@ if (problems.length) {
     process.exit(1)
 }
 
-const pick = (row, columns) => Object.fromEntries(columns.map(c => [c, row[c] ?? null]))
-const LINKS_PER = Math.floor(D1_MAX_PARAMS / (LINK_COLUMNS.length + 1)) // + the id teenybase adds
-const linkRequests = links => Array.from({length: Math.ceil(links.length / LINKS_PER)}, (_, i) => links.slice(i * LINKS_PER, (i + 1) * LINKS_PER).map(l => pick(l, LINK_COLUMNS)))
-console.log(`${writeBatches(assets).length} asset requests (${assets.reduce((n, a) => n + a.files.length, 0)} files, ${assets.reduce((n, a) => n + a.tags.length, 0)} tags, ${assets.reduce((n, a) => n + a.parts.length, 0)} parts) and ${linkRequests(catalog.links).length} link requests, one D1 batch each, to ${args.api}`)
+const written = withLinks(assets, catalog.links)
+console.log(`${writeBatches(written).length} requests (${assets.reduce((n, a) => n + a.files.length, 0)} files, ${assets.reduce((n, a) => n + a.tags.length, 0)} tags, ${assets.reduce((n, a) => n + a.parts.length, 0)} parts, ${catalog.links.length} links), one D1 batch each, to ${args.api}`)
 if (!args.apply) {
     console.log('checked; nothing written (--apply writes)')
     process.exit(0)
@@ -144,24 +139,14 @@ if (!token) {
 }
 
 const start = Date.now()
-const failed = await writeAssets(args.api, token, assets, {atOnce: AT_ONCE})
-// the links of assets that were written: an end not written (in this set) leaves the link out, for the rerun
+// in order: a request's links go to assets of earlier requests (or its own); one at a time, so the order holds
+const failed = await writeAssets(args.api, token, written, {atOnce: 1})
 const notWritten = new Set(failed.flatMap(f => f.keys))
-const links = catalog.links.filter(l => !notWritten.has(l.from_asset) && !notWritten.has(l.to_asset))
-const linkFailures = []
-await pool(linkRequests(links), AT_ONCE, async values => {
-    const response = await fetch(`${args.api}/api/v1/table/threepipe_asset_links/insert`, {
-        method: 'POST',
-        headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
-        body: JSON.stringify({values, or: 'REPLACE'}),
-    }).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error', text: async() => String(e)}))
-    if (!response.ok) linkFailures.push({message: `links ${values[0].from_asset} (+${values.length - 1}): ${response.status} ${(await response.text()).slice(0, 300)}`, count: values.length})
-})
-const linksWritten = links.length - linkFailures.reduce((n, f) => n + f.count, 0)
-console.log(`${assets.length - notWritten.size} of ${assets.length} assets and ${linksWritten} of ${catalog.links.length} links written in ${((Date.now() - start) / 1000).toFixed(1)} s`)
-if (failed.length || linkFailures.length) {
-    for (const f of [...failed, ...linkFailures]) console.error(f.message)
-    console.error(`left to write (run again with the same --out; it replaces what is there): ${notWritten.size} assets${notWritten.size ? ` (${[...notWritten].slice(0, 10).join(', ')}${notWritten.size > 10 ? ', …' : ''})` : ''}, ${catalog.links.length - linksWritten} links`)
+const linksLeft = catalog.links.filter(l => notWritten.has(l.from_asset)).length
+console.log(`${assets.length - notWritten.size} of ${assets.length} assets and ${catalog.links.length - linksLeft} of ${catalog.links.length} links written in ${((Date.now() - start) / 1000).toFixed(1)} s`)
+if (failed.length) {
+    for (const f of failed) console.error(f.message)
+    console.error(`left to write (run again with the same --out; it replaces what is there): ${notWritten.size} assets (${[...notWritten].slice(0, 10).join(', ')}${notWritten.size > 10 ? ', …' : ''}) and their ${linksLeft} links`)
 }
 if (args.purge) console.log(await purgeCatalog(args.api, token))
-process.exit(failed.length || linkFailures.length ? 1 : 0)
+process.exit(failed.length ? 1 : 0)

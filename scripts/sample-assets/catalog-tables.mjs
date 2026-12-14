@@ -445,8 +445,33 @@ export async function readAssets(api, token, where) {
     return rows.map(r => fromTables(r, read.get(r.key).files, read.get(r.key).parts ?? []))
 }
 
-/** Statements the endpoint runs for an asset (its row, three deletes, the inserts of its files, tags and parts), to fill a request */
-const statementsOf = a => 4 + Math.ceil(a.files.length / 5) + Math.ceil(a.tags.length / 33) + Math.ceil((a.parts?.length ?? 0) / 11)
+/**
+ * Statements the endpoint runs for an asset (its row, three deletes, the inserts of its files, tags and parts; with
+ * `links`, one delete and their inserts), to fill a request
+ */
+const statementsOf = a => 4 + Math.ceil(a.files.length / 5) + Math.ceil(a.tags.length / 33) + Math.ceil((a.parts?.length ?? 0) / 11) +
+    (a.links ? 1 + Math.ceil(a.links.length / 25) : 0)
+
+/**
+ * The assets with their outgoing links (`links: [{relation, asset}]`: the endpoint replaces an asset's links with them,
+ * so a link removed from a set goes too), in an order where a link's target is written before (or with) the asset that
+ * links to it: the endpoint refuses a link to an asset that isn't there yet.
+ */
+export function withLinks(assets, links) {
+    const byKey = new Map(assets.map(a => [`${a.source}/${a.name}`, {...a, links: []}]))
+    for (const l of links) byKey.get(l.from_asset)?.links.push({relation: l.relation, asset: l.to_asset})
+    const out = [], state = new Map() // 1 visiting, 2 done
+    const visit = key => {
+        if (state.get(key) === 2 || !byKey.has(key)) return
+        if (state.get(key) === 1) return // a cycle: the endpoint takes both in one request when they share a batch
+        state.set(key, 1)
+        for (const l of byKey.get(key).links) visit(l.asset)
+        state.set(key, 2)
+        out.push(byKey.get(key))
+    }
+    for (const key of byKey.keys()) visit(key)
+    return out
+}
 const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
 
 /** Requests of at most 100 assets and 800 statements each */

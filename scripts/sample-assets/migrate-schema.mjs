@@ -24,7 +24,8 @@
 //   npm run assets:migrate-schema -- --export <dir> --token-file <file>   before the deploy: saves every row and link (reads only)
 //   npm run assets:migrate-schema -- [--from <dir>] [--api <url>]        what it would do (reads only)
 //   npm run assets:migrate-schema -- --from <dir> --api <url> --token-file <file> --apply [--purge]
-//   npm run assets:migrate-schema -- --convert <catalog.json> --to <dir>  rows built before 2026-12-10 (set_name) for assets:insert
+//   npm run assets:migrate-schema -- --convert <catalog.json> --to <dir> [--from <export dir>]
+//                                                                         rows built before 2026-12-10 (set_name) for assets:insert
 //
 // The deploy (services/cloud/README.md): --export the rows right before it, with the token (an anonymous read can come
 // from the edge cache), deploy (it renames set_name to source and adds the columns and tables), then --from the export
@@ -226,7 +227,7 @@ async function main() {
         purge: {type: 'boolean', default: false},
         backup: {type: 'string'},
     }})
-    if (args.convert) return convert(args.convert, args.to)
+    if (args.convert) return convert(args.convert, args.to, args.from)
     const token = adminToken(args['token-file'])
     const copy = !!args.from
     const save = (dir, rows, links) => {
@@ -359,11 +360,32 @@ async function main() {
  * --convert: rows built before 2026-12-10 (catalog.json with `set_name`, kinds scene/hdri, links by the old keys) in the
  * shape assets:insert takes, by the migration's own rules (migrateRows): written to <to>/catalog.json with the rows'
  * other fields (previews, linked) kept. A link to an asset outside the file is a problem: convert it with its rows.
+ * --from <export>: an asset of the file that the export has too keeps the export's links from it (by their new keys) as
+ * well as the file's: assets:insert replaces an asset's links, so a gallery written again keeps linking every model
+ * (batch-2's gallery: the 77 of the export and its 20 new ones).
  */
-function convert(file, to) {
+function convert(file, to, from) {
     if (!to) throw new Error('--convert <catalog.json> needs --to <dir>')
     const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
-    const m = migrateRows(catalog.rows, catalog.links ?? [])
+    let rows = catalog.rows, links = catalog.links ?? []
+    if (from) {
+        const exported = JSON.parse(fs.readFileSync(path.join(from, 'assets.json'), 'utf8'))
+        const keys = new Set(rows.map(r => `${r.set_name ?? r.source}/${r.name}`))
+        const theirs = JSON.parse(fs.readFileSync(path.join(from, 'links.json'), 'utf8')).filter(l => keys.has(l.from_asset))
+        // the export's rows the links name, converted with the file's (their new keys), written only when the file has them
+        const named = new Set(theirs.map(l => l.to_asset))
+        const extra = exported.filter(r => named.has(`${r.set_name}/${r.name}`) && !keys.has(`${r.set_name}/${r.name}`))
+        const all = migrateRows([...rows, ...extra], [...links, ...theirs])
+        const extraKeys = new Set(extra.map(r => r.id))
+        rows = all.rows.filter(r => !extraKeys.has(r.id))
+        const m = {...all, rows}
+        console.log(`--from ${from}: ${theirs.length} links of the export from the file's assets kept (${extra.length} assets they name are in the catalog already)`)
+        return writeConverted(catalog, m, file, to)
+    }
+    return writeConverted(catalog, migrateRows(rows, links), file, to)
+}
+
+function writeConverted(catalog, m, file, to) {
     const problems = [...m.problems]
     for (const row of m.rows) {
         const {id, problems: p} = toAsset(row)
