@@ -76,9 +76,7 @@ To add a dependency to a plugin, run `npm install <package> -w plugins/<plugin-n
   package bundled twice from different `node_modules` folders (fix: `resolve.dedupe` in that plugin's vite config).
   After a cache restore, a stale file from an earlier build can remain in `dist/`; `npx turbo run build --force` rebuilds.
 
-One light check runs on pull requests into `master`, `next` and `lane/rNNN` (`.github/workflows/pr-check.yml`, a few
-seconds, no install): a pull request that changes a package or site version needs the `release` label (see Publishing).
-Nothing else is built or tested there: before a pull request, run `test:unit`, and for build or dependency changes
+No workflow runs on pull requests. Before a pull request, run `test:unit`, and for build or dependency changes
 `build:all`, `check-bundles` and `test:types`.
 
 Every pull request that changes or adds an example has a preview link to that example's page in its description. So does one that changes rendering. Two separate steps:
@@ -97,8 +95,8 @@ link, and follow it. See `services/cloud/README.md`.
 - `master` is the one branch: pull requests are based on it and squash merged into it. `lane/rNNN` is a three.js
   upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org
   (`git push origin master:cloud`). These three are never merged back into `master`.
-- A `version` in a `package.json` changes only in a release pull request, with the `release` label (see Publishing): a
-  push to `master` publishes every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each
+- A `version` in a `package.json` changes only in a release pull request (see Publishing): a push to `master` publishes
+  every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each
   package it changes.
 - https://dev.threepipe.org is the site, examples and docs of `master`, deployed by Cloudflare Pages on every push.
   Each deployment also stays at its own `https://<hash>.threepipe.pages.dev`, to find when something changed; the
@@ -154,9 +152,8 @@ Turbo options can be passed through, for example `npx turbo run build --filter=@
 
 ## Publishing
 
-A release is one pull request into `master`, with the `release` label. For the core and for each package in it -
+A release is one pull request into `master`. For the core and for each package in it -
 - Update the package version in `package.json`, and turn its `## [Unreleased]` entries into a `## [<version>]` section of its `CHANGELOG.md`. Raise the peer ranges on it in the packages that need the new version.
-- The pull request check (`pr-check.yml`) fails while a version changes without the `release` label, and its summary lists what the merge publishes to npm and whether it deploys threepipe.org (a new `website/package.json` version). The same holds for `next` and the lanes, which publish prereleases.
 - Merge it. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review, waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
 - When the run ends, threepipe.org is deployed with the new versions (see Branches and sites).
 - Each package builds with its docs (`npm run build && npm run docs`), in dependency order. A package whose build fails is left out of that release, with the packages that depend on it; the notice lists them and the others are published. `npm run test:types` must pass for any release (it checks the core with plugin-tweakpane); the examples' type check only warns.
