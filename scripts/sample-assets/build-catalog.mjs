@@ -574,7 +574,7 @@ async function* manifestRows(a, list) {
         const {recipe, ...metadata} = p.metadata ?? {}
         // a port of someone else's work keeps their credit, as the original (amiens: a port of mrdoob's Codevember 2026 / 18)
         const authors = toAuthors(common.authors, {original: metadata.port_of})
-        // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's GeneratorPlugin
+        // the generator module (the list's generators: {base, prefix}): loaded live by threepipe's RuntimeGeneratorPlugin
         // pinned: its URL and the sha256 of it and of the chunks it imports, read where the list's base has them
         const generator = a.generators ? await generatorOf(a.generators, p.name, recipe?.seed) : undefined
         if (generator) files.push(generatorFile(generator))

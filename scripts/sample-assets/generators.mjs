@@ -1,6 +1,6 @@
-// Generator modules of procedural assets (threepipe GeneratorPlugin, issues/open/catalog-generators-plan-2026-12-05.md):
+// Generator modules of procedural assets (threepipe RuntimeGeneratorPlugin, issues/open/catalog-generators-plan-2026-12-05.md):
 // a row keeps its baked GLB as `url` (any app opens it) and gets its generator as `metadata.generator` and an entry in
-// `metadata.files` (format js, load_as tpgen), which a threepipe app with GeneratorPlugin loads live:
+// `metadata.files` (format js, load_as tpgen), which a threepipe app with RuntimeGeneratorPlugin loads live:
 // `viewer.load(generator.url, {fileExtension: 'tpgen', params, seed})`.
 //
 // Pinned by hash (Palash, 2026-12-14: "Pin by hash, run on the page"): the build of the modules (every module, the
@@ -50,7 +50,7 @@ export async function generatorOf({base, prefix = '', dir}, name, seed) {
 
 /** The metadata.files entry for it */
 export function generatorFile(generator) {
-    return {format: 'js', load_as: 'tpgen', url: generator.url, label: 'Generator: live, with its parameters (threepipe GeneratorPlugin)'}
+    return {format: 'js', load_as: 'tpgen', url: generator.url, label: 'Generator: live, with its parameters (threepipe RuntimeGeneratorPlugin)'}
 }
 
 /**

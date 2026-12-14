@@ -48,8 +48,8 @@ const lit = JSON.stringify // a string in a line of code
 /** The threepipe code that loads a generator with these parameters */
 function genCall(url, params, seed, moves) {
     const p = Object.keys(params).length ? ', params: ' + JSON.stringify(params) : ''
-    // a module from an a/ folder runs only when its folder is trusted (GeneratorPlugin.trustedUrls: anyone can upload to a/)
-    return 'const generators = viewer.addPluginSync(GeneratorPlugin)\ngenerators.trustedUrls.push(' + lit(new URL('./', url).href) + ')\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
+    // a module from an a/ folder runs only when its folder is trusted (RuntimeGeneratorPlugin.trustedUrls: anyone can upload to a/)
+    return 'const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)\ngenerators.trustedUrls.push(' + lit(new URL('./', url).href) + ')\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
         // what moves in it follows the viewer timeline, which does not run by default
         + (moves ? '\nviewer.timeline.endTime = 0 // no end: it moves until stopped\nviewer.timeline.start()' : '')
 }
@@ -582,17 +582,17 @@ async function meshoptDecoder() {
 }
 /**
  * The model viewer: the file in the studio light, from its own first view or the still's. A procedural model with its
- * generator pinned by hash is built by GeneratorPlugin (when this threepipe has it), its parameters in the panel; else its GLB.
+ * generator pinned by hash is built by RuntimeGeneratorPlugin (when this threepipe has it), its parameters in the panel; else its GLB.
  */
 async function startModel(a, token) {
     const T = tp
     await viewer.setEnvironmentMap(STUDIO)
     if (token !== stageToken) return
-    if (a.gen && T.GeneratorPlugin) {
+    if (a.gen && T.RuntimeGeneratorPlugin) {
         // only the files pinned in the catalog run: each one hashed before the module is imported
         await verifyGenerator(a.gen)
         if (token !== stageToken) return
-        const plugin = viewer.addPluginSync(T.GeneratorPlugin)
+        const plugin = viewer.addPluginSync(T.RuntimeGeneratorPlugin)
         // only the folder of this module, whose files were just checked against their hashes
         plugin.trustedUrls = [new URL('./', a.gen.url).href]
         plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')
@@ -930,7 +930,7 @@ function closeViewerOnly() {
 function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; closeViewerOnly() }
 
 /**
- * What moves in a generated model follows its viewer's timeline (GeneratorPlugin: the result's `update`, and its clips
+ * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips
  * when GLTFAnimationPlugin plays them on the timeline). The timeline runs, with no end, only while the open result
  * moves; its own end and state are put back when the result stops moving or the stage closes. Each asset has its own
  * viewer, and a loaded model's clips (glTF, Rocketbox) are GLTFAnimationPlugin's, on its own time: never the timeline.
@@ -961,12 +961,14 @@ function drawGenParams() {
     if (!box || !genState) return
     const {info, root} = genState, recipe = root.userData.generator
     const row = (k, spec) => {
-        const v = recipe.params[k], tip = esc(spec.doc || '')
-        if (spec.type === 'boolean') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="checkbox" data-gp="' + esc(k) + '"' + (v ? ' checked' : '') + '></label>'
-        if (spec.type === 'color') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="color" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
-        if (spec.options) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><select data-gp="' + esc(k) + '">' + spec.options.map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>'
-        if (spec.type === 'number' && spec.min !== undefined && spec.max !== undefined) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="range" min="' + spec.min + '" max="' + spec.max + '" step="' + (spec.step || 'any') + '" value="' + v + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
-        return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="' + (spec.type === 'number' ? 'number' : 'text') + '" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"></label>'
+        const v = recipe.params[k], tip = esc(spec.doc || ''), name = esc(spec.label || k)
+        // options: a list of values, or labels to values (the panel shows the label, the parameter gets the value)
+        const options = Array.isArray(spec.options) ? spec.options.map(o => [String(o), String(o)]) : Object.entries(spec.options || {})
+        if (spec.type === 'boolean') return '<label class="gp" title="' + tip + '"><span>' + name + '</span><input type="checkbox" data-gp="' + esc(k) + '"' + (v ? ' checked' : '') + '></label>'
+        if (spec.type === 'color') return '<label class="gp" title="' + tip + '"><span>' + name + '</span><input type="color" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
+        if (spec.options) return '<label class="gp" title="' + tip + '"><span>' + name + '</span><select data-gp="' + esc(k) + '">' + options.map(([label, value]) => '<option value="' + esc(value) + '"' + (value === v ? ' selected' : '') + '>' + esc(label) + '</option>').join('') + '</select></label>'
+        if (spec.type === 'number' && spec.min !== undefined && spec.max !== undefined) return '<label class="gp" title="' + tip + '"><span>' + name + '</span><input type="range" min="' + spec.min + '" max="' + spec.max + '" step="' + (spec.step || 'any') + '" value="' + v + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
+        return '<label class="gp" title="' + tip + '"><span>' + name + '</span><input type="' + (spec.type === 'number' ? 'number' : 'text') + '" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"></label>'
     }
     // style presets, then the parameters in their sections (shape, look, detail)
     const presets = info.presets && Object.keys(info.presets).length ? '<label class="gp"><span>preset</span><select data-gpreset><option value="">(custom)</option>'
