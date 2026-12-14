@@ -193,7 +193,9 @@ const RENDER_TAG = fnv1a(MARKED + STYLE + String(markdownToPage) + String(tocHtm
 
 // A rendered page is a different representation of the same object, so it gets
 // its own ETag; Vary keeps a cache from serving it to curl (or the reverse).
-export async function markdownResponse(obj, request, { path, rawHref }) {
+// frameAncestors: who may frame the page ('self' by default; the API passes its own origin too, so the sample catalog's
+// page viewer shows a .md asset).
+export async function markdownResponse(obj, request, { path, rawHref, frameAncestors = "'self'" }) {
 	const etag = `W/"${obj.etag}-md${RENDER_TAG}"`
 	const headers = {
 		'content-type': 'text/html; charset=utf-8',
@@ -204,7 +206,7 @@ export async function markdownResponse(obj, request, { path, rawHref }) {
 		// nothing is fetched cross-origin, and an external image cannot carry
 		// the internal URL to its host.
 		'content-security-policy':
-			"default-src 'none'; script-src 'none'; img-src * data: blob:; style-src 'unsafe-inline'; font-src * data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+			`default-src 'none'; script-src 'none'; img-src * data: blob:; style-src 'unsafe-inline'; font-src * data:; frame-ancestors ${frameAncestors}; base-uri 'none'; form-action 'none'`,
 		'referrer-policy': 'no-referrer',
 		'x-content-type-options': 'nosniff',
 	}

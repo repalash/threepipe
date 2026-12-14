@@ -98,6 +98,7 @@ vec3 clearcoatTint(const in float dotNV, const in float dotNL, const in float cl
         computeCacheKey: (material1: PhysicalMaterial) => {
             return (this.isDisabled() ? '0' : '1') + (material1.userData._clearcoatTint?.enableTint ? '1' : '0') + (material1.clearcoat > 0 ? '1' : '0')
         },
+        ownedDefines: ['CLEARCOAT_TINT_ENABLED', 'USE_UV'], // set in onObjectRender and shaderExtender
         isCompatible: (material1: PhysicalMaterial) => {
             return material1.isPhysicalMaterial
         },

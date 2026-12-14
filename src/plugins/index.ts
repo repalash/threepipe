@@ -87,10 +87,17 @@ export type {MaterialChangeEvent, MaterialPreview, MaterialPreviewCallback, Mate
 export {VirtualCamerasPlugin, type VirtualCamera, type VirtualCamerasPluginEventMap} from './rendering/VirtualCamerasPlugin'
 export {CascadedShadowsPlugin, type CSMLightData, type FrustumVertices, type FrustumParams, CSMFrustum} from './rendering/CascadedShadowsPlugin'
 export {ViewOverridesPlugin, type ViewOverrideMaterialType, type ViewOverrideMaterialItem, type ViewOverrideLightingPreset, type ViewOverridesPluginEventMap} from './rendering/ViewOverridesPlugin'
-export {TransmissionPlugin, type TransmissionBlurMode, makeTransmissionRefractionExtension} from './rendering/TransmissionPlugin'
+export {TransmissionPlugin, type TransmissionBlurMode, type TransmissionPluginOptions, makeTransmissionRefractionExtension} from './rendering/TransmissionPlugin'
 export {TransmissionBlurPass, gaussianKernelRadius, transmissionBlurStepVariance, transmissionBlurVariance, transmissionBlurLod, transmissionSamplerColorSpace, makeTransmissionColorSpaceExtension, hasVisibleTransmissive} from './rendering/transmission/TransmissionBlurPass'
 export {TransmissionBackfacePass, TransmissionBackfaceMaterial, renderTransmissiveObjects, TRANSMISSION_BACKFACE_LAYER} from './rendering/transmission/TransmissionBackfacePass'
 export {type TransmissionRefractionModel, TRANSMISSION_REFRACTION_MODELS, type TransmissionExit, refractGlsl, transmissionRefractOut, transmissionExitSphere, transmissionExitSlab, wymanDistance, wymanRatio, octEncode, octDecode} from './rendering/transmission/TransmissionRefraction'
+export {TransmissionSorter, transmissionDrawnMaterials} from './rendering/transmission/TransmissionSorter'
+export {TransmissionGlassDepthPass, TransmissionGlassDepthMaterial, type TransmissionGlassDepthMode, TRANSMISSION_GLASS_DEPTH_MODES} from './rendering/transmission/TransmissionGlassDepthPass'
+export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './rendering/transmission/TransmissionGlassTracer'
+export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
+export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
+export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
+export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'

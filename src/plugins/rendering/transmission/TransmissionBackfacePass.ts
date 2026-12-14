@@ -22,26 +22,38 @@ import {
     WebGLRenderTarget,
 } from 'three'
 import {glsl} from 'ts-browser-helpers'
-import {IWebGLRenderer} from '../../../core'
 import {RenderTargetManager} from '../../../rendering'
+import {IWebGLRenderer} from '../../../core'
+import {compileDisplacement, copyDisplacement, displacementUniforms} from './TransmissionDisplacement'
 
 /**
- * The layer the transmission passes render on. It is enabled on the objects they render only for that render, and
+ * The layer TransmissionBackfacePass renders on. It is enabled on the objects it renders only for that render, and
  * those objects already pass the camera's layers, so the camera's layers are respected.
  */
 export const TRANSMISSION_BACKFACE_LAYER = 30
 
 /**
  * Renders only `objects` (transmissive meshes of `scene`, already culled) into `target`: with `overrideMaterial`, or
- * with their own materials when it is null. The target is cleared to (`clearColor`, `clearAlpha`) with its depth; the
+ * with their own materials when it is null. The target is cleared to (`clearColor`, `clearAlpha`) with its depth
+ * (unless `clear` is false: drawn over what is there); the
  * objects are rendered on {@link TRANSMISSION_BACKFACE_LAYER}, enabled on them only for this render, so the camera's
- * layers are respected. The renderer's render target, mip level, cube face, clear colour and alpha, autoClear, the
+ * layers are respected; the other visible meshes of `scene` already on that layer leave it for this render, so only
+ * `objects` are drawn. The renderer's render target, mip level, cube face, clear colour and alpha, autoClear, the
  * scene's override material, `blurTransmissionTarget`, the objects' and the camera's layers are restored.
+ * Used by TransmissionBackfacePass (back faces) and TransmissionDenoisePass (glass surfaces and the raw transmission).
  */
-export function renderTransmissiveObjects(renderer: IWebGLRenderer, scene: Scene, camera: Camera, objects: Object3D[],
-    target: WebGLRenderTarget, overrideMaterial: Material | null, clearAlpha: number, clearColor = 0x000000): void {
+export function renderTransmissiveObjects(renderer: WebGLRenderer, scene: Scene, camera: Camera, objects: Object3D[],
+    target: WebGLRenderTarget, overrideMaterial: Material | null, clearAlpha: number, clearColor = 0x000000, clear = true): void {
     // their own masks, restored after: an object can be on this layer already
     const objectMasks = objects.map(o => o.layers.mask)
+    // the drawables of the scene on this layer that are not in the list (an object the camera's layers exclude): off it
+    const listed = new Set(objects)
+    const others: Object3D[] = []
+    scene.traverseVisible(o => {
+        const d = o as Object3D & {isMesh?: boolean, isLine?: boolean, isPoints?: boolean, isSprite?: boolean}
+        if ((d.isMesh || d.isLine || d.isPoints || d.isSprite) && !listed.has(o) && o.layers.isEnabled(TRANSMISSION_BACKFACE_LAYER)) others.push(o)
+    })
+    others.forEach(o => o.layers.disable(TRANSMISSION_BACKFACE_LAYER))
     objects.forEach(o => o.layers.enable(TRANSMISSION_BACKFACE_LAYER))
     const cameraMask = camera.layers.mask
     camera.layers.set(TRANSMISSION_BACKFACE_LAYER)
@@ -53,16 +65,16 @@ export function renderTransmissiveObjects(renderer: IWebGLRenderer, scene: Scene
     renderer.getClearColor(tempClearColor)
     const lastClearAlpha = renderer.getClearAlpha()
     const lastOverride = scene.overrideMaterial
-    const ud = renderer.userData
+    const ud = (renderer as any).userData
     const lastBlur = ud.blurTransmissionTarget
 
     renderer.setRenderTarget(target)
     renderer.setClearColor(clearColor, clearAlpha)
-    renderer.clear(true, true, false)
+    if (clear) renderer.clear(true, true, false)
     renderer.autoClear = false
     scene.overrideMaterial = overrideMaterial
     ud.blurTransmissionTarget = false // no mipmaps of the transmission target for this render
-    renderer.renderWithModes({
+    ;(renderer as IWebGLRenderer).renderWithModes({
         shadowMapRender: false,
         backgroundRender: false,
         sceneRender: true,
@@ -79,6 +91,7 @@ export function renderTransmissiveObjects(renderer: IWebGLRenderer, scene: Scene
     renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
     camera.layers.mask = cameraMask
     objects.forEach((o, i) => o.layers.mask = objectMasks[i])
+    others.forEach(o => o.layers.enable(TRANSMISSION_BACKFACE_LAYER))
 }
 const tempClearColor = new Color()
 
@@ -87,21 +100,21 @@ const tempClearColor = new Color()
  * two-surface refraction of Chris Wyman 2005, "An Approximate Image-Space Approach for Interactive Refraction"
  * (SIGGRAPH): "The first pass renders the distance to back facing polygons and stores their normals".
  *
- * Renders, before the transmissive objects ({@link render}), only those objects, with their back faces (side
- * BackSide, also for DoubleSide materials) and the nearest back face kept (depth test LESS on a depth buffer of its
- * own, not the scene's): Wyman's "second surface" for concave objects (3.2), which also is the right one for hollow
+ * Renders, before the transmissive objects (ExtendedRenderPass, {@link render}), only those objects, with their back faces
+ * (side BackSide, also for DoubleSide materials) and the nearest back face kept (depth test LESS on a depth buffer of
+ * its own, not the scene's): Wyman's "second surface" for concave objects (3.2), which also is the right one for hollow
  * glass (the inner wall of a vase). Per pixel, in an RGBA float target (FloatType, HalfFloat without
  * EXT_color_buffer_float) of the render size, not multisampled, nearest filtered:
  * - rg: the outward normal of the back face, in view space, octahedral (Cigolle et al. 2014, JCGT 3(2), listing 1);
  * - b: its view z (negative), the depth Wyman's dV is computed from;
  * - a: the id of its object ({@link idOf}, 1, 2, ... per render; 0: no back face). The transmission shader of an
  *   object uses only its own back faces, so a nearer back face of another object (glass in glass) does not move its
- *   exit (it falls back to the sphere proxy there).
+ *   exit (it falls back to the sphere proxy there). Glass behind glass: the layers of the sorted glass ({@link render}).
  * Skipped (target not rendered, no ids) when no such object is in the view.
  */
 export class TransmissionBackfacePass {
     /**
-     * Set by TransmissionPlugin, which calls {@link render} when true and a transmissive object is visible.
+     * Set by TransmissionPlugin, which calls {@link render} when true and a transmissive object is visible (before the transmission render of ExtendedRenderPass).
      */
     enabled = false
 
@@ -113,11 +126,24 @@ export class TransmissionBackfacePass {
     readonly material: TransmissionBackfaceMaterial
 
     /**
-     * The target, after the first {@link render}.
+     * The target (of layer 0 with layers), after the first {@link render}.
      */
     get target(): WebGLRenderTarget | undefined {
-        return this._target
+        return this._targets[0]
     }
+
+    /**
+     * The target that holds the back faces of `object` (one per layer, {@link render} with `layerOf`).
+     */
+    targetOf(object: Object3D): WebGLRenderTarget | undefined {
+        return this._targets[this._targetIndex.get(object) ?? 0]
+    }
+
+    /**
+     * The most targets of {@link render} with layers: the objects of the higher layers share the last one, which
+     * holds one layer at a time ({@link renderLayerOf}).
+     */
+    static readonly MaxLayers = 4
 
     /**
      * Number of objects drawn in the last {@link render} (0 when it was skipped).
@@ -126,12 +152,15 @@ export class TransmissionBackfacePass {
         return this._ids.size
     }
 
-    private _target?: WebGLRenderTarget
+    private _targets: WebGLRenderTarget[] = []
+    private readonly _targetIndex = new Map<Object3D, number>()
+    private readonly _layers = new Map<Object3D, number>() // with layers: the layer of each object
+    private _sharedLayer = -1 // the layer in the last target (shared by the layers >= MaxLayers - 1)
     private readonly _ids = new Map<Object3D, number>()
     private readonly _frustum = new Frustum()
     private readonly _projScreen = new Matrix4()
 
-    constructor(private readonly _targets: RenderTargetManager) {
+    constructor(private readonly _targetManager: RenderTargetManager) {
         this.material = new TransmissionBackfaceMaterial(this)
     }
 
@@ -145,11 +174,17 @@ export class TransmissionBackfacePass {
     /**
      * Renders the back faces of the objects of `scene` whose material {@link isBackfaceMaterial}, visible to `camera`,
      * into the target, at `width` x `height`. Returns false when there is none (the target is not rendered).
+     * With `layerOf` (the sorted transmission render of ExtendedRenderPass, TransmissionSorter.layerOf), the objects of each
+     * layer go into a target of their own (up to {@link MaxLayers}): the objects of a layer do not overlap on the
+     * screen, so a nearer back face of another object (the glass around a liquid) does not hide an object's own.
      * The renderer's render target, mip level, cube face, clear colour and alpha, autoClear, the scene's override
      * material, the objects' and the camera's layers are restored.
      */
-    render(renderer: IWebGLRenderer, scene: Scene, camera: Camera, width: number, height: number): boolean {
+    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, width: number, height: number, layerOf?: (object: Object3D) => number): boolean {
         this._ids.clear()
+        this._targetIndex.clear()
+        this._layers.clear()
+        this._sharedLayer = -1
         if (!width || !height || !this._isSupported(renderer)) return false
         camera.updateMatrixWorld()
         this._projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -157,8 +192,42 @@ export class TransmissionBackfacePass {
         this._collect(scene, camera)
         if (!this._ids.size) return false
         this.material.updateDisplacement(this._ids.keys())
-        renderTransmissiveObjects(renderer, scene, camera, [...this._ids.keys()], this._getTarget(renderer, width, height), this.material, 0)
+
+        const shared = TransmissionBackfacePass.MaxLayers - 1
+        const groups: Object3D[][] = []
+        for (const object of this._ids.keys()) {
+            const layer = layerOf ? layerOf(object) : 0
+            const index = Math.min(layer, shared)
+            this._targetIndex.set(object, index)
+            if (layerOf) this._layers.set(object, layer)
+            // the shared target gets the layer MaxLayers - 1 now, the higher ones when they are drawn (renderLayer)
+            if (layer <= shared) (groups[index] ??= []).push(object)
+        }
+        for (let i = 0; i < groups.length; i++) {
+            if (groups[i]) renderTransmissiveObjects(renderer, scene, camera, groups[i], this._getTarget(renderer, i, width, height), this.material, 0)
+        }
+        if (groups[shared]) this._sharedLayer = shared
+        // (layer MaxLayers - 1 can have no 'backface' object while a higher layer has one)
+        else if ([...this._layers.values()].some(l => l > shared)) this._getTarget(renderer, shared, width, height)
         return true
+    }
+
+    /**
+     * Makes the shared target (of the layers >= {@link MaxLayers} - 1, {@link render} with layers) hold the back faces
+     * of the layer of `object`: when another layer is in it, renders the objects of that layer into it (they do not
+     * overlap on the screen). For the sorted transmission render of ExtendedRenderPass, before each object is drawn: once
+     * per layer above MaxLayers - 1 (again when the order of three, by renderOrder first, goes back to a layer).
+     * Nothing to do for the other layers, which have a target of their own.
+     */
+    renderLayerOf(renderer: WebGLRenderer, scene: Scene, camera: Camera, object: Object3D): void {
+        const layer = this._layers.get(object)
+        const shared = TransmissionBackfacePass.MaxLayers - 1
+        if (layer === undefined || layer < shared || layer === this._sharedLayer) return
+        const target = this._targets[shared]
+        if (!target) return
+        const objects = [...this._layers.keys()].filter(o => this._layers.get(o) === layer)
+        renderTransmissiveObjects(renderer, scene, camera, objects, target, this.material, 0)
+        this._sharedLayer = layer
     }
 
     // The visible meshes with a 'backface' material, as three would render them (visibility, layers, frustum).
@@ -185,11 +254,11 @@ export class TransmissionBackfacePass {
         return renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')
     }
 
-    private _getTarget(renderer: WebGLRenderer, width: number, height: number): WebGLRenderTarget {
-        let target = this._target
+    private _getTarget(renderer: WebGLRenderer, index: number, width: number, height: number): WebGLRenderTarget {
+        let target = this._targets[index]
         if (target && target.width === width && target.height === height) return target
         if (!target) {
-            target = this._targets.createTarget<WebGLRenderTarget>({
+            target = this._targetManager.createTarget<WebGLRenderTarget>({
                 size: {width, height},
                 // the view z needs float precision; HalfFloat (11 bits) only where float targets cannot be rendered
                 type: renderer.extensions.has('EXT_color_buffer_float') ? FloatType : HalfFloatType,
@@ -201,8 +270,8 @@ export class TransmissionBackfacePass {
                 minFilter: NearestFilter,
                 magFilter: NearestFilter,
             })
-            target.texture.name = 'TransmissionBackfacePass.target'
-            this._target = target
+            target.texture.name = 'TransmissionBackfacePass.target' + (index || '')
+            this._targets[index] = target
         } else {
             target.setSize(width, height)
         }
@@ -210,9 +279,11 @@ export class TransmissionBackfacePass {
     }
 
     dispose(): void {
-        if (this._target) this._targets.disposeTarget(this._target as any)
-        this._target = undefined
+        this._targets.forEach(t => this._targetManager.disposeTarget(t as any))
+        this._targets = []
         this._ids.clear()
+        this._targetIndex.clear()
+        this._layers.clear()
         this.material.dispose()
     }
 }
@@ -369,10 +440,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
             uniforms: {
                 backfaceId: {value: 0},
                 backfaceEnabled: {value: 1},
-                displacementMap: {value: null},
-                displacementScale: {value: 1},
-                displacementBias: {value: 0},
-                displacementMapTransform: {value: new Matrix3()},
+                ...displacementUniforms(),
                 ...alphaCutUniforms(),
             },
             vertexShader: glsl`
@@ -459,27 +527,10 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
     /**
      * @internal for the pass, before a render: compiles the displacement in when a material drawn in the render of
      * `objects` has a displacement map (the objects without one are drawn with a scale of 0), so the shared program is
-     * not switched per object. Its uv is `uv` (texture channel 0), as in GBufferMaterial.
+     * not switched per object. Its uv is `uv` (texture channel 0), as in the G-buffer's depth-normal material.
      */
     updateDisplacement(objects: Iterable<Object3D>): void {
-        let displaced = false
-        for (const object of objects) {
-            const material = (object as any).material as Material | Material[] | undefined
-            const materials = Array.isArray(material) ? material : [material]
-            if (materials.some(m => this._pass.drawsMaterial(m) && (m as any).displacementMap)) {
-                displaced = true
-                break
-            }
-        }
-        if (displaced === (this.defines.USE_DISPLACEMENTMAP !== undefined)) return
-        if (displaced) {
-            this.defines.USE_DISPLACEMENTMAP = ''
-            this.defines.DISPLACEMENTMAP_UV = 'uv'
-        } else {
-            delete this.defines.USE_DISPLACEMENTMAP
-            delete this.defines.DISPLACEMENTMAP_UV
-        }
-        this.needsUpdate = true
+        compileDisplacement(this, objects, m => this._pass.drawsMaterial(m))
     }
 
     // Called by three for each object (and group) drawn with this override material.
@@ -494,15 +545,7 @@ export class TransmissionBackfaceMaterial extends ShaderMaterial {
         // only the objects the pass collected (id > 0): another object on its layer, which the camera's own layers
         // exclude, is drawn too, and would hide their back faces
         this.uniforms.backfaceEnabled.value = id > 0 && this._pass.drawsMaterial(groupMaterial) ? 1 : 0
-        const map = (groupMaterial as any)?.displacementMap as Texture | null | undefined
-        this.uniforms.displacementMap.value = map ?? null
-        this.uniforms.displacementScale.value = map ? (groupMaterial as any).displacementScale : 0
-        this.uniforms.displacementBias.value = map ? (groupMaterial as any).displacementBias : 0
-        if (map) {
-            // as three's refreshTransformUniform (WebGLMaterials)
-            if (map.matrixAutoUpdate) map.updateMatrix()
-            ;(this.uniforms.displacementMapTransform.value as Matrix3).copy(map.matrix)
-        }
+        copyDisplacement(this, groupMaterial)
         this.uniformsNeedUpdate = true
     }
 }

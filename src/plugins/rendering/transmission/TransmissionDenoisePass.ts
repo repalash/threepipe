@@ -1,0 +1,216 @@
+import {
+    BufferGeometry,
+    Camera,
+    FrontSide,
+    Group,
+    HalfFloatType,
+    LinearSRGBColorSpace,
+    Material,
+    NearestFilter,
+    NoColorSpace,
+    Object3D,
+    RGBAFormat,
+    Scene,
+    Texture,
+    UnsignedByteType,
+    WebGLRenderer,
+    WebGLRenderTarget,
+} from 'three'
+import {RenderManager} from '../../../rendering'
+import {ICamera} from '../../../core'
+import {GBufferMaterial} from '../../pipeline/GBufferMaterial'
+import {SpatioTemporalDenoiser} from './SpatioTemporalDenoiser'
+import {copyLocalClipping, renderTransmissiveObjects} from './TransmissionBackfacePass'
+
+/**
+ * The G-buffer's depth-normal material for the glass surfaces of {@link TransmissionDenoisePass}, with the local
+ * clipping planes of each draw's material ({@link copyLocalClipping}), so the surfaces clipped away in the render are
+ * not in the surfaces the denoiser filters on. The G-buffer's material leaves out local clipping (`clipping` false).
+ */
+class TransmissionNormalDepthMaterial extends GBufferMaterial {
+    constructor() {
+        super(false)
+        this.side = FrontSide
+        this.clipping = true
+    }
+
+    onBeforeRender(renderer: WebGLRenderer, s: Scene, c: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
+        super.onBeforeRender(renderer, s, c, geometry, object, group)
+        const material = (object as any).material as Material | Material[] | undefined
+        copyLocalClipping(this, Array.isArray(material) ? material[(group as any)?.materialIndex ?? 0] : material, renderer)
+    }
+}
+
+/**
+ * Sampled rough glass in real time (as the trace pass of screen-space reflections):
+ * every frame, moving or not, the transmitted light of the glass is sampled with one GGX microfacet ray per pixel and
+ * denoised over time and space by {@link SpatioTemporalDenoiser}, following the glass surfaces.
+ *
+ * Per frame, before the transmission render of ExtendedRenderPass (after the Gaussian chain, which the glass samples):
+ * 1. the front faces of the glass objects, with the G-buffer's depth-normal material (its packing) and the local
+ *    clipping planes of their materials, into {@link normalDepth}: the surfaces the denoiser reprojects and filters on
+ *    (the G-buffer has only opaque objects);
+ * 2. the raw transmission: the glass objects with their own materials, in the variant of TransmissionPlugin's
+ *    material extension that writes only the sampled transmitted light ({@link rawActive}), into {@link raw};
+ * 3. the denoiser, into {@link output}, which the transmission render of the glass then reads at its pixel.
+ * Skipped when no glass object of {@link isDenoisedMaterial} is visible.
+ */
+export class TransmissionDenoisePass {
+    /**
+     * Set by TransmissionPlugin, which calls {@link render} when true (before the transmission render of ExtendedRenderPass).
+     */
+    enabled = false
+
+    /**
+     * Whether a material is denoised: set by TransmissionPlugin (transmissive, a refraction model of the plugin).
+     */
+    isDenoisedMaterial: (material: Material) => boolean = () => false
+
+    /**
+     * True while the raw transmission is rendered (step 2): the material extension then sets TRANSMISSION_OUTPUT_RAW.
+     */
+    rawActive = false
+
+    /**
+     * True after a {@link render} of this frame produced {@link output}: the transmission render then reads it
+     * (TRANSMISSION_DENOISED). Set false by ExtendedRenderPass after the transmission render.
+     */
+    outputReady = false
+
+    readonly denoiser: SpatioTemporalDenoiser
+    private readonly _normalDepthMaterial: TransmissionNormalDepthMaterial
+    private _normalDepth?: WebGLRenderTarget
+    private _raw?: WebGLRenderTarget
+    private _output?: WebGLRenderTarget
+    private readonly _objects: Object3D[] = []
+
+    constructor(private readonly _renderer: RenderManager) {
+        this.denoiser = new SpatioTemporalDenoiser(_renderer)
+        this._normalDepthMaterial = new TransmissionNormalDepthMaterial()
+    }
+
+    get normalDepth(): Texture | undefined {
+        return this._normalDepth?.texture
+    }
+
+    get raw(): Texture | undefined {
+        return this._raw?.texture
+    }
+
+    get output(): Texture | undefined {
+        return this._output?.texture
+    }
+
+    /**
+     * Renders steps 1-3 for this frame. `chain` is the target the glass samples (the Gaussian chain, already rendered,
+     * set as renderer.userData.transmissionRenderTarget for the raw render). Returns false when nothing was done.
+     */
+    render(renderer: WebGLRenderer, scene: Scene, camera: Camera, iCamera: ICamera, chain: WebGLRenderTarget, staticFrame: boolean): boolean {
+        this.outputReady = false
+        this._objects.length = 0
+        this._collect(scene, camera)
+        if (!this._objects.length) return false
+        this._createTargets()
+        // the other materials of a material array (opaque groups, glass that is not denoised) are hidden for these
+        // renders, as three skips a group whose material is not visible: neither a surface of the filter nor raw light
+        const hidden = this._hideOtherGroups()
+
+        try {
+            // 1. glass surfaces
+            iCamera.updateShaderProperties(this._normalDepthMaterial as any)
+            // cleared to white, as the G-buffer: depth 1 (nothing) where there is no glass
+            renderTransmissiveObjects(renderer, scene, camera, this._objects, this._normalDepth!, this._normalDepthMaterial, 1, 0xffffff)
+
+            // 2. raw transmission (the glass samples the chain)
+            const ud = (renderer as any).userData
+            const lastTransmissionTarget = ud.transmissionRenderTarget
+            ud.transmissionRenderTarget = chain
+            this.rawActive = true
+            renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
+            this.rawActive = false
+            ud.transmissionRenderTarget = lastTransmissionTarget
+        } finally {
+            for (const m of hidden) m.visible = true
+        }
+
+        // 3. denoise
+        this.denoiser.render(renderer, this._raw!, this._output!, this._normalDepth!.texture, iCamera, staticFrame)
+        this.outputReady = true
+        return true
+    }
+
+    // The visible meshes with a denoised material (visibility, layers; frustum culling is left to three).
+    private _collect(object: Object3D, camera: Camera) {
+        if (!object.visible) return
+        const o = object as any
+        if ((o.isMesh || o.isSkinnedMesh) && object.layers.test(camera.layers)) {
+            const material = o.material as Material | Material[] | undefined
+            if (material && (Array.isArray(material) ? material.some(m => this._denoises(m)) : this._denoises(material)))
+                this._objects.push(object)
+        }
+        for (const child of object.children) this._collect(child, camera)
+    }
+
+    // Hides the visible materials of the collected objects' material arrays that are not denoised; returns them.
+    private _hideOtherGroups(): Material[] {
+        const hidden: Material[] = []
+        for (const o of this._objects) {
+            const material = (o as any).material as Material | Material[]
+            if (!Array.isArray(material)) continue
+            for (const m of material) if (m && m.visible && !this._denoises(m)) {
+                m.visible = false
+                hidden.push(m)
+            }
+        }
+        return hidden
+    }
+
+    private _denoises(material: Material) {
+        return material.visible && (material as any).transmission > 0 && this.isDenoisedMaterial(material)
+    }
+
+    private _createTargets() {
+        if (this._raw) return
+        const r = this._renderer
+        // the packing of the G-buffer's depth-normal material (one target): RGBA8, with a depth buffer of its own
+        this._normalDepth = r.createTarget<WebGLRenderTarget>({
+            type: UnsignedByteType,
+            format: RGBAFormat,
+            colorSpace: NoColorSpace,
+            depthBuffer: true,
+            generateMipmaps: false,
+            minFilter: NearestFilter,
+            magFilter: NearestFilter,
+        })
+        this._normalDepth.texture.name = 'TransmissionDenoisePass.normalDepth'
+        for (const name of ['raw', 'output'] as const) {
+            const t = r.createTarget<WebGLRenderTarget>({
+                type: HalfFloatType,
+                format: RGBAFormat,
+                colorSpace: LinearSRGBColorSpace,
+                depthBuffer: name === 'raw', // the nearest glass surface per pixel
+                generateMipmaps: false,
+                minFilter: NearestFilter,
+                magFilter: NearestFilter,
+            })
+            t.texture.name = 'TransmissionDenoisePass.' + name
+            if (name === 'raw') this._raw = t
+            else this._output = t
+        }
+    }
+
+    /**
+     * Clears the history of the denoiser (after a large change).
+     */
+    reset() {
+        this.denoiser.reset()
+    }
+
+    dispose() {
+        const r = this._renderer
+        for (const t of [this._normalDepth, this._raw, this._output]) if (t) r.disposeTarget(t as any)
+        this._normalDepth = this._raw = this._output = undefined
+        this.denoiser.dispose()
+        this._normalDepthMaterial.dispose()
+    }
+}
