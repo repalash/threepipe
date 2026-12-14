@@ -291,6 +291,17 @@ async function openBrowser() {
         if (/CONTEXT_LOST_WEBGL|WebGLRenderer: Context Lost|VALIDATE_STATUS false/.test(m.text())) contextLost?.(new Error('the WebGL context was lost'))
     })
 }
+/**
+ * The render page's result (window.__render), or a rejection after `seconds` (a timeout of our own: older Playwright
+ * versions take no options for evaluate), or as soon as the page reports a lost WebGL context (contextLost)
+ */
+function renderResult(seconds) {
+    let timer
+    return Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) => {
+        contextLost = reject
+        timer = setTimeout(() => reject(new Error(`no result in ${seconds} s`)), seconds * 1000)
+    })]).finally(() => { clearTimeout(timer); contextLost = undefined })
+}
 const RESTART_EVERY = 100
 /**
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
@@ -340,12 +351,7 @@ for (const row of catalog.rows) {
             const model = row.linked || !args.models ? row.url : row.url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${row.url.slice(FILES.length + 3)}` :
                 `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
             await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}`, {timeout: 120_000})
-            // a timeout of our own: older Playwright versions take no options here
-            let timer
-            const result = await Promise.race([page.evaluate(() => window.__render), new Promise((_, reject) => {
-                contextLost = reject
-                timer = setTimeout(() => reject(new Error(`no result in ${args.timeout} s`)), parseInt(args.timeout) * 1000)
-            })]).finally(() => { clearTimeout(timer); contextLost = undefined })
+            const result = await renderResult(parseInt(args.timeout))
             if (result.error) throw new Error(result.error)
             if (/SwiftShader/i.test(result.renderer ?? '') && !args['allow-software'] && !args.chromium) throw new SoftwareRenderer(result.renderer)
             const still = decode(result.still)
