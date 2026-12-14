@@ -1,7 +1,7 @@
 ---
 prev: 
-    text: '@threepipe/plugin-geometry-generator'
-    link: './plugin-geometry-generator'
+    text: '@threepipe/mesh-kernel'
+    link: './mesh-kernel'
 
 next: 
     text: '@threepipe/plugins-extra-importers'

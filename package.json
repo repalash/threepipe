@@ -55,6 +55,7 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:unit:blend-importer": "npm run test --prefix plugins/blend-importer",
+    "test:unit:mesh-kernel": "npm run test --prefix plugins/mesh-kernel",
     "test:e2e:precache": "node tests/precache-cdn.mjs",
     "test:e2e:serve": "ws -d .",
     "test:e2e": "npx playwright test",
