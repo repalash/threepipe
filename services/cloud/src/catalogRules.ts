@@ -23,12 +23,13 @@ export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'pa
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**
- * An asset's status (no CHECK in the table: a new one is added here). Only our own markers set it (metadata.wip,
- * metadata.broken say why), never a source's tags.
+ * An asset's status (no CHECK in the table: a new one is added here). Only our own markers set it (metadata.<status>
+ * holds the reason: metadata.wip, metadata.broken, metadata.hidden), never a source's tags.
  *   ok       listed
- *   wip      not final (its url is on p/ until it is)
+ *   wip      shows and works, with a known problem (metadata.wip says which)
  *   broken   doesn't load or render right
- *   hidden   kept for its links and its key, left out of lists (a duplicate)
+ *   hidden   kept, with its key and links, but out of the default lists (a duplicate, hidden with a variant_of link to
+ *            the asset it duplicates)
  *   pending  sent, not reviewed yet
  */
 export const CATALOG_STATUSES = ['ok', 'wip', 'broken', 'hidden', 'pending'] as const
@@ -71,6 +72,7 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
     'blender': {label: 'Blender', url: 'https://www.blender.org'},
     'threejs': {label: 'three.js examples', url: 'https://threejs.org'},
+    'sketchfab': {label: 'Sketchfab', url: 'https://sketchfab.com'},
     'microsoft-rocketbox': {label: 'Microsoft Rocketbox', url: 'https://github.com/microsoft/Microsoft-Rocketbox'},
     'mcguire': {label: 'McGuire Computer Graphics Archive', url: 'https://casual-effects.com/data/'},
     'voron': {label: 'Voron Design', url: 'https://vorondesign.com'},
