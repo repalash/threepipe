@@ -494,6 +494,7 @@ export class SSAOPluginPass extends ExtendedShaderPass implements IPipelinePass 
         computeCacheKey: () => {
             return (this.enabled ? '1' : '0') + getOrCall(this.target)?.texture?.colorSpace
         },
+        ownedDefines: ['SSAO_ENABLED'], // set in onObjectRender
         uuid: SSAOPlugin.PluginType,
         ...uiConfigMaterialExtension(this._getUiConfig.bind(this), SSAOPlugin.PluginType),
         isCompatible: material => {
