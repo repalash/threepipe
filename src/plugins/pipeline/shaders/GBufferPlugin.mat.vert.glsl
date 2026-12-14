@@ -10,6 +10,12 @@
 #include <logdepthbuf_pars_vertex>
 #include <clipping_planes_pars_vertex>
 
+// before the marker: the fat line shader that createLineGBufferMaterial merges this into declares it already (in its
+// <common>)
+#ifdef USE_ALPHAHASH
+varying vec3 vPosition; // set in begin_vertex, for alphahash_fragment (three declares it in common, not included here)
+#endif
+
 #glMarker importsEnd
 
 #define DEPTH_NORMAL
