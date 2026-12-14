@@ -22,6 +22,12 @@ import {lerpParams} from '../../utils/lerp'
 import {ITexture} from '../ITexture'
 import {checkTexMapReference} from '../../three'
 
+/**
+ * The `premultipliedAlpha` set on each material (by code, the UI, `copy()` or a file), apart from the one it reads.
+ * See {@link premultipliedAlphaForBlending}.
+ */
+const premultipliedAlphaValues = new WeakMap<Material, boolean>()
+
 export const iMaterialCommons = {
     threeMaterialPropList,
     threeMaterialInterpolateProps,
@@ -56,6 +62,9 @@ export const iMaterialCommons = {
             // remove undefined values
             for (const key of Object.keys(params)) if (params[key] === undefined) delete params[key]
 
+            // from a material, the premultipliedAlpha set on it, not the one its blending forces
+            if (params.premultipliedAlpha !== undefined && (parameters as Material).isMaterial) params.premultipliedAlpha = iMaterialCommons.userPremultipliedAlpha(parameters as Material)
+
             const userData = params.userData
             delete params.userData
 
@@ -75,8 +84,8 @@ export const iMaterialCommons = {
             // bump map scale fix todo: move this to Material.fromJSON
             // https://github.com/repalash/three.js/commit/7b13bb515866f6a002928bd28d0a793cafeaeb1a
             const legacyBumpScale = (parameters as any)?.metadata && (parameters as any)?.metadata.version <= 4.6
-            if ((legacyBumpScale || this.userData.legacyBumpScale) && (this as any)?.bumpScale !== undefined && this?.bumpMap && this.defines) {
-                console.warn('MaterialManager: Old format material loaded, bump map might be incorrect.', parameters, (parameters as any).bumpScale)
+            // the define follows userData.legacyBumpScale even without a bump map yet (it can be assigned later), old JSON (metadata.version <= 4.6) only when it has a bump map
+            if ((legacyBumpScale && this?.bumpMap || this.userData.legacyBumpScale) && (this as any)?.bumpScale !== undefined && this.defines) {
                 this.defines.BUMP_MAP_SCALE_LEGACY = '1'
                 this.userData.legacyBumpScale = true
                 this.needsUpdate = true
@@ -207,6 +216,27 @@ export const iMaterialCommons = {
         },
 
     upgradeMaterial: upgradeMaterial,
+    /**
+     * The `legacyBumpScale` of a material with a bump map (PhysicalMaterial, LegacyPhongMaterial): the bump map scale of
+     * three.js before r158 for files made with older threepipe/webgi, stored in `userData.legacyBumpScale` with the
+     * `BUMP_MAP_SCALE_LEGACY` define. See https://threepipe.org/notes/legacy-bump-scale.html
+     */
+    getLegacyBumpScale: function(this: IMaterial): boolean {
+        return !!this.userData.legacyBumpScale
+    },
+    setLegacyBumpScale: function(this: IMaterial, value: boolean): void {
+        if (value === !!this.userData.legacyBumpScale) return
+        if (!this.defines) this.defines = {}
+        if (value) {
+            this.userData.legacyBumpScale = true
+            this.defines.BUMP_MAP_SCALE_LEGACY = '1'
+        } else {
+            delete this.userData.legacyBumpScale
+            delete this.defines.BUMP_MAP_SCALE_LEGACY
+        }
+        this.needsUpdate = true
+        this.setDirty()
+    },
 
     getMapsForMaterial: function(this: IMaterial) {
         const maps = new Map<string, ITexture>()
@@ -255,6 +285,12 @@ export const iMaterialCommons = {
         }
     },
 
+    /**
+     * `premultipliedAlpha` as set on the material, without the `true` that Multiply and Subtractive blending force while
+     * they are set (three.js r178). This is what is saved and copied.
+     */
+    userPremultipliedAlpha: (material: Material): boolean => premultipliedAlphaValues.get(material) ?? material.premultipliedAlpha,
+
     // todo;
 } as const
 
@@ -272,35 +308,46 @@ export const materialTexturePropertiesUserData: Set<string> = new Set<string>([]
  */
 /**
  * MultiplyBlending and SubtractiveBlending need `premultipliedAlpha` since three.js r178: without it WebGLState logs an
- * error and the draw keeps the last blend function. While `blending` is one of them, `premultipliedAlpha` is true, in
- * whatever order the two are set (the UI, code, `copy()`, `setValues()`, a loaded material). It stays as set when
- * `blending` changes to another mode.
+ * error and the draw keeps the last blend function. While `blending` is one of them, `premultipliedAlpha` reads true, in
+ * whatever order the two are set (the UI, code, `copy()`, `setValues()`, a loaded material). The value set on the
+ * material is kept: it is what `premultipliedAlpha` reads with the other modes (so changing `blending` back restores it),
+ * and what `toJSON()`, the glTF extras and `copy()` take ({@link iMaterialCommons.userPremultipliedAlpha}).
  */
 function premultipliedAlphaForBlending(material: IMaterial) {
     let blending: Blending = material.blending
-    let premultipliedAlpha = material.premultipliedAlpha
-    const setPremultipliedAlpha = (value: boolean) => {
-        const v = value || blending === MultiplyBlending || blending === SubtractiveBlending
-        if (v === premultipliedAlpha) return
-        premultipliedAlpha = v
-        material.needsUpdate = true // the PREMULTIPLIED_ALPHA define of the shader
+    const lastPremultipliedAlpha = material.premultipliedAlpha
+    premultipliedAlphaValues.set(material, lastPremultipliedAlpha)
+    const getPremultipliedAlpha = () => premultipliedAlphaValues.get(material) || blending === MultiplyBlending || blending === SubtractiveBlending
+    const change = (set: () => void) => {
+        const last = getPremultipliedAlpha()
+        set()
+        if (getPremultipliedAlpha() !== last) material.needsUpdate = true // the PREMULTIPLIED_ALPHA define of the shader
     }
     Object.defineProperty(material, 'blending', {
         get: () => blending,
-        set: (value: Blending) => {
-            blending = value
-            setPremultipliedAlpha(premultipliedAlpha)
-        },
+        set: (value: Blending) => change(() => blending = value),
         configurable: true,
         enumerable: true,
     })
     Object.defineProperty(material, 'premultipliedAlpha', {
-        get: () => premultipliedAlpha,
-        set: setPremultipliedAlpha,
+        get: getPremultipliedAlpha,
+        set: (value: boolean) => change(() => premultipliedAlphaValues.set(material, value)),
         configurable: true,
         enumerable: true,
     })
-    setPremultipliedAlpha(premultipliedAlpha)
+    // three.js writes premultipliedAlpha when it reads true: the file keeps the value set instead
+    const toJSON = material.toJSON
+    Object.defineProperty(material, 'toJSON', {
+        value: function(this: IMaterial, ...args: Parameters<IMaterial['toJSON']>) {
+            const json = toJSON.apply(this, args)
+            if (json?.premultipliedAlpha === true && premultipliedAlphaValues.get(this) === false) delete json.premultipliedAlpha
+            return json
+        },
+        configurable: true,
+        writable: true,
+        enumerable: false,
+    })
+    if (getPremultipliedAlpha() !== lastPremultipliedAlpha) material.needsUpdate = true
 }
 
 export function upgradeMaterial(this: IMaterial): IMaterial {

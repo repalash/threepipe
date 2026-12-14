@@ -1,10 +1,14 @@
 # @threepipe/plugin-cloud Changelog
 
-## [0.1.0-r187.1] - 2026-11-27
+## [0.2.0-r187.1] - 2026-12-05
 
-Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.7.0-r187.1: the changes listed under [Unreleased] below.
+Was 0.1.0-r187.1 (not published), which sorts below the released 0.1.0.
+
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.8.0-r187.1: the changes listed under [Unreleased] below.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-01
 
 The first version.
 
@@ -20,6 +24,7 @@ The first version.
 
 ### Security
 
+- The redacted log of a report hides threepipe cloud access links in both forms: `/api/v1/access/agents.md#<code>` (the code in the URL fragment, the form the portal gives now) and the older `/api/v1/access/<code>/…`
 - `cloud.auth` on a page without storage (the sandboxed pages of files.threepipe.org): a key in the URL is taken only after the person confirms it, in a dialog that names the account the key was issued to (the email in the key, which a link cannot change, unlike `tp_cloud_user`). Such a page cannot keep the `state` of its own sign-in, so it took any key, and a link carrying someone else's key signed the visitor in to that account: their saves, shares and reports went there. `auth.confirmUnverified(account)` replaces the dialog (default `confirm()`; no sign-in where it is not available). Pages with storage check the `state` as before and never ask
 
 ### Fixed

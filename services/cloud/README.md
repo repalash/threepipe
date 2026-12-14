@@ -13,6 +13,7 @@ cp .dev.vars.example .dev.vars
 npm run migrate        # generate and apply migrations to the local D1
 npm run dev            # http://localhost:8787 (Swagger /api/v1/doc/ui, admin /api/v1/pocket/)
 npm test               # end-to-end: starts the dev server, runs every flow, stops it
+npm run test:unit      # unit tests (test/), no server
 npm run typecheck
 ```
 
@@ -50,7 +51,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 - After the first deploy, migrations go through the Worker (`teeny deploy` calls its admin API with
   `ADMIN_SERVICE_TOKEN`), so later deploys need a token for this Worker only, no D1 access.
 - CI (`.github/workflows/deploy-cloud.yml`, release-tools' `deploy.yml`): prod deploys when the `cloud` branch moves
-  (`git push origin dev:cloud` after merging into dev). The check runs the typecheck and the e2e suite with no secrets;
+  (`git push origin dev:cloud` after merging into dev). The check runs the typecheck, the unit tests and the e2e suite with no secrets;
   Discord gets the approval link, a Claude review and the commits since the last deploy; the deploy runs
   `npm run deploy:ci` once a reviewer approves the `cloud-deploy` environment. Setup, once: the environment
   `cloud-deploy` with Palash as required reviewer, deployments from the `cloud` branch only, and two environment
@@ -64,9 +65,10 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
   (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
-- Sample assets (models, HDRIs, textures): the `threepipe_assets` table is public to read with teenybase's table API, for example `GET /api/v1/table/threepipe_assets/select?where=kind == 'model' & triangles < 100000&order=-triangles`, or by tag: `where=json_contains(tags, 'animated')`. Rows hold full URLs for the file (samples bucket, as `<set_name>/<file name>` or a folder for a model of several files, or anywhere else for an external one), its thumbnail and video (`p/samples/<path of the model>/` in the cloud bucket, so they can be redone), and a `metadata` JSON object with everything else: screenshots from the source, every file of the asset (`files`: other versions, levels of detail and formats such as Draco or KTX2, the default first), the model's cameras (`views`) and clips, and more counts. A list leaves `metadata` out of its `select`. `tags`, `authors` and `metadata` are teenybase `json` columns: valid JSON text, returned as text. A model that doesn't load right is tagged `broken` (why: `metadata.broken`); `where=!json_contains(tags, 'broken')` leaves those out. Assets we author keep each version on its own path (`<collection>/v1/...`): the row points at the latest, `metadata.version` and `metadata.versions` list the others. The files themselves are read from their URLs, with no database. Scenes and procedural assets (kind `scene`, tag `procedural`) are rows too: when `url` is not a file, a tag says how it loads (`page` for a live page, `recipe` for a JSON recipe), and `metadata.recipe` {generator, version, params, seed}, `views`, `times`, `requires`, `page_url` and `code_url` say how to make and show it again. `threepipe_asset_links` holds links between them (a model `uses` a texture; a scene `uses` its parts, is `generated_by` its generator and a variant is `derived_from` its origin), read from either side: `where=to_asset == 'khronos/texture-1a2b3c4d5e6f'`. Rows are written with the admin token (`POST /api/v1/table/threepipe_assets/insert`); anyone can read them.
+- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
-  `console.error` line starting with `[cloud]`.
+  `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
+  logs still record the full URL.
 
 ## Sign-in
 
@@ -84,11 +86,12 @@ npm run deploy                   # the first one creates the D1 database: commit
 |---|---|---|
 | `/api/v1/table/users/auth/...` | anyone | sign-up / login (password, local), GitHub and Google sign-in (`/api/v1/table/users/auth/oauth/<github\|google>`) |
 | `GET /api/v1/sign-in-options`, `POST /api/v1/handle` `{handle}` | anyone / a new Google account | the sign-in buttons; pick the handle once |
-| `POST /api/v1/access-links` `{name?}` | signed in | → `{id, name, url}`; the url is `/api/v1/access/<code>/agents.md` |
-| `GET /api/v1/access/<code>/agents.md` | the link | instructions and the API for agents |
-| `GET /api/v1/access/<code>/key` | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
+| `POST /api/v1/access-links` `{name?}` | signed in | → `{id, name, url}`; the url is `/api/v1/access/agents.md#<code>`: the code is never sent in a URL, so no log has it. In a `.env` file, keep it in quotes |
+| `GET /api/v1/access/agents.md` | anyone | instructions and the API for agents |
+| `POST /api/v1/access/key` with the code as the body | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
+| `GET /api/v1/access/<code>/agents.md`, `…/key` | anyone | the old form: 410, one line with the new form (same code) |
 | `GET /api/v1/access-links`, `DELETE /api/v1/access-links/<id>` | signed in (not with a key) | your agents' links and connected apps; revoke one (its keys stop at once). teenybase's `/api/v1/table/access_links/…` works too |
-| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, expires_at}` |
+| `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, expires_at}` (`expires_at` is always null) |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
@@ -105,7 +108,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 
 | Prefix | Lifetime | Overwrite | Path |
 |---|---|---|---|
-| `s` | 7 days, `?ttl=<days>` up to 30 | owner | `s/<slug>/…` |
+| `s` | until deleted | owner | `s/<slug>/…` |
 | `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>` |
 | `b` | until cleaned up | owner | `b/<repo>/<pr or sha>/…` |
 | `p` | permanent | owner | `p/<name>/…` |
@@ -148,7 +151,7 @@ rows they can edit).
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
-| `s/` share | 7 days, `?ttl=` up to 30 (410 on time; the R2 expiry rule removes it after 30) |
+| `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
 | Drive quota | 1 GB members, 50 GB staff and admins |
 | Signed drive URL | 1 hour by default, up to 7 days |
@@ -193,7 +196,7 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 
 ## How files are stored and served
 
-- R2 key = the URL path. Owner, expiry, deletion and visibility are in the object's custom metadata, so serving is one
+- R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
   R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
   2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw.
@@ -203,10 +206,10 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   lookup); a `link` item at its URL by anyone (the id cannot be guessed). Visibility is on the objects too. Quota per role.
 - `s/ b/ p/ a/` uploads: one D1 read per request (one query: the user, its limits, the key's link, so revoking works
   at once, and who owns the scope `s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, table `scopes`), and a D1 write only to claim
-  a new scope (one upsert; of two first claims one wins) or an expired share. No row per file: the owner, expiry and
-  deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
-  `last_used` is written at most once a day. The bucket's expiry rule (`npm run init-infra`) removes `s/` after 30
-  days; `b/` stays until cleaned up.
+  a new scope (one insert; of two first claims one wins). A scope stays its first owner's. No row per file: the owner
+  and deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
+  `last_used` is written at most once a day. Nothing expires: `s/`, `b/` and `p/` stay until deleted (until
+  2026-12-04 shares expired after 7 days, and an R2 rule removed `s/` after 30; both are gone).
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.
 - Deleting writes a tombstone object at the path (410). Drive items are deleted for real.
 - Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).

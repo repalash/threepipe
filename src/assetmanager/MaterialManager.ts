@@ -173,10 +173,13 @@ export class MaterialManager<TEventMap extends object = object> extends EventDis
         if (material.iMaterial?.assetType) return material.iMaterial
         const uuid = material.userData?.uuid || material.uuid
         let mat = this.findMaterial(uuid)
+        // a three.js material with no threepipe class (PointsMaterial, RawShaderMaterial...) is upgraded in place below
+        let noTemplate = false
         if (!mat && createFromTemplate !== false) {
             const ignoreSource = useSourceMaterial === false || !material.isMaterial
             const template = materialTemplate || (!ignoreSource && material.type ? material.type || 'physical' : 'physical')
-            mat = this.create(template, ignoreSource ? undefined : material)
+            noTemplate = !materialTemplate && !ignoreSource && !this.findTemplate(template)
+            if (!noTemplate) mat = this.create(template, ignoreSource ? undefined : material)
         } else if (mat) {
             // if ((mat as any).iMaterial) mat = (mat as any).iMaterial
             console.warn('Material with the same uuid already exists, copying properties')
@@ -188,7 +191,7 @@ export class MaterialManager<TEventMap extends object = object> extends EventDis
             mat.userData.uuid = uuid
             material.iMaterial = mat
         } else {
-            console.warn('Failed to convert material to IMaterial, just upgrading', material, useSourceMaterial, materialTemplate)
+            if (!noTemplate) console.warn('Failed to convert material to IMaterial, just upgrading', material, useSourceMaterial, materialTemplate)
             mat = iMaterialCommons.upgradeMaterial.call(material)
         }
         return mat

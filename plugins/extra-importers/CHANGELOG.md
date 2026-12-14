@@ -6,7 +6,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [0.3.0-r187.1] - 2026-11-27
 
-Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.7.0-r187.1: the changes listed under [Unreleased] below. Its peer range is `threepipe >=0.7.0-r187.1`: `VOXLoadPlugin` needs the `VOXLoader` of three.js r182 or later, which threepipe 0.7.0-r187.1 brings.
+Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `three-r187`, for threepipe 0.8.0-r187.1: the changes listed under [Unreleased] below. Its peer range is `threepipe >=0.8.0-r187.1`: `VOXLoadPlugin` needs the `VOXLoader` of three.js r182 or later, which threepipe 0.8.0-r187.1 brings.
 
 ## [Unreleased]
 

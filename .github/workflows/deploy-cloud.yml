@@ -22,15 +22,16 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    uses: repalash/release-tools/.github/workflows/deploy.yml@97a85f9970a90a25ca25d51bb6f1168c8fb81565 # release-tools #9 (deploy secrets by name); @v1 once v1 moves to it
+    uses: repalash/release-tools/.github/workflows/deploy.yml@v1
     with:
       environment: cloud-deploy
       name: threepipe cloud
       working-directory: services/cloud
-      check: npm ci && npm run typecheck && npm test
+      check: npm ci && npm run typecheck && npm run test:unit && npm test
       install: npm ci
       deploy: npm run deploy:ci
       secrets-env: CLOUDFLARE_API_TOKEN ADMIN_SERVICE_TOKEN
+      # test:unit imports .ts files directly: Node 22.18 or newer (type stripping on by default); '22' resolves to that
       node-version: '22'
     secrets: # by name: the deploy job holds no other repository secret
       # secrets of the cloud-deploy environment: a reusable workflow gets them only when they are passed

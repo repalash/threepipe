@@ -47,9 +47,9 @@ This method internally uses the [AssetManager](https://threepipe.org/docs/classe
 
 Check the [Loading Files](./loading-files) guide for more details and how to load different file types.
 
-- [3D models](./loading-files#3d-models)
+- [3D models](./loading-files#_3d-models)
 - [Materials](./loading-files#materials)
-- [Images/Textures](./loading-files#imagestextures)
+- [Images/Textures](./loading-files#images-textures)
 - [zip files](./loading-files#zip-files)
 - [txt, json files](./loading-files#txt-json-files)
 - [Data URLs](./loading-files#data-urls)
@@ -61,7 +61,7 @@ Check the [Loading Files](./loading-files) guide for more details and how to loa
 
 Threepipe has built-in support for exporting some file types like glb, exr, images(textures, render targets), materials, json(viewer/scene configuration and plugin configurations). 
 
-To export files, several helpers are provided - [`viewer.export()`](https://threepipe.org/docs/classes/ThreeViewer.html#export) and [`viewer.exportScene()`](https://threepipe.org/docs/classes/ThreeViewer.html#exportScene).
+To export files, several helpers are provided - [`viewer.export()`](https://threepipe.org/docs/classes/ThreeViewer.html#export) and [`viewer.exportScene()`](https://threepipe.org/docs/classes/ThreeViewer.html#exportscene).
 
 ```typescript
 const blob = await viewer.exportScene({viewerConfig: true})
@@ -77,7 +77,7 @@ Check the [Exporting Files](./exporting-files) guide for more details and how to
 - [Exporting 3D models](./exporting-files#exporting-3d-models)
 - [Exporting Materials](./exporting-files#exporting-materials)
 - [Exporting Canvas Images](./exporting-files#exporting-canvas-images)
-- [Exporting Images/Textures](./exporting-files#exporting-imagestextures)
+- [Exporting Images/Textures](./exporting-files#exporting-images-textures)
 - [Exporting Render Targets](./exporting-files#exporting-render-targets)
 
 ## Plugin System

@@ -14,7 +14,8 @@ const PASSIVE = /^(?:image\/(?:png|jpeg|gif|webp|avif|x-icon|ktx2)|(?:video|audi
 
 /**
  * Serves the cloud bucket on FILES_HOST (or under /_files/ on the API host when FILES_HOST is not set): one R2 read per
- * request, no database. Owner, expiry, deletion and visibility are read from the object's metadata.
+ * request, no database. Owner, deletion and visibility are read from the object's metadata (an `expires` left on a
+ * share from before shares stopped expiring is ignored).
  * Everything but passive types (HTML, SVG, XHTML, a type given at upload) gets a sandbox CSP: its scripts run in an
  * opaque origin, away from the API host's sessions. A .md file opened in a browser renders to a page that runs no script
  * (src/markdown.js, from ij-share); curl and agents get the file as it is, and `?raw=1` shows it raw in a browser.
@@ -71,7 +72,6 @@ export async function filesHost(c: Context<CloudEnv>, next: Next) {
     if (!obj) return notFound()
     const meta = obj.customMetadata || {}
     if (meta.deleted) return plain('gone: ' + meta.deleted, 410)
-    if (meta.expires && Date.parse(meta.expires) < Date.now()) return plain('expired', 410)
     if (!allowed(meta)) return notFound()
     // too big to render: the file as it is, with the request's conditional and range headers after all
     if (render && obj.size > MARKDOWN_RENDER_BYTES) {

@@ -9,7 +9,7 @@
 //               drive:/<folder>/   the file or folder becomes one private item there  (/api/v1/drive/items)
 //               samples/<path>  e2e/blobs/<sha256><ext>                              (staff, PUT /api/v1/buckets/…)
 // s/ b/ p/ files go many per request (POST, multipart); a/, drive:/ and staff buckets one PUT per file.
-// Options: --ttl <days> (s/, default 7), --dry-run, --concurrency <n> requests at a time (default 10),
+// Options: --dry-run, --concurrency <n> requests at a time (default 10),
 //          --entry <file> (drive:/, the file the item opens; default index.html, else the model, else the first file)
 //
 // The key: TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env. Get one from an access link (signed in at
@@ -30,14 +30,13 @@ const ENV_FILE = path.join(os.homedir(), '.config/threepipe-cloud/.env')
 const args = process.argv.slice(2)
 const flag = name => args.includes(name)
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback
-const positional = args.filter((a, i) => !a.startsWith('--') && !['--ttl', '--concurrency', '--entry'].includes(args[i - 1]))
+const positional = args.filter((a, i) => !a.startsWith('--') && !['--concurrency', '--entry'].includes(args[i - 1]))
 const dryRun = flag('--dry-run')
 const concurrency = Number(option('--concurrency', 10))
 /** One POST of many files (the worker's limits: 40 MB, 500 files) */
 // A worker request writes 6 files to R2 at a time (Cloudflare: 6 connections waiting for an answer), so many smaller
 // requests at once beat a few big ones; each request is one D1 read on the server.
 const BATCH_BYTES = 32 * 1024 * 1024, BATCH_FILES = 100, FIRST_FILES = 6
-const ttl = option('--ttl')
 /** Files a drive item opens as a model (its entry, before textures and buffers) */
 const MODEL = /\.(?:glb|gltf|vjson|usdz|fbx|obj|ply|stl|3dm|drc|3ds|dae)$/i
 
@@ -185,7 +184,7 @@ async function uploadMany(group) {
     const scope = scopeOf(group[0].remote)
     const form = new FormData()
     for (const f of group) form.append(f.remote.slice(scope.length + 1), new Blob([f.content ?? fs.readFileSync(f.local)]), path.basename(f.remote))
-    const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/${ttl && scope.startsWith('s/') ? `?ttl=${ttl}` : ''}`
+    const url = `${api}/api/v1/uploads/${scope.split('/').map(encodeURIComponent).join('/')}/`
     for (let attempt = 0; ; attempt++) {
         let res
         try {
@@ -205,7 +204,7 @@ async function upload(f) {
     const staff = /^(samples|e2e)\//.test(f.remote)
     const remote = f.remote.split('/').map(encodeURIComponent).join('/')
     const url = drive ? `${api}/api/v1/drive/items/${drive.id}/${remote}`
-        : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}${ttl && f.remote.startsWith('s/') ? `?ttl=${ttl}` : ''}`
+        : `${api}/api/v1/${staff ? 'buckets' : 'uploads'}/${remote}`
     const headers = {authorization: `Bearer ${key}`}
     if (staff || f.remote.startsWith('a/')) headers['x-content-sha256'] = crypto.createHash('sha256').update(body).digest('hex')
     for (let attempt = 0; ; attempt++) {

@@ -30,7 +30,7 @@ export {pathJoin, getUrlQueryParam, setUrlQueryParam, remoteWorkerURL} from 'ts-
 export {css, glsl, html, svgUrl} from 'ts-browser-helpers'
 export {Serialization} from 'ts-browser-helpers'
 export {FnCaller} from 'ts-browser-helpers'
-export {windowDialogWrapper, type IDialogWrapper} from 'ts-browser-helpers'
+export {windowDialogWrapper, type IDialogWrapper, type IDialogToastOptions, type IDialogToastAction, type DialogToastKind} from 'ts-browser-helpers'
 export {htmlDialogWrapper} from 'ts-browser-helpers'
 export {equalsPrimitive, copyPrimitive, clonePrimitive, type PrimitiveValObject, type PrimitiveVal} from 'ts-browser-helpers'
 export {recordUndoCommand, setValueUndoCommand} from 'ts-browser-helpers'

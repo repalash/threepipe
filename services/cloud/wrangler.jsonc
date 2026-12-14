@@ -43,7 +43,7 @@
     },
     // the pages and their scripts are imported as strings (src/page.ts)
     "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.client.js", "**/*.css", "**/*.svg"], "fallthrough": true }],
-    // no cron (s/ expires by the bucket's rule, init-infra.sh; b/ stays); an empty list removes the daily one deployed before
+    // no cron (nothing expires: s/, b/ and p/ stay until deleted); an empty list removes the daily one deployed before
     "triggers": { "crons": [] },
     "r2_buckets": [
         { "binding": "CLOUD_BUCKET", "bucket_name": "threepipe-cloud" },

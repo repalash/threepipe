@@ -3,7 +3,7 @@
  * pixels of a 2x1 normal map.
  */
 import {afterEach, beforeAll, describe, expect, it} from 'vitest'
-import {BoxGeometry, CompressedTexture, Mesh, MeshStandardMaterial, Texture, Vector2, WebGLRenderTarget} from 'three'
+import {BoxGeometry, CompressedTexture, DataTexture, Mesh, MeshStandardMaterial, Texture, Vector2, WebGLRenderTarget} from 'three'
 
 let tp: typeof import('threepipe')
 beforeAll(async() => {
@@ -120,5 +120,14 @@ describe('bakeNormalScale export option', () => {
         const json = await exportJson(new Mesh(new BoxGeometry(), m), true)
         expect(written).toBeUndefined()
         expect(extrasOf(json).normalScale).toEqual([1, -1])
+    })
+    it('writes a map it cannot read (a data texture, or no canvas in Node) as it is, with the scale unchanged', async() => {
+        stubCanvas()
+        const data = new MeshStandardMaterial({normalMap: new DataTexture(new Uint8Array(8), 2, 1), normalScale: new Vector2(1, 1)})
+        const json = await exportJson(new Mesh(new BoxGeometry(), data), true)
+        expect(extrasOf(json).normalScale).toEqual([1, 1])
+        delete g.document // no 2D canvas, as in Node
+        const json2 = await exportJson(new Mesh(new BoxGeometry(), material([1, 1])), true)
+        expect(extrasOf(json2).normalScale).toEqual([1, 1])
     })
 })

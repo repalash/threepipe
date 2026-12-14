@@ -298,7 +298,9 @@ export class ThreeSerialization {
 
             // if obj is not null
             if (obj && (!data.uuid || obj.uuid === data.uuid)) {
-                if (obj.fromJSON) obj.fromJSON(data, meta, true)
+                // threepipe's materials (static TYPE) take (data, meta, internal). Since three.js r185 every Material has
+                // fromJSON(json, textures), which would read meta as the textures map and set the maps to null.
+                if (obj.fromJSON && obj.constructor?.TYPE) obj.fromJSON(data, meta, true)
                 else if (obj.setValues) obj.setValues(data)
                 else console.error('ThreeSerialization: Cannot deserialize material, no fromJSON or setValues method', obj, data)
                 return obj
