@@ -6,10 +6,10 @@
  */
 import {beforeAll, expect, test, vi} from 'vitest'
 
-let GIComposer: any
+let GIComposer: any, tp: any
 beforeAll(async() => {
     // through the package entry first: importing a plugin module alone runs into an import cycle
-    await import('../../src/index')
+    tp = await import('../../src/index')
     GIComposer = (await import('../../plugins/webgi-plugins/src/utils/GIComposer')).GIComposer
 }, 60_000)
 
@@ -143,18 +143,24 @@ test('with the define set and no active provider, the declarations are still add
     expect(none.fragmentShader).not.toContain('giEnvOwned')
 })
 
-test('removing the extension removes the define from a material', () => {
+// MaterialExtension.ownedDefines and extraDefines: the core removes them with the extension
+test('removing the composer\'s extension removes its define from a material', () => {
     const c = GIComposer.Get(mockViewer())
-    const material = {defines: {GI_COMPOSER: 1} as any, needsUpdate: false}
-    c.materialExtension.onUnregister(material)
+    const material = new tp.PhysicalMaterial()
+    material.registerMaterialExtensions([c.materialExtension])
+    material.defines.GI_COMPOSER = 1
+    material.unregisterMaterialExtensions([c.materialExtension])
     expect(material.defines.GI_COMPOSER).toBeUndefined()
-    expect(material.needsUpdate).toBe(true)
 })
 
 test('removing SSGI removes its defines, so the composer applies the occlusion itself again', async() => {
     const {SSGIPluginPass} = await import('../../plugins/webgi-plugins/src/plugins/postprocessing/SSGIPlugin')
     const pass = new SSGIPluginPass('ssgi', () => undefined)
-    const material = {defines: {SSRTAO_ENABLED: 1, SSGI_ENABLED: 1, OTHER: 1} as any}
-    pass.materialExtension.onUnregister!(material as any)
-    expect(material.defines).toEqual({OTHER: 1})
+    const material = new tp.PhysicalMaterial()
+    material.registerMaterialExtensions([pass.materialExtension])
+    Object.assign(material.defines, {SSRTAO_ENABLED: 1, SSGI_ENABLED: 1, OTHER: 1})
+    material.unregisterMaterialExtensions([pass.materialExtension])
+    expect(material.defines.SSRTAO_ENABLED).toBeUndefined()
+    expect(material.defines.SSGI_ENABLED).toBeUndefined()
+    expect(material.defines.OTHER).toBe(1)
 })

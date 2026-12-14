@@ -125,6 +125,7 @@ export class CustomBumpMapPlugin extends AViewerPluginSync {
         computeCacheKey: (material1: PhysicalMaterial) => {
             return (this.enabled ? '1' : '0') + (material1.userData._hasCustomBump ? '1' : '0') + material1.userData?._customBumpMap?.uuid
         },
+        ownedDefines: () => [...Object.keys(this._defines), 'CUSTOM_BUMP_MAP_ENABLED', 'USE_UV'], // set in onObjectRender and shaderExtender
         isCompatible: (material1: PhysicalMaterial) => material1.isPhysicalMaterial,
         getUiConfig: material => { // todo use uiConfigMaterialExtension
             const viewer = this._viewer!

@@ -38,13 +38,13 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `SSGIPlugin`, `SSReflectionPlugin`, `SSContactShadowsPlugin`, `AnisotropyPlugin` and the `ShadowMapBaker` extension list the defines they set on materials (`MaterialExtension.ownedDefines`), so they are removed with the plugin
 - `AdvancedGroundPlugin` baked shadows (`ShadowMapBaker`): the lights at the scene root (CascadedShadowsPlugin's cascades, ViewOverridesPlugin's lights) keep lighting the scene after a bake. Each bake frame left every other light out (an empty `layers`), but put back only the lights under the model root, so those kept the empty layers and gave no light or shadow. The bake now puts back exactly the lights it changed (`hideLightsExcept`)
 - Screen-space effects with an orthographic camera: `SSReflectionPlugin` takes the view direction from the projection (the camera axis in orthographic), `getWorldPositionFromViewZ` (TAA, SSR, SSRTAO) uses the general formula of `screenToView3`, and `traceRay` (`ssrt.glsl`: SSR, SSGI, SSRTAO, contact shadows) scales the depth of a ray clipped at the screen edge with its other components (the depth along it was wrong with an orthographic camera). No change with a perspective camera
 - `OutlinePlugin`: its pass still rendered the selection into the outline buffer every frame while the plugin was disabled (only the screen shader was off); the pass now follows the plugin's `enabled`
 - `OutlinePlugin`: listeners stayed after the plugin was removed. The PickingPlugin `selectedObjectChanged` listener is managed with `viewer.forPlugin`, and the `document` `mousemove` listener is a named handler removed in `onRemove`
 - `SSGIPlugin`: the GI was always added to the specular reflection, also with SSR on: the patch tested `SSR_ENABLED`, which nothing defines since the port (SSR sets `SSREFL_ENABLED`). With SSR on, the reflections now come from SSR where it traces (roughness below 0.9); rougher surfaces keep the GI
 - `SSGIPlugin`: removing and adding the plugin again left the new pass without the G-buffer unpack extension
-- `SSGIPlugin`: removing the plugin left its defines (`SSRTAO_ENABLED`, `SSGI_ENABLED`) on the materials; they are removed with its material extension
 - `SSGIPlugin`: orthographic cameras: the trace placed its ray origins and hit points with the perspective formula
 - `SSGIPlugin`: orthographic cameras: the material read the GI buffer at the point mirrored through the screen centre (it projected `vViewPosition`, which three.js stores negated), so surfaces showed the light and occlusion of other objects
 - `VelocityBufferPlugin`: instanced meshes get per-instance motion. The previous model matrix was kept per object, so

@@ -6,6 +6,11 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- A Pen button in the tool bar when the `PathToolPlugin` of threepipe is added: a new path (`pathTool.draw`, the key in the tooltip); while the pen is on, done; while a path is edited, the pen on. It looks selected while the pen is on. A threepipe without the plugin has no button (a type-only import).
+- The hint of a tool at the bottom of the viewer (`ScreenHandles` of threepipe, the path tool) is above the tool bar (`--sh-hint-bottom`).
+
 ### Changed
 
 - `InspectorPlugin`: the head shows the actions of the selected object as icons (`InspectorPlugin.BarActions`: Focus, Hide or show, Select the parent; the label and the key in the tooltip, drawn with the tooltip hook of the renderer, so the editor's tippy.js `editorTooltip` while the `TweakpaneEditorPlugin` is added; an action that cannot run is dimmed with `aria-disabled` and keeps its tooltip; the icon and the label follow the state of the action, so Hide or show shows the crossed eye while the object is hidden), then the `context-menu` buttons of the open tab as in a folder header: buttons while they fit, the rest in a ⋮ menu (uiconfig-tweakpane `mountFolderActions`). A button with the `inline` tag stays in the settings. No "Configuration" header. The actions run through `viewer.actions`. Focus and Select Parent are no longer buttons in the settings.

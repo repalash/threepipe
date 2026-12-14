@@ -212,13 +212,6 @@ reflectedLight.indirectSpecular *= giSpecVisibility;
         computeCacheKey: (material) => 'gic' + this._active(material as IMaterial).map(p => p.id +
             (p.includesOcclusion?.() ? 'o' : '') + (p.includesBounce?.() ? 'b' : '') + (p.specularOcclusion?.() ? 's' : '') +
             (p.fragmentSample ? 'e' : '') + (p.fragmentOcclusion ? 'v' : '') + (p.cacheKey?.() ?? '')).join(','),
-        // The define stays on a material after the extension is removed (the last provider unregisters), and the code
-        // that declares giEnvOwned is gone then: remove it, so the material compiles without the composer again.
-        onUnregister: (material) => {
-            if (material.defines?.GI_COMPOSER === undefined) return
-            delete material.defines.GI_COMPOSER
-            material.needsUpdate = true
-        },
         uuid: 'GIComposer',
         isCompatible: (material: IMaterial) => (material as PhysicalMaterial).isPhysicalMaterial,
     }
