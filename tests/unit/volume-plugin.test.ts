@@ -464,7 +464,7 @@ describe('multiple scattering', () => {
 
 describe('transfer function files', () => {
     // MRIcroGL Resources/lut/actc.clut
-    const actc = `[FLT]\nmin=0\nmax=0\n[INT]\nnumnodes=5\n[BYT]\nnodeintensity0=0\nnodeintensity1=64\nnodeintensity2=128\nnodeintensity3=156\nnodeintensity4=255\n[RGBA255]\nnodergba0=0|0|0|0\nnodergba1=0|0|136|32\nnodergba2=24|177|0|64\nnodergba3=248|254|0|78\nnodergba4=255|0|0|128\n`
+    const actc = '[FLT]\nmin=0\nmax=0\n[INT]\nnumnodes=5\n[BYT]\nnodeintensity0=0\nnodeintensity1=64\nnodeintensity2=128\nnodeintensity3=156\nnodeintensity4=255\n[RGBA255]\nnodergba0=0|0|0|0\nnodergba1=0|0|136|32\nnodergba2=24|177|0|64\nnodergba3=248|254|0|78\nnodergba4=255|0|0|128\n'
 
     test('an MRIcroGL .clut table is read as relative points, without a range when min equals max', async() => {
         const {parseClut} = await import('../../plugins/volume/src/library/transferFormats')
