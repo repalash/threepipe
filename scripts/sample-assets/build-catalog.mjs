@@ -54,7 +54,8 @@ const {values: args} = parseArgs({options: {
     list: {type: 'string'}, // with --group lists: one list file of lists/ (e.g. world-assets.json), not all
     limit: {type: 'string'}, // HDRI and material sets: the first N assets of each
 }})
-const RESEARCH_TAG = 'v1.2.0'
+// v1.3.0: transmissive materials have KHR_materials_volume (upstream f5cf8a25), so their glass and water are solid
+const RESEARCH_TAG = 'v1.3.0'
 const SAMPLES = 'https://samples.threepipe.org'
 const FILES = 'https://files.threepipe.org'
 // Rooms the camera test gets wrong: seen from inside (with no camera in the file), and turned only a little (with one,
@@ -945,9 +946,10 @@ const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven':
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
- * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models).
+ * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
+ * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'samples', 'poly-haven': 'samples', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
