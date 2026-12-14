@@ -466,6 +466,26 @@ describe('review fixes (#238)', () => {
         expect(second.material.density).toBe(3)
         expect(first.material.density).toBe(1)
     })
+
+    test('disposing a volume keeps a material shared with another volume working', () => {
+        const a = field('a', [2, 2, 2])
+        const m = new VolumeMaterial()
+        const first = new VolumeObject(a, {material: m})
+        const second = new VolumeObject(a, {material: m})
+        let changes = 0
+        m.addEventListener('materialUpdate', () => changes++)
+        first.dispose()
+        m.transferFunction.setDirty()
+        expect(changes).toBeGreaterThan(0)
+        // disposeOnIdle false keeps the material when its object is disposed
+        let disposed = 0
+        m.addEventListener('dispose', () => disposed++)
+        m.userData.disposeOnIdle = false
+        second.dispose()
+        expect(disposed).toBe(0)
+        m.dispose()
+        expect(disposed).toBe(1)
+    })
 })
 
 describe('review fixes (#243)', () => {
