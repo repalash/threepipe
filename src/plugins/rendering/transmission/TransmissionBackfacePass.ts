@@ -62,7 +62,8 @@ export function renderTransmissiveObjects(renderer: WebGLRenderer, scene: Scene,
     const lastCubeFace = renderer.getActiveCubeFace()
     const lastMipLevel = renderer.getActiveMipmapLevel()
     const lastAutoClear = renderer.autoClear
-    renderer.getClearColor(tempClearColor)
+    // a colour of its own: a render can run inside another (the back faces of a layer from inside the raw render)
+    const lastClearColor = renderer.getClearColor(new Color())
     const lastClearAlpha = renderer.getClearAlpha()
     const lastOverride = scene.overrideMaterial
     const ud = (renderer as any).userData
@@ -87,13 +88,12 @@ export function renderTransmissiveObjects(renderer: WebGLRenderer, scene: Scene,
     ud.blurTransmissionTarget = lastBlur
     scene.overrideMaterial = lastOverride
     renderer.autoClear = lastAutoClear
-    renderer.setClearColor(tempClearColor, lastClearAlpha)
+    renderer.setClearColor(lastClearColor, lastClearAlpha)
     renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
     camera.layers.mask = cameraMask
     objects.forEach((o, i) => o.layers.mask = objectMasks[i])
     others.forEach(o => o.layers.enable(TRANSMISSION_BACKFACE_LAYER))
 }
-const tempClearColor = new Color()
 
 /**
  * The back faces of the transmissive objects with the 'backface' refraction model (TransmissionPlugin), for the
