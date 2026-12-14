@@ -95,9 +95,9 @@ generators.trustedUrls.push('https://example.com/my-generators/') // a folder (e
 
 - An entry is a folder URL ending in `/` (every module under it), an origin (`https://example.com`: every module on
   it) or the URL of one module.
-- The default trusts the page's own origin (the app's own files) and threepipe's generators folder
-  (`GeneratorPlugin.DEFAULT_TRUSTED_URLS`). Not the rest of `files.threepipe.org`: anyone with an account can upload
-  files there.
+- The default trusts the page's own origin (the app's own files; the document's origin, so a sandboxed page, like a
+  page on a file host, has none) and threepipe's generators folder (`GeneratorPlugin.DEFAULT_TRUSTED_URLS`). Not the
+  rest of `files.threepipe.org`: anyone with an account can upload files there.
 - Only `http:`, `https:` and `file:` (Node.js) modules run, never `blob:` or `data:` (a dropped file).
 - `trustedUrls` is not saved with the plugin's settings, so a file can't widen it.
 - Trust a folder only when you trust everyone who can write to it. On a host where anyone can upload, trust the one

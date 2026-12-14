@@ -113,6 +113,21 @@ describe('GeneratorPlugin trusted URLs', () => {
         expect(plugin.isTrusted('https://one.example.net/gen/b.js')).toBe(false)
     })
 
+    test('the page\'s own origin is trusted, not when the page is sandboxed (an opaque origin, on a file host)', () => {
+        const g = globalThis as any
+        const before = g.origin
+        try {
+            g.origin = 'https://app.example.com'
+            expect(new tp.GeneratorPlugin().isTrusted('https://app.example.com/generators/x.js')).toBe(true)
+            g.origin = 'null'
+            const sandboxed = new tp.GeneratorPlugin()
+            expect(sandboxed.trustedUrls).toEqual(tp.GeneratorPlugin.DEFAULT_TRUSTED_URLS)
+        } finally {
+            if (before === undefined) delete g.origin
+            else g.origin = before
+        }
+    })
+
     test('never blob: or data: modules (a dropped file), whatever the list says', () => {
         const plugin = new tp.GeneratorPlugin()
         plugin.trustedUrls = ['blob:', 'data:', 'blob:https://example.com/']

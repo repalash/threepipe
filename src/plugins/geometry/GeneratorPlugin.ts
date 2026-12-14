@@ -178,15 +178,13 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
      * an origin (`https://example.com`: every module on it) or the URL of one module. Only `http(s):` and `file:`
      * modules run, never `blob:` or `data:`.
      *
-     * Default: the page's origin (its own files) and {@link GeneratorPlugin.DEFAULT_TRUSTED_URLS}. To run a module from
+     * Default: the page's origin (its own files: the document's origin, so a sandboxed page, like one on a file host,
+     * has none) and {@link GeneratorPlugin.DEFAULT_TRUSTED_URLS}. To run a module from
      * somewhere else, add its folder: `plugin.trustedUrls.push('https://example.com/generators/')`. Trust a folder
      * only when you trust everyone who can write to it (on a file host where anyone can upload, trust the one folder,
      * not the host).
      */
-    trustedUrls: string[] = [
-        ...typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? [location.origin + '/'] : [],
-        ...GeneratorPlugin.DEFAULT_TRUSTED_URLS,
-    ]
+    trustedUrls: string[] = [...pageOrigin(), ...GeneratorPlugin.DEFAULT_TRUSTED_URLS]
 
     /**
      * Generators offered in the editor's Add menu (Object3DGeneratorPlugin, as `generator-<key>`): key to module URL.
@@ -607,6 +605,16 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
 function setParams(recipe: GeneratorRecipe, params: Record<string, any>) {
     for (const k of Object.keys(recipe.params)) if (!(k in params)) delete recipe.params[k]
     Object.assign(recipe.params, params)
+}
+
+/**
+ * The page's own origin as a trusted folder: the document's origin (`self.origin`), not the URL's (`location.origin`).
+ * A sandboxed page (an opaque origin, `'null'`) has none: on a file host that serves pages sandboxed, the host's other
+ * files are not the page's own.
+ */
+function pageOrigin(): string[] {
+    const origin = (globalThis as any).origin
+    return typeof origin === 'string' && /^https?:\/\/[^/]+$/.test(origin) ? [origin + '/'] : []
 }
 
 function seedOf(seed: any, fallback: number) {
