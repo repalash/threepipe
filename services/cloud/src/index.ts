@@ -12,9 +12,10 @@ import {devLoginRoutes} from './devLogin'
 import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
+import {samplesRoutes} from './samples'
+import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
-import {catalogRoutes} from './catalog'
 
 /**
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
@@ -54,6 +55,7 @@ devLoginRoutes(app)
 projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
+samplesRoutes(app)
 catalogRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>
