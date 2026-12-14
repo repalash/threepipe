@@ -205,10 +205,13 @@ there are in `data.files`:
 ```ts
 await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset?format=exr&res=2k', {fileExtension: 'exr'})
 await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator?lod=1', {fileExtension: 'glb'})
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/Avocado?format=gltf&variant=draco', {fileExtension: 'gltf'})
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, a GLB
 ```
 
-The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It works anonymously
+The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It suits a file that
+holds everything (a GLB, an HDR or EXR, a zip): a glTF whose `.bin` and textures are files next to it (Khronos' glTF
+versions, Poly Haven's material glTFs) loads them relative to the URL it was given, the link's, so load those from
+the file's own `url`. It works anonymously
 and with an access key. Each request through a link is counted, misses too (which assets and files are used: the
 most used are the ones threepipe will host), so prefer the file's own `url` in a loop that loads it often.
 
