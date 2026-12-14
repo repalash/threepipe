@@ -9,7 +9,7 @@
 const F_CONCURRENCY = 6
 const F_ROWS = 300
 const F_SNIPPET = 90
-const S = {files: null, err: '', texts: new Map(), loaded: 0, loading: 0, failed: 0, q: '', sort: 'new', rows: F_ROWS, open: '', deleted: false}
+const S = {files: null, err: '', texts: new Map(), errors: new Map(), loaded: 0, loading: 0, failed: 0, q: '', sort: 'new', rows: F_ROWS, open: '', deleted: false}
 
 const {el, esc, icon, stamp} = UI
 const api = (path, init) => UI.api(path, init, () => signOut(''))
@@ -93,7 +93,8 @@ async function readTexts() {
             const b = await api(textUrl(f.path), {cache: 'no-cache'})
             const text = await b.text()
             S.texts.set(f.path, {text, lower: text.toLowerCase(), info: null, etag: f.etag})
-        } catch (e) { S.failed++ }
+            S.errors.delete(f.path)
+        } catch (e) { S.failed++; S.errors.set(f.path, String(e.message || e)) } // the panel says why (a file over the size limit, ...)
         S.loaded++
         if (S.loaded === S.loading || Date.now() - last > 250) { last = Date.now(); render(); if (S.open === f.path) drawFile() }
     }
@@ -170,6 +171,7 @@ function drawFile() {
         + '</div>' + kv('Status', inf.status) + kv('Uploaded', stamp(f.uploaded)) + kv('Size', UI.bytes(f.size)) + kv('Deleted', f.deleted ? f.deleted + ' · ' + stamp(f.deleted_at) : '') + '</div></div>'
     if (f.deleted) h += '<div class="sec"><div class="sb pad muted">The file was deleted; its URL answers 410.</div></div>'
     else if (!f.text) h += '<div class="sec"><div class="sb pad muted">Not a text file: open it.</div></div>'
+    else if (!t && S.errors.has(f.path)) h += '<div class="sec"><div class="sb pad"><p class="err">Could not read the text: ' + esc(S.errors.get(f.path)) + '</p><span class="muted">Open the file to read it.</span></div></div>'
     else if (!t) h += '<div class="sec"><div class="sb pad muted">Reading the text…</div></div>'
     else h += '<div class="sec"><div class="sb"><pre class="doc">' + marked(t.text, ws) + '</pre></div></div>'
     el('panel').innerHTML = h
