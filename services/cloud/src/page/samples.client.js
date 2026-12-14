@@ -45,6 +45,29 @@ const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 
 /* ---------- small helpers ---------- */
 const lit = JSON.stringify // a string in a line of code
+/** The threepipe code that loads a generator with these parameters */
+function genCall(url, params, seed) {
+    const p = Object.keys(params).length ? ', params: ' + JSON.stringify(params) : ''
+    return 'viewer.addPluginSync(GeneratorPlugin)\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
+}
+/**
+ * Generator modules run on this page only pinned by hash (Palash, 2026-12-14: "pin by hash, run on the page"): the
+ * module and the chunks it imports are files on the files host's a/ (immutable: content-addressed, never written over),
+ * each with its sha256 in the catalog (metadata.generator {url, sha256, chunks: [{url, sha256}]}). Each file is read and
+ * hashed here before the module is imported from the same URL; the page's policy allows scripts from that a/ prefix only
+ * (src/samples.ts). Its prefix comes with the page (meta files-a).
+ */
+const FILES_A = document.querySelector('meta[name="files-a"]')?.content || ''
+const pinnedGenerator = g => g && typeof g.url === 'string' && /^[0-9a-f]{64}$/.test(g.sha256 || '') && !!FILES_A && g.url.startsWith(FILES_A)
+    && (g.chunks || []).every(c => c && typeof c.url === 'string' && c.url.startsWith(FILES_A) && /^[0-9a-f]{64}$/.test(c.sha256 || '')) ? g : null
+async function verifyGenerator(g) {
+    const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
+    await Promise.all([{url: g.url, sha256: g.sha256}, ...g.chunks || []].map(async f => {
+        const r = await fetch(f.url)
+        if (!r.ok) throw new Error('generator file ' + f.url.split('/').pop() + ': HTTP ' + r.status)
+        if (hex(await crypto.subtle.digest('SHA-256', await r.arrayBuffer())) !== f.sha256) throw new Error('generator file ' + f.url.split('/').pop() + ' is not the one pinned in the catalog')
+    }))
+}
 /** A link target from the catalog: an http(s) URL, else nothing (the API checks them on write; the page does not rely on it) */
 const safeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : ''
 /**
@@ -95,11 +118,13 @@ const VIEWERS = {
     model: {
         one: 'Model', many: 'Models', threepipe: true, open: 'View in 3D',
         meta: r => [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)],
-        live: f => MODEL_FORMATS.has(f),
+        live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
         start: startModel,
         bar: () => ORBIT + RESET(),
         reset: () => frameLikeStill(tp, 'model'),
         acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
+        // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
+        sections: (r, gen) => gen ? '<div class="sec gen" id="gensec" hidden><div class="sh">Parameters <span class="muted">built live from its generator</span></div><div class="sb" id="genparams"></div></div>' : '',
         code: (r, main) => loadCall('await viewer.load', main),
     },
     // a material on the shader ball of the catalog's stills, its shapes and lights
@@ -321,7 +346,9 @@ async function drawPanel() {
     // the file the live view opens: the default, or the one its viewer picks (an environment's 1k file)
     const shown = V.file?.(files, main) || main
     const format = fileExt(shown)
-    const a = {r, m, V, url: shown.url, loadAs: extOption(shown), format, size: shown.size, videos: videosOf(r)}
+    // a procedural model with its generator module pinned by hash: the model viewer builds it live, with its parameters
+    const gen = r.kind === 'model' ? pinnedGenerator(m.generator) : null
+    const a = {r, m, V, url: shown.url, loadAs: extOption(shown), format, size: shown.size, videos: videosOf(r), gen}
     const live = V.live(format, a)
     if (r.source_label) S.labels[r.source] = r.source_label
     // a CC licence without a version (LicenseRef-CC-BY...) links Creative Commons' page of the licences
@@ -350,6 +377,7 @@ async function drawPanel() {
         + (live ? '<div class="over" id="over"><button class="primary" data-live>' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">' + esc(size(shown.size)) + (format ? ' ' + format.toUpperCase() : '') + '</span></div>' : '')
         + '</div>'
         + '<div class="stage-bar" id="stagebar" hidden></div>'
+        + (V.sections?.(r, gen) || '')
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
         + '<button data-copy="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
@@ -443,6 +471,8 @@ function partsHtml(parts) {
 
 /* ---------- the live 3D view (threepipe by the import map, loaded when an asset opens) ---------- */
 let tp = null, extra = null, studio = null, viewer = null, stageFor = null, stageToken = 0
+/** the generated object of the open asset: {plugin, root, info, url, defaults} */
+let genState = null
 // the material on its stage: the loaded material, the shader ball (loaded once), the shape shown, its maps' first tiling
 let mat = null
 async function startStage() {
@@ -511,13 +541,30 @@ async function makeViewer(a, token, stage, progress) {
     return true
 }
 /**
- * The model viewer: the file in the studio light, from its own first view or the still's. A procedural model opens as its
- * GLB: its generator module (metadata.generator) is code from an upload, which this page does not run (src/samples.ts).
+ * The model viewer: the file in the studio light, from its own first view or the still's. A procedural model with its
+ * generator pinned by hash is built by GeneratorPlugin (when this threepipe has it), its parameters in the panel; else its GLB.
  */
 async function startModel(a, token) {
     const T = tp
     await viewer.setEnvironmentMap(STUDIO)
     if (token !== stageToken) return
+    if (a.gen && T.GeneratorPlugin) {
+        // only the files pinned in the catalog run: each one hashed before the module is imported
+        await verifyGenerator(a.gen)
+        if (token !== stageToken) return
+        const plugin = viewer.addPluginSync(T.GeneratorPlugin)
+        plugin.trustedOrigins = [new URL(FILES_A, location.href).origin]
+        plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')
+        const root = await viewer.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
+        if (token !== stageToken) return
+        if (!root) throw new Error('the generator did not load')
+        const module = await plugin.module(a.gen.url)
+        if (token !== stageToken) return
+        genState = {plugin, root, info: module.generator, url: a.gen.url, defaults: {...root.userData.generator.params}}
+        await frameLikeStill(T, 'model', root)
+        drawGenParams()
+        return
+    }
     const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
     const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
     if (!model) throw new Error('the file did not load')
@@ -665,14 +712,15 @@ function setTiling(t) {
 }
 /** The still's camera (the render page): from its direction around the middle of what is shown, at its distance */
 const STILL_DIRECTIONS = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1]}
-async function frameLikeStill(T, kind) {
+async function frameLikeStill(T, kind, root) {
     const cam = viewer.scene.mainCamera
     viewer.scene.updateMatrixWorld(true)
-    const center = viewer.scene.getBounds(true).getCenter(new T.Vector3())
+    // a generated model: its own bounds (the scene's may hold what the generator adds around it)
+    const center = (root ? new T.Box3B().expandByObject(root, true, true) : viewer.scene.getBounds(true)).getCenter(new T.Vector3())
     cam.position.fromArray(STILL_DIRECTIONS[kind]).add(center)
     cam.target.copy(center)
     cam.setDirty()
-    await viewer.fitToView(undefined, 1.5, 0)
+    await viewer.fitToView(root, 1.5, 0)
 }
 function drawStageBar(a) {
     const bar = el('stagebar'); if (!bar || !a.V.bar) return
@@ -692,7 +740,48 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; genState = null; closeViewerOnly() }
+
+/** The parameters of the open generator: a control per documented parameter, the seed, reset, download */
+function drawGenParams() {
+    const box = el('genparams'), sec = el('gensec')
+    if (!box || !genState) return
+    const {info, root} = genState, recipe = root.userData.generator
+    const row = (k, spec) => {
+        const v = recipe.params[k], tip = esc(spec.doc || '')
+        if (spec.type === 'boolean') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="checkbox" data-gp="' + esc(k) + '"' + (v ? ' checked' : '') + '></label>'
+        if (spec.type === 'color') return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="color" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
+        if (spec.options) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><select data-gp="' + esc(k) + '">' + spec.options.map(o => '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></label>'
+        if (spec.type === 'number' && spec.min !== undefined && spec.max !== undefined) return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="range" min="' + spec.min + '" max="' + spec.max + '" step="' + (spec.step || 'any') + '" value="' + v + '" data-gp="' + esc(k) + '"><output>' + esc(String(v)) + '</output></label>'
+        return '<label class="gp" title="' + tip + '"><span>' + esc(k) + '</span><input type="' + (spec.type === 'number' ? 'number' : 'text') + '" value="' + esc(String(v)) + '" data-gp="' + esc(k) + '"></label>'
+    }
+    // style presets, then the parameters in their sections (shape, look, detail)
+    const presets = info.presets && Object.keys(info.presets).length ? '<label class="gp"><span>preset</span><select data-gpreset><option value="">(custom)</option>'
+        + Object.keys(info.presets).map(n => '<option>' + esc(n) + '</option>').join('') + '</select></label>' : ''
+    const groups = {}
+    for (const [k, spec] of Object.entries(info.params)) (groups[spec.group || 'shape'] = groups[spec.group || 'shape'] || []).push(row(k, spec))
+    box.innerHTML = presets + Object.entries(groups).sort(([a], [b]) => (a === 'shape' ? -1 : b === 'shape' ? 1 : 0))
+        .map(([g, rows]) => (g === 'shape' ? '' : '<div class="gp-group">' + esc(g[0].toUpperCase() + g.slice(1)) + '</div>') + rows.join('')).join('')
+        + '<label class="gp"><span>seed</span><input type="number" step="1" value="' + recipe.seed + '" data-gseed><button type="button" data-gnewseed>New seed</button></label>'
+        + '<div class="gp-acts"><button type="button" data-greset>' + icon('refresh') + 'Reset</button><button type="button" data-gglb>' + icon('download') + 'Download GLB</button></div>'
+    sec.hidden = false
+    genCode()
+}
+/** The code line with the current values (only what differs from the defaults) */
+function genCode() {
+    if (!genState) return
+    const recipe = genState.root.userData.generator, changed = {}
+    for (const [k, v] of Object.entries(recipe.params)) if (v !== genState.defaults[k]) changed[k] = v
+    const code = genCall(genState.url, changed, recipe.seed)
+    if (el('usecode')) el('usecode').textContent = code
+    if (el('usecopy')) el('usecopy').dataset.copy = code
+}
+function genChange(changes) {
+    if (!genState) return
+    const s = genState
+    s.plugin.regenerate(s.root, changes).then(() => { if (genState === s) genCode() }, err => toast(String(err.message || err), true))
+}
+
 
 /* ---------- events ---------- */
 const filtersKey = () => FILTERS.map(k => S[k]).join('\u0001')
@@ -705,6 +794,20 @@ function go(changes, push) {
     drawPanel()
 }
 document.addEventListener('click', e => {
+    const g = e.target.closest('[data-gnewseed],[data-greset],[data-gglb]')
+    if (g && genState) {
+        const s = genState
+        if (g.hasAttribute('data-gnewseed')) { const seed = Math.floor(Math.random() * 1e6); s.plugin.regenerate(s.root, {seed}).then(() => genState === s && drawGenParams()) }
+        else if (g.hasAttribute('data-greset')) s.plugin.regenerate(s.root, {params: {...s.defaults}, seed: stageFor?.gen?.seed ?? s.info.seed}).then(() => genState === s && drawGenParams())
+        else if (g.hasAttribute('data-gglb')) {
+            viewer.export(s.root, {exportExt: 'glb'}).then(blob => {
+                if (!blob) throw new Error('nothing to export')
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (s.info.name || 'model') + '.glb'; a.click()
+                setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+            }).catch(err => toast(String(err.message || err), true))
+        }
+        return
+    }
     const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
@@ -743,6 +846,20 @@ document.addEventListener('click', e => {
 })
 let lightRequest = 0
 document.addEventListener('input', e => {
+    const gp = e.target.closest?.('[data-gp]')
+    if (gp && genState) {
+        const spec = genState.info.params[gp.dataset.gp]
+        const v = gp.type === 'checkbox' ? gp.checked : spec?.type === 'number' ? Number(gp.value) : gp.value
+        const out = gp.parentElement.querySelector('output'); if (out) out.textContent = String(v)
+        genChange({params: {[gp.dataset.gp]: v}})
+        return
+    }
+    if (e.target.matches?.('[data-gseed]') && genState && e.target.value !== '') { genChange({seed: Math.round(Number(e.target.value))}); return }
+    if (e.target.matches?.('[data-gpreset]') && genState) {
+        const p = genState.info.presets?.[e.target.value]
+        if (p) { const s = genState; s.plugin.regenerate(s.root, {params: p}).then(() => genState === s && drawGenParams()) }
+        return
+    }
     if (e.target.matches?.('[data-exposure]') && viewer && tp) {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)

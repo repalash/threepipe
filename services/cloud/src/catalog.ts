@@ -5,7 +5,7 @@ import {assertScope, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {
-    ADMIN_STATUSES, authorsProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
+    ADMIN_STATUSES, authorsProblem, generatorProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
     LinkFile, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, VARIANT,
 } from './catalogRules'
 
@@ -556,6 +556,8 @@ function checkAsset(a: unknown, i: number): AssetIn {
     if (isObject(a.metadata) && 'files' in a.metadata) throw at('metadata.files: the files go in `files`')
     const metaUrl = metadataUrlProblem(a.metadata)
     if (metaUrl) throw at(`${metaUrl}: an http(s) URL`)
+    const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined)
+    if (generator) throw at(generator)
     if (a.created !== undefined && !(typeof a.created === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(a.created))) throw at('created: YYYY-MM-DD HH:MM:SS')
     const filesIn = a.files ?? []
     if (!Array.isArray(filesIn) || !filesIn.length || filesIn.length > 100) throw at('files: 1 to 100, one of them the default (is_default: true, its url the asset\'s url)')
