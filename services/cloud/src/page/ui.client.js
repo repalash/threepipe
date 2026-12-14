@@ -83,17 +83,29 @@ const UI = (() => {
     // the label is also the link's name: on a phone the bar shows the icons only
     const a = (href, ic, label, on, cls) => '<a href="' + esc(href) + '" class="' + (on ? 'on ' : '') + (cls || '') + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' + icon(ic) + '<span>' + esc(label) + '</span></a>'
     const themeButton = () => '<button class="icon" data-theme-next title="Theme: ' + esc(current) + '" aria-label="Theme">' + icon('theme') + '</button>'
+    /** Whether this browser has signed in (a hint kept in localStorage, never the session): set it, or read it */
+    function signedIn(value) {
+        try {
+            if (value === undefined) return localStorage.getItem('tp-cloud-signed-in') === '1'
+            if (value) localStorage.setItem('tp-cloud-signed-in', '1'); else localStorage.removeItem('tp-cloud-signed-in')
+        } catch (e) { return true } // no storage: ask
+    }
     /* the side bar of `page` ('drive' | 'reports' | 'account' | 'samples'); `project` is the open project's slug. Fresh
        data with `reload`. A page anyone can see (`open`) gets a bar without the account when nobody is signed in. */
     async function side(pageName, project, reload, open) {
         page = pageName
         if (reload) { me = null; projects = null }
         try {
+            // an open page asks who is signed in only when this browser has signed in (signedIn): the session cookie is
+            // HttpOnly, and everyone else would get a 401 on each visit
+            if (open && !me && !signedIn()) throw new Error('not signed in here')
             // one request when nobody is signed in: the projects only after the account answers
             me = me || await getJson('/api/v1/me')
+            signedIn(true)
             projects = projects || await getJson('/api/v1/projects').then(j => j.projects || [])
         } catch (e) {
             me = null; projects = null
+            if (!/HTTP 5/.test(e.message)) signedIn(false)
             if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
                 + '<div class="side-foot"><div class="me"><a class="btn primary grow" href="/drive" data-sign-in>Sign in</a>' + themeButton() + '</div></div>'
             return
@@ -120,6 +132,8 @@ const UI = (() => {
             + '<div class="stack"><a class="btn dark lg" href="/api/v1/table/users/auth/oauth/github?redirect=' + to + '">' + icon('github') + 'Continue with GitHub</a>'
             + '<a class="btn lg" data-google hidden href="/api/v1/table/users/auth/oauth/google?redirect=' + to + '">' + icon('google') + 'Continue with Google</a>'
             + '<a class="btn lg" data-dev-login hidden href="/login?redirect=' + to + '">' + icon('key') + 'Local sign-in (development)</a></div></div>'
+        // a sign-in started here: the open pages ask who is signed in when it comes back (side)
+        target.querySelectorAll('.stack a').forEach(x => x.addEventListener('click', () => signedIn(true)))
         // the buttons of the providers this worker has (Google needs its OAuth app; the local sign-in is development only)
         getJson('/api/v1/sign-in-options').then(o => {
             const g = target.querySelector('[data-google]'), d = target.querySelector('[data-dev-login]')
@@ -179,6 +193,7 @@ const UI = (() => {
     const idOf = s => /^[\w-]{1,64}$/.test(String(s || '')) ? String(s) : ''
     async function signOut() {
         await fetch('/api/v1/table/users/auth/logout', {method: 'POST', credentials: 'same-origin'}).catch(() => undefined)
+        signedIn(false)
         location.reload()
     }
 

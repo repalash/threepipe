@@ -317,9 +317,10 @@ export default {
         // (src/catalog.ts: /api/v1/catalog/...), whose queries each use an index below; the teenybase table API of the catalog
         // tables is admin-only. Written with the admin token through POST /api/v1/catalog/assets (scripts/sample-assets), which
         // writes an asset's row, files, tags and parts in one D1 batch and derives `key`, `files_main` and the tag rows. Only for
-        // finding assets: the files are read from their URLs with no database. A URL is on our samples bucket
-        // (samples.threepipe.org/<folder>/<file name of the source>, previews on files.threepipe.org/p/samples/<folder>/, where
-        // the folder is the source's name when the file was added) or anywhere else. Docs: website/guide/asset-catalog.md
+        // finding assets: the files are read from their URLs with no database. A URL is where the file is: threepipe's own on
+        // files.threepipe.org/p/, copies of third-party files in a/ folders (files.threepipe.org/a/<id>/...), older copies on
+        // samples.threepipe.org (examples and old models only), linked files at their source (Poly Haven, ambientCG, GitHub);
+        // previews on files.threepipe.org/p/samples/<source>/<name>/. Docs: website/guide/asset-catalog.md
         name: 'threepipe_assets',
         autoSetUid: true,
         fields: [
@@ -367,8 +368,14 @@ export default {
             // writes them again. No CHECK against source and name: teenybase 0.1.1 adds a column before it renames another in
             // the same migration, so a check naming `source` fails the deploy that renames set_name (no such column: source)
             {name: 'key', type: 'text', sqlType: 'text'},
-            // ok | wip (not final, `url` is on p/ until it is) | broken (doesn't load or render right, why: metadata.broken)
-            {name: 'status', type: 'text', sqlType: 'text', notNull: true, default: sqlValue('ok'), check: 'status IN (\'ok\', \'wip\', \'broken\')'},
+            // src/catalog.ts CATALOG_STATUSES, checked there (no CHECK here, so a new status is a code change, not a table
+            // rebuild): ok | wip (not final, `url` is on p/ until it is; why: metadata.wip) | broken (doesn't load or render
+            // right; why: metadata.broken) | hidden (kept for its links, left out of lists: a duplicate) | pending (sent, not
+            // reviewed). Only our own markers set it, never a source's tags. Lists show `ok` unless asked; hidden and pending
+            // only to admins
+            {name: 'status', type: 'text', sqlType: 'text', notNull: true, default: sqlValue('ok')},
+            // who may change it: a user id (users.id); empty: threepipe's staff (every row so far). Writes are admin-only now
+            {name: 'owner', type: 'text', sqlType: 'text'},
             // from the licence (every part of an AND, either side of an OR): 1 commercial use allowed, 0 not, empty not known
             {name: 'commercial', type: 'integer', sqlType: 'integer', check: 'commercial IN (0, 1)'},
             // 1 when the licence asks for credit (CC BY, MIT, ...) or is not known, 0 when it doesn't (CC0)
@@ -404,7 +411,13 @@ export default {
         fields: [
             baseFields[0],
             {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
-            {name: 'format', type: 'text', sqlType: 'text', notNull: true}, // glb, gltf, draco, ktx2, hdr, exr, zip, maps, tpgen, blend, page, ...
+            // the extension of the loader that opens it (glb, gltf, hdr, exr, jpg, png, webp, zip, blend, fbx, usdz, mov, ...):
+            // what an app passes as fileExtension when the url's own doesn't say; `maps` for a map set (map_urls)
+            {name: 'format', type: 'text', sqlType: 'text', notNull: true},
+            // what makes it differ from the other files of the same format: draco, meshopt, ktx2, webp, ibl, facial, studio, ...
+            // (empty: the plain file). The asset link picks a file by format, variant, resolution, lod and version
+            {name: 'variant', type: 'text', sqlType: 'text'},
+            {name: 'version', type: 'text', sqlType: 'text'}, // empty: unversioned; an asset link without ?version takes the latest
             {name: 'resolution', type: 'text', sqlType: 'text'}, // 1k, 2k, ... (textures, HDRIs, materials)
             {name: 'lod', type: 'integer', sqlType: 'integer'}, // level of detail, 0 the finest
             {name: 'label', type: 'text', sqlType: 'text'},
@@ -418,7 +431,7 @@ export default {
             {name: 'map_urls', type: 'json', sqlType: 'json'}, // a map set: {color, normal, roughness, displacement, ao, metalness, opacity}
             {name: 'normal_convention', type: 'text', sqlType: 'text'}, // a map set's normal map: opengl | directx
             {name: 'is_default', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)}, // 1: the asset's `url`
-            {name: 'metadata', type: 'json', sqlType: 'json'}, // JSON object, anything else: zip, entry (the file in a zip to open), count, version
+            {name: 'metadata', type: 'json', sqlType: 'json'}, // JSON object, anything else: zip, entry (the file in a zip to open), count
         ],
         indexes: [
             {fields: ['asset']},
@@ -491,12 +504,15 @@ export default {
             deleteRule: null,
         } as TableRulesExtensionData],
     }, {
-        // Links between sample assets, one row per link, read in both directions: a world `uses` a model or an environment, an
-        // optimized file is `optimized_from` its original. Versions, sizes and formats of one asset are its files instead, and
-        // the textures in its file its parts (threepipe_asset_parts). A world `uses` each model and environment it loads
-        // (their licences and credits add up to the world's), is `generated_by` the generator or kit row that builds it, and a
-        // remix or a seed variant is `derived_from` the asset it starts from. An asset is named by its key, `<source>/<name>`. Read in an asset's
-        // links (GET /api/v1/catalog/assets/<source>/<name>); the table API is admin-only, as it writes them.
+        // Links between sample assets, one row per link, read in both directions. The relations (src/catalog.ts
+        // CATALOG_RELATIONS, snake_case, checked on write): a world `uses` each model and environment it loads (their
+        // licences and credits add up to the world's), an animation is `preview_on` the model its preview and live view play
+        // it on (any model with its `rig:` tag plays it), an asset is a `variant_of` another (the same thing in another
+        // look), `generated_by` the generator or kit row that builds it, `derived_from` the asset a remix or a seed variant
+        // starts from, `optimized_from` its original. Versions, sizes and formats of one asset are its files instead, and the
+        // textures in its file its parts (threepipe_asset_parts). An asset is named by its key, `<source>/<name>`. Written
+        // with the asset (POST /api/v1/catalog/assets, `links`: its outgoing links replaced); read in an asset's links
+        // (GET /api/v1/catalog/assets/<source>/<name>); the table API is admin-only.
         name: 'threepipe_asset_links',
         autoSetUid: true,
         fields: [

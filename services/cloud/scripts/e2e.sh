@@ -68,6 +68,8 @@ R=$(curl -s -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v1.txt "$CU
 [ "$(curl -sI "$CURL?fresh=1" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)" = "$E1" ] && ok "the files host serves the same etag" || bad "served etag"
 E2=$(curl -s -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v2.txt "$CU" | j "['etag']")
 [ -n "$E2" ] && [ "$E2" != "$E1" ] && [ "$(code -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v3.txt "$CU")" = "412" ] && [ "$(curl -s "$CURL?fresh=2")" = "v2" ] && ok "if-match: writes over that version only; a stale etag gets 412 and changes nothing" || bad "if-match ($E1 -> $E2)"
+E3=$(curl -s -X PUT -H "$H" -H "if-match: W/$E2" --data-binary @$TMP/v3.txt "$CU" | j "['etag']")
+[ -n "$E3" ] && [ "$E3" != "$E2" ] && [ "$(curl -s "$CURL?fresh=weak")" = "v3" ] && ok "if-match: the weak etag of a compressed response (W/...) matches its file" || bad "weak if-match (W/$E2)"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: "x"' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && [ "$(code -X PUT -H "$H" -H 'if-match: abc' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && ok "bad condition headers -> 400" || bad "condition headers"
 curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-match: *' --data-binary @$TMP/v3.txt "$CU")" = "412" ] && ok "if-match *: a removed file counts as none" || bad "if-match * over a tombstone"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
@@ -367,7 +369,7 @@ def model(name, tris, tags, lic='CC0-1.0', status='ok', commercial=1, attributio
             'url': f'https://example.com/{name}.glb', 'tags': tags, 'authors': [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}], 'size': tris * 10,
             'triangles': tris, 'poly': 'low' if tris < 50000 else 'high', 'status': status, 'commercial': commercial, 'attribution': attribution,
             'metadata': {'views': [{'name': 'front'}]}, 'files': [{'format': 'glb', 'url': f'https://example.com/{name}.glb', 'size': tris * 10, 'triangles': tris, 'is_default': True},
-                                                             {'format': 'draco', 'url': f'https://example.com/{name}-draco.glb', 'label': 'Draco'}]}
+                                                             {'format': 'glb', 'variant': 'draco', 'url': f'https://example.com/{name}-draco.glb', 'label': 'Draco'}]}
 hdr = lambda r, fmt='hdr': {'format': fmt, 'resolution': r, 'url': f'https://example.com/sky_{r}.{fmt}', 'size': int(r[:-1]) * 1000}
 assets = [
     model('small', 12, ['e2e', 'low', 'style:cycladic', 'size:large']),
@@ -385,15 +387,35 @@ tex = lambda name, role, h, w=1024: {'kind': 'texture', 'name': name, 'role': ro
 assets[0]['parts'] = [tex('wood_diff', 'baseColor', 'a1'), tex('wood_nor', 'normal', 'a2'), tex('wood_orm', 'occlusion', 'a3'), tex('wood_orm', 'metallicRoughness', 'a3')]
 assets[1]['parts'] = [tex('stone_nor', 'normal', 'b1', 2048), tex('wood_nor', 'normal', 'a2')]
 assets[3]['parts'] = [tex('broken_nor', 'normal', 'c1')]
+# versions of a file: an asset link without ?version takes the default, else the latest (numeric order)
+assets[1]['files'] += [{'format': 'glb', 'version': 'v1', 'url': 'https://example.com/big-v1.glb'}, {'format': 'glb', 'version': 'v10', 'url': 'https://example.com/big-v10.glb', 'lod': 1},
+                       {'format': 'glb', 'version': 'v2', 'url': 'https://example.com/big-v2.glb', 'lod': 1}]
 print(json.dumps({'assets': assets}))
 PY
 [ "$(cat_post "$TMP/assets.json")" = "200" ] && grep -q '"written":5' "$TMP/cat.out" && grep -q '"parts":7' "$TMP/cat.out" && ok "the admin token writes assets with their files, tags and parts" || bad "catalog write: $(cat "$TMP/cat.out")"
 [ "$(cat_post "$TMP/assets.json" "Authorization: Bearer $T2")" = "403" ] && ok "a member cannot write the catalog" || bad "catalog: member write: $(cat "$TMP/cat.out")"
 [ "$(cat_post "$TMP/assets.json" "X-None: 1")" = "401" ] && ok "nor anyone without a key" || bad "catalog: anonymous write: $(cat "$TMP/cat.out")"
 for bad_asset in "{'kind': 'hdri'}" "{'kind': 'scene'}" "{'set_name': 'x'}" "{'source': 'Bad Source'}" "{'parts': [{'kind': 'mesh', 'name': 'x'}]}" "{'parts': [{'kind': 'texture'}]}" "{'parts': [{'kind': 'texture', 'name': 'x', 'url': 'https://example.com/x.png'}]}" "{'id': 'x y'}" "{'metadata': {'files': []}}" "{'files': [{'format': 'glb', 'url': 'https://example.com/a.glb', 'is_default': True}, {'format': 'glb', 'url': 'https://example.com/b.glb', 'is_default': True}]}" "{'files': [{'format': 'glb', 'url': 'https://example.com/other.glb', 'is_default': True}]}" "{'status': 'gone'}" "{'name': '../x'}" "{'files': [{'format': 'glb', 'url': 'https://example.com/a.glb', 'zip': True}]}"; do
-    python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a['url']='https://example.com/a.glb';a['files']=[];a.update($bad_asset);print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/bad.json"
+    python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a['url']='https://example.com/a.glb';a['files']=[{'format':'glb','url':'https://example.com/a.glb','is_default':True}];a.update($bad_asset);print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/bad.json"
     [ "$(cat_post "$TMP/bad.json")" = "400" ] || bad "catalog: a bad asset was written ($bad_asset): $(cat "$TMP/cat.out")"
 done; ok "a bad asset is refused (an old kind hdri or scene, set_name, a source, a part's kind, name or field, an id, files in metadata, two defaults, a default that isn't the url, a status, a name, a file field)"
+# what a write must be (src/catalogRules.ts): http(s) URLs everywhere, an SPDX licence, authors as objects, known facets,
+# a file's format the loader's extension and one default file, links of a known relation to an asset that exists
+D1F="'files': [{'format': 'glb', 'url': 'https://example.com/a.glb', 'is_default': True}]"
+for bad_asset in "{'url': 'javascript:alert(1)', 'files': [{'format': 'glb', 'url': 'javascript:alert(1)', 'is_default': True}]}" "{'thumb_url': '/relative.webp'}" "{'source_url': 'data:text/html,x'}" \
+    "{'files': [{'format': 'glb', 'url': 'https://example.com/a.glb', 'is_default': True}, {'format': 'glb', 'url': 'ftp://example.com/b.glb'}]}" "{'video_url': 'https://example.com/a\\r\\nx: y'}" \
+    "{'license': 'CC0-1.0; environment map CC-BY-3.0'}" "{'license': 'Public domain'}" "{'authors': [1, 'a', {'evil': True}]}" "{'authors': [{'name': 'x', 'role': 'author', 'kind': 'person', 'url': 'javascript:x'}]}" \
+    "{'tags': ['style:not-a-style']}" "{'tags': ['colour:red']}" "{'tags': ['rig:Not A Slug']}" "{'files': []}" "{'files': [{'format': 'glb', 'url': 'https://example.com/a.glb'}]}" \
+    "{'files': [{'format': 'GLB', 'url': 'https://example.com/a.glb', 'is_default': True}]}" "{'files': [{'format': 'glb', 'variant': 'Draco Big', 'url': 'https://example.com/a.glb', 'is_default': True}]}" \
+    "{'metadata': {'links': [{'label': 'x', 'url': 'javascript:x'}]}}" "{'parts': [{'kind': 'texture', 'name': 'x', 'thumb_url': 'javascript:x'}]}" "{'status': 'deleted'}" "{'owner': 'x y'}" \
+    "{'links': [{'relation': 'plays-on', 'asset': '$S/big'}]}" "{'links': [{'relation': 'uses', 'asset': '$S/nothing-here'}]}" "{'links': [{'relation': 'uses', 'asset': 'not a key'}]}" "{'links': [{'relation': 'uses', 'asset': '$S/small'}]}"; do
+    python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a['url']='https://example.com/a.glb';a.update({$D1F});a.update($bad_asset);print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/bad.json"
+    [ "$(cat_post "$TMP/bad.json")" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "catalog: a bad asset was written ($bad_asset): $(cat "$TMP/cat.out")"
+done; ok "a write is checked: http(s) URLs only (url, previews, source, files, authors, metadata, parts), SPDX licences, author objects, facets, one default file, formats, variants, statuses, owners, link relations and targets"
+# tags are stored as they are searched: trimmed, one space, lower case, each once; a status of later (hidden, pending) is written
+python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a.update({'name':'norm','url':'https://example.com/a.glb',$D1F,'parts':[],'status':'hidden','tags':['  Wood   Floor ','WOOD floor','Style:Cycladic','rig:rocketbox-female']});print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/norm.json"
+[ "$(cat_post "$TMP/norm.json")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$S/norm" | j "['tags']")" = "['rig:rocketbox-female', 'style:cycladic', 'wood floor']" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/assets/$S/norm" | j "['status']")" = "hidden" ] && ok "tags normalised (trim, case, each once), an open facet (rig:), status hidden" || bad "catalog: tag normalisation: $(cat "$TMP/cat.out") $(curl -s "$A/api/v1/catalog/assets/$S/norm" | head -c 300)"
 ID1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/small'")&select=id,created" | j "[0]['id']")
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a['label']='Small again';a['files']=a['files'][:1];a['tags']=['e2e','low'];a['parts']=a['parts'][:1];a['id']='AAAAAAAAAAAAAAAAAAAAAA';print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/again.json"
 [ "$(cat_post "$TMP/again.json")" = "200" ] && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/small'")&select=id" | j "[0]['id']")" = "$ID1" ] \
@@ -404,20 +426,35 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][3];a['n
 [ "$(cat_post "$TMP/withid.json")" = "200" ] && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/withid'")&select=id" | j "[0]['id']")" = "$NEWID" ] \
     && ok "a new asset written with an id keeps it" || bad "catalog: write with an id: $(cat "$TMP/cat.out")"
 cat_post "$TMP/assets.json" > /dev/null # back to the fixtures
-# an animation (a clip) plays on the model it is made for: metadata.preview_model; one without it is refused
+# an animation (a clip) plays on a model with its skeleton: the rig: tag on both, and one preview_on link to the model its
+# preview uses (a key, no URL); the model is checked: it exists, is a model, has the clip's rig
 python3 - "$S-anim" > "$TMP/anim.json" <<'PY'
 import json, sys
 s = sys.argv[1]
-clip = {'kind': 'animation', 'source': s, 'name': 'walk', 'label': 'Walk', 'url': 'https://example.com/walk.glb', 'tags': ['e2e', 'animation'], 'status': 'ok',
-        'commercial': 1, 'attribution': 1, 'license': 'MIT', 'size': 34000, 'metadata': {'duration': 1.2, 'rig': 'female', 'root_motion': 'xy', 'loop': True,
-        'preview_model': {'key': f'{s}/avatar', 'url': 'https://example.com/avatar-lod0.glb'}}, 'files': [{'format': 'glb', 'url': 'https://example.com/walk.glb', 'size': 34000, 'is_default': True}]}
-print(json.dumps({'assets': [clip]}))
+avatar = {'kind': 'model', 'source': s, 'name': 'avatar', 'label': 'Avatar', 'url': 'https://example.com/avatar.glb', 'tags': ['e2e', f'rig:{s}-female'], 'status': 'ok',
+          'commercial': 1, 'attribution': 1, 'license': 'MIT', 'files': [{'format': 'glb', 'url': 'https://example.com/avatar.glb', 'is_default': True}]}
+other = {**avatar, 'name': 'other', 'label': 'Other', 'tags': ['e2e', f'rig:{s}-male'], 'url': 'https://example.com/other.glb', 'files': [{'format': 'glb', 'url': 'https://example.com/other.glb', 'is_default': True}]}
+clip = {'kind': 'animation', 'source': s, 'name': 'walk', 'label': 'Walk', 'url': 'https://example.com/walk.glb', 'tags': ['e2e', 'animation', f'rig:{s}-female'], 'status': 'ok',
+        'commercial': 1, 'attribution': 1, 'license': 'MIT', 'size': 34000, 'metadata': {'duration': 1.2, 'root_motion': 'xy', 'loop': True},
+        'links': [{'relation': 'preview_on', 'asset': f'{s}/avatar'}], 'files': [{'format': 'glb', 'url': 'https://example.com/walk.glb', 'size': 34000, 'is_default': True}]}
+print(json.dumps({'assets': [clip, avatar, other]}))
 PY
-[ "$(cat_post "$TMP/anim.json")" = "200" ] && check "/api/v1/catalog/assets?source=$S-anim&kind=animation" "[i['name'] for i in d['items']]==['walk']" "an animation is written and listed by its kind" || bad "catalog: animation write: $(cat "$TMP/cat.out")"
-for bad_anim in "{}" "{'preview_model': {'key': 'x/y'}}" "{'preview_model': {'url': 'javascript:x'}}"; do
-    python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a['metadata']={**{k: v for k, v in a['metadata'].items() if k != 'preview_model'}, **$bad_anim};print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
-    [ "$(cat_post "$TMP/bad.json")" = "400" ] || bad "catalog: an animation without its model was written ($bad_anim): $(cat "$TMP/cat.out")"
-done; ok "an animation without the model it plays on (metadata.preview_model's url) is refused"
+[ "$(cat_post "$TMP/anim.json")" = "200" ] && check "/api/v1/catalog/assets?source=$S-anim&kind=animation" "[i['name'] for i in d['items']]==['walk']" "an animation is written and listed by its kind (its model in the same request)" || bad "catalog: animation write: $(cat "$TMP/cat.out")"
+check "/api/v1/catalog/assets/$S-anim/walk" "d['links']['uses']==[{'relation':'preview_on','asset':'$S-anim/avatar'}]" "an animation: its preview_on link"
+check "/api/v1/catalog/assets/$S-anim/avatar" "d['links']['used_by']==[{'relation':'preview_on','asset':'$S-anim/walk'}]" "a model: the animations previewed on it (used_by)"
+check "/api/v1/catalog/assets?kind=model&tag=rig:$S-anim-female" "[i['name'] for i in d['items']]==['avatar']" "the models a clip plays on: by its rig: tag"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/anim1.json"
+[ "$(cat_post "$TMP/anim1.json")" = "200" ] && ok "an animation written alone, its model already there" || bad "catalog: animation alone: $(cat "$TMP/cat.out")"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.pop('links');a['label']='Walk again';d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/anim2.json"
+[ "$(cat_post "$TMP/anim2.json")" = "200" ] && check "/api/v1/catalog/assets/$S-anim/walk" "d['label']=='Walk again' and d['links']['uses']==[{'relation':'preview_on','asset':'$S-anim/avatar'}]" "an animation written again without links keeps its preview_on link" || bad "catalog: animation without links: $(cat "$TMP/cat.out")"
+for bad_anim in "{'links': []}" "{'tags': ['e2e']}" "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/other'}]}" "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/nothing'}]}" \
+    "{'links': [{'relation': 'preview_on', 'asset': '$S/external'}], 'tags': ['e2e', 'rig:$S-anim-female']}" "{'metadata': {'preview_model': {'key': '$S-anim/avatar', 'url': 'https://example.com/avatar.glb'}}}" \
+    "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/avatar'}, {'relation': 'preview_on', 'asset': '$S-anim/other'}]}"; do
+    python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.update($bad_anim);a={k: v for k, v in a.items() if v is not None};d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+    [ "$(cat_post "$TMP/bad.json")" = "400" ] || bad "catalog: a bad animation was written ($bad_anim): $(cat "$TMP/cat.out")"
+done
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][1];a['links']=[{'relation':'preview_on','asset':'$S-anim/other'}];d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+[ "$(cat_post "$TMP/bad.json")" = "400" ] && ok "an animation needs its rig: tag and, when its links are sent, one preview_on link to a model with that rig (not another rig, kind or a missing one; no metadata.preview_model); only an animation has one" || bad "catalog: preview_on on a model: $(cat "$TMP/cat.out")"
 # the table API of the catalog tables: the admin token only
 for t in threepipe_assets threepipe_asset_files threepipe_asset_tags threepipe_asset_parts threepipe_asset_links; do
     [ "$(code "$A/api/v1/table/$t/select?limit=1")" != "200" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/table/$t/select?limit=1")" != "200" ] \
@@ -426,10 +463,49 @@ done; ok "the catalog tables' table API is admin-only (anyone, a member, the adm
 [ "$(code -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d '{"values":{"kind":"model","source":"x","name":"y","label":"y","url":"https://example.com/y.glb"}}' "$A/api/v1/table/threepipe_assets/insert")" != "200" ] && ok "a member cannot insert through the table API" || bad "catalog: member table insert"
 LINK="{\"values\":{\"from_asset\":\"$S/big\",\"relation\":\"uses\",\"to_asset\":\"$S/external\"}}"
 [ "$(admin threepipe_asset_links/insert "$LINK")" = "200" ] && [ "$(admin threepipe_asset_links/insert "$LINK")" != "200" ] && ok "a link between assets is stored once (admin)" || bad "catalog: link insert"
+# links written with their asset (POST, `links`: its outgoing links replaced), to an asset written before or in the same request
+python3 - "$S" "$TMP/assets.json" > "$TMP/links.json" <<'PY'
+import json, sys
+s, d = sys.argv[1], json.load(open(sys.argv[2]))
+g = [a for a in d['assets'] if a['name'] == 'gallery'][0]
+new = {**g, 'name': 'gallery2', 'url': 'https://example.com/g2/index.html', 'files': [{'format': 'page', 'url': 'https://example.com/g2/index.html', 'is_default': True}]}
+g['links'] = [{'relation': 'uses', 'asset': f'{s}/small'}, {'relation': 'uses', 'asset': f'{s}/gallery2'}, {'relation': 'variant_of', 'asset': f'{s}/gallery2'}]
+print(json.dumps({'assets': [g, new]}))
+PY
+[ "$(cat_post "$TMP/links.json")" = "200" ] && grep -q '"links":3' "$TMP/cat.out" \
+  && check "/api/v1/catalog/assets/$S/gallery" "sorted((l['relation'],l['asset']) for l in d['links']['uses'])==[('uses','$S/gallery2'),('uses','$S/small'),('variant_of','$S/gallery2')]" "links: written with their asset, to one in the same request" \
+  || bad "catalog: links write: $(cat "$TMP/cat.out")"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];d['assets'][0]['links']=[{'relation':'uses','asset':'$S/small'}];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links2.json"
+[ "$(cat_post "$TMP/links2.json")" = "200" ] && check "/api/v1/catalog/assets/$S/gallery" "d['links']['uses']==[{'relation':'uses','asset':'$S/small'}]" "links: written again, replaced" || bad "catalog: links replace"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];d['assets'][0].pop('links');print(json.dumps(d))" "$TMP/links.json" > "$TMP/links3.json"
+[ "$(cat_post "$TMP/links3.json")" = "200" ] && check "/api/v1/catalog/assets/$S/gallery" "d['links']['uses']==[{'relation':'uses','asset':'$S/small'}]" "links: an asset written without links keeps them" || bad "catalog: links kept"
+# delete: the asset with its files, tags, parts and links (both ways); the admin token only
+[ "$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/catalog/assets/$S/gallery2")" = "403" ] && [ "$(code -X DELETE "$A/api/v1/catalog/assets/$S/gallery2")" = "401" ] \
+  && [ "$(curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/gallery2" | j "['deleted']")" = "$S/gallery2" ] \
+  && [ "$(code "$A/api/v1/catalog/assets/$S/gallery2")" = "404" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/gallery2")" = "404" ] \
+  && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_asset_files/select?where=$(enc "asset == '$S/gallery2'")" | j "")" = "[]" ] \
+  && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_asset_tags/select?where=$(enc "asset == '$S/gallery2'")" | j "")" = "[]" ] \
+  && ok "delete: an asset with its files, tags and links (the admin token; a member 403, anyone 401, again 404)" || bad "catalog: delete"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][1]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links4.json"
+cat_post "$TMP/links4.json" > /dev/null; python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links5.json"; cat_post "$TMP/links5.json" > /dev/null
+[ "$(curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/gallery2" | j "['links']")" = "2" ] && check "/api/v1/catalog/assets/$S/gallery" "d['links']['uses']==[{'relation':'uses','asset':'$S/small'}]" "delete: the links to it go too" || bad "catalog: delete links"
 # lists: status ok by default, filters, counts, order and paging
 check "/api/v1/catalog/assets?source=$S&count=1" "[i['name'] for i in d['items']]==['big','external','gallery','small'] and d['total']==4 and d['next'] is None and 'metadata' not in d['items'][0] and d['items'][0]['source']=='$S' and 'set_name' not in d['items'][0]" "list: a source's ok assets by name, counted, cards without metadata"
 check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i in d['items'])==['broken','withid']" "list: status=broken"
-check "/api/v1/catalog/assets?source=$S&status=all&count=1" "d['total']==6" "list: status=all"
+[ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets?source=$S&status=all&count=1" | j "['total']")" = "7" ] \
+  && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
+  && [ "$(code "$A/api/v1/catalog/assets?source=$S&status=all")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/assets?source=$S&status=hidden")" = "403" ] \
+  && [ "$(code "$A/api/v1/catalog/tags?status=pending")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/parts?status=all")" = "403" ] \
+  && ok "list: status=all and hidden for admins only (anyone 401, a member 403)" || bad "list: admin statuses"
+check "/api/v1/catalog/assets?source=$S&q=cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: q matches a facet's value (style:cycladic)"
+check "/api/v1/catalog/assets?source=$S&q=LOW" "[i['name'] for i in d['items']]==['small']" "list: q matches a whole tag, in any case"
+check "/api/v1/catalog/assets?source=$S&tag=Style:Cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: a tag asked as it is stored (case)"
+# the tags in use with their counts (ok assets by default), a facet's values by prefix, the facets' vocabulary
+check "/api/v1/catalog/tags?source=$S" "d['items'][0]=={'tag':'e2e','n':4} and {'tag':'style:cycladic','n':2} in d['items'] and 'wood floor' not in [t['tag'] for t in d['items']] and 'gothic' in d['facets']['style'] and d['facets']['rig'] is None" "tags: counts of the ok assets, the facets' vocabulary"
+check "/api/v1/catalog/tags?source=$S&prefix=style:" "d['items']==[{'tag':'style:cycladic','n':2}]" "tags: a facet's values (prefix)"
+check "/api/v1/catalog/tags?source=$S&kind=environment&order=tag" "d['items']==[{'tag':'e2e','n':1},{'tag':'sky','n':1}]" "tags: of a kind, by tag"
+[ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/tags?source=$S&status=hidden&prefix=rig:" | j "['items']")" = "[{'tag': 'rig:rocketbox-female', 'n': 1}]" ] && [ "$(code "$A/api/v1/catalog/tags?limit=1001")" = "400" ] && [ "$(code "$A/api/v1/catalog/tags?order=x")" = "400" ] \
+  && ok "tags: status hidden for the admin; a bad limit or order 400" || bad "tags: admin and bad parameters"
 check "/api/v1/catalog/assets?source=$S&kind=environment" "[i['name'] for i in d['items']]==['external']" "list: kind environment"
 check "/api/v1/catalog/assets?source=$S&kind=page" "[i['name'] for i in d['items']]==['gallery']" "list: kind page"
 check "/api/v1/catalog/assets?source=$S&kind=model&order=-triangles" "[i['name'] for i in d['items']]==['big','small']" "list: kind and order"
@@ -449,11 +525,22 @@ check "/api/v1/catalog/assets?source=$S&q=%25" "d['items']==[]" "list: q is lite
 # asset links: a 302 to the file wherever it is, picked by format, res and lod; counted, so never stored at the edge
 loc() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets/$1"; }
 [ "$(loc "$S/external")" = "302 https://example.com/sky_2k.hdr" ] && [ "$(loc "$S/external?res=4k")" = "302 https://example.com/sky_4k.hdr" ] \
-  && [ "$(loc "$S/external?format=exr")" = "302 https://example.com/sky_1k.exr" ] && [ "$(loc "$S/small?format=draco")" = "302 https://example.com/small-draco.glb" ] \
-  && [ "$(loc "$S/small")" = "302 https://example.com/small.glb" ] \
+  && [ "$(loc "$S/external?format=exr")" = "302 https://example.com/sky_1k.exr" ] && [ "$(loc "$S/small?variant=draco")" = "302 https://example.com/small-draco.glb" ] \
+  && [ "$(loc "$S/small")" = "302 https://example.com/small.glb" ] && [ "$(loc "$S/small?format=glb")" = "302 https://example.com/small.glb" ] \
+  && [ "$(loc "$S/big?version=v1")" = "302 https://example.com/big-v1.glb" ] && [ "$(loc "$S/big?lod=1")" = "302 https://example.com/big-v10.glb" ] \
   && ok "asset links: the default file, or by res, format" || bad "asset links: $(loc "$S/external") / $(loc "$S/external?res=4k") / $(loc "$S/external?format=exr")"
-R=$(curl -s "$A/api/v1/assets/$S/external?format=exr&res=4k"); [ "$(loc "$S/external?format=exr&res=4k" | cut -d' ' -f1)" = "404" ] && echo "$R" | grep -q '"format":"exr"' && [ "$(loc "$S/nothing" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/external?lod=x" | cut -d' ' -f1)" = "400" ] \
-  && ok "asset links: no such file lists the files; no such asset 404; a bad lod 400" || bad "asset links 404: $R"
+R=$(curl -s "$A/api/v1/assets/$S/external?format=exr&res=4k"); [ "$(loc "$S/external?format=exr&res=4k" | cut -d' ' -f1)" = "404" ] && echo "$R" | j "['code'], d['message'], d['data']['files'][0]" | grep -q "'format': 'hdr'" && [ "$(loc "$S/nothing" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/external?lod=x" | cut -d' ' -f1)" = "400" ] \
+  && ok "asset links: no such file lists the files (data.files); no such asset 404; a bad lod 400" || bad "asset links 404: $R"
+HM=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/nothing" | tr -d '\r'); HM2=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external?res=9k" | tr -d '\r')
+echo "$HM" | grep -qi '^cloudflare-cdn-cache-control: no-store' && echo "$HM2" | grep -qi '^cloudflare-cdn-cache-control: no-store' && echo "$HM" | grep -qi '^cache-control: no-store' \
+  && ok "asset links: a miss is not stored at the edge either (each one is counted)" || bad "asset link miss headers: $HM"
+# an access key (an agent with TP_CLOUD_KEY) uses asset links and the catalog like anyone
+[ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H "Authorization: Bearer $KEY" "$A/api/v1/assets/$S/small")" = "302 https://example.com/small.glb" ] \
+  && [ "$(code -H "Authorization: Bearer $KEY" "$A/api/v1/catalog/assets?source=$S")" = "200" ] && ok "asset links and the catalog with an access key" || bad "asset link with a key: $(code -H "Authorization: Bearer $KEY" "$A/api/v1/assets/$S/small")"
+# one error shape in the whole API: {code, message, data}
+E1=$(curl -s "$A/api/v1/catalog/assets/$S/nothing"); E2=$(curl -s "$A/api/v1/catalog/assets?kind=x"); E3=$(curl -s "$A/api/v1/catalog/assets/Bad%20Source/x")
+for e in "$E1" "$E2" "$E3"; do echo "$e" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if sorted(d)==['code','data','message'] and isinstance(d['code'],int) else 1)" || bad "error shape: $e"; done
+[ "$(echo "$E1" | j "['code']")" = "404" ] && [ "$(echo "$E2" | j "['code']")" = "400" ] && ok "catalog errors: one shape, {code, message, data}" || bad "error shape: $E1 / $E2"
 HL=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external" | tr -d '\r')
 echo "$HL" | grep -qi '^cloudflare-cdn-cache-control: no-store' && echo "$HL" | grep -qi '^access-control-allow-origin: \*' && echo "$HL" | grep -qi '^cache-control: public, max-age=300' \
   && ok "asset links: not stored at the edge (each one counted), CORS, 5 minutes in browsers" || bad "asset link headers: $HL"
@@ -469,7 +556,7 @@ done
 HDR=$(curl -sI "$A/api/v1/catalog/assets?source=$S"); echo "$HDR" | grep -qi "cache-control: public" && echo "$HDR" | grep -qi "access-control-allow-origin: \*" && ok "catalog responses: public, any origin" || bad "catalog headers: $HDR"
 # one asset: its metadata, files (the default first), files_main, tags and links
 check "/api/v1/catalog/assets/$S/external" "d['key']=='$S/external' and d['metadata']=={'light':{'sunShare':0.4}} and d['files'][0]['is_default'] and len(d['files'])==5 and [f['resolution'] for f in d['files_main']]==['1k','2k','4k'] and d['files'][4]['map_urls']['color'].endswith('c.jpg') and d['tags']==['e2e','sky'] and d['links']['used_by']==[{'relation':'uses','asset':'$S/big'}]" "an asset: metadata, files, files_main (the default format's resolutions), tags, links"
-check "/api/v1/catalog/assets/$S/big" "d['links']['uses']==[{'relation':'uses','asset':'$S/external'}] and [f['format'] for f in d['files_main'] and d['files']]==['glb','draco'] and d['files_main']==[{'resolution':None,'size':9000000,'url':'https://example.com/big.glb'}]" "a model: files_main is its default file"
+check "/api/v1/catalog/assets/$S/big" "d['links']['uses']==[{'relation':'uses','asset':'$S/external'}] and [(f['format'],f.get('variant'),f.get('version')) for f in d['files']]==[('glb',None,None),('glb','draco',None),('glb',None,'v1'),('glb',None,'v10'),('glb',None,'v2')] and d['files_main']==[{'resolution':None,'size':9000000,'url':'https://example.com/big.glb'}]" "a model: files_main is its default file"
 check "/api/v1/catalog/assets/$S/small" "[(p['name'],p['role']) for p in d['parts']]==[('wood_diff','baseColor'),('wood_nor','normal'),('wood_orm','occlusion'),('wood_orm','metallicRoughness')] and d['parts'][0]['width']==1024 and d['parts'][0]['metadata']=={'hash':'a1'} and 'asset' not in d['parts'][0]" "an asset: its parts (the textures in its file), in the order written"
 check "/api/v1/catalog/assets/$S/big" "[(p['name'],p['role']) for p in d['parts']]==[('stone_nor','normal'),('wood_nor','normal')]" "an asset: parts in the order written"
 # the parts across assets: by kind and role, of ok assets, by asset, with the asset's label and licence; paged
@@ -488,8 +575,23 @@ check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in 
 # the summary (the page's counts): ok assets per kind and set, and every status
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
-# the public page of the catalog (src/samples.ts): its policy allows threepipe from unpkg, no inline script
-HDR=$(curl -sI "$A/samples"); echo "$HDR" | grep -qi "content-security-policy: default-src 'none'; script-src 'self' https://unpkg.com https://files.threepipe.org 'wasm-unsafe-eval' 'sha256-" && ! echo "$HDR" | grep -qi "unsafe-inline" && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page (public, no inline script)" || bad "samples page: $HDR"
+# the public page of the catalog (src/samples.ts): every script it runs is this Worker's (no CDN, no upload), the import map
+# allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /samples/lib/, kept a year
+HDR=$(curl -sI "$A/samples" | tr -d '\r'); PAGE=$(curl -s "$A/samples")
+echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
+  && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page: scripts from this origin only, no inline script" || bad "samples page: $HDR"
+LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder'} and all(u.startswith('/samples/lib/') for u in m['imports'].values()) and len(m['integrity'])==5")
+LIBOK=1; for u in $LIBS; do
+    case "$u" in */) u="${u}$( [ "${u#*draco}" != "$u" ] && echo draco_decoder.wasm || echo basis_transcoder.js)";; esac
+    H=$(curl -s -o /dev/null -D - "$A$u" | tr -d '\r'); echo "$H" | head -1 | grep -q 200 && echo "$H" | grep -qi '^cache-control: public, max-age=31536000, immutable' && echo "$H" | grep -qi '^content-type: \(text/javascript\|application/javascript\|application/wasm\)' || { LIBOK=0; bad "samples lib $u: $H"; }
+done
+[ -n "$LIBS" ] && [ $LIBOK = 1 ] && [ "$(code "$A/samples/lib/manifest.json")" = "404" ] && [ "$(code "$A/samples/lib/nothing-123.mjs")" = "404" ] && [ "$(code "$A/samples/lib/..%2Fwrangler.jsonc")" = "404" ] \
+  && ok "samples page: its import map names the scripts built with the Worker, each served for a year" || bad "samples import map: $LIBS"
+SI=$(curl -s "$A/samples/lib/$(echo "$LIBS" | tr ' ' '\n' | grep -m1 '/threepipe-' | sed 's|/samples/lib/||')" | openssl dgst -sha384 -binary | base64)
+echo "$PAGE" | grep -q "sha384-$SI" && ok "samples page: the import map's integrity matches the script served" || bad "samples integrity: $SI"
+ET=$(curl -s -o /dev/null -D - "$A/samples/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/samples" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
+[ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/samples/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/samples")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/samples/page.js")" = "200" ] \
+  && ok "samples page and its script: 304 when unchanged (ETag)" || bad "samples etag: $ET"
 # --- the edge cache (Workers Cache works only deployed; these check the headers it acts on: src/cache.ts, src/files.ts) ---
 hdr() { curl -s -o /dev/null -D - "$@" | tr -d '\r'; }
 hv() { grep -i "^$1:" | head -1 | cut -d' ' -f2-; }
