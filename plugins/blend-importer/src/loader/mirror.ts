@@ -19,15 +19,16 @@ const AXIS_TO_THREE_COMP = [0, 2, 1]
  * Apply a Blender Mirror modifier to an indexed triangle BufferGeometry (already in three.js space),
  * porting `MOD_mirror.cc` / `BKE_mesh_mirror_apply_mirror_on_axis_for_modifier`: for each enabled axis the
  * geometry is duplicated and reflected across the object-origin plane, the duplicate's face winding is
- * reversed (so normals stay outward), and vertices within `tolerance` of the plane are MERGED into their
- * originals (unless NO_MERGE) to avoid a centre seam. Mirror-object planes (`mirror_ob`) are not supported
+ * reversed (so normals stay outward), and vertices closer than `tolerance` to their copy (less than half of it from
+ * the plane) are MERGED with it at their midpoint on the plane (unless NO_MERGE), to avoid a centre seam. Mirror-object planes (`mirror_ob`) are not supported
  * (falls back to the object's own origin). The copy's UVs are flipped per MIRROR_U / MIRROR_V (within their UDIM
  * tile with MIRROR_UDIM) and moved by `uv_offset_copy`, as `mesh_mirror.cc` does. Returns a new geometry.
  *
  * Normals: the input's (split, smooth-by-angle or custom normals from the geometry builder) are kept for the
  * originals and reflected for the copies. A smooth vertex welded on the plane gets the average of its normal and
- * its reflection (the reflected component zeroed), as Blender's normals of the merged mesh. A flat corner on the
- * plane (its normal is the normal of each of its faces) isn't welded: its copy gets the reflected normal, so the
+ * its reflection (the reflected component zeroed), as Blender's normals of the merged mesh. A corner of flat-shaded
+ * faces on the plane (the builder's `MeshVertices.flat`; without it, a corner whose normal is the normal of each of
+ * its faces) isn't welded: its copy gets the reflected normal, so the
  * crease stays. A smooth vertex on the plane whose mirrored UV differs isn't welded either: the copy keeps its own
  * UV, with the same position and averaged normal. Both stay one mesh vertex (for Solidify, `meshVertices.ts`). A
  * geometry without normals gets computed ones.
@@ -57,7 +58,7 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
     const mirrorV = (w: number) => (flipV ? flipUv(w, vOff) : w) + vCopy
     // Mesh vertices: a copy is a new one, except on the plane when merging, where Blender welds it to its original
     // (also where the render vertex stays split for a flat corner).
-    let {of: vertOf, count: vertCount} = getMeshVertices(geometry, ctx)
+    let {of: vertOf, count: vertCount, flat: flatOf} = getMeshVertices(geometry, ctx)
 
     for (const axis of axes) {
         const comp = AXIS_TO_THREE_COMP[axis]
@@ -67,10 +68,16 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
         const onPlane = new Uint8Array(n)
         const copyOf = new Int32Array(n)
         let extra = 0
-        const flat = merge && nor ? flatCorners(pos, nor, index, comp, tol) : null
-        // merged: a vertex on the plane, which Blender merges with its copy into one mesh vertex
+        // flat: a corner of flat faces, which keeps its crease at the plane. The builder's shading when it is known,
+        // else inferred from the normals (a geometry from a modifier that doesn't carry it).
+        const inNor = nor
+        const flat = !merge ? null : flatOf
+            ? Uint8Array.from(flatOf, (f, v) => f && (!inNor || Math.abs(inNor[v * 3 + comp]) >= 1e-4) ? 1 : 0)
+            : inNor ? flatCorners(pos, inNor, index, comp, tol) : null
+        // merged: a vertex that Blender merges with its copy into one mesh vertex, at their midpoint on the plane. As
+        // mesh_mirror.cc, when the vertex and its copy are less than the tolerance apart (twice its distance to the plane).
         const inPos = pos, inUv = uv // this axis' input (pos and uv become its output below)
-        const merged = (v: number) => merge && Math.abs(inPos[v * 3 + comp]) <= tol
+        const merged = (v: number) => merge && 2 * Math.abs(inPos[v * 3 + comp]) < tol
         const uvMoves = (v: number) => !!inUv && (Math.abs(mirrorU(inUv[v * 2]) - inUv[v * 2]) > 1e-6 || Math.abs(mirrorV(inUv[v * 2 + 1]) - inUv[v * 2 + 1]) > 1e-6)
         for (let v = 0; v < n; v++) {
             if (merged(v) && !flat?.[v] && !uvMoves(v)) { onPlane[v] = 1; copyOf[v] = v } else copyOf[v] = n + (extra++)
@@ -83,6 +90,7 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
         const outNor = nor ? new Float32Array((n + extra) * 3) : null
         if (outNor && nor) outNor.set(nor)
         for (let v = 0; v < n; v++) {
+            if (merged(v)) outPos[v * 3 + comp] = 0 // the midpoint of the vertex and its copy
             const smoothSeam = merged(v) && !flat?.[v]
             if (smoothSeam) {
                 // a smooth vertex merged on the plane: the average of the normal and its reflection
@@ -97,7 +105,7 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
             if (onPlane[v]) continue
             const d = copyOf[v]
             outPos[d * 3] = pos[v * 3]; outPos[d * 3 + 1] = pos[v * 3 + 1]; outPos[d * 3 + 2] = pos[v * 3 + 2]
-            if (!merged(v)) outPos[d * 3 + comp] = -pos[v * 3 + comp] // reflect (a merged copy sits on its original)
+            outPos[d * 3 + comp] = merged(v) ? 0 : -pos[v * 3 + comp] // reflect (a merged copy sits on its original)
             if (outNor && nor) {
                 if (smoothSeam) { // the averaged normal of the merged vertex
                     outNor[d * 3] = outNor[v * 3]; outNor[d * 3 + 1] = outNor[v * 3 + 1]; outNor[d * 3 + 2] = outNor[v * 3 + 2]
@@ -112,6 +120,12 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
         outOf.set(vertOf)
         for (let v = 0; v < n; v++) if (!onPlane[v]) outOf[copyOf[v]] = merged(v) ? vertOf[v] : vertCount + vertOf[v]
         vertOf = outOf; vertCount *= 2
+        if (flatOf) { // a copy has the shading of its original
+            const outFlat = new Uint8Array(n + extra)
+            outFlat.set(flatOf)
+            for (let v = 0; v < n; v++) if (!onPlane[v]) outFlat[copyOf[v]] = flatOf[v]
+            flatOf = outFlat
+        }
         // Faces: originals + reflected copies with REVERSED winding (a,b,c) -> (a',c',b').
         const triCount = index.length / 3
         const Ctor = (n + extra) > 65535 ? Uint32Array : Uint16Array
@@ -137,7 +151,7 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
     if (uv) out.setAttribute('uv', new ctx.BufferAttribute(uv, 2))
     out.setIndex(new ctx.BufferAttribute(index, 1))
     if (groups) for (const g of groups) out.addGroup(g.start, g.count, g.materialIndex)
-    setMeshVertices(out, {of: vertOf, count: vertCount}, ctx)
+    setMeshVertices(out, {of: vertOf, count: vertCount, flat: flatOf}, ctx)
     if (!nor) out.computeVertexNormals()
     out.name = geometry.name
     return out
@@ -151,7 +165,7 @@ export function mirrorGeometry(geometry: any, mmd: any, ctx: Ctx): any {
 function flatCorners(pos: ArrayLike<number>, nor: ArrayLike<number>, index: ArrayLike<number>, comp: number, tol: number): Uint8Array {
     const n = pos.length / 3
     const state = new Uint8Array(n) // 0: not on the plane or no triangle yet, 1: flat so far, 2: not flat
-    for (let v = 0; v < n; v++) if (Math.abs(pos[v * 3 + comp]) > tol || Math.abs(nor[v * 3 + comp]) < 1e-4) state[v] = 2
+    for (let v = 0; v < n; v++) if (2 * Math.abs(pos[v * 3 + comp]) >= tol || Math.abs(nor[v * 3 + comp]) < 1e-4) state[v] = 2
     for (let t = 0; t < index.length; t += 3) {
         const a = index[t], b = index[t + 1], c = index[t + 2]
         if (state[a] === 2 && state[b] === 2 && state[c] === 2) continue

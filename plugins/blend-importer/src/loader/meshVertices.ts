@@ -9,6 +9,12 @@ import {Ctx} from './ctx'
 export interface MeshVertices {
     of: Int32Array
     count: number
+    /**
+     * Per render vertex: 1 when it belongs to flat-shaded faces (Blender's `sharp_face`), as the geometry builder
+     * knows it. Modifiers that keep their input's faces carry it; one that doesn't leaves it out, and a modifier
+     * that needs it (Mirror's seams) then infers it from the normals.
+     */
+    flat?: Uint8Array
 }
 
 /** Record the mesh vertices of a geometry built in this import (see {@link Ctx.meshVertices}). */
