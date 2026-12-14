@@ -400,6 +400,15 @@ describe('GeneratorPlugin building', () => {
         await expect(loading).rejects.toThrow(/removed/)
     })
 
+    test('an object disposed before it was added to a scene (viewer.import) releases its result', async() => {
+        const {plugin} = setup()
+        const root = await plugin.load(url('box'))
+        const disposed = counts().disposed
+        root.dispatchEvent({type: 'dispose'} as any) // what IObject3D.dispose() sends
+        expect(counts().disposed).toBe(disposed + 1)
+        expect(plugin.resultOf(root)).toBeUndefined()
+    })
+
     test('removing the plugin releases every result', async() => {
         const {plugin, viewer} = setup()
         const a = await plugin.load(url('box')), b = await plugin.load(url('box'), {seed: 2})

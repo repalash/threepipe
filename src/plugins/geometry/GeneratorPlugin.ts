@@ -359,6 +359,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     private _root(url: string, label: string, name: string, options: {params?: Record<string, any>, seed?: number}) {
         const root = new Object3D() as IObject3D
         this._made.add(root)
+        this._watch(root) // disposed before it is added to a scene (viewer.import), its result is released too
         root.name = label
         // no seed given: the generator's own, set when its module has loaded (seedOf)
         root.userData.generator = {url, name, version: '', params: {...options.params}, seed: options.seed} as GeneratorRecipe
@@ -548,6 +549,13 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (o && o !== hit) e.intersects.selectedObject = o
     }
 
+    /** The object's result is released when the object is disposed */
+    private _watch(o: IObject3D) {
+        if (this._watched.has(o)) return
+        this._watched.add(o)
+        o.addEventListener('dispose', () => this._release(o))
+    }
+
     private _release(o: IObject3D) {
         const pending = this._importing.get(o)
         if (pending) {
@@ -565,10 +573,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const o = e.object
         const recipe = o?.userData?.generator as GeneratorRecipe | undefined
         if (!o || !recipe || typeof recipe.url !== 'string') return
-        if (!this._watched.has(o)) {
-            this._watched.add(o)
-            o.addEventListener('dispose', () => this._release(o))
-        }
+        this._watch(o)
         if (this._live.has(o)) return // being built
         if (!this.isTrusted(recipe.url)) {
             console.warn(`GeneratorPlugin: ${recipe.url} is not under a trusted URL (GeneratorPlugin.trustedUrls): the saved geometry stays`)
