@@ -17,7 +17,7 @@
  *   {@link LightVolume} (shadows), {@link AmbientOcclusionVolume}, and
  *   {@link DerivedField} / {@link VolumeKernel} for your own.
  */
-export {VolumeData, nrrdSpaceToRas, rasDirection, slicerSegments} from './VolumeData'
+export {VolumeData, nrrdSpaceToRas, rasDirection, slicerSegments, unitInMetres} from './VolumeData'
 export type {VolumeDataOptions, VolumeGpuFormat, VolumeDataEventMap} from './VolumeData'
 export {VolumeMaterial} from './VolumeMaterial'
 export type {VolumeRenderMode, VolumeShading, VolumeDerivedContext} from './VolumeMaterial'

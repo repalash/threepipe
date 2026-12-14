@@ -29,6 +29,14 @@ describe('MetaImage reader', () => {
         })
     }
 
+    test('compressed data after HeaderSize, also without CompressedDataSize (MetaIO reads to the end of the file)', () => {
+        const header = new TextDecoder().decode(file('prefixed.mhd')).replace(/CompressedDataSize = \d+\n/, '')
+        const d = readMetaImage(new TextEncoder().encode(header).buffer as ArrayBuffer, file('prefixed.zraw'))
+        const e = expected['prefixed.mhd']
+        expect((d.data as any)[e.idx]).toBe(e.v)
+        expect(d.valueRange).toEqual([e.min, e.max])
+    })
+
     test('no TransformMatrix or AnatomicalOrientation: no patient space; errors', () => {
         const enc = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer
         const head = 'ObjectType = Image\nNDims = 3\nDimSize = 2 1 1\nElementType = MET_UCHAR\nElementDataFile = LOCAL\n'

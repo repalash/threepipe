@@ -53,4 +53,17 @@ with open('ascii.mha', 'w') as f:
             f.write(' '.join(str(v) for v in a[z, y]) + '\n')
 record('ascii.mha')
 
+# 5) compressed data in a separate file after a 100-byte prefix (HeaderSize), written by hand; ITK skips the prefix
+# before inflating (SimpleITK 2.5 needs CompressedDataSize with it)
+import zlib
+a = rng.integers(0, 4000, (4, 5, 6)).astype(np.uint16)
+z = zlib.compress(a.tobytes())
+with open('prefixed.zraw', 'wb') as f:
+    f.write(bytes(100) + z)
+with open('prefixed.mhd', 'w') as f:
+    f.write('ObjectType = Image\nNDims = 3\nBinaryData = True\nBinaryDataByteOrderMSB = False\nCompressedData = True\n'
+            'DimSize = 6 5 4\nElementSpacing = 1 1 1\nTransformMatrix = 1 0 0 0 1 0 0 0 1\nOffset = 0 0 0\n'
+            'ElementType = MET_USHORT\nCompressedDataSize = %d\nHeaderSize = 100\nElementDataFile = prefixed.zraw\n' % len(z))
+record('prefixed.mhd')
+
 json.dump(out, open('expect.json', 'w'), indent=1)

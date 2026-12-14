@@ -118,14 +118,19 @@ export function readMetaImage(buffer: ArrayBuffer, data?: ArrayBuffer, options: 
     // BinaryData = False: the values as text, separated by white space (MetaIO reads each as a double and casts it
     // to the element type, and compresses only binary data)
     const binary = h.BinaryData === undefined || isTrue(h.BinaryData)
-    if (binary && isTrue(h.CompressedData)) {
-        const u = decompressSync(new Uint8Array(raw))
-        raw = u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer as ArrayBuffer : u.slice().buffer
-    } else if (external) {
-        // HeaderSize: bytes to skip at the start of the data file, -1 for the data at its end
+    const compressed = binary && isTrue(h.CompressedData)
+    if (external) {
+        // HeaderSize: bytes to skip at the start of the data file, also before compressed data; -1: the (uncompressed)
+        // data is at the end of the file (MetaIO M_ReadElements)
         const skip = parseInt(h.HeaderSize ?? '0') || 0
-        if (skip < 0 && !binary) throw new Error('MetaImage: HeaderSize -1 needs binary data')
+        if (skip < 0 && (!binary || compressed)) throw new Error('MetaImage: HeaderSize -1 needs uncompressed binary data')
         if (skip) raw = raw.slice(skip < 0 ? raw.byteLength - total : skip)
+    }
+    if (compressed) {
+        // CompressedDataSize, when given, ends the compressed stream
+        const compressedSize = parseInt(h.CompressedDataSize ?? '0') || 0
+        const u = decompressSync(new Uint8Array(raw, 0, compressedSize > 0 ? Math.min(compressedSize, raw.byteLength) : raw.byteLength))
+        raw = u.byteOffset === 0 && u.byteLength === u.buffer.byteLength ? u.buffer as ArrayBuffer : u.slice().buffer
     }
     const all = binary ? readRawValues(raw, 0, count * frames, type, littleEndian, 'MetaImage') : readTextValues(raw, count * frames, type)
     // the values of one volume: one channel (interleaved) of one frame

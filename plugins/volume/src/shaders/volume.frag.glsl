@@ -221,6 +221,17 @@ void main() {
     vec3 cropMax = (uCropMax - 0.5) * uBoxSize;
     vec2 bounds = volIntersectBox(vOrigin, vDirection, max(-halfSize, cropMin), min(halfSize, cropMax));
     if (!isOrthographic) bounds.x = max(bounds.x, 0.0); // camera inside the box
+    // only what the camera sees, between its near and far planes (view space z = -near .. -far): the part of the box
+    // behind the camera or past the far plane is not drawn (an orthographic ray starts behind the box)
+    {
+        float dz = vDirectionView.z;
+        if (abs(dz) > 1e-12) {
+            float tNear = (-cameraNearFar.x - vOriginView.z) / dz;
+            float tFar = (-cameraNearFar.y - vOriginView.z) / dz;
+            bounds.x = max(bounds.x, min(tNear, tFar));
+            bounds.y = min(bounds.y, max(tNear, tFar));
+        } else if (vOriginView.z > -cameraNearFar.x || vOriginView.z < -cameraNearFar.y) discard;
+    }
 
     // clip planes (material.clippingPlanes) shorten the ray instead of cutting the box surface. A point P (view space)
     // is clipped by a plane when dot(-P, plane.xyz) > plane.w (clipping_planes_fragment): along the ray, when a + b t > 0

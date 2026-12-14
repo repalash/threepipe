@@ -12,7 +12,7 @@ import {
 } from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
-import {opacityKernelGLSL, opacityParamsKey, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
 
 export interface LightVolumeParams extends VolumeOpacityParams {
     /**
@@ -248,7 +248,7 @@ export class LightVolume extends DerivedField {
         return [{
             kernel: prop,
             target: this._back,
-            cost: 4,
+            cost: 4 * opacityReadCost(p),
             before: () => {
                 const u = this._step!.uniforms
                 setOpacityUniforms(u, p)
