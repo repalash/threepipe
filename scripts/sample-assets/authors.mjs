@@ -5,7 +5,7 @@
 // Rows with an ai author get the tag ai-generated (only ai authors) or ai-assisted (with people).
 // toAuthors() reads the older shape too (plain names, "Name (Role)" as Poly Haven credits read), so readers take both.
 
-const ORGANISATIONS = new Set(['ambientCG', 'Poly Haven', 'threepipe', 'Khronos Group', 'Blender Foundation', 'Blender Studio', 'NASA', 'Cesium', 'MLIT', 'Smithsonian',
+const ORGANISATIONS = new Set(['ambientCG', 'Poly Haven', 'threepipe', 'Khronos Group', 'Blender Foundation', 'Blender Studio', 'NASA', 'Cesium', 'MLIT', 'Smithsonian', 'Microsoft', 'Crytek',
     // studios the Khronos samples credit by their name
     'UX3D', '3DRT', 'UP3D', 'eye-candy.xyz', 'Hilo 3D', 'AsoboStudio', 'Asobo Studio', 'ft-lab'])
 const AI = /\b(claude|gpt-?\d|chatgpt|gemini|llama|midjourney|stable diffusion|dall-?e|codex)\b/i

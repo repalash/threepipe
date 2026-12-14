@@ -1,46 +1,70 @@
 // Converts the catalog's rows of before 2026-12-10 (services/cloud/teenybase.ts of then: `set_name`, kinds hdri, scene and
-// texture, the files in metadata.files, the status as a tag) to the catalog of 2026-12-10:
+// texture, the files in metadata.files, the status as a tag) to the catalog of 2026-12-14 (the contract:
+// tmp/cloud-catalog-review/fix-contract.md):
 // - a kind is the viewer that shows the asset: hdri → environment; a scene → model with the tag `world`, or page when it is
 //   a page (tag page); model, material stay.
 // - `source` (who made it) instead of the set: threepipe's own sets (models, scenes, demos, minimal, tests) → threepipe;
-//   the processed Poly Haven scans the worlds use (tag world-asset, from polyhaven.com) → poly-haven; others keep their
-//   name. The tags keep threepipe's apart: demos get `demo`, minimal `minimal`, tests `test` (the models have theirs:
-//   generator, world-asset, ...; the scenes get `world`). A name taken twice in a source gets the old set's name after it
-//   (`<name>-<set>`), reported.
+//   the processed Poly Haven scans the worlds use (tag world-asset, from polyhaven.com) → poly-haven; the copies of
+//   others' models in the samples bucket (bucket-models.mjs) → their maker, with licence and credit, a copy of an asset
+//   the catalog has from its source `hidden` with a `variant_of` link to it; others keep their name. The tags keep
+//   threepipe's apart: demos get `demo`, minimal `minimal`, tests `test` (the models have theirs: generator, world-asset,
+//   ...; the scenes get `world`). A name taken twice in a source gets the old set's name after it (`<name>-<set>`), reported.
 // - the embedded textures (kind texture, tag embedded: an image inside a model's file) are no assets now: each is a part
 //   of every model that uses it (threepipe_asset_parts), one per material slot, and its `uses` links go.
-// - the links name the assets by their new keys.
-// - each row's metadata.files become rows of threepipe_asset_files, its tags rows of threepipe_asset_tags, the status
-//   tags the `status` column, and the licence `commercial` and `attribution` (catalog-tables.mjs toAsset). Everything else
-//   stays: previews (thumb_url, video_url, metadata.thumbnails, videos, screenshots), light, exposure, views, counts,
-//   authors, the id and created. File and preview URLs don't change.
+// - the links name the assets by their new keys, their relations snake_case (CATALOG_RELATIONS).
+// - each row's metadata.files become rows of threepipe_asset_files (`format` the file's extension, `variant` what tells
+//   it from the plain file: catalog-tables.mjs fileShape; the variants lists/*.json give their files), its tags rows of
+//   threepipe_asset_tags (trimmed, lower-case), the `status` column from our own markers only (metadata.broken / wip /
+//   hidden; a source's tag `broken` stays a tag), and the licence `commercial` and `attribution` (toAsset). A licence
+//   written as a note becomes an SPDX expression with the note in metadata.license_note. An environment whose default
+//   is a zip (ambientCG) gets its single EXR as the default (the zip stays a file). Everything else stays: previews
+//   (thumb_url, video_url, metadata.thumbnails, videos, screenshots), light, exposure, views, counts, authors, the id and
+//   created. File and preview URLs don't change.
 //
-//   npm run assets:migrate-schema -- --export <dir>                      before the deploy: saves every row and link (reads only)
+//   npm run assets:migrate-schema -- --export <dir> --token-file <file>   before the deploy: saves every row and link (reads only)
 //   npm run assets:migrate-schema -- [--from <dir>] [--api <url>]        what it would do (reads only)
 //   npm run assets:migrate-schema -- --from <dir> --api <url> --token-file <file> --apply [--purge]
+//   npm run assets:migrate-schema -- --convert <catalog.json> --to <dir>  rows built before 2026-12-10 (set_name) for assets:insert
 //
-// The deploy (services/cloud/README.md): --export the rows before it, deploy (it renames set_name to source and adds the
-// columns and tables), then --from the export --apply. --apply writes every asset (a row already there under its source
-// and name is updated, keeping its id and created; a new one gets the id and created of the row it comes from), deletes
-// the rows it replaced (the old keys, the textures) with their files, tags and parts, replaces the links, and reads every
-// asset back (GET /api/v1/catalog/assets/<source>/<name>) to compare. Running it again with the same export gives the
-// same tables. Without --from it reads the tables of --api (with --apply, after saving them to --backup, default
+// The deploy (services/cloud/README.md): --export the rows right before it, with the token (an anonymous read can come
+// from the edge cache), deploy (it renames set_name to source and adds the columns and tables), then --from the export
+// --apply. Nothing may write the catalog in between: --apply refuses rows of the old shape that are not in the export.
+// --apply writes every asset of the export (a row already there under its source and name is updated, keeping its id and
+// created; a new one gets the id and created of the row it comes from), deletes the rows of the export it replaced (the
+// old keys, the textures) and the files, tags, parts and links of keys of the export that no asset has now, writes the
+// export's links by the new keys, and reads every asset back (GET /api/v1/catalog/assets/<source>/<name>) to compare.
+// A rerun with the same export: the same tables for the export's assets and links; rows and links written since by
+// other inserts (batch-2, Rocketbox, the viewer samples) are left as they are, but an asset of the export that an insert
+// updated since is written back as the export has it: run those inserts again after a rerun (they replace in place).
+// Without --from it reads the tables of --api (with --apply, after saving them to --backup, default
 // tmp/catalog-migrate-<time>/, the shape --from reads). --purge: purges the catalog's cached responses at the edge after.
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
-// Reads without a token work only on a worker from before 2026-12-07, where the tables were public.
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {adminToken, purgeCatalog, selectAll, toAsset, writeAssets} from './catalog-tables.mjs'
+import {BUCKET_FOLDER_TAGS, BUCKET_MODELS, bucketOldKey} from './bucket-models.mjs'
+import {adminToken, linkProblems, purgeCatalog, selectAll, singleFileDefault, spdxOf, toAsset, writeAssets} from './catalog-tables.mjs'
 
 /** threepipe's own sets before 2026-12-10, in the order they keep a name taken twice */
 const OWN_SETS = ['models', 'scenes', 'demos', 'minimal', 'tests']
 /** the tag a row of threepipe's sets gets, so the sets stay apart in source threepipe */
-const SET_TAGS = {demos: 'demo', minimal: 'minimal', tests: 'test'}
+const SET_TAGS = BUCKET_FOLDER_TAGS
 const parse = (v, fallback) => v === null || v === undefined || v === '' ? fallback : typeof v === 'string' ? JSON.parse(v) : v
+/** A relation of before as it is named now: snake_case (`plays-on` → plays_on) */
+export const relationOf = r => String(r).trim().toLowerCase().replace(/[-\s]+/g, '_')
+
+/** The variants lists/*.json give their files (`alt_files`: Blender's studio GLBs), by URL */
+function listVariants() {
+    const dir = path.join(import.meta.dirname, 'lists')
+    const out = new Map()
+    for (const list of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) {
+        for (const a of JSON.parse(fs.readFileSync(path.join(dir, list), 'utf8')).assets ?? []) for (const file of a.alt_files ?? []) if (file.variant) out.set(file.url, file.variant)
+    }
+    return out
+}
 
 /**
- * The rows and links of before as rows of 2026-12-10 (still the older row shape toAsset reads, with `source` and `parts`),
+ * The rows and links of before as rows of 2026-12-14 (still the older row shape toAsset reads, with `source` and `parts`),
  * the links by the new keys, and what changed.
  */
 export function migrateRows(rows, links) {
@@ -49,6 +73,9 @@ export function migrateRows(rows, links) {
     const keyOf = r => `${setOf(r)}/${r.name}`
     const tagsOf = r => parse(r.tags, [])
     const byKey = new Map(rows.map(r => [keyOf(r), r]))
+    // the copies of others' models in the samples bucket, by their key of before
+    const bucket = new Map(BUCKET_MODELS.map(b => [bucketOldKey(b.file), b]))
+    const variants = listVariants()
     // the embedded textures: their users from the links (model uses texture)
     const isPart = r => r.kind === 'texture' && tagsOf(r).includes('embedded')
     const users = new Map()
@@ -60,21 +87,24 @@ export function migrateRows(rows, links) {
     const sourceOf = r => {
         const set = setOf(r)
         if (!OWN_SETS.includes(set)) return set
+        const copy = bucket.get(keyOf(r))
+        if (copy?.source) return copy.source
         if (tagsOf(r).includes('world-asset') && /^https:\/\/polyhaven\.com\//.test(r.source_url ?? '')) return 'poly-haven'
         return 'threepipe'
     }
     // names: a row keeps its name in its source unless another row has it; the row whose set is named like the source
-    // keeps it first, then threepipe's sets in OWN_SETS order, then by name
+    // keeps it first, then threepipe's sets in OWN_SETS order, then by name. A bucket copy can name itself.
     const rank = r => setOf(r) === sourceOf(r) ? -1 : OWN_SETS.indexOf(setOf(r))
     const assets = rows.filter(r => !isPart(r)).sort((a, b) => rank(a) - rank(b) || keyOf(a).localeCompare(keyOf(b)))
     const taken = new Set(), renamed = new Map(), collisions = []
     for (const r of assets) {
         const source = sourceOf(r)
-        let name = r.name
+        const wanted = bucket.get(keyOf(r))?.name ?? r.name
+        let name = wanted
         if (taken.has(`${source}/${name}`.toLowerCase())) {
-            name = `${r.name}-${setOf(r)}`
-            for (let i = 2; taken.has(`${source}/${name}`.toLowerCase()); i++) name = `${r.name}-${setOf(r)}-${i}`
-            collisions.push(`${keyOf(r)} → ${source}/${name} (${source}/${r.name} is taken)`)
+            name = `${wanted}-${setOf(r)}`
+            for (let i = 2; taken.has(`${source}/${name}`.toLowerCase()); i++) name = `${wanted}-${setOf(r)}-${i}`
+            collisions.push(`${keyOf(r)} → ${source}/${name} (${source}/${wanted} is taken)`)
         }
         taken.add(`${source}/${name}`.toLowerCase())
         renamed.set(keyOf(r), `${source}/${name}`)
@@ -98,7 +128,8 @@ export function migrateRows(rows, links) {
             }
         }
     }
-    const kindChanges = []
+    const kindChanges = [], copies = [], licences = [], defaults = []
+    const extraLinks = []
     const out = assets.map(r => {
         const [source, name] = renamed.get(keyOf(r)).split(/\/(.*)/s)
         let kind = r.kind, tags = tagsOf(r)
@@ -111,23 +142,57 @@ export function migrateRows(rows, links) {
         if (setTag && !tags.includes(setTag)) tags = [...tags, setTag]
         const rest = {...r}
         delete rest.set_name
-        return {...rest, kind, source, name, tags: JSON.stringify(tags), parts: parts.get(`${source}/${name}`) ?? []}
+        let metadata = parse(r.metadata, {}) ?? {}
+        // a bucket copy of others' model: who made it, and hidden when it copies an asset the catalog has from its source
+        const copy = bucket.get(keyOf(r))
+        if (copy) {
+            for (const k of ['license', 'source_url']) if (copy[k] !== undefined && !rest[k]) rest[k] = copy[k]
+            if (copy.authors && !parse(rest.authors, null)?.length) rest.authors = JSON.stringify(copy.authors)
+            if (copy.license_note && !metadata.license_note) metadata = {...metadata, license_note: copy.license_note}
+            if (copy.hidden) metadata = {...metadata, hidden: copy.hidden}
+            if (copy.variant_of) extraLinks.push({from_asset: `${source}/${name}`, relation: 'variant_of', to_asset: copy.variant_of})
+            if (copy.source || copy.hidden || copy.variant_of) copies.push(`${keyOf(r)} → ${source}/${name}${copy.hidden ? ' (hidden)' : ''}${copy.variant_of ? `, variant_of ${copy.variant_of}` : ''}`)
+        }
+        // a licence written as a note: its SPDX expression, the note kept
+        const spdx = spdxOf(rest.license)
+        if (spdx.note) {
+            if (spdx.license === undefined) problems.push(`${keyOf(r)}: licence ${rest.license} is no SPDX expression`)
+            else { licences.push(`${keyOf(r)}: ${rest.license} → ${spdx.license}`); rest.license = spdx.license; metadata = {...metadata, license_note: metadata.license_note ?? spdx.note} }
+        }
+        // the variants a list gives its files (Blender's studio GLBs)
+        if (Array.isArray(metadata.files)) metadata = {...metadata, files: metadata.files.map(f => !f.variant && variants.has(f.url) ? {...f, variant: variants.get(f.url)} : f)}
+        // an environment's single HDR/EXR as its default where the default is a zip (ambientCG: F6)
+        if (kind === 'environment' && Array.isArray(metadata.files)) {
+            const files = singleFileDefault(metadata.files)
+            if (files !== metadata.files) {
+                const def = files[0]
+                defaults.push(`${keyOf(r)}: ${def.format} ${def.resolution}`)
+                rest.url = def.url
+                rest.size = def.size ?? null
+                metadata = {...metadata, files, ...def.width ? {width: def.width, height: def.height} : {}}
+            }
+        }
+        return {...rest, kind, source, name, tags: JSON.stringify(tags), metadata: JSON.stringify(metadata), parts: parts.get(`${source}/${name}`) ?? []}
     })
-    // links: a model's uses of its textures are its parts now; the rest by the new keys
-    const linksOut = [], seen = new Set()
+    // links: a model's uses of its textures are its parts now; the rest by the new keys, relations snake_case
+    const linksOut = [], seen = new Set(), dropIds = []
     let dropped = 0, rewritten = 0, dangling = 0
     for (const l of links) {
-        if (byKey.has(l.to_asset) && isPart(byKey.get(l.to_asset)) || byKey.has(l.from_asset) && isPart(byKey.get(l.from_asset))) { dropped++; continue }
+        if (byKey.has(l.to_asset) && isPart(byKey.get(l.to_asset)) || byKey.has(l.from_asset) && isPart(byKey.get(l.from_asset))) { dropped++; dropIds.push(l.id); continue }
         const from = renamed.get(l.from_asset), to = renamed.get(l.to_asset)
-        if (!from || !to) { dangling++; problems.push(`link ${l.from_asset} ${l.relation} ${l.to_asset}: to or from an asset not in the rows (dropped)`); continue }
-        if (from !== l.from_asset || to !== l.to_asset) rewritten++
-        const k = `${from}|${l.relation}|${to}`
-        if (seen.has(k)) continue
+        if (!from || !to) { dangling++; dropIds.push(l.id); problems.push(`link ${l.from_asset} ${l.relation} ${l.to_asset}: to or from an asset not in the rows (dropped)`); continue }
+        const relation = relationOf(l.relation)
+        if (from !== l.from_asset || to !== l.to_asset || relation !== l.relation) rewritten++
+        const k = `${from}|${relation}|${to}`
+        if (seen.has(k)) { dropIds.push(l.id); continue }
         seen.add(k)
-        linksOut.push({id: l.id, from_asset: from, relation: l.relation, to_asset: to})
+        linksOut.push({id: l.id, from_asset: from, relation, to_asset: to})
     }
+    for (const l of extraLinks) if (!seen.has(`${l.from_asset}|${l.relation}|${l.to_asset}`)) { seen.add(`${l.from_asset}|${l.relation}|${l.to_asset}`); linksOut.push(l) }
+    const keys = new Set(out.map(r => `${r.source}/${r.name}`))
+    for (const l of linksOut) problems.push(...linkProblems(l, keys))
     const moved = [...renamed].filter(([a, b]) => a !== b)
-    return {rows: out, links: linksOut, problems, collisions, kindChanges, moved, partRows,
+    return {rows: out, links: linksOut, problems, collisions, kindChanges, moved, partRows, copies, licences, defaults, dropLinkIds: dropIds,
         texturesMoved: rows.filter(isPart).length, linksDropped: dropped, linksRewritten: rewritten, linksDangling: dangling}
 }
 
@@ -155,24 +220,31 @@ async function main() {
         'token-file': {type: 'string'},
         from: {type: 'string'},
         export: {type: 'string'},
+        convert: {type: 'string'},
+        to: {type: 'string'},
         apply: {type: 'boolean', default: false},
         purge: {type: 'boolean', default: false},
         backup: {type: 'string'},
     }})
+    if (args.convert) return convert(args.convert, args.to)
     const token = adminToken(args['token-file'])
     const copy = !!args.from
     const save = (dir, rows, links) => {
         fs.mkdirSync(dir, {recursive: true})
         fs.writeFileSync(path.join(dir, 'assets.json'), JSON.stringify(rows))
         fs.writeFileSync(path.join(dir, 'links.json'), JSON.stringify(links))
+        fs.writeFileSync(path.join(dir, 'export.json'), JSON.stringify({api: args.api, at: new Date().toISOString(), rows: rows.length, links: links.length}, null, 2))
     }
+    // the export is the only copy of the rows the migration deletes: read with the token (an anonymous read of the table
+    // API can be an edge-cached answer, and stale)
+    if (args.export && !token) throw new Error('--export needs the admin token (--token-file): anonymous reads can come from the edge cache')
 
     const rows = copy ? JSON.parse(fs.readFileSync(path.join(args.from, 'assets.json'), 'utf8')) : await selectAll(args.api, 'threepipe_assets', {token})
     const links = copy ? JSON.parse(fs.readFileSync(path.join(args.from, 'links.json'), 'utf8')) : await selectAll(args.api, 'threepipe_asset_links', {token})
     console.log(`${rows.length} rows and ${links.length} links ${copy ? `from ${args.from}` : `in ${args.api}`}`)
     if (args.export) {
         save(args.export, rows, links)
-        console.log(`saved to ${args.export} (assets.json, links.json); nothing written to the catalog`)
+        console.log(`saved to ${args.export} (assets.json, links.json, export.json); nothing written to the catalog. Keep it until the read-back after --apply passes`)
     }
     // rows written by POST /api/v1/catalog/assets (a key) are in the new shape: their files are in the files table, not here
     const converted = rows.filter(r => r.key)
@@ -193,9 +265,12 @@ async function main() {
     console.log(`sources after: ${JSON.stringify(count(assets, a => a.source))}`)
     console.log(`moved to another key: ${m.moved.length} (${JSON.stringify(count(m.moved, ([a, b]) => `${a.split('/')[0]} → ${b.split('/')[0]}`))})`)
     console.log(`name collisions: ${m.collisions.length}${m.collisions.length ? '\n  ' + m.collisions.join('\n  ') : ''}`)
+    console.log(`bucket copies of others' models: ${m.copies.length}${m.copies.length ? '\n  ' + m.copies.join('\n  ') : ''}`)
+    console.log(`licences from notes: ${m.licences.length}${m.licences.length ? '\n  ' + m.licences.join('\n  ') : ''}`)
+    console.log(`environments with a single file as the default (was a zip): ${m.defaults.length} (${JSON.stringify(count(m.defaults, d => d.split(': ')[1]))})`)
     console.log(`embedded textures out of the asset list: ${m.texturesMoved} rows → ${m.partRows} parts of ${assets.filter(a => a.parts.length).length} models (${JSON.stringify(count(assets.flatMap(a => a.parts), p => p.role ?? 'none'))})`)
-    console.log(`links: ${links.length} → ${m.links.length}: ${m.linksDropped} model-uses-texture links dropped (parts now), ${m.linksRewritten} rewritten to new keys, ${m.linksDangling} dangling dropped`)
-    console.log(`files rows: ${files}; tags rows: ${tags} (${new Set(assets.flatMap(a => a.tags)).size} distinct)`)
+    console.log(`links: ${links.length} → ${m.links.length}: ${m.linksDropped} model-uses-texture links dropped (parts now), ${m.linksRewritten} rewritten (keys, relation names), ${m.linksDangling} dangling dropped; relations ${JSON.stringify(count(m.links, l => l.relation))}`)
+    console.log(`files rows: ${files} (${JSON.stringify(count(assets.flatMap(a => a.files), f => `${f.format}${f.variant ? '/' + f.variant : ''}`))}); tags rows: ${tags} (${new Set(assets.flatMap(a => a.tags)).size} distinct)`)
     console.log(`status: ${JSON.stringify(count(assets, a => a.status))}; commercial: ${JSON.stringify(count(assets, a => a.commercial))}; attribution: ${JSON.stringify(count(assets, a => a.attribution))}`)
     console.log(`request bodies: ${(JSON.stringify(assets).length / 1e6).toFixed(1)} MB in all`)
     if (problems.length) console.log(`problems (nothing is written for these rows):\n  ${problems.join('\n  ')}`)
@@ -230,25 +305,34 @@ async function main() {
     }
     const start = Date.now()
     // what is in the tables now (the deployed schema: `source`, the old values until this has run)
-    const target = await selectAll(args.api, 'threepipe_assets', {token, select: 'id,source,name'})
+    const target = await selectAll(args.api, 'threepipe_assets', {token, select: 'id,source,name,key'})
+    const exportIds = new Set(rows.map(r => r.id))
     const newKeys = new Set(assets.map(a => `${a.source}/${a.name}`)), newIds = new Map(assets.map(a => [a.id, `${a.source}/${a.name}`]))
-    // a row whose id an asset takes under another key goes first (the asset is written with that id)
+    // the keys of the export that no asset has now (old set keys, textures): their files, tags, parts and links go
+    const goneKeys = new Set(rows.map(r => `${r.set_name ?? r.source}/${r.name}`).filter(k => !newKeys.has(k)))
+    // a row of the old shape (no key) that is not in the export was written after it: export again, nothing is deleted
+    const unexported = target.filter(t => !t.key && !exportIds.has(t.id))
+    if (unexported.length) throw new Error(`${unexported.length} rows of the old shape are not in the export (written after it, e.g. ${unexported[0].source}/${unexported[0].name}): export again; nothing written`)
+    // a row whose id an asset takes under another key goes first (the asset is written with that id); only rows of the export
     const first = target.filter(t => newIds.has(t.id) && newIds.get(t.id) !== `${t.source}/${t.name}`)
     await deleteWhere('threepipe_assets', 'id', first.map(t => t.id))
     const failures = await writeAssets(args.api, token, assets)
-    if (failures.length) throw new Error(`${failures.length} requests failed (nothing else deleted; run again):\n  ${failures.join('\n  ')}`)
-    // the rows no asset replaced in place (old keys, textures), and the files, tags and parts of keys that are gone. Not
-    // those deleted first: their ids are the new rows' now
-    const leftover = target.filter(t => !newKeys.has(`${t.source}/${t.name}`) && !newIds.has(t.id))
+    if (failures.length) throw new Error(`${failures.length} requests failed (nothing else deleted; run again):\n  ${failures.map(f => f.message).join('\n  ')}`)
+    // the rows of the export no asset replaced in place (old keys, textures). Not those deleted first: their ids are the
+    // new rows' now. Rows not from the export (inserts since the first run) stay.
+    const leftover = target.filter(t => exportIds.has(t.id) && !newKeys.has(`${t.source}/${t.name}`) && !newIds.has(t.id))
     await deleteWhere('threepipe_assets', 'id', leftover.map(t => t.id))
     for (const table of ['threepipe_asset_files', 'threepipe_asset_tags', 'threepipe_asset_parts']) {
-        const stale = [...new Set((await selectAll(args.api, table, {token, select: 'asset'})).map(r => r.asset))].filter(k => !newKeys.has(k))
+        const stale = [...new Set((await selectAll(args.api, table, {token, select: 'asset'})).map(r => r.asset))].filter(k => goneKeys.has(k))
         await deleteWhere(table, 'asset', stale)
     }
-    // the links: all of them again, by the new keys
-    await admin('threepipe_asset_links', 'delete', {where: 'id != \'\''})
+    // the links: the export's that are dropped (a texture's, a duplicate) and any to or from a key that is gone; then the
+    // export's links by the new keys (REPLACE: the same id, or the same from, relation and to). Others' links stay.
+    await deleteWhere('threepipe_asset_links', 'id', m.dropLinkIds)
+    const staleLinks = (await selectAll(args.api, 'threepipe_asset_links', {token, select: 'id,from_asset,to_asset'})).filter(l => goneKeys.has(l.from_asset) || goneKeys.has(l.to_asset))
+    await deleteWhere('threepipe_asset_links', 'id', staleLinks.map(l => l.id))
     for (let i = 0; i < m.links.length; i += 24) await admin('threepipe_asset_links', 'insert', {values: m.links.slice(i, i + 24), or: 'REPLACE'})
-    console.log(`${assets.length} assets written, ${first.length + leftover.length} old rows deleted, ${m.links.length} links in ${((Date.now() - start) / 1000).toFixed(1)} s`)
+    console.log(`${assets.length} assets written, ${first.length + leftover.length} old rows deleted, ${m.dropLinkIds.length + staleLinks.length} old links deleted, ${m.links.length} links in ${((Date.now() - start) / 1000).toFixed(1)} s`)
     if (args.purge) console.log(await purgeCatalog(args.api, token))
 
     // every asset read back through the API and compared with what was written; the counts of the tables
@@ -263,9 +347,35 @@ async function main() {
     }))
     const after = await selectAll(args.api, 'threepipe_assets', {token, select: 'id,source,name,key'})
     const ids = after.filter(r => newIds.get(r.id) === r.key).length
+    const others = after.filter(r => !newIds.has(r.id) && !newKeys.has(r.key))
     // what differs, by field (a row already in the target under its key keeps its own id and created)
     const fields = count(wrong.flatMap(w => w.slice(w.indexOf(': ') + 2).split('; ').map(d => d.split(/[: (]/)[0])), x => x)
     console.log(`read back: ${assets.length - wrong.length} of ${assets.length} assets as written${wrong.length ? `; different: ${JSON.stringify(fields)}, e.g.\n  ${wrong.slice(0, 20).join('\n  ')}` : ''}`)
-    console.log(`the table: ${after.length} rows (${after.filter(r => !r.key).length} without a key), ${ids} with the id of the row they come from`)
-    process.exit(wrong.length || after.length !== assets.length ? 1 : 0)
+    console.log(`the table: ${after.length} rows (${after.filter(r => !r.key).length} without a key), ${ids} with the id of the row they come from, ${others.length} not from the export (inserts since, kept)`)
+    process.exit(wrong.length || after.length - others.length !== assets.length ? 1 : 0)
+}
+
+/**
+ * --convert: rows built before 2026-12-10 (catalog.json with `set_name`, kinds scene/hdri, links by the old keys) in the
+ * shape assets:insert takes, by the migration's own rules (migrateRows): written to <to>/catalog.json with the rows'
+ * other fields (previews, linked) kept. A link to an asset outside the file is a problem: convert it with its rows.
+ */
+function convert(file, to) {
+    if (!to) throw new Error('--convert <catalog.json> needs --to <dir>')
+    const catalog = JSON.parse(fs.readFileSync(file, 'utf8'))
+    const m = migrateRows(catalog.rows, catalog.links ?? [])
+    const problems = [...m.problems]
+    for (const row of m.rows) {
+        const {id, problems: p} = toAsset(row)
+        if (p.length) problems.push(`${id}: ${p.join('; ')}`)
+    }
+    console.log(`${catalog.rows.length} rows → ${m.rows.length} assets (${m.moved.length} re-keyed, ${m.kindChanges.length} kinds changed), ${m.links.length} links`)
+    if (problems.length) {
+        console.log(`problems, nothing written:\n  ${problems.join('\n  ')}`)
+        process.exit(1)
+    }
+    fs.mkdirSync(to, {recursive: true})
+    const rows = m.rows.map(r => ({...r, parts: r.parts?.length ? r.parts : undefined}))
+    fs.writeFileSync(path.join(to, 'catalog.json'), JSON.stringify({rows, links: m.links.map(l => ({from_asset: l.from_asset, relation: l.relation, to_asset: l.to_asset})), failed: catalog.failed ?? [], converted_from: file}, null, 2))
+    console.log(`written to ${path.join(to, 'catalog.json')}: npm run assets:insert -- --out ${to} --remote`)
 }

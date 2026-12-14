@@ -39,6 +39,9 @@ import draco3d from 'draco3dgltf'
 import {MeshoptDecoder, MeshoptEncoder} from 'meshoptimizer'
 import sharp from 'sharp'
 import {ambientcgPreviewFiles} from './ambientcg.mjs'
+import {stageFolder} from './a-folders.mjs'
+import {BUCKET_FOLDER_TAGS, BUCKET_MODELS, bucketName} from './bucket-models.mjs'
+import {extensionOf, singleFileDefault, spdxOf} from './catalog-tables.mjs'
 import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
 import {sizeFacet, unknownFacets} from './facets.mjs'
@@ -225,16 +228,21 @@ function tagsOf(tags, root) {
     return [...out].sort()
 }
 
-/** The format of a Khronos sample variant: `glTF-Draco` is `draco`, `glTF-Binary` is `glb`. */
-function khronosFormat(variant) {
-    return {'glTF-Binary': 'glb', glTF: 'gltf', 'glTF-Embedded': 'gltf-embedded', 'glTF-KTX-BasisU': 'ktx2'}[variant] ?? variant.replace(/^glTF-/, '').toLowerCase()
+/**
+ * A Khronos sample's version as a file: `format` the file's extension, `variant` the version's name without glTF
+ * (glTF-Draco → draco, glTF-KTX-BasisU → ktx2, glTF-Binary-KTX-ETC1S-Draco → ktx2-etc1s-draco; glTF and glTF-Binary are
+ * the plain files: none).
+ */
+function khronosFile(version, file) {
+    const variant = version.replace(/^glTF(-Binary)?-?/, '').toLowerCase().replace('ktx-basisu', 'ktx2').replace(/^ktx-/, 'ktx2-')
+    return {format: path.extname(file).slice(1).toLowerCase(), ...variant ? {variant: variant === 'embedded' ? 'embedded' : variant} : {}}
 }
 
-/** Tags for what lists filter on in the files of an asset: compressed formats and levels of detail */
+/** Tags for what lists filter on in the files of an asset: compressed versions and levels of detail */
 function fileTags(files) {
-    const out = files.map(f => f.format).filter(f => ['draco', 'ktx2', 'meshopt', 'quantized'].includes(f))
+    const out = files.flatMap(f => (f.variant ?? '').split('-')).filter(v => ['draco', 'ktx2', 'meshopt', 'quantized'].includes(v))
     if (files.some(f => f.lod > 0)) out.push('lods')
-    return out
+    return [...new Set(out)]
 }
 
 const run = (cmd, ...a) => execFileSync(cmd, a, {stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 28}).trim()
@@ -294,37 +302,25 @@ function* khronos() {
         yield {
             source: 'khronos', name: m.name, label: m.label, tags: m.tags ?? [],
             license: license?.license, authors: license?.authors,
-            source_url: `https://github.com/KhronosGroup/glTF-Sample-Assets/tree/${sha}/Models/${m.name}`, links: [],
+            source_url: `https://github.com/KhronosGroup/glTF-Sample-Assets/tree/${sha}/Models/${encodeURIComponent(m.name)}`, links: [],
             file: path.join(dir, 'Models', m.name, variant, m.variants[variant]),
             changes: null,
             images: imagesIn(path.join(dir, 'Models', m.name, 'screenshot'), f => f.replace(IMAGE, '').replace(/^screenshot-?/, '') || 'screenshot'),
             // the other versions Khronos has (Draco, KTX, ...), read from its repository
             files: Object.entries(m.variants).filter(([v]) => v !== variant).map(([v, f]) => ({
-                format: khronosFormat(v), label: v, url: `https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/${sha}/Models/${m.name}/${v}/${f}`,
+                ...khronosFile(v, f), label: v, url: `https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/${sha}/Models/${encodeURIComponent(m.name)}/${v}/${encodeURIComponent(f)}`,
             })),
         }
     }
 }
 
 /**
- * Models that don't load or render right, by their path in the samples bucket: tagged `broken`, the reason in
- * metadata.broken. Fixed later or hidden from lists (`!json_contains(tags, 'broken')`).
+ * Models that don't load or render right, by their path in the samples bucket: the reason in metadata.broken, which makes
+ * the status `broken` (catalog-tables.mjs statusOf; lists show `ok` by default). A list entry says it as `broken`.
  */
 const BROKEN = {
     // demos/classic-watch.glb was here (a dead texture threw on load); it renders right since 2026-11-26
 }
-
-/**
- * Models already in the samples bucket: the rows link to them, the files stay where they are; the set is their top folder.
- * Written by hand: the bucket has no listing here.
- */
-const BUCKET_MODELS = [
-    'demos/classic-watch.glb', 'demos/kira.glb', 'demos/r3f/dflat.glb', 'demos/sponza-ssgi-ssr.glb', 'demos/temple-lines.glb.zip',
-    'demos/webgi/car-scene.glb', 'demos/webgi/classic-watch.glb', 'demos/webgi/engine-ssr-compressed.glb', 'demos/webgi/gi-city-2.glb',
-    'demos/webgi/lights-only-env.glb', 'demos/webgi/robot-2.glb', 'demos/webgi/robot.glb',
-    'minimal/DamagedHelmet/glTF/DamagedHelmet.gltf', 'minimal/Horse.glb',
-    'tests/SpecGlossVsMetalRough.glb', 'tests/bumpmap_normalize_migrate.glb',
-]
 
 /** The GLB in a zip, to read it: gltf-transform reads a GLB or a glTF only. */
 function unzipped(url, name) {
@@ -338,16 +334,21 @@ function unzipped(url, name) {
     return path.join(dir, fs.readdirSync(dir).find(f => /\.(glb|gltf)$/.test(f)))
 }
 
-/** threepipe's own folders of the buckets: their assets have the source threepipe, and a tag that tells them apart */
-const THREEPIPE_FOLDERS = {models: null, scenes: null, demos: 'demo', minimal: 'minimal', tests: 'test'}
-
+/**
+ * The models already in the samples bucket (bucket-models.mjs): the rows link to them where they are. threepipe's own
+ * are source threepipe; copies of others' models have their maker's source, licence and credit, and a copy of an asset
+ * the catalog has from its source is hidden with a `variant_of` link to it. The tag of the folder tells them apart.
+ */
 function* bucket() {
-    for (const file of BUCKET_MODELS) {
-        const name = file.replace(/^(demos|minimal|tests)\//, '').replace(/\/glTF\/.*$/, '').replace(/(\.glb)?\.[^.]+$/, '').replaceAll('/', '-')
-        const folder = file.split('/')[0], tag = THREEPIPE_FOLDERS[folder]
+    for (const b of BUCKET_MODELS) {
+        const name = b.name ?? bucketName(b.file)
+        const folder = b.file.split('/')[0], tag = BUCKET_FOLDER_TAGS[folder]
+        const source = b.source ?? 'threepipe'
         yield {
-            source: folder in THREEPIPE_FOLDERS ? 'threepipe' : folder, folder, name, label: name.replaceAll('-', ' '), tags: tag ? [tag] : [],
-            links: [], file: `${SAMPLES}/${file}`, linked: true, read: file.endsWith('.zip') ? unzipped(`${SAMPLES}/${file}`, name) : undefined, changes: null,
+            relations: b.variant_of ? [['variant_of', b.variant_of]] : undefined,
+            source, folder, name, label: name.replaceAll('-', ' '), tags: tag ? [tag] : [],
+            license: b.license, authors: b.authors, source_url: b.source_url, license_note: b.license_note, markers: b.hidden ? {hidden: b.hidden} : undefined,
+            links: [], file: `${SAMPLES}/${b.file}`, linked: true, read: b.file.endsWith('.zip') ? unzipped(`${SAMPLES}/${b.file}`, name) : undefined, changes: null,
         }
     }
 }
@@ -481,6 +482,15 @@ async function crawlTileset(url, dir) {
     return [...files]
 }
 
+/**
+ * A list entry's status markers: `wip` (shows, but not right yet: a threepipe issue), `broken` (doesn't load or render),
+ * `hidden` (left out of lists), each the reason; metadata.<status> on the row sets its status (catalog-tables statusOf)
+ */
+const markersOf = a => {
+    const m = Object.fromEntries(['broken', 'wip', 'hidden'].filter(k => a[k]).map(k => [k, a[k]]))
+    return Object.keys(m).length ? m : undefined
+}
+
 /** The entries of the lists, fetched to --src: {file, extra: [paths next to it], sourceZip, ...row fields}. */
 async function* lists() {
     for (const listFile of fs.readdirSync(LISTS).filter(f => f.endsWith('.json') && (!args.list || f === args.list || f === args.list + '.json')).sort()) {
@@ -504,7 +514,7 @@ async function* lists() {
                 yield {
                     kind: a.kind ?? 'model', source, folder, name, label: a.label ?? name, tags: [...a.tags ?? [], ...list.tag ? [list.tag] : []],
                     license: a.license ?? null, license_note: a.license_note, authors: a.authors, source_url: a.source_url ?? a.url,
-                    links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, wip: a.wip,
+                    links: a.links ?? [], changes: a.changes ?? null, file: a.url, linked: true, markers: markersOf(a),
                     // other files of the asset (the source .blend of a converted GLB): metadata.files after the default
                     files: a.alt_files ?? [],
                 }
@@ -533,8 +543,8 @@ async function* lists() {
                 links: a.links ?? [], changes: a.changes ?? null, file, extra, sourceZip, tileset: a.crawl === 'tileset',
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
                 link: a.link ? a.url : undefined,
-                // `wip`: why it doesn't render right yet (a threepipe issue); the row gets the tag `wip`
-                wip: a.wip,
+                // `wip`, `broken`, `hidden`: why (metadata.<status>, which sets the row's status)
+                markers: markersOf(a),
             }
         }
     }
@@ -584,7 +594,7 @@ async function* manifestRows(a, list) {
         const {recipe, ...metadata} = c.metadata ?? {}
         yield {
             ...common, fromManifest: true, kind: 'page', source, folder: folderOf(c.set_name), name: c.name, label: c.label ?? c.name,
-            tags: [...new Set([...(c.tags ?? []).filter(t => t !== 'page'), 'gallery', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: 'page', url: c.url}],
+            tags: [...new Set([...(c.tags ?? []).filter(t => t !== 'page'), 'gallery', ...tag])], url: c.url, size: null, triangles: null, files: [{default: true, format: extensionOf(c.url) ?? 'html', url: c.url}],
             extra: {...metadata, recipe, page_url: c.url},
             uses: items.map(p => `${source}/${p.name}`),
         }
@@ -615,8 +625,9 @@ const ZIP_RATIO = 0.75
 const ZIP_DATE = new Date('2026-01-01T00:00:00Z')
 
 /**
- * A file the catalog doesn't read: where it goes in the bucket (as it is, zipped, or a folder with the source's layout),
- * its size and what can be counted without loading it. The render page counts the rest.
+ * A file the catalog doesn't read: where it is hosted (as it is, zipped, or a folder with the source's layout), its size
+ * and what can be counted without loading it. The render page counts the rest. A copy goes to an a/ folder of its own
+ * (`m.hosting` 'a': <out>/a/<id>/, a-folders.mjs) or, for the groups of before, the samples bucket (<out>/samples/).
  */
 function addOther(m, fields) {
     const format = formatOf(m.file)
@@ -624,61 +635,69 @@ function addOther(m, fields) {
     const srcDir = path.dirname(m.file)
     const all = [root, ...m.extra]
     const rawSize = all.reduce((n, rel) => n + fs.statSync(path.join(srcDir, rel)).size, 0)
-    let modelPath, stored, zipped = false
+    // what is stored: [{path (in the folder), from | bytes}], and the path of the file to open
+    let stored, rootPath, zipped = false, layout = false
     if (m.link) { // linked where it is: nothing to copy
-        modelPath = `${m.folder}/${m.name}/${root}`
         stored = []
+        rootPath = root
     } else if (m.sourceZip && !NO_ZIP.has(format)) { // the source's own zip, as it is
-        modelPath = `${m.folder}/${path.basename(m.sourceZip)}`
-        stored = [[m.sourceZip, path.join(args.out, 'samples', modelPath)]]
+        rootPath = path.basename(m.sourceZip)
+        stored = [{path: rootPath, from: m.sourceZip}]
         zipped = true
     } else if (m.tileset || NO_ZIP.has(format) && all.length > 1) { // a folder, with the source's layout
-        modelPath = `${m.folder}/${m.name}/${root}`
-        stored = all.map(rel => [path.join(srcDir, rel), path.join(args.out, 'samples', m.folder, m.name, rel)])
+        rootPath = root
+        stored = all.map(rel => ({path: rel, from: path.join(srcDir, rel)}))
+        layout = true
     } else {
         const zip = NO_ZIP.has(format) ? undefined : Buffer.from(zipSync(Object.fromEntries(all.map(rel =>
             [rel, [fs.readFileSync(path.join(srcDir, rel)), {mtime: ZIP_DATE}]])), {level: 9}))
         if (zip && (all.length > 1 || zip.byteLength <= rawSize * ZIP_RATIO)) {
-            modelPath = `${m.folder}/${root}.zip`
-            fs.mkdirSync(path.join(args.out, 'samples', m.folder), {recursive: true})
-            fs.writeFileSync(path.join(args.out, 'samples', modelPath), zip)
-            stored = []
+            rootPath = `${root}.zip`
+            stored = [{path: rootPath, bytes: zip}]
             zipped = true
         } else {
-            modelPath = `${m.folder}/${root}`
-            stored = [[m.file, path.join(args.out, 'samples', modelPath)]]
+            rootPath = root
+            stored = [{path: root, from: m.file}]
         }
     }
-    for (const [from, to] of stored) {
-        fs.mkdirSync(path.dirname(to), {recursive: true})
-        fs.copyFileSync(from, to)
+    let url
+    if (m.link) url = m.link
+    else if (m.hosting === 'a') url = stageFolder(args.out, stored).url(rootPath)
+    else { // the samples bucket: <folder>/<file>, or <folder>/<name>/ for a folder
+        const prefix = layout ? `${m.folder}/${m.name}` : m.folder
+        const usedPath = `${prefix}/${rootPath}`.toLowerCase()
+        if (paths.has(usedPath)) throw new Error(`${prefix}/${rootPath}: this path is already used by ${paths.get(usedPath)}`)
+        paths.set(usedPath, m.name)
+        for (const f of stored) {
+            const to = path.join(args.out, 'samples', prefix, f.path)
+            fs.mkdirSync(path.dirname(to), {recursive: true})
+            if (f.bytes) fs.writeFileSync(to, f.bytes)
+            else fs.copyFileSync(f.from, to)
+        }
+        url = `${SAMPLES}/${`${prefix}/${rootPath}`.split('/').map(encodeURIComponent).join('/')}`
     }
-    const usedPath = modelPath.toLowerCase()
-    if (!m.link && paths.has(usedPath)) throw new Error(`${modelPath}: this path is already used by ${paths.get(usedPath)}`)
-    paths.set(usedPath, m.name)
-    const size = m.link ? rawSize : zipped || !stored.length || stored.length === 1 ? fs.statSync(path.join(args.out, 'samples', modelPath)).size :
-        stored.reduce((n, [, to]) => n + fs.statSync(to).size, 0)
-    const url = m.link ?? `${SAMPLES}/${modelPath.split('/').map(encodeURIComponent).join('/')}`
+    const sizes = stored.map(f => f.bytes?.byteLength ?? fs.statSync(f.from).size)
+    const size = m.link ? rawSize : sizes.reduce((n, v) => n + v, 0)
     const tags = new Set(m.tags)
-    if (m.wip) tags.add('wip')
     if (TILES.has(format)) tags.add('tiles3d')
     if (POINTS.has(format)) tags.add('pointcloud')
     if (SPLATS.has(format)) tags.add('splat')
     // a zip says which file in it to open; `count`: how many files it is; `load_as` the extension to load it with, when the
-    // url's own doesn't pick the loader (a tileset.json would load as JSON)
-    const file = {default: true, format, url, size, ...format === 'tileset' ? {load_as: 'tileset'} : {}, ...zipped ? {zip: true, entry: m.sourceZip ? path.relative(path.join(path.dirname(m.sourceZip), 'unzipped'), m.file) : root} : {},
+    // url's own doesn't pick the loader (a tileset.json would load as JSON). `format` is the extension of the url.
+    const file = {default: true, format: zipped ? 'zip' : format === 'tileset' ? 'json' : format, url, size, ...format === 'tileset' ? {load_as: 'tileset'} : {},
+        ...zipped ? {zip: true, entry: m.sourceZip ? path.relative(path.join(path.dirname(m.sourceZip), 'unzipped'), m.file) : root} : {},
         ...all.length > 1 ? {count: all.length} : {}}
     const metadata = {
         // a .splat file is 32 bytes per splat (position, scale, colour, rotation)
         ...format === 'splat' ? {splats: Math.floor(fs.statSync(m.file).size / 32)} : {},
         ...m.tileset ? {tiles: m.extra.filter(rel => !rel.endsWith('.json')).length + (root.endsWith('.json') ? 0 : 1)} : {},
         ...m.license_note ? {license_note: m.license_note} : {},
-        ...m.wip ? {wip: m.wip} : {},
+        ...m.markers,
     }
     return {...fields, metadata: JSON.stringify(metadata), screenshots: '[]', tags: JSON.stringify([...tags].sort()), links: JSON.stringify(m.links ?? []),
-        files: JSON.stringify([file]), kind: m.kind ?? 'model', url, previews: `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
+        files: JSON.stringify([file]), kind: m.kind ?? 'model', url, previews: m.hosting === 'a' ? `p/samples/${m.source}/${m.name}` : `p/samples/${m.folder}/${slugOf(m.name)}`, linked: !!m.link, size,
         // counted on the render page, except a tileset (what it loads depends on the view) and splats (counted above)
-        triangles: null, poly: null, measure: format !== 'tileset' && !SPLATS.has(format), over_limit: !m.link && Math.max(...(zipped ? [size] : stored.map(([, to]) => fs.statSync(to).size))) > MAX_BYTES,
+        triangles: null, poly: null, measure: format !== 'tileset' && !SPLATS.has(format), over_limit: !m.link && Math.max(0, ...sizes) > MAX_BYTES,
         changes: [m.changes, zipped && !m.sourceZip ? `zipped (${(rawSize / 1e6).toFixed(1)} to ${(size / 1e6).toFixed(1)} MB${all.length > 1 ? `, ${all.length} files in one request` : ''})` : null].filter(Boolean).join('; ') || null}
 }
 
@@ -803,12 +822,16 @@ async function* ambientcgHdris() {
     for (const {a, downloads} of await ambientcgAssets('HDRI')) {
         const list = downloads.sort((x, y) => resolutionOrder(x.attribute) - resolutionOrder(y.attribute))
             .map(d => ({format: 'zip', load_as: AMBIENTCG_LOAD_AS, resolution: d.attribute.toLowerCase(), url: d.url, size: d.size}))
-        const main = list.find(f => f.resolution === HDRI_DEFAULT_RES) ?? list[0]
-        if (!main) continue
+        const zip = list.find(f => f.resolution === HDRI_DEFAULT_RES) ?? list[0]
+        if (!zip) continue
+        // its preview EXRs too: single files (the downloads are zips). The default is the single EXR nearest 2k (any app's
+        // setEnvironmentMap opens it), the zips stay files (catalog-tables singleFileDefault)
+        const files = singleFileDefault([{default: true, ...zip}, ...list.filter(f => f !== zip), ...ambientcgPreviewFiles(a)], HDRI_DEFAULT_RES)
+        const main = files[0]
+        main.size ??= parseInt((await fetchRetry(main.url, {method: 'HEAD', headers: API_HEADERS})).headers.get('content-length')) || undefined
         // ambientCG doesn't normalise its HDRIs (some are 30x darker than others): their previews are exposed from their own brightness
-        // its preview EXRs too: single files (the downloads are zips)
-        yield {...ambientcgRow(a), kind: 'environment', autoExposure: true, url: main.url, size: main.size, files: [{default: true, ...main}, ...list.filter(f => f !== main), ...ambientcgPreviewFiles(a)],
-            width: resolutionOrder(main.resolution) * 1024, height: resolutionOrder(main.resolution) * 512}
+        yield {...ambientcgRow(a), kind: 'environment', autoExposure: true, url: main.url, size: main.size, files,
+            width: main.width ?? resolutionOrder(main.resolution) * 1024, height: main.height ?? resolutionOrder(main.resolution) * 512}
     }
 }
 
@@ -874,9 +897,11 @@ function* research() {
         const file = path.join(gltf, chosen)
         const yaml = fs.readFileSync(path.join(dir, 'scenes', id, 'gltf/conversion.yaml'), 'utf8')
         const {links, authors} = parseSceneReadme(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))
+        // a licence the README writes as a note ("CC0-1.0; environment map CC-BY-3.0"): its SPDX expression, the note kept
+        const {license, note} = spdxOf(licenses[id] ?? /^\s*license:\s*"([^"]+)"/m.exec(yaml)?.[1])
         yield {
             source: 'gltf-research-scenes', name: id, label: /^# (.+)$/m.exec(fs.readFileSync(path.join(dir, 'scenes', id, 'README.md'), 'utf8'))?.[1] ?? id,
-            tags: ['research'], license: licenses[id] ?? /^\s*license:\s*"([^"]+)"/m.exec(yaml)?.[1], authors,
+            tags: ['research'], license: license ?? null, license_note: note, authors,
             source_url: `https://github.com/ErfanMo77/gltf-research-scenes/tree/${RESEARCH_TAG}/scenes/${id}`, links, file, changes: null,
             images: researchThumbnail(id),
         }
@@ -918,9 +943,15 @@ const rows = [], failed = []
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
 const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials}
+/**
+ * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
+ * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models).
+ */
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'samples', 'poly-haven': 'samples', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
+        m.hosting = HOSTING[group]
         if (args.only && args.only !== m.name && args.only !== slugOf(m.name)) continue
         m.label ??= m.name
         m.name = slugOf(m.name)
@@ -928,12 +959,16 @@ for (const [group, list] of Object.entries(groups)) {
         const unique = `${m.source}/${m.name.toLowerCase()}`
         if (names.has(unique)) throw new Error(`${m.source}/${m.name}: this name is already used by ${names.get(unique)}`)
         names.set(unique, m.label)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, wip, ...fields} = m
+        // links to other assets the source of the row gives: [[relation, key]]
+        for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
         delete fields.license_note // in metadata, for a file of a list
         delete fields.folder // where its files are in the buckets, in their URLs
+        delete fields.hosting
+        delete fields.relations
         try {
             if (m.fromManifest) {
                 rows.push(manifestRow(m, fields))
@@ -945,7 +980,7 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // a linked zip is classified by the file in it (read), and published at its own url (file)
             if (!/\.(glb|gltf)$/i.test(read ?? file)) {
-                rows.push(addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, wip}, fields))
+                rows.push(addOther({...m, file, extra: extra ?? [], sourceZip, tileset, link, markers}, fields))
                 continue
             }
             const doc = await io.read(read ?? file)
@@ -958,16 +993,23 @@ for (const [group, list] of Object.entries(groups)) {
             if (credit?.author) fields.authors = m.authors = [credit.author]
             if (credit?.source) fields.source_url = m.source_url = credit.source
             const root = doc.getRoot()
-            // a GLB directly under its folder; the files of a glTF stay together, as in the source
+            // a GLB directly under its folder; the files of a glTF stay together, as in the source. A copy hosted in an a/
+            // folder of its own (m.hosting 'a') is made in a staging folder first: its id comes from its files
             const several = !linked && !pack && file.endsWith('.gltf')
-            const modelPath = linked ? file.slice(SAMPLES.length + 1) : several ?
+            const aHosted = !linked && m.hosting === 'a'
+            const modelPath = linked ? file.slice(SAMPLES.length + 1) : aHosted ? (several ? path.basename(file) : `${slugOf(path.parse(file).name)}.glb`) : several ?
                 `${m.folder}/${m.name}/${path.basename(path.dirname(file))}/${path.basename(file)}` : `${m.folder}/${slugOf(path.parse(file).name)}.glb`
-            const usedPath = modelPath.toLowerCase() // a case-only difference is one file on a Mac disk
-            if (paths.has(usedPath)) throw new Error(`${modelPath}: this path is already used by ${paths.get(usedPath)}`)
-            paths.set(usedPath, m.name)
-            const url = linked ? file : `${SAMPLES}/${modelPath.split('/').map(encodeURIComponent).join('/')}`
-            const previews = `p/samples/${modelPath.replace(/(\.glb)?\.[^./]+$/, '').split('/').map(slugOf).join('/')}`
-            const dest = path.join(args.out, 'samples', modelPath)
+            if (!aHosted) {
+                const usedPath = modelPath.toLowerCase() // a case-only difference is one file on a Mac disk
+                if (paths.has(usedPath)) throw new Error(`${modelPath}: this path is already used by ${paths.get(usedPath)}`)
+                paths.set(usedPath, m.name)
+            }
+            // the previews: p/samples/<source>/<name>/ for an a/ copy; the model's path in the samples bucket for the others
+            // (the URLs they have); a linked file elsewhere, p/samples/<source>/<name>/ too
+            const previews = aHosted || linked && !file.startsWith(SAMPLES + '/') ? `p/samples/${m.source}/${m.name}` :
+                `p/samples/${modelPath.replace(/(\.glb)?\.[^./]+$/, '').split('/').map(slugOf).join('/')}`
+            const staging = path.join(args.out, '.staging', m.source, m.name)
+            const dest = aHosted ? path.join(staging, modelPath) : path.join(args.out, 'samples', modelPath)
             if (several) fs.cpSync(path.dirname(file), path.dirname(dest), {recursive: true})
             else if (pack) { // one GLB with WebP textures, from a glTF of several files
                 fs.mkdirSync(path.dirname(dest), {recursive: true})
@@ -983,10 +1025,18 @@ for (const [group, list] of Object.entries(groups)) {
                 fs.writeFileSync(dest, await io.writeBinary(doc))
                 m.changes = fields.changes = `compressed to fit the upload limit, ${(was / 1e6).toFixed(0)} to ${(fs.statSync(dest).size / 1e6).toFixed(0)} MB: ${steps.join(', ')}`
             }
+            let url = linked ? file : `${SAMPLES}/${modelPath.split('/').map(encodeURIComponent).join('/')}`
+            if (aHosted) {
+                const staged = fs.readdirSync(staging, {recursive: true, withFileTypes: true}).filter(f => f.isFile())
+                    .map(f => ({path: path.relative(staging, path.join(f.parentPath, f.name)).split(path.sep).join('/'), from: path.join(f.parentPath, f.name)}))
+                url = stageFolder(args.out, staged).url(modelPath)
+                fs.rmSync(staging, {recursive: true, force: true})
+            }
             // a glTF is several files: all of them; a linked one is measured as the same model in one file
-            const sizes = several ? fs.readdirSync(path.dirname(dest), {recursive: true, withFileTypes: true}).filter(f => f.isFile()).map(f => fs.statSync(path.join(f.parentPath, f.name)).size) : []
+            const localFile = aHosted ? path.join(args.out, 'a', new URL(url).pathname.split('/')[2], modelPath) : dest
+            const sizes = several ? fs.readdirSync(path.dirname(localFile), {recursive: true, withFileTypes: true}).filter(f => f.isFile()).map(f => fs.statSync(path.join(f.parentPath, f.name)).size) : []
             const size = several ? sizes.reduce((n, v) => n + v, 0) :
-                !linked ? fs.statSync(dest).size : file.endsWith('.gltf') ? (await io.writeBinary(doc)).byteLength :
+                !linked ? fs.statSync(localFile).size : file.endsWith('.gltf') ? (await io.writeBinary(doc)).byteLength :
                     parseInt((await fetch(file, {method: 'HEAD'})).headers.get('content-length'))
             // the upload limit is per file, and a linked model isn't uploaded
             const overLimit = !linked && (several ? Math.max(...sizes) : size) > MAX_BYTES
@@ -999,10 +1049,10 @@ for (const [group, list] of Object.entries(groups)) {
             const triangles = sceneTriangles(root)
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
-            const broken = BROKEN[modelPath]
-            const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files), ...broken ? ['broken'] : []])].sort()
+            const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
+            const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs)
-            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...broken ? {broken} : {}, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: 'model', url, previews, linked, size, triangles,
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
                 textures: root.listTextures().length, animations: root.listAnimations().length,
                 extensions: JSON.stringify(root.listExtensionsUsed().map(e => e.extensionName)), poly: polyClass(triangles), over_limit: overLimit})

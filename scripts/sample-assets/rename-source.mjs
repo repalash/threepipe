@@ -43,7 +43,7 @@ async function call(table, op, body) {
 const rename = id => id.startsWith(args.from + '/') ? args.to + id.slice(args.from.length) : id
 // the new assets and links first, then the old ones go: a failure in between leaves both, never neither
 const failures = await writeAssets(args.api, token, assets.map(a => ({...a, source: args.to})))
-if (failures.length) throw new Error(`nothing deleted, writing failed:\n${failures.join('\n')}`)
+if (failures.length) throw new Error(`nothing deleted, writing failed:\n${failures.map(f => f.message).join('\n')}`)
 const newLinks = uniqueLinks.map(l => ({...Object.fromEntries(LINK_COLUMNS.map(c => [c, l[c]])), from_asset: rename(l.from_asset), to_asset: rename(l.to_asset)}))
 for (let i = 0; i < newLinks.length; i += 24) await call('threepipe_asset_links', 'insert', {values: newLinks.slice(i, i + 24), or: 'REPLACE'})
 await call('threepipe_asset_links', 'delete', {where: `from_asset ~ ${prefix} | to_asset ~ ${prefix}`})

@@ -34,6 +34,9 @@ const {values: args} = parseArgs({options: {
     // when this machine's renders with EXR lighting lose the WebGL context (the macOS VM's virtual GPU does)
     connect: {type: 'string'},
     'connect-host': {type: 'string'},
+    // render on SwiftShader (the CPU) without stopping (as render-catalog's --allow-software). Otherwise a SwiftShader
+    // renderer ends the run: no GPU (a launched Chromium without one, or a VM's GPU that crashed: Chrome falls back silently)
+    'allow-software': {type: 'boolean', default: false},
 }})
 if (!args.out || !args.page) throw new Error('--out and --page are needed')
 const FILES = 'https://files.threepipe.org'
@@ -58,6 +61,9 @@ function envUrl(row) {
     const files = JSON.parse(row.metadata ?? '{}').files ?? []
     const hdr = files.find(f => f.format === 'hdr' && (f.resolution || '').toLowerCase() === '2k') ?? files.find(f => f.format === 'hdr')
     if (hdr) return hdr.url
+    // ambientCG's single files: its default, the LQ preview EXR (1536 x 768)
+    const exr = files.find(f => f.format === 'exr' && f.resolution === '1.5k')
+    if (exr) return exr.url
     if (row.source === 'ambientcg') return `https://acg-media.struffelproductions.com/file/ambientCG-Web/media/hdri-preview/${row.name}/${row.name}_LQ.exr`
     throw new Error('no .hdr file and no known preview EXR')
 }
@@ -67,6 +73,7 @@ const browser = args.connect
     : await chromium.launch({args: ['--use-angle=metal', '--enable-gpu']})
 let done = 0
 const failed = []
+let rendererChecked = false
 for (const row of rows) {
     const dir = path.join(args.out, row.previews)
     if (!args.force && fs.existsSync(path.join(dir, DONE))) continue
@@ -94,6 +101,18 @@ for (const row of rows) {
         const q = new URLSearchParams({hdri: row.source + '/' + row.name, env: url, layout: 'polyhaven', ground: 'checker', exposure: String(stripExposure), tonemap: 'agx', look: 'punchy'})
         await page.goto(`${args.page}/examples/_hdri-studio/index.html?${q}`, {timeout: 120_000})
         await page.waitForFunction(() => !!window.__studio, null, {timeout: parseInt(args.timeout) * 1000})
+        // the GPU, checked on every page: a lost GPU makes the browser fall back to SwiftShader without a word
+        const renderer = await page.evaluate(() => {
+            const gl = window.__viewer.renderManager.webglRenderer.getContext()
+            const info = gl.getExtension('WEBGL_debug_renderer_info')
+            return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+        })
+        if (!rendererChecked) { rendererChecked = true; console.log(`  WebGL: ${renderer}`) }
+        if (/SwiftShader/i.test(renderer) && !args['allow-software']) {
+            console.log(`the browser renders with SwiftShader (${renderer}), no GPU: ending the run. Restart the GPU (the VM) or connect to one, check the WebGL renderer, rerun (it continues)`)
+            await page.close()
+            break
+        }
         await page.addStyleTag({content: '.tp-dfwv, #tweakpaneUiContainer { display: none !important }'})
         // converged: the progressive plugin's own frame count (the studio sets it, studioQuality), not a number of our own
         await page.waitForFunction(() => {

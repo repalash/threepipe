@@ -1,5 +1,5 @@
 {
-    "about": "Objects to preview materials on (shader balls), in the samples bucket. Same fields as viewer-samples.json; alt_files are the other files of an asset (format, url, label).",
+    "about": "Objects to preview materials on (shader balls), in the samples bucket. Same fields as viewer-samples.json; alt_files are the other files of an asset (format: the file's extension; variant: what tells it from the plain file of that format, as draco, studio; url, label).",
     "tag": "shader-ball",
     "assets": [
         {
@@ -10,25 +10,29 @@
             "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-blender.glb",
             "alt_files": [
                 {
-                    "format": "draco",
+                    "format": "glb",
+                    "variant": "draco",
                     "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-draco.glb",
                     "size": 1014292,
                     "label": "Draco (lossy: positions, normals and UVs quantized), exported by Blender"
                 },
                 {
                     "format": "glb",
+                    "variant": "studio",
                     "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio.glb",
                     "size": 6428704,
                     "label": "For material studios: Blender's export with its parts named, Surface (the sphere, which wears the material) and Stand_Body, Stand_Ring, Stand_Cap, Stand_Plate"
                 },
                 {
-                    "format": "draco",
+                    "format": "glb",
+                    "variant": "studio-draco",
                     "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-studio-draco.glb",
                     "size": 1017112,
                     "label": "The studio version with Draco (lossy)"
                 },
                 {
-                    "format": "meshopt",
+                    "format": "glb",
+                    "variant": "meshopt",
                     "url": "https://samples.threepipe.org/blender/shaderball-jesus-sandoval-meshopt.glb",
                     "size": 4070396,
                     "label": "meshopt without quantization (lossless), from Blender's export"

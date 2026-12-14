@@ -3,6 +3,7 @@
 //   aibox browser                                  on the Mac: the GPU browser (its URL is in ~/.aibox/host/browser.url)
 //   npm run dev -- --host 0.0.0.0 --port 8805      here: serves examples/_render-model
 //   npm run assets:render -- --out /tmp/models-out --page <dev server URL> --models <URL of --out, with CORS> [--only A,B] [--force]
+//   (--models: where --out is served before the upload; its samples/ and a/<id>/ folders stand in for the files' URLs)
 //   (without a GPU: --browser launch --chromium <path> --video 0, for the stills only)
 //
 //   ffmpeg                                         here: encodes the frames
@@ -328,8 +329,9 @@ for (const row of catalog.rows) {
             const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
             fs.rmSync(frames, {recursive: true, force: true})
             fs.mkdirSync(frames, {recursive: true})
-            // the uploaded file, or the one in --out (served with CORS) before an upload
-            const model = row.linked || !args.models ? row.url : `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
+            // the uploaded file, or the one in --out (served with CORS) before an upload: <out>/samples/… or <out>/a/<id>/…
+            const model = row.linked || !args.models ? row.url : row.url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${row.url.slice(FILES.length + 3)}` :
+                `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
             await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             let timer

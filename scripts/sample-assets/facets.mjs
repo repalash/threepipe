@@ -18,6 +18,9 @@ export const FACETS = {
     size: ['tiny', 'small', 'medium', 'large', 'huge'],
     material: ['stone', 'marble', 'wood', 'metal', 'plaster', 'brick', 'glass', 'fabric', 'ceramic', 'foliage', 'concrete'],
     palette: ['warm', 'cool', 'neutral', 'white', 'dark', 'saturated'],
+    // the skeleton an avatar has and an animation is made for: a clip plays on every model with its rig tag (Palash,
+    // 2026-12-14: a rig tag on both, and one preview_on link from a clip to the avatar its preview plays it on)
+    rig: ['rocketbox-female', 'rocketbox-male'],
 }
 
 /**
