@@ -17,6 +17,7 @@ import {
     LinearSRGBColorSpace,
     matDefine,
     matDefineBool,
+    TransmissionBlurPass,
     MaterialExtension,
     onChange,
     Matrix3,
@@ -222,6 +223,7 @@ export class SSReflectionPlugin
         const pass = new SSReflectionPluginPass(this.passId, ()=>this.target, this.inlineShaderRayTrace, this.sizeMultiplier)
         pass.rawTarget = ()=>this.rawTarget
         pass.rawFullTarget = ()=>this.rawFullTarget
+        pass.lastFrameTarget = ()=>this._viewer?.getPlugin(ProgressivePlugin)?.target
         pass.normalDepthTexture = ()=>this._viewer?.renderManager.gbufferTarget?.texture
         return pass
     }
@@ -316,6 +318,7 @@ varying vec2 vSsrRoughnessUv;
     onRemove(viewer: ThreeViewer): void {
         this._pass?.denoiser.dispose(viewer.renderManager)
         this._pass?.upsamplePass?.dispose()
+        this._pass?.blurPass?.dispose()
         this._disposeTarget()
         viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         return super.onRemove(viewer)
@@ -458,6 +461,45 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @matDefineBool('SSR_MASK_FRONT_RAYS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
         maskFrontRays = true
 
+    /**
+     * Rough reflections from a blurred copy of the last frame, without noise: one mirror ray per pixel, and the colour
+     * at its hit read from a Gaussian mip chain of the last frame ({@link TransmissionBlurPass}) at the size of the
+     * reflection lobe on screen (roughness^2 x hit distance, see {@link prefilteredBlurScale}). Nothing changes from
+     * frame to frame, so the inline trace does not sparkle in motion and the trace pass needs no denoiser (it is
+     * skipped). The blur is an approximation of the lobe (round, and it can mix colours across depth edges); off, rays
+     * are sampled in the lobe ({@link rayCount}) and averaged over frames. Costs the mip chain of the last frame.
+     */
+    @uiToggle('Prefiltered roughness')
+    @serialize()
+    @matDefineBool('SSR_PREFILTERED', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
+        prefilteredRoughness = false
+
+    /**
+     * {@link prefilteredRoughness}: standard deviation of the blur, in sizes of the reflection lobe on screen.
+     */
+    @uiSlider('Prefiltered blur scale', [0, 2], 0.01)
+    @serialize() @uniform({propKey: 'ssrBlurScale'}) prefilteredBlurScale = 0.5
+
+    /**
+     * {@link prefilteredRoughness}: the Gaussian mip chain of the last frame (created when first needed).
+     */
+    readonly blurPass?: TransmissionBlurPass
+    lastFrameTarget?: ValOrFunc<WebGLRenderTarget|undefined>
+
+    // Writes the mip chain of the last frame for the prefiltered roughness, before the render reads it. Without one (no
+    // last frame yet, or a device that cannot render half float) ssrBlurMaxLod is -1 and the shader reads the last frame
+    // unblurred: sharp, but without noise.
+    private _updateBlur(renderer: IWebGLRenderer) {
+        const source = getOrCall(this.lastFrameTarget)
+        if (!this.blurPass) (this as {blurPass?: TransmissionBlurPass}).blurPass = new TransmissionBlurPass(renderer.renderManager)
+        const blur = this.blurPass!
+        const target = source ? blur.render(renderer, source) : undefined
+        const u = this.uniforms
+        u.tLastFrameBlur.value = target?.texture ?? null
+        u.ssrBlurStepVariance.value = blur.stepVariance
+        u.ssrBlurMaxLod.value = target ? Math.max(0, (target.texture.mipmaps?.length ?? 1) - 1) : -1
+    }
+
     @uiSlider('Mask front rays factor', [-1, 1], 0.01, (that: SSReflectionPluginPass)=>({hidden: () => !that.maskFrontRays}))
     @serialize() @uniform() maskFrontFactor = -0.2
     public readonly passId: IPassID
@@ -494,6 +536,11 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
             },
             uniforms: {
                 tLastFrame: {value: null}, // set in progressive plugin
+                // prefilteredRoughness: the Gaussian mip chain of the last frame, set in render
+                tLastFrameBlur: {value: null},
+                ssrBlurStepVariance: {value: 1},
+                ssrBlurMaxLod: {value: 0},
+                ssrBlurScale: {value: 0.5},
                 // TODO required?
                 screenSize: {value: new Vector2(0, 0)}, // set in ExtendedRenderMaterial
                 currentFrameCount: {value: 0}, // set in RenderManager
@@ -592,6 +639,10 @@ ${ssrUpsample}`,
                 frameCount: this.material.uniforms.frameCount,
                 currentFrameCount: this.material.uniforms.currentFrameCount,
                 ssrFrameIndex: this.material.uniforms.ssrFrameIndex,
+                tLastFrameBlur: this.material.uniforms.tLastFrameBlur,
+                ssrBlurStepVariance: this.material.uniforms.ssrBlurStepVariance,
+                ssrBlurMaxLod: this.material.uniforms.ssrBlurMaxLod,
+                ssrBlurScale: this.material.uniforms.ssrBlurScale,
                 projection: this.material.uniforms.projection,
                 cameraPositionWorld: this.material.uniforms.cameraPositionWorld,
                 cameraNearFar: this.material.uniforms.cameraNearFar,
@@ -611,7 +662,10 @@ ${ssrUpsample}`,
 
     render(renderer: IWebGLRenderer, _writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
         this.needsSwap = false
-        if (!this.enabled || this._traceInline) return
+        if (!this.enabled) return
+        // before the render (the pass runs before it), for the inline trace too
+        if (this.prefilteredRoughness) this._updateBlur(renderer)
+        if (this._traceInline) return
         const rm = renderer.renderManager
         const target = getOrCall(this.target)
         const raw = getOrCall(this.rawTarget)
@@ -652,6 +706,12 @@ ${ssrUpsample}`,
             this.upsamplePass.material.uniformsNeedUpdate = true
             this.upsamplePass.render(renderer, rawFull, raw)
             input = rawFull
+        }
+
+        // With prefiltered roughness the trace has no noise: no denoiser.
+        if (this.prefilteredRoughness) {
+            rm.blit(target, {source: input.texture, respectColorSpace: false})
+            return
         }
 
         // Denoise into the target that the materials read.
@@ -697,6 +757,7 @@ ${ssrUpsample}`,
             ['SSR_STEP_COUNT']: ()=>this.material.defines.SSR_STEP_COUNT,
             ['SSR_RAY_COUNT']: ()=>this.material.defines.SSR_RAY_COUNT,
             ['SSR_RAY_BLEND_MAX']: ()=>this.material.defines.SSR_RAY_BLEND_MAX,
+            ['SSR_PREFILTERED']: ()=>this.material.defines.SSR_PREFILTERED,
             ['SSR_LOW_QUALITY_FRAMES']: ()=>this.material.defines.SSR_LOW_QUALITY_FRAMES,
             // SSR_INLINE is set per material in onObjectRender
             ['SSR_MASK_FRONT_RAYS']: ()=>this.material.defines.SSR_MASK_FRONT_RAYS,
