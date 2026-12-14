@@ -117,8 +117,8 @@ export class SSReflectionPlugin
      * Trace pass mode only: ray reuse, after Stachowiak, "Stochastic Screen-Space Reflections" (SIGGRAPH 2015). Each
      * traced pixel shoots one ray in its lobe; a full-resolution resolve pass (ssreflectionResolve.glsl) combines the rays
      * of the 3x3 traced pixels around each pixel, weighted by its own lobe over the density of each ray. The noise drops
-     * before the temporal filter, so the denoiser runs without its spatial filter. With {@link halfResolutionTrace} the
-     * resolve also does the upsample.
+     * before the temporal filter, so the denoiser runs only its temporal filter (no prefilter or spatial filter). With
+     * {@link halfResolutionTrace} the resolve also does the upsample.
      */
     @uiToggle('Ray reuse', (that: SSReflectionPlugin)=>({hidden: ()=>that.inlineShaderRayTrace}))
     @onChange(SSReflectionPlugin.prototype._halfResolutionTraceChanged)

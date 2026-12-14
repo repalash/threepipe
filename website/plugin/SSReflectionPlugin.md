@@ -218,12 +218,12 @@ const ssr = new SSReflectionPlugin(
 
 Each traced pixel shoots one ray in its reflection lobe, and a resolve pass combines the rays of the 3x3 traced pixels
 around each pixel, weighted by that pixel's lobe over the probability of each ray (Stachowiak, "Stochastic
-Screen-Space Reflections", SIGGRAPH 2015). The noise drops before the temporal filter, so the denoiser runs without its
-spatial filter. Glossy reflections keep the shape of the lobe (stretched towards the viewer on a floor).
+Screen-Space Reflections", SIGGRAPH 2015). The noise drops before the temporal filter, so the denoiser runs only its
+temporal filter (no prefilter or spatial filter). Glossy reflections keep the shape of the lobe (stretched towards the
+viewer on a floor).
 
 ```typescript
 ssr.rayReuse = true
-ssr.pass.denoiser.prefilterRadius = 0 // the resolve replaces the prefilter too
 ```
 
 ### Reflection Denoiser (Trace Pass Mode)
