@@ -18,6 +18,7 @@ import {generateValueConfig, IUiConfigContainer, UiObjectConfig} from 'uiconfig.
 import {Class} from 'ts-browser-helpers'
 import {EllipseCurve3D} from '../../../core/geometry/EllipseCurve3D'
 import {CurvePath3} from '../../../three/utils/curve'
+import {convertCurve} from '../../../three/utils/curve-edit'
 
 export type SupportedCurveTypes =
     | LineCurve
@@ -247,6 +248,11 @@ curveUiConfigs.CurvePath3 = {
 
 /**
  * Create a curve type dropdown UI config for selecting between curve types.
+ *
+ * A curve with points (a line, a Bezier, a spline, a path of them) becomes the new type with its points, and its shape as
+ * far as the type can keep it (see `convertCurve`): a path or a cubic Bezier keeps a line straight, a spline goes
+ * through each point. An ellipse, an arc or a type of `configs` with another class gets the values with the same names
+ * in `vals` (a center, the radii), and defaults for the rest.
  * @param curve Current curve instance
  * @param configs Curve UI config registry to use (defaults to full registry)
  * @param onTypeChange Callback when curve type is changed
@@ -270,6 +276,13 @@ export function createCurveTypeDropdown(
             if (!(curve && settings && (curve as any).type !== v1)) return true
             const ctor = settings.ctor
             if (!ctor) return false
+
+            // the points of the curve, as the new type
+            const converted = convertCurve(curve, v1)
+            if (converted && converted.constructor === ctor) {
+                onTypeChange(converted)
+                return true
+            }
 
             const newCurve = new ctor()
             // Initialize empty point arrays for spline/catmull-rom types
