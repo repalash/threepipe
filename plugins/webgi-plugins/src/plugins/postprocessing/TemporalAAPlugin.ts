@@ -14,12 +14,14 @@ import {
     matDefineBool,
     MaterialExtension,
     Matrix4,
+    onChange,
     PipelinePassPlugin,
     ProgressivePlugin,
     serialize,
     ThreeViewer,
     uiConfig,
     UiObjectConfig,
+    uiSlider,
     uiToggle,
     uiVector,
     uniform,
@@ -210,6 +212,7 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
                 inverseViewMatrix: {value: new Matrix4()},
                 jitterSample: {value: new Vector2()},
                 firstFrame: {value: true},
+                taaSplitX: {value: 0},
             },
             defines: {
                 ['QUALITY']: 1,
@@ -274,6 +277,45 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
     @uiToggle()
     @matDefineBool('DEBUG_VELOCITY', undefined, false, undefined, true)
         debugVelocity = false
+
+    /**
+     * Debug: a split of the screen at this x (0 to 1, 0 is off): left of it the current frame without TAA, right of
+     * it with TAA, like the Split of SSReflectionPlugin and SSGIPlugin. Off (0), the shader is as without it.
+     */
+    @uiSlider('Split', [0, 1], 0.01, {tags: ['debug']})
+    @onChange(TemporalAAPluginPass.prototype._splitChanged)
+    @serialize() split = 0
+
+    /**
+     * Debug: clamp the history to the colours around each pixel in the current frame (on, the default). Off, a pixel
+     * whose history was taken from the wrong place (an object moving where only the camera's motion is known) shows it as
+     * ghosting and smear, which the clamp otherwise hides at the cost of less smoothing on that object. Off, it is
+     * compiled out of the shader.
+     */
+    @uiToggle('Clamp history', {tags: ['debug']})
+    @onChange(TemporalAAPluginPass.prototype._clampChanged)
+    @serialize() clamp = true
+
+    protected _clampChanged() {
+        const off = !this.clamp
+        if (!!this.material.defines.TAA_NO_CLAMP !== off) {
+            if (off) this.material.defines.TAA_NO_CLAMP = 1
+            else delete this.material.defines.TAA_NO_CLAMP
+            this.material.needsUpdate = true
+        }
+        this.setDirty()
+    }
+
+    protected _splitChanged() {
+        const on = this.split > 0
+        this.uniforms.taaSplitX.value = this.split
+        if (!!this.material.defines.TAA_SPLIT !== on) {
+            if (on) this.material.defines.TAA_SPLIT = 1
+            else delete this.material.defines.TAA_SPLIT
+            this.material.needsUpdate = true
+        }
+        this.setDirty()
+    }
 
     uiConfig: UiObjectConfig = {
         type: 'folder',

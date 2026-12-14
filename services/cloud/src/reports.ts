@@ -17,7 +17,7 @@
  *   row stays as a tombstone.
  */
 import type {CloudUser} from './auth'
-import {hex, hmacSha256, logError} from './env'
+import {hex, hmacSha256, ipSender, logError} from './env'
 import {
     DAY, REPORT_CONTEXT_MAX, REPORT_ENVIRONMENT_MAX, REPORT_FILES_BYTES_MAX, REPORT_FILES_MAX, REPORT_IMAGE_MAX, REPORT_LOG_LINE_MAX,
     REPORT_LOG_LINES_MAX, REPORT_NOTE_MAX, REPORT_TEXT_MAX, REPORT_VERSIONS_MAX, REPORTS_DAILY, REPORTS_LIST_MAX, reportsDaily, sizeText,
@@ -85,8 +85,8 @@ function redactUrl(u: string): string {
 function redactTokens(s: string): string {
     return s
         .replace(/\beyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}/g, '<token>')
-        // credentials in a path: an access link (/api/v1/access/<code>/…) and a signed drive URL (/t/<exp>.<signature>/…)
-        .replace(/(\/api\/v1\/access\/)[\w-]{16,}/g, '$1<token>')
+        // credentials in a URL: an access link (/api/v1/access/agents.md#<code>, before: /api/v1/access/<code>/…) and a signed drive URL (/t/<exp>.<signature>/…)
+        .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1<token>')
         .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1<token>')
         .replace(/\b(bearer|basic)\s+[\w.~+/-]{8,}=*/gi, (_m, scheme) => `${scheme} <token>`)
         // key = value and "key": "value", where the key ends in a secret word: access_token, refreshToken, client_secret, x-api-key, …
@@ -243,16 +243,6 @@ function checkFiles(files: SentFile[]): {error: string, status: number} | null {
 // ---- small helpers --------------------------------------------------------------
 
 const hmac = async(key: string, msg: string) => hex(await hmacSha256(key, msg))
-
-/** The /64 of an IPv6 address — one home or one server gets that much — or the IPv4 address. */
-function ipSender(ip: string): string {
-    if (!ip.includes(':')) return ip
-    const [head, tail = ''] = ip.split('::')
-    const left = head ? head.split(':') : []
-    const right = tail ? tail.split(':') : []
-    const full = ip.includes('::') ? [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right] : left
-    return full.slice(0, 4).map(g => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64'
-}
 
 /**
  * Who the daily caps count: the user id of a signed-in sender, else a keyed hash of the IP (its /64 for

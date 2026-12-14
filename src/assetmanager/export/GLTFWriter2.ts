@@ -7,13 +7,13 @@ import {IMaterial} from '../../core'
 
 export class GLTFWriter2 extends GLTFExporter.Utils.GLTFWriter {
 
+    /**
+     * @deprecated not written any more: `asset.subversion` is not a glTF property (validators warn about it), and every bump
+     * mapped material has its own `legacyBumpScale` flag in `WEBGI_material_extras`. Files that have it are still read
+     * (GLTFMaterialExtrasExtension.IsLegacyBumpScaleFile).
+     */
     readonly TPAssetVersion = 1
     serializationMeta = getEmptyMeta()
-
-    constructor() {
-        super()
-        this.json.asset.subversion = this.TPAssetVersion
-    }
 
     declare options: GLTFExporterOptions & {
         externalImagesInExtras: boolean,

@@ -51,10 +51,12 @@ import {GradientField, gradientMaxLength} from './derived/GradientField'
 import {LightVolume} from './derived/LightVolume'
 import {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
 import type {VolumeOpacityParams} from './derived/opacityParams'
+import {VolumeDepthMaterial} from './VolumeDepthMaterial'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 import {findShadowLight, lightDirectionInTexture} from './lighting'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
+import samplingGLSL from './shaders/sampling.glsl'
 
 /**
  * How samples along a ray become a pixel.
@@ -130,9 +132,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     readonly appliedMeshes: Set<IObject3D> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
-    dispose(): this {
-        this._field?.events.removeEventListener('update', this._fieldUpdate)
-        // (the @onChange callbacks also run while the fields are initialized)
+    /**
+     * Frees the GPU resources, as for other threepipe materials: the material stays usable, and is often shared by
+     * several volumes (disposing one of them disposes its material). `force` false keeps a material with
+     * `userData.disposeOnIdle` false.
+     */
+    dispose(force = true): this {
+        if (!force && this.userData.disposeOnIdle === false) return this
+        // the maps are made again when drawn. (the @onChange callbacks also run while the fields are initialized)
         if (this._emptySpace) {
             for (const m of this._emptySpace.values()) m.dispose()
             this._emptySpace.clear()
@@ -145,13 +152,11 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this._fieldDisposeListeners.clear()
         this._gbufferMaterial?.dispose()
         this._gbufferMaterial = undefined
-        this._editor?.dispose()
-        this._editor = undefined
-        this._uiEditor?.dispose()
-        this._uiEditor = undefined
-        this.transferFunction.removeEventListener('update', this._tfUpdate)
+        this._depthMaterial?.dispose()
+        this._depthMaterial = undefined
         this.transferFunction.dispose()
-        return iMaterialCommons.dispose(super.dispose).call(this)
+        iMaterialCommons.dispose(super.dispose).call(this, force)
+        return this
     }
     /**
      * A copy with the same settings and field ({@link setValues} copies the volume settings).
@@ -215,7 +220,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * relationship name). Empty: the active field of the volume being drawn.
      */
     @uiInput('Source Field')
+    @onChange(VolumeMaterial.prototype._sourceFieldChanged)
     @serialize() sourceField = ''
+
+    // the volumes showing this material size their box from the field it shows
+    private _sourceFieldChanged() {
+        for (const o of this.appliedMeshes ?? []) (o as any).refreshBox?.()
+        this.setDirty?.({change: 'sourceField'})
+    }
 
     /**
      * The field this material shows on an object: {@link sourceField} or the active field of a {@link VolumeObject},
@@ -244,6 +256,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     private _setAutoRange(r: [number, number]) {
         this.range.set(r[0], r[1])
         this._autoRange = [r[0], r[1]]
+    }
+
+    // the drawn field changed (in updateDerived or onBeforeRender, whichever runs first): the range shown in the
+    // UI follows the field until it is set
+    private _recordField(field: VolumeData) {
+        this._lastField = field
+        if (!this._rangeSet && this.effectiveRange(field) === field.valueRange) this._setAutoRange(field.valueRange)
     }
     // set at the end of the constructor: the @onChange callbacks also run for the initial values of the fields
     private declare _constructed?: boolean
@@ -431,7 +450,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() ambientOcclusion = false
 
     /**
-     * Reach of the ambient occlusion, in voxels.
+     * Reach of the ambient occlusion, in voxels of the data (also when its texture is downsampled).
      */
     @uiSlider('AO Radius', [1, 32], 1)
     @serialize() aoRadius = 8
@@ -486,7 +505,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader,
+            fragmentShader: samplingGLSL + '\n' + fragmentShader,
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
@@ -647,6 +666,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _gbufferMaterial?: VolumeGBufferMaterial
+    private _depthMaterial?: VolumeDepthMaterial
+
+    /**
+     * The material that draws the isosurface into a depth pass, such as that of DepthBufferPlugin (iso mode), see
+     * {@link VolumeDepthMaterial}.
+     */
+    get depthMaterial(): VolumeDepthMaterial {
+        if (!this._depthMaterial) this._depthMaterial = new VolumeDepthMaterial(this)
+        return this._depthMaterial
+    }
 
     /**
      * The material that draws the isosurface into the G-buffer (iso mode), see {@link VolumeGBufferMaterial}.
@@ -666,7 +695,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this.needsUpdate = true
         }
         set('VOL_SKIP', this.emptySpaceSkipping)
-        set('VOL_CUBIC', this.sampling === 'cubic')
+        set('VOL_CUBIC', this._cubic())
         const shading = shadingDefine[this.shading] ?? 0
         if ((d.VOL_LIGHTING ?? 0) !== shading) {
             if (shading) d.VOL_LIGHTING = shading
@@ -722,7 +751,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _blocks(field: VolumeData) {
-        const minMax = MinMaxBlocks.of(field, this.skipBlockSize, this.sampling === 'cubic' ? 2 : 1)
+        const minMax = MinMaxBlocks.of(field, this.skipBlockSize, this._cubic() ? 2 : 1)
         let emptySpace = this._emptySpace.get(field)
         if (emptySpace && emptySpace.minMax !== minMax) {
             emptySpace.dispose()
@@ -753,7 +782,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     updateDerived(renderer: WebGLRenderer, budget = Infinity, context: VolumeDerivedContext = {}): number {
         const field = this.resolveField(context.object) ?? this._lastField
         if (!field) return 0
-        this._lastField = field
+        if (field !== this._lastField) this._recordField(field)
+        // the lighting kernels sample as the march (see _samplingDefines)
+        if (renderer) VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
         let spent = 0
         spent += this._updateLighting(renderer, budget, field, context)
         if (this._usesMinMax()) {
@@ -790,8 +821,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             iso: this._isoCoordinate(field),
             density: this.density,
             unitScale: this._unitScale(field),
-            cropMin: this.cropMin.toArray(),
-            cropMax: this.cropMax.toArray(),
+            samplingDefines: this._samplingDefines(field),
+            cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
+            cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
         }
     }
 
@@ -830,12 +862,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         const object = context.object
         if (this._usesShadows() && context.scene && object) {
             const found = findShadowLight(context.scene, context.camera)
-            if (found) {
+            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object))
+            // a light at the centre of the volume has no direction to sweep along: it is drawn without shadows
+            if (found && dir && dir.lengthSq() > 1e-12) {
                 this._shadowLightType = found.type
                 this._shadowLightIndex = found.index
                 let lv = this._lightVolumes.get(object)
                 if (!lv) this._lightVolumes.set(object, lv = new LightVolume())
-                const dir = lightDirectionInTexture(found.light, object, this._boxSize(object))
                 lv.setParams({
                     ...this._opacityParams(field),
                     lightDirection: dir,
@@ -857,6 +890,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             ao.setParams({
                 ...this._opacityParams(field),
                 sourceSize: field.textureSize,
+                dataSize: [field.xLength, field.yLength, field.zLength],
                 scale: this.lightingResolution,
                 radius: this.aoRadius,
             })
@@ -931,7 +965,26 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     private _interpolateChanged() {
+        // cubic sampling interpolates: off with interpolate
+        this._definesChanged()
         this.setDirty({change: 'interpolate'})
+    }
+
+    // the B-spline is made from linear lookups: with interpolate off the field is sampled nearest
+    private _cubic() {
+        return this.sampling === 'cubic' && this.interpolate
+    }
+
+    /**
+     * The reconstruction of the field the march and the lighting fields use, see shaders/sampling.glsl.
+     */
+    private _samplingDefines(field: VolumeData): Record<string, number> {
+        const d: Record<string, number> = {}
+        if (this._cubic()) {
+            d.VOL_CUBIC = 1
+            if (!field.linearFilterSupported) d.VOL_FETCH_LINEAR = 1
+        }
+        return d
     }
 
     /**
@@ -979,14 +1032,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             u.uAOReady.value = 1
         }
         if (field) {
-            if (field !== this._lastField) {
-                this._lastField = field
-                // the range shown in the UI follows the field until it is set
-                if (!this._rangeSet && this.effectiveRange(field) === field.valueRange) this._setAutoRange(field.valueRange)
-            }
+            if (field !== this._lastField) this._recordField(field)
             // linear filtering of float textures needs OES_texture_float_linear, else they read as 0
             VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
             field.interpolate = this.interpolate
+            const fetch = !!this._samplingDefines(field).VOL_FETCH_LINEAR
+            if (!!this.defines.VOL_FETCH_LINEAR !== fetch) {
+                if (fetch) this.defines.VOL_FETCH_LINEAR = 1
+                else delete this.defines.VOL_FETCH_LINEAR
+                this.needsUpdate = true
+            }
             const tex = field.texture
             u.volumeMap.value = tex
             const [sx, sy, sz] = field.textureSize
@@ -1049,8 +1104,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             // stop the ray at opaque geometry when the viewer has a G-buffer with depth
             const ext = rm.gbufferUnpackExtension
             if (ext && !this.materialExtensions.includes(ext)) this.registerMaterialExtensions([ext])
-            // the isosurface writes its own depth and is depth tested
-            const hasDepth = !!rm.gbufferTarget && this.mode !== 'iso'
+            // only when the shader reads the scene depth: the G-buffer depth (GBufferPlugin) or the depth buffer
+            // (DepthBufferPlugin); another primary G-buffer keeps the hardware depth test. The isosurface writes its
+            // own depth and is depth tested
+            const def = (k: string) => {
+                const v = ext?.extraDefines?.[k]
+                return typeof v === 'function' ? v() : v
+            }
+            const hasDepth = !!rm.gbufferTarget && this.mode !== 'iso' && !!(def('HAS_NORMAL_DEPTH_BUFFER') || def('HAS_DEPTH_BUFFER'))
             if (this.depthTest === hasDepth) {
                 // with scene depth in the shader, the back faces must not be depth tested: a mesh inside the
                 // volume would hide the part of the volume in front of it
@@ -1061,12 +1122,31 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     // region serialization
 
+    /**
+     * The standard material settings saved with the volume settings: the ones a user changes. The others are kept by
+     * the material itself (side, transparency, depth test, lights), and three.js `ShaderMaterial.toJSON` would also
+     * write the shader source and its uniforms.
+     */
+    static readonly SavedMaterialProperties = ['visible', 'toneMapped', 'colorWrite', 'blending', 'blendSrc', 'blendDst',
+        'blendEquation', 'blendSrcAlpha', 'blendDstAlpha', 'blendEquationAlpha'] as const
+
     toJSON(meta?: SerializationMetaType, _internal = false): any {
-        if (_internal) return {
-            uuid: this.uuid,
-            type: this.constructor.TYPE,
-            name: this.name,
-            ...ThreeSerialization.Serialize(this, meta, true),
+        if (_internal) {
+            this.effectiveRange() // notices a range changed in place (range.set)
+            const std: Record<string, any> = {}
+            for (const k of VolumeMaterial.SavedMaterialProperties) {
+                const v = (this as any)[k]
+                if (v !== null && v !== undefined) std[k] = v
+            }
+            return {
+                uuid: this.uuid,
+                type: this.constructor.TYPE,
+                name: this.name,
+                ...std,
+                ...ThreeSerialization.Serialize(this, meta, true),
+                // whether the range was set (by the user, a preset with a range, a file) or follows the data
+                rangeSet: this._rangeSet,
+            }
         }
         return ThreeSerialization.Serialize(this, meta, false)
     }
@@ -1076,13 +1156,21 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             const preset = data.preset
             const d = {...data}
             delete d.preset // the transfer function points are saved, do not re-apply the preset over them
+            delete d.rangeSet
+            for (const k of VolumeMaterial.SavedMaterialProperties) {
+                if (d[k] !== undefined) (this as any)[k] = d[k]
+                delete d[k]
+            }
             ThreeSerialization.Deserialize(d, this, meta, true)
             if (preset !== undefined) {
                 this._skipPresetChange = true
                 this.preset = preset
                 this._skipPresetChange = false
             }
-            this._rangeSet = true
+            // files saved before rangeSet was written: the saved range was the one shown
+            this._rangeSet = data.rangeSet ?? true
+            // a range that follows the data: the saved one is the automatic one (not a change made in place)
+            if (!this._rangeSet) this._autoRange = [this.range.x, this.range.y]
             this.transferFunction.setDirty()
             this._modeChanged()
             this._definesChanged()

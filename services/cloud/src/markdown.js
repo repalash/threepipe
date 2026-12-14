@@ -43,6 +43,12 @@ export function wantsRenderedMarkdown(request, url) {
 	return /^mozilla\//i.test(request.headers.get('user-agent') || '')
 }
 
+/** Whether wantsRenderedMarkdown's answer depends on the User-Agent (no flag, no Sec-Fetch-Dest, an HTML Accept) */
+export function markdownDecidedByUserAgent(request, url) {
+	if (flag(url, 'raw') || flag(url, 'render') || request.headers.get('sec-fetch-dest')) return false
+	return (request.headers.get('accept') || '').includes('text/html')
+}
+
 function escapeHtml(s) {
 	return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 }

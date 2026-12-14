@@ -196,6 +196,7 @@ export class VolumeData extends Volume {
             name: options.name,
             valueRange: options.valueRange ?? (v.windowLow !== undefined && v.windowHigh !== undefined && isFinite(v.windowLow) && isFinite(v.windowHigh) ? [v.windowLow, v.windowHigh] : undefined),
             gpuFormat: options.gpuFormat,
+            maxGpuBytes: options.maxGpuBytes,
         })
         return res
     }
@@ -263,6 +264,14 @@ export class VolumeData extends Volume {
     /**
      * The GPU format used for the texture, after resolving `auto`.
      */
+    /**
+     * Whether the GPU can filter the texture of this field linearly: a float (`r32f`) texture needs
+     * OES_texture_float_linear ({@link VolumeData.floatLinearFiltering}).
+     */
+    get linearFilterSupported(): boolean {
+        return this.resolvedGpuFormat !== 'r32f' || VolumeData.floatLinearFiltering
+    }
+
     get resolvedGpuFormat(): Exclude<VolumeGpuFormat, 'auto'> {
         if (this.gpuFormat !== 'auto') return this.gpuFormat
         return this.data instanceof Uint8Array || this.data instanceof Uint8ClampedArray ? 'r8' : 'r16f'
@@ -287,7 +296,7 @@ export class VolumeData extends Volume {
     }
 
     private _applyFilter(t: Data3DTexture) {
-        const linear = this._interpolate && (t.type !== FloatType || VolumeData.floatLinearFiltering)
+        const linear = this._interpolate && this.linearFilterSupported
         const f = linear ? LinearFilter : NearestFilter
         if (t.minFilter !== f || t.magFilter !== f) {
             t.minFilter = f
@@ -349,6 +358,14 @@ export class VolumeData extends Volume {
      */
     invalidateDerived() {
         for (const d of this._derived.values()) d.invalidate()
+    }
+
+    /**
+     * Free the GPU targets of the derived fields cached on this field. They stay cached, and are built again when the
+     * field is drawn again (it can be shared by another volume).
+     */
+    releaseDerivedGpu() {
+        for (const d of this._derived.values()) d.releaseGpu()
     }
 
     /**
