@@ -22,21 +22,23 @@ function snapshot(g: any) {
 }
 
 describe.skipIf(!FILES.length)('MeshSource -> MeshData -> MeshSource builds the same geometry', () => {
-    let total = 0
+    const compared: number[] = []
     for (const file of FILES) {
         it(basename(file), async() => {
             const blend = await loadBlend(file)
             const meshes: any[] = blend.objects.Mesh ?? []
             const ctx = createCtx(THREE) as any
+            let n = 0
             for (const me of meshes) {
                 const direct = createBufferGeometry(me, ctx)
-                const src = ctx.cageSources?.get(direct)
+                const src = ctx.meshSources?.get(direct)
                 if (!src) continue // no faces
                 const round = buildGeometry(sourceFromMeshData(meshDataFromSource(src), src), direct.name, ctx)
                 expect(snapshot(round), me.aname).toEqual(snapshot(direct))
-                total++
+                n++
             }
+            compared.push(n)
         })
     }
-    it('compared meshes from the fixtures (not only files without faces)', () => expect(total).toBeGreaterThan(20))
+    it('compared meshes from the fixtures (not only files without faces)', () => expect(compared.reduce((a, b) => a + b, 0)).toBeGreaterThan(20))
 })

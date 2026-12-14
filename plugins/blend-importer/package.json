@@ -12,13 +12,17 @@
     },
     "peerDependencies": {
         "threepipe": ">=0.1.0",
-        "three": ">=0.125.0"
+        "three": ">=0.125.0",
+        "@threepipe/mesh-kernel": ">=0.1.0"
     },
     "peerDependenciesMeta": {
         "threepipe": {
             "optional": true
         },
         "three": {
+            "optional": true
+        },
+        "@threepipe/mesh-kernel": {
             "optional": true
         }
     },

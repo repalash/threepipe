@@ -24,18 +24,18 @@
 import {describe, expect, it} from 'vitest'
 import * as THREE from 'threepipe'
 import {fixturePath, loadBlend, pickMesh} from './fixtures'
-import {cageOf, createBufferGeometryOld} from '../src/loader/geometry'
-import {subdivideGeometry} from '../src/loader/subdivide'
+import {createBufferGeometryOld} from '../src/loader/geometry'
 import {createMesh} from '../src/loader/mesh'
-import {subdivideCage} from '../src/loader/catmull'
+import {subdivideMesh} from '../src/loader/catmull'
 import {createCtx} from '../src/loader/ctx'
+import {meshDataFromSource} from '../src/loader/meshStack'
+import {MeshData} from '@threepipe/mesh-kernel'
 
 const ctx: any = createCtx(THREE)
 
 const PUDDING = fixturePath('jiggly_pudding.blend')
 const CUBE = fixturePath('default-cube.blend')
 const HEXGRID = fixturePath('hexgrid_blender_geometry_nodes_demo.blend')
-const PREVIEW = fixturePath('blender-5.0.0-preview.blend')
 
 /** Faces of an `MPoly` mesh, as plain corner-count / loop-start pairs. */
 function polys(mesh: any): {totloop: number, loopstart: number}[] {
@@ -133,44 +133,38 @@ describe.skipIf(!HEXGRID)('MPoly triangulation: n-gons keep their area', () => {
     })
 })
 
-describe.skipIf(!HEXGRID)('subdivision on the fixed triangulation', () => {
-    it('runs on n-gon meshes and keeps a whole number of triangles', async() => {
+describe.skipIf(!HEXGRID)('subdivision on MPoly n-gons', () => {
+    it('subdivides the faces as they are: a face of n corners gives n quads', async() => {
         const mesh = pickMesh(await loadBlend(HEXGRID!), 'MECone.001')
         const base = createBufferGeometryOld(mesh, ctx)
-        const sub = subdivideGeometry(base, ctx, 1)
-        expect(sub).not.toBe(base)
-        expect(sub.getIndex().count % 3).toBe(0)
-        expect(sub.getIndex().count).toBe(base.getIndex()!.count * 4)
-    })
-
-    it('says what is wrong with a buffer that is not whole triangles, instead of reading past it', () => {
-        const g = new THREE.BufferGeometry()
-        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3))
-        g.setIndex(new THREE.BufferAttribute(new Uint32Array([0, 1, 2, 3]), 1))
-        expect(() => subdivideGeometry(g, ctx, 1)).toThrow(/not a whole number of triangles/)
+        const cage = meshDataFromSource((ctx as any).meshSources.get(base))
+        let corners = 0
+        for (let f = 0; f < cage.facesNum; f++) corners += cage.faceSize(f)
+        const sub = subdivideMesh(cage, 1)!
+        expect(sub.facesNum).toBe(corners)
+        for (let f = 0; f < sub.facesNum; f++) expect(sub.faceSize(f)).toBe(4)
+        expect(sub.validate()).toEqual([])
     })
 })
 
-describe.skipIf(!PREVIEW)('a failing modifier', () => {
-    it('is skipped, and the object still loads with the geometry from before it', async() => {
-        const blend = await loadBlend(PREVIEW!)
-        const object = (blend.objects.Object ?? []).find((o: any) => o.id?.name === 'OBpreview_cube')
-        expect(object).toBeTruthy()
-
-        // Seed the per-datablock geometry cache with a buffer the Subsurf step must reject, so the
-        // failure is real rather than mocked.
+describe('a failing modifier', () => {
+    it('is skipped, and the object still loads with the geometry from before it', () => {
+        // an object with one Subsurf modifier (type 1, enabled in the viewport), its mesh's geometry cached with a
+        // corrupt mesh source (no positions), so the Subsurf step really fails reading it rather than being mocked
+        const object = {aname: 'broken', data: {aname: 'MEbroken'}, modifiers: {first: {modifier: {type: 1, mode: 3}, levels: 1, renderLevels: 1, next: null}}}
         const broken = new THREE.BufferGeometry()
         broken.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3))
-        broken.setIndex(new THREE.BufferAttribute(new Uint32Array([0, 1, 2, 3]), 1))
         const loaded = new WeakMap()
         loaded.set(object.data, broken)
+        const c = createCtx(THREE) as any
+        c.meshSources = new WeakMap([[broken, {positions: null, vertCount: 4, faceOffsets: [0, 4], faceCount: 1, cornerVerts: [0, 1, 2, 3], materialSlots: 1, normalMode: 'vertex'}]])
 
         const errors: string[] = []
         const original = console.error
         console.error = (...args: any[]) => { errors.push(args.map(String).join(' ')) }
         let result: any
         try {
-            result = createMesh(object, loaded, ctx)
+            result = createMesh(object, loaded, c)
         } finally {
             console.error = original
         }
@@ -183,71 +177,46 @@ describe.skipIf(!PREVIEW)('a failing modifier', () => {
     })
 })
 
-describe.skipIf(!CUBE)('MPoly files get the Catmull-Clark cage', () => {
+describe.skipIf(!CUBE)('MPoly files subdivide as polygon meshes', () => {
     it('carries the n-gons, so Subsurf can smooth across faces', async() => {
         const mesh = pickMesh(await loadBlend(CUBE!))
         const geometry = createBufferGeometryOld(mesh, ctx)
-        const cage = cageOf(geometry, ctx)!
-        expect(cage).toBeTruthy()
-        // Blender's default cube: eight shared vertices and six quads, not 36 disconnected corners.
-        expect(cage.positions.length).toBe(8)
-        expect(cage.faces.length).toBe(6)
-        for (const f of cage.faces) expect(f.length).toBe(4)
-        expect(cage.uvs.length).toBe(6)
-        for (const f of cage.uvs) expect(f.length).toBe(4)
+        const cage = meshDataFromSource((ctx as any).meshSources.get(geometry))
+        // Blender's default cube: eight shared vertices and six quads, not 36 disconnected corners
+        expect(cage.vertsNum).toBe(8)
+        expect(cage.facesNum).toBe(6)
+        for (let f = 0; f < 6; f++) expect(cage.faceSize(f)).toBe(4)
+        expect(cage.attributes.get('UVMap')!.data.length).toBe(24 * 2)
     })
 
-    it('smooths a cube toward a sphere, which Loop on the corner soup could not', async() => {
+    it('smooths a cube toward a sphere', async() => {
         const mesh = pickMesh(await loadBlend(CUBE!))
         const geometry = createBufferGeometryOld(mesh, ctx)
-        const extent = (g: any) => {
-            const p = g.getAttribute('position').array as Float32Array
-            let m = 0
-            for (const x of p) m = Math.max(m, Math.abs(x))
-            return m
-        }
-        expect(extent(geometry)).toBeCloseTo(1, 5)
-
-        // Catmull-Clark pulls every corner of a cube inward. Two levels on a unit cube bring the
-        // furthest point well inside it.
-        const smooth = subdivideCage(cageOf(geometry, ctx)!, ctx, 2)
-        expect(extent(smooth)).toBeLessThan(0.9)
-
-        // Loop on the disconnected corner buffer moves nothing: each triangle is subdivided alone and
-        // all its corners are pinned, so the cube stays a cube. That is the path pre-3.6 files used to
-        // take, and why their Subsurf did nothing but cost.
-        const soup = subdivideGeometry(geometry, ctx, 2)
-        expect(extent(soup)).toBeCloseTo(1, 5)
+        const extent = (p: ArrayLike<number>) => { let m = 0; for (const x of Array.from(p)) m = Math.max(m, Math.abs(x)); return m }
+        expect(extent(geometry.getAttribute('position').array)).toBeCloseTo(1, 5)
+        // Catmull-Clark pulls every corner of a cube inward: two levels bring the furthest point well inside it
+        const smooth = subdivideMesh(meshDataFromSource((ctx as any).meshSources.get(geometry)), 2)!
+        expect(extent(smooth.positions)).toBeLessThan(0.9)
     })
 })
 
 describe('subdividing an open mesh', () => {
     it('stays linear in the number of boundary vertices', () => {
-        // An unwelded grid: 40k triangles, 120k vertices, every one of them on a boundary. The
-        // per-vertex scan over every edge made this about 10^10 steps; one pass makes it about 10^5.
+        // 20 000 separate quads, every vertex on a boundary: a per-vertex scan over every edge would be ~10^10 steps
         const quadsX = 200, quadsY = 100
-        const pos: number[] = []
-        const idx: number[] = []
+        const positions: number[] = [], faces: number[][] = []
         for (let y = 0; y < quadsY; y++) {
             for (let x = 0; x < quadsX; x++) {
-                const quad = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]
-                for (const [a, b, c] of [[0, 1, 2], [0, 2, 3]]) {
-                    for (const corner of [a, b, c]) {
-                        idx.push(pos.length / 3)
-                        pos.push(quad[corner][0], 0, quad[corner][1])
-                    }
-                }
+                const v = positions.length / 3
+                positions.push(x, y, 0, x + 1, y, 0, x + 1, y + 1, 0, x, y + 1, 0)
+                faces.push([v, v + 1, v + 2, v + 3])
             }
         }
-        const g = new THREE.BufferGeometry()
-        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3))
-        g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1))
-
         const t = Date.now()
-        const sub = subdivideGeometry(g, ctx, 1, Infinity)
+        const sub = subdivideMesh(MeshData.fromFaces({positions, faces}), 1, {maxTriangles: Infinity})!
         const ms = Date.now() - t
-        expect(sub.getIndex().count).toBe(idx.length * 4)
-        // Generous: the linear pass takes well under a second here, the quadratic one minutes.
+        expect(sub.facesNum).toBe(faces.length * 4)
+        // generous: the linear pass takes well under a second here, a quadratic one minutes
         expect(ms).toBeLessThan(10000)
     })
 })
