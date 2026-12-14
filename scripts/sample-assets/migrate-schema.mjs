@@ -21,14 +21,14 @@
 //   (thumb_url, video_url, metadata.thumbnails, videos, screenshots), light, exposure, views, counts, authors, the id and
 //   created. File and preview URLs don't change.
 //
-//   npm run assets:migrate-schema -- --export <dir> --token-file <file>   before the deploy: saves every row and link (reads only)
-//   npm run assets:migrate-schema -- [--from <dir>] [--api <url>]        what it would do (reads only)
-//   npm run assets:migrate-schema -- --from <dir> --api <url> --token-file <file> --generators <a/ URL> --apply [--purge]
+//   npm run assets -- migrate-schema --export <dir> --token-file <file>   before the deploy: saves every row and link (reads only)
+//   npm run assets -- migrate-schema [--from <dir>] [--api <url>]        what it would do (reads only)
+//   npm run assets -- migrate-schema --from <dir> --api <url> --token-file <file> --generators <a/ URL> --apply [--purge]
 // --generators (with --generators-dir, its local copy, before the upload): the a/ folder of the generator modules' build
 // (patch-generators --build); every procedural model's generator is pinned to it (url, sha256, chunks), as the Worker
 // requires. Without it a row with a generator is a problem.
-//   npm run assets:migrate-schema -- --convert <catalog.json> --to <dir> [--from <export dir>] [--generators <a/ URL> [--generators-dir <copy>]]
-//                                                                         rows built before 2026-12-10 (set_name) for assets:insert
+//   npm run assets -- migrate-schema --convert <catalog.json> --to <dir> [--from <export dir>] [--generators <a/ URL> [--generators-dir <copy>]]
+//                                                                         rows built before 2026-12-10 (set_name) for assets -- insert
 //
 // The deploy (services/cloud/README.md): --export the rows right before it, with the token (an anonymous read can come
 // from the edge cache), deploy (it renames set_name to source and adds the columns and tables), then --from the export
@@ -380,10 +380,10 @@ async function main() {
 
 /**
  * --convert: rows built before 2026-12-10 (catalog.json with `set_name`, kinds scene/hdri, links by the old keys) in the
- * shape assets:insert takes, by the migration's own rules (migrateRows): written to <to>/catalog.json with the rows'
+ * shape assets -- insert takes, by the migration's own rules (migrateRows): written to <to>/catalog.json with the rows'
  * other fields (previews, linked) kept. A link to an asset outside the file is a problem: convert it with its rows.
  * --from <export>: an asset of the file that the export has too keeps the export's links from it (by their new keys) as
- * well as the file's: assets:insert replaces an asset's links, so a gallery written again keeps linking every model
+ * well as the file's: assets -- insert replaces an asset's links, so a gallery written again keeps linking every model
  * (batch-2's gallery: the 77 of the export and its 20 new ones).
  */
 async function convert(file, to, from, pins) {
@@ -424,5 +424,5 @@ function writeConverted(catalog, m, file, to) {
     fs.mkdirSync(to, {recursive: true})
     const rows = m.rows.map(r => ({...r, parts: r.parts?.length ? r.parts : undefined}))
     fs.writeFileSync(path.join(to, 'catalog.json'), JSON.stringify({rows, links: m.links.map(l => ({from_asset: l.from_asset, relation: l.relation, to_asset: l.to_asset})), failed: catalog.failed ?? [], converted_from: file}, null, 2))
-    console.log(`written to ${path.join(to, 'catalog.json')}: npm run assets:insert -- --out ${to} --remote`)
+    console.log(`written to ${path.join(to, 'catalog.json')}: npm run assets -- insert --out ${to} --remote`)
 }
