@@ -59,7 +59,7 @@ The API is at `https://cloud.threepipe.org/api/v1/catalog/`:
 | `GET …/assets/<source>/<name>` | one asset: its card with `source_url`, `metadata`, `files`, `tags`, `parts` and `links` |
 | `GET …/assets/<source>/<name>/files` | `{files}`: only its files |
 | `GET …/parts?kind=texture&role=…` | `{items, next}`: what is inside the assets' files, across assets (below) |
-| `GET …/tags?prefix=…&kind=…&source=…` | `{items: [{tag, n}], facets}`: the tags in use with how many assets have each (`prefix=style:` for one facet's), and the facets' vocabulary to build filters from |
+| `GET …/tags?prefix=…&kind=…&source=…&status=…&order=…&limit=…` | `{items: [{tag, n}], facets}`: the tags in use with how many assets have each, and the facets' vocabulary (below) |
 | `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' labels |
 
 Every error of the API (`/api/v1/catalog/…` and the asset links) has one shape, `{code, message, data}`: the HTTP status,
@@ -133,7 +133,7 @@ A card (an item of a list) has these fields; one asset (`…/assets/<source>/<na
 | `kind`, `source`, `name` | the viewer that shows it, who made it, and its name there |
 | `label` | the name to show |
 | `url` | the default file to load (with `fileExtension: load_as ?? format` of its file) |
-| `files_main` | every resolution of the default file's format, smallest first: `[{resolution, size, url, load_as?}]`; the default file alone when it has no resolution (most models) |
+| `files_main` | every resolution of the default file's format and variant, smallest first: `[{resolution, size, url, format, load_as?}]`; the default file alone when it has no resolution (most models) |
 | `thumb_url` | a square still, 512 px |
 | `video_url` | a 512 px video: a model's turntable on black, a material's light turning around it |
 | `size` | bytes of the file to load (all its files, for a glTF with separate files) |
@@ -148,8 +148,8 @@ A card (an item of a list) has these fields; one asset (`…/assets/<source>/<na
 | `files` | every file of the asset, the default first (below) |
 | `parts` | what is inside its file: the textures of a model (below) |
 
-Cards also carry `key` (`<source>/<name>`, the same name in one field), `status` and `owner` (empty: curated by
-threepipe; later, the user who added it), and one asset its `links` to other assets (below).
+Cards also carry `key` (`<source>/<name>`, the same name in one field) and `status`, and one asset its `links` to
+other assets (below).
 
 `status` is one of:
 
@@ -169,7 +169,7 @@ A card in an app, with the resolution picked from `files_main`:
 ```ts
 const env = (await fetch(`${API}/assets?kind=environment&limit=1`).then(r => r.json())).items[0]
 const file = env.files_main.find(f => f.resolution === '1k') ?? env.files_main[0]
-await viewer.setEnvironmentMap(file.url, {fileExtension: file.load_as, setBackground: true})
+await viewer.setEnvironmentMap(file.url, {fileExtension: file.load_as ?? file.format, setBackground: true})
 ```
 
 ### Files
@@ -257,6 +257,17 @@ Credit for a CC BY asset is the names of its `author`, `co-author` and `original
   ([`facets.mjs`](https://github.com/repalash/threepipe/blob/master/scripts/sample-assets/facets.mjs); `…/tags` sends it
   as `facets`).
 
+`…/tags` lists the tags in use, `{items: [{tag, n}], facets}`: `n` is how many assets have the tag, the most used first
+(`order=tag`: by name), up to `limit` (100 by default, 1,000 at most). `prefix` keeps the tags that start with it
+(`prefix=style:` → the styles), `kind`, `source` and `status` (as in the list) count only those assets. `facets` is the
+vocabulary, `{category: ["tree", …], style: […], …, rig: null}`: each facet's values, `null` for an open facet whose value
+is any slug.
+
+```bash
+curl -s 'https://cloud.threepipe.org/api/v1/catalog/tags?prefix=style:&kind=model'
+# {"items":[{"tag":"style:americana-1950s","n":16},{"tag":"style:mediterranean","n":15},…],"facets":{…}}
+```
+
 A status is not a tag: `wip`, `broken` and `hidden` are `status` (above).
 
 ### `metadata`
@@ -328,8 +339,8 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   much of the light comes from the sun: near 0 overcast, over 0.5 a hard sun), `stops` (dynamic range) and `kelvin`.
   `metadata.exposure` is the exposure its preview was rendered with. Use one as the environment:
   ```ts
-  const [file] = env.files_main // the smallest; load_as is set when the url's extension doesn't pick the loader
-  await viewer.setEnvironmentMap(file.url, {fileExtension: file.load_as, setBackground: true})
+  const [file] = env.files_main // the smallest
+  await viewer.setEnvironmentMap(file.url, {fileExtension: file.load_as ?? file.format, setBackground: true})
   ```
 - **Materials** (`kind=material`): `url` is a Poly Haven material glTF (1k) or an ambientCG zip (1K-JPG; the PNG ones
   are `variant: 'png'`), loaded with `fileExtension: file.load_as` (`phmatgltf`, `acgzip`) as a PhysicalMaterial.
@@ -411,7 +422,8 @@ sources, render the previews with threepipe on a GPU, upload them, and write the
 The steps are in its README. Only the admin token writes the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
 tags and parts at once, checked: http(s) URLs, an SPDX licence, author objects, normalised tags and known facets;
 `DELETE /api/v1/catalog/assets/<source>/<name>`: an asset with its files, tags, parts and links); anyone reads it
-through the API above. Later, users add their own (`owner`, status `pending` until reviewed).
+through the API above. A write may set `owner` (a user id; empty for the assets threepipe curates); later, users add their
+own, with status `pending` until reviewed.
 
 The tables are defined in
 [`services/cloud/teenybase.ts`](https://github.com/repalash/threepipe/blob/master/services/cloud/teenybase.ts):
