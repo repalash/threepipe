@@ -51,7 +51,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 - After the first deploy, migrations go through the Worker (`teeny deploy` calls its admin API with
   `ADMIN_SERVICE_TOKEN`), so later deploys need a token for this Worker only, no D1 access.
 - CI (`.github/workflows/deploy-cloud.yml`, release-tools' `deploy.yml`): prod deploys when the `cloud` branch moves
-  (`git push origin dev:cloud` after merging into dev). The check runs the typecheck, the unit tests and the e2e suite with no secrets;
+  (`git push origin master:cloud`). The check runs the typecheck, the unit tests and the e2e suite with no secrets;
   Discord gets the approval link, a Claude review and the commits since the last deploy; the deploy runs
   `npm run deploy:ci` once a reviewer approves the `cloud-deploy` environment. Setup, once: the environment
   `cloud-deploy` with Palash as required reviewer, deployments from the `cloud` branch only, and two environment

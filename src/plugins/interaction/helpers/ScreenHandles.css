@@ -1,0 +1,31 @@
+.sh-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; overflow: visible;
+  --sh-accent: #0d99ff; --sh-fill: #fff;
+}
+.sh-path { fill: none; stroke: var(--sh-accent); stroke-width: 1.5; opacity: .9; }
+.sh-line { fill: none; stroke: var(--sh-accent); stroke-width: 1; opacity: .7; }
+.sh-preview { stroke-dasharray: 4 3; opacity: .7; }
+.sh-dot, .sh-square, .sh-diamond { fill: var(--sh-accent); stroke: var(--sh-fill); stroke-width: 1.5; }
+.sh-ring { fill: var(--sh-fill); stroke: var(--sh-accent); stroke-width: 1.5; }
+.sh-plus circle { fill: var(--sh-fill); stroke: var(--sh-accent); stroke-width: 1; opacity: .9; }
+.sh-plus path { fill: none; stroke: var(--sh-accent); stroke-width: 1.5; }
+.sh-plus.sh-hover circle { opacity: 1; }
+.sh-halo { fill: none; stroke: var(--sh-accent); stroke-width: 1.5; opacity: .45; }
+/* the axes (an axis lock): red x, green y, blue z; a guide line along the locked axis */
+.sh-axis-x { --sh-accent: #f2464b; }
+.sh-axis-y { --sh-accent: #2fbf5b; }
+.sh-axis-z { --sh-accent: #3b82f6; }
+.sh-line.sh-axis { stroke-width: 2; opacity: 1; }
+.sh-guide { stroke-dasharray: 6 4; opacity: .8; }
+.sh-hint {
+  /* --sh-hint-bottom: an app with a bar at the bottom of the viewer puts the hint above it */
+  position: absolute; left: 50%; bottom: var(--sh-hint-bottom, 16px); transform: translateX(-50%); z-index: 13; display: none;
+  /* one line when it fits, else it wraps (a phone) */
+  width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; text-align: center;
+  background: rgba(30,30,30,.92); color: #fff; border-radius: 6px; padding: 7px 12px; pointer-events: none;
+  font: 11px/1.3 var(--tp-font-family, Inter, ui-sans-serif, system-ui, sans-serif);
+}
+.sh-hint.sh-shown { display: block; }
+.sh-hint kbd { font: inherit; background: #3a3a3a; border-radius: 3px; padding: 0 4px; }
+.sh-tool canvas { cursor: var(--sh-tool-cursor, crosshair) !important; }
+.sh-hovering canvas { cursor: var(--sh-cursor, move) !important; }

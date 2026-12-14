@@ -67,6 +67,8 @@ R=$(curl -s -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v1.txt "$CU
 [ "$(curl -sI "$CURL?fresh=1" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)" = "$E1" ] && ok "the files host serves the same etag" || bad "served etag"
 E2=$(curl -s -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v2.txt "$CU" | j "['etag']")
 [ -n "$E2" ] && [ "$E2" != "$E1" ] && [ "$(code -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v3.txt "$CU")" = "412" ] && [ "$(curl -s "$CURL?fresh=2")" = "v2" ] && ok "if-match: writes over that version only; a stale etag gets 412 and changes nothing" || bad "if-match ($E1 -> $E2)"
+E3=$(curl -s -X PUT -H "$H" -H "if-match: W/$E2" --data-binary @$TMP/v3.txt "$CU" | j "['etag']")
+[ -n "$E3" ] && [ "$E3" != "$E2" ] && [ "$(curl -s "$CURL?fresh=weak")" = "v3" ] && ok "if-match: the weak etag of a compressed response (W/...) matches its file" || bad "weak if-match (W/$E2)"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: "x"' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && [ "$(code -X PUT -H "$H" -H 'if-match: abc' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && ok "bad condition headers -> 400" || bad "condition headers"
 curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-match: *' --data-binary @$TMP/v3.txt "$CU")" = "412" ] && ok "if-match *: a removed file counts as none" || bad "if-match * over a tombstone"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
@@ -198,6 +200,22 @@ done
 [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/drive/items/$ITEM")" = "404" ] && [ "$(code -X PUT -H "Authorization: Bearer $T2" --data-binary @$TMP/a.txt "$A/api/v1/drive/items/$ITEM/x.txt")" = "404" ] && ok "another user's items do not exist for you" || bad "other user item"
 NL=$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$LID/new-id" | j "['id']")
 [ -n "$NL" ] && [ "$NL" != "$LID" ] && [ "$(code "${SURL}scene.gltf")" = "404" ] && curl -s "$(curl -s -X POST -H "$H0" "$A/api/v1/drive/items/$NL/sign" | j "['url']")tex/scene.bin" | grep -q bin && ok "new id: the old URLs stop working, the item stays" || bad "new id: $NL"
+# the batch of a new id keeps the old objects as pending rows until they are deleted: none is left after a new id that finished
+PEND=$(npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --json --command "SELECT COUNT(*) AS n FROM files WHERE item_id = '$NL' AND deleted_at IS NOT NULL" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)[0]['results'][0]['n'])" 2>/dev/null)
+[ "$PEND" = "0" ] && ok "new id: no pending rows are left once the old objects are deleted" || bad "new id: pending rows left: $PEND"
+# while a new id still copies from the old objects (its rows "new id: running", from its batch until its re-copy ends),
+# a visibility change or another new id of the item would delete them (purgePending): those get a 409 and the object
+# stays; rows of a new id that stopped (older than the lock) are deleted with their objects as before
+LK=$(curl -s -X POST -H "$H0" -H 'content-type: application/json' -d '{"name":"locked","entry":"k.txt"}' "$A/api/v1/drive/items" | j "['id']")
+curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/drive/items/$LK/k.txt"
+[ "$(admin files/update "{\"where\":\"path == 'd/$U/$LK/k.txt'\",\"setValues\":{\"deleted_at\":\"$(date -u +%Y-%m-%dT%H:%M:%S.000Z)\",\"deleted_reason\":\"new id: running\"}}")" = "200" ] || bad "fixture: a running new id"
+[ "$(code -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"visibility":"link"}' "$A/api/v1/drive/items/$LK")" = "409" ] && [ "$(code -X POST -H "$H0" "$A/api/v1/drive/items/$LK/new-id")" = "409" ] \
+  && [ "$(curl -s -H "$H0" "$A/api/v1/drive/items/$LK/k.txt")" = "hello share" ] && [ "$(curl -s -H "$H0" "$A/api/v1/drive/items/$LK" | j "['visibility']")" = "private" ] \
+  && ok "new id running: a visibility change and another new id -> 409, its source object stays" || bad "new id lock"
+[ "$(admin files/update "{\"where\":\"path == 'd/$U/$LK/k.txt'\",\"setValues\":{\"deleted_at\":\"2000-01-01T00:00:00.000Z\"}}")" = "200" ] || bad "fixture: a new id that stopped"
+[ "$(code -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"visibility":"link"}' "$A/api/v1/drive/items/$LK")" = "200" ] && [ "$(code -H "$H0" "$A/api/v1/drive/items/$LK/k.txt")" = "404" ] \
+  && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/files/select?where=item_id%20%3D%3D%20'$LK'")" = "[]" ] \
+  && ok "a new id that stopped: its rows expire, the next visibility change deletes the objects and the rows" || bad "new id lock expiry"
 [ "$(admin files/insert "{\"values\":{\"owner_id\":\"$UID1\",\"bucket\":\"cloud\",\"prefix\":\"d\",\"path\":\"d/$U/big\",\"size\":1073741824}}")" = "200" ] || bad "fixture: big file"
 [ "$(code -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=over.txt")" = "413" ] && ok "drive quota -> 413" || bad "quota"
 [ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$UID1\",\"drive_quota\":2147483648,\"note\":\"e2e\"}}")" = "200" ] || bad "fixture: user limits"

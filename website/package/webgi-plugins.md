@@ -23,7 +23,7 @@ pageClass: webgi-plugins-page
 The plugins are added to a [threepipe](../guide/introduction) viewer. The viewer on this page uses them: scroll down to see each plugin in action, or turn each effect on and off with the buttons at the top of the viewer.
 
 [Examples](https://threepipe.org/examples/?q=webgi) &mdash;
-[Source Code](https://github.com/repalash/threepipe/tree/dev/plugins/webgi-plugins) &mdash;
+[Source Code](https://github.com/repalash/threepipe/tree/master/plugins/webgi-plugins) &mdash;
 [API Reference](https://threepipe.org/plugins/webgi-plugins/docs)
 
 [![NPM Package](https://img.shields.io/npm/v/@threepipe/webgi-plugins.svg)](https://www.npmjs.com/package/@threepipe/webgi-plugins)

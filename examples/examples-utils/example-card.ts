@@ -48,7 +48,7 @@ export function createExampleCard(viewer: ThreeViewer, options: ExampleCardOptio
     // the panel of example-info.mjs knows the right source file and branch (an example may be only an index.html)
     const infoPanel = document.getElementById('tp-example-info')
     const name = location.pathname.match(/examples\/([^/]+)\//)?.[1]
-    const source = infoPanel?.dataset.source ?? (name ? `https://github.com/repalash/threepipe/tree/dev/examples/${name}` : undefined)
+    const source = infoPanel?.dataset.source ?? (name ? `https://github.com/repalash/threepipe/tree/master/examples/${name}` : undefined)
     if (source) {
         const src = document.createElement('a')
         src.className = 'example-card-icon'

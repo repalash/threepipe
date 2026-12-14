@@ -123,6 +123,7 @@ test('object3d-generator-plugin', async({page}) => expect(page).toHaveTitle('Obj
 test('object3d-widgets-plugin', async({page}) => expect(page).toHaveTitle('Object3D Widgets Plugin'))
 test('outline-plugin', async({page}) => expect(page).toHaveTitle('Outline Plugin'))
 test('parallax-mapping-plugin', async({page}) => expect(page).toHaveTitle('Parallax Bump Mapping (Relief)'))
+test('path-tool-plugin', async({page}) => expect(page).toHaveTitle('Path Tool Plugin'))
 test('perf-panel-plugin', async({page}) => expect(page).toHaveTitle('Perf Panel Plugin'))
 test('material-preview', async({page}) => expect(page).toHaveTitle('Material Preview'))
 test('material-preview-inspector', async({page}) => expect(page).toHaveTitle('Material Preview Inspector'))
@@ -150,7 +151,7 @@ test('splat-load', async({page}) => expect(page).toHaveTitle('Gaussian Splat Loa
 test('spot-light', async({page}) => expect(page).toHaveTitle('Spot Light'))
 test('ssaa-plugin', async({page}) => expect(page).toHaveTitle('SSAA Plugin'))
 test('ssao-plugin', async({page}) => expect(page).toHaveTitle('SSAO Plugin'))
-test('ssgi-plugin', async({page}) => expect(page).toHaveTitle('SSGI Plugin'))
+// ssgi-plugin — covered by interactive test
 test('ssgi-ssr-plugin', async({page}) => expect(page).toHaveTitle('SSGI + SSR Plugins'))
 test('ssreflection-plugin', async({page}) => expect(page).toHaveTitle('SSReflection Plugin'))
 test('sscontactshadows-plugin', async({page}) => expect(page).toHaveTitle('SS Contact Shadows Plugin'))
