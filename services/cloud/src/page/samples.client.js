@@ -638,8 +638,11 @@ async function playOn(key) {
     if (stageFor) drawStageBar(stageFor)
     showCode(animationCode(stageFor.r, stageFor.main, card))
 }
-/** A card's default file, as fileExt reads it */
-const cardFile = card => ({url: card.url, load_as: (card.files_main || []).find(f => f.url === card.url)?.load_as})
+/** A card's default file, as fileExt reads it: its format and load_as from files_main (the url may have no extension) */
+const cardFile = card => {
+    const f = (card.files_main || []).find(x => x.url === card.url) || {}
+    return {url: card.url, format: f.format, load_as: f.load_as}
+}
 /** A clip held in place: its root's travel on the ground (the first position track, from its first key to its last) taken out of x and z */
 function inPlace(clip) {
     const track = clip.tracks.find(t => t.name.endsWith('.position'))
