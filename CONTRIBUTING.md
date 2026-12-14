@@ -83,7 +83,8 @@ Every pull request that changes or adds an example has a preview link to that ex
 
 1. `npm run build:all`: builds the core, the plugins and the examples (nothing is uploaded).
 2. `npm run cloud:upload-preview -- pr-<number>`: uploads what step 1 built (`dist/`, `examples/`, `plugins/*/dist/`)
-   to threepipe cloud and prints the link; put the link to the example in the pull request
+   to threepipe cloud and prints the link, then a list of links to the examples the branch adds or changes since
+   `origin/master` (`--base <ref>` for a stacked pull request), ready for the Try it section of the pull request
    (`https://files.threepipe.org/b/threepipe/pr-<number>/examples/<example>/index.html`). The preview stays until cleaned up.
 
 Step 2 needs a threepipe cloud key (`TP_CLOUD_KEY`): sign in at https://cloud.threepipe.org with GitHub, create an access

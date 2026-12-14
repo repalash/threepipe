@@ -1,26 +1,66 @@
-<!-- Title: what changes, the class or package first, e.g. "CascadedShadowsPlugin: mark materials dirty only when the CSM defines change". Base: master. See CONTRIBUTING.md, Pull requests. -->
+<!--
+Title: the class or package first, then what changes:
+  "CascadedShadowsPlugin: mark materials dirty only when the CSM defines change"
+The title becomes the commit message (squash merge). Write the description for someone who has not seen the work.
+Delete the comments and any section marked "delete if …". See CONTRIBUTING.md, Pull requests.
+-->
 
-<!-- Stacked on #N (merge that first, then retarget to master). Delete this line if not stacked. -->
+<!-- Stacked on #N: merge that first. Delete if not stacked. -->
 
-## What and why
+## Summary
 
-<!-- What changes, for whom, and why. Link the issue or the PR it follows. -->
+<!--
+2 to 4 short lines: what was wrong or missing, and what it does now (before → after).
+Who notices: users of a plugin, an example, the editor, the API? Link the issue, report or PR it follows.
+-->
+
+## Try it
+
+<!--
+Links a reviewer can open, each with what to look at or click and what they should see.
+`npm run build:all`, then `npm run cloud:upload-preview -- pr-<number>`: it prints this list for the examples the
+branch changes. Screenshots and videos: `npm run cloud:upload -- shot.png b/threepipe/pr-<number>/shot.png`.
+For an API change, a short code snippet that uses it. Delete only when nothing can be tried (CI, types, docs wording).
+-->
+
+- [All examples of this build](https://files.threepipe.org/b/threepipe/pr-<number>/examples/index.html)
+- [<Example title>](https://files.threepipe.org/b/threepipe/pr-<number>/examples/<example>/index.html): what to look at, and what it should show
+
+## What to test
+
+<!--
+Numbered steps a reviewer can follow, each with the result to expect. Then what could break outside the diff
+(other plugins, serialization and saved files, phones, WebGPU, Node.js) and how to check it.
+-->
+
+1. <step>
+   Expected: <what you should see>
 
 ## Changes
+
+<!-- Grouped by area, with the reason next to each. Name the files or classes. Leave out what the summary says. -->
 
 -
 
 ## How it was checked
 
-<!-- The commands you ran and what they gave (npm run typecheck, test:unit, build:all, check-bundles, test:types, test:e2e), and what you checked in a browser. -->
+<!--
+The commands and what they gave: npm run typecheck, lint, test:unit, build:all, check-bundles, test:types,
+test:e2e -- --grep <example>. What was looked at in a browser, on which device. What was not checked, and why.
+-->
 
 -
 
-## Preview
+## Not in this PR
 
-<!-- For a change to an example or to rendering: the link to the example page (npm run cloud:upload-preview -- pr-<number>). Delete otherwise. -->
+<!-- Known issues, limits and follow-ups, with links. Delete if none. -->
 
 ## Checklist
 
-- [ ] An entry under `## [Unreleased]` in the CHANGELOG.md of each package it changes (a user-facing change or a peer range)
+- [ ] Summary, Try it and What to test make sense to someone who has not seen the work
+- [ ] A preview link for each changed example or visible change, with what to look at
+- [ ] A fix has a test that fails without it
+- [ ] An entry under `## [Unreleased]` in the CHANGELOG.md of each package it changes
+- [ ] Docs updated for an API it adds or changes
+- [ ] No `version` changed (only in a release PR)
 - [ ] Milestone and labels set (`lane`, `stacked`, `blocked`, `later`)
