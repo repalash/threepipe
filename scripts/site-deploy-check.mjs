@@ -7,8 +7,8 @@
 // Usage: node scripts/site-deploy-check.mjs <deployed sha, or '' for none> <sha> [--force]
 // --force (a manual run) deploys whatever changed. Writes deploy=true|false to $GITHUB_OUTPUT when set.
 
-import {execFileSync} from 'node:child_process'
 import {appendFileSync} from 'node:fs'
+import {tryRun, versions} from './package-versions.mjs'
 
 const args = process.argv.slice(2)
 const force = args.includes('--force')
@@ -16,29 +16,6 @@ const [from = '', to] = args.filter(a => !a.startsWith('--'))
 if (!to) {
     console.error('usage: node scripts/site-deploy-check.mjs <deployed sha, or \'\'> <sha> [--force]')
     process.exit(2)
-}
-
-const run = (cmd, cmdArgs) => execFileSync(cmd, cmdArgs, {encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore']}).trim()
-const tryRun = (cmd, cmdArgs) => {
-    try {
-        return run(cmd, cmdArgs)
-    } catch {
-        return null
-    }
-}
-
-/** name -> {version, private} of the site and every package at a commit (the plugin templates are left out, as in publish.yml) */
-function versions(sha) {
-    const dirs = ['.', 'website', ...run('git', ['ls-tree', '--name-only', sha, 'plugins/']).split('\n')
-        .filter(d => d && !d.startsWith('plugins/plugin-template-'))]
-    const out = new Map()
-    for (const dir of dirs) {
-        const text = tryRun('git', ['show', `${sha}:${dir === '.' ? '' : dir + '/'}package.json`])
-        if (!text) continue
-        const p = JSON.parse(text)
-        out.set(dir === 'website' ? 'website' : p.name, {version: p.version, private: !!p.private})
-    }
-    return out
 }
 
 function decide() {
