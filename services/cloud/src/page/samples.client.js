@@ -539,9 +539,10 @@ async function makeViewer(a, token, stage, progress) {
     // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
     if (token !== stageToken) return false
     viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
-    // a model's clips play and loop, like its turntable
+    // a model's clips play and loop, like its turntable: all of them, or the ones its still plays (metadata.play: the
+    // catalog leaves out clips that move the same parts; startModel plays those once loaded)
     const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
-    if (clips) { clips.autoplayOnLoadForce = true; clips.loopAnimations = true }
+    if (clips) { clips.autoplayOnLoadForce = !playList(a).length; clips.loopAnimations = true }
     viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
     return true
 }
@@ -581,6 +582,8 @@ async function startModel(a, token) {
     const model = await viewer.load(a.url, {...saved ? {} : {autoCenter: true, autoScale: true}, fileExtension: a.loadAs})
     if (!model) throw new Error('the file did not load')
     if (token !== stageToken) return
+    // not awaited: the promise ends with the clips, and they loop
+    if (playList(a).length) viewer.getPlugin(T.GLTFAnimationPlugin)?.playClips(playList(a)).catch(e => console.error(e))
     // Phong, Lambert and toon materials (OBJ, 3MF, Collada, VRML) don't use the environment map, the only light here, and
     // would be black: those models get the lights of their still, a hemisphere light and a directional light from above the front
     let needsLights = false
@@ -609,6 +612,10 @@ async function startModel(a, token) {
         cam.setDirty()
     } else await frameLikeStill(T, 'model')
     modelHome = homeOf(cam)
+}
+/** The clips a model's still plays (metadata.play), none when it plays them all */
+function playList(a) {
+    return Array.isArray(a.m?.play) ? a.m.play.filter(n => typeof n === 'string') : []
 }
 /** Puts the camera back where the model opened (its saved camera, its still's view): Reset view */
 function homeOf(cam) {
