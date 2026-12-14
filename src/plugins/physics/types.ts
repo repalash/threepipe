@@ -284,6 +284,11 @@ export interface ICharacterMover {
      * mode): its velocity, whether it is grounded or jumping, what it stands on, as far as it knows the other's kind.
      */
     carryOver?(previous: ICharacterMover): void
+    /**
+     * The character collider's collision filter (its layers, the layers it collides with; 16 bits each), from the plugin
+     * that made the collider: the mover's own queries (its ground probe) see only what the collider collides with.
+     */
+    setCollisionFilter?(layer: number, mask: number): void
     dispose(): void
 }
 
