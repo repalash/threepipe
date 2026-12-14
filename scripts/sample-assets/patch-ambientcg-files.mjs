@@ -42,5 +42,5 @@ for (const asset of rows) {
 console.log(`${rows.length} ambientCG assets; ${changed.length} get single files (${preview.size} assets in the API)`)
 if (!args.apply) { console.log('checked; nothing written (--apply writes)'); process.exit(0) }
 const failures = await writeAssets(args.api, token, changed)
-console.log(failures.length ? `${failures.length} requests failed:\n${failures.join('\n')}` : `${changed.length} assets written`)
+console.log(failures.length ? `${failures.length} requests failed:\n${failures.map(f => f.message).join('\n')}` : `${changed.length} assets written`)
 process.exit(failures.length ? 1 : 0)

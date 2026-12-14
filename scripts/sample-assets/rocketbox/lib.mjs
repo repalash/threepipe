@@ -498,20 +498,8 @@ export function isLoop({seamDeg, seamM, turnDeg = 0, duration}, limits = LOOP_LI
 
 /* ---------- a/ folders ---------- */
 
-const utf8 = s => Buffer.from(s.normalize('NFC'), 'utf8')
-
-/**
- * The id of an a/ folder of files on threepipe cloud: the first 8 hex of the sha256 of its manifest, the lines
- * `<path>\t<sha256>\t<size>\n` sorted by the UTF-8 bytes of the path (services/cloud/src/assetFolders.ts manifestOf,
- * cloud PR #327). The files are then at https://files.threepipe.org/a/<id>/<path>.
- */
-export function folderId(files) {
-    const lines = files.map(f => ({path: f.path.normalize('NFC'), line: `${f.path.normalize('NFC')}\t${f.sha256.toLowerCase()}\t${f.size}\n`}))
-        .sort((a, b) => Buffer.compare(utf8(a.path), utf8(b.path)))
-    return crypto.createHash('sha256').update(lines.map(l => l.line).join('')).digest('hex').slice(0, 8)
-}
-
-export const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex')
+// the id of an a/ folder and the sha256 of a file: ../a-folders.mjs (as services/cloud/src/assetFolders.ts computes it)
+export {folderId, sha256} from '../a-folders.mjs'
 
 /* ---------- catalog rows ---------- */
 

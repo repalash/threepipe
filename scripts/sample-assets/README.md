@@ -9,25 +9,52 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 
 - The kind is the viewer that shows it on /samples, and the renderer of its previews here (`render-catalog.mjs`
   `RENDERERS`): `model` (a 3D view: meshes, worlds, point clouds, splats, 3D tiles), `material` (on the shader ball),
-  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image) and `page` (an html or md page). Any format
-  can be in any kind: the format only picks the loader. What an asset is (a world, a generator, a demo, a test) is a tag.
-  Textures and pages have no renderer yet: they keep their source's preview.
-- The source is who made it: `threepipe` for our own (models, worlds, demos, tests), `poly-haven`, `ambientcg`,
-  `khronos`, ... Its files are in a folder of the buckets (`samples/<folder>/`, previews `p/samples/<folder>/`), the
-  source's name when the file was added: threepipe's are in `models`, `scenes`, `demos`, `minimal`, `tests`, and the
-  Poly Haven scans of the worlds in `models`. A list entry's `folder` says it when it isn't the source.
+  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page) and
+  `animation` (a skeletal clip, played on a model with its rig). Any format can be in any kind: the format only picks
+  the loader. What an asset is (a world, a generator, a demo, a test) is a tag. Textures and pages have no renderer
+  yet: they keep their source's preview.
+- The source is who made it, or the collection its maker publishes it in under its licence: `threepipe` for our own
+  (models, worlds, demos, tests), `poly-haven`, `ambientcg`, `khronos`, `threejs`, `sketchfab`, `microsoft-rocketbox`,
+  ... The makers are the `authors`. A new source gets its label and home page in `CATALOG_SOURCES`
+  (services/cloud/src/catalog.ts).
 - The textures inside a model's file are its parts (`threepipe_asset_parts`: one per texture and material slot, with a
   thumbnail), not assets.
+- The status (`catalog-tables.mjs` `CATALOG_STATUSES`): `ok` (listed), `wip` (it shows, but not right yet: a threepipe
+  issue), `broken` (it doesn't load or render), `hidden` (left out of lists: a copy of an asset the catalog has from its
+  source), `pending` (a submission waiting for review). Lists show `ok` by default. Only our own markers set it:
+  `metadata.broken`, `metadata.wip` or `metadata.hidden` with the reason (a list entry's `broken`, `wip`, `hidden`).
+  A source's tags never do: ambientCG's `broken` tag means broken tiles.
+- Tags are trimmed and lower-case. Facets are prefixed tags from the fixed vocabulary in `facets.mjs` (`style:gothic`,
+  `size:large`, `rig:rocketbox-female`, ...); a new value goes there first.
+- Links between assets (`threepipe_asset_links`), relations from one list (`CATALOG_RELATIONS`): `uses` (a page or a
+  world uses a model), `variant_of` (the same asset in another form or copy), `preview_on` (an animation's preview plays
+  on that model; its other models are those with the same `rig:` tag).
+
+### Where the files are
+
+- **Copies of others' files** (a model we converted, zipped or encoded, a source that doesn't allow cross-origin
+  loads): an **a/ folder** of threepipe cloud per asset, `https://files.threepipe.org/a/<id>/<the source's file names>`.
+  The id is the hash of the folder's files (`a-folders.mjs`, as the server computes it), so the rows have their final
+  URLs before the upload; a folder can't change once it is there (a changed file is a new folder) and only staff remove
+  one.
+- **threepipe's own files** (procedural models, generator modules, worlds): `p/` (`p/ssgi-worlds/`, `p/generators/`).
+- **Previews** (thumbnails, videos, screenshots, the parts' texture thumbnails): `p/samples/<source>/<name>/`; the
+  assets added before 2026-12-14 keep the folders their URLs have (`p/samples/<folder>/<name>/`).
+- **The samples bucket** (`samples.threepipe.org`) holds only the open-source samples the examples use and the models
+  copied there before 2026-12-14 (the `khronos`, `gltf-research-scenes`, `poly-haven` and `bucket` groups: a rebuild of
+  them gives the URLs their rows have). Nothing new goes there.
+- **Linked files** stay where their source has them (Poly Haven, ambientCG, Khronos' other versions): the asset link
+  `/api/v1/assets/<source>/<name>` keeps an app's URL the same if we host one later.
 
 ## Groups (`npm run assets:catalog -- --group <group>`)
 
 | Group | What | Files |
 |---|---|---|
-| `khronos` | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) (licences from its REUSE.toml) | copied |
-| `gltf-research-scenes` | [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes) | copied |
-| `bucket` | the models already in the samples bucket (folders `demos`, `minimal`, `tests`; source `threepipe`, tags `demo`, `minimal`, `test`) | linked where they are |
-| `poly-haven` | models picked from Poly Haven, packed to one GLB with WebP textures | copied |
-| `lists` | hand-picked files of any format, from `lists/*.json` (the 3D Viewer's samples: `lists/viewer-samples.json`) | copied, or zipped |
+| `khronos` | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) (licences from its REUSE.toml) | samples bucket (before 2026-12-14) |
+| `gltf-research-scenes` | [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes) | samples bucket (before 2026-12-14) |
+| `bucket` | the models already in the samples bucket (`bucket-models.mjs`: threepipe's demos, minimal examples and tests, tags `demo`, `minimal`, `test`; the copies of others' models among them with their maker's source, licence and credit) | linked where they are |
+| `poly-haven` | models picked from Poly Haven, packed to one GLB with WebP textures | samples bucket (before 2026-12-14) |
+| `lists` | hand-picked files of any format, from `lists/*.json` (the 3D Viewer's samples: `lists/viewer-samples.json`) | an a/ folder each, or linked |
 | `poly-haven-hdris`, `poly-haven-materials` | every HDRI (kind `environment`) and material of Poly Haven | linked |
 | `ambientcg-hdris`, `ambientcg-materials` | every HDRI (kind `environment`) and material of ambientCG | linked |
 
@@ -35,19 +62,22 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 - **Any other format** is copied as it is. The render page counts what it loads: triangles, points, meshes, materials,
   textures and clips. A 3D tileset gets no counts, because what it loads depends on the view.
 - **Zips:** a file is zipped (`<file name>.zip`) when the zip is at most 75% of its size, or when it saves requests
-  (a model with its textures). threepipe loads the zip and opens the file in it. These are never zipped:
+  (a model with its textures). threepipe loads the zip and opens the file in it (the file's `entry`). These are never
+  zipped:
   - containers and compressed formats: 3mf, usdz, drc, ktx2, zip;
   - 3D tiles, because the renderer fetches each tile.
 - **HDRIs and materials** are linked to the source's files:
-  - `url` is the default file: a 2k HDR (or 2K zip) for an HDRI; a 1k Poly Haven glTF or a 1K-JPG ambientCG zip for a
+  - `url` is the default file: a 2k HDR for a Poly Haven HDRI, ambientCG's single LQ EXR (1536 x 768: its downloads
+    are zips, which stay files of the asset) for an ambientCG HDRI; a 1k Poly Haven glTF or a 1K-JPG ambientCG zip for a
     material.
   - Every other resolution and format is in `metadata.files` of `catalog.json` (rows of `threepipe_asset_files` once
     written).
-  - `load_as` gives the extension to load with: `phmatgltf` for a Poly Haven material, `acgzip` for an ambientCG zip
-    (`PolyhavenMaterialLoadPlugin` and `AmbientCGLoadPlugin` of `@threepipe/plugins-extra-importers`).
+  - `load_as` gives the extension to load with when the file's own doesn't pick the loader: `phmatgltf` for a Poly
+    Haven material, `acgzip` for an ambientCG zip (`PolyhavenMaterialLoadPlugin` and `AmbientCGLoadPlugin` of
+    `@threepipe/plugins-extra-importers`), `tpgen` for a generator module, `tileset` for a 3D tileset's JSON.
   - ambientCG's own download link redirects without a CORS header, so the file URL it redirects to is stored instead.
-- **Licences:** each source's own. A list entry gives its licence as an SPDX id, or `null` with a `license_note` when it
-  isn't known. A row with no licence shows up in the build's summary.
+- **Licences:** each source's own, as an SPDX expression (`LicenseRef-*` for one without an SPDX id). A list entry gives
+  it, or `null` with a `license_note` when it isn't known. A row with no licence shows up in the build's summary.
 
 ### A list entry
 
@@ -60,16 +90,37 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   source's zip, or `encode: "draco"` to make a Draco file from the STL at `url`.
 - **Optional:**
   - `name`, when two files would get the same one;
-  - `kind`, when it isn't a `model`; `folder`, when its files go elsewhere than `samples/<source>/`;
+  - `kind`, when it isn't a `model`; `folder`, the folder of its previews when it isn't the source (older rows);
   - `files`, the files next to it;
   - `crawl: "tileset"`, to fetch every tile of a 3D tileset;
+  - `link: true`, to keep the source's URL (nothing is copied);
+  - `alt_files`, the other files of the asset (`format`, `variant`, `url`, `size`, `label`);
+  - `wip`, `broken`, `hidden`: the reason, which sets the status;
   - `links`, `changes`, `tags`.
 - The list's `tag` goes on every row.
+
+### Files: format and variant
+
+Each file of an asset is a row of `threepipe_asset_files`, the default one first (its URL is the asset's `url`):
+
+- `format`: the extension the file loads with, its URL's: `glb`, `gltf`, `hdr`, `exr`, `zip`, `jpg`, `js`, `html`,
+  `json`, `blend`, `usdz`, ... (a map set: its maps'). `load_as` when a plugin's loader opens it (above).
+- `variant`: what tells it from the plain file of the same format, resolution and lod: `draco`, `ktx2`, `meshopt`,
+  `quantized`, `webp`, `embedded`, `ibl` (Khronos' versions), `png` (ambientCG's PNG zips next to the JPG ones), `maps`
+  (single map images), `studio` (Blender's shader ball for material studios), `facial` (all of a Rocketbox avatar's
+  face shapes), ... None for the plain file.
+- `resolution` (`1k`, `2k`, `1.5k`, `512`), `lod` (0 is the full model), `maps` (the image format of the maps in a zip),
+  `map_urls` (a map set's images), `size`, `triangles`, `width`, `height`, `label`; anything else in its `metadata`
+  (`entry` of a zip, `count`).
+
+Two files of an asset must differ in format, variant, resolution or lod: that is what the asset link
+`/api/v1/assets/<source>/<name>?format&variant&res&lod` picks a file by. The checks (below) refuse a set where they
+don't.
 
 ### Blender files (`source: "blender"`: `lists/blender-demos.json`, `lists/preview-objects.json`)
 
 The default file is a GLB that Blender exported itself, and `alt_files` holds the `.blend`. Both are made on a machine
-with Blender and uploaded to `samples/blender/` by hand:
+with Blender and are in the samples bucket under `blender/` (uploaded before 2026-12-14):
 
 - `blender-export-glb.py` exports the active scene with Blender's glTF exporter and writes a report of what the GLB
   can't hold (area lights, the world, hair, procedural materials, ...): `Blender -b <file> --python
@@ -99,20 +150,26 @@ author; its wiki explains the material fixes, the rig and the clips.
   glasses stay whole. WebP textures and meshopt geometry: the files need the meshopt decoder.
 - A clip is `<clip>.glb`: the skeleton of the avatar it is made on (`Female_Adult_01` for `f_` clips, `Male_Adult_01`
   for `m_`) and the clip, bound by bone names, so it plays on every avatar of its rig and every level of detail (the
-  tracks of the face bones a few avatars lack are left out by three.js). Its row's `metadata.preview_model` is that
-  avatar; `rig`, `variant`, `root_motion`, `duration`, `loop` (its last frame is its first) and `speed` describe it.
+  tracks of the face bones a few avatars lack are left out by three.js). Its `preview_on` link names that avatar (the
+  viewer and its preview play it there), and the clip and every avatar it plays on have the tag
+  `rig:rocketbox-female` or `rig:rocketbox-male` (the children play their gender's clips with the pelvis scaled by
+  their `metadata.rig.clip_scale`); `rig`, `variant`, `root_motion`, `duration`, `loop` (its last frame is its first)
+  and `speed` describe it. An avatar's `-facial.glb` is its file of `variant` `facial`.
 - The files go to threepipe cloud as an `a/` folder per asset (its id is known before the upload, so the rows have the
   final URLs). `npm run assets:rocketbox-check` loads every file with three.js in Node (skins, face shapes, levels,
-  bounds, facing, and the clips on the bodies of their rig); `npm run assets:rocketbox-upload` uploads the folders
-  and the previews (after the a/ folders are deployed), then `assets:insert` writes the rows.
+  bounds, facing, and the clips on the bodies of their rig); `npm run assets:upload -- --out <out>` uploads the
+  folders and the previews (after the a/ folders are deployed), then `assets:insert` writes the rows.
 
 ## Steps
 
 1. **Build:** `npm run assets:catalog -- --group <group> --out <out> [--src <cache>] [--only Name] [--limit N]`. This writes
-   `<out>/catalog.json`, the files to host in `<out>/samples/` and the source screenshots in `<out>/p/samples/`.
-   Nothing is uploaded.
-2. **Render the previews on a GPU** (a Mac; see `render-catalog.mjs`'s header for the options): run the dev server and
+   `<out>/catalog.json`, the copied files in `<out>/a/<id>/` (an a/ folder per asset; the older groups:
+   `<out>/samples/`) and the source screenshots in `<out>/p/samples/`. Nothing is uploaded.
+2. **Render the previews on a GPU** (a Mac, or the Mac's browser from here; see `render-catalog.mjs`'s header for the
+   options): run the dev server and
    `npm run assets:render -- --out <out> --page <dev server> [--models <URL of out>] --video-sizes 512,1024 --hevc-host local`.
+   `--models` serves `<out>` before the upload: its `a/` and `samples/` folders stand in for the files' URLs. The
+   renders stop on a software renderer (SwiftShader): a preview is never rendered without a GPU.
    - **Models:** stills at 512 and 1024; turntables on `#000000` (`video-<size>-dark.mp4`), on `#ffffff` (`-light`),
      and with alpha (WebM, and HEVC `.mov` on a Mac).
    - **Environments:** chrome and matte balls in front of the HDRI. It is their background, so there is one video per
@@ -120,39 +177,77 @@ author; its wiki explains the material fixes, the rig and the clips.
    - **Materials:** a sphere under the studio HDRI.
    - A finished render writes `.rendered` in its folder, with the counts for formats read on the page. A rerun skips
      what is done (`--force` redoes it), and a rebuilt `catalog.json` gets the URLs and counts back from the folders.
-3. **Look at the results** before anything goes to the samples bucket. Files there can't be overwritten.
-4. **Upload:**
-   - `npm run cloud:upload -- <out>/samples samples/`: models. This is write-once and needs the maintainer's OK.
-   - `npm run cloud:upload -- <out>/p/samples p/samples/`: previews and screenshots. These can be redone.
-5. **Write the rows:** `npm run assets:insert -- --out <out> --token-file <.prod.vars> --apply [--purge]`. Without
-   `--apply` it is a dry run. It checks the JSON columns, and that every file is in `<out>`. With `--remote`, it checks
-   each URL on the CDN instead, for a catalog whose previews were rendered and uploaded on another machine. Each asset
-   goes through `POST /api/v1/catalog/assets` (below); `--purge` purges the catalog's cached responses once at the end.
+3. **Look at the results** before the upload: an a/ folder can't change once it is there.
+4. **Upload:** `npm run assets:upload -- --out <out> --apply`: each a/ folder (its id checked against the one the
+   server answers) and the previews to `p/samples/` (these can be redone). Without `--apply` it checks the folders.
+5. **Write the rows:** `npm run assets:insert -- --out <out> --remote --token-file <.prod.vars> --apply [--purge]`.
+   Without `--apply` it only checks (below); `--remote` checks every URL on the web instead of in `<out>`. Each asset
+   goes through `POST /api/v1/catalog/assets` (below), then the links; `--purge` purges the catalog's cached
+   responses once at the end. A failed request writes none of its assets, their links are left out, and the run lists
+   what is left: run it again (it replaces in place).
 6. **Old previews:** after a new render is uploaded and the rows are written, delete the files that no row uses with
    `DELETE /api/v1/uploads/<path>` and the cloud key. They then answer 410.
 
 ## The tables
 
-`catalog.json` keeps the older shape of a row: JSON text columns, the files in `metadata.files`, the status as a tag
-(`broken`, `wip`). `catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes
-through `POST /api/v1/catalog/assets` with the admin token: an asset's row, its files, tags and parts in one D1 batch. A
+`catalog.json` keeps the older shape of a row: JSON text columns and the files in `metadata.files`.
+`catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes through
+`POST /api/v1/catalog/assets` with the admin token: an asset's row, its files, tags and parts in one D1 batch. A
 rewritten asset keeps its id and created; its files, tags and parts are replaced. From the row it takes:
 
-- `status`: `broken` or `wip` from those tags, else `ok`; the tags keep the rest.
+- `status` from our markers (above); the tags normalised (trimmed, lower-case).
 - `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
   from the SPDX expression: AND needs every part to allow it, OR any. CC0, the Unlicense: commercial, no credit. CC BY,
-  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD: commercial with credit. NC and the testing-only licences
-  (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`): not commercial. `LicenseRef-LegalMark-*` (a trademark
-  notice) decides neither. Any other licence: commercial not known.
-- the files out of `metadata.files`, the default first; a file's other fields (`zip`, `entry`, `count`, `version`) in its
-  `metadata`; its `parts` as they are. The endpoint sets `key` (`<source>/<name>`), `files_main` and the tag rows.
+  BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD, GPL, `LicenseRef-PDL-1.0`, `LicenseRef-Web3D-Savage`:
+  commercial with credit. NC and the testing-only licences (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`):
+  not commercial. `LicenseRef-LegalMark-*` (a trademark notice) decides neither. Any other licence: commercial not known.
+- the files out of `metadata.files`, the default first, with `format` and `variant` (above; `fileShape` reads the
+  shape of before too); its `parts` as they are. The endpoint sets `key` (`<source>/<name>`), `files_main` and the tag
+  rows.
+
+Before anything is written, every asset is checked as the Worker checks it (`assetProblems`): its kind and status, a
+slug source and name, http(s) URLs only (the asset's, its files', previews' and parts'), an SPDX licence, authors as
+`{name, role, kind, url?, credit?}`, normalised tags and known facets, one default file that is the `url`, files a
+stable link can tell apart, and no URL of another asset in its metadata (an animation's model is a `preview_on` link).
+The links: a relation of `CATALOG_RELATIONS`, both ends in the set or in the catalog, one `preview_on` per animation.
 
 The catalog tables are admin-only to read too, so every script sends the token (`--token-file`). Other scripts:
 
 | Script | Does |
 |---|---|
-| `npm run assets:migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default. `--export <dir>` saves every row and link before the deploy; after it, `--from <dir> --apply` writes the assets (keeping ids and created), deletes the rows they replace, replaces the links and reads every asset back. The steps: services/cloud/README.md |
+| `npm run assets:migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
+| `npm run assets:upload` | uploads a build's a/ folders and previews (step 4) |
 | `npm run assets:rename-source` | a source under a new name, with its files, tags, parts and links |
 | `npm run assets:patch-generators` | adds the generator module to assets already in the tables |
 | `npm run assets:patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
 | `npm run assets:migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
+
+## The catalog deploy (the migration of 2026-12-14)
+
+The order (services/cloud/README.md has the Worker's side): export production → deploy → migrate → inserts. Nothing
+may write the catalog between the export and the migration.
+
+1. **Export**, right before the deploy, with the admin token (an anonymous read of the table API can be an answer the
+   edge cached, so stale): `npm run assets:migrate-schema -- --export tmp/catalog-export-<date> --token-file <.prod.vars>`.
+   It saves `assets.json`, `links.json` and `export.json` (when, from where, the counts) and writes nothing. It is the
+   only copy of the rows the migration deletes: keep it until the read-back passes.
+2. **Check it:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date>` says what the migration writes:
+   kinds, sources, re-keyed rows, bucket copies moved to their sources, statuses, files by format and variant, links by
+   relation, and any problem (a row with a problem stops `--apply`).
+3. **Deploy** the Worker (it renames `set_name` to `source` and adds the columns and tables).
+4. **Migrate:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date> --token-file <.prod.vars> --apply --purge`.
+   It writes every asset, deletes the export's rows it replaced (old keys, the embedded textures) and the files, tags,
+   parts and links of keys of the export that no asset has now, writes the export's links by their new keys, and reads
+   every asset back. It refuses to run when the tables hold rows of the old shape that are not in the export (written
+   after it: export again).
+5. **Inserts**, each checked first without `--apply`: the 41 models' previews (`tmp/catalog-previews-41`), batch-2
+   (converted: `--convert` below), then, once the a/ folders (#327) are deployed, Rocketbox and the 3D Viewer's samples
+   (`assets:upload`, then `assets:insert`).
+
+**A rerun** of step 4 with the same export gives the same tables for the export's assets and links. Rows and links
+other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written
+back as the export has it: run those inserts again after a rerun (they replace in place).
+
+**Rows built before 2026-12-10** (`set_name`, kinds scene and hdri, links by the old keys, like batch-2's
+`tmp/models-batch2/rows/catalog.json`): `npm run assets:migrate-schema -- --convert <catalog.json> --to <dir>` converts
+them by the migration's own rules into `<dir>/catalog.json` for `assets:insert`. `assets:insert` refuses the old shape.

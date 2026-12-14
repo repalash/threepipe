@@ -3,6 +3,7 @@
 //   aibox browser                                  on the Mac: the GPU browser (its URL is in ~/.aibox/host/browser.url)
 //   npm run dev -- --host 0.0.0.0 --port 8805      here: serves examples/_render-model
 //   npm run assets:render -- --out /tmp/models-out --page <dev server URL> --models <URL of --out, with CORS> [--only A,B] [--force]
+//   (--models: where --out is served before the upload; its samples/ and a/<id>/ folders stand in for the files' URLs)
 //   (without a GPU: --browser launch --chromium <path> --video 0, for the stills only)
 //
 //   ffmpeg                                         here: encodes the frames
@@ -88,6 +89,19 @@ async function connect() {
  */
 const localUrl = url => !args.models ? url : url.startsWith(`${SAMPLES}/`) ? `${args.models}/samples/${url.slice(SAMPLES.length + 1)}` :
     url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${url.slice(FILES.length + 3)}` : url
+
+/**
+ * The URL of the model an animation's preview plays on: its preview_on link's model, the row in this catalog.json (its
+ * file in --out before an upload) or, for a model outside it, its asset link on the catalog (CATALOG_API)
+ */
+const CATALOG_API = 'https://cloud.threepipe.org'
+function previewModelUrl(row) {
+    const key = `${row.source}/${row.name}`
+    const to = catalog.links.find(l => l.from_asset === key && l.relation === 'preview_on')?.to_asset
+    if (!to) throw new Error(`${key}: an animation needs a preview_on link to the model its preview plays on`)
+    const model = catalog.rows.find(r => `${r.source}/${r.name}` === to)
+    return model ? model.linked ? model.url : localUrl(model.url) : `${CATALOG_API}/api/v1/assets/${to}`
+}
 
 const ffmpeg = (...a) => execFileSync(args.ffmpeg, ['-v', 'error', '-y', ...a], {stdio: ['ignore', 'ignore', 'inherit']})
 const FRAMES = ['-framerate', String(FRAME_RATE), '-start_number', '1', '-i']
@@ -322,7 +336,7 @@ const RESTART_EVERY = 100
 /**
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
  * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
- * (its metadata.preview_model), from a fixed view. No renderer for a texture or a page yet:
+ * (the model its preview_on link names), from a fixed view. No renderer for a texture or a page yet:
  * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
  */
 const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation'}
@@ -364,11 +378,12 @@ for (const row of catalog.rows) {
             const stillScale = 2 * Math.max(...THUMBS) / size, videoScale = 2 * Math.max(...sizes) / size
             fs.rmSync(frames, {recursive: true, force: true})
             fs.mkdirSync(frames, {recursive: true})
-            // the uploaded file, or the one in --out (served with CORS) before an upload
+            // the uploaded file, or the one in --out (served with CORS) before an upload: <out>/samples/… or <out>/a/<id>/…
             const model = row.linked ? row.url : localUrl(row.url)
-            // an animation plays on its model (metadata.preview_model), its walks in place
-            const {preview_model: previewModel, root_motion: rootMotion} = JSON.parse(row.metadata ?? '{}')
-            const animationQuery = kind === 'animation' ? `&avatar=${encodeURIComponent(localUrl(previewModel?.url ?? ''))}&rootMotion=${rootMotion ?? 'none'}` : ''
+            // an animation plays on the model its preview_on link names (the model's row in this catalog.json, or its
+            // asset link on the catalog), its walks in place
+            const {root_motion: rootMotion} = JSON.parse(row.metadata ?? '{}')
+            const animationQuery = kind === 'animation' ? `&avatar=${encodeURIComponent(previewModelUrl(row))}&rootMotion=${rootMotion ?? 'none'}` : ''
             await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}${animationQuery}`, {timeout: 120_000})
             // a timeout of our own: older Playwright versions take no options here
             let timer

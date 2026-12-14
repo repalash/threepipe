@@ -56,7 +56,7 @@ const loadAs = query.get('format') ?? undefined
 // the renderer of the asset's kind: model, environment (chrome and matte balls in front of it), material (a sphere with
 // it, under the studio HDRI) or animation (the clip, played on `avatar`)
 const kind = query.get('kind') ?? 'model'
-// animation: the model it plays on (its row's metadata.preview_model), and how its root moves: `xy` clips (walks) play in
+// animation: the model it plays on (its preview_on link's model), and how its root moves: `xy` clips (walks) play in
 // place, their travel on the ground taken out, so the video loops where it stands
 const avatarUrl = query.get('avatar') ?? undefined
 const rootMotion = query.get('rootMotion') ?? 'none'

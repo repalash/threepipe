@@ -4,21 +4,42 @@
 //
 // An asset as it is written (the endpoint derives `key`, `files_main` and the tag rows from it):
 //   {kind, source, name, label, tags: [...], license, authors: [...], source_url, url, thumb_url, video_url, size,
-//    triangles, poly, status, commercial, attribution, metadata: {...}, files: [{format, url, is_default, ...}],
+//    triangles, poly, status, commercial, attribution, metadata: {...}, files: [{format, variant, url, is_default, ...}],
 //    parts: [{kind: 'texture', name, role, width, height, thumb_url, metadata}], id?, created?}
 // kind is the viewer that shows it (CATALOG_KINDS below), source who made it; the key is `<source>/<name>`.
-// A row of catalog.json (build-catalog.mjs) has an older shape: JSON text columns, the files in metadata.files and the
-// status as a tag. toAsset() turns one into an asset.
+// A row of catalog.json (build-catalog.mjs) has an older shape: JSON text columns and the files in metadata.files.
+// toAsset() turns one into an asset, and assetProblems() checks it as the Worker does (the contract of 2026-12-14:
+// tmp/cloud-catalog-review/fix-contract.md), so a set is checked here before anything is written.
 import fs from 'node:fs'
+import parseSpdx from 'spdx-expression-parse'
+import {unknownFacets} from './facets.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
 export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation']
+/**
+ * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
+ * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
+ */
+export const CATALOG_STATUSES = ['ok', 'wip', 'broken', 'hidden', 'pending']
+/**
+ * The statuses our own markers set: `metadata.<status>` holds the reason (`metadata.broken: "…"`), the first one found
+ * wins. Never a source's tags: ambientCG's `broken` tag describes broken tiles, not the asset.
+ */
+export const MARKED_STATUSES = ['broken', 'wip', 'hidden']
+/**
+ * The relations of threepipe_asset_links, snake_case: `uses` (a page or a world uses a model), `variant_of` (the same
+ * asset in another form or copy), `preview_on` (an animation's preview plays on this model).
+ */
+export const CATALOG_RELATIONS = ['uses', 'variant_of', 'preview_on']
+export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool']
+export const AUTHOR_KINDS = ['person', 'organisation', 'ai']
 /** Columns of an asset row that are copied as they are */
 const COPY = ['kind', 'source', 'name', 'label', 'license', 'source_url', 'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly']
 /** A file's own fields (threepipe_asset_files); anything else of a file goes into its metadata */
-const FILE_FIELDS = ['format', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls', 'normal_convention']
-/** Tags that are the status now (a column): `broken` wins over `wip` */
-export const STATUS_TAGS = ['broken', 'wip']
+const FILE_FIELDS = ['format', 'variant', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls', 'normal_convention']
+const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/, NAME = /^[A-Za-z0-9._-]{1,160}$/
+/** A file's format or variant: lower-case letters, digits and dashes */
+const TOKEN = /^[a-z0-9][a-z0-9.+-]{0,39}$/
 
 /* ---------- licences ---------- */
 
@@ -30,6 +51,11 @@ const TERMS = [
     [/^(LicenseRef-)?CC-BY(-SA|-ND)?(-\d\.\d)?$/, {commercial: 1, attribution: 1}],
     [/^(LicenseRef-)?CC-BY-NC(-SA|-ND)?(-\d\.\d)?$/, {commercial: 0, attribution: 1}],
     [/^(MIT|Apache-2\.0|BSD-2-Clause|BSD-3-Clause|ISC|Zlib)$/, {commercial: 1, attribution: 1}],
+    // copyleft: commercial use allowed, with the licence and credit kept (the Voron printhead)
+    [/^(GPL|LGPL|AGPL)-[23]\.0(-only|-or-later)$/, {commercial: 1, attribution: 1}],
+    // Japan's Public Data License 1.0 (compatible with CC BY 4.0: PLATEAU) and the Web3D Consortium's BSD-style licence
+    // of its Savage examples (https://www.web3d.org/x3d/content/examples/license.html)
+    [/^LicenseRef-(PDL-1\.0|Web3D-Savage)$/, {commercial: 1, attribution: 1}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],
@@ -83,11 +109,68 @@ export function licenceTerms(license) {
 
 const parse = (v, fallback) => v === null || v === undefined || v === '' ? fallback : typeof v === 'string' ? JSON.parse(v) : v
 
-/** The status from the status tags: broken, wip or ok */
-export const statusOf = tags => tags.includes('broken') ? 'broken' : tags.includes('wip') ? 'wip' : 'ok'
+/**
+ * The status from our own markers: `metadata.broken`, `metadata.wip` or `metadata.hidden` (the reason, text), the first
+ * of MARKED_STATUSES found; else ok. Tags never set it (a source's tag `broken` describes the asset: broken tiles).
+ */
+export function statusOf(metadata) {
+    return MARKED_STATUSES.find(s => typeof metadata?.[s] === 'string' && metadata[s].trim()) ?? 'ok'
+}
+
+/**
+ * A tag as the catalog keeps it: trimmed, inner whitespace one space, lower-case (NFC). Facets (`prefix:value`,
+ * facets.mjs) are lower-case too. The same tag twice is one.
+ */
+export const normaliseTag = t => String(t).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+export const normaliseTags = tags => [...new Set(tags.map(normaliseTag).filter(Boolean))]
+
+/** The extension of a URL's path, lower-case: `…/a.glb` → glb, `…/x.glb.zip` → zip, `…/index.html?scene=props` → html */
+export function extensionOf(url) {
+    if (!url) return undefined
+    let pathname
+    try { pathname = new URL(url).pathname } catch { return undefined }
+    const last = pathname.split('/').pop() ?? ''
+    let name = last
+    try { name = decodeURIComponent(last) } catch { /* a malformed escape: the name as it is */ }
+    const ext = /\.([A-Za-z0-9]{1,10})$/.exec(name)?.[1]?.toLowerCase()
+    return ext && ({jpeg: 'jpg', htm: 'html', tif: 'tiff'}[ext] ?? ext)
+}
+
+/**
+ * Formats of before 2026-12-14 that were not the file's own: a variant of a glTF (Khronos' glTF-Draco, glTF-KTX-BasisU,
+ * ...; Blender's Draco GLB) by its name here, or what loads it (`tpgen`, `page`, `tileset`, which load_as or the page
+ * frame says) or what is in a zip (glb) — those become the file's extension with no variant. `maps` was an ambientCG map
+ * set (single images).
+ */
+const VARIANT_NAMES = {'gltf-embedded': 'embedded', 'binary-ktx-etc1s-draco': 'ktx2-etc1s-draco', 'ktx-basisu-draco': 'ktx2-draco', maps: 'maps',
+    ...Object.fromEntries(['draco', 'ktx2', 'meshopt', 'meshopt-ext', 'quantized', 'webp', 'jpg', 'jpg-png', 'ibl'].map(v => [v, v]))}
+
+/**
+ * A metadata.files entry with `format` the extension the file loads with (its URL's: glb, gltf, hdr, exr, zip, js,
+ * html, json, ...; a map set's maps') and `variant` what tells it from the plain file of the same format, resolution
+ * and lod (draco, ktx2, meshopt, quantized, webp, embedded, ibl, png, facial, studio, ...). An entry already in this
+ * shape is kept; one of before has its old format read as above. A loader of its own stays `load_as` (acgzip,
+ * phmatgltf, tpgen, tileset).
+ */
+export function fileShape(f) {
+    const ext = extensionOf(f.url ?? Object.values(f.map_urls ?? {})[0])
+    const old = f.format
+    let variant = f.variant ?? null
+    // any other old format named the file's loader (tpgen, page, tileset) or what is in a zip (glb): no variant
+    if (!variant && old && old !== ext) variant = VARIANT_NAMES[old] ?? null
+    const out = {...f, format: ext ?? old}
+    if (variant) out.variant = variant
+    else delete out.variant
+    return out
+}
+
+const URL_COLUMNS = ['url', 'thumb_url', 'video_url', 'source_url']
+/** A URL with its spaces encoded (Khronos' `Box With Spaces`): a space is never part of a URL */
+const encodeSpaces = u => typeof u === 'string' ? u.replace(/ /g, '%20') : u ?? null
 
 /** A metadata.files entry as a file of the files table: its own fields, the rest in its metadata */
-export function toFile(f) {
+export function toFile(entry) {
+    const f = fileShape({...entry, ...entry.url ? {url: encodeSpaces(entry.url)} : {}})
     const out = {}
     for (const k of FILE_FIELDS) if (f[k] !== undefined && f[k] !== null && f[k] !== '') out[k] = f[k]
     const rest = Object.fromEntries(Object.entries(f).filter(([k, v]) => k !== 'default' && !FILE_FIELDS.includes(k) && v !== undefined && v !== null))
@@ -96,16 +179,54 @@ export function toFile(f) {
     return out
 }
 
+/** '1k' → 1024, '1.5k' → 1536, '2048' → 2048 (as the Worker reads a resolution); NaN for anything else */
+export const pixelsOf = r => {
+    const m = /^(\d+(?:\.\d+)?)(k?)$/i.exec(String(r ?? ''))
+    return m ? Number(m[1]) * (m[2] ? 1024 : 1) : NaN
+}
+
+/**
+ * The files of an environment (metadata.files entries, `default` on one) with a single HDR or EXR as the default when
+ * the default needs a loader of its own (`load_as`: ambientCG's zips, acgzip): the one nearest `near` in resolution.
+ * Any app's setEnvironmentMap opens it, and the stable link gives it; the zip stays one of the files. Unchanged when
+ * there is no such file or the default needs no loader.
+ */
+export function singleFileDefault(entries, near = '2k') {
+    const def = entries.find(f => f.default)
+    if (!def?.load_as) return entries
+    const target = pixelsOf(near)
+    const singles = entries.filter(f => f.url && ['hdr', 'exr'].includes(extensionOf(f.url)) && pixelsOf(f.resolution) > 0)
+        .sort((a, b) => Math.abs(Math.log(pixelsOf(a.resolution) / target)) - Math.abs(Math.log(pixelsOf(b.resolution) / target)))
+    if (!singles.length) return entries
+    const was = {...def}
+    delete was.default
+    return [{default: true, ...singles[0]}, was, ...entries.filter(f => f !== def && f !== singles[0])]
+}
+
+/**
+ * Files that only their maps' image format tells apart (ambientCG's 1K-JPG and 1K-PNG zips: the same format, resolution
+ * and lod) get it as their variant, except those in the default file's maps format (the plain ones): `?variant=png`.
+ */
+export function mapsVariants(files) {
+    const plain = files.find(f => f.is_default)?.maps
+    const key = f => [f.format, f.variant ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
+    const groups = new Map()
+    for (const f of files) groups.set(key(f), [...groups.get(key(f)) ?? [], f])
+    return files.map(f => !f.variant && f.maps && f.maps !== plain && groups.get(key(f)).length > 1 && new Set(groups.get(key(f)).map(g => g.maps)).size > 1
+        ? {...f, variant: f.maps} : f)
+}
+
 /**
  * An asset to write from a row in the older shape (catalog.json, or a row migrate-schema converted): the files out of
- * metadata.files, the status out of the tags, commercial and attribution from the licence, its parts as they are.
- * `problems` lists what stops it (nothing is written for such a row); `created` and the row's `id` are kept when
- * `keepCreated` (a copy, or the migration).
+ * metadata.files (fileShape), the status from our markers (statusOf), the tags normalised, commercial and attribution
+ * from the licence, its parts as they are. `problems` lists what stops it (nothing is written for such a row): the
+ * row's shape and everything assetProblems() checks. `created` and the row's `id` are kept when `keepCreated` (a copy,
+ * or the migration).
  */
 export function toAsset(row, {keepCreated = false} = {}) {
     const problems = []
     const id = `${row.source}/${row.name}`
-    if (!CATALOG_KINDS.includes(row.kind)) problems.push(`kind ${row.kind}: one of ${CATALOG_KINDS.join(', ')}`)
+    if (row.set_name !== undefined && row.source === undefined) problems.push('set_name: the row is in the shape of before 2026-12-10 (convert it: npm run assets:migrate-schema -- --convert)')
     let tags = [], metadata = {}, authors = null
     try { tags = parse(row.tags, []) } catch { problems.push('tags are not JSON') }
     try { metadata = parse(row.metadata, {}) } catch { problems.push('metadata is not JSON') }
@@ -114,23 +235,15 @@ export function toAsset(row, {keepCreated = false} = {}) {
     if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) { problems.push('metadata is not an object'); metadata = {} }
     const {files: entries = [], ...rest} = metadata
     if (!Array.isArray(entries)) problems.push('metadata.files is not an array')
-    const files = (Array.isArray(entries) ? entries : []).map(toFile)
-    for (const [i, f] of files.entries()) {
-        if (!f.format) problems.push(`file ${i}: no format`)
-        if (!f.url && !f.map_urls) problems.push(`file ${i}: no url or map_urls`)
-    }
-    const defaults = files.filter(f => f.is_default)
-    if (files.length && defaults.length !== 1) problems.push(`${defaults.length} default files`)
-    if (defaults[0] && defaults[0].url !== row.url) problems.push(`the default file is not the url (${defaults[0].url})`)
+    const files = mapsVariants((Array.isArray(entries) ? entries : []).map(toFile))
     let parts = []
     try { parts = parse(row.parts, []) } catch { problems.push('parts are not JSON') }
     if (!Array.isArray(parts)) { problems.push('parts are not an array'); parts = [] }
-    const status = statusOf(tags)
     const asset = {
-        ...Object.fromEntries(COPY.map(k => [k, row[k] ?? null])),
-        tags: [...new Set(tags.filter(t => !STATUS_TAGS.includes(t)))],
+        ...Object.fromEntries(COPY.map(k => [k, URL_COLUMNS.includes(k) ? encodeSpaces(row[k]) : row[k] ?? null])),
+        tags: normaliseTags(tags),
         authors,
-        status,
+        status: statusOf(rest),
         ...licenceTerms(row.license),
         metadata: rest,
         files,
@@ -138,7 +251,96 @@ export function toAsset(row, {keepCreated = false} = {}) {
         ...keepCreated && row.created ? {created: row.created} : {},
         ...keepCreated && row.id ? {id: row.id} : {},
     }
+    problems.push(...assetProblems(asset))
     return {id, asset, problems}
+}
+
+/* ---------- the checks (the Worker's, as the contract of 2026-12-14 sets them) ---------- */
+
+const isUrl = u => typeof u === 'string' && u.length <= 2000 && /^https?:\/\/[^\s/?#]+[^\s]*$/.test(u)
+const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/**
+ * A licence written as a note (`CC0-1.0; environment map CC-BY-3.0`: the research scenes' README) as an SPDX expression,
+ * every part's id joined with AND (licenceTerms reads `;` the same way), and the note kept: {license, note}. A valid
+ * expression stays as it is (note undefined); one this can't read gives license undefined.
+ */
+export function spdxOf(text) {
+    if (text === null || text === undefined || !licenceProblem(text)) return {license: text ?? null}
+    const ids = String(text).split(';').map(part => part.trim().split(/\s+/).pop())
+    const license = ids.join(' AND ')
+    return licenceProblem(license) ? {license: undefined, note: String(text)} : {license, note: String(text)}
+}
+
+/** An SPDX expression (`LicenseRef-*` for licences without an SPDX id); null when the licence isn't known */
+export function licenceProblem(license) {
+    if (license === null || license === undefined) return undefined
+    try { parseSpdx(String(license)); return undefined } catch (e) { return `license ${JSON.stringify(license)} is not an SPDX expression (${e.message})` }
+}
+
+/** What stops an asset (the shape toAsset gives) from being written: [] when it can be */
+export function assetProblems(a) {
+    const out = []
+    if (!CATALOG_KINDS.includes(a.kind)) out.push(`kind ${a.kind}: one of ${CATALOG_KINDS.join(', ')}`)
+    if (!SLUG.test(a.source ?? '')) out.push(`source ${a.source}: a lower-case slug`)
+    if (!NAME.test(a.name ?? '')) out.push(`name ${a.name}: a slug`)
+    if (!CATALOG_STATUSES.includes(a.status)) out.push(`status ${a.status}: one of ${CATALOG_STATUSES.join(', ')}`)
+    if (typeof a.label !== 'string' || !a.label || a.label.length > 500) out.push('label: text')
+    for (const k of ['url', 'thumb_url', 'video_url', 'source_url']) if (a[k] !== null && a[k] !== undefined ? !isUrl(a[k]) : k === 'url') out.push(`${k}: an http(s) URL (${String(a[k]).slice(0, 80)})`)
+    const licence = licenceProblem(a.license)
+    if (licence) out.push(licence)
+    if (a.authors !== null && a.authors !== undefined) {
+        if (!Array.isArray(a.authors)) out.push('authors: an array')
+        else for (const au of a.authors) {
+            if (!isObject(au) || typeof au.name !== 'string' || !au.name.trim()) { out.push(`an author is not {name, role, kind}: ${JSON.stringify(au).slice(0, 80)}`); continue }
+            if (!AUTHOR_ROLES.includes(au.role) || !AUTHOR_KINDS.includes(au.kind)) out.push(`author ${au.name}: role ${au.role}, kind ${au.kind}`)
+            if (au.url !== undefined && !isUrl(au.url)) out.push(`author ${au.name}: url ${au.url}`)
+            const extra = Object.keys(au).filter(k => !['name', 'role', 'kind', 'url', 'credit'].includes(k))
+            if (extra.length) out.push(`author ${au.name}: fields ${extra.join(', ')}`)
+        }
+    }
+    if (!Array.isArray(a.tags) || a.tags.length > 200) out.push('tags: up to 200')
+    else {
+        const bad = a.tags.filter(t => typeof t !== 'string' || !t || t.length > 100 || t !== normaliseTag(t))
+        if (bad.length) out.push(`tags not normalised: ${bad.slice(0, 5).map(t => JSON.stringify(t)).join(', ')}`)
+        const unknown = unknownFacets(a.tags)
+        if (unknown.length) out.push(`tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
+    }
+    if (isObject(a.metadata)) {
+        for (const k of ['thumbnails', 'videos', 'screenshots']) for (const x of Array.isArray(a.metadata[k]) ? a.metadata[k] : []) if (!isUrl(x?.url)) out.push(`metadata.${k}: url ${String(x?.url).slice(0, 80)}`)
+        if (a.metadata.preview_model?.url) out.push('metadata.preview_model.url: an animation names its model by a preview_on link, not a URL')
+    }
+    const files = a.files ?? []
+    if (files.length > 100) out.push('files: up to 100')
+    for (const [i, f] of files.entries()) {
+        if (!TOKEN.test(f.format ?? '')) out.push(`file ${i}: format ${f.format}`)
+        if (f.variant !== undefined && !TOKEN.test(f.variant)) out.push(`file ${i}: variant ${f.variant}`)
+        if (!f.url && !isObject(f.map_urls)) out.push(`file ${i}: no url or map_urls`)
+        if (f.url !== undefined && !isUrl(f.url)) out.push(`file ${i}: url ${String(f.url).slice(0, 80)}`)
+        for (const u of Object.values(f.map_urls ?? {})) if (!isUrl(u)) out.push(`file ${i}: map url ${String(u).slice(0, 80)}`)
+    }
+    const defaults = files.filter(f => f.is_default)
+    if (files.length && defaults.length !== 1) out.push(`${defaults.length} default files`)
+    if (defaults[0] && defaults[0].url !== a.url) out.push(`the default file is not the url (${defaults[0].url})`)
+    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked
+    const seen = new Map()
+    for (const f of files) {
+        if (!f.url) continue
+        const k = [f.format, f.variant ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
+        if (seen.has(k) && seen.get(k) !== f.url) out.push(`two files with the same format, variant, resolution and lod: ${seen.get(k)} and ${f.url}`)
+        seen.set(k, f.url)
+    }
+    for (const p of a.parts ?? []) if (p.thumb_url !== undefined && p.thumb_url !== null && !isUrl(p.thumb_url)) out.push(`part ${p.name}: thumb_url`)
+    return out
+}
+
+/** What is wrong with a link: its relation (CATALOG_RELATIONS), its ends (keys in `keys`, when given) */
+export function linkProblems(l, keys) {
+    const out = []
+    if (!CATALOG_RELATIONS.includes(l.relation)) out.push(`relation ${l.relation}: one of ${CATALOG_RELATIONS.join(', ')}`)
+    if (l.from_asset === l.to_asset) out.push('a link to itself')
+    if (keys) for (const k of [l.from_asset, l.to_asset]) if (!keys.has(k)) out.push(`an unknown asset ${k}`)
+    return out.length ? [`link ${l.from_asset} ${l.relation} ${l.to_asset}: ${out.join('; ')}`] : []
 }
 
 /** An asset read from the tables (a row, its file rows and parts, the newer shape), to write again after a change */
@@ -233,7 +435,10 @@ export function writeBatches(assets) {
     return out
 }
 
-/** Writes assets (rows, files, tags) through POST /api/v1/catalog/assets, `atOnce` requests at a time; → failures */
+/**
+ * Writes assets (rows, files, tags) through POST /api/v1/catalog/assets, `atOnce` requests at a time; → the failed
+ * requests: [{message, keys}] (a request is one D1 batch: all of its assets are written, or none).
+ */
 export async function writeAssets(api, token, assets, {atOnce = 4, log = console.log} = {}) {
     const queue = writeBatches(assets)
     const total = queue.length
@@ -246,7 +451,7 @@ export async function writeAssets(api, token, assets, {atOnce = 4, log = console
                 await call(`${api}/api/v1/catalog/assets`, {method: 'POST', headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
                     body: JSON.stringify({assets: batch})}, `write ${batch[0].source}/${batch[0].name} (+${batch.length - 1})`)
             } catch (e) {
-                failures.push(e.message)
+                failures.push({message: e.message, keys: batch.map(a => `${a.source}/${a.name}`)})
             }
             if (++done % 10 === 0 || done === total) log(`  ${done} of ${total} requests`)
         }

@@ -101,7 +101,7 @@ export function tagsOf(tags, root) {
 
 /** Tags for what lists filter on in the files of an asset: compressed formats and levels of detail */
 export function fileTags(files) {
-    const out = files.map(f => f.format).filter(f => ['draco', 'ktx2', 'meshopt', 'quantized'].includes(f))
+    const out = files.flatMap(f => (f.variant ?? '').split('-')).filter(v => ['draco', 'ktx2', 'meshopt', 'quantized'].includes(v))
     if (files.some(f => f.lod > 0)) out.push('lods')
-    return out
+    return [...new Set(out)]
 }

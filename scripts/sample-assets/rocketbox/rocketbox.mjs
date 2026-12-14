@@ -30,7 +30,7 @@
 //    textures and the source's previews in <out>/p/samples/microsoft-rocketbox/. <work>/report.json has the numbers.
 //
 // Kinds: avatars and animals are `model`; clips are `animation`, played on their rig's reference avatar
-// (REFERENCE_AVATARS). Then: render the previews (npm run assets:render -- --out <out> ...), upload (upload-rocketbox.mjs),
+// (REFERENCE_AVATARS). Then: render the previews (npm run assets:render -- --out <out> ...), upload (npm run assets:upload),
 // write the rows (npm run assets:insert).
 import {spawn, execFileSync} from 'node:child_process'
 import fs from 'node:fs'
@@ -190,6 +190,9 @@ function modelTags(item, lod0) {
     return tags.filter(Boolean)
 }
 
+/** The facet of a Rocketbox rig (facets.mjs `rig`): rig:rocketbox-female, rig:rocketbox-male */
+const rigTag = rig => facet('rig', `rocketbox-${rig}`)
+
 const thumbs = new Map(), rows = [], links = []
 const writtenReport = {upstream: UPSTREAM, avatars: [], animals: [], clips: [], failed}
 fs.mkdirSync(args.out, {recursive: true})
@@ -203,38 +206,38 @@ for (const item of all) {
     if (item.kind === 'clip') {
         const f = b.files[0]
         const reference = REFERENCE_AVATARS[item.rig]
-        const avatar = built.get(reference)
-        const avatarUrl = avatar ? rows.find(r => r.name === reference)?.url : undefined
-        if (!avatarUrl) throw new Error(`${item.name}: its reference avatar ${reference} is not built`)
+        if (!built.get(reference) || !rows.some(r => r.name === reference)) throw new Error(`${item.name}: its reference avatar ${reference} is not built`)
         const e = f.extras
         const metadata = {
             files: [{default: true, format: 'glb', url: folder.url(f.file), size: f.size, label: `${e.rootMotion === 'none' ? 'In place' : `Root motion ${e.rootMotion}`}, ${e.duration} s`}],
             rig: item.rig, variant: item.variant, root_motion: e.rootMotion, category: item.category, loop: e.loop, duration: e.duration, frames: f.frames, fps: 30,
             ...e.speed !== undefined ? {speed: e.speed} : {}, ...e.turnDeg !== undefined ? {turn_deg: e.turnDeg} : {},
             travel: f.travel, pelvis: f.pelvis, tracks: f.tracks, loop_seam: {deg: f.seamDeg, mm: f.seamMm},
-            // what the viewer and the preview play it on: the avatar it was made on
-            preview_model: {key: `${SOURCE}/${reference}`, url: avatarUrl},
             animations: [{name: item.name, seconds: e.duration}], play: [item.name],
             changes: `converted in Blender onto ${reference}'s rig (ch-bas/rocketbox-threejs' method), sampled at 30 fps, meshopt-compressed${e.loop ? '; the loop seam closed over the last 4 frames' : ''}`,
         }
         rows.push({...common, kind: 'animation', url: metadata.files[0].url, size: f.size, triangles: null, poly: null, parts: [],
-            tags: JSON.stringify([...new Set(['animation', 'skeletal', 'biped', `${item.rig}-rig`, item.category, e.loop ? 'loop' : 'one-shot',
+            // rig:<id>: it plays on every model with the same rig tag (facets.mjs)
+            tags: JSON.stringify([...new Set(['animation', 'skeletal', 'biped', rigTag(item.rig), item.category, e.loop ? 'loop' : 'one-shot',
                 e.rootMotion === 'none' ? 'in-place' : 'root-motion', 'meshopt'])].sort()),
             metadata: JSON.stringify(metadata)})
-        links.push({from_asset: `${SOURCE}/${item.name}`, relation: 'plays-on', to_asset: `${SOURCE}/${reference}`})
+        // what the viewer and the preview play it on: the avatar it was made on (one link; its other bodies share its rig tag)
+        links.push({from_asset: `${SOURCE}/${item.name}`, relation: 'preview_on', to_asset: `${SOURCE}/${reference}`})
         writtenReport.clips.push({name: item.name, rig: item.rig, variant: item.variant, category: item.category, loop: e.loop, duration: e.duration, speed: e.speed,
             size: f.size, tracks: f.tracks, seamDeg: f.seamDeg, seamMm: f.seamMm, missingBones: f.missingBones.length, lowestFoot: f.lowestFoot, turnDeg: f.turnDeg})
         continue
     }
     const lod0 = b.files.find(f => f.lod === 0 && f.texture === 1024 && f.morphs !== 'all')
     const files = b.files.map(f => ({...f === lod0 ? {default: true} : {}, format: 'glb', lod: f.lod, resolution: resolutionOf(f.texture), url: folder.url(f.file), size: f.size,
-        triangles: f.triangles, label: fileLabel(f), ...f.morphs === 'all' ? {morph_targets: f.morphTargets} : {}}))
+        triangles: f.triangles, label: fileLabel(f), ...f.morphs === 'all' ? {variant: 'facial', morph_targets: f.morphTargets} : {}}))
     files.sort((x, y) => (y.default ? 1 : 0) - (x.default ? 1 : 0))
     const doc = await io.read(path.join(args.out, 'a', folder.id, lod0.file))
     const root = doc.getRoot()
     const parts = await partsOf(root, {folder: SOURCE, label: common.label}, thumbs, args.out)
-    const tags = [...new Set([...tagsOf(modelTags(item, lod0), root), ...fileTags(files)])].sort()
     const facial = b.files.find(f => f.morphs === 'all')
+    const rig = item.kind === 'avatar' ? clipRigOf(b.report.rig, item.gender) : undefined
+    // an avatar's rig tag: the clips of that rig play on it (scaled for the children: metadata.rig.clip_scale)
+    const tags = [...new Set([...tagsOf(modelTags(item, lod0), root), ...fileTags(files), ...rig ? [rigTag(rig.clips)] : []])].sort()
     const metadata = {
         files, views: [], screenshots: screenshotsOf(item),
         changes: `converted from the Export FBX in Blender (ch-bas/rocketbox-threejs' method: materials rebuilt from the textures, specular to roughness, metres, facing +Z); ` +
@@ -242,7 +245,7 @@ for (const item of all) {
         vertices: lod0.vertices, meshes: root.listMeshes().length, materials: root.listMaterials().length, textures: root.listTextures().length,
         extensions: root.listExtensionsUsed().map(e => e.extensionName),
         bounds: lod0.bounds,
-        rig: {bones: lod0.joints, ...item.kind === 'avatar' ? {...clipRigOf(b.report.rig, item.gender), hip_height: b.report.rig.hipHeight, leg_length: b.report.rig.legLength} : {}},
+        rig: {bones: lod0.joints, ...rig ? {...rig, hip_height: b.report.rig.hipHeight, leg_length: b.report.rig.legLength} : {}},
         ...lod0.morphTargets ? {face_shapes: {sets: DEFAULT_MORPHS, count: lod0.morphTargets, all: facial?.morphTargets ?? null}} : {},
         ...item.kind === 'avatar' ? {gender: item.gender, age: item.age, ...item.profession ? {profession: item.profession} : {}} : {species: item.species},
     }

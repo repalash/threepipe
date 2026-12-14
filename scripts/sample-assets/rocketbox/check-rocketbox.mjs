@@ -126,7 +126,9 @@ console.log(`${models.length} models, ${[...loaded.values()].reduce((n, m) => n 
 
 /* ---------- clips ---------- */
 
-const clips = catalog.rows.filter(r => r.kind === 'animation' && (!only || only.includes(r.name) || only.includes(JSON.parse(r.metadata).preview_model.key.split('/')[1])))
+// a clip's body: the model its preview_on link names
+const previewOn = row => catalog.links.find(l => l.from_asset === `${row.source}/${row.name}` && l.relation === 'preview_on')?.to_asset
+const clips = catalog.rows.filter(r => r.kind === 'animation' && (!only || only.includes(r.name) || only.includes(previewOn(r)?.split('/')[1])))
 const clipCache = new Map()
 async function clipOf(row) {
     if (!clipCache.has(row.name)) clipCache.set(row.name, (await load(local(row.url))).animations[0])

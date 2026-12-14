@@ -1,24 +1,29 @@
-// Writes catalog.json (npm run assets:catalog, assets:render) to the catalog: each asset's row, files, tags and parts (the
-// textures in a model's file) in one D1 batch through POST /api/v1/catalog/assets (catalog-tables.mjs: the files out of
-// metadata.files, the status out of the tags, commercial and attribution from the licence), and the links to
-// `threepipe_asset_links`.
-// Without --apply it only checks the catalog and says what it would do. Upload the files first:
+// Writes catalog.json (npm run assets:catalog, assets:render, a converted set) to the catalog: each asset's row, files,
+// tags and parts (the textures in a model's file) in one D1 batch through POST /api/v1/catalog/assets (catalog-tables.mjs
+// toAsset: the files out of metadata.files, the status from our markers, the tags normalised, commercial and attribution
+// from the licence), then the links to `threepipe_asset_links`.
+// Without --apply it only checks the set and says what it would do: every row as the Worker checks it (the contract of
+// 2026-12-14: kinds, statuses, http(s) URLs, SPDX licences, author objects, normalised tags and facets, files a stable
+// link can tell apart), the links (relations, both ends known, one preview_on per animation), and that every file is
+// there. Upload the files first (README.md, Steps):
 //
-//   npm run cloud:upload -- <out>/samples samples/           models, write-once
-//   npm run cloud:upload -- <out>/p/samples p/samples/       thumbnails, videos, screenshots, can be redone
-//   <out>/a/<id>/                                            a/ folders of the files host (rocketbox/upload-rocketbox.mjs)
+//   npm run assets:upload -- --out <out> --apply                 a/ folders (checked against their ids) and previews
 //   npm run assets:insert -- --out <out> [--api <url>] [--token-file <file>] [--remote] [--apply] [--purge]
 //
-// --remote checks that each file answers on its URL (after the upload) instead of in --out, for a catalog.json whose
-// files were made or uploaded on another machine (the previews rendered on the Mac).
+// The files: in --out (<out>/a/<id>/…, <out>/samples/…, <out>/p/samples/…) by default; --remote checks each URL on the
+// web instead (a HEAD): every file of every asset (each of metadata.files and their map_urls), the previews and the
+// parts' thumbnails, for a set uploaded from another machine. A link to an asset outside the set is looked up on --api
+// with --remote, else it is a problem.
 //
-// Rerun after a change: a row with the same source and name is updated (its id and created stay), its files and tags replaced.
+// Rerun after a change: a row with the same source and name is updated (its id and created stay), its files, tags and
+// parts replaced; links are added (REPLACE). A request that fails writes none of its assets; the links of an asset
+// not written are not written, and the run lists what is left to rerun.
 // --purge: purges the catalog's cached responses at the edge once at the end (the edge cache's endpoint).
 // The admin token: ADMIN_SERVICE_TOKEN from the environment or --token-file (a .prod.vars or .dev.vars). Never printed.
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {adminToken, CATALOG_KINDS, purgeCatalog, toAsset, writeAssets, writeBatches} from './catalog-tables.mjs'
+import {adminToken, linkProblems, purgeCatalog, toAsset, writeAssets, writeBatches} from './catalog-tables.mjs'
 
 const {values: args} = parseArgs({options: {
     out: {type: 'string', default: 'tmp/models'},
@@ -37,101 +42,96 @@ const AT_ONCE = 4
 const LOCAL = [['https://samples.threepipe.org/', 'samples/'], ['https://files.threepipe.org/p/samples/', 'p/samples/'], ['https://files.threepipe.org/a/', 'a/']]
 const localOf = url => {
     const at = LOCAL.find(([prefix]) => url.startsWith(prefix))
-    return at && path.join(args.out, at[1], decodeURIComponent(url.slice(at[0].length)))
+    return at && path.join(args.out, at[1], decodeURIComponent(url.slice(at[0].length).split(/[?#]/)[0]))
 }
 
 const catalog = JSON.parse(fs.readFileSync(path.join(args.out, 'catalog.json'), 'utf8'))
 const problems = []
-const remoteChecks = [] // [asset, url] for --remote
+const assets = []
+const urls = [] // [asset, url]: every file, preview and thumbnail of the set
 const seen = new Set()
 for (const row of catalog.rows) {
-    const asset = `${row.source}/${row.name}`
-    if (seen.has(asset)) problems.push(`${asset}: twice`)
-    seen.add(asset)
-    if (row.over_limit) problems.push(`${asset}: over the upload limit`)
-    if (!/^[A-Za-z0-9._-]+$/.test(row.name)) problems.push(`${asset}: the name is not a slug`)
-    // json columns: JSON text, tags and authors an array, metadata an object
-    for (const [column, shape] of [['tags', 'array'], ['authors', 'array'], ['metadata', 'object']]) {
-        if (row[column] === null || row[column] === undefined) continue
-        let value
-        try { value = JSON.parse(row[column]) } catch { problems.push(`${asset}: ${column} is not JSON`); continue }
-        if (shape === 'array' ? !Array.isArray(value) : typeof value !== 'object' || Array.isArray(value) || !value) problems.push(`${asset}: ${column} is not a JSON ${shape}`)
-        // authors: {name, role, kind} objects (authors.mjs); plain names from catalogs built before 2026-12-05 pass too
-        else if (column === 'authors') for (const a of value) {
-            if (typeof a === 'string') continue
-            if (!a?.name) problems.push(`${asset}: an author without a name`)
-            else if (!['author', 'co-author', 'original', 'tool'].includes(a.role) || !['person', 'organisation', 'ai'].includes(a.kind)) problems.push(`${asset}: author ${a.name}: role ${a.role}, kind ${a.kind}`)
-        }
-    }
-    if (!CATALOG_KINDS.includes(row.kind)) problems.push(`${asset}: kind ${row.kind} (one of ${CATALOG_KINDS.join(', ')})`)
-    // a model already in the bucket is not in --out; its parts' thumbnails are
-    const urls = [row.linked ? undefined : row.url, row.thumb_url, row.video_url, ...['screenshots', 'videos', 'thumbnails'].flatMap(k => JSON.parse(row.metadata ?? '{}')[k] ?? []).map(s => s.url),
-        ...(row.parts ?? []).map(p => p.thumb_url)].filter(Boolean)
-    for (const url of urls) {
-        if (args.remote) {
-            if (localOf(url)) remoteChecks.push([asset, url])
-            continue
-        }
-        const file = localOf(url)
-        if (file && !fs.existsSync(file)) problems.push(`${asset}: no file for ${url}`)
-    }
+    const {id: key, asset, problems: p} = toAsset(row)
+    if (seen.has(key)) problems.push(`${key}: twice`)
+    seen.add(key)
+    if (row.over_limit) problems.push(`${key}: over the upload limit`)
+    for (const x of p) problems.push(`${key}: ${x}`)
+    assets.push(asset)
+    const m = asset.metadata ?? {}
+    // a linked row's files are where they are already (not in --out): checked with --remote only
+    const files = [asset.url, ...asset.files.flatMap(f => [f.url, ...Object.values(f.map_urls ?? {})])]
+    for (const u of files) if (u) urls.push([key, u, !!row.linked])
+    for (const u of [asset.thumb_url, asset.video_url, ...['screenshots', 'videos', 'thumbnails'].flatMap(k => Array.isArray(m[k]) ? m[k] : []).map(s => s?.url),
+        ...asset.parts.map(x => x.thumb_url)]) if (u) urls.push([key, u, false])
 }
-for (const link of catalog.links) {
-    for (const asset of [link.from_asset, link.to_asset]) if (!seen.has(asset)) problems.push(`link to an unknown asset: ${asset}`)
+// the links: relations, ends in the set (or on the server, with --remote), one preview_on per animation
+const outside = new Set()
+for (const l of catalog.links) {
+    for (const x of linkProblems(l)) problems.push(x)
+    for (const k of [l.from_asset, l.to_asset]) if (!seen.has(k)) outside.add(k)
 }
-// --remote: each of our files answers on its URL (a HEAD; the CDN gives the size without the body)
-if (remoteChecks.length) {
-    const queue = [...new Set(remoteChecks.map(([, u]) => u))]
-    const missing = new Map() // url → what it answered
-    // a failed request or a 429/5xx under load is asked again (with a pause); 404 and 410 mean the file is not there
+for (const a of assets.filter(x => x.kind === 'animation')) {
+    const n = catalog.links.filter(l => l.from_asset === `${a.source}/${a.name}` && l.relation === 'preview_on').length
+    if (n !== 1) problems.push(`${a.source}/${a.name}: an animation needs one preview_on link (to the model its preview plays on), it has ${n}`)
+}
+if (outside.size) {
+    if (!args.remote) for (const k of outside) problems.push(`a link names ${k}, which is not in this set (--remote looks it up on ${args.api})`)
+    else await pool([...outside], 8, async k => {
+        const [source, ...name] = k.split('/')
+        const res = await fetch(`${args.api}/api/v1/catalog/assets/${encodeURIComponent(source)}/${encodeURIComponent(name.join('/'))}`).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error'}))
+        if (!res.ok) problems.push(`a link names ${k}: not in this set, and ${args.api} answers ${res.status}`)
+    })
+}
+
+// the files: in --out, or (--remote) a HEAD on each URL; a failed request or a 429/5xx is asked again, 404/410 is an answer
+async function pool(items, n, fn) {
+    const queue = [...items]
+    await Promise.all(Array.from({length: n}, async() => { while (queue.length) await fn(queue.shift()) }))
+}
+const missing = new Map() // url → what it answered
+if (args.remote) {
     const check = async url => {
         let answer
         for (let attempt = 0; attempt < 4; attempt++) {
             if (attempt) await new Promise(r => setTimeout(r, 1000 * 2 ** attempt))
-            const response = await fetch(url, {method: 'HEAD'}).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error'}))
+            const response = await fetch(url, {method: 'HEAD', redirect: 'follow'}).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error'}))
             if (response.ok) return undefined
             answer = response.status
             if (answer === 404 || answer === 410) break
         }
         return answer
     }
-    await Promise.all(Array.from({length: 16}, async() => {
-        while (queue.length) {
-            const url = queue.shift()
-            const answer = await check(url)
-            if (answer !== undefined) missing.set(url, answer)
-        }
-    }))
-    for (const [asset, url] of remoteChecks) if (missing.has(url)) problems.push(`${asset}: ${url} answers ${missing.get(url)}`)
-    console.log(`checked ${new Set(remoteChecks.map(([, u]) => u)).size} URLs on the CDN, ${missing.size} missing`)
+    await pool([...new Set(urls.map(([, u]) => u))], 16, async url => {
+        const answer = await check(url)
+        if (answer !== undefined) missing.set(url, answer)
+    })
+    console.log(`checked ${new Set(urls.map(([, u]) => u)).size} URLs on the web, ${missing.size} missing`)
+} else {
+    let local = 0
+    for (const [, url, linked] of urls) {
+        const file = !linked && localOf(url)
+        if (!file) continue
+        local++
+        if (!fs.existsSync(file)) missing.set(url, `not in ${args.out}`)
+    }
+    console.log(`checked ${local} files of ours in ${args.out} (others' URLs: --remote), ${missing.size} missing`)
 }
-const models = catalog.rows.filter(r => r.kind === 'model')
-console.log(`${catalog.rows.length} assets (${models.length} models, ${catalog.rows.length - models.length} others), ${catalog.links.length} links`)
-console.log(`no thumbnail: ${models.filter(r => !r.thumb_url).map(r => r.name).join(' ') || 'none'}`)
-console.log(`no license: ${models.filter(r => !r.license).map(r => r.name).join(' ') || 'none'}`)
+for (const [key, url] of urls) if (missing.has(url)) problems.push(`${key}: ${url} answers ${missing.get(url)}`)
+
+const count = (list, f) => list.reduce((m, x) => { const k = String(f(x)); m[k] = (m[k] ?? 0) + 1; return m }, {})
+console.log(`${assets.length} assets (${JSON.stringify(count(assets, a => a.kind))}; status ${JSON.stringify(count(assets, a => a.status))}), ${catalog.links.length} links (${JSON.stringify(count(catalog.links, l => l.relation))})`)
+console.log(`no thumbnail: ${assets.filter(a => !a.thumb_url && ['model', 'material', 'environment', 'animation'].includes(a.kind)).map(a => a.name).join(' ') || 'none'}`)
+console.log(`no licence: ${assets.filter(a => !a.license).map(a => a.name).join(' ') || 'none'}`)
 if (problems.length) {
-    console.error(problems.slice(0, 40).join('\n'))
+    console.error(problems.slice(0, 60).join('\n'))
     console.error(`${problems.length} problems, nothing written`)
     process.exit(1)
 }
 
-// the assets as they are written (catalog-tables.mjs); a row that doesn't convert stops the run
-const assets = []
-for (const row of catalog.rows) {
-    const {id, asset, problems: p} = toAsset(row)
-    if (p.length) problems.push(`${id}: ${p.join('; ')}`)
-    assets.push(asset)
-}
-if (problems.length) {
-    console.error(problems.slice(0, 40).join('\n'))
-    console.error(`${problems.length} problems, nothing written`)
-    process.exit(1)
-}
 const pick = (row, columns) => Object.fromEntries(columns.map(c => [c, row[c] ?? null]))
 const LINKS_PER = Math.floor(D1_MAX_PARAMS / (LINK_COLUMNS.length + 1)) // + the id teenybase adds
-const linkBatches = Array.from({length: Math.ceil(catalog.links.length / LINKS_PER)}, (_, i) => catalog.links.slice(i * LINKS_PER, (i + 1) * LINKS_PER).map(l => pick(l, LINK_COLUMNS)))
-const status = assets.reduce((m, a) => (m[a.status] = (m[a.status] ?? 0) + 1, m), {})
-console.log(`${writeBatches(assets).length} asset requests (${assets.reduce((n, a) => n + a.files.length, 0)} files, ${assets.reduce((n, a) => n + a.tags.length, 0)} tags, ${assets.reduce((n, a) => n + a.parts.length, 0)} parts; status ${JSON.stringify(status)}) and ${linkBatches.length} link requests, one D1 batch each, to ${args.api}`)
+const linkRequests = links => Array.from({length: Math.ceil(links.length / LINKS_PER)}, (_, i) => links.slice(i * LINKS_PER, (i + 1) * LINKS_PER).map(l => pick(l, LINK_COLUMNS)))
+console.log(`${writeBatches(assets).length} asset requests (${assets.reduce((n, a) => n + a.files.length, 0)} files, ${assets.reduce((n, a) => n + a.tags.length, 0)} tags, ${assets.reduce((n, a) => n + a.parts.length, 0)} parts) and ${linkRequests(catalog.links).length} link requests, one D1 batch each, to ${args.api}`)
 if (!args.apply) {
     console.log('checked; nothing written (--apply writes)')
     process.exit(0)
@@ -145,19 +145,23 @@ if (!token) {
 
 const start = Date.now()
 const failed = await writeAssets(args.api, token, assets, {atOnce: AT_ONCE})
-const queue = [...linkBatches]
-await Promise.all(Array.from({length: AT_ONCE}, async() => {
-    while (queue.length) {
-        const values = queue.shift()
-        const response = await fetch(`${args.api}/api/v1/table/threepipe_asset_links/insert`, {
-            method: 'POST',
-            headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
-            body: JSON.stringify({values, or: 'REPLACE'}),
-        })
-        if (!response.ok) failed.push(`links, ${values[0].from_asset}: ${response.status} ${(await response.text()).slice(0, 300)}`)
-    }
-}))
-if (failed.length) console.error(failed.join('\n'))
-console.log(`${assets.length} assets and ${catalog.links.length} links written in ${((Date.now() - start) / 1000).toFixed(1)} s${failed.length ? `; ${failed.length} requests failed` : ''}`)
+// the links of assets that were written: an end not written (in this set) leaves the link out, for the rerun
+const notWritten = new Set(failed.flatMap(f => f.keys))
+const links = catalog.links.filter(l => !notWritten.has(l.from_asset) && !notWritten.has(l.to_asset))
+const linkFailures = []
+await pool(linkRequests(links), AT_ONCE, async values => {
+    const response = await fetch(`${args.api}/api/v1/table/threepipe_asset_links/insert`, {
+        method: 'POST',
+        headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json'},
+        body: JSON.stringify({values, or: 'REPLACE'}),
+    }).catch(e => ({ok: false, status: e?.cause?.code ?? 'network error', text: async() => String(e)}))
+    if (!response.ok) linkFailures.push({message: `links ${values[0].from_asset} (+${values.length - 1}): ${response.status} ${(await response.text()).slice(0, 300)}`, count: values.length})
+})
+const linksWritten = links.length - linkFailures.reduce((n, f) => n + f.count, 0)
+console.log(`${assets.length - notWritten.size} of ${assets.length} assets and ${linksWritten} of ${catalog.links.length} links written in ${((Date.now() - start) / 1000).toFixed(1)} s`)
+if (failed.length || linkFailures.length) {
+    for (const f of [...failed, ...linkFailures]) console.error(f.message)
+    console.error(`left to write (run again with the same --out; it replaces what is there): ${notWritten.size} assets${notWritten.size ? ` (${[...notWritten].slice(0, 10).join(', ')}${notWritten.size > 10 ? ', …' : ''})` : ''}, ${catalog.links.length - linksWritten} links`)
+}
 if (args.purge) console.log(await purgeCatalog(args.api, token))
-process.exit(failed.length ? 1 : 0)
+process.exit(failed.length || linkFailures.length ? 1 : 0)
