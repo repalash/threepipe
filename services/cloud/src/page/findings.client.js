@@ -68,16 +68,22 @@ function signOut(msg) {
     show('login')
     UI.login(el('login'), {title: 'Sign in to see findings', text: 'The bug write-ups, plans and notes under s/report/. For threepipe staff.', redirect: '/findings', message: msg})
 }
+let loadGen = 0
 async function load() {
+    // a later load (Reload, Show deleted) supersedes this one: its list is the one kept, this one's answer is dropped
+    const gen = ++loadGen
     S.files = null; S.err = ''
     render()
+    let files, err
     try {
         const j = await api('/api/v1/findings' + (S.deleted ? '?deleted=1' : ''))
-        S.files = Array.isArray(j.files) ? j.files.filter(f => pathOf(f.path)) : []
+        files = Array.isArray(j.files) ? j.files.filter(f => pathOf(f.path)) : []
     } catch (e) {
         if (String(e.message) === 'signed out') return
-        S.err = String(e.message || e)
+        err = String(e.message || e)
     }
+    if (gen !== loadGen) return
+    if (err === undefined) S.files = files; else S.err = err
     show('app'); UI.side('findings', '', false)
     render(); openFromHash()
     readTexts()
