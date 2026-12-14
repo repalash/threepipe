@@ -271,9 +271,6 @@ export class VolumeData extends Volume {
     }
 
     /**
-     * The GPU format used for the texture, after resolving `auto`.
-     */
-    /**
      * Whether the GPU can filter the texture of this field linearly: a float (`r32f`) texture needs
      * OES_texture_float_linear ({@link VolumeData.floatLinearFiltering}).
      */
@@ -281,6 +278,9 @@ export class VolumeData extends Volume {
         return this.resolvedGpuFormat !== 'r32f' || VolumeData.floatLinearFiltering
     }
 
+    /**
+     * The GPU format used for the texture, after resolving `auto`.
+     */
     get resolvedGpuFormat(): Exclude<VolumeGpuFormat, 'auto'> {
         const u8 = this.data instanceof Uint8Array || this.data instanceof Uint8ClampedArray
         // label ids are stored as they are, exact: bytes, half floats up to 2048 (exact integers), else floats
