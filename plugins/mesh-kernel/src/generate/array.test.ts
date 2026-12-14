@@ -125,6 +125,17 @@ describe('arrayGeometry - counts and fit', () => {
         }
     })
 
+    it('maxCount limits the count Fit Length computes (which ignores count)', () => {
+        const bm = new BMesh()
+        const {faces} = box(bm)
+        const r = arrayGeometry(bm, {faces}, {
+            fitType: 'fitLength', length: 100000, useConstantOffset: true, constantOffset: [1, 0, 0], count: 3, maxCount: 1000,
+        })
+        expect(r.count).toBe(1000)
+        expect(r.warning).toMatch(/limited to 1000/)
+        expect(bm.totface).toBe(6 * 1000)
+    })
+
     it('fitLength measures the whole offset vector, not just one axis', () => {
         const bm = new BMesh()
         const {faces} = box(bm)

@@ -239,6 +239,7 @@ export function joinEdgeKillVert(bm: BMesh, eKill: BMEdge, vKill: BMVert): BMEdg
 
     diskVertReplace(eOther, vTarget, vKill)
     bm.verts.delete(vKill)
+    bm.invalidateTables()
 
     return eOther
 }
@@ -347,6 +348,7 @@ export function splitFaceMakeEdge(bm: BMesh, f: BMFace, lv1: BMLoop, lv2: BMLoop
     f.len = f1len
 
     bm.faces.add(fNew)
+    bm.invalidateTables()
     return {fNew, eNew}
 }
 
@@ -413,6 +415,7 @@ export function joinFaceKillEdge(bm: BMesh, f1: BMFace, f2: BMFace, e: BMEdge): 
     bm.loops.delete(lF2)
     if (bm.actFace === f2) bm.actFace = f1
     bm.faces.delete(f2)
+    bm.invalidateTables()
 
     return f1
 }

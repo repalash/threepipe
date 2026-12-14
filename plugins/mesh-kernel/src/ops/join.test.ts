@@ -152,3 +152,50 @@ describe('extractSubset', () => {
         expect(one.validate()).toEqual([])
     })
 })
+
+describe('Codex review: join and separate keep what has no face', () => {
+    it('remaps material slots of meshes without a material_index layer (all faces on slot 0)', () => {
+        const red = uvQuad(0), blue = uvQuad(2)
+        red.materials = ['red']
+        blue.materials = ['blue']
+        expect(red.attributes.get(AttrName.materialIndex)).toBeUndefined()
+        const out = joinMeshes([{mesh: red}, {mesh: blue}])
+        expect(out.materials).toEqual(['red', 'blue'])
+        expect([...out.attributes.get(AttrName.materialIndex)!.data]).toEqual([0, 1])
+    })
+
+    // two wire edges, and a quad with a wire edge hanging off one corner
+    function wires(): MeshData {
+        const mesh = MeshData.fromFaces({
+            positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 2, 2, 0, 5, 0, 0, 6, 0, 0, 8, 0, 0, 9, 0, 0],
+            faces: [[0, 1, 2, 3]],
+        })
+        // edges 4.. : 2-4 hangs off the quad; 5-6 and 7-8 are loose wires
+        const e0 = mesh.edgesNum
+        mesh.resize({edges: e0 + 3})
+        mesh.edgeVerts.set([2, 4, 5, 6, 7, 8], e0 * 2)
+        const sharp = mesh.attributes.add({name: AttrName.sharpEdge, domain: AttrDomain.Edge, type: 'bool'})
+        sharp.data[0] = 1 // a quad edge
+        sharp.data[e0 + 1] = 1 // the first loose wire
+        expect(mesh.validate()).toEqual([])
+        return mesh
+    }
+
+    it('separates loose parts with their wire edges and edge attributes', () => {
+        const parts = separateLooseParts(wires())
+        expect(parts.map(p => [p.vertsNum, p.edgesNum, p.facesNum])).toEqual([[5, 5, 1], [2, 1, 0], [2, 1, 0]])
+        for (const p of parts) expect(p.validate()).toEqual([])
+        const sharpCount = (m: MeshData) => [...(m.attributes.get(AttrName.sharpEdge)?.data ?? [])].filter(Boolean).length
+        expect(parts.map(sharpCount)).toEqual([1, 1, 0])
+    })
+
+    it('separates faces without copying an edge only the remaining faces use', () => {
+        // two quads side by side, sharing the edge 1-4
+        const grid = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0], faces: [[0, 1, 4, 3], [1, 2, 5, 4]]})
+        const {separated, remaining} = separateFaces(grid, [0])
+        expect([separated.edgesNum, separated.facesNum]).toEqual([4, 1])
+        expect([remaining.edgesNum, remaining.facesNum]).toEqual([4, 1])
+        expect(separated.validate()).toEqual([])
+        expect(remaining.validate()).toEqual([])
+    })
+})

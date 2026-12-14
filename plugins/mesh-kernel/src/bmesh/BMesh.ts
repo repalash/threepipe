@@ -133,6 +133,15 @@ export class BMesh {
         this._faceTable = null
     }
 
+    /**
+     * Drop the index tables of {@link vertAt}, {@link edgeAt} and {@link faceAt}, rebuilt on the next lookup. The create
+     * and kill helpers do it; call it after adding to or deleting from `verts`, `edges` or `faces` directly, as the
+     * Euler operators do (`bmesh_kernel_*` free elements without the helpers).
+     */
+    invalidateTables(): void {
+        this._invalidateTables()
+    }
+
     // region create
 
     /** Port of `BM_vert_create`. */

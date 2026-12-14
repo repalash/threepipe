@@ -75,6 +75,12 @@ export interface ArrayOptions {
     fitType?: ArrayFitType
     /** Copies to make, including the original. Blender's `count`, default 2. */
     count?: number
+    /**
+     * At most this many copies, applied after Fit Length and Fit Curve compute the count (they ignore {@link count}).
+     * Not Blender's: Blender stops only at `MAX_VERTS_NUM` (about 2^31 vertices), which a browser can't hold. Default:
+     * no limit beyond that.
+     */
+    maxCount?: number
     /** Distance to fill for `fitLength`. Blender's `length`. */
     length?: number
     /**
@@ -417,6 +423,10 @@ export function arrayGeometry(bm: BMesh, input: ArrayInput, opts: ArrayOptions =
     }
 
     count = Math.max(count, 1)
+    if (opts.maxCount !== undefined && count > opts.maxCount) {
+        count = Math.max(1, Math.trunc(opts.maxCount))
+        warning = `The copies are limited to ${count} (maxCount)`
+    }
 
     // --- The flat index space: [copy 0][copy 1]...[copy n-1][start cap][end cap]. ---
 

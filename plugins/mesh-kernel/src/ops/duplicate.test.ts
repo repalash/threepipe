@@ -211,3 +211,52 @@ describe('mergeSelectedVerts', () => {
         expect(mergeSelectedVerts(bm)).toBeNull()
     })
 })
+
+describe('Codex review: split and merge keep the right edges', () => {
+    it('splitting a whole isolated face leaves no wire skeleton behind (Blender\'s DEL_FACES)', () => {
+        const {bm, f} = quad()
+        bm.selectMode = SelectMode.Face
+        faceSelectSet(bm, f, true)
+        splitSelection(bm)
+        expect(bm.describe()).toBe('verts 4, edges 4, faces 1, loops 4') // only the copy
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('splitting one face of a cube keeps the edges the other faces use', () => {
+        const {bm} = cube()
+        bm.selectMode = SelectMode.Face
+        faceSelectSet(bm, [...bm.faces][0], true)
+        splitSelection(bm)
+        // the cube's 12 edges stay (each is used by a remaining face), plus the copy's 4
+        expect(bm.describe()).toBe('verts 12, edges 16, faces 6, loops 24')
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('merging B into A on a wire chain A-B-C keeps B-C as A-C', () => {
+        const bm = new BMesh()
+        const [a, b, c] = [bm.vertCreate(0, 0, 0), bm.vertCreate(1, 0, 0), bm.vertCreate(2, 0, 0)]
+        bm.edgeCreate(a, b)
+        bm.edgeCreate(b, c)
+        selectNone(bm)
+        vertSelectSet(bm, a, true)
+        vertSelectSet(bm, b, true)
+        const kept = mergeSelectedVerts(bm, 'first')!
+        expect(kept).toBe(a)
+        expect(bm.describe()).toBe('verts 2, edges 1, faces 0, loops 0')
+        expect([...bm.edges][0].uses(a) && [...bm.edges][0].uses(c)).toBe(true)
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('merging keeps a wire branch hanging off a surface vertex', () => {
+        const {bm, v} = quad()
+        const tip = bm.vertCreate(2, 2, 0)
+        bm.edgeCreate(v[2], tip) // a wire edge off corner 2
+        selectNone(bm)
+        vertSelectSet(bm, v[1], true)
+        vertSelectSet(bm, v[2], true)
+        mergeSelectedVerts(bm, 'first') // corner 2 into corner 1: the quad becomes a triangle
+        expect(bm.totface).toBe(1)
+        expect([...bm.edges].some(e => e.uses(v[1]) && e.uses(tip))).toBe(true)
+        expect(bm.validate()).toEqual([])
+    })
+})

@@ -6,12 +6,12 @@
  * chasing assembles almost an entire scene this way.
  */
 
-import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
+import {BMEdge, BMFace, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
-import {diskEdges, radialLoops} from '../bmesh/structure'
 import {copyElemAttrs} from '../bmesh/customdata'
 import {ElemFlag} from '../constants'
 import {edgeSelectSet, faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
+import {weldVerts} from './weld'
 
 export interface DuplicateResult {
     verts: BMVert[]
@@ -119,12 +119,28 @@ export function splitSelection(bm: BMesh): DuplicateResult | null {
     if (!faces.length && !verts.length) return null
 
     const result = duplicateGeometry(bm, {faces, verts})
-    for (const f of faces) bm.faceKill(f)
-    // Drop originals that nothing uses any more.
-    for (const v of verts) {
-        if (!bm.verts.has(v)) continue
-        if (v.e === null) bm.vertKill(v)
+    // Delete the originals as Blender's `DEL_FACES` context does (`BMO_mesh_delete_oflag_context`): the faces, then
+    // their edges that no remaining face uses, then the vertices that no remaining edge uses. Killing only the faces
+    // left a split-off island's edges behind as a wire skeleton.
+    const doomedEdges = new Set<BMEdge>()
+    const doomedVerts = new Set<BMVert>(verts)
+    for (const f of faces) {
+        for (const l of f.eachLoop()) {
+            doomedEdges.add(l.e!)
+            doomedVerts.add(l.v)
+        }
     }
+    const selected = new Set(faces)
+    for (const f of bm.faces) {
+        if (selected.has(f)) continue
+        for (const l of f.eachLoop()) {
+            doomedEdges.delete(l.e!)
+            doomedVerts.delete(l.v)
+        }
+    }
+    for (const f of faces) bm.faceKill(f)
+    for (const e of doomedEdges) if (bm.edges.has(e) && !e.l) bm.edgeKill(e)
+    for (const v of doomedVerts) if (bm.verts.has(v) && v.e === null) bm.vertKill(v)
     return result
 }
 
@@ -231,8 +247,8 @@ export function deleteSelection(bm: BMesh, context: DeleteContext = 'verts'): nu
 /**
  * Merge the selected vertices into one, at the given point or at their median.
  *
- * Port of `bmo_pointmerge_exec`, Blender's `M`. Faces that collapse to fewer than three distinct
- * corners are removed rather than left degenerate.
+ * Port of `bmo_pointmerge_exec`, Blender's `M`: {@link weldVerts} onto the first vertex. Faces that collapse to fewer
+ * than three distinct corners are removed rather than left degenerate.
  */
 export function mergeVerts(
     bm: BMesh, verts: BMVert[], target?: {x: number, y: number, z: number},
@@ -253,64 +269,12 @@ export function mergeVerts(
     const doomed = new Set(verts.slice(1))
     keep.setCo(point.x, point.y, point.z)
 
-    // Faces that would end up with fewer than three distinct vertices cannot survive the merge.
-    const facesToKill = new Set<BMFace>()
-    for (const v of doomed) {
-        for (const e of diskEdges(v)) {
-            for (const l of radialLoops(e)) {
-                const distinct = new Set<BMVert>()
-                for (const fl of l.f.eachLoop()) distinct.add(doomed.has(fl.v) ? keep : fl.v)
-                if (distinct.size < 3) facesToKill.add(l.f)
-            }
-        }
-    }
-    for (const f of facesToKill) if (bm.faces.has(f)) bm.faceKill(f)
-
-    // Rebuild every remaining face that referenced a doomed vertex, with the survivor in its place.
-    // `sources` keeps the loop each surviving corner came from, the way `remdoubles_createface`
-    // stacks `loops[]` alongside `verts[]`, so per-corner attributes survive the rebuild.
-    const rebuild: {verts: BMVert[], sources: BMLoop[], example: BMFace}[] = []
-    const seen = new Set<BMFace>()
-    for (const v of doomed) {
-        for (const e of [...diskEdges(v)]) {
-            for (const l of [...radialLoops(e)]) {
-                if (seen.has(l.f)) continue
-                seen.add(l.f)
-                const mapped: BMVert[] = []
-                const sources: BMLoop[] = []
-                for (const fl of l.f.eachLoop()) {
-                    const m = doomed.has(fl.v) ? keep : fl.v
-                    // Collapse consecutive duplicates produced by the merge.
-                    if (!mapped.length || mapped[mapped.length - 1] !== m) {
-                        mapped.push(m)
-                        sources.push(fl)
-                    }
-                }
-                if (mapped.length > 1 && mapped[0] === mapped[mapped.length - 1]) {
-                    mapped.pop()
-                    sources.pop()
-                }
-                if (mapped.length >= 3) rebuild.push({verts: mapped, sources, example: l.f})
-            }
-        }
-    }
-    // Build the replacement while the original is still there, so it can act as the example for
-    // header flags, material slot and face attributes, then drop the original. This is the order
-    // `bmo_weld_verts_exec` uses (`remdoubles_createface`, then one delete pass at the end); killing
-    // first loses everything the face carried.
-    for (const {verts: fv, sources, example} of rebuild) {
-        if (!bm.faces.has(example)) continue
-        try {
-            const nf = bm.faceCreate(fv, example)
-            const dstLoops = [...nf.eachLoop()]
-            for (let i = 0; i < dstLoops.length; i++) copyElemAttrs(sources[i], dstLoops[i], bm.ldata)
-        } catch {
-            // A face that cannot be rebuilt (a repeated vertex after the merge) is simply dropped.
-        }
-        bm.faceKill(example)
-    }
-
-    for (const v of doomed) if (bm.verts.has(v)) bm.vertKill(v)
+    // `bmo_pointmerge_exec` is the first vertex moved to the point and Weld Verts with the others mapped onto it, which
+    // remaps every edge of the merged vertices (a wire edge B-C of chain A-B-C becomes A-C), drops the edges and faces
+    // that collapse, and reuses a face or edge that is already there. Rebuilding only the faces lost the wire edges.
+    const targetmap = new Map<BMVert, BMVert>()
+    for (const v of doomed) targetmap.set(v, keep)
+    weldVerts(bm, targetmap)
 
     selectNone(bm)
     vertSelectSet(bm, keep, true)
