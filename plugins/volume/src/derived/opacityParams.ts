@@ -36,9 +36,9 @@ export interface VolumeOpacityParams {
      */
     unitScale: [number, number, number]
     /**
-     * The reconstruction of the field, as the material samples it: the `VOL_CUBIC`, `VOL_FETCH_LINEAR` and
-     * `VOL_FETCH_NEAREST` defines of shaders/sampling.glsl. With the fetch defines the kernels do not depend on the
-     * filter of the texture. Default: none (the texture's own filtering).
+     * The reconstruction of the field, as the material samples it: the `VOL_CUBIC` and `VOL_FETCH_LINEAR` defines of
+     * shaders/sampling.glsl, with the texture filtered as the material sets it. Default: none (the texture's own
+     * filtering).
      */
     samplingDefines?: Record<string, number>
     /**
@@ -138,9 +138,6 @@ export function setOpacityUniforms(uniforms: Record<string, {value: any}>, p: Vo
 }
 
 /**
- * Sets the sampling defines of {@link VolumeOpacityParams.samplingDefines} on the kernels that read the opacity.
- */
-/**
  * Texture reads of one {@link VolumeOpacityParams} opacity lookup, for the build budget of the kernels.
  */
 export function opacityReadCost(p: VolumeOpacityParams) {
@@ -148,6 +145,9 @@ export function opacityReadCost(p: VolumeOpacityParams) {
     return d.VOL_CUBIC ? d.VOL_FETCH_LINEAR ? 64 : 8 : d.VOL_FETCH_LINEAR ? 8 : 1
 }
 
+/**
+ * Sets the sampling defines of {@link VolumeOpacityParams.samplingDefines} on the kernels that read the opacity.
+ */
 export function setOpacityDefines(kernels: ({material: {defines: Record<string, any>, needsUpdate: boolean}} | undefined)[], p: VolumeOpacityParams) {
     const want: Record<string, number> = {...p.samplingDefines}
     if (p.clip?.planes.length) want.VOL_CLIP_PLANES = p.clip.planes.length / 4
@@ -155,7 +155,7 @@ export function setOpacityDefines(kernels: ({material: {defines: Record<string, 
         if (!k) continue
         const d = k.material.defines
         let changed = false
-        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR', 'VOL_FETCH_NEAREST', 'VOL_CLIP_PLANES']) {
+        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR', 'VOL_CLIP_PLANES']) {
             if ((d[name] ?? 0) === (want[name] ?? 0)) continue
             if (want[name]) d[name] = want[name]
             else delete d[name]
