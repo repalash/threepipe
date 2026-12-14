@@ -20,7 +20,7 @@ const at = (e: Expect, d: {data: any}) => {
 }
 
 describe('TIFF', () => {
-    for (const name of ['stack.ome.tif', 'hyper.tif', 'pages.tif']) {
+    for (const name of ['stack.ome.tif', 'hyper.tif', 'pages.tif', 'rgb_time.ome.tif', 'units.ome.tif']) {
         test(`${name}: layout, size, spacing and values as tifffile wrote them`, async() => {
             const e = expected[name]
             const tiff = await lib.fromArrayBuffer(buffer(name))
@@ -91,6 +91,17 @@ describe('TIFF', () => {
         // neither: every IFD of the file, from the first
         const c = await tiffLayout(fake('<TiffData/>', 5))
         expect([0, 4].map(z => c.page(z, 0, 0))).toEqual([0, 4])
+    })
+
+    test('a single page read as a volume when asked (a saved volume reloading its field, review fixes #359)', async() => {
+        const {TIFFLoadPlugin} = await import('../../plugins/volume/src/loaders/TIFFLoadPlugin')
+        const {tiffLibrary} = await import('../../plugins/volume/src/loaders/tiff')
+        tiffLibrary.module = lib as any
+        const Loader = (new TIFFLoadPlugin() as any)._importer.cls
+        const loader = new Loader()
+        const res = {buffer: buffer('single.tif')}
+        expect((await loader.transform(res, {})).isDataTexture).toBe(true)
+        expect((await loader.transform(res, {asVolume: true})).isVolumeObject).toBe(true)
     })
 
     test('numbered slices make one stack', async() => {

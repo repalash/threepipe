@@ -11,7 +11,7 @@ import {isTiffStack, loadGeoTiff, readTiffTexture, readTiffVolume, stackPages, t
  */
 export interface TIFFLoadOptions extends VolumeLoadOptions {
     /**
-     * Load a single-page TIFF as a one-slice volume instead of a texture. Default false.
+     * Load a single-page TIFF as a one-slice volume instead of a texture (as {@link asVolume}). Default false.
      */
     tiffAsVolume?: boolean
 }
@@ -82,7 +82,7 @@ export class TIFFLoadPlugin extends BaseImporterPlugin {
             }
             const tiff = await lib.fromArrayBuffer(res.buffer!)
             const layout = await tiffLayout(tiff)
-            if (isTiffStack(layout) || options?.tiffAsVolume || options?.volumeDataOnly) {
+            if (isTiffStack(layout) || options?.tiffAsVolume || options?.asVolume || options?.volumeDataOnly) {
                 return volumeLoadResult(await readTiffVolume(tiff, {frame: options?.fieldIndex}, layout), path, options)
             }
             const tex = await readTiffTexture(tiff)

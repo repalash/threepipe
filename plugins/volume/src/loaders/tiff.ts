@@ -1,5 +1,5 @@
 import {DataTexture, FloatType, LinearFilter, RGBAFormat, SRGBColorSpace, TypedArray, UnsignedByteType} from 'threepipe'
-import {VolumeData} from '../VolumeData'
+import {unitInMetres, VolumeData} from '../VolumeData'
 
 // TIFF stacks as volumes, and single TIFF images as textures, decoded with geotiff.js (MIT, geotiffjs/geotiff.js),
 // fetched on first use. The stack layouts follow the OME-TIFF specification (OME-XML Pixels and TiffData, Open
@@ -115,7 +115,11 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
             const v = parseFloat(attr(pixels, name) ?? '')
             return Number.isFinite(v) && v > 0 ? v : def
         }
-        const sizeZ = n('SizeZ', 1), sizeC = n('SizeC', 1), sizeT = n('SizeT', 1)
+        // SizeC counts the samples of RGB images: the planes have SizeC / SamplesPerPixel channels (OME-TIFF
+        // specification, the effective SizeC)
+        const spp = first.getSamplesPerPixel()
+        const sizeZ = n('SizeZ', 1), sizeT = n('SizeT', 1), ownC = n('SizeC', 1)
+        const sizeC = spp > 1 && ownC % spp === 0 ? ownC / spp : ownC
         const order = (attr(pixels, 'DimensionOrder') ?? 'XYZCT').toUpperCase()
         // planes in DimensionOrder after XY, unless TiffData elements give each plane its page
         const dims: Record<string, number> = {Z: sizeZ, C: sizeC, T: sizeT}
@@ -148,7 +152,12 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
                 else map.set(key, ifd + k)
             }
         }
+        // each axis has its unit (default µm, OME schema): y and z are given in the unit of x
         const unit = unitName(attr(pixels, 'PhysicalSizeXUnit') ?? 'µm')
+        const inX = (axis: string) => {
+            const a = unitInMetres(unitName(attr(pixels, `PhysicalSize${axis}Unit`) ?? 'µm')), b = unitInMetres(unit)
+            return a !== undefined && b !== undefined ? a / b : 1
+        }
         return {
             kind: 'ome', width, height, sizeZ, sizeC, sizeT,
             page: (z, c, t) => {
@@ -156,7 +165,7 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
                 if (elsewhere.has(key)) throw new Error(`TIFF: plane z ${z}, channel ${c}, time ${t} is in another file of the OME-TIFF set (multi-file sets are not supported)`)
                 return map.get(key) ?? z * strides.Z + c * strides.C + t * strides.T
             },
-            spacing: [n('PhysicalSizeX', 1), n('PhysicalSizeY', 1), n('PhysicalSizeZ', 1)],
+            spacing: [n('PhysicalSizeX', 1), n('PhysicalSizeY', 1) * inX('Y'), n('PhysicalSizeZ', 1) * inX('Z')],
             units: attr(pixels, 'PhysicalSizeX') ? unit : 'px',
         }
     }
@@ -188,8 +197,8 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
 
 export interface ReadTiffOptions {
     /**
-     * The volume to read when the file has several: `t * channels + c` (time point and channel), or the sample of
-     * images with several samples per pixel. Default 0.
+     * The volume to read when the file has several: `(t * channels + c) * samples + s`, from the time point, the
+     * channel of the planes and the sample of the pixels (RGB). Default 0.
      */
     frame?: number
 }
@@ -201,16 +210,18 @@ export interface ReadTiffOptions {
 export async function readTiffVolume(tiff: GeoTiff, options: ReadTiffOptions = {}, layout?: TiffLayout): Promise<VolumeData & {tiffLayout: TiffLayout}> {
     layout = layout ?? await tiffLayout(tiff)
     const frame = Math.floor(options.frame ?? 0)
-    const fields = layout.sizeC * layout.sizeT
     const first = await tiff.getImage(0)
     const samples = first.getSamplesPerPixel()
-    if (frame < 0 || frame >= Math.max(fields, samples)) throw new Error(`TIFF: volume ${frame} is out of the ${Math.max(fields, samples)} in the file`)
-    const c = samples > 1 ? 0 : frame % layout.sizeC, t = samples > 1 ? 0 : Math.floor(frame / layout.sizeC)
+    const fields = layout.sizeC * layout.sizeT * samples
+    if (frame < 0 || frame >= fields) throw new Error(`TIFF: volume ${frame} is out of the ${fields} in the file`)
+    // the sample fastest, then the channel, then the time point
+    const sample = frame % samples, plane = Math.floor(frame / samples)
+    const c = plane % layout.sizeC, t = Math.floor(plane / layout.sizeC)
     const pages: TypedArray[] = []
     for (let z = 0; z < layout.sizeZ; z++) {
         const img = await tiff.getImage(layout.page(z, c, t))
         if (img.getWidth() !== layout.width || img.getHeight() !== layout.height) throw new Error('TIFF: the pages of the stack have different sizes')
-        const r = await img.readRasters({samples: [samples > 1 ? frame : 0]})
+        const r = await img.readRasters({samples: [sample]})
         pages.push(Array.isArray(r) ? r[0] : r)
     }
     const res = stackPages(pages, layout, 'TIFF')

@@ -755,5 +755,6 @@ export function unitInMetres(units: string): number | undefined {
     if (u === 'cm' || u === 'centimeter' || u === 'centimetre' || u === 'centimeters' || u === 'centimetres') return 0.01
     if (u === 'um' || u === 'µm' || u === 'μm' || u === 'micron' || u === 'microns' || u === 'micrometer' || u === 'micrometre') return 1e-6
     if (u === 'nm' || u === 'nanometer' || u === 'nanometre') return 1e-9
+    if (u === 'in' || u === 'inch' || u === 'inches') return 0.0254
     return undefined
 }

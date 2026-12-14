@@ -61,5 +61,16 @@ for name in ['palette.tif', 'white.tif']:
 c, m, y, k = (cmyk[3, 4].astype(np.float64) / 255)
 out['cmyk.tif'] = {'size': [X, Y], 'rgb': [round(255 * (1 - c) * (1 - k)), round(255 * (1 - m) * (1 - k)), round(255 * (1 - y) * (1 - k))], 'probe': [4, 3]}
 
+# OME-TIFF RGB over time (T=2, Z=4, 3 samples per pixel; SizeC=3 counts the samples): frame 3 is t=1, sample 0
+rgbt = rng.integers(0, 255, (2, Z, Y, X, 3)).astype(np.uint8)
+tifffile.imwrite('rgb_time.ome.tif', rgbt, ome=True, photometric='rgb', metadata={'axes': 'TZYXS'})
+record('rgb_time.ome.tif', rgbt[1, :, :, :, 0], [1, 1, 1], 'px', frame=3)
+
+# OME-TIFF with units per axis: x and y in nm, z in micrometres (spacing in nm)
+units = rng.integers(0, 255, (Z, Y, X)).astype(np.uint8)
+tifffile.imwrite('units.ome.tif', units, ome=True, metadata={'axes': 'ZYX', 'PhysicalSizeX': 500, 'PhysicalSizeXUnit': 'nm',
+                                                             'PhysicalSizeY': 500, 'PhysicalSizeYUnit': 'nm', 'PhysicalSizeZ': 2, 'PhysicalSizeZUnit': 'µm'})
+record('units.ome.tif', units, [500, 500, 2000], 'nm')
+
 json.dump(out, open('expect.json', 'w'), indent=1)
 print({k: v['size'] for k, v in out.items()})

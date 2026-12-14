@@ -404,7 +404,7 @@ describe('VolumeObject', () => {
         scene.add(node)
         await (volumeGLTFExtension.import({} as any) as any).afterRoot({scene, scenes: [scene]})
         expect(node.userData.rootPath).toBe('https://example.com/f.nii.gz')
-        expect(node.userData.rootPathOptions).toEqual({fieldIndex: 3, fieldName: ''})
+        expect(node.userData.rootPathOptions).toEqual({fieldIndex: 3, fieldName: '', asVolume: true})
     })
 
     test('a saved volume gives the loaded field its saved name and keeps the other links to load', () => {
