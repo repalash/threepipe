@@ -90,7 +90,7 @@ const UI = (() => {
             if (value) localStorage.setItem('tp-cloud-signed-in', '1'); else localStorage.removeItem('tp-cloud-signed-in')
         } catch (e) { return true } // no storage: ask
     }
-    /* the side bar of `page` ('drive' | 'reports' | 'account' | 'samples'); `project` is the open project's slug. Fresh
+    /* the side bar of `page` ('drive' | 'reports' | 'findings' | 'account' | 'samples'); `project` is the open project's slug. Fresh
        data with `reload`. A page anyone can see (`open`) gets a bar without the account when nobody is signed in. */
     async function side(pageName, project, reload, open) {
         page = pageName
@@ -112,7 +112,8 @@ const UI = (() => {
         }
         const d = me.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
         el('side').innerHTML = brand()
-            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project) + a('/account', 'grid', 'Apps & keys', page === 'account') + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
+            + '<div class="nav">' + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
+                + (me.role === 'staff' || me.role === 'admin' ? a('/findings', 'search', 'Findings', page === 'findings') : '') + a('/account', 'grid', 'Apps & keys', page === 'account') + a('/samples', 'shapes', 'Samples', page === 'samples') + '</div>'
             + (projects.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projects.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
             + '<div class="side-foot">'
             + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
