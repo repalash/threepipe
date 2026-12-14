@@ -54,6 +54,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
+    "test:unit:blend-importer": "npm run test --prefix plugins/blend-importer",
     "test:e2e:precache": "node tests/precache-cdn.mjs",
     "test:e2e:serve": "ws -d .",
     "test:e2e": "npx playwright test",
@@ -166,7 +167,7 @@
     "rollup-plugin-license": "^3.0.1",
     "sharp": "^0.34.5",
     "spdx-expression-parse": "^3.0.1",
-    "three": "npm:three-modded@0.168.10008",
+    "three": "npm:three-modded@0.168.10010",
     "three-mesh-bvh": "^0.9.18",
     "tslib": "^2.5.0",
     "turbo": "^2.11.8",
@@ -180,7 +181,7 @@
   },
   "dependencies": {
     "@repalash/popmotion": "^11.0.5002",
-    "@types/three": "npm:three-types-modded@0.168.10003",
+    "@types/three": "npm:three-types-modded@0.168.10005",
     "@types/webxr": "^0.5.1",
     "@types/wicg-file-system-access": "^2020.9.5",
     "stats.js": "^0.17.0",
@@ -188,7 +189,7 @@
     "uiconfig.js": ">=0.5.2"
   },
   "peerDependencies": {
-    "three": "npm:three-modded@0.168.10008",
+    "three": "npm:three-modded@0.168.10010",
     "three-mesh-bvh": ">=0.9.5"
   },
   "peerDependenciesMeta": {
