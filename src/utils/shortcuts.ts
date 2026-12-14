@@ -106,7 +106,7 @@ export function formatShortcut(shortcut: string, mac = isMacPlatform()): string 
 }
 
 /** The browser runs on a Mac, an iPhone or an iPad: `Mod` is Cmd ({@link matchShortcut}, {@link formatShortcut}) */
-function isMacPlatform() {
+export function isMacPlatform() {
     return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 }
 
