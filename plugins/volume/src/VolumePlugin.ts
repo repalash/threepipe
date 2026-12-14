@@ -132,11 +132,11 @@ export class VolumePlugin extends AViewerPluginSync {
                     continue
                 }
                 const d = data as VolumeData
-                d.name = link.name
                 d.fieldName = link.fieldName ?? ''
                 d.fieldIndex = link.fieldIndex ?? 0
                 if (!d.filePath) d.filePath = link.filePath
-                if (!o.fields[link.name]) o.addField(d)
+                // under its saved name in this volume (the data may be shared: it is not renamed)
+                if (!o.fields[link.name]) o.addField(d, link.name)
             } catch (e) {
                 console.warn('VolumePlugin: could not load the field', link.name, 'from', link.filePath, e)
             }
@@ -193,7 +193,8 @@ export class VolumePlugin extends AViewerPluginSync {
             const m = v.material as VolumeMaterial
             if (!v.visible || !m?.isVolumeMaterial) continue
             if (budget > 0) budget -= m.updateDerived(renderer, budget, {...context, object: v})
-            pending = pending || m.derivedPending
+            // each volume's own field: one that got no budget this frame is still pending
+            pending = pending || m.isDerivedPending(v)
             const lv = m.lightingVersion
             if ((this._lightingVersions.get(m) ?? 0) !== lv) lightingChanged = true
             this._lightingVersions.set(m, lv)

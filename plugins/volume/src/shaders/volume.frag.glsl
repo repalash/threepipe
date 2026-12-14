@@ -223,7 +223,9 @@ void main() {
     {
         // DepthBufferPlugin: the depth of the depth buffer (window depth), unpacked
         float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
-        if (sceneDepth < 0.999 && abs(vDirectionView.z) > 1e-8) {
+        // the cleared depth (1, packed) is the background; perspective depth is not linear, so a mesh far from the
+        // camera can be just below 1 (0.9991 at 100 of near 0.1, far 1000)
+        if (sceneDepth < 0.9999999 && abs(vDirectionView.z) > 1e-8) {
             float sceneViewZ = isOrthographic ?
                 orthographicDepthToViewZ(sceneDepth, cameraNearFar.x, cameraNearFar.y) :
                 perspectiveDepthToViewZ(sceneDepth, cameraNearFar.x, cameraNearFar.y);
