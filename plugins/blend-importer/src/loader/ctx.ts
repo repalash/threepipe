@@ -21,9 +21,9 @@ import type {
     Vector2,
     Vector3,
     Wrapping,
-    MagnificationTextureFilter,
-    MinificationTextureFilter,
-} from 'threepipe'
+    LinearFilter,
+    LinearMipmapLinearFilter,
+} from 'three'
 import type {BlendLightUnits} from './light'
 
 /**
@@ -59,8 +59,10 @@ export interface Ctx {
     RepeatWrapping: Wrapping
     ClampToEdgeWrapping: Wrapping
     MirroredRepeatWrapping: Wrapping
-    LinearFilter: MagnificationTextureFilter
-    LinearMipmapLinearFilter: MinificationTextureFilter
+    // `typeof` the constants, not three's filter types: those have other names before r152 (the declarations
+    // must compile with every @types/three the `/three` entry supports)
+    LinearFilter: typeof LinearFilter
+    LinearMipmapLinearFilter: typeof LinearMipmapLinearFilter
     /**
      * Mark a texture as sRGB: `colorSpace = SRGBColorSpace` on three r152+, `encoding = sRGBEncoding`
      * before that. Use {@link srgbSetter} to build it from a three namespace.

@@ -1,4 +1,4 @@
-import type {Texture} from 'threepipe'
+import type {Texture} from 'three'
 import {decodeTGA} from './tga.js'
 import {Ctx} from './ctx'
 
