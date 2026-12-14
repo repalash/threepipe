@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
+import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, Plane, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
@@ -650,11 +650,11 @@ describe('review fixes (#244)', () => {
         m.shadows = true
         m.emptySpaceSkipping = false
         m.updateDerived(null as any, 0, {scene, object: o})
-        expect((m as any)._shadowLightType).toBe(0)
+        expect((m as any)._shadowLights.get(o)).toBe(null)
         expect((m as any)._lightVolumes.size).toBe(0)
         light.position.set(5, 0, 0)
         m.updateDerived(null as any, 0, {scene, object: o})
-        expect((m as any)._shadowLightType).toBe(2)
+        expect((m as any)._shadowLights.get(o)?.type).toBe(2)
         o.dispose()
     })
 
@@ -730,5 +730,55 @@ describe('review fixes (#243, second pass)', () => {
         ;(p as any)._viewer = {renderManager: {webglRenderer: {}}, scene: {}}
         ;(p as any)._updateDerived()
         expect((p as any)._derivedPending).toBe(true)
+    })
+})
+
+describe('review fixes (#244, second pass)', () => {
+    const field = (name: string) => new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the shadow light is kept for each volume sharing the material', () => {
+        const scene = new Scene()
+        const light = new PointLight()
+        light.castShadow = true
+        const m = new VolumeMaterial()
+        Object.assign(m, {shading: 'surface', shadows: true, emptySpaceSkipping: false})
+        const a = new VolumeObject(field('a'), {material: m}), b = new VolumeObject(field('b'), {material: m})
+        b.position.set(5, 0, 0)
+        scene.add(light, a, b)
+        // b has the light at its side, a at its centre (drawn without shadows); a is updated last
+        expect(m.isDerivedPending(a)).toBe(true) // not updated yet
+        m.updateDerived(null as any, 0, {scene, object: b})
+        m.updateDerived(null as any, 0, {scene, object: a})
+        expect((m as any)._shadowLights.get(b)?.type).toBe(2)
+        expect((m as any)._shadowLights.get(a)).toBe(null)
+        // a has nothing to build; b's light volume is not built yet
+        expect(m.isDerivedPending(a)).toBe(false)
+        expect(m.isDerivedPending(b)).toBe(true)
+    })
+
+    test('the clip planes reach the lighting fields, in texture coordinates', () => {
+        const renderer = {localClippingEnabled: true, extensions: {has: () => true}} as any
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(field('a'), {material: m})
+        o.position.set(3, 0, 0)
+        // keep x > 3 in the world: the right half of the box
+        m.clippingPlanes = [new Plane(new Vector3(1, 0, 0), -3)]
+        const clip = (m as any)._textureClipPlanes(o, renderer)
+        const plane = new Plane(new Vector3(clip.planes[0], clip.planes[1], clip.planes[2]), clip.planes[3])
+        expect(plane.distanceToPoint(new Vector3(0.75, 0.5, 0.5))).toBeGreaterThan(0)
+        expect(plane.distanceToPoint(new Vector3(0.25, 0.5, 0.5))).toBeLessThan(0)
+        expect(plane.distanceToPoint(new Vector3(0.5, 0.2, 0.9))).toBeCloseTo(0, 6)
+        const params = (m as any)._opacityParams(o.data, o, renderer) as VolumeOpacityParams
+        expect(opacityParamsKey(params)).not.toBe(opacityParamsKey({...params, clip: undefined}))
+        // the kernels get the planes, and the occlusion volume is the object's own
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params, source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CLIP_PLANES).toBe(1)
+        expect(pass.kernel.uniforms.uClipPlanes.value.length).toBe(1)
+        expect((m as any)._aoKey(o, o.data, renderer)).toBe(o)
+        expect((m as any)._aoKey(o, o.data, {localClippingEnabled: false})).toBe(o.data)
+        ao.dispose()
     })
 })
