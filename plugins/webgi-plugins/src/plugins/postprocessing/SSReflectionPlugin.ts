@@ -54,6 +54,7 @@ import ssrtShader from './shaders/ssrt.glsl'
 import ssreflPatch from './shaders/ssrPatch.glsl'
 import ssrShaderMain from './shaders/ssreflectionMain.glsl'
 import ssrUpsample from './shaders/ssreflectionUpsample.glsl'
+import ssrResolve from './shaders/ssreflectionResolve.glsl'
 import {getShaders} from "../../utils/shaders";
 import {VelocityBufferPlugin} from "../buffer/VelocityBufferPlugin";
 import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
@@ -112,6 +113,17 @@ export class SSReflectionPlugin
     @onChange(SSReflectionPlugin.prototype._halfResolutionTraceChanged)
     @serialize() halfResolutionTrace = true
 
+    /**
+     * Trace pass mode only: ray reuse, after Stachowiak, "Stochastic Screen-Space Reflections" (SIGGRAPH 2015). Each
+     * traced pixel shoots one ray in its lobe; a full-resolution resolve pass (ssreflectionResolve.glsl) combines the rays
+     * of the 3x3 traced pixels around each pixel, weighted by its own lobe over the density of each ray. The noise drops
+     * before the temporal filter, so the denoiser runs without its spatial filter. With {@link halfResolutionTrace} the
+     * resolve also does the upsample.
+     */
+    @uiToggle('Ray reuse', (that: SSReflectionPlugin)=>({hidden: ()=>that.inlineShaderRayTrace}))
+    @onChange(SSReflectionPlugin.prototype._halfResolutionTraceChanged)
+    @serialize() rayReuse = false
+
     @uiConfig(undefined, {unwrapContents: true}) declare protected _pass?: SSReflectionPluginPass
 
     // @onChange2(SSReflectionPlugin.prototype._createTarget)
@@ -158,17 +170,21 @@ export class SSReflectionPlugin
         }
         if (!this.target)
             this.target = this._viewer.renderManager.createTarget<SSReflectionPluginTarget>(options)
-        // 2 textures: the reflections, and their hit distance and roughness (see ssreflectionMain.glsl)
+        // 2 textures: the reflections, and their hit distance and roughness (see ssreflectionMain.glsl); with ray reuse a
+        // third: the direction and density of each ray
         const rawOptions = {...options, type: HalfFloatType, textureCount: 2}
         if (!this.rawTarget)
             this.rawTarget = this._viewer.renderManager.createTarget<SSReflectionPluginTarget>({
-                ...rawOptions, sizeMultiplier: this.sizeMultiplier * (this.halfResolutionTrace ? 0.5 : 1)})
-        if (!this.rawFullTarget && this.halfResolutionTrace)
+                ...rawOptions, textureCount: this.rayReuse ? 3 : 2, sizeMultiplier: this.sizeMultiplier * (this.halfResolutionTrace ? 0.5 : 1)})
+        // the full-resolution input of the denoiser: the upsample or the resolve of the ray reuse writes it
+        if (!this.rawFullTarget && (this.halfResolutionTrace || this.rayReuse))
             this.rawFullTarget = this._viewer.renderManager.createTarget<SSReflectionPluginTarget>(rawOptions)
+        if (this._pass) this._pass.rayReuse = this.rayReuse
         this.texture = this.target.texture
         this.texture.name = 'ssreflBuffer'
         this.rawTarget.textures[0].name = 'ssreflRaw'
         this.rawTarget.textures[1].name = 'ssreflRawData'
+        if (this.rawTarget.textures[2]) this.rawTarget.textures[2].name = 'ssreflRawRay'
 
         // if (this._pass) this._pass.target = this.target
     }
@@ -222,6 +238,7 @@ export class SSReflectionPlugin
         const pass = new SSReflectionPluginPass(this.passId, ()=>this.target, this.inlineShaderRayTrace, this.sizeMultiplier)
         pass.rawTarget = ()=>this.rawTarget
         pass.rawFullTarget = ()=>this.rawFullTarget
+        pass.rayReuse = this.rayReuse
         pass.normalDepthTexture = ()=>this._viewer?.renderManager.gbufferTarget?.texture
         return pass
     }
@@ -316,6 +333,7 @@ varying vec2 vSsrRoughnessUv;
     onRemove(viewer: ThreeViewer): void {
         this._pass?.denoiser.dispose(viewer.renderManager)
         this._pass?.upsamplePass?.dispose()
+        this._pass?.resolvePass?.dispose()
         this._disposeTarget()
         viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         return super.onRemove(viewer)
@@ -387,6 +405,26 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
      * Trace pass mode only: upsamples a half-resolution trace (see {@link SSReflectionPlugin.halfResolutionTrace}).
      */
     readonly upsamplePass?: ExtendedShaderPass
+    /**
+     * Trace pass mode only: the resolve of the ray reuse (see {@link SSReflectionPlugin.rayReuse}).
+     */
+    readonly resolvePass?: ExtendedShaderPass
+    private _rayReuse = false
+    /**
+     * Trace pass mode: set by the plugin from {@link SSReflectionPlugin.rayReuse} (the trace writes the rays).
+     */
+    get rayReuse() {
+        return this._rayReuse
+    }
+    set rayReuse(v: boolean) {
+        if (this._rayReuse === v) return
+        this._rayReuse = v
+        if (v) this.material.defines.SSR_RAY_REUSE = 1
+        else delete this.material.defines.SSR_RAY_REUSE
+        this.material.needsUpdate = true
+        this.denoiser.reset()
+        this._settingChanged()
+    }
     rawTarget?: ValOrFunc<WebGLRenderTarget|undefined>
     rawFullTarget?: ValOrFunc<WebGLRenderTarget|undefined>
     normalDepthTexture?: ValOrFunc<Texture|undefined>
@@ -578,6 +616,30 @@ ${ssrUpsample}`,
                 },
             }, 'tHalf')
             this.upsamplePass.clear = false
+            this.resolvePass = new ExtendedShaderPass({
+                glslVersion: GLSL3,
+                vertexShader: shaderUtils.defaultVertex,
+                fragmentShader: `
+#include <packing>
+#define THREE_PACKING_INCLUDED
+#include <cameraHelpers>
+${ssrResolve}`,
+                uniforms: {
+                    tHalf: {value: null},
+                    tHalfData: {value: null},
+                    tHalfRay: {value: null},
+                    traceOffset: {value: new Vector2()},
+                    fullSize: {value: new Vector2()},
+                    halfTrace: {value: 1},
+                    roughnessFactor: this.material.uniforms.ssrRoughnessFactor,
+                    cameraNearFar: {value: new Vector2(0.1, 1000)},
+                    projection: {value: new Matrix4()},
+                },
+                defines: {
+                    ['PERSPECTIVE_CAMERA']: 1,
+                },
+            }, 'tHalf')
+            this.resolvePass.clear = false
         }
 
         {
@@ -636,14 +698,28 @@ ${ssrUpsample}`,
         // Trace into the raw target: the reflections, and their hit distance and roughness. A half-resolution trace
         // covers one pixel of every 2x2 block, a different one each frame, and is upsampled before the denoiser.
         const rawFull = this.upsamplePass ? getOrCall(this.rawFullTarget) : undefined
+        const half = !!rawFull && raw.width < rawFull.width
         const offset = traceOffsets[this.uniforms.ssrFrameIndex.value % 4]
         this.uniforms.traceOffset.value.copy(offset)
-        if (rawFull) this.uniforms.traceFullSize.value.set(rawFull.width, rawFull.height)
+        if (half) this.uniforms.traceFullSize.value.set(rawFull!.width, rawFull!.height)
         else this.uniforms.traceFullSize.value.set(0, 0)
         super.render(renderer, raw, readBuffer, deltaTime, maskActive)
 
         let input = raw
-        if (rawFull && this.upsamplePass) {
+        const reuse = this._rayReuse && !!rawFull && !!this.resolvePass && raw.textures.length > 2
+        if (reuse) {
+            // ray reuse: combine the rays around each pixel at full resolution (also the upsample of a half-resolution trace)
+            const u = this.resolvePass!.uniforms
+            u.tHalfData.value = raw.textures[1]
+            u.tHalfRay.value = raw.textures[2]
+            u.traceOffset.value.copy(offset)
+            u.fullSize.value.set(rawFull!.width, rawFull!.height)
+            u.halfTrace.value = half ? 1 : 0
+            camera.updateShaderProperties(this.resolvePass!.material)
+            this.resolvePass!.material.uniformsNeedUpdate = true
+            this.resolvePass!.render(renderer, rawFull!, raw)
+            input = rawFull!
+        } else if (half && rawFull && this.upsamplePass) {
             const u = this.upsamplePass.uniforms
             u.tHalfData.value = raw.textures[1]
             u.traceOffset.value.copy(offset)
@@ -656,7 +732,8 @@ ${ssrUpsample}`,
 
         // Denoise into the target that the materials read.
         this.denoiser.reflectionData = input.textures[1]
-        this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0)
+        // with ray reuse the rays are already combined in space: the temporal filter only
+        this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0, !reuse)
     }
 
     // Frees the history of cameras that did not render in the last cycle (see _viewCycles).
@@ -835,8 +912,10 @@ ${getShaders().ssReflection}
         const old = this._gbufferUnpackExtension
         if (old) this.material.unregisterMaterialExtensions([old])
         this.denoiser.setGBufferUnpackExtension(extension, old)
-        if (old) this.upsamplePass?.material.unregisterMaterialExtensions([old])
-        if (extension) this.upsamplePass?.material.registerMaterialExtensions([extension])
+        for (const p of [this.upsamplePass, this.resolvePass]) {
+            if (old) p?.material.unregisterMaterialExtensions([old])
+            if (extension) p?.material.registerMaterialExtensions([extension])
+        }
         this._gbufferUnpackExtension = extension
         if (this._gbufferUnpackExtension) this.material.registerMaterialExtensions([this._gbufferUnpackExtension])
 
