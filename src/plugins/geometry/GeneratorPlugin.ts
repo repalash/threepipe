@@ -203,6 +203,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     private _folderModules = new WeakMap<UiObjectConfig, GeneratorModule>()
     private _modules = new Map<string, Promise<GeneratorModule>>()
     private _watched = new WeakSet<IObject3D>()
+    /** Objects whose module is being imported: cancelled when the object is removed meanwhile */
+    private _importing = new WeakMap<IObject3D, {cancelled: boolean}>()
 
     private _importer = (() => {
         // eslint-disable-next-line @typescript-eslint/no-this-alias
@@ -365,7 +367,15 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (!recipe) return
         let live = this._live.get(object)
         if (!live) {
-            const module = await this.module(recipe.url)
+            let pending = this._importing.get(object)
+            if (!pending) this._importing.set(object, pending = {cancelled: false})
+            let module: GeneratorModule
+            try {
+                module = await this.module(recipe.url)
+            } finally {
+                if (this._importing.get(object) === pending) this._importing.delete(object)
+            }
+            if (pending.cancelled) return // removed from the scene or disposed meanwhile
             live = this._live.get(object) // made meanwhile by another call
             if (!live) {
                 live = {module}
@@ -479,14 +489,16 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const now = performance.now() / 1000
         let delta = this._lastFrame ? now - this._lastFrame : 1 / 60
         this._lastFrame = now
-        // a converge-mode video recording steps by its frame time, and waits while a frame converges
+        // a converge-mode video recording steps by its frame time, and waits while a frame converges: nothing moves
+        // then, and the viewer is not set dirty (that would start the frame over and it would never converge)
         const d = viewer.getPlugin(ProgressivePlugin)?.postFrameConvergedRecordingDelta()
         if (d && d > 0) delta = d
-        if (d === 0) delta = 0
+        this._animating(true)
+        if (d === 0) return
         delta = Math.min(delta, 0.1) * this.animationSpeed
+        if (delta === 0) return
         this._time += delta
         for (const l of moving) l.result!.update!(delta, this._time)
-        this._animating(true)
         viewer.setDirty()
     }
 
@@ -509,6 +521,11 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     }
 
     private _release(o: IObject3D) {
+        const pending = this._importing.get(o)
+        if (pending) {
+            pending.cancelled = true
+            this._importing.delete(o)
+        }
         const live = this._live.get(o)
         if (!live) return
         this._live.delete(o)
@@ -538,7 +555,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
      */
     private _objectRemove = (e: {object?: IObject3D}) => {
         const o = e.object
-        if (o?.userData?.generator && this._live.has(o)) this._release(o)
+        if (o?.userData?.generator) this._release(o)
     }
 
     private _uiConfig(o: IObject3D): UiObjectConfig[] {

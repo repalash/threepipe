@@ -42,6 +42,15 @@ export async function generate({params, seed, provided}) {
     return {object: mesh, dispose() { globalThis.__genTest.disposed++ }}
 }
 `
+// a model that moves: the plugin calls update every frame
+const SPIN = `
+const tp = globalThis.__threepipeGenerators.threepipe
+globalThis.__genSpin = {updates: []}
+export const generator = {name: 'spin', label: 'Spin', kind: 'model', version: '1', seed: 1, params: {}}
+export async function generate() {
+    return {object: new tp.Object3D(), dispose() {}, update(delta, time) { globalThis.__genSpin.updates.push(delta) }}
+}
+`
 const NOT_A_GENERATOR = 'export const something = 1\n'
 const UNTRUSTED = 'globalThis.__genTestUntrustedRan = true\nexport const generator = {name: "x", params: {}}\nexport async function generate() {}\n'
 
@@ -56,20 +65,21 @@ beforeAll(async() => {
     fs.mkdirSync(join(dir, 'other'))
     writeFileSync(join(dir, 'trusted', 'box.mjs'), BOX)
     writeFileSync(join(dir, 'trusted', 'nothing.mjs'), NOT_A_GENERATOR)
+    writeFileSync(join(dir, 'trusted', 'spin.mjs'), SPIN)
     writeFileSync(join(dir, 'other', 'untrusted.mjs'), UNTRUSTED)
 }, 60_000)
 
 afterAll(() => rmSync(dir, {recursive: true, force: true}))
 
 /** A viewer with the parts the plugin uses: the object manager, the importer and the postFrame event */
-function setup() {
+function setup(plugins: Record<string, any> = {}) {
     const object3dManager = new tp.Object3DManager()
     const importers: any[] = []
     const viewer = Object.assign(new EventDispatcher<any>(), {
         object3dManager,
         assetManager: {importer: {addImporter: (i: any) => importers.push(i), removeImporter: (i: any) => importers.splice(importers.indexOf(i), 1)}},
         forPlugin: () => undefined,
-        getPlugin: () => undefined,
+        getPlugin: (p: any) => plugins[typeof p === 'string' ? p : p.PluginType],
         setDirty: vi.fn(),
     }) as any
     const plugin = new tp.GeneratorPlugin()
@@ -272,6 +282,41 @@ describe('GeneratorPlugin building', () => {
         expect((copy.userData.generator as GeneratorRecipe).params.size).toBe(1.4)
         expect(copy.children.filter(c => c.userData.generatorOutput)).toHaveLength(1)
         expect((root.children[0] as Mesh).geometry.parameters.width).toBe(0.6)
+    })
+
+    test('an object removed while its module is imported is not built', async() => {
+        const {plugin, object3dManager} = setup()
+        const before = counts().built
+        const root = plugin.create(url('box')) // the editor's Add menu: added at once, built when the module is there
+        object3dManager.registerObject(root)
+        object3dManager.unregisterObject(root) // deleted before the import finished
+        await new Promise(r => setTimeout(r, 50))
+        expect(plugin.resultOf(root)).toBeUndefined()
+        expect(counts().built).toBe(before)
+        // put back (undo): built
+        object3dManager.registerObject(root)
+        await vi.waitFor(() => expect(plugin.resultOf(root)).toBeDefined())
+    })
+
+    test('what moves is updated every frame; not while a converge-mode recording waits for its frame', async() => {
+        let recording = -1 // ProgressivePlugin.postFrameConvergedRecordingDelta: -1 not recording, 0 waiting, > 0 the frame time
+        const {plugin, viewer} = setup({ProgressivePlugin: {postFrameConvergedRecordingDelta: () => recording}})
+        await plugin.load(url('spin'))
+        const updates = (globalThis as any).__genSpin.updates as number[]
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(updates).toHaveLength(1)
+        expect(viewer.setDirty).toHaveBeenCalledTimes(1)
+        recording = 0
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(updates).toHaveLength(1)
+        expect(viewer.setDirty).toHaveBeenCalledTimes(1) // a dirty viewer would start the frame over: it never converges
+        recording = 1 / 30
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(updates).toHaveLength(2)
+        expect(updates[1]).toBeCloseTo(1 / 30)
+        plugin.animate = false
+        viewer.dispatchEvent({type: 'postFrame'})
+        expect(updates).toHaveLength(2)
     })
 
     test('removing the plugin releases every result', async() => {
