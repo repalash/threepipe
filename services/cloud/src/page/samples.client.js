@@ -805,7 +805,9 @@ function animationCode(r, main, row) {
     const modelExt = row ? fileExt(cardFile(row)) : ''
     // the meshopt decoder when the clip or the model needs it (the model: by its row's tags; until its row is read, kept)
     const meshopt = (r.tags || []).includes('meshopt') || !row || (row.tags || []).includes('meshopt')
+    // the extra importers' loaders when the clip or the model is in one of their formats (a Collada with the same skeleton)
     return (meshopt ? 'await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize()\n' : '')
+        + extraCall(main, row && cardFile(row))
         + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
         + '// the clip binds by bone names: any model with the same skeleton (the same rig: tag) plays it\n'
         + 'const clip = (await viewer.import(' + lit(main.url) + (extOption(main) ? ', {fileExtension: ' + lit(extOption(main)) + '}' : '') + ')).animations[0]\n'
