@@ -331,13 +331,21 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
     private _onPointerClick = (event: PointerEvent) => {
         if (event.isPrimary === false) return
         this.updateMouseFromEvent(event)
-        this.selectHit(this.checkIntersection(), event)
+        // a click that adds or removes (Shift, Ctrl or Cmd) takes the front object: cycling would toggle the object
+        // behind a selected one, or nothing at the end of the cycle
+        this.selectHit(this.checkIntersection(this.cycleThroughHits && !this._isToggle(event)), event)
+    }
+
+    /** The click adds or removes an object (Shift, Ctrl or Cmd with multi-select on, in object mode), see {@link selectHit} */
+    private _isToggle(event?: {shiftKey?: boolean, ctrlKey?: boolean, metaKey?: boolean}) {
+        return this.multiSelectEnabled && !!(event?.shiftKey || event?.ctrlKey || event?.metaKey) && this.selectionMode === 'object'
     }
 
     /**
      * Selects a hit as a click on the canvas does: sends `hitObject` (a listener can change the hit, or consume it to
      * keep the selection), applies the picking mode (object, material, texture, geometry), and selects the result, or
-     * toggles it with shift, ctrl or cmd when multi-select is on. `hit` null is a click on nothing.
+     * toggles it with shift, ctrl or cmd when multi-select is on. `hit` null is a click on nothing: it clears the selection,
+     * but not with shift, ctrl or cmd (a missed click while adding to the selection).
      * Used by the pointer clicks of the canvas and by other ways to pick, like the DOM icons of `Object3DWidgetsPlugin`
      * (with a hit made by {@link selectableFor}), so all of them behave the same.
      */
@@ -346,7 +354,10 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
 
         if (intersects?.consumed) return
 
-        if (this.multiSelectEnabled && (event?.shiftKey || event?.ctrlKey || event?.metaKey) && obj && this.selectionMode === 'object') {
+        const toggle = this._isToggle(event)
+        // a missed click while adding to the selection keeps it
+        if (toggle && !obj) return
+        if (toggle && obj) {
             // Multi-select toggle: add if not selected, remove if selected. Last clicked is primary (index 0).
             const current = [...this._selected] as IObject3D[]
             const idx = current.indexOf(obj as IObject3D)
@@ -379,13 +390,13 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
             switch (mode) {
             case 'material':
                 if (obj.material) {
-                    obj = Array.isArray(obj.material) ? obj.material[0] : obj.material
+                    obj = this._hitMaterial(obj, intersects)
                 }
                 break
             case 'texture':
                 // Find the first texture from the material
                 if (obj.material) {
-                    const material = Array.isArray(obj.material) ? obj.material[0] : obj.material
+                    const material = this._hitMaterial(obj, intersects)
                     // Look for common texture properties
                     obj = material.map || material.normalMap || material.roughnessMap || material.metalnessMap ||
                             material.aoMap || null
@@ -406,6 +417,17 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
     }
 
     /**
+     * The material under the pointer: of a mesh with several materials, the one of the clicked face (the material index
+     * of its group), else the first one
+     */
+    private _hitMaterial(obj: any, intersects: HitIntersects | null): any {
+        if (!Array.isArray(obj.material)) return obj.material
+        const hit = intersects?.intersect
+        const i = hit && hit.object === obj ? hit.face?.materialIndex : undefined
+        return (i !== undefined ? obj.material[i] : undefined) ?? obj.material[0]
+    }
+
+    /**
      * The object that a pick on `object` gives: `object` or its nearest parent that is visible and meets
      * {@link selectionCondition}, or null. Each ray hit of {@link checkIntersection} goes through it, and so do other
      * ways to pick, like the DOM icons of `Object3DWidgetsPlugin` (on their widget), so all of them follow the same rules.
@@ -422,7 +444,12 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
         return o
     }
 
-    checkIntersection(): HitIntersects | null {
+    /**
+     * The hit under the pointer ({@link mouse}): the front selectable object, or with `cycle`, the object behind the
+     * selected one (see {@link cycleThroughHits}, {@link cycleWrap})
+     * @param cycle - default {@link cycleThroughHits}; a click that adds or removes passes false
+     */
+    checkIntersection(cycle = this.cycleThroughHits): HitIntersects | null {
         const camera = this._camera
 
         if (!camera) return null
@@ -464,7 +491,7 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
             selectedObject = intersects[0].object
             intersect = intersects[0]
 
-            if (!this.cycleThroughHits || this._firstHit && selectedObject.id !== this._firstHit.id) {
+            if (!cycle || this._firstHit && selectedObject.id !== this._firstHit.id) {
                 selectedObject = intersect.object
             } else {
                 for (let i = 0; i < intersects.length; i++) {
