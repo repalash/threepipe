@@ -25,6 +25,9 @@ export const MOD_MIR_NO_MERGE = 1 << 7
 export const MOD_MIR_BISECT_AXIS_X = 1 << 8, MOD_MIR_BISECT_AXIS_Y = 1 << 9, MOD_MIR_BISECT_AXIS_Z = 1 << 10
 export const MOD_MIR_MIRROR_UDIM = 1 << 14
 
+/** The most copies an Array makes here (Blender has no limit short of ~2^31 vertices; 0.4.0 also stopped at 1000). */
+export const MAX_ARRAY_COPIES = 1000
+
 const vec = (v: any, n: number, d = 0): number[] => Array.from({length: n}, (_, i) => typeof v?.[i] === 'number' ? v[i] : d)
 const nameOf = (s: any): string => typeof s === 'string' ? s : ''
 
@@ -39,7 +42,9 @@ export function arrayMesh(mesh: MeshData, amd: any, warn: Warn): MeshData {
     else if (amd.fit_type === MOD_ARR_FITCURVE) warn('Array: fit to curve is not supported (the count is used)')
     const opts: ArrayOptions = {
         fitType,
-        count: Math.max(1, Math.min(1000, (amd.count ?? 2) | 0)), // a runaway count would not fit in memory
+        // a runaway count would not fit in memory: at most 1000 copies, also when Fit Length computes the count
+        count: Math.max(1, Math.min(MAX_ARRAY_COPIES, (amd.count ?? 2) | 0)),
+        maxCount: MAX_ARRAY_COPIES,
         length: typeof amd.length === 'number' ? amd.length : 0,
         useConstantOffset: !!(offType & MOD_ARR_OFF_CONST),
         constantOffset: vec(amd.offset, 3) as [number, number, number],

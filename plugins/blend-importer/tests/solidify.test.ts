@@ -7,7 +7,7 @@ import {describe, expect, it} from 'vitest'
 import * as THREE from 'threepipe'
 import {MeshData} from '@threepipe/mesh-kernel'
 import {createCtx} from '../src/loader/ctx'
-import {arrayMesh, solidifyMesh} from '../src/loader/modifiers'
+import {arrayMesh, MAX_ARRAY_COPIES, solidifyMesh} from '../src/loader/modifiers'
 import {meshDataFromSource} from '../src/loader/meshStack'
 import {createMesh} from '../src/loader/mesh'
 import {createBufferGeometry} from '../src/loader/geometry'
@@ -24,6 +24,15 @@ describe('Solidify on a large open mesh', () => {
         }
         const out = solidifyMesh(MeshData.fromFaces({positions, faces}), {offset: 0.1, offset_fac: -1, flag: 1}, () => {})
         expect(out.facesNum).toBe(count * 2 + count * 3) // the triangles, their copies, a rim quad per edge
+    })
+})
+
+describe('Array on a long Fit Length', () => {
+    it('makes at most MAX_ARRAY_COPIES copies (the kernel computes the fitted count; it ignores count)', () => {
+        const quad = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], faces: [[0, 1, 2, 3]]})
+        // fit_type 1 (Fit Length), length 100 000, a constant offset of 1 (offset_type 1): 100 001 copies unlimited
+        const out = arrayMesh(quad, {fit_type: 1, length: 100000, offset_type: 1, offset: [1, 0, 0], count: 2}, () => {})
+        expect(out.facesNum).toBe(MAX_ARRAY_COPIES)
     })
 })
 
