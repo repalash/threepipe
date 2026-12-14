@@ -55,8 +55,8 @@ Attribute names match Blender's exactly (`position`, `.corner_vert`, `sharp_edge
 Each is ported from Blender's source, named in the header of its file (`src/ops`, `src/generate`):
 
 - **Editing:** extrude, duplicate, weld, remove doubles (merge by distance), join, dissolve, subdivide
-  (edge cuts, not Subdivision Surface), inset, bevel, solidify (the Solidify modifier's Simple mode),
-  poke, wireframe.
+  (edge cuts, not Subdivision Surface), inset, bevel, solidify (the Solidify modifier's Simple mode; on a
+  BMesh selection, or `solidifyMeshData` on a whole `MeshData` as the modifier runs), poke, wireframe.
 - **Generating:** primitives, spin, lathe, sweep, array (the Array modifier), mirror (the edit-mode
   Mirror operator).
 - **Baking:** `bakeGeometry` (corner-indexed buffers, as Blender's draw code) and `meshDataFromTriangles` /
