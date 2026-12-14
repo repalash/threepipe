@@ -539,7 +539,8 @@ async function makeViewer(a, token, stage, progress) {
     tp = tp || await import('threepipe')
     // the effects and the material studio of the catalog's stills, so the live view looks like its still
     studio = studio || await import('material-studio')
-    const extraModel = a.V === VIEWERS.model && (a.format === 'zip' || EXTRA_MODEL_FORMATS.includes(a.format))
+    // a model, or a clip, in a format of the extra importers (or zipped)
+    const extraModel = (a.V === VIEWERS.model || a.V === VIEWERS.animation) && (a.format === 'zip' || EXTRA_MODEL_FORMATS.includes(a.format))
     if (a.format === 'acgzip' || a.format === 'phmatgltf' || extraModel) extra = extra || await import('@threepipe/plugins-extra-importers')
     if (token !== stageToken) return false
     const T = tp, canvas = document.createElement('canvas')
@@ -697,6 +698,12 @@ async function startAnimation(a, token) {
     anim = {clip, models, model: null, on: '', token}
     await playOn(assetId(models[0]))
 }
+/** The loaders of @threepipe/plugins-extra-importers on the open viewer, for a file in one of their formats (zipped: all) */
+async function extraImporters(format) {
+    if (format !== 'zip' && !EXTRA_MODEL_FORMATS.includes(format)) return
+    extra = extra || await import('@threepipe/plugins-extra-importers')
+    if (viewer) viewer.addPluginsSync(extra.extraImportPlugins.filter(p => !viewer.getPlugin(p)))
+}
 /** The models a clip plays on: the one of its preview_on link first, then the others with its rig: tag (cards) */
 async function modelsForRig(a) {
     const [byRig, preview] = await Promise.all([a.rig ? api('assets', {kind: 'model', tag: a.rig, limit: 100}).then(x => x.items) : [],
@@ -709,6 +716,9 @@ async function playOn(key) {
     const row = state?.models.find(x => assetId(x) === key)
     if (!row || !viewer) return
     const request = state.request = (state.request || 0) + 1
+    // a model in a format of the extra importers (a Collada with the same skeleton): their loaders first
+    await extraImporters(fileExt(cardFile(row)))
+    if (anim !== state || state.token !== stageToken || state.request !== request || !viewer) return
     const model = await viewer.import(row.url, {fileExtension: extOption(cardFile(row))})
     if (anim !== state || state.token !== stageToken || state.request !== request) { model?.dispose?.(); return }
     if (!model) throw new Error('the model it plays on did not load')
