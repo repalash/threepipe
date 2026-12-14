@@ -135,6 +135,6 @@ const {scene, blend} = await new BlendLoader().loadAsync('path/to/file.blend')
 threeScene.add(scene) // a THREE.Group
 ```
 
-`BlendLoader` follows three's loader API (`load`, `loadAsync`, `parse`, `parseAsync`, `setPath`, `setResourcePath`, `setCrossOrigin`, `LoadingManager`). External textures load with `TextureLoader` relative to the `.blend`; use `loader.setTextureLoader(fn)` for EXR, HDR or other formats. See the [package README](https://github.com/repalash/threepipe/tree/dev/plugins/blend-importer#using-it-without-threepipe-plain-threejs) for details.
+`BlendLoader` follows three's loader API (`load`, `loadAsync`, `parse`, `parseAsync`, `setPath`, `setResourcePath`, `setCrossOrigin`, `LoadingManager`). External textures load with `TextureLoader` relative to the `.blend`; use `loader.setTextureLoader(fn)` for EXR, HDR or other formats. See the [package README](https://github.com/repalash/threepipe/tree/master/plugins/blend-importer#using-it-without-threepipe-plain-threejs) for details.
 
 The [plain three.js example](https://threepipe.org/examples/#blend-load-three/) is a single page with three from a CDN and an import map, no build step.

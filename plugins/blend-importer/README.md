@@ -150,7 +150,7 @@ The function can also return a promise of a texture (`exr.loadAsync(url)`), of a
 
 Without a bundler, the UMD build works with three's UMD build (three r159 and older): load `three.min.js`, then `@threepipe/plugin-blend-importer/dist/threejs.js`, and use `new BlendLoader.BlendLoader()`.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/blend-importer) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/blend-importer) &mdash;
 [Examples](https://threepipe.org/examples/?q=blend#blend-load/) &mdash;
 [API Reference](https://threepipe.org/docs/)
 
