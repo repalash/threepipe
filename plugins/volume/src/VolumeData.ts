@@ -176,6 +176,7 @@ export class VolumeData extends Volume {
             name: options.name,
             valueRange: options.valueRange ?? (v.windowLow !== undefined && v.windowHigh !== undefined && isFinite(v.windowLow) && isFinite(v.windowHigh) ? [v.windowLow, v.windowHigh] : undefined),
             gpuFormat: options.gpuFormat,
+            maxGpuBytes: options.maxGpuBytes,
         })
         return res
     }
@@ -329,6 +330,14 @@ export class VolumeData extends Volume {
      */
     invalidateDerived() {
         for (const d of this._derived.values()) d.invalidate()
+    }
+
+    /**
+     * Free the GPU targets of the derived fields cached on this field. They stay cached, and are built again when the
+     * field is drawn again (it can be shared by another volume).
+     */
+    releaseDerivedGpu() {
+        for (const d of this._derived.values()) d.releaseGpu()
     }
 
     /**

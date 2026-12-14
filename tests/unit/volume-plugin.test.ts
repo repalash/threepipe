@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, Scene, UnsignedByteType, Vector3} from 'three'
+import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
@@ -9,6 +9,10 @@ import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src
 import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
 import {LightVolume} from '../../plugins/volume/src/derived/LightVolume'
 import {findShadowLight} from '../../plugins/volume/src/lighting'
+import {GradientField} from '../../plugins/volume/src/derived/GradientField'
+import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
+import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
+import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -402,5 +406,140 @@ describe('fields on the object', () => {
         } finally {
             VolumeData.floatLinearFiltering = prev
         }
+    })
+})
+
+describe('review fixes (#238)', () => {
+    const field = (name: string, size: [number, number, number], spacing: [number, number, number] = [1, 1, 1]) =>
+        new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing, name, units: 'm'})
+
+    test('the box is sized from the field the material shows', () => {
+        const a = field('a', [2, 2, 2]), b = field('b', [4, 2, 2], [2, 1, 1])
+        const o = new VolumeObject([a, b])
+        const box = () => (o.geometry as any).parameters
+        expect(box().width).toBe(2)
+        const m = new VolumeMaterial()
+        m.sourceField = 'b'
+        o.material = m
+        expect(o.shownField).toBe(b)
+        expect(box().width).toBe(8)
+        o.dispose()
+    })
+
+    test('the shader reads the depth buffer of DepthBufferPlugin too', () => {
+        const m = new VolumeMaterial()
+        expect(m.fragmentShader).toMatch(/defined\(HAS_DEPTH_BUFFER\)[\s\S]*perspectiveDepthToViewZ/)
+        m.dispose()
+    })
+
+    test('standard settings and the range policy are saved', () => {
+        const m = new VolumeMaterial()
+        m.blending = 2 // AdditiveBlending
+        m.visible = false
+        const json = m.toJSON(undefined, true)
+        expect(json.rangeSet).toBe(false)
+        const r = new VolumeMaterial().fromJSON(json, undefined, true)!
+        expect(r.blending).toBe(2)
+        expect(r.visible).toBe(false)
+        // the range follows the data after a reload, as before saving
+        const f = field('a', [2, 2, 2])
+        f.setData({data: new Uint8Array([0, 10, 20, 30, 40, 50, 60, 200]), size: [2, 2, 2]})
+        expect(r.effectiveRange(f)).toEqual([0, 200])
+        m.range.set(5, 6)
+        expect(new VolumeMaterial().fromJSON(m.toJSON(undefined, true), undefined, true)!.effectiveRange(f)).toEqual([5, 6])
+        // files from before rangeSet: the saved range
+        const old = m.toJSON(undefined, true)
+        delete old.rangeSet
+        expect(new VolumeMaterial().fromJSON(old, undefined, true)!.effectiveRange(f)).toEqual([5, 6])
+    })
+
+    test('a node restored from the same file as another gets its own material', () => {
+        const a = field('density', [2, 2, 2])
+        const first = new VolumeObject(a)
+        ;(first.material as any).appliedMeshes.add(first)
+        const second = first.clone()
+        expect(second.material).toBe(first.material)
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'density', fields: {density: {filePath: 'x.nrrd'}}, material: {density: 3}}
+        second._copyFromEmbedded(saved as any)
+        expect(second.material).not.toBe(first.material)
+        expect(second.material.density).toBe(3)
+        expect(first.material.density).toBe(1)
+    })
+})
+
+describe('review fixes (#243)', () => {
+    const field = (name: string, values = [0, 10, 20, 30, 40, 50, 60, 200]) =>
+        new VolumeData({data: new Uint8Array(values), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the range follows the field when the derived maps see it first', () => {
+        const o = new VolumeObject(field('a'))
+        const m = o.material
+        m.emptySpaceSkipping = false
+        m.updateDerived(null as any, 0, {object: o})
+        expect([m.range.x, m.range.y]).toEqual([0, 200])
+        // onBeforeRender then sees the same field: the range stays synced and not set by the user
+        expect(m.toJSON(undefined, true).rangeSet).toBe(false)
+        o.dispose()
+    })
+
+    test('fromVolume keeps the memory budget', () => {
+        const v = {data: new Uint8Array(8), xLength: 2, yLength: 2, zLength: 2, spacing: [1, 1, 1], matrix: undefined} as any
+        expect(VolumeData.fromVolume(v, {maxGpuBytes: 1234}).maxGpuBytes).toBe(1234)
+    })
+
+    test('the transfer counts are made again for another texture of the same version', () => {
+        const map = new EmptySpaceMap(MinMaxBlocks.of(field('a')))
+        const tex = (alpha: number) => {
+            const t = new DataTexture(new Uint8Array(4 * 4).fill(alpha), 4, 1, RGBAFormat)
+            t.version = 3
+            return t
+        }
+        const counts = () => Array.from((map as any)._tfCount.image.data)
+        ;(map as any)._updateTfCount(tex(0))
+        expect(counts()).toEqual([0, 0, 0, 0])
+        ;(map as any)._updateTfCount(tex(255))
+        expect(counts()).toEqual([1, 2, 3, 4])
+        map.dispose()
+    })
+
+    test('disposing a volume frees the derived targets and they can be built again', () => {
+        const a = field('a')
+        const o = new VolumeObject(a)
+        const g = GradientField.of(a)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        ;(g as any)._built = true
+        o.dispose()
+        expect(g.texture).toBeUndefined()
+        expect(g.ready).toBe(false)
+        // still cached and listening to the field
+        expect(GradientField.of(a)).toBe(g)
+        ;(g as any)._built = true
+        a.setDirty()
+        expect(g.ready).toBe(false)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        a.dispose()
+    })
+
+    test('a restored context rebuilds the maps of every field, and a disabled plugin stops asking for frames', () => {
+        const a = field('a'), b = field('b')
+        const o = new VolumeObject([a, b])
+        const p = new VolumePlugin()
+        p.volumes.add(o)
+        const gb = GradientField.of(b)
+        ;(gb as any)._built = true
+        ;(p as any)._contextRestored()
+        expect(gb.ready).toBe(false)
+
+        let dirty = 0
+        ;(p as any)._viewer = {renderManager: {setDirty: () => dirty++}}
+        ;(p as any)._derivedPending = true
+        p.enabled = false
+        ;(p as any)._updateDerived()
+        ;(p as any)._postRender()
+        expect(dirty).toBe(0)
+        o.dispose()
     })
 })

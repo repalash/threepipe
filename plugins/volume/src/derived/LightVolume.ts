@@ -257,7 +257,7 @@ export class LightVolume extends DerivedField {
         }]
     }
 
-    dispose() {
+    protected _releaseGpu() {
         this._front?.dispose()
         this._back?.dispose()
         this._front = this._back = undefined
@@ -265,6 +265,5 @@ export class LightVolume extends DerivedField {
         this._copy?.dispose()
         this._propagation?.dispose()
         this._step = this._copy = this._propagation = undefined
-        super.dispose()
     }
 }

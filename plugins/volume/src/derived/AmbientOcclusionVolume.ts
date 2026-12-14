@@ -131,12 +131,11 @@ export class AmbientOcclusionVolume extends DerivedField {
         }]
     }
 
-    dispose() {
+    protected _releaseGpu() {
         this._front?.dispose()
         this._back?.dispose()
         this._front = this._back = undefined
         this._kernel?.dispose()
         this._kernel = undefined
-        super.dispose()
     }
 }
