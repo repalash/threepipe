@@ -13,17 +13,21 @@ import {
     PhysicalMaterial,
     SphereGeometry,
     CanvasRecorderPlugin,
+    CascadedShadowsPlugin,
     ChromaticAberrationPlugin,
     ClearcoatTintPlugin,
     CustomBumpMapPlugin,
     FilmicGrainPlugin,
     FragmentClippingExtensionPlugin,
     NoiseBumpMaterialPlugin,
+    ObjectConstraintsPlugin,
     ParallaxMappingPlugin,
     VignettePlugin,
     GBufferPlugin,
     GLTFAnimationPlugin,
+    GLTFKHRMaterialVariantsPlugin,
     GLTFMeshOptDecodePlugin,
+    HDRiGroundPlugin,
     KTX2LoadPlugin,
     KTXLoadPlugin,
     PLYLoadPlugin,
@@ -216,12 +220,14 @@ async function render() {
             AnisotropyPlugin, ClearcoatTintPlugin, CustomBumpMapPlugin, NoiseBumpMaterialPlugin, ParallaxMappingPlugin, FragmentClippingExtensionPlugin,
             // every format the viewer opens, as in examples/model-viewer
             KTXLoadPlugin, PLYLoadPlugin, STLLoadPlugin, USDZLoadPlugin, Rhino3dmLoadPlugin, BlendLoadPlugin, GaussianSplattingPlugin, ...extraImportPlugins,
-            B3DMLoadPlugin, I3DMLoadPlugin, PNTSLoadPlugin, CMPTLoadPlugin, TilesRendererPlugin],
+            B3DMLoadPlugin, I3DMLoadPlugin, PNTSLoadPlugin, CMPTLoadPlugin, TilesRendererPlugin,
+            // what a file's own settings can use: sun shadows, a ground from the environment, material variants, constraints
+            CascadedShadowsPlugin, HDRiGroundPlugin, GLTFKHRMaterialVariantsPlugin, ObjectConstraintsPlugin],
     })
     viewer.renderManager.stableNoise = true
     ;(window as any).__viewer = viewer // for scripts that check what loaded
     // off unless a file's settings turn them on: they change how a model looks, or need settings made for it
-    for (const plugin of [SSGIPlugin, SSContactShadowsPlugin, DepthOfFieldPlugin, ChromaticAberrationPlugin, VignettePlugin, FilmicGrainPlugin]) viewer.getPlugin(plugin as any)!.enabled = false
+    for (const plugin of [SSGIPlugin, SSContactShadowsPlugin, DepthOfFieldPlugin, ChromaticAberrationPlugin, VignettePlugin, FilmicGrainPlugin, CascadedShadowsPlugin, HDRiGroundPlugin]) viewer.getPlugin(plugin as any)!.enabled = false
     // SSR, bloom and the rest at the catalog's settings (shared with the catalog page's live view)
     setupCatalogEffects(viewer)
     const animation = viewer.addPluginSync(GLTFAnimationPlugin)

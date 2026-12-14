@@ -12,7 +12,7 @@
 // - the material also lies flat on a round mat under the stand (a ring of it shows evenly around the stand), so its
 //   tiling and seams show; the sphere and the mat are tiled at the material's real size when known;
 // - SSR, SSAO and contact shadows. Not SSGI: here it darkens the whole studio (issues/open/ssgi-darkens-material-studio-2026-12-04.md).
-import {Box3, CircleGeometry, Color, DirectionalLight2, GBufferPlugin, Mesh, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3} from 'threepipe'
+import {Box3, CircleGeometry, Color, DirectionalLight2, GBufferPlugin, Mesh, NeutralToneMapping, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SSAOPlugin, ThreeViewer, TonemapPlugin, TransmissionPlugin, Vector3} from 'threepipe'
 import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin, VelocityBufferPlugin} from '@threepipe/webgi-plugins'
 
 /**
@@ -23,6 +23,8 @@ import {AdvancedGroundPlugin, BloomPlugin, SSContactShadowsPlugin, SSGIPlugin, S
 export function setupCatalogEffects(viewer: ThreeViewer) {
     for (const p of [ProgressivePlugin, GBufferPlugin, SSAOPlugin, VelocityBufferPlugin, TemporalAAPlugin, SSReflectionPlugin, SSContactShadowsPlugin, BloomPlugin])
         if (!viewer.getPlugin(p as any)) viewer.addPluginSync(p as any)
+    // glass with thickness bends what is behind it (KHR_materials_volume), glass through glass, rough glass
+    if (!viewer.getPlugin(TransmissionPlugin)) viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))
     const contact = viewer.getPlugin(SSContactShadowsPlugin)
     if (contact) contact.enabled = false
     const ssr = viewer.getPlugin(SSReflectionPlugin)?.pass as any
