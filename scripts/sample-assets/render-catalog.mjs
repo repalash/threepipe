@@ -282,6 +282,8 @@ function setUrls(row, dir) {
     }
     // the exposure its preview was rendered with (auto for environments a source doesn't normalise), for apps to start from
     if (row.kind === 'environment') metadata.exposure = done.exposure ?? 1
+    // and its light, measured by render-hdris (its marker keeps it): a rebuilt row gets it back
+    if (row.kind === 'environment' && done.light) metadata.light = done.light
     if (videos.length) metadata.videos = videos
     if (thumbnails.length) metadata.thumbnails = thumbnails
     row.metadata = JSON.stringify(metadata)
