@@ -243,12 +243,15 @@ export class TransferFunctionEditor {
         const ops = sorted(tf.opacityPoints)
         // the colours at the stops (and the ends, where they are clamped): the gradient interpolates linearly between them,
         // as the transfer function does, so narrow features show
+        // (each point its own stop: two at the same position are a step, the later one wins after it)
         const grad = ctx.createLinearGradient(this._tToX(0), 0, this._tToX(1), 0)
-        const at = new Set([0, 1, ...tf.colorPoints.map(p => Math.min(1, Math.max(0, p[0])))])
-        for (const t of [...at].sort((a, b) => a - b)) {
+        const stop = (t: number) => {
             const [cr, cg, cb] = tf.evaluate(t)
             grad.addColorStop(t, rgb(cr, cg, cb))
         }
+        stop(0)
+        for (const [t, cr, cg, cb] of sorted(tf.colorPoints)) if (t > 0 && t < 1) grad.addColorStop(t, rgb(cr, cg, cb))
+        stop(1)
         ctx.beginPath()
         ctx.moveTo(this._tToX(0), this._curveBottom)
         // (no points: zero opacity everywhere, as TransferFunction.evaluate)
