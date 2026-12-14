@@ -357,7 +357,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             const mime = file.mime
             if ((ext || mime) && // todo: files with no extensions are not supported right now. This also includes __MacOSX
                 (allowedExtensions?.includes((ext || mime || '').toLowerCase()) ?? true)) {
-                if (this._isRootFile(ext)) baseFiles.push(path)
+                if (this._isRootFile(ext, undefined, path)) baseFiles.push(path)
                 else altFiles.push(path)
             }
 
@@ -719,13 +719,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         return file.objectUrl
     }
 
-    private _isRootFile(ext?: string, mime?: string) {
-        mime = mime?.toLowerCase()
-        ext = ext?.toLowerCase()
-        return this.importers.find(value => value.root && (
-            ext && getOrCall(value.ext)?.includes(ext.toLowerCase()) ||
-            mime && value.mime.includes(mime.toLowerCase())
-        )) != null
+    // a file a root importer loads (a scene or a model, not a texture), matched as _getImporter does: also by a
+    // two-part extension of its name (`nii.gz`)
+    private _isRootFile(ext?: string, mime?: string, name = '') {
+        return !!this._getImporter(name, ext, mime, true)
     }
 
     // get an importer that can create a loader

@@ -1,5 +1,5 @@
 import {describe, expect, test, vi} from 'vitest'
-import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, Matrix3, NearestFilter, Object3D, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
+import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, Matrix3, NearestFilter, Object3D, Plane, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
@@ -849,11 +849,11 @@ describe('review fixes (#244)', () => {
         m.shadows = true
         m.emptySpaceSkipping = false
         m.updateDerived(null as any, 0, {scene, object: o})
-        expect((m as any)._shadowLightType).toBe(0)
+        expect((m as any)._shadowLights.get(o)).toBe(null)
         expect((m as any)._lightVolumes.size).toBe(0)
         light.position.set(5, 0, 0)
         m.updateDerived(null as any, 0, {scene, object: o})
-        expect((m as any)._shadowLightType).toBe(2)
+        expect((m as any)._shadowLights.get(o)?.type).toBe(2)
         o.dispose()
     })
 
@@ -908,5 +908,111 @@ describe('review fixes (#248)', () => {
         const node = {userData: {rootPathOptions: {fieldIndex: 3}, gltfExtensions: {[VOLUME_GLTF_EXTENSION]: {activeField: 'a', fields: {a: {filePath: 'x.nii'}}}}}, traverse(f: any) { f(this) }}
         await (ext as any).import({} as any).afterRoot({scenes: [node]})
         expect(node.userData.rootPathOptions.fieldIndex).toBe(0)
+    })
+})
+
+describe('review fixes (#238, second pass)', () => {
+    const field = (name: string, size: [number, number, number]) =>
+        new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing: [1, 1, 1], name, units: 'm'})
+
+    test('adding the field the material shows sizes the box, also when it is not the active one', () => {
+        const o = new VolumeObject(field('a', [2, 2, 2]))
+        o.material.sourceField = 'b'
+        expect((o.geometry as any).parameters.width).toBe(2) // b is not there yet: a
+        o.addField(field('b', [6, 2, 2]))
+        expect(o.activeField).toBe('a')
+        expect((o.geometry as any).parameters.width).toBe(6)
+        o.dispose()
+    })
+
+    test('two volumes sharing a field name it each their own way, the data is not renamed', () => {
+        const d = field('density', [2, 2, 2])
+        const first = new VolumeObject(d)
+        const second = first.clone()
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'temperature', fields: {temperature: {filePath: 'x.nrrd'}}}
+        second._copyFromEmbedded(saved as any)
+        expect(second.activeField).toBe('temperature')
+        expect(second.data).toBe(d)
+        expect(d.name).toBe('density')
+        expect(first.activeField).toBe('density')
+        // a clone of the first keeps its names
+        const third = first.clone()
+        expect(third.data).toBe(d)
+        // and a clone of the second keeps the second's
+        expect(second.clone().fields.temperature).toBe(d)
+    })
+})
+
+describe('review fixes (#243, second pass)', () => {
+    test('pending maps are checked for the field of each volume', () => {
+        const a = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'a'})
+        const b = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'b'})
+        const m = new VolumeMaterial()
+        m.emptySpaceSkipping = false
+        m.gradientTexture = true
+        const va = new VolumeObject(a, {material: m}), vb = new VolumeObject(b, {material: m})
+        ;(GradientField.of(a) as any)._built = true
+        ;(m as any)._lastField = a
+        expect(m.derivedPending).toBe(false)
+        expect(m.isDerivedPending(vb)).toBe(true)
+        // the plugin: no budget left for b this frame, it is still pending
+        const p = new VolumePlugin()
+        p.volumes.add(va)
+        p.volumes.add(vb)
+        p.kernelBudget = 0
+        ;(p as any)._viewer = {renderManager: {webglRenderer: {}}, scene: {}}
+        ;(p as any)._updateDerived()
+        expect((p as any)._derivedPending).toBe(true)
+    })
+})
+
+describe('review fixes (#244, second pass)', () => {
+    const field = (name: string) => new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the shadow light is kept for each volume sharing the material', () => {
+        const scene = new Scene()
+        const light = new PointLight()
+        light.castShadow = true
+        const m = new VolumeMaterial()
+        Object.assign(m, {shading: 'surface', shadows: true, emptySpaceSkipping: false})
+        const a = new VolumeObject(field('a'), {material: m}), b = new VolumeObject(field('b'), {material: m})
+        b.position.set(5, 0, 0)
+        scene.add(light, a, b)
+        // b has the light at its side, a at its centre (drawn without shadows); a is updated last
+        expect(m.isDerivedPending(a)).toBe(true) // not updated yet
+        m.updateDerived(null as any, 0, {scene, object: b})
+        m.updateDerived(null as any, 0, {scene, object: a})
+        expect((m as any)._shadowLights.get(b)?.type).toBe(2)
+        expect((m as any)._shadowLights.get(a)).toBe(null)
+        // a has nothing to build; b's light volume is not built yet
+        expect(m.isDerivedPending(a)).toBe(false)
+        expect(m.isDerivedPending(b)).toBe(true)
+    })
+
+    test('the clip planes reach the lighting fields, in texture coordinates', () => {
+        const renderer = {localClippingEnabled: true, extensions: {has: () => true}} as any
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(field('a'), {material: m})
+        o.position.set(3, 0, 0)
+        // keep x > 3 in the world: the right half of the box
+        m.clippingPlanes = [new Plane(new Vector3(1, 0, 0), -3)]
+        const clip = (m as any)._textureClipPlanes(o, renderer)
+        const plane = new Plane(new Vector3(clip.planes[0], clip.planes[1], clip.planes[2]), clip.planes[3])
+        expect(plane.distanceToPoint(new Vector3(0.75, 0.5, 0.5))).toBeGreaterThan(0)
+        expect(plane.distanceToPoint(new Vector3(0.25, 0.5, 0.5))).toBeLessThan(0)
+        expect(plane.distanceToPoint(new Vector3(0.5, 0.2, 0.9))).toBeCloseTo(0, 6)
+        const params = (m as any)._opacityParams(o.data, o, renderer) as VolumeOpacityParams
+        expect(opacityParamsKey(params)).not.toBe(opacityParamsKey({...params, clip: undefined}))
+        // the kernels get the planes, and the occlusion volume is the object's own
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params, source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CLIP_PLANES).toBe(1)
+        expect(pass.kernel.uniforms.uClipPlanes.value.length).toBe(1)
+        expect((m as any)._aoKey(o, o.data, renderer)).toBe(o)
+        expect((m as any)._aoKey(o, o.data, {localClippingEnabled: false})).toBe(o.data)
+        ao.dispose()
     })
 })

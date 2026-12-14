@@ -136,16 +136,23 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     }
 
     /**
-     * Add (or replace) a field under its {@link VolumeData.name}. The first field becomes the {@link activeField}.
+     * Add (or replace) a field under `name`, by default its {@link VolumeData.name}. The first field becomes the
+     * {@link activeField}. The name is the volume's own: a field shared with another volume (a clone, two saved nodes
+     * of the same file) can have another name there, and its data is not renamed.
      * A replaced field is not disposed (it may be used elsewhere): call its `dispose()` when nothing else uses it, which
      * also frees what the materials built for it.
      */
-    addField(data: VolumeData) {
-        const old = this.fields[data.name]
+    addField(data: VolumeData, name = data.name) {
+        const old = this.fields[name]
         if (old && old !== data) old.events.removeEventListener('update', this._onFieldUpdate)
-        this.fields[data.name] = data
+        this.fields[name] = data
         data.events.addEventListener('update', this._onFieldUpdate)
-        if (!this._activeField || this._activeField === data.name) this.activeField = data.name
+        if (!this._activeField || this._activeField === name) this.activeField = name
+        else if (this.shownField === data) {
+            // the field the material shows (sourceField), added after the active one: size the box for it
+            this.refreshBox()
+            ;(this as unknown as IObject3D).setDirty?.({change: 'field'})
+        }
     }
 
     /**
@@ -242,7 +249,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             this._activeField = ''
             this.unitScale = source.unitScale
             this.orientation = source.orientation
-            for (const d of Object.values(source.fields)) this.addField(d)
+            for (const [name, d] of Object.entries(source.fields)) this.addField(d, name)
             if (source.activeField) this.activeField = source.activeField
             this.pendingFieldLinks = source.pendingFieldLinks.map(l => ({...l}))
         }
@@ -280,11 +287,11 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             // the file loaded again is the saved active field: give it its saved name and place in the file
             const loaded = this.data
             const link = saved.fields?.[saved.activeField]
-            if (loaded && saved.activeField && loaded.name !== saved.activeField) {
-                delete this.fields[loaded.name]
-                loaded.name = saved.activeField
-                this.fields[loaded.name] = loaded
-                this._activeField = loaded.name
+            // (under that name in this volume: the data can be shared with another node of the same file)
+            if (loaded && saved.activeField && this._activeField !== saved.activeField) {
+                delete this.fields[this._activeField]
+                this.fields[saved.activeField] = loaded
+                this._activeField = saved.activeField
             }
             if (loaded && link) {
                 loaded.fieldName = link.fieldName ?? ''

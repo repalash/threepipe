@@ -28,7 +28,8 @@ uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
 uniform vec3 uPhysicalSize;        // size of the field in its units (voxel counts times spacing)
 uniform float uOpacityUnit;        // distance in field units over which a sample has the transfer function opacity
-uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate
+uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate (for its colour)
+uniform float uIsoRaw;             // the threshold before the value scale, not clamped: the crossing is found on it
 uniform vec3 uCropMin;             // crop box in texture coordinates
 uniform vec3 uCropMax;
 uniform vec2 uResolution;          // size of the target, for the depth lookup
@@ -141,6 +142,11 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
 // value on the transfer function at a texture coordinate
 float volValue(vec3 uvw) {
     return volScale(volSample(uvw) * uValueMap.x + uValueMap.y);
+}
+
+// the same before the value scale, not clamped to the range
+float volRawValue(vec3 uvw) {
+    return volSample(uvw) * uValueMap.x + uValueMap.y;
 }
 
 vec3 volGradient(vec3 uvw);
@@ -264,7 +270,9 @@ void main() {
     {
         // DepthBufferPlugin: the depth of the depth buffer (window depth), unpacked
         float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
-        if (sceneDepth < 0.999 && abs(vDirectionView.z) > 1e-8) {
+        // the cleared depth (1, packed) is the background; perspective depth is not linear, so a mesh far from the
+        // camera can be just below 1 (0.9991 at 100 of near 0.1, far 1000)
+        if (sceneDepth < 0.9999999 && abs(vDirectionView.z) > 1e-8) {
             float sceneViewZ = isOrthographic ?
                 orthographicDepthToViewZ(sceneDepth, cameraNearFar.x, cameraNearFar.y) :
                 perspectiveDepthToViewZ(sceneDepth, cameraNearFar.x, cameraNearFar.y);
@@ -405,7 +413,8 @@ void main() {
     acc = vec4(s.rgb * s.a, s.a);
 
     #elif VOLUME_MODE == 4 // isosurface: the first crossing between sample k and k + 1
-    float prevV = volValue(base);
+    // (on the values before the value scale, which clamps to the range: a threshold outside it stays apart)
+    float prevV = volRawValue(base);
     bool hit = false;
     #ifdef VOL_SKIP_ON
     float kCheck = 0.0;
@@ -421,7 +430,7 @@ void main() {
             // to the last sample in the empty cube: no crossing is inside it, but there can be one between that
             // sample and the next
             float kLast = min(ceil(kExit) - 1.0, fsteps - 1.0);
-            if (kLast > k) { k = kLast; prevV = volValue(base + stepTex * k); kCheck = k + 1.0; continue; }
+            if (kLast > k) { k = kLast; prevV = volRawValue(base + stepTex * k); kCheck = k + 1.0; continue; }
             kCheck = max(k + 1.0, floor(volBlocksExit(blk, blk + 1.0, base, stepTex)));
         }
         #endif
@@ -430,7 +439,7 @@ void main() {
         if (kNext <= k) break;
         VOL_COUNT(nSamples)
         vec3 next = base + stepTex * kNext;
-        float v = volValue(next);
+        float v = volRawValue(next);
         // the parts of the pair outside the clipped interval of the intersection planes (empty without them), in
         // order: [k, min(kNext, c0)] and [max(k, c1), kNext]. Only those are searched for the crossing.
         float c0 = (clipped.x - bounds.x) / dt - offset;
@@ -444,14 +453,14 @@ void main() {
             if (pb <= pa) continue;
             vec3 a = base + stepTex * pa;
             vec3 b = base + stepTex * pb;
-            float va = pa == k ? prevV : volValue(a);
-            float vb = pb == kNext ? v : volValue(b);
-            if ((va - uIsoValue) * (vb - uIsoValue) > 0.0 || va == vb) continue;
+            float va = pa == k ? prevV : volRawValue(a);
+            float vb = pb == kNext ? v : volRawValue(b);
+            if ((va - uIsoRaw) * (vb - uIsoRaw) > 0.0 || va == vb) continue;
             // refine between a and b by bisection
             for (int j = 0; j < 6; j++) {
                 vec3 m = 0.5 * (a + b);
-                float vm = volValue(m);
-                if ((va - uIsoValue) * (vm - uIsoValue) <= 0.0) { b = m; } else { a = m; va = vm; }
+                float vm = volRawValue(m);
+                if ((va - uIsoRaw) * (vm - uIsoRaw) <= 0.0) { b = m; } else { a = m; va = vm; }
             }
             uvw = 0.5 * (a + b);
             hit = true;
@@ -542,8 +551,9 @@ vec3 volGradient(vec3 uvw) {
         if (la > 0.0 && la >= volClassifyTransfer(volValue(uvw)).a) return volLabelGradient(uvw);
     }
     #endif
-    // the value scale stretches the gradient by its slope (chain rule)
-    #if VOL_VALUE_SCALE != 0
+    // the value scale stretches the gradient by its slope (chain rule); an isosurface needs only its direction (the
+    // slope is 0 outside the range, where a threshold can be)
+    #if VOL_VALUE_SCALE != 0 && VOLUME_MODE != 4
     float slope = volScaleSlope(volSample(uvw) * uValueMap.x + uValueMap.y);
     #else
     float slope = 1.0;

@@ -181,6 +181,16 @@ describe('review fixes (#250)', () => {
         expect(d.resolvedGpuFormat).toBe('r16f')
     })
 
+    test('the lookup table covers the largest id in the data, not the value range', () => {
+        const m = new VolumeMaterial()
+        const d = new VolumeData({data: new Uint16Array([0, 5000, 1, 2, 3, 4, 5, 6]), size: [2, 2, 2], valueRange: [0, 100]})
+        d.labelMap = true
+        const lcv = (m as any)._labelVolume(d)
+        const table = lcv._params.table
+        expect(table.image.width * table.image.height).toBeGreaterThan(5000)
+        m.dispose()
+    })
+
     test('a restored context rebuilds the label colour volumes', () => {
         const m = new VolumeMaterial()
         const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
