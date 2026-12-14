@@ -341,7 +341,8 @@ export interface VolumeFieldLink {
 }
 
 /**
- * Object units per data unit: millimetres and centimetres to metres, anything else as it is.
+ * Object units per data unit: lengths ({@link unitInMetres}: mm, cm, µm, nm, in, ...) to metres, anything else (voxels,
+ * `px`) as it is.
  */
 export function defaultUnitScale(units: string) {
     return unitInMetres(units) ?? 1
