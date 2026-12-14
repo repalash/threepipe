@@ -5,17 +5,23 @@
 #include <map_pars_fragment>
 #include <alphamap_pars_fragment>
 #include <alphatest_pars_fragment>
+#include <alphahash_pars_fragment>
 #include <bumpmap_pars_fragment>
 #include <normalmap_pars_fragment>
 #include <logdepthbuf_pars_fragment>
 #include <clipping_planes_pars_fragment>
 
+// before the marker: the fat line shader that createLineGBufferMaterial merges this into declares them already
+// (opacity, and vPosition in its <common>)
+uniform float opacity;
+#ifdef USE_ALPHAHASH
+varying vec3 vPosition; // for alphahash_fragment (three declares it in common, not included here)
+#endif
+
 #glMarker importsEnd
 
 #define DEPTH_NORMAL
 #define IS_DEPTH_MATERIAL
-
-//uniform float opacity;
 
 varying vec3 vViewPosition;
 
@@ -67,7 +73,7 @@ void main() {
 
     #include <clipping_planes_fragment>
 
-    vec4 diffuseColor = vec4( 1.0 );
+    vec4 diffuseColor = vec4( 1., 1., 1., opacity ); // the alpha of the render, for its alpha cut
 
     #include <map_fragment>
 
@@ -90,6 +96,7 @@ void main() {
     #endif
 
     #include <alphatest_fragment>
+    #include <alphahash_fragment>
 
     #include <logdepthbuf_fragment>
     #include <normal_fragment_begin>

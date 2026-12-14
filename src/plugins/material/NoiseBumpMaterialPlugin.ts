@@ -99,6 +99,7 @@ export class NoiseBumpMaterialPlugin extends AViewerPluginSync {
         computeCacheKey: (material1: PhysicalMaterial) => {
             return (this.isDisabled() ? '0' : '1') + (material1.userData._noiseBumpMat?.hasBump ? '1' : '0')
         },
+        ownedDefines: ['NOISE_BUMP_MATERIAL_ENABLED', 'USE_UV'], // set in onObjectRender and shaderExtender
         isCompatible: (material1: PhysicalMaterial) => material1.isPhysicalMaterial,
         getUiConfig: material => { // todo use uiConfigMaterialExtension
             const viewer = this._viewer!
