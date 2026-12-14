@@ -221,10 +221,19 @@ scene.add(model)</pre>
     function show(result, file, ms) {
         if (model) {
             scene.remove(model)
+            // what the model uploaded to the GPU: geometries, materials, their textures (a material's dispose() leaves
+            // its textures, and several materials can share one) and the lights' shadow maps
+            const textures = new Set()
             model.traverse(o => {
                 o.geometry?.dispose()
-                for (const m of [o.material].flat()) m?.dispose()
+                for (const m of [o.material].flat()) {
+                    if (!m) continue
+                    for (const v of Object.values(m)) if (v?.isTexture) textures.add(v)
+                    m.dispose()
+                }
+                if (o.isLight) o.dispose()
             })
+            for (const t of textures) t.dispose()
         }
         model = result.scene
         parsed = result.blend
