@@ -544,9 +544,9 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * the sorted render ({@link sortedTransmission}) only glass whose rectangle no refresh of the chain has touched so
      * far reads it (the same chain); glass over a refreshed part takes the prefiltered blur. Always outside that render.
      * Known limit: the deep levels of the chain a refresh changes reach past its rectangle (to the whole screen), so
-     * glass drawn after a refresh beside it multiplies the denoised ratio of the chain before the refresh onto the
-     * prefiltered blur after it. Measured closer to the sampled result than the prefiltered blur alone (half the error
-     * after 16 frames), which is all such glass would get if this counted the reach of the blur.
+     * glass drawn after a refresh beside it reads the denoised light of the chain before the refresh where its blur
+     * reaches the refreshed part. Counting that reach would give every glass drawn after any refresh the prefiltered
+     * blur, which flips between the two looks from frame to frame.
      */
     readsDenoised(object: Object3D): boolean {
         if (!this._sceneSoFar || !this._refreshedRects.length) return true
