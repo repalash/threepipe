@@ -2,7 +2,7 @@
 
 Integration and plugin for [threepipe](https://threepipe.org/) to enable path tracing rendering using [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer)
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/path-tracing) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/path-tracing) &mdash;
 [Examples](https://threepipe.org/examples/?q=path#three-gpu-pathtracer/) &mdash;
 [API Reference](https://threepipe.org/docs/)
 

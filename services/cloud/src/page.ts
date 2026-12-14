@@ -29,14 +29,35 @@ const html = {'content-type': 'text/html; charset=utf-8', ...HEADERS}
 const js = {'content-type': 'text/javascript; charset=utf-8', ...HEADERS}
 const css = {'content-type': 'text/css; charset=utf-8', ...HEADERS}
 
+export const sha256 = async(text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+const etags = new Map<string, Promise<string>>()
+/** A strong ETag of a text, once per text and Worker instance (the pages and scripts change only with a deploy) */
+export const etagOf = (text: string) => {
+    let e = etags.get(text)
+    if (!e) etags.set(text, e = sha256(text).then(h => '"' + [...h.slice(0, 12)].map(b => b.toString(16).padStart(2, '0')).join('') + '"'))
+    return e
+}
+
+/**
+ * A page or one of its scripts: `no-cache` (a browser asks again on each visit) with an ETag, so the answer is a 304
+ * without the body when it has not changed.
+ */
+export async function revalidated(c: Context<CloudEnv>, body: string, headers: Record<string, string>, etag?: string) {
+    etag ??= await etagOf(body)
+    const h = {...headers, 'cache-control': 'no-cache', etag}
+    const sent = c.req.header('if-none-match')
+    if (sent && sent.split(',').some(t => t.trim().replace(/^W\//, '') === etag)) return c.body(null, 304, h)
+    return c.body(body, 200, h)
+}
+
 /**
  * The pages on the API host, with the session cookie: the drive (src/drive.ts), the reports of your projects
  * (src/projects.ts), the findings (staff, src/findings.ts) and the account (connected apps and access links, src/access.ts). One look for all of them, also the server-rendered cards (the consent page,
  * src/connect.ts, and the local sign-in, src/devLogin.ts): /ui.css, the clean colour mode of @threepipe/plugin-tweakpane.
  */
 export function pageRoutes(app: Hono<CloudEnv>) {
-    app.get('/ui.css', c => c.body(UI_CSS, 200, css))
-    app.get('/ui.js', c => c.body(UI_SCRIPT, 200, js))
+    app.get('/ui.css', c => revalidated(c, UI_CSS, css))
+    app.get('/ui.js', c => revalidated(c, UI_SCRIPT, js))
     app.get('/favicon.svg', c => c.body(FAVICON, 200, {'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff'}))
     app.get('/favicon.ico', c => c.redirect('/favicon.svg', 301)) // what a browser asks for on a page without an icon link (the API's JSON)
     app.get('/drive', c => c.body(DRIVE, 200, html))

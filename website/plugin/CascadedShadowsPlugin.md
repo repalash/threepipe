@@ -1,7 +1,7 @@
 ---
 prev: 
-    text: 'SSAOPlugin'
-    link: './SSAOPlugin'
+    text: 'TransmissionPlugin'
+    link: './TransmissionPlugin'
 
 next: 
     text: 'FrameFadePlugin'

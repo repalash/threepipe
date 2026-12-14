@@ -79,6 +79,7 @@ Your access link ends in \`#<code>\`. Get your key with \`printf %s '<code>' | c
 ## Upload
 
 - One file: \`PUT ${api}/api/v1/uploads/<prefix>/<path>\` with the file as the body (max ${sizeText(UPLOAD_MAX_BYTES)}). The answer is JSON with the public \`url\`.
+- Replace a file only if nobody changed it since you read it: send \`If-Match: <the ETag header it was served with>\` (or \`If-None-Match: *\` to write only where there is no file yet); a 412 means it changed: read it again. Read it past the one-minute cache with any \`?query\`. \`s\`, \`b\`, \`p\`, one file per PUT.
 - A folder: one \`POST ${api}/api/v1/uploads/<prefix>/<name>/\` (multipart), each file a part named by its path in the folder: \`-F "index.html=@index.html" -F "js/app.js=@js/app.js"\` (max ${sizeText(UPLOAD_BATCH_BYTES)} and ${UPLOAD_BATCH_FILES} files per request; \`s\`, \`b\`, \`p\`). The answer lists each file's \`url\`.
 
 | prefix | for | lifetime | overwrite | path |

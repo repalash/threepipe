@@ -28,25 +28,60 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, LoadingScreenPlugin, ThreeViewer, Vector3} from 'threepipe'
+        import {_testFinish, _testStart, Box3B, LoadingScreenPlugin, Quaternion, ThreeViewer, Vector3} from 'threepipe'
         import {I3DMLoadPlugin} from '@threepipe/plugin-3d-tiles-renderer'
-
+        import {createExampleCard} from '../examples-utils/example-card.js'
+        import {modelStats} from '../examples-utils/model-stats.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
         const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas'), msaa: true})
         viewer.addPluginsSync([I3DMLoadPlugin, LoadingScreenPlugin])
 
         async function init() {
 
-            await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+            setupStage(viewer, {background: '#d6dfc8', shadow: '#2d3a22'})
+            // the trees of Cesium's 3D Tiles samples (https://github.com/CesiumGS/3d-tiles-samples, Apache-2.0): one tree
+            // model, drawn at many places from a table of positions
+            const loadStart = performance.now()
+            const [, result] = await Promise.all([
+                viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'),
+                viewer.load('https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/a30bfdf2d6cc55f4c3078e8aea3a793af6ebfd56/1.0/TilesetWithTreeBillboards/tree.i3dm', {
+                    autoCenter: false,
+                    autoScale: false,
+                }),
+            ])
+            const loadMs = Math.round(performance.now() - loadStart)
+            // the tile is in Earth-centred coordinates, where up is away from the centre of the Earth: turn that up to
+            // +y, then centre it on the ground
+            // the tree is a glTF, y up, and 3D Tiles content is z up: a tileset renderer turns the glTF to z up before
+            // the instances place it (gltfUpAxis); loaded alone, the example does it
+            result?.traverse(o => o.isInstancedMesh && o.geometry.rotateX(Math.PI / 2))
+            if (result) {
+                result.updateMatrixWorld(true)
+                const up = new Box3B().expandByObject(result).getCenter(new Vector3()).normalize()
+                result.quaternion.premultiply(new Quaternion().setFromUnitVectors(up, new Vector3(0, 1, 0)))
+                arrange([result], {size: 8})
+            }
+            let instances = 0
+            result?.traverse(o => o.isInstancedMesh && (instances = Math.max(instances, o.count)))
 
-            // https://github.com/CesiumGS/3d-tiles-samples
-            // https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/master/example/data/root.b3dm
-            const result = await viewer.load('https://raw.githubusercontent.com/CesiumGS/3d-tiles-samples/main/1.0/TilesetWithTreeBillboards/tree.i3dm', {
-                autoCenter: true,
-                autoScale: true,
-                autoScaleRadius: 5,
+            viewer.scene.mainCamera.position.set(0, 1.6, 6)
+            viewer.scene.mainCamera.target.set(0, 0.3, 0)
+            viewer.scene.mainCamera.setDirty()
+            frame(viewer, 0.45)
+
+            const stats = modelStats(viewer)
+            createExampleCard(viewer, {
+                description: [
+                    'I3DMLoadPlugin loads Instanced 3D Model tiles (.i3dm) of 3D Tiles: one model drawn many times, from a table of positions, rotations and scales. Forests and street furniture use it.',
+                    'The trees of Cesium\'s 3D Tiles samples: one tree, drawn as an instanced mesh.',
+                ],
+                actions: [
+                    {type: 'monitor', label: 'Trees', getValue: () => instances.toLocaleString()},
+                    {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles.toLocaleString()},
+                    {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
+                ],
             })
-            console.log(result)
         }
 
         _testStart()
