@@ -63,11 +63,13 @@ export function bucketRoutes(app: Hono<CloudEnv>) {
         const body = c.req.raw.body
         if (!body) throw new HTTPException(400, {message: 'empty body'})
         const contentType = contentTypeFor(path, c.req.header('content-type'))
-        const {stored, sha256} = await putStreamed(bucket, path, body, size, {
+        const {stored, sha256, mismatch} = await putStreamed(bucket, path, body, size, {
             httpMetadata: {contentType, ...name === 'e2e' ? {cacheControl: 'public, max-age=31536000, immutable'} : {}},
             customMetadata: {owner: user.id, sha256: expected},
+            sha256: expected,
             onlyIf: new Headers({'if-none-match': '*'}),
         })
+        if (mismatch) throw new HTTPException(400, {message: 'x-content-sha256 does not match the uploaded bytes'})
         // the registry row (/missing reads it); also when the object is there already, so a retry after a failed insert
         // registers it
         const register = (bytes: number, type: string) => c.env.PRIMARY_DB.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, sha256, content_type)
@@ -89,10 +91,6 @@ export function bucketRoutes(app: Hono<CloudEnv>) {
             if (!existing || !same) throw new HTTPException(409, {message: `${name}/${path} exists; paths are write-once`})
             await register(existing.size, existing.httpMetadata?.contentType || contentType)
             return c.json({url: keyUrl(url, path), path, size: existing.size, existed: true})
-        }
-        if (sha256 !== expected) {
-            await bucket.delete(path)
-            throw new HTTPException(400, {message: 'x-content-sha256 does not match the uploaded bytes'})
         }
         await register(size, contentType)
         return c.json({url: keyUrl(url, path), path, size, sha256})

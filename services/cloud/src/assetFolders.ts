@@ -190,16 +190,15 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         // there already: answered before the body is read
         const head = await c.env.CLOUD_BUCKET.head(key)
         if (head) return c.json(await existingFile(c, key, want, head))
-        const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, key, body, size, {
+        // R2 checks the bytes against the manifest's sha256 as it stores them: other bytes are never at the public key
+        const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, key, body, size, {
             httpMetadata: {contentType: contentTypeFor(key, c.req.header('content-type'))},
             customMetadata: {owner: user.id, sha256: want.sha256, folder: '1'},
+            sha256: want.sha256,
             onlyIf: new Headers({'if-none-match': '*'}),
         })
+        if (mismatch) throw new HTTPException(400, {message: `${want.path}: the bytes do not match the manifest's sha256`})
         if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
-        if (sha256 !== want.sha256) {
-            await c.env.CLOUD_BUCKET.delete(key)
-            throw new HTTPException(400, {message: `${want.path}: the bytes do not match the manifest's sha256`})
-        }
         c.header('etag', stored.httpEtag)
         return c.json({url: fileUrl(c, key), path: key, size, sha256, etag: stored.httpEtag})
     })

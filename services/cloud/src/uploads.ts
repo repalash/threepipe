@@ -71,16 +71,30 @@ function requestKey(c: Context<CloudEnv>): {prefix: Prefix, segs: string[], key:
     return {prefix, segs, key: prefix + '/' + segs.join('/')}
 }
 
-/** Streams a request body of `size` bytes into R2 through a SHA-256 digest; nothing is buffered. `stored` is null when `onlyIf` failed. */
+/**
+ * Streams a request body of `size` bytes into R2 through a SHA-256 digest; nothing is buffered. `stored` is null when
+ * `onlyIf` failed. With `options.sha256` (hex) R2 stores the bytes only when they hash to it: other bytes are never at
+ * the key, not even until a check after the put (a read meanwhile would be served and cached), and come back as
+ * `mismatch` with `stored` null.
+ */
 export async function putStreamed(bucket: R2Bucket, key: string, body: ReadableStream, size: number, options: R2PutOptions) {
     const digest = new crypto.DigestStream('SHA-256')
     const fixed = new FixedLengthStream(size)
     const [toDigest, toR2] = body.tee()
     const digested = toDigest.pipeTo(digest)
     const piped = toR2.pipeTo(fixed.writable)
-    const stored = await bucket.put(key, fixed.readable, options)
+    let stored: R2Object | null
+    try {
+        stored = await bucket.put(key, fixed.readable, options)
+    } catch (e) {
+        // R2 refused bytes that do not hash to options.sha256 (and stored nothing); any other failure is thrown
+        await Promise.allSettled([piped, digested])
+        const sha256 = await digest.digest.then(hex, () => '')
+        if (typeof options.sha256 === 'string' && sha256 && sha256 !== options.sha256) return {stored: null, sha256, mismatch: true}
+        throw e
+    }
     await Promise.all([piped, digested])
-    return {stored, sha256: hex(await digest.digest)}
+    return {stored, sha256: hex(await digest.digest), mismatch: false}
 }
 
 /** The size of an upload from its Content-Length, checked against the cap. */
@@ -199,17 +213,15 @@ export function uploadRoutes(app: Hono<CloudEnv>) {
         }
 
         const onlyIf = prefix === 'a' ? new Headers({'if-none-match': '*'}) : await writeCondition(c, t.key)
-        const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, t.key, body, size, {
+        const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, t.key, body, size, {
             httpMetadata: {contentType},
             customMetadata: {owner: user.id, ...t.sha256 ? {sha256: t.sha256} : {}},
+            ...t.sha256 ? {sha256: t.sha256} : {},
             ...onlyIf ? {onlyIf} : {},
         })
+        if (mismatch) throw new HTTPException(400, {message: 'x-content-sha256 does not match the uploaded bytes'})
         if (!stored && prefix !== 'a') throw new HTTPException(412, {message: 'the file changed since you read it (if-match or if-none-match did not hold): read it again'})
         if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
-        if (t.sha256 && sha256 !== t.sha256) {
-            await c.env.CLOUD_BUCKET.delete(t.key)
-            throw new HTTPException(400, {message: 'x-content-sha256 does not match the uploaded bytes'})
-        }
 
         c.header('etag', stored.httpEtag)
         return c.json({url: fileUrl(c, t.key), path: t.key, size, sha256, etag: stored.httpEtag, expires_at: t.expiresAt})
