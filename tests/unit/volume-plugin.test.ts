@@ -14,7 +14,7 @@ import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
 import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
 import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
-import {opacityParamsKey, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
+import {opacityParamsKey, opacityReadCost, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
 import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
 
 describe('TransferFunction', () => {
@@ -612,7 +612,7 @@ describe('review fixes (#244)', () => {
         m.sampling = 'cubic'
         m.cropMin.set(0.25, 0, 0)
         const o = (m as any)._opacityParams(field('a')) as VolumeOpacityParams
-        expect(o.samplingDefines).toEqual({VOL_CUBIC: 1})
+        expect(o.samplingDefines).toEqual({VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1})
         expect(o.cropMin).toEqual([0.25, 0, 0])
         // the kernels get the defines and the crop
         const ao = new AmbientOcclusionVolume()
@@ -808,5 +808,35 @@ describe('review fixes (#243, third pass)', () => {
         m.transferFunction.opacityPoints = [[0, 0], [0.5, 0], [1, 1]]
         m.transferFunction.setDirty()
         expect(m.isDerivedPending(o)).toBe(true)
+    })
+})
+
+describe('review fixes (#244, third pass)', () => {
+    test('the lighting kernels reconstruct the field from fetches, whatever filter its texture has', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        expect((m as any)._opacityParams(d).samplingDefines).toEqual({VOL_FETCH_LINEAR: 1})
+        m.interpolate = false
+        expect((m as any)._opacityParams(d).samplingDefines).toEqual({VOL_FETCH_NEAREST: 1})
+        // a filter change (another material drawing the field) does not invalidate the lighting fields
+        const p = (m as any)._opacityParams(d)
+        const key = opacityParamsKey(p)
+        d.interpolate = !d.interpolate
+        void d.texture
+        expect(opacityParamsKey((m as any)._opacityParams(d))).toBe(key)
+        // and the reads are counted in the budget
+        expect(opacityReadCost({...p, samplingDefines: {VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1}})).toBe(64)
+        m.dispose()
+    })
+
+    test('the depth material uploads the shared uniforms for each draw', () => {
+        const o = new VolumeObject(new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]}))
+        o.material.mode = 'iso'
+        const dm = o.customDepthMaterial as VolumeDepthMaterial
+        ;(o.material as any).onBeforeRender = () => undefined
+        dm.uniformsNeedUpdate = false
+        dm.onBeforeRender({} as any, new Scene(), {} as any, o.geometry as any, o, null as any)
+        expect(dm.uniformsNeedUpdate).toBe(true)
+        o.dispose()
     })
 })

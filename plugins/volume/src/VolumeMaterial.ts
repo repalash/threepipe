@@ -761,7 +761,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             iso: this._isoCoordinate(field),
             density: this.density,
             unitScale: this._unitScale(field),
-            samplingDefines: this._samplingDefines(field),
+            samplingDefines: this._kernelSamplingDefines(),
             cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
             cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
         }
@@ -974,6 +974,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     /**
      * The reconstruction of the field the march and the lighting fields use, see shaders/sampling.glsl.
      */
+    /**
+     * The reconstruction of the lighting kernels: as the march, from texel fetches, so they do not depend on the
+     * filter that the last draw of a field left on its texture (another material sharing the field may not interpolate).
+     */
+    private _kernelSamplingDefines(): Record<string, number> {
+        if (!this.interpolate) return {VOL_FETCH_NEAREST: 1}
+        return this._cubic() ? {VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1} : {VOL_FETCH_LINEAR: 1}
+    }
+
     private _samplingDefines(field: VolumeData): Record<string, number> {
         const d: Record<string, number> = {}
         if (this._cubic()) {

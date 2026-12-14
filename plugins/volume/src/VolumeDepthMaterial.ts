@@ -88,5 +88,8 @@ export class VolumeDepthMaterial extends ShaderMaterial2 {
         this.clipIntersection = vm.clipIntersection
         this.depthTest = true
         this.depthWrite = true
+        // the uniforms are shared with the volume material, which set them for this object: upload them for this draw
+        // (two volumes drawn one after the other with this material would else keep the first one's)
+        this.uniformsNeedUpdate = true
     }
 }
