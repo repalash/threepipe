@@ -117,19 +117,24 @@ link, and follow it. See `services/cloud/README.md`.
 - The description follows the template (`.github/pull_request_template.md`), written for a reader who has not seen the
   work: what was wrong or missing and what it does now, links to try it, steps to test with what each should show, then
   the changes and how they were checked.
-- **Try it:** a change to an example, to rendering or to anything else that shows on screen has a preview (see
-  Testing). `npm run cloud:upload-preview -- pr-<number>` prints a list of links to the examples the branch changes,
-  to paste into the description; add what to look at or click on each. Screenshots and videos go to
+- **Try it:** pages a reviewer opens and uses with clicks only, each showing the change, with what to do and see there.
+  Not a code snippet to paste (a preview page has no console `viewer`) and not the examples index alone. A change to
+  an example, to rendering or to anything else that shows on screen has a preview (see Testing).
+  `npm run cloud:upload-preview -- pr-<number>` prints a list of links to the examples the branch changes, to paste
+  into the description; add what to look at or click on each. Screenshots and videos go to
   `b/threepipe/pr-<number>/` (`npm run cloud:upload -- shot.png b/threepipe/pr-<number>/shot.png`), linked there too.
-- **Demo pages:** when no example shows the change well, make a small page that shows only it, best as before and
-  after side by side, and link it in Try it. Start from a copy of `scripts/pr-demo/`: `index.html` puts `before.html`
+- **Demo pages:** when no example shows the change (a fix in the core or a plugin, a material setting, a click, a
+  timing bug), a demo page is required: a small page that shows only the change, before and after side by side,
+  linked in Try it. Start from a copy of `scripts/pr-demo/`: `index.html` puts `before.html`
   and `after.html` side by side, and both run the same `scene.js`. `before.html` imports the released threepipe
   (`https://cdn.jsdelivr.net/npm/threepipe@<version>/dist/index.mjs`) and `after.html` this pull request's build
   (`../../dist/index.mjs`, a plugin `../../plugins/<name>/dist/index.mjs`), so upload the copy next to the preview:
   `npm run cloud:upload -- my-demo/ b/threepipe/pr-<number>/demo/<name>/`. They are two pages because one page can
   load only one copy of threepipe and three.js. Keep the copy out of the repository unless it should become an example.
-- **What to test:** numbered steps a reviewer can follow, each with the result to expect, and what the change could
-  break outside its own diff (other plugins, serialization, phones, WebGPU, Node.js).
+- **What to test:** numbered steps a reviewer can do on the Try it pages, each with the result to expect, and what
+  the change could break outside its own diff (other plugins, serialization, phones, WebGPU, Node.js). Before opening
+  the pull request, and after changing it, open each Try it link and do the steps there: the description says only
+  what they show.
 - A fix has a test that fails without it. A user-facing change adds an entry under `## [Unreleased]` in the
   `CHANGELOG.md` of each package it changes, and updates the docs of an API it changes.
 - One that needs another pull request first is based on its branch and starts with `Stacked on #N`. Once #N is
