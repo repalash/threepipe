@@ -181,6 +181,12 @@ describe('review fixes (#250)', () => {
         expect(d.resolvedGpuFormat).toBe('r16f')
     })
 
+    test('length units in metres', async() => {
+        const {unitInMetres} = await import('../../plugins/volume/src/VolumeData')
+        expect(['mm', 'Millimetres', 'µm', 'microns', 'Å', 'nm', 'inches', 'm'].map(unitInMetres)).toEqual([1e-3, 1e-3, 1e-6, 1e-6, 1e-10, 1e-9, 0.0254, 1])
+        expect(['px', 'ms', 's', '', 'voxels'].map(unitInMetres)).toEqual([undefined, undefined, undefined, undefined, undefined])
+    })
+
     test('label maps in other units line up (mm scan, m labels)', () => {
         const scan = new VolumeData({data: new Uint8Array(4 * 4 * 4), size: [4, 4, 4], spacing: [1, 1, 1], units: 'mm'})
         scan.direction = new Matrix3()

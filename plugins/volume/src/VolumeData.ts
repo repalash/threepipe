@@ -750,11 +750,21 @@ export function slicerSegments(header?: Record<string, any>): [number, VolumeLab
  */
 export function unitInMetres(units: string): number | undefined {
     const u = (units || '').trim().toLowerCase()
-    if (u === 'm' || u === 'meter' || u === 'metre' || u === 'meters' || u === 'metres') return 1
-    if (u === 'mm' || u === 'millimeter' || u === 'millimetre' || u === 'millimeters' || u === 'millimetres') return 0.001
-    if (u === 'cm' || u === 'centimeter' || u === 'centimetre' || u === 'centimeters' || u === 'centimetres') return 0.01
-    if (u === 'um' || u === 'µm' || u === 'μm' || u === 'micron' || u === 'microns' || u === 'micrometer' || u === 'micrometre') return 1e-6
-    if (u === 'nm' || u === 'nanometer' || u === 'nanometre') return 1e-9
-    if (u === 'in' || u === 'inch' || u === 'inches') return 0.0254
-    return undefined
+    // a plural name (not a symbol: `ms` is not metres)
+    return lengthUnits[u] ?? (u.length > 3 ? lengthUnits[u.replace(/s$/, '')] : undefined)
+}
+
+// metres per unit, by symbol and name (the OME UnitsLength symbols in use, and their names, also plural)
+const lengthUnits: Record<string, number> = {
+    km: 1e3, kilometer: 1e3, kilometre: 1e3,
+    m: 1, meter: 1, metre: 1,
+    dm: 0.1, decimeter: 0.1, decimetre: 0.1,
+    cm: 0.01, centimeter: 0.01, centimetre: 0.01,
+    mm: 1e-3, millimeter: 1e-3, millimetre: 1e-3,
+    'µm': 1e-6, 'μm': 1e-6, um: 1e-6, micron: 1e-6, micrometer: 1e-6, micrometre: 1e-6,
+    nm: 1e-9, nanometer: 1e-9, nanometre: 1e-9,
+    'å': 1e-10, angstrom: 1e-10, 'ångström': 1e-10,
+    pm: 1e-12, picometer: 1e-12, picometre: 1e-12,
+    in: 0.0254, inch: 0.0254, inches: 0.0254,
+    ft: 0.3048, foot: 0.3048, feet: 0.3048,
 }

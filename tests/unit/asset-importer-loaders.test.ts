@@ -113,6 +113,14 @@ describe('AssetImporter loaders', () => {
         expect(loaded.sort()).toEqual(['a.nii', 'b.nii.gz'])
     })
 
+    it('registerFile picks the loader by the mime of a file without an extension', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['abc'], ['application/x-abc'], true))
+        const file = Object.assign(new File([''], 'scan'), {mime: 'application/x-abc'})
+        expect(importer.registerFile('scan', file)).toBeInstanceOf(LoaderA)
+        importer.unregisterFile('scan')
+    })
+
     it('does not use the loader of a removed importer', () => {
         const importer = new tp.AssetImporter()
         const importerA = new tp.Importer(LoaderA, ['abc'], ['model/abc'], true)

@@ -327,7 +327,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         const baseFiles: string[] = []
         const altFiles: string[] = []
 
-        // registered first: the files get their ext and mime (also browser File objects), for the allowlist below
+        // registered first: the files get their extension from their name (also browser File objects), for the
+        // allowlist below
         files.forEach((file, path) => this.registerFile(path, file))
 
         // files that load together as one asset (IImporter.group), claimed before the files are loaded one by one
@@ -528,7 +529,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         if (!isData) path = path.replace(/\?.*$/, '') // remove query string
 
         const ext = extension || (isData ? undefined : file?.ext ?? parseFileExtension(file?.name ?? path.trim())?.toLowerCase())
-        const mime = file?.mime ?? isData ? path.slice(0, path.indexOf(';')).split(':')[1] || undefined : undefined
+        // (the file's own mime first: `??` binds tighter than `?:`)
+        const mime = file?.mime ?? (isData ? path.slice(0, path.indexOf(';')).split(':')[1] || undefined : undefined)
 
         if (file) {
             if (file.name === undefined) (file as any).name = path
