@@ -235,7 +235,7 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     private _deepKey = false
     private _hover: IObject3D[] = []
     private _state: DragState | null = null
-    private _lastClick: {p: Vector2, t: number, targets: IObject3D[]} | null = null
+    private _lastClick: {p: Vector2, t: number, targets: IObject3D[], unit: SelectionUnit} | null = null
     /** The camera that a Shift press holds still (for a box select), and the box on the page */
     private _heldCamera?: ICamera
     private _boxEl?: HTMLDivElement
@@ -730,9 +730,10 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
     private _holdCamera(on: boolean) {
         if (on && !this._heldCamera) {
             this._heldCamera = this._viewer!.scene.mainCamera
-            this._heldCamera.setInteractions(false, SelectionUxPlugin.PluginType)
+            // the view does not change: no setDirty, so a progressive render does not start again
+            this._heldCamera.setInteractions(false, SelectionUxPlugin.PluginType, false)
         } else if (!on && this._heldCamera) {
-            this._heldCamera.setInteractions(true, SelectionUxPlugin.PluginType)
+            this._heldCamera.setInteractions(true, SelectionUxPlugin.PluginType, false)
             this._heldCamera = undefined
         }
     }
@@ -880,12 +881,12 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
         // a click again on the same spot (not a double click) goes behind: the next object under the pointer, like Blender
         const now = performance.now()
         const last = this._lastClick
-        if (this.clickBehind && !shift && !s.deep && last && last.p.distanceTo(s.start) < SelectionUxPlugin.ClickDistance &&
+        if (this.clickBehind && !shift && last && last.unit === unit && last.p.distanceTo(s.start) < SelectionUxPlugin.ClickDistance &&
             now - last.t > SelectionUxPlugin.ClickAgainDelay && sameSet(sel, last.targets)) {
             const under = this.targetsAt(s.start.x, s.start.y, unit).map(l => this._multi ? l : l.slice(0, 1))
             if (under.length > 1) {
                 const behind = under[(under.findIndex(l => sameSet(l, last.targets)) + 1) % under.length]
-                this._lastClick = {p: s.start.clone(), t: now, targets: last.targets}
+                this._lastClick = {p: s.start.clone(), t: now, targets: last.targets, unit}
                 // it can be the first click of a double click (which goes one step finer): wait until that is ruled out
                 this._cancelClickBehind()
                 const from = last.targets
@@ -899,7 +900,7 @@ export class SelectionUxPlugin extends AViewerPluginSync<SelectionUxPluginEventM
                 return
             }
         }
-        this._lastClick = {p: s.start.clone(), t: now, targets: pick}
+        this._lastClick = {p: s.start.clone(), t: now, targets: pick, unit}
         if (shift) this.select(toggleAll(sel, targets))
         // a click on the selection keeps it, but with a handle of it selected, the click selects the object itself (the
         // gizmo moves from the handle to the object)
