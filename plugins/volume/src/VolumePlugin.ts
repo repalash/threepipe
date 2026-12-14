@@ -167,7 +167,8 @@ export class VolumePlugin extends AViewerPluginSync {
             const m = v.material as VolumeMaterial
             if (!v.visible || !m?.isVolumeMaterial) continue
             if (budget > 0) budget -= m.updateDerived(renderer, budget, {...context, object: v})
-            pending = pending || m.derivedPending
+            // each volume's own field: one that got no budget this frame is still pending
+            pending = pending || m.isDerivedPending(v)
         }
         this._derivedPending = pending
     }

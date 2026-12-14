@@ -546,3 +546,26 @@ describe('review fixes (#238, second pass)', () => {
         expect(second.clone().fields.temperature).toBe(d)
     })
 })
+
+describe('review fixes (#243, second pass)', () => {
+    test('pending maps are checked for the field of each volume', () => {
+        const a = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'a'})
+        const b = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'b'})
+        const m = new VolumeMaterial()
+        m.emptySpaceSkipping = false
+        m.gradientTexture = true
+        const va = new VolumeObject(a, {material: m}), vb = new VolumeObject(b, {material: m})
+        ;(GradientField.of(a) as any)._built = true
+        ;(m as any)._lastField = a
+        expect(m.derivedPending).toBe(false)
+        expect(m.isDerivedPending(vb)).toBe(true)
+        // the plugin: no budget left for b this frame, it is still pending
+        const p = new VolumePlugin()
+        p.volumes.add(va)
+        p.volumes.add(vb)
+        p.kernelBudget = 0
+        ;(p as any)._viewer = {renderManager: {webglRenderer: {}}, scene: {}}
+        ;(p as any)._updateDerived()
+        expect((p as any)._derivedPending).toBe(true)
+    })
+})
