@@ -2,11 +2,11 @@
 // hdri-views.mjs), and four spheres (glass, white, chrome, light blue) on a checker floor lit by the HDRI below (the HDRI
 // studio page, examples/_hdri-studio, with EnvShadowsPlugin), both tone mapped with AgX and Blender's Punchy look.
 //
-//   npm run assets:render-hdris -- --out <dir with catalog.json> --page <URL of the site serving examples/_hdri-studio>
+//   npm run assets -- render-hdris --out <dir with catalog.json> --page <URL of the site serving examples/_hdri-studio>
 //       [--only A,B] [--limit N] [--force] [--connect <ws URL> --connect-host <Host header>]
 //
 // Per environment row of <out>/catalog.json (kind environment: the HDRIs), into its folder <out>/p/samples/<folder>/<name>/
-// (the row's previews; then cloud:upload p/samples, assets:insert):
+// (the row's previews; then cloud:upload p/samples, assets -- insert):
 //   thumb-512.webp, thumb-1024.webp      square: the panorama over the sphere strip (2:1 each), the catalog's cards
 //   thumb-1024x768.webp                   4:3, the strip cropped to 4:1: Poly Haven's own layout
 // and on the row: thumb_url, metadata.thumbnails, metadata.light (the sun's elevation and azimuth, its share of the light,

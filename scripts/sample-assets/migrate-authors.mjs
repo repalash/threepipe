@@ -1,7 +1,7 @@
 // Rewrites the authors of the rows already in the tables as {name, role, kind, url?, credit?} objects (authors.mjs),
 // with the ai-generated / ai-assisted tags they give, keeping everything else of the rows. New builds write objects.
 //
-//   npm run assets:migrate-authors -- [--api <url>] [--token-file <file>] [--apply]
+//   npm run assets -- migrate-authors [--api <url>] [--token-file <file>] [--apply]
 //
 // Run it when nothing else writes rows with the old shape (the render loops insert rows from their own catalogs).
 import {parseArgs} from 'node:util'
