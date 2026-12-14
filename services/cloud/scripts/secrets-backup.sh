@@ -18,7 +18,8 @@ case "${1:-}" in
 backup)
     [ -s "$FILE" ] || { echo "no $FILE in $(pwd)"; exit 1; }
     # a stale copy (an old token) is not worth keeping: the live Worker must accept its admin token
-    token=$(grep '^ADMIN_SERVICE_TOKEN=' "$FILE" | cut -d= -f2- || true)
+    # the value as the Worker gets it: a quoted value (ADMIN_SERVICE_TOKEN="…") without its quotes
+    token=$(grep '^ADMIN_SERVICE_TOKEN=' "$FILE" | cut -d= -f2- | sed -E "s/^[\"'](.*)[\"']\$/\1/" || true)
     # an unreachable Worker (network, DNS, TLS) is 000, so FORCE=1 still backs up during an outage
     code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "$API/api/v1/migrations" || true)
     code=${code:-000}

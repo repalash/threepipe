@@ -27,19 +27,87 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, HemisphereLight, ThreeViewer} from 'threepipe'
+        import {_testFinish, _testStart, DirectionalLight, DropzonePlugin, HemisphereLight, ThreeViewer} from 'threepipe'
+        import {createExampleCard} from '../examples-utils/example-card.js'
+        import {modelStats} from '../examples-utils/model-stats.js'
+        import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
+        // each an .obj that names its .mtl (mtllib), which names its textures (map_Kd and others): 19th-century electrical
+        // instruments scanned at the Smithsonian's National Museum of American History (CC0), and the man of the three.js
+        // examples, whose .mtl names a texture per material
+        const base = 'https://samples.threepipe.org/loaders/obj/smithsonian-'
+        const models = [
+            {name: 'Henry trough battery', url: base + 'henry-trough-battery.obj'},
+            {name: 'Tangent galvanometer', url: base + 'tangent-galvanometer.obj'},
+            {name: 'Man (three.js examples)', url: 'https://threejs.org/examples/models/obj/male02/male02.obj'},
+            {name: 'Telegraph relay', url: base + 'telegraph-relay.obj'},
+        ]
 
-        const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas'), msaa: true})
+        const viewer = new ThreeViewer({
+            canvas: document.getElementById('mcanvas'),
+            msaa: true,
+            // drop a file on the page (or Open file in the card) to load it in place of these, with its .mtl and textures
+            dropzone: {allowedExtensions: ['obj', 'mtl', 'png', 'jpg', 'jpeg', 'webp'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
+        })
 
         async function init() {
 
-            viewer.scene.addObject(new HemisphereLight(0xffffff, 0x444444, 10))
-            const result = await viewer.load('https://threejs.org/examples/models/obj/male02/male02.obj', {
-                autoCenter: true,
-                autoScale: true,
+            setupStage(viewer, {background: '#2c2a27', shadow: '#000000'})
+            // MTL materials are Phong materials: lit by lights, not by the environment map. In the root, not the model
+            // root: replacing the models (a drop, disposeSceneObjects) keeps the lights
+            viewer.scene.addObject(new HemisphereLight(0xfff4e8, 0x2c2a27, 2.2), {addToRoot: true})
+            const sun = new DirectionalLight(0xffffff, 2.2)
+            sun.position.set(2, 4, 3)
+            viewer.scene.addObject(sun, {addToRoot: true})
+
+            const loadStart = performance.now()
+            // the loader reads the mtllib line of each .obj and loads that .mtl and its textures from the same folder
+            const loaded = await Promise.all(models.map(m => viewer.load(m.url, {autoCenter: false, autoScale: false})))
+            const loadMs = Math.round(performance.now() - loadStart)
+            loaded.forEach((o, i) => o && (o.name = models[i].name))
+            arrange(loaded, {size: 1, gap: 0.35})
+
+            // the colour maps of the MTL files, to turn off and on
+            const maps = []
+            loaded.forEach(o => o?.traverse(m => {
+                if (!m.isMesh) return
+                for (const material of [m.material].flat()) if (material.map && !maps.some(x => x.material === material)) maps.push({material, map: material.map})
+            }))
+            const state = {textures: true, spin: !window.TESTING} // still in the screenshot tests
+            const setTextures = on => {
+                for (const {material, map} of maps) {
+                    material.map = on ? map : null
+                    material.setDirty?.()
+                }
+                viewer.setDirty()
+            }
+
+            viewer.addEventListener('preFrame', e => {
+                if (!state.spin) return
+                loaded.forEach(o => o && (o.rotation.y += 0.0003 * (e.deltaTime ?? 16), o.setDirty?.()))
+                viewer.setDirty()
             })
-            console.log(result)
+
+            viewer.scene.mainCamera.position.set(0, 1.1, 3.6)
+            viewer.scene.mainCamera.target.set(0, 0.35, 0)
+            viewer.scene.mainCamera.setDirty()
+            frame(viewer, 1)
+
+            const stats = modelStats(viewer)
+            createExampleCard(viewer, {
+                description: [
+                    'Loads OBJ files with their MTL materials and textures, four at once: three electrical instruments from the 1800s, scanned at the Smithsonian, and the man of the three.js examples. Each .obj names its .mtl, which names its textures; the loader finds them in the same folder.',
+                    'OBJ holds the meshes and the material names, the MTL the colours and maps. Turn Textures off to see the scans without them.',
+                ],
+                actions: [
+                    {type: 'checkbox', label: 'Textures', icon: 'layers', getValue: () => state.textures, setValue: v => (state.textures = v, setTextures(v))},
+                    {type: 'checkbox', label: 'Turntable', icon: 'rotate-ccw', getValue: () => state.spin, setValue: v => state.spin = v},
+                    {type: 'button', label: 'Open file…', icon: 'file-code', value: () => viewer.getPlugin(DropzonePlugin)?.promptForFile()},
+                    {type: 'monitor', label: 'Colour maps', getValue: () => maps.length.toLocaleString()},
+                    {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles.toLocaleString()},
+                    {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
+                ],
+            })
 
         }
 

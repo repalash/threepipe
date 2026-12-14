@@ -6,13 +6,15 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Added
-
-- NA
+## [0.3.0] - 2026-12-01
 
 ### Changed
 
 - Update `three-mesh-bvh` (bundled, optional `peerDependency`) from `^0.7.4` to `^0.9.18`. `SVGMesh` builds its BVH with `targetLeafSize: 1` (was the deprecated `maxLeafTris`), and `SVGMeshOptions.bvhOptions` is a `BVHOptions` (was the deprecated `MeshBVHOptions`, the same fields)
+
+### Fixed
+
+- Remove a `BufferGeometry.boundsTree` declaration that conflicted with three-mesh-bvh's
 
 ## [0.2.6] - 2026-10-23
 
@@ -27,7 +29,7 @@ All notable changes to this plugin will be documented in this file.
 
 - Update [threepipe](https://threepipe.org/) `peerDependency` to [0.1.0](https://github.com/repalash/threepipe/releases/tag/v0.1.0)
 
-[unreleased]: https://github.com/repalash/threepipe/tree/dev/plugins/svg-renderer
+[unreleased]: https://github.com/repalash/threepipe/tree/master/plugins/svg-renderer
 [0.2.6]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-svg-renderer-0.2.6
 [0.2.4]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-svg-renderer-v0.2.4
 [0.2.5]: https://github.com/repalash/threepipe/releases/tag/@threepipe/plugin-svg-renderer-0.2.5

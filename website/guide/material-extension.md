@@ -180,6 +180,22 @@ const extensions = material.materialExtensions
 console.log('Registered extensions:', extensions)
 ```
 
+When an extension is removed from a material, the material recompiles without it, and the keys of its `extraDefines`
+are removed from `material.defines`. An extension that sets defines on the material itself (in `onObjectRender` or
+`shaderExtender`) lists them in `ownedDefines`, so they are removed too. A define that another extension still on the
+material lists stays.
+
+```typescript
+const toggleExtension: MaterialExtension = {
+    // set per material on each render, so not in extraDefines
+    onObjectRender: (object, material) => {
+        updateMaterialDefines({MY_EFFECT_ENABLED: material.userData.myEffect ? 1 : 0}, material)
+    },
+    ownedDefines: ['MY_EFFECT_ENABLED'], // or a function that returns the keys
+    // ...
+}
+```
+
 ## Extension Chaining and Composition
 
 One of the most powerful features of the material extension system is the ability to chain multiple extensions together to create complex effects.
@@ -683,7 +699,7 @@ The material extensions are automatically applied to all materials in the scene 
 
 Threepipe includes several built-in materials like [PhysicalMaterial](https://threepipe.org/docs/classes/PhysicalMaterial.html), [UnlitMaterial](https://threepipe.org/docs/classes/UnlitMaterial.html), [ExtendedShaderMaterial](https://threepipe.org/docs/classes/ExtendedShaderMaterial.html), [LegacyPhongMaterial](https://threepipe.org/docs/classes/LegacyPhongMaterial.html), that include support for extending the material. Any existing three.js material can be made extendable, check the `ShaderPass2` class for a simple example that adds support for material extension to three.js ShaderPass.
 
-Several plugins create and register material extensions to add different kinds of rendering features over the standard three.js materials like [ClearcoatTintPlugin](https://threepipe.org/docs/classes/ClearcoatTintPlugin.html), [SSAOPlugin](https://threepipe.org/docs/classes/SSAOPlugin.html), [CustomBumpMapPlugin](https://threepipe.org/docs/classes/CustomBumpMapPlugin.html), [AnisotropyPlugin](https://threepipe.org/docs/classes/AnisotropyPlugin.html), [FragmentClippingExtensionPlugin](https://threepipe.org/docs/classes/FragmentClippingExtensionPlugin.html), etc. They also provide uiConfig that can be used to dynamically generate UI or the material extensions.
+Several plugins create and register material extensions to add different kinds of rendering features over the standard three.js materials like [ClearcoatTintPlugin](https://threepipe.org/docs/classes/ClearcoatTintPlugin.html), [SSAOPlugin](https://threepipe.org/docs/classes/SSAOPlugin.html), [CustomBumpMapPlugin](https://threepipe.org/docs/classes/CustomBumpMapPlugin.html), [AnisotropyPlugin](https://threepipe.org/plugins/webgi-plugins/docs/classes/AnisotropyPlugin.html), [FragmentClippingExtensionPlugin](https://threepipe.org/docs/classes/FragmentClippingExtensionPlugin.html), etc. They also provide uiConfig that can be used to dynamically generate UI or the material extensions.
 
 Some plugins also expose their material extensions to be used by other passes/plugins to access properties like buffers, synced uniforms, defines etc. Like [GBufferPlugin](https://threepipe.org/docs/classes/GBufferPlugin.html), [DepthBufferPlugin](https://threepipe.org/docs/classes/DepthBufferPlugin.html), [NormalBufferPlugin](https://threepipe.org/docs/classes/NormalBufferPlugin.html), etc.
 

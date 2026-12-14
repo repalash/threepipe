@@ -66,6 +66,7 @@ export default defineConfig({
           {text: 'Material Previews', link: 'notes/material-previews'},
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
           {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
+          {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
         ]
       },
       {
@@ -101,6 +102,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
               {text: 'ViewOverridesPlugin', link: 'plugin/ViewOverridesPlugin'},
@@ -183,6 +185,7 @@ export default defineConfig({
               {text: 'Object3DGeneratorPlugin', link: 'plugin/Object3DGeneratorPlugin'},
               {text: 'GeometryGeneratorPlugin', link: 'plugin/GeometryGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
+              {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},

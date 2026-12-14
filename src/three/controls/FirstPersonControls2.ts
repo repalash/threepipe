@@ -1,4 +1,4 @@
-import {EventDispatcher, MathUtils, Object3D, Spherical, Vector3} from 'three'
+import {EventDispatcher, MathUtils, Object3D, Quaternion, Spherical, Vector3} from 'three'
 import {IEvent, now, serialize} from 'ts-browser-helpers'
 import {uiInput, uiPanelContainer, uiToggle} from 'uiconfig.js'
 import {ICameraControls, ICameraControlsEventMap} from '../../core'
@@ -24,6 +24,7 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
     @serialize() @uiToggle() enableKeys = true
 
     @serialize() @uiInput() movementSpeed = 1.0
+    /** Degrees per second per pixel of the pointer from the centre. The default of three.js; its examples set 0.2 */
     @serialize() @uiInput() lookSpeed = 0.005
 
     @serialize() @uiToggle() lookVertical = true
@@ -102,6 +103,7 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
 
         this.lat = 90 - MathUtils.radToDeg(_spherical.phi)
         this.lon = MathUtils.radToDeg(_spherical.theta)
+        this._lastQuaternion.copy(quaternion)
 
     }
 
@@ -256,14 +258,20 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
     private targetPosition = new Vector3()
 
     private _lastTime = -1 // in ms
+    /** The rotation that the controls last gave the object (or found on it): a different one was set from outside (setView, fitObject) */
+    private _lastQuaternion = new Quaternion()
+    private _lastPosition = new Vector3()
 
     update() {
+        // the camera was turned from outside since the last update: look from there, not from the angles kept here
+        if (!this._lastQuaternion.equals(this.object.quaternion)) this.setOrientation()
         const time = now() // in ms
         const delta = (this._lastTime < 0 ? 16 : Math.min(time - this._lastTime, 1000)) / 1000 // in secs
         this._lastTime = time
         // console.log(delta)
 
         if (!this.enabled) return
+        this._lastPosition.copy(this.object.position)
 
         if (this.heightSpeed) {
 
@@ -324,7 +332,10 @@ export class FirstPersonControls2 extends EventDispatcher<ICameraControlsEventMa
         this.targetPosition.setFromSphericalCoords(1, phi, theta).add(position)
 
         this.object.lookAt(this.targetPosition)
-        this.dispatchEvent(_changeEvent)
+        // only when the camera moved or turned: a change every frame keeps the viewer from settling (progressive rendering)
+        const changed = !this._lastQuaternion.equals(this.object.quaternion) || !this._lastPosition.equals(this.object.position)
+        this._lastQuaternion.copy(this.object.quaternion)
+        if (changed) this.dispatchEvent(_changeEvent)
 
     }
 

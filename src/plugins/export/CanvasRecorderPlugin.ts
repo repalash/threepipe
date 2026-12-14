@@ -92,7 +92,8 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
     /**
      * A failed recording shows why in a toast (`viewer.dialog.toast`, where the viewer's dialog has toasts), like a
      * browser that can't save to a folder or a write that failed. Cancelling the folder picker shows none. The `error`
-     * event and a rejected {@link record} report it in code either way.
+     * event and a rejected {@link record} report it in code either way. The toast options have `source: 'CanvasRecorder'`
+     * and `error`, the error of the recorder, for an app that wraps `toast` (`ThreeViewer.Dialog`).
      */
     toastErrors = true
 
@@ -1011,7 +1012,7 @@ export class CanvasRecorderPlugin extends AViewerPluginSync<CanvasRecorderPlugin
         // a MediaRecorder's error event holds its error
         const e: any = (error as any)?.error ?? error
         if (e?.name === 'AbortError') return // the folder picker was cancelled
-        viewer.dialog.toast?.('Canvas Recorder: ' + (e?.message || String(e ?? 'the recording failed')), {kind: 'error', container: viewer.container})
+        viewer.dialog.toast?.('Canvas Recorder: ' + (e?.message || String(e ?? 'the recording failed')), {kind: 'error', container: viewer.container, source: CanvasRecorderPlugin.PluginType, error: e})
     }
 
     private _showIndicator(visible: boolean) {

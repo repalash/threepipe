@@ -45,6 +45,9 @@ const alias = {
     'vue': 'https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js',
     'vue-import': 'https://unpkg.com/vue-import/dist/vue-import.esm-browser.js',
     'troika-three-text': 'https://esm.sh/troika-three-text?external=three',
+    // marigold-relight: the same URLs as its import map
+    'webgpu-marigold': 'https://files.threepipe.org/p/marigold-webgpu/v0.2.0/marigold-webgpu.js',
+    'onnxruntime-web/webgpu': 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs',
     'uiconfig-tweakpane/lib/esm': 'uiconfig-tweakpane',
 }
 export default defineConfig(async ({command})=>{
@@ -73,8 +76,10 @@ export default defineConfig(async ({command})=>{
 
     return {
         optimizeDeps: {
+            // tweakpane 3 ships only a UMD build: served as is, its named exports don't exist for the ESM importers
+            // (uiconfig-tweakpane imports TabPageApi and others), so it is pre-bundled, one copy for all of them
+            include: ['tweakpane'],
             exclude: ['uiconfig.js',
-                'tweakpane',
                 '@threepipe/tweakpane-image-plugin',
                 'ts-browser-helpers',
                 'uiconfig-tweakpane',
