@@ -4,8 +4,8 @@ prev:
     link: './Object3DGeneratorPlugin'
 
 next:
-    text: 'GeneratorPlugin'
-    link: './GeneratorPlugin'
+    text: 'RuntimeGeneratorPlugin'
+    link: './RuntimeGeneratorPlugin'
 
 ---
 

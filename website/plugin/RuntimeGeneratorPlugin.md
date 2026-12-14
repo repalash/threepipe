@@ -9,13 +9,13 @@ next:
 
 ---
 
-# GeneratorPlugin
+# RuntimeGeneratorPlugin
 
-[Example](https://threepipe.org/examples/#generator-plugin/) &mdash;
-[Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/geometry/GeneratorPlugin.ts) &mdash;
-[API Reference](https://threepipe.org/docs/classes/GeneratorPlugin.html)
+[Example](https://threepipe.org/examples/#runtime-generator-plugin/) &mdash;
+[Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/geometry/RuntimeGeneratorPlugin.ts) &mdash;
+[API Reference](https://threepipe.org/docs/classes/RuntimeGeneratorPlugin.html)
 
-GeneratorPlugin builds procedural models from **generator modules**: small JavaScript files that make a model from a
+RuntimeGeneratorPlugin builds procedural models from **generator modules**: small JavaScript files that make a model from a
 few documented parameters (sizes, counts, a style, colours, the level of detail) and a seed. A generator loads like
 any other file, and the model it builds stays live: its panel has a control for each parameter, and a change builds it
 again.
@@ -24,10 +24,10 @@ threepipe's own procedural models (trees, houses, bridges, street furniture and 
 the [asset catalog](../guide/asset-catalog) with the tag `generator`.
 
 ```typescript
-import {ThreeViewer, GeneratorPlugin} from 'threepipe'
+import {ThreeViewer, RuntimeGeneratorPlugin} from 'threepipe'
 
 const viewer = new ThreeViewer({...})
-const generators = viewer.addPluginSync(GeneratorPlugin)
+const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
 // a module is code: only modules from trusted folders run (see Security)
 generators.trustedUrls.push('https://files.threepipe.org/p/generators/v1/')
 
@@ -61,7 +61,7 @@ await generators.regenerate(barrel, {params: {height: 1.2}})  // the other param
 await generators.regenerate(barrel, {seed: 42})
 
 const module = await generators.module(barrel.userData.generator.url)
-module.generator.params   // the documented parameters: type, default, min, max, step, options, doc
+module.generator.params   // the documented parameters: type, default, label, min, max, step, options, doc
 module.generator.presets  // the style presets: {name: {param: value}}
 ```
 
@@ -72,6 +72,10 @@ default, unknown parameters are dropped.
 A click on any part of a generated object selects the whole object, whose panel has the parameters: the plugin sets
 `userData.selectWhole` on it, which [PickingPlugin](./PickingPlugin) follows (set it to `false` on an object to select
 its parts).
+
+The API: `viewer.load(url, {fileExtension: 'tpgen', params, seed})`, `create(url, {params, seed})` (an object at once,
+built when its module has loaded), `regenerate(object, {params, seed})`, `resultOf(object)`, `module(url)`,
+`isTrusted(url)`, `trustedUrls`, `provided`, `known`, `refreshAddMenu()` and the `generate` event.
 
 After each build the plugin dispatches `generate` (`{object, result}`): `generators.addEventListener('generate', e => ...)`.
 `generators.resultOf(object)` is the current result, with the `extras` the module gave it.
@@ -96,7 +100,7 @@ time, so generated motion is recorded at the video's frame rate. Disabling the p
 
 A generated object is saved like any object (glTF/GLB, the scene file): with its generated geometry, so any viewer or
 engine opens the file, and with its recipe in `userData.generator` (glTF `extras`). When such a file is loaded in a
-viewer with GeneratorPlugin, the object is built again from its module, live, and the saved geometry gives way to it.
+viewer with RuntimeGeneratorPlugin, the object is built again from its module, live, and the saved geometry gives way to it.
 Children that the app added under the generated object are kept. When the module is not trusted (below), the saved
 geometry stays.
 
@@ -106,7 +110,7 @@ A generator module is code: importing it runs it in the page. And a loaded file 
 the plugin runs only modules under `trustedUrls`:
 
 ```typescript
-const generators = viewer.addPluginSync(GeneratorPlugin)
+const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
 generators.trustedUrls // [the page's origin + '/']
 generators.trustedUrls.push('https://example.com/my-generators/') // a folder (ends with /): every module under it
 ```
@@ -133,46 +137,65 @@ await viewer.load(g.url, {fileExtension: 'tpgen', seed: g.seed})
 
 ## Writing a generator module
 
-A generator module is an ES module with two exports:
+A generator module is an ES module with two exports. The least it needs:
 
 ```javascript
-// my-generator.js
+// crate.js
 export const generator = {
-    name: 'crate',            // id
-    label: 'Crate',           // the object's name
-    version: '1',             // change it when the output changes for the same parameters and seed
-    seed: 1,                  // the default seed
-    doc: 'A wooden crate',
+    name: 'crate',
     params: {
-        size: {type: 'number', default: 1, min: 0.3, max: 3, step: 0.1, doc: 'Edge length (m)'},
+        size: {type: 'number', default: 1, min: 0.3, max: 3},
+    },
+}
+
+export function generate({params, provided}) {
+    const {Mesh, BoxGeometry, PhysicalMaterial} = provided.threepipe // the app's threepipe
+    return new Mesh(new BoxGeometry(params.size, params.size, params.size), new PhysicalMaterial())
+}
+```
+
+With everything it can have:
+
+```javascript
+export const generator = {
+    name: 'crate',            // id (required)
+    label: 'Crate',           // the object's name (default: name)
+    version: '2',             // change it when the output changes for the same parameters and seed (default: '1')
+    seed: 1,                  // the default seed (default: 0)
+    doc: 'A wooden crate',
+    params: {                 // required
+        size: {type: 'number', default: 1, min: 0.3, max: 3, step: 0.1, label: 'Size (m)', doc: 'Edge length'},
         planks: {type: 'number', default: 4, min: 2, max: 8, step: 1, doc: 'Planks per side'},
-        wood: {type: 'string', default: 'pine', options: ['pine', 'oak'], doc: 'Wood', group: 'look'},
+        wood: {type: 'string', default: 'pine', options: {'Pine': 'pine', 'Old oak': 'oak'}, group: 'look'},
         tint: {type: 'color', default: '#c8a36a', doc: 'Colour of the wood', group: 'look'},
-        lid: {type: 'boolean', default: true, doc: 'With a lid'},
+        lid: {type: 'boolean', default: true},
     },
     presets: {cube: {size: 1, planks: 4}, long: {size: 2.4, planks: 8}},
+    extras: {category: 'containers'},
 }
 
 export async function generate({params, seed, viewer, provided}) {
-    const {Mesh, BoxGeometry, PhysicalMaterial} = provided.threepipe // the app's threepipe
-    const geometry = new BoxGeometry(params.size, params.size, params.size)
-    const material = new PhysicalMaterial({color: params.tint})
-    const object = new Mesh(geometry, material)
+    const object = makeCrate(params, seed, provided.threepipe)
     return {
         object,
-        dispose() { // when the object is built again or removed
-            geometry.dispose()
-            material.dispose()
-        },
+        update(delta, time) { /* what moves, see Motion */ },
+        dispose() { /* only what the module changed outside its object */ },
+        extras: {credits: '...'},
     }
 }
 ```
 
-- `params`: each parameter has `type` (`number`, `boolean`, `string`, `color`: a `#rrggbb` string), `default`, `doc`,
-  and optionally `min`, `max`, `step`, `options` (the values of a string) and `group` (the panel section: `shape`,
-  the default, `look` or `detail`). `generate` gets every parameter, resolved.
-- `generate({params, seed, viewer, provided})` returns `{object, dispose}`, and optionally `update(delta, time)`,
-  `setParams(params)` (applies parameters without a new build and resolves `true`, else `false`) and `extras`.
+- `params`: each parameter has `type` (`number`, `boolean`, `string`, `color`: a `#rrggbb` string) and `default`, and
+  optionally `label` (the name in the panel, else the key), `doc` (its tooltip), `min`, `max`, `step`, `options` (the
+  values of a string: a list of values, or labels to values `{'Old oak': 'oak'}` when the panel should show other
+  names) and `group` (the panel section: `shape`, the default, `look` or `detail`). `generate` gets every parameter,
+  resolved; with labelled options, it gets the value.
+- `generate({params, seed, viewer, provided})`, sync or async, returns the object itself, or a result:
+  `{object}` with optionally `update(delta, time)`, `setParams(params)` (applies parameters without a new build and
+  resolves `true`, else `false`), `dispose()` and `extras`.
+- `dispose()` is only for what the module changed outside its object (the viewer's environment, a shared cache). The
+  object's own geometries and materials need nothing: when the object is built again or removed, it leaves the scene and
+  the viewer disposes what nothing else uses.
 - `extras` (on the `generator` export and on the result) is anything else the module wants to tell its app (a
   catalog's tags, camera views, credits): the plugin passes it through untouched (`module(url).generator.extras`,
   `resultOf(object).extras`, the `generate` event). Other fields of the export are ignored.
@@ -187,7 +210,7 @@ export async function generate({params, seed, viewer, provided}) {
   `generators.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')`.
   A bundled module's top-level code (what runs while it is imported) has no context: a generator build maps its
   `import … from 'threepipe'` (and `'three'`) to the page global `globalThis.__threepipeGenerators`
-  (`GeneratorPlugin.PROVIDED_GLOBAL`), which the plugin fills before each import. Caveat: the global is the page's, and
+  (`RuntimeGeneratorPlugin.PROVIDED_GLOBAL`), which the plugin fills before each import. Caveat: the global is the page's, and
   a module is imported once per page, so with two viewers that provide different packages, a module's top level sees
   the ones of the viewer that imported it first (each viewer adds its packages there without removing the others').
   Use `ctx.provided` in `generate` for anything per viewer.

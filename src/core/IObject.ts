@@ -254,7 +254,7 @@ export interface IObject3DUserData extends IImportResultUserData {
 
     /**
      * A click on any part of this object selects the object itself, not the part (PickingPlugin). The nearest such parent
-     * of the clicked part is selected. GeneratorPlugin sets it on the objects it generates.
+     * of the clicked part is selected. RuntimeGeneratorPlugin sets it on the objects it generates.
      */
     selectWhole?: boolean
 

@@ -3,7 +3,7 @@ import {
     _testStart,
     Box3,
     ContactShadowGroundPlugin,
-    GeneratorPlugin,
+    RuntimeGeneratorPlugin,
     IObject3D,
     LoadingScreenPlugin,
     PickingPlugin,
@@ -14,7 +14,7 @@ import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 // threepipe's procedural models, the generator modules of the asset catalog. Importing a module runs its code: only
-// modules under GeneratorPlugin.trustedUrls run (by default the page's own origin), so this folder is trusted below.
+// modules under RuntimeGeneratorPlugin.trustedUrls run (by default the page's own origin), so this folder is trusted below.
 const GENERATORS = 'https://files.threepipe.org/p/generators/v1/'
 
 async function init() {
@@ -24,7 +24,7 @@ async function init() {
         msaa: true,
         plugins: [LoadingScreenPlugin, ContactShadowGroundPlugin],
     })
-    const generators = viewer.addPluginSync(GeneratorPlugin)
+    const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
     const picking = viewer.addPluginSync(PickingPlugin)
 
@@ -61,7 +61,7 @@ async function init() {
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
     ui.setupPluginUi(PickingPlugin, {expanded: true})
-    ui.setupPluginUi(GeneratorPlugin)
+    ui.setupPluginUi(RuntimeGeneratorPlugin)
     // the selected object's panel has its parameters (Generator), the seed and the presets
     picking.setSelectedObject(house ?? null)
 
@@ -72,7 +72,7 @@ async function init() {
     }
     createExampleCard(viewer, {
         description: [
-            'Procedural models from the asset catalog, built live by GeneratorPlugin from their generator modules. Click a model: its panel on the right has a control for each parameter, its presets and the seed; a change builds it again.',
+            'Procedural models from the asset catalog, built live by RuntimeGeneratorPlugin from their generator modules. Click a model: its panel on the right has a control for each parameter, its presets and the seed; a change builds it again.',
             'Saved to GLB, a model keeps its geometry and its recipe (userData.generator): loaded back with the plugin, it is live again.',
         ],
         actions: [

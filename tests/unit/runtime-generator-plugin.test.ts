@@ -1,5 +1,5 @@
 /**
- * GeneratorPlugin: generator modules (ES modules exporting `generator` and `generate`) build live objects. Only modules
+ * RuntimeGeneratorPlugin: generator modules (ES modules exporting `generator` and `generate`) build live objects. Only modules
  * under `trustedUrls` run; parameters are resolved from their specs; changes build again (folded while a build runs);
  * the recipe in `userData.generator` builds a loaded object again; the panel has a control per parameter and undoable
  * buttons. The modules here are files written for the test and imported by their file URLs, as in Node.
@@ -10,7 +10,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import type {GeneratorPlugin as GeneratorPluginType, GeneratorRecipe, IObject3D, UiObjectConfig} from 'threepipe'
+import type {RuntimeGeneratorPlugin as RuntimeGeneratorPluginType, GeneratorRecipe, IObject3D, UiObjectConfig} from 'threepipe'
 
 // Deferred import: threepipe core has circular static-init dependencies that only resolve once the graph is loaded.
 let tp: typeof import('threepipe')
@@ -92,6 +92,19 @@ export async function generate({params}) {
     return {object: o, dispose() {}, setParams(p) { o.scale.setScalar(p.size); globalThis.__genInPlace.applied++; return true }}
 }
 `
+// the least a module needs: a name, params, and generate returning the object itself (sync, no dispose)
+const MINIMAL = `
+const tp = globalThis.__threepipeGenerators.threepipe
+export const generator = {name: 'plain', params: {
+    size: {type: 'number', default: 1, min: 0.5, max: 2, label: 'Size (m)'},
+    wood: {type: 'string', default: 'oak', options: {'Old oak': 'oak', 'Pine': 'pine'}},
+}}
+export function generate({params, seed}) {
+    const m = new tp.Mesh(new tp.BoxGeometry(params.size, params.size, params.size), new tp.PhysicalMaterial())
+    m.name = params.wood + ' ' + seed
+    return m
+}
+`
 const NOT_A_GENERATOR = 'export const something = 1\n'
 const UNTRUSTED = 'globalThis.__genTestUntrustedRan = true\nexport const generator = {name: "x", params: {}}\nexport async function generate() {}\n'
 
@@ -110,6 +123,7 @@ beforeAll(async() => {
     writeFileSync(join(dir, 'trusted', 'staged.mjs'), STAGED)
     writeFileSync(join(dir, 'trusted', 'clipped.mjs'), CLIPPED)
     writeFileSync(join(dir, 'trusted', 'inplace.mjs'), INPLACE)
+    writeFileSync(join(dir, 'trusted', 'minimal.mjs'), MINIMAL)
     writeFileSync(join(dir, 'other', 'untrusted.mjs'), UNTRUSTED)
 }, 60_000)
 
@@ -128,24 +142,27 @@ function setup(plugins: Record<string, any> = {}) {
         setDirty: vi.fn(),
         timeline: {time: 0},
     }) as any
-    const plugin = new tp.GeneratorPlugin()
+    const plugin = new tp.RuntimeGeneratorPlugin()
     plugin.trustedUrls.push(trusted)
     plugin.onAdded(viewer)
     return {viewer, plugin, object3dManager, importers}
 }
 
+/** Builds a module into a new object, as `viewer.load(url, {fileExtension: 'tpgen', ...})` does (the plugin's internal load) */
+const load = (plugin: RuntimeGeneratorPluginType, u: string, options?: Record<string, any>): Promise<IObject3D> => (plugin as any)._load(u, options)
+
 /** The Generator folder of an object's panel */
-function panel(plugin: GeneratorPluginType, o: IObject3D) {
-    const ext = o.objectExtensions?.find(e => e.uuid === 'GeneratorPlugin')
+function panel(plugin: RuntimeGeneratorPluginType, o: IObject3D) {
+    const ext = o.objectExtensions?.find(e => e.uuid === 'RuntimeGeneratorPlugin')
     expect(ext).toBeDefined()
     return (ext!.getUiConfig!(o) as UiObjectConfig[])[0]
 }
 const flat = (c: UiObjectConfig): UiObjectConfig[] => [c, ...((Array.isArray(c.children) ? c.children : []) as UiObjectConfig[]).flatMap(flat)]
 const find = (c: UiObjectConfig, label: string) => flat(c).find(x => x.label === label)
 
-describe('GeneratorPlugin trusted URLs', () => {
+describe('RuntimeGeneratorPlugin trusted URLs', () => {
     test('by default nothing on the files host; a trusted folder covers only what is under it', () => {
-        const plugin = new tp.GeneratorPlugin()
+        const plugin = new tp.RuntimeGeneratorPlugin()
         expect(plugin.isTrusted('https://files.threepipe.org/p/generators/v1/model-barrel.js')).toBe(false)
         plugin.trustedUrls.push('https://files.threepipe.org/p/generators/')
         expect(plugin.isTrusted('https://files.threepipe.org/p/generators/v1/model-barrel.js')).toBe(true)
@@ -161,7 +178,7 @@ describe('GeneratorPlugin trusted URLs', () => {
     })
 
     test('an origin trusts every module on it, a folder what is under it, a file URL only itself', () => {
-        const plugin = new tp.GeneratorPlugin()
+        const plugin = new tp.RuntimeGeneratorPlugin()
         plugin.trustedUrls = ['https://example.com', 'https://cdn.example.org/gen/', 'https://one.example.net/gen/a.js']
         expect(plugin.isTrusted('https://example.com/anything/x.js')).toBe(true)
         expect(plugin.isTrusted('https://example.com:8443/x.js')).toBe(false)
@@ -176,12 +193,12 @@ describe('GeneratorPlugin trusted URLs', () => {
         const before = g.origin
         try {
             g.origin = 'https://app.example.com'
-            expect(new tp.GeneratorPlugin().isTrusted('https://app.example.com/generators/x.js')).toBe(true)
+            expect(new tp.RuntimeGeneratorPlugin().isTrusted('https://app.example.com/generators/x.js')).toBe(true)
             g.origin = 'null'
-            const sandboxed = new tp.GeneratorPlugin()
+            const sandboxed = new tp.RuntimeGeneratorPlugin()
             expect(sandboxed.trustedUrls).toEqual([])
             delete g.origin
-            expect(new tp.GeneratorPlugin().trustedUrls).toEqual([]) // Node: no page
+            expect(new tp.RuntimeGeneratorPlugin().trustedUrls).toEqual([]) // Node: no page
         } finally {
             if (before === undefined) delete g.origin
             else g.origin = before
@@ -189,7 +206,7 @@ describe('GeneratorPlugin trusted URLs', () => {
     })
 
     test('never blob: or data: modules (a dropped file), whatever the list says', () => {
-        const plugin = new tp.GeneratorPlugin()
+        const plugin = new tp.RuntimeGeneratorPlugin()
         plugin.trustedUrls = ['blob:', 'data:', 'blob:https://example.com/']
         expect(plugin.isTrusted('blob:https://example.com/3f2a')).toBe(false)
         expect(plugin.isTrusted('data:text/javascript,export%20const%20generator%3D1')).toBe(false)
@@ -198,26 +215,26 @@ describe('GeneratorPlugin trusted URLs', () => {
     test('a module that is not trusted is not imported', async() => {
         const {plugin} = setup()
         const other = pathToFileURL(dir).href + '/other/untrusted.mjs'
-        await expect(plugin.load(other)).rejects.toThrow(/trusted/)
+        await expect(load(plugin, other)).rejects.toThrow(/trusted/)
         expect((globalThis as any).__genTestUntrustedRan).toBeUndefined()
     })
 
     test('a module without the generator exports is refused', async() => {
         const {plugin} = setup()
-        await expect(plugin.load(url('nothing'))).rejects.toThrow(/not a generator module/)
+        await expect(load(plugin, url('nothing'))).rejects.toThrow(/not a generator module/)
     })
 
     test('the plugin has no saved settings: a file can\'t widen trustedUrls', () => {
-        expect(new tp.GeneratorPlugin().toJSON).toBeUndefined()
+        expect(new tp.RuntimeGeneratorPlugin().toJSON).toBeUndefined()
     })
 })
 
-describe('GeneratorPlugin building', () => {
+describe('RuntimeGeneratorPlugin building', () => {
     test('load builds the object with every parameter resolved, and keeps the recipe', async() => {
         const {plugin} = setup()
         const events: any[] = []
         plugin.addEventListener('generate', e => events.push(e))
-        const root = await plugin.load(url('box'), {params: {size: 5, style: 'nope', color: 'red', unknown: 1}})
+        const root = await load(plugin, url('box'), {params: {size: 5, style: 'nope', color: 'red', unknown: 1}})
         const recipe = root.userData.generator as GeneratorRecipe
         expect(recipe).toEqual({url: url('box'), name: 'box', version: '1', seed: 7,
             params: {size: 2, color: '#ff0000', style: 'plain', lid: false, detail: 1}}) // clamped, defaults, unknown dropped
@@ -244,13 +261,43 @@ describe('GeneratorPlugin building', () => {
         b.plugin.provided.extraB = {b: 1}
         b.plugin.provided.shared = 'b'
         a.plugin.provided.shared = 'a'
-        await a.plugin.load(url('box'))
+        await load(a.plugin, url('box'))
         expect(counts().provided).toBe(a.plugin.provided)
-        await b.plugin.load(url('box'))
+        await load(b.plugin, url('box'))
         expect(counts().provided).toBe(b.plugin.provided) // per call, not the page global
         expect(g.__threepipeGenerators.extraA).toEqual({a: 1}) // b's import kept a's packages
         expect(g.__threepipeGenerators.extraB).toEqual({b: 1})
         expect(g.__threepipeGenerators.shared).toBe('b')
+    })
+
+    test('a module needs only name, params and generate, which may return the object itself, without dispose', async() => {
+        const {plugin} = setup()
+        const info = (await plugin.module(url('minimal'))).generator
+        expect(info).toMatchObject({name: 'plain', label: 'plain', version: '1', seed: 0})
+        const root = await load(plugin, url('minimal'))
+        expect(root.name).toBe('plain')
+        expect(root.userData.generator).toMatchObject({version: '1', seed: 0, params: {size: 1, wood: 'oak'}})
+        const first = root.children[0] as Mesh
+        expect(first.name).toBe('oak 0')
+        expect(plugin.resultOf(root)?.object).toBe(first)
+        await plugin.regenerate(root, {params: {size: 1.5}}) // no dispose to call: the old object is just replaced
+        expect(root.children).toHaveLength(1)
+        expect((root.children[0] as Mesh).geometry.parameters.width).toBe(1.5)
+    })
+
+    test('options as labels to values: the value is kept, a label or an unknown value takes the default', async() => {
+        const {plugin} = setup()
+        const root = await load(plugin, url('minimal'), {params: {wood: 'pine'}})
+        expect(root.userData.generator.params.wood).toBe('pine')
+        await plugin.regenerate(root, {params: {wood: 'Pine'}}) // the label, not a value
+        expect(root.userData.generator.params.wood).toBe('oak')
+    })
+
+    test('the plugin\'s API: load, resolveParams and resolveUrl are internal', () => {
+        const plugin = new tp.RuntimeGeneratorPlugin() as any
+        expect(tp.RuntimeGeneratorPlugin.PluginType).toBe('RuntimeGeneratorPlugin')
+        for (const k of ['load', 'resolveParams', 'resolveUrl']) expect(plugin[k]).toBeUndefined()
+        for (const k of ['create', 'regenerate', 'resultOf', 'module', 'isTrusted', 'refreshAddMenu']) expect(typeof plugin[k]).toBe('function')
     })
 
     test('the tpgen importer reads params and seed from the import options', async() => {
@@ -265,7 +312,7 @@ describe('GeneratorPlugin building', () => {
 
     test('regenerate builds again with the change, disposes the old result; the same values build nothing', async() => {
         const {plugin} = setup()
-        const root = await plugin.load(url('box'))
+        const root = await load(plugin, url('box'))
         const first = root.children[0]
         const before = {...counts()}
         await plugin.regenerate(root, {params: {size: 1.2}})
@@ -282,7 +329,7 @@ describe('GeneratorPlugin building', () => {
 
     test('changes while a build runs are folded into one more build with the latest values', async() => {
         const {plugin} = setup()
-        const root = await plugin.load(url('box'))
+        const root = await load(plugin, url('box'))
         const before = counts().built
         counts().slow = 30
         try {
@@ -297,7 +344,7 @@ describe('GeneratorPlugin building', () => {
 
     test('a build uses the values it started with: changes while setParams and generate wait end in the recipe\'s values', async() => {
         const {plugin} = setup()
-        const root = await plugin.load(url('staged'))
+        const root = await load(plugin, url('staged'))
         const size = () => root.children.find(c => c.userData.generatorOutput)?.userData.size
         const first = plugin.regenerate(root, {params: {size: 0.5}}) // setParams waits 30 ms, then a new build of 30 ms
         await new Promise(r => setTimeout(r, 10))
@@ -311,7 +358,7 @@ describe('GeneratorPlugin building', () => {
 
     test('parameters applied in place refresh the scene (bounds, shadows) as a new build does', async() => {
         const {plugin} = setup()
-        const root = await plugin.load(url('inplace'))
+        const root = await load(plugin, url('inplace'))
         const setDirty = vi.fn()
         ;(root as any).setDirty = setDirty
         await plugin.regenerate(root, {params: {size: 2}})
@@ -321,7 +368,7 @@ describe('GeneratorPlugin building', () => {
 
     test('an object released while setParams waits starts no new build', async() => {
         const {plugin, object3dManager} = setup()
-        const root = await plugin.load(url('staged'))
+        const root = await load(plugin, url('staged'))
         object3dManager.registerObject(root)
         const before = (globalThis as any).__genStaged.generated
         const building = plugin.regenerate(root, {params: {size: 3}})
@@ -375,7 +422,7 @@ describe('GeneratorPlugin building', () => {
 
     test('an object taken out of the scene gives its result back; put back, it is built again', async() => {
         const {plugin, object3dManager} = setup()
-        const root = await plugin.load(url('box'))
+        const root = await load(plugin, url('box'))
         object3dManager.registerObject(root)
         const disposed = counts().disposed
         object3dManager.unregisterObject(root)
@@ -388,7 +435,7 @@ describe('GeneratorPlugin building', () => {
 
     test('a duplicate has its own recipe and is built from it; the original keeps its own', async() => {
         const {plugin, object3dManager} = setup()
-        const root = await plugin.load(url('box'), {params: {size: 0.6}})
+        const root = await load(plugin, url('box'), {params: {size: 0.6}})
         object3dManager.registerObject(root)
         const copy = root.clone() as IObject3D
         object3dManager.registerObject(copy)
@@ -429,7 +476,7 @@ describe('GeneratorPlugin building', () => {
     test('what moves follows the timeline time: start, seek back, a stopped timeline, a rebuilt result', async() => {
         const {plugin, viewer} = setup()
         const frame = () => viewer.dispatchEvent({type: 'preFrame'})
-        const spun = await plugin.load(url('spin'))
+        const spun = await load(plugin, url('spin'))
         const updates = (globalThis as any).__genSpin.updates as number[]
         frame()
         expect(updates).toEqual([]) // time 0, at rest
@@ -466,7 +513,7 @@ describe('GeneratorPlugin building', () => {
         gltf.uiConfig.uiRefresh = () => undefined
         object3dManager.addEventListener('objectAdd', gltf._objectAdd)
         object3dManager.addEventListener('objectRemove', gltf._objectRemove)
-        const root = await plugin.load(url('clipped'))
+        const root = await load(plugin, url('clipped'))
         scene.modelRoot.add(root)
         const first = root.children[0]
         expect(gltf.animations.map((a: any) => a.object)).toEqual([first])
@@ -479,14 +526,14 @@ describe('GeneratorPlugin building', () => {
 
     test('load rejects when the plugin is removed during the import', async() => {
         const {plugin, viewer} = setup()
-        const loading = plugin.load(url('box'))
+        const loading = load(plugin, url('box'))
         plugin.onRemove(viewer)
         await expect(loading).rejects.toThrow(/removed/)
     })
 
     test('an object disposed before it was added to a scene (viewer.import) releases its result', async() => {
         const {plugin} = setup()
-        const root = await plugin.load(url('box'))
+        const root = await load(plugin, url('box'))
         const disposed = counts().disposed
         root.dispatchEvent({type: 'dispose'} as any) // what IObject3D.dispose() sends
         expect(counts().disposed).toBe(disposed + 1)
@@ -495,7 +542,7 @@ describe('GeneratorPlugin building', () => {
 
     test('removing the plugin releases every result', async() => {
         const {plugin, viewer} = setup()
-        const a = await plugin.load(url('box')), b = await plugin.load(url('box'), {seed: 2})
+        const a = await load(plugin, url('box')), b = await load(plugin, url('box'), {seed: 2})
         const disposed = counts().disposed
         plugin.onRemove(viewer)
         expect(counts().disposed).toBe(disposed + 2)
@@ -504,10 +551,10 @@ describe('GeneratorPlugin building', () => {
     })
 })
 
-describe('GeneratorPlugin panel', () => {
+describe('RuntimeGeneratorPlugin panel', () => {
     test('a control per parameter, in sections, bound to the recipe', async() => {
         const {plugin, object3dManager} = setup()
-        const root = await plugin.load(url('box'))
+        const root = await load(plugin, url('box'))
         object3dManager.registerObject(root)
         const folder = panel(plugin, root)
         expect(find(folder, 'size')).toMatchObject({type: 'slider', bounds: [0.5, 2], stepSize: 0.1})
@@ -524,9 +571,19 @@ describe('GeneratorPlugin panel', () => {
         await vi.waitFor(() => expect((root.children[0] as Mesh).geometry.parameters.width).toBe(0.9))
     })
 
+    test('a parameter\'s label names its control; labelled options show their labels', async() => {
+        const {plugin, object3dManager} = setup()
+        const root = await load(plugin, url('minimal'))
+        object3dManager.registerObject(root)
+        const folder = panel(plugin, root)
+        expect(find(folder, 'Size (m)')).toMatchObject({type: 'slider'})
+        expect(find(folder, 'size')).toBeUndefined()
+        expect(find(folder, 'wood')).toMatchObject({type: 'dropdown', children: [{label: 'Old oak', value: 'oak'}, {label: 'Pine', value: 'pine'}]})
+    })
+
     test('a preset is one undoable step', async() => {
         const {plugin, object3dManager} = setup()
-        const root = await plugin.load(url('box'), {params: {size: 0.8}})
+        const root = await load(plugin, url('box'), {params: {size: 0.8}})
         object3dManager.registerObject(root)
         const recipe = root.userData.generator as GeneratorRecipe
         const step = (find(panel(plugin, root), 'big')!.value as any)()

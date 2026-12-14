@@ -13,30 +13,37 @@ export interface GeneratorParam {
     /** 'color': a '#rrggbb' string */
     type: 'number' | 'boolean' | 'string' | 'color'
     default: number | boolean | string
+    /** The name the panel shows (default: the parameter's key) */
+    label?: string
     min?: number
     max?: number
     step?: number
-    /** The allowed values of a string parameter */
-    options?: string[]
-    doc: string
+    /**
+     * The allowed values of a string parameter: the values (`['oak', 'pine']`), or labels to values
+     * (`{'Old oak': 'oak', 'Pine': 'pine'}`), when the panel should show other names
+     */
+    options?: string[] | Record<string, string>
+    /** What it does (the panel's tooltip) */
+    doc?: string
     /** The section of the panel: 'shape' (default), 'look' (colours, materials), 'detail' (level of detail) */
     group?: string
 }
 
-/** What a generator makes and its parameters: the `generator` export of a generator module */
+/** What a generator makes and its parameters: the `generator` export of a generator module (only `name` and `params` are required) */
 export interface GeneratorInfo {
     name: string
-    label: string
-    /** Changes when the output changes for the same parameters and seed */
-    version: string
+    /** The generated object's name (default: `name`) */
+    label?: string
+    /** Changes when the output changes for the same parameters and seed (default: `'1'`) */
+    version?: string
     doc?: string
     params: Record<string, GeneratorParam>
-    /** The default seed */
-    seed: number
+    /** The default seed (default: 0) */
+    seed?: number
     /** Named style presets of the same family: the parameter values each sets */
     presets?: Record<string, Record<string, any>>
     /**
-     * Anything else the module wants to tell its app (a catalog's tags, a category): GeneratorPlugin passes it through
+     * Anything else the module wants to tell its app (a catalog's tags, a category): RuntimeGeneratorPlugin passes it through
      * untouched. Other fields of the export are ignored too.
      */
     extras?: Record<string, any>
@@ -48,15 +55,19 @@ export interface GenerateContext {
     params: Record<string, any>
     seed: number
     viewer: ThreeViewer
-    /** The packages of the app, {@link GeneratorPlugin.provided}: `provided.threepipe` is the app's threepipe */
+    /** The packages of the app, {@link RuntimeGeneratorPlugin.provided}: `provided.threepipe` is the app's threepipe */
     provided: Record<string, any>
 }
 
-/** What `generate` returns */
+/** What `generate` returns, when it returns more than the object */
 export interface GenerateResult {
     object: Object3D
-    /** Frees what the result made (geometries, materials) and gives back what it changed in the viewer */
-    dispose(): void
+    /**
+     * Gives back what the module changed outside its object (the viewer's environment, shared resources), when the
+     * object is built again or removed. The object's own geometries and materials need nothing: removed from the
+     * scene, they are disposed by the viewer when nothing else uses them.
+     */
+    dispose?(): void
     /**
      * Moves what moves (wind, turning parts) to `time`, the viewer's timeline time in seconds; `delta` is the change
      * since the last call (negative after a seek back; the first call after a build gets the time since 0). Called before
@@ -66,17 +77,23 @@ export interface GenerateResult {
     update?(delta: number, time: number): void
     /**
      * Applies parameters without a new build: resolves true when it did, false when they need a new build.
-     * GeneratorPlugin tries it first when the seed did not change.
+     * RuntimeGeneratorPlugin tries it first when the seed did not change.
      */
     setParams?(params: Record<string, any>): boolean | Promise<boolean>
-    /** Anything else the result wants to give its app (camera views, credits): GeneratorPlugin passes it through untouched */
+    /** Anything else the result wants to give its app (camera views, credits): RuntimeGeneratorPlugin passes it through untouched */
     extras?: Record<string, any>
 }
 
-/** A generator module: an ES module with these two exports */
+/** A generator module: an ES module with these two exports. `generate` returns the object, or a {@link GenerateResult} (sync or async) */
 export interface GeneratorModule {
     generator: GeneratorInfo
-    generate(ctx: GenerateContext): Promise<GenerateResult>
+    generate(ctx: GenerateContext): Object3D | GenerateResult | Promise<Object3D | GenerateResult>
+}
+
+/** A module as {@link RuntimeGeneratorPlugin.module} gives it: its `generator` with the defaults filled in */
+export interface ImportedGeneratorModule {
+    generator: GeneratorInfo & {label: string, version: string, seed: number}
+    generate: GeneratorModule['generate']
 }
 
 /**
@@ -99,13 +116,13 @@ export interface GeneratorImportOptions extends ImportAddOptions {
     seed?: number
 }
 
-export interface GeneratorPluginEventMap extends AViewerPluginEventMap {
+export interface RuntimeGeneratorPluginEventMap extends AViewerPluginEventMap {
     /** A generated object was built, or built again after a change */
     generate: {object: IObject3D, result: GenerateResult}
 }
 
 interface Live {
-    module: GeneratorModule
+    module: ImportedGeneratorModule
     result?: GenerateResult
     /** The build that is running; changes made meanwhile give one more build after it, with the latest values */
     running?: Promise<void>
@@ -120,13 +137,13 @@ interface Live {
 const OUTPUT_KEY = 'generatorOutput'
 
 /**
- * GeneratorPlugin
+ * RuntimeGeneratorPlugin
  *
  * Loads procedural generators as live objects: an ES module builds an object from documented parameters and a seed,
  * and the object's panel has a control per parameter. A change builds it again.
  *
  * ```ts
- * const generators = viewer.addPluginSync(GeneratorPlugin)
+ * const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
  * generators.trustedUrls.push('https://files.threepipe.org/p/generators/v1/') // a module runs only from a trusted folder
  * const barrel = await viewer.load('https://files.threepipe.org/p/generators/v1/model-barrel.js', {
  *     fileExtension: 'tpgen', params: {staves: 18}, seed: 3,
@@ -143,8 +160,8 @@ const OUTPUT_KEY = 'generatorOutput'
  *
  * @category Plugins
  */
-export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> {
-    public static readonly PluginType = 'GeneratorPlugin'
+export class RuntimeGeneratorPlugin extends AViewerPluginSync<RuntimeGeneratorPluginEventMap> {
+    public static readonly PluginType = 'RuntimeGeneratorPlugin'
 
     /**
      * The page-global object a bundled generator module reads its packages from while it is imported
@@ -162,7 +179,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
      * (`plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')`).
      *
      * `generate` gets them in its context (`ctx.provided`): that is the way to use them. A bundled module's code that
-     * runs while it is imported (its top level) can only read the page-global {@link GeneratorPlugin.PROVIDED_GLOBAL}:
+     * runs while it is imported (its top level) can only read the page-global {@link RuntimeGeneratorPlugin.PROVIDED_GLOBAL}:
      * a module is imported once per page, so with two viewers that provide different packages, its top level sees what
      * the viewer that imported it first provided. Before each import the plugin adds its packages there without
      * removing the other viewers' ones.
@@ -196,8 +213,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
      */
     private _folders = new WeakMap<IObject3D, UiObjectConfig>()
     /** The module each folder shows the parameters of */
-    private _folderModules = new WeakMap<UiObjectConfig, GeneratorModule>()
-    private _modules = new Map<string, Promise<GeneratorModule>>()
+    private _folderModules = new WeakMap<UiObjectConfig, ImportedGeneratorModule>()
+    private _modules = new Map<string, Promise<ImportedGeneratorModule>>()
     private _watched = new WeakSet<IObject3D>()
     /** Objects made by this plugin (load, create): their children before the first build are the app's, not saved output */
     private _made = new WeakSet<IObject3D>()
@@ -210,13 +227,13 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         return new Importer(class GeneratorLoader extends Loader implements ILoader {
             importOptions?: GeneratorImportOptions
             async loadAsync(url: string) {
-                return plugin.load(url, this.importOptions)
+                return plugin._load(url, this.importOptions)
             }
         }, ['tpgen'], ['text/javascript+tpgen'], false)
     })()
 
     private _extension: IObjectExtension = {
-        uuid: 'GeneratorPlugin',
+        uuid: 'RuntimeGeneratorPlugin',
         isCompatible: o => !!o.userData?.generator,
         getUiConfig: o => this._uiConfig(o),
     }
@@ -250,7 +267,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     }
 
     /** The absolute URL of a module (relative URLs are relative to the page) */
-    resolveUrl(url: string) {
+    protected _resolveUrl(url: string) {
         return new URL(url, typeof location !== 'undefined' ? location.href : undefined).href
     }
 
@@ -258,7 +275,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     isTrusted(url: string) {
         let u: URL
         try {
-            u = new URL(this.resolveUrl(url))
+            u = new URL(this._resolveUrl(url))
         } catch {
             return false
         }
@@ -281,19 +298,20 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     }
 
     /** The generator module at `url`, imported once. Rejects when it is not trusted ({@link trustedUrls}) or not a generator */
-    async module(url: string): Promise<GeneratorModule> {
-        if (!this.isTrusted(url)) throw new Error(`GeneratorPlugin: ${url} is not under a trusted URL (GeneratorPlugin.trustedUrls)`)
-        const href = this.resolveUrl(url)
+    async module(url: string): Promise<ImportedGeneratorModule> {
+        if (!this.isTrusted(url)) throw new Error(`RuntimeGeneratorPlugin: ${url} is not under a trusted URL (RuntimeGeneratorPlugin.trustedUrls)`)
+        const href = this._resolveUrl(url)
         let m = this._modules.get(href)
         if (!m) {
             // the module reads threepipe (and what else the app provides) from here, when it is first imported
             const g = globalThis as any
-            g[GeneratorPlugin.PROVIDED_GLOBAL] = Object.assign(g[GeneratorPlugin.PROVIDED_GLOBAL] || {}, this.provided)
-            m = import(/* @vite-ignore */ href).then((mod: any) => {
-                const info = mod?.generator
+            g[RuntimeGeneratorPlugin.PROVIDED_GLOBAL] = Object.assign(g[RuntimeGeneratorPlugin.PROVIDED_GLOBAL] || {}, this.provided)
+            m = import(/* @vite-ignore */ href).then((mod: any): ImportedGeneratorModule => {
+                const info = mod?.generator as GeneratorInfo | undefined
                 if (!info || typeof info.name !== 'string' || !info.params || typeof info.params !== 'object' || typeof mod.generate !== 'function')
-                    throw new Error(`GeneratorPlugin: ${href} is not a generator module (exports generator and generate)`)
-                return mod as GeneratorModule
+                    throw new Error(`RuntimeGeneratorPlugin: ${href} is not a generator module (exports generator {name, params} and generate)`)
+                // the defaults of what a module may leave out; other fields are kept as they are (ignored here)
+                return {generator: {...info, label: info.label ?? info.name, version: info.version ?? '1', seed: info.seed ?? 0}, generate: mod.generate}
             })
             m.catch(() => this._modules.get(href) === m && this._modules.delete(href))
             this._modules.set(href, m)
@@ -302,7 +320,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     }
 
     /** Every parameter of the generator: the given value or its default, numbers clamped to their range */
-    resolveParams(info: GeneratorInfo, params: Record<string, any> = {}) {
+    protected _resolveParams(info: GeneratorInfo, params: Record<string, any> = {}) {
         const out: Record<string, any> = {}
         for (const [k, s] of Object.entries(info.params)) {
             let v = params[k] ?? s.default
@@ -315,7 +333,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             else if (s.type === 'color') v = typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : s.default
             else {
                 v = String(v)
-                if (s.options && !s.options.includes(v)) v = s.default
+                if (s.options && !optionsOf(s).some(o => o.value === v)) v = s.default
             }
             out[k] = v
         }
@@ -323,15 +341,15 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
     }
 
     /** Builds the generator at `url` into a new object (what `viewer.load` returns for a `tpgen` file); not added to the scene */
-    async load(url: string, options: GeneratorImportOptions = {}): Promise<IObject3D> {
+    protected async _load(url: string, options: GeneratorImportOptions = {}): Promise<IObject3D> {
         const module = await this.module(url)
-        if (!this._viewer) throw new Error('GeneratorPlugin: removed from the viewer while ' + url + ' was imported')
+        if (!this._viewer) throw new Error('RuntimeGeneratorPlugin: removed from the viewer while ' + url + ' was imported')
         const info = module.generator
-        const root = this._root(this.resolveUrl(url), info.label, info.name, options)
+        const root = this._root(this._resolveUrl(url), info.label, info.name, options)
         const live: Live = {module, time: 0}
         this._live.set(root, live)
         const recipe = root.userData.generator as GeneratorRecipe
-        setParams(recipe, this.resolveParams(info, options.params))
+        setParams(recipe, this._resolveParams(info, options.params))
         recipe.version = info.version
         recipe.seed = seedOf(options.seed, info.seed)
         try {
@@ -345,8 +363,8 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
 
     /** A new object for the generator at `url`, returned at once and built when the module has loaded (the editor's Add menu) */
     create(url: string, options: {params?: Record<string, any>, seed?: number} = {}): IObject3D {
-        const root = this._root(this.resolveUrl(url), url.split('/').pop()!.replace(/\.js$/, ''), '', options)
-        this.regenerate(root, {params: options.params}).catch(err => console.error('GeneratorPlugin: could not build', url, err))
+        const root = this._root(this._resolveUrl(url), url.split('/').pop()!.replace(/\.js$/, ''), '', options)
+        this.regenerate(root, {params: options.params}).catch(err => console.error('RuntimeGeneratorPlugin: could not build', url, err))
         return root
     }
 
@@ -369,7 +387,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (!live) {
             let pending = this._importing.get(object)
             if (!pending) this._importing.set(object, pending = {cancelled: false})
-            let module: GeneratorModule
+            let module: ImportedGeneratorModule
             try {
                 module = await this.module(recipe.url)
             } finally {
@@ -388,13 +406,13 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
                     object.name = info.label
                 }
                 if (recipe.version && recipe.version !== info.version)
-                    console.warn(`GeneratorPlugin: ${recipe.url} is version ${info.version}, the object was made with version ${recipe.version}`)
+                    console.warn(`RuntimeGeneratorPlugin: ${recipe.url} is version ${info.version}, the object was made with version ${recipe.version}`)
                 recipe.version = info.version
                 recipe.seed = seedOf(recipe.seed, info.seed)
-                setParams(recipe, this.resolveParams(info, recipe.params))
+                setParams(recipe, this._resolveParams(info, recipe.params))
             }
         }
-        if (changes.params) setParams(recipe, this.resolveParams(live.module.generator, {...recipe.params, ...changes.params}))
+        if (changes.params) setParams(recipe, this._resolveParams(live.module.generator, {...recipe.params, ...changes.params}))
         if (changes.seed !== undefined) recipe.seed = seedOf(changes.seed, recipe.seed)
         await this._build(object, live)
     }
@@ -450,14 +468,14 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         }
         // the new result is made before the old one is disposed: a scene that stages the viewer keeps the app's state
         // saved once, and gives it back when the last one goes
-        const result = await live.module.generate({params, seed, viewer, provided: this.provided})
+        const result = toResult(await live.module.generate({params, seed, viewer, provided: this.provided}), live.module)
         if (!current()) {
-            result.dispose()
+            result.dispose?.()
             return
         }
         if (live.result) {
             live.result.object.removeFromParent()
-            live.result.dispose()
+            live.result.dispose?.()
         } else {
             // a loaded object: its saved output gives way to the live one (a file from before the output was marked:
             // all its children; an object made here has none). Out of the scene, its geometries and materials are
@@ -525,7 +543,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const live = this._live.get(o)
         if (!live) return
         this._live.delete(o)
-        live.result?.dispose()
+        live.result?.dispose?.()
     }
 
     /** An object with a recipe from a loaded file (or put back by an undo): built again when its module may run */
@@ -538,10 +556,10 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         if (o.userData.selectWhole === undefined) o.userData.selectWhole = true
         if (this._live.has(o)) return // being built
         if (!this.isTrusted(recipe.url)) {
-            console.warn(`GeneratorPlugin: ${recipe.url} is not under a trusted URL (GeneratorPlugin.trustedUrls): the saved geometry stays`)
+            console.warn(`RuntimeGeneratorPlugin: ${recipe.url} is not under a trusted URL (RuntimeGeneratorPlugin.trustedUrls): the saved geometry stays`)
             return
         }
-        this.regenerate(o).catch(err => console.error('GeneratorPlugin: could not build', recipe.url, err))
+        this.regenerate(o).catch(err => console.error('RuntimeGeneratorPlugin: could not build', recipe.url, err))
     }
 
     /**
@@ -566,7 +584,7 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const live = this._live.get(o)
         const info = live?.module.generator
         if (live) this._folderModules.set(folder, live.module)
-        const fail = (err: any) => console.error('GeneratorPlugin: could not build', recipe.url, err)
+        const fail = (err: any) => console.error('RuntimeGeneratorPlugin: could not build', recipe.url, err)
         const change = (changes: {params?: Record<string, any>, seed?: number}) => this.regenerate(o, changes).catch(fail)
         // a button that changes several values: one undo step (uiconfig records what a button returns)
         const undoable = (next: () => {params?: Record<string, any>, seed?: number}) => () => {
@@ -578,10 +596,10 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
         const rows = new Map<string, UiObjectConfig>()
         for (const key of info ? Object.keys(info.params) : []) {
             const spec = info!.params[key]
-            const base = {label: key, tooltip: spec.doc, property: [recipe.params, key] as [any, string], onChange: () => change({params: {[key]: recipe.params[key]}})}
+            const base = {label: spec.label ?? key, tooltip: spec.doc, property: [recipe.params, key] as [any, string], onChange: () => change({params: {[key]: recipe.params[key]}})}
             rows.set(key, spec.type === 'boolean' ? {...base, type: 'checkbox'} :
                 spec.type === 'color' ? {...base, type: 'color'} :
-                    spec.options ? {...base, type: 'dropdown', children: spec.options.map(v => ({label: v, value: v}))} :
+                    spec.options ? {...base, type: 'dropdown', children: optionsOf(spec)} :
                         spec.type === 'number' && spec.min !== undefined && spec.max !== undefined ? {...base, type: 'slider', bounds: [spec.min, spec.max], stepSize: spec.step} :
                             {...base, type: spec.type === 'number' ? 'number' : 'input'})
         }
@@ -605,12 +623,26 @@ export class GeneratorPlugin extends AViewerPluginSync<GeneratorPluginEventMap> 
             {type: 'button', label: 'New seed', value: undoable(() => ({seed: Math.floor(Math.random() * 1e6)}))},
             {type: 'button', label: 'Reset parameters', disabled: () => !this._live.get(o), value: undoable(() => {
                 const i = this._live.get(o)?.module.generator
-                return i ? {params: this.resolveParams(i, {}), seed: i.seed} : {}
+                return i ? {params: this._resolveParams(i, {}), seed: i.seed} : {}
             })},
         ]
         // in place: the folder may already be drawn
         ;(folder.children as UiObjectConfig[]).splice(0, Infinity, ...children)
     }
+}
+
+/** The options of a parameter as `{label, value}`, from a list of values or from labels to values */
+function optionsOf(spec: GeneratorParam): {label: string, value: string}[] {
+    const o = spec.options
+    if (!o) return []
+    return Array.isArray(o) ? o.map(v => ({label: String(v), value: String(v)})) : Object.entries(o).map(([label, value]) => ({label, value: String(value)}))
+}
+
+/** What `generate` returned, as a result: the object itself, or `{object, ...}` */
+function toResult(out: Object3D | GenerateResult, module: ImportedGeneratorModule): GenerateResult {
+    if ((out as Object3D)?.isObject3D) return {object: out as Object3D}
+    if ((out as GenerateResult)?.object?.isObject3D) return out as GenerateResult
+    throw new Error(`RuntimeGeneratorPlugin: generate of ${module.generator.name} returned neither an Object3D nor {object}`)
 }
 
 /** The parameters changed in place: the panel is bound to this object */

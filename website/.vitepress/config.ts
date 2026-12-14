@@ -184,7 +184,7 @@ export default defineConfig({
               {text: 'Object3DWidgetsPlugin', link: 'plugin/Object3DWidgetsPlugin'},
               {text: 'Object3DGeneratorPlugin', link: 'plugin/Object3DGeneratorPlugin'},
               {text: 'GeometryGeneratorPlugin', link: 'plugin/GeometryGeneratorPlugin'},
-              {text: 'GeneratorPlugin', link: 'plugin/GeneratorPlugin'},
+              {text: 'RuntimeGeneratorPlugin', link: 'plugin/RuntimeGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
               {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},

@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'GeneratorPlugin'
-    link: './GeneratorPlugin'
+    text: 'RuntimeGeneratorPlugin'
+    link: './RuntimeGeneratorPlugin'
 
 next:
     text: 'PathToolPlugin'

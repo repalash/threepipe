@@ -106,7 +106,7 @@ export {SwitchNodeBasePlugin, type ObjectSwitchNode} from './configurator/Switch
 // geometry
 export {GeometryGeneratorPlugin, type IGeometryGeneratorMap} from './geometry/GeometryGeneratorPlugin'
 export {AGeometryGenerator, updateUi, type GeometryGenerator} from './geometry/AGeometryGenerator'
-export {GeneratorPlugin, type GeneratorParam, type GeneratorInfo, type GenerateContext, type GenerateResult, type GeneratorModule, type GeneratorRecipe, type GeneratorImportOptions, type GeneratorPluginEventMap} from './geometry/GeneratorPlugin'
+export {RuntimeGeneratorPlugin, type GeneratorParam, type GeneratorInfo, type GenerateContext, type GenerateResult, type GeneratorModule, type ImportedGeneratorModule, type GeneratorRecipe, type GeneratorImportOptions, type RuntimeGeneratorPluginEventMap} from './geometry/RuntimeGeneratorPlugin'
 export {BoxGeometryGenerator, type BoxGeometryGeneratorParams} from './geometry/primitives/BoxGeometryGenerator'
 export {CircleGeometryGenerator, type CircleGeometryGeneratorParams} from './geometry/primitives/CircleGeometryGenerator'
 export {CylinderGeometryGenerator, type CylinderGeometryGeneratorParams} from './geometry/primitives/CylinderGeometryGenerator'

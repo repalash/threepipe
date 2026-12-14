@@ -84,7 +84,7 @@ The UI of the plugin (the Picker folder) shows the settings of the selection: it
 
 A click selects the mesh under the pointer. An object with `userData.selectWhole = true` is selected as a whole: a
 click on any of its parts selects it (the nearest such parent of the part). A plugin marks the objects that are one
-thing to the user, like the models [GeneratorPlugin](./GeneratorPlugin) builds; set it on a group of a file to select
+thing to the user, like the models [RuntimeGeneratorPlugin](./RuntimeGeneratorPlugin) builds; set it on a group of a file to select
 the group. `selectWholeTarget(part)` returns the object a click on `part` selects.
 
 ## Multi-Selection

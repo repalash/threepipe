@@ -107,7 +107,7 @@ export async function setupRemoteCache(page: Page) {
 // ─── Screenshot helpers ─────────────────────────────────────────────────────
 
 export interface ScreenshotOptions {
-    /** Pauses what moves by itself while the screenshot is taken: glTF animations, and (with GeneratorPlugin) the viewer timeline, at 0 */
+    /** Pauses what moves by itself while the screenshot is taken: glTF animations, and (with RuntimeGeneratorPlugin) the viewer timeline, at 0 */
     pauseGltf?: boolean
     stopPopmotion?: boolean
     waitConvergence?: boolean
@@ -123,7 +123,7 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
                 if (gltfAnim) gltfAnim.pauseAnimation()
                 // generated objects move on the viewer timeline: stopped and back at 0 (the time before the screenshot
                 // varies), so they are at rest
-                if (viewer.getPlugin('GeneratorPlugin') && viewer.timeline.running) {
+                if (viewer.getPlugin('RuntimeGeneratorPlugin') && viewer.timeline.running) {
                     viewer.timeline.stop()
                     viewer.timeline.setTime(0)
                     viewer.__testTimelineStopped = true
