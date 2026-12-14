@@ -569,3 +569,31 @@ describe('review fixes (#243, second pass)', () => {
         expect((p as any)._derivedPending).toBe(true)
     })
 })
+
+describe('review fixes (#243, third pass)', () => {
+    test('a disposed field frees the skip map the material built for it', () => {
+        const d = new VolumeData({data: new Uint8Array(16 ** 3), size: [16, 16, 16]})
+        const m = new VolumeMaterial({field: d})
+        const caches = m as unknown as {_blocks(f: VolumeData): unknown, _emptySpace: Map<VolumeData, unknown>}
+        caches._blocks(d)
+        expect(caches._emptySpace.size).toBe(1)
+        d.dispose()
+        expect(caches._emptySpace.size).toBe(0)
+        m.dispose()
+    })
+
+    test('a map built for other settings is pending, also for a volume that got no budget', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(d, {material: m})
+        const {minMax, emptySpace} = (m as any)._blocks(d)
+        ;(minMax as any)._built = true
+        ;(m as any)._setEmptySpaceParams(d, emptySpace)
+        ;(emptySpace as any)._built = true
+        ;(emptySpace as any)._minMaxVersion = minMax.version
+        expect(m.isDerivedPending(o)).toBe(false)
+        m.transferFunction.opacityPoints = [[0, 0], [0.5, 0], [1, 1]]
+        m.transferFunction.setDirty()
+        expect(m.isDerivedPending(o)).toBe(true)
+    })
+})

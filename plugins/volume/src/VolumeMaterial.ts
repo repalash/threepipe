@@ -122,6 +122,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             for (const m of this._emptySpace.values()) m.dispose()
             this._emptySpace.clear()
         }
+        if (this._fieldDisposeListeners) {
+            for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
+            this._fieldDisposeListeners.clear()
+        }
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this
@@ -356,6 +360,21 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     // one map per field (a shared material can draw several)
     private _emptySpace = new Map<VolumeData, EmptySpaceMap>()
+    // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
+    private _fieldDisposeListeners = new Map<VolumeData, () => void>()
+
+    private _watchField(field: VolumeData) {
+        if (this._fieldDisposeListeners.has(field)) return
+        const listener = () => {
+            field.events.removeEventListener('dispose', listener)
+            this._fieldDisposeListeners.delete(field)
+            this._emptySpace.get(field)?.dispose()
+            this._emptySpace.delete(field)
+            if (this._lastField === field) this._lastField = undefined
+        }
+        field.events.addEventListener('dispose', listener)
+        this._fieldDisposeListeners.set(field, listener)
+    }
 
     constructor(parameters?: {field?: VolumeData, mode?: VolumeRenderMode, preset?: string}) {
         super()
@@ -512,6 +531,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (!emptySpace) {
             emptySpace = new EmptySpaceMap(minMax)
             this._emptySpace.set(field, emptySpace)
+            this._watchField(field)
         }
         return {minMax, emptySpace}
     }
@@ -575,7 +595,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
             if (!minMax.ready) return true
-            if (this._usesEmptySpaceMap() && !emptySpace.ready) return true
+            if (this._usesEmptySpaceMap()) {
+                // the current settings first: a map built for others is not ready (the volume may have had no budget
+                // this frame, so updateDerived did not set them)
+                this._setEmptySpaceParams(field, emptySpace)
+                if (!emptySpace.ready) return true
+            }
         }
         return this.gradientTexture && !GradientField.of(field).ready
     }
