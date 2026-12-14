@@ -658,6 +658,29 @@ describe('ViewerActions without a viewer', () => {
         unbind()
     })
 
+    test('Tab on a control with the focus from the keyboard moves the focus; after a mouse click on it, Tab runs the action', () => {
+        const next = action('next', {shortcut: 'Tab'})
+        const unbind = new ViewerActions().register([next])
+        let keyboard = true
+        const button: any = {tagName: 'BUTTON', nodeType: 1, matches: (sel: string) => sel === ':focus-visible' && keyboard, closest: (sel: string) => sel.split(', ').includes('button') ? button : null}
+        expect(pressIn(button, 'Tab', 'Tab').defaultPrevented).toBe(false)
+        keyboard = false
+        expect(pressIn(button, 'Tab', 'Tab').defaultPrevented).toBe(true)
+        // Enter follows a focused link and runs a menu item: no action takes it
+        const enter = action('enter', {shortcut: 'Enter'})
+        const unbindEnter = new ViewerActions().register([enter])
+        for (const sel of ['a[href]', '[role="menuitem"]']) {
+            const el: any = {tagName: 'A', nodeType: 1, closest: (s: string) => s.split(', ').includes(sel) ? el : null}
+            expect(pressIn(el, 'Enter', 'Enter').defaultPrevented).toBe(false)
+        }
+        expect(enter.run).not.toHaveBeenCalled()
+        unbindEnter()
+        // the canvas or a div with the focus is no control: the action runs
+        expect(pressIn({tagName: 'CANVAS', nodeType: 1, closest: () => null}, 'Tab', 'Tab').defaultPrevented).toBe(true)
+        expect(next.run).toHaveBeenCalledTimes(2)
+        unbind()
+    })
+
     test('a focused widget that uses the arrow keys (a tree) keeps them, also from a capture action when the viewer container is the body', () => {
         const viewer = fakeViewer()
         viewer.container = {isConnected: true, contains: () => true} // the body: every element is in it

@@ -112,6 +112,7 @@ export function setupEditorCameraUi(viewer: ThreeViewer, camera: EditorCameraPlu
     const onKey = (e: KeyboardEvent) => {
         if (e.key !== 'Escape' || !root.classList.contains('ecu-open')) return
         e.preventDefault()
+        e.stopPropagation()
         setOpen(false)
     }
     document.addEventListener('keydown', onKey)
