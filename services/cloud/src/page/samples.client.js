@@ -597,11 +597,15 @@ async function startModel(a, token) {
         // only the files pinned in the catalog run: each one hashed before the module is imported
         await verifyGenerator(a.gen)
         if (token !== stageToken) return
-        const plugin = viewer.addPluginSync(T.RuntimeGeneratorPlugin)
+        // this stage's viewer: a switch of asset meanwhile disposes it and makes the next stage's
+        const v = viewer
+        const webgi = await import('@threepipe/webgi-plugins')
+        if (token !== stageToken) return
+        const plugin = v.addPluginSync(T.RuntimeGeneratorPlugin)
         // only the folder of this module, whose files were just checked against their hashes
         plugin.trustedUrls = [new URL('./', a.gen.url).href]
-        plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')
-        const root = await viewer.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
+        plugin.provided['@threepipe/webgi-plugins'] = webgi
+        const root = await v.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
         if (token !== stageToken) return
         if (!root) throw new Error('the generator did not load')
         const module = await plugin.module(a.gen.url)
