@@ -135,3 +135,32 @@ test('the ray noise follows renderManager.stableNoise: fixed while moving with i
     expect(seed(rm(false, 0, 100))).not.toBe(seed(rm(false, 0, 101)))
     expect(seed(rm(false, 0, 4096 + 7))).toBe(7)
 })
+
+test('prefiltered roughness: a define for the pass and the materials, the blur chain of the last frame in its uniforms', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, true)
+    expect(pass.material.defines.SSR_PREFILTERED).toBe('0')
+    pass.prefilteredRoughness = true
+    expect(pass.material.defines.SSR_PREFILTERED).toBe('1')
+    expect(pass.materialExtension.extraDefines.SSR_PREFILTERED()).toBe('1')
+    // the materials share the uniforms of the pass
+    for (const k of ['tLastFrameBlur', 'ssrBlurStepVariance', 'ssrBlurMaxLod', 'ssrBlurScale'])
+        expect(pass.materialExtension.extraUniforms[k]).toBe(pass.material.uniforms[k])
+    pass.prefilteredBlurScale = 0.75
+    expect(pass.material.uniforms.ssrBlurScale.value).toBe(0.75)
+
+    // the chain of the last frame is written before the render, also for the inline trace
+    const chain = {texture: {mipmaps: new Array(11)}}
+    const blur = {render: vi.fn(() => chain), stepVariance: 1.3, dispose: vi.fn()}
+    ;(pass as any).blurPass = blur
+    const lastFrame = {}
+    pass.lastFrameTarget = () => lastFrame
+    pass.render({renderManager: {}}, undefined, undefined, 0, false)
+    expect(blur.render).toHaveBeenCalledWith(expect.anything(), lastFrame)
+    expect(pass.material.uniforms.tLastFrameBlur.value).toBe(chain.texture)
+    expect(pass.material.uniforms.ssrBlurStepVariance.value).toBe(1.3)
+    expect(pass.material.uniforms.ssrBlurMaxLod.value).toBe(10)
+    // no chain (no last frame yet): the shader reads the last frame unblurred
+    pass.lastFrameTarget = () => undefined
+    pass.render({renderManager: {}}, undefined, undefined, 0, false)
+    expect(pass.material.uniforms.ssrBlurMaxLod.value).toBe(-1)
+})
