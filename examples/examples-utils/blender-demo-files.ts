@@ -71,12 +71,13 @@ interface ParsedBlend {
 }
 
 /**
- * The name of the camera Blender renders the file's active scene with, if it has one. The active scene is the one
- * open when the file was saved (`FileGlobal.curscene`); a file can hold several.
+ * The name of the camera Blender renders a scene with, if it has one: the scene named `sceneName` (the importer's
+ * `scene` option), else the one open when the file was saved (`FileGlobal.curscene`); a file can hold several.
  */
-export function sceneCameraName(blend: ParsedBlend): string | undefined {
+export function sceneCameraName(blend: ParsedBlend, sceneName?: string): string | undefined {
     const scenes = blend.objects.Scene ?? []
-    const current = blend.objects.FileGlobal?.[0]?.curscene
+    const named = sceneName ? scenes.find(s => s.aname === sceneName) : undefined
+    const current = named ?? blend.objects.FileGlobal?.[0]?.curscene
     const scene = scenes.includes(current) ? current : scenes.find(s => s.camera) ?? scenes[0]
     return scene?.camera?.aname
 }

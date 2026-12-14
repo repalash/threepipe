@@ -110,7 +110,7 @@ function onLoaded(root: IObject3D | undefined, start: number) {
     applyLighting()
     showScenes()
     const center = new Box3().setFromObject(root).getCenter(new Vector3())
-    view = blenderCameraView(root, parsed ? sceneCameraName(parsed) : undefined, center)
+    view = blenderCameraView(root, parsed ? sceneCameraName(parsed, state.scene || undefined) : undefined, center)
     showBlenderView()
     credit.replaceChildren(...state.file ? [creditLine(state.file)] : [])
     showNotes()

@@ -261,7 +261,10 @@ function renderObjects() {
             else collapsed.add(k)
             render()
         }
-        twist.addEventListener('click', toggle)
+        twist.addEventListener('click', (e) => {
+            e.stopPropagation() // the row toggles too: one toggle per click
+            toggle()
+        })
         row.addEventListener('click', toggle)
         const ic = el('span', 'bi-icon bi-icon-collection')
         ic.innerHTML = icon('collection')
