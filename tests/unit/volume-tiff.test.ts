@@ -1,0 +1,75 @@
+import {describe, expect, test} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import * as geotiff from 'geotiff'
+import {GeoTiffModule, isTiffStack, readTiffTexture, readTiffVolume, stackPages, tiffLayout} from '../../plugins/volume/src/loaders/tiff'
+
+const lib = geotiff as unknown as GeoTiffModule
+const dir = join(__dirname, 'fixtures/tiff')
+const buffer = (p: string) => {
+    const b = readFileSync(join(dir, p))
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer
+}
+// what tifffile wrote, see fixtures/tiff/make.py
+interface Expect {size: number[], spacing: number[], units: string, frame: number, probe: number[], v: number, min: number, max: number, rgb?: number[]}
+const expected = JSON.parse(readFileSync(join(dir, 'expect.json'), 'utf8')) as Record<string, Expect>
+// image position (x, y, z) -> index in the volume (the rows are stored bottom up)
+const at = (e: Expect, d: {data: any}) => {
+    const [x, y, z] = e.probe, [w, h] = e.size
+    return d.data[z * w * h + (h - 1 - y) * w + x]
+}
+
+describe('TIFF', () => {
+    for (const name of ['stack.ome.tif', 'hyper.tif', 'pages.tif']) {
+        test(`${name}: layout, size, spacing and values as tifffile wrote them`, async() => {
+            const e = expected[name]
+            const tiff = await lib.fromArrayBuffer(buffer(name))
+            const layout = await tiffLayout(tiff)
+            expect(isTiffStack(layout)).toBe(true)
+            const d = await readTiffVolume(tiff, {frame: e.frame}, layout)
+            expect(d.size).toEqual(e.size)
+            d.spacing.forEach((s, i) => expect(s).toBeCloseTo(e.spacing[i], 5))
+            expect(d.units).toBe(e.units)
+            expect(at(e, d)).toBeCloseTo(e.v, 5)
+            expect(d.valueRange[0]).toBeCloseTo(e.min, 5)
+            expect(d.valueRange[1]).toBeCloseTo(e.max, 5)
+        })
+    }
+
+    test('layout kinds and fields', async() => {
+        const ome = await tiffLayout(await lib.fromArrayBuffer(buffer('stack.ome.tif')))
+        expect([ome.kind, ome.sizeZ, ome.sizeC, ome.sizeT]).toEqual(['ome', 4, 2, 2])
+        const ij = await tiffLayout(await lib.fromArrayBuffer(buffer('hyper.tif')))
+        expect([ij.kind, ij.sizeZ, ij.sizeC, ij.sizeT]).toEqual(['imagej', 4, 3, 1])
+        expect(ij.page(1, 2, 0)).toBe(5) // channels fastest
+        await expect(readTiffVolume(await lib.fromArrayBuffer(buffer('stack.ome.tif')), {frame: 4})).rejects.toThrow(/out of/)
+    })
+
+    test('a single image is a texture, the right way up', async() => {
+        const e = expected['single.tif']
+        const tiff = await lib.fromArrayBuffer(buffer('single.tif'))
+        expect(isTiffStack(await tiffLayout(tiff))).toBe(false)
+        const tex = await readTiffTexture(tiff)
+        expect([tex.image.width, tex.image.height]).toEqual(e.size)
+        const [x, y] = e.probe, [w, h] = e.size
+        const o = ((h - 1 - y) * w + x) * 4
+        expect(Array.from((tex.image.data as Uint8Array).slice(o, o + 4))).toEqual([...e.rgb!, 255])
+        expect(tex.colorSpace).toBe('srgb')
+    })
+
+    test('numbered slices make one stack', async() => {
+        const e = expected.slices
+        const pages = []
+        let layout
+        for (let k = 1; k <= 4; k++) {
+            const t = await lib.fromArrayBuffer(buffer(`slices/slice_00${k}.tif`))
+            layout ??= await tiffLayout(t)
+            const r = await (await t.getImage(0)).readRasters({samples: [0]})
+            pages.push(Array.isArray(r) ? r[0] : r)
+        }
+        const d = stackPages(pages as any, {...layout!, sizeZ: 4})
+        expect(d.size).toEqual(e.size)
+        expect(at(e, d)).toBe(e.v)
+        expect(d.data).toBeInstanceOf(Int16Array)
+    })
+})

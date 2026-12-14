@@ -1,0 +1,49 @@
+# Makes the TIFF test files with tifffile: pip install tifffile numpy, then python3 make.py in this folder.
+# expect.json: the value of each file at an image position (x, y, z) of the volume the test reads, and its size and
+# spacing: the reference for tests/unit/volume-tiff.test.ts.
+import json
+import os
+import numpy as np
+import tifffile
+
+rng = np.random.default_rng(4)
+out = {}
+X, Y, Z = 12, 10, 4
+
+
+def record(name, vol, spacing, units, frame=0):
+    """vol: z, y, x (the volume read with fieldIndex = frame)"""
+    out[name] = {'size': [X, Y, vol.shape[0]], 'spacing': spacing, 'units': units, 'frame': frame,
+                 'probe': [4, 3, 2], 'v': float(vol[2, 3, 4]), 'min': float(vol.min()), 'max': float(vol.max())}
+
+
+# OME-TIFF, T=2 C=2 Z=4, zlib compressed, physical sizes in micrometres; the test reads t=1, c=1 (frame 3)
+ome = rng.integers(0, 60000, (2, 2, Z, Y, X)).astype(np.uint16)
+tifffile.imwrite('stack.ome.tif', ome, ome=True, compression='zlib',
+                 metadata={'axes': 'TCZYX', 'PhysicalSizeX': 0.5, 'PhysicalSizeY': 0.6, 'PhysicalSizeZ': 2.0})
+record('stack.ome.tif', ome[1, 1], [0.5, 0.6, 2.0], 'um', frame=3)
+
+# ImageJ hyperstack, T=1 Z=4 C=3 (ImageJ order TZCYX), spacing 1.5 micron, resolution 2 pixels per micron
+ij = rng.integers(0, 255, (1, Z, 3, Y, X)).astype(np.uint8)
+tifffile.imwrite('hyper.tif', ij, imagej=True, resolution=(2.0, 2.0), metadata={'axes': 'TZCYX', 'spacing': 1.5, 'unit': 'micron'})
+record('hyper.tif', ij[0, :, 2], [0.5, 0.5, 1.5], 'um', frame=2)
+
+# plain pages, float32, no metadata
+pages = rng.random((Z, Y, X)).astype(np.float32)
+tifffile.imwrite('pages.tif', pages, photometric='minisblack', metadata=None)  # one page per slice
+record('pages.tif', pages, [1, 1, 1], 'px')
+
+# a single RGB image: a texture
+rgb = rng.integers(0, 255, (Y, X, 3)).astype(np.uint8)
+tifffile.imwrite('single.tif', rgb, photometric='rgb', metadata=None)
+out['single.tif'] = {'size': [X, Y], 'rgb': [int(c) for c in rgb[3, 4]], 'probe': [4, 3]}
+
+# numbered single-page slices (a folder of them), int16
+os.makedirs('slices', exist_ok=True)
+sl = rng.integers(-1000, 1000, (Z, Y, X)).astype(np.int16)
+for k in range(Z):
+    tifffile.imwrite('slices/slice_%03d.tif' % (k + 1), sl[k], metadata=None)
+record('slices', sl, [1, 1, 1], 'px')
+
+json.dump(out, open('expect.json', 'w'), indent=1)
+print({k: v['size'] for k, v in out.items()})

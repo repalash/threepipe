@@ -3,6 +3,7 @@
     "description": "Volume rendering for Threepipe: scans, microscopy, simulation data and effects as scene objects, with transfer functions and presets.",
     "version": "0.1.0",
     "devDependencies": {
+        "geotiff": "^3.0.5"
     },
     "dependencies": {
         "dicom-parser": "^1.8.21",
