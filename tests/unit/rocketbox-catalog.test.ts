@@ -200,7 +200,8 @@ describe('rocketbox a/ folders', () => {
         ]
         // UTF-16 order would put U+1F600 (a surrogate pair, 0xD83D) before U+FFFD; UTF-8 puts it after (0xF0 > 0xEF)
         const manifest = `a.glb\t${'a'.repeat(64)}\t1\nb.glb\t${'b'.repeat(64)}\t2\n�.glb\t${'d'.repeat(64)}\t4\n\u{1F600}.glb\t${'c'.repeat(64)}\t3\n`
-        const id = crypto.createHash('sha256').update(manifest).digest('hex').slice(0, 8)
+        // the first 16 hex (services/cloud/src/limits.ts ASSET_FOLDER_ID_HEX)
+        const id = crypto.createHash('sha256').update(manifest).digest('hex').slice(0, 16)
         expect(rb.folderId(files)).toBe(id)
         expect(rb.folderId([...files].reverse())).toBe(id)
         expect(rb.resolutionOf(2048)).toBe('2k')
