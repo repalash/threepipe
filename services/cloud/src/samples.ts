@@ -24,13 +24,16 @@ const BASE_HEADERS = {
     'x-frame-options': 'DENY',
 }
 /**
- * Scripts: this origin only (the page, ui.js, /samples/lib/), WebAssembly (the decoders) and the import map by its hash;
+ * Scripts: this origin (the page, ui.js, /samples/lib/), WebAssembly (the decoders), the import map by its hash, and the
+ * files host's a/ prefix: a generator module and its chunks, pinned by sha256 in the catalog and checked by the page
+ * before it imports them (samples.client.js verifyGenerator; a/ files are never written over);
  * workers from this origin or a blob (the Draco and Basis decoders' workers, made from their scripts in /samples/lib/);
  * asset files and previews from any https host.
  */
-const policy = (mapHash: string) => [
+const policy = (mapHash: string, filesA: string) => [
     'default-src \'none\'',
-    `script-src 'self' 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
+    // + the files host's a/ (immutable): pinned generator modules, each hashed by the page before it is imported
+    `script-src 'self'${filesA ? ' ' + filesA : ''} 'wasm-unsafe-eval' 'sha256-${mapHash}'`,
     'worker-src \'self\' blob:',
     'style-src \'self\'',
     'img-src \'self\' https: data: blob:',
@@ -52,8 +55,11 @@ function samplesPage(c: Context<CloudEnv>) {
         if (!r.ok) throw new Error(`the page's scripts are not built (samples-lib/manifest.json: ${r.status}; npm run build:samples)`)
         const manifest = await r.json<Manifest>()
         const map = JSON.stringify(manifest.importmap)
+        // the a/ prefix of the files host; locally /_files/a/ on this origin ('self' covers it, whatever host the browser used)
+        const filesA = c.env.FILES_HOST ? `https://${c.env.FILES_HOST}/a/` : '/_files/a/'
         const html = SAMPLES.replace('<script type="importmap"></script>', () => `<script type="importmap">${map}</script>`)
-        return {html, csp: policy(base64(await sha256(map))), etag: await etagOf(html), commit: manifest.commit}
+            .replace('<meta name="files-a" content="">', () => `<meta name="files-a" content="${filesA}">`)
+        return {html, csp: policy(base64(await sha256(map)), c.env.FILES_HOST ? filesA : ''), etag: await etagOf(html), commit: manifest.commit}
     })().catch(e => { page = undefined; throw e })
 }
 

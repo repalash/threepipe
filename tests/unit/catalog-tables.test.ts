@@ -8,6 +8,12 @@ import {describe, expect, it} from 'vitest'
 import * as tables from '../../scripts/sample-assets/catalog-tables.mjs'
 // @ts-expect-error a script module without types
 import {migrateRows, relationOf} from '../../scripts/sample-assets/migrate-schema.mjs'
+// @ts-expect-error a script module without types
+import {generatorOf, importsOf} from '../../scripts/sample-assets/generators.mjs'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
 
 const {toAsset, fileShape, mapsVariants, singleFileDefault, spdxOf, statusOf, normaliseTags, assetProblems, linkProblems, licenceTerms, withLinks, writeBatches} = tables
 
@@ -125,6 +131,11 @@ describe('migrateRows', () => {
         expect(migrateRows(rows, []).links).toEqual(m.links)
         expect(m.rows.find((r: any) => r.id === 'demos-webgi-lights-only-env').source).toBe('threepipe')
     })
+    it('turns authors written as plain names into objects', () => {
+        const m = migrateRows([old('ambientcg', 'Tiles1', {authors: JSON.stringify(['ambientCG']), license: 'CC0-1.0'})], [])
+        expect(JSON.parse(m.rows[0].authors)).toEqual([{name: 'ambientCG', role: 'author', kind: 'organisation'}])
+        expect(toAsset(m.rows[0], {keepCreated: true}).problems).toEqual([])
+    })
     it('renames relations, drops the texture links and lists the ids it drops', () => {
         const rows = [old('models', 'a'), old('models', 'b'), {...old('models', 'texture-1'), kind: 'texture', tags: JSON.stringify(['embedded', 'baseColor'])}]
         const links = [{id: 'l1', from_asset: 'models/a', relation: 'variant-of', to_asset: 'models/b'}, {id: 'l2', from_asset: 'models/a', relation: 'uses', to_asset: 'models/texture-1'}]
@@ -149,5 +160,26 @@ describe('writing with links', () => {
         expect(at('x')).toBe(at('y'))
         expect(batches.every((b: any[]) => b.length <= 100)).toBe(true)
         expect(written.find((a: any) => a.name === 'page').links).toEqual([{relation: 'uses', asset: 's/x'}])
+    })
+})
+
+describe('generators, pinned by hash', () => {
+    it('names the module and every chunk it imports with their sha256', async() => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gen-'))
+        fs.mkdirSync(path.join(dir, 'chunks'))
+        const files: Record<string, string> = {
+            'model-oak.js': 'import { n as e } from "./chunks/prop-A.js";\nexport const generate = e',
+            'chunks/prop-A.js': 'import "./util-B.js"; export const n = 1; const lazy = () => import("./lazy-C.js")',
+            'chunks/util-B.js': 'export {}', 'chunks/lazy-C.js': 'export {}',
+        }
+        for (const [f, code] of Object.entries(files)) fs.writeFileSync(path.join(dir, f), code)
+        const hash = (f: string) => crypto.createHash('sha256').update(files[f]).digest('hex')
+        expect(importsOf(files['chunks/prop-A.js'])).toEqual(['./util-B.js', './lazy-C.js'])
+        const g = await generatorOf({base: 'https://files.threepipe.org/a/0123456789abcdef/', prefix: 'model-', dir}, 'oak', 3)
+        expect(g).toEqual({url: 'https://files.threepipe.org/a/0123456789abcdef/model-oak.js', sha256: hash('model-oak.js'), load_as: 'tpgen', seed: 3, chunks: [
+            {url: 'https://files.threepipe.org/a/0123456789abcdef/chunks/prop-A.js', sha256: hash('chunks/prop-A.js')},
+            {url: 'https://files.threepipe.org/a/0123456789abcdef/chunks/util-B.js', sha256: hash('chunks/util-B.js')},
+            {url: 'https://files.threepipe.org/a/0123456789abcdef/chunks/lazy-C.js', sha256: hash('chunks/lazy-C.js')},
+        ]})
     })
 })

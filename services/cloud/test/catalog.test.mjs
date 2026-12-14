@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {authorsProblem, httpUrl, metadataUrlProblem, normTag, pickFile, spdxLicense, tagProblem} from '../src/catalogRules.ts'
+import {authorsProblem, generatorProblem, httpUrl, metadataUrlProblem, normTag, pickFile, spdxLicense, tagProblem} from '../src/catalogRules.ts'
 
 test('normTag: trimmed, one space, lower case, NFC', () => {
     assert.equal(normTag('  Pedestrian   crossing '), 'pedestrian crossing')
@@ -68,4 +68,15 @@ test('pickFile: variants, levels of detail and versions', () => {
     const noDefault = files.map(x => ({...x, is_default: 0}))
     assert.equal(pickFile(noDefault, want({format: 'glb'})).url, 'v10')
     assert.equal(pickFile(files, want({format: 'blend'})).url, 'blend')
+})
+
+test('generatorProblem: a module pinned by hash, with its chunks', () => {
+    const h = 'a'.repeat(64)
+    assert.equal(generatorProblem(undefined), '')
+    assert.equal(generatorProblem({url: 'https://files.threepipe.org/a/0123456789abcdef/model-x.js', sha256: h, seed: 1}), '')
+    assert.equal(generatorProblem({url: 'https://f/a/m.js', sha256: h, chunks: [{url: 'https://f/a/chunks/c.js', sha256: h}]}), '')
+    assert.match(generatorProblem({url: 'https://f/a/m.js'}), /sha256/)
+    assert.match(generatorProblem({url: 'https://f/a/m.js', sha256: 'ABC'}), /sha256/)
+    assert.match(generatorProblem({url: 'https://f/a/m.js', sha256: h, chunks: [{url: 'https://f/a/c.js'}]}), /chunks/)
+    assert.match(generatorProblem('x'), /url, sha256/)
 })
