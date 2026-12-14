@@ -48,7 +48,8 @@ const lit = JSON.stringify // a string in a line of code
 /** The threepipe code that loads a generator with these parameters */
 function genCall(url, params, seed) {
     const p = Object.keys(params).length ? ', params: ' + JSON.stringify(params) : ''
-    return 'viewer.addPluginSync(GeneratorPlugin)\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
+    // a module from an a/ folder runs only when its folder is trusted (GeneratorPlugin.trustedUrls: anyone can upload to a/)
+    return 'const generators = viewer.addPluginSync(GeneratorPlugin)\ngenerators.trustedUrls.push(' + lit(new URL('./', url).href) + ')\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
 }
 /**
  * Generator modules run on this page only pinned by hash (Palash, 2026-12-14: "pin by hash, run on the page"): the
@@ -588,7 +589,8 @@ async function startModel(a, token) {
         await verifyGenerator(a.gen)
         if (token !== stageToken) return
         const plugin = viewer.addPluginSync(T.GeneratorPlugin)
-        plugin.trustedOrigins = [new URL(FILES_A, location.href).origin]
+        // only the folder of this module, whose files were just checked against their hashes
+        plugin.trustedUrls = [new URL('./', a.gen.url).href]
         plugin.provided['@threepipe/webgi-plugins'] = await import('@threepipe/webgi-plugins')
         const root = await viewer.load(a.gen.url, {fileExtension: 'tpgen', seed: a.gen.seed})
         if (token !== stageToken) return
