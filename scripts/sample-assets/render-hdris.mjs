@@ -40,7 +40,8 @@ const {values: args} = parseArgs({options: {
 }})
 if (!args.out || !args.page) throw new Error('--out and --page are needed')
 const FILES = 'https://files.threepipe.org'
-const DONE = '.rendered'
+// its own marker: render-catalog's `.rendered` in the same folder says the videos are done, not these stills
+const DONE = '.rendered-hdri'
 const EXPOSURE = 1.6
 // the most light an open floor shows in the strip: Poly Haven's rural_asphalt_road (a midday sun, open-floor luminance
 // 1.773) at 1.6. A HDRI exposed from its brightness (ambientCG) can be much brighter on an open floor than in its
