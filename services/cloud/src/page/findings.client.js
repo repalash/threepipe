@@ -84,21 +84,24 @@ async function load() {
 }
 /* the text of every text file, F_CONCURRENCY at a time; the list and the open file draw again as they come. A file read
  * before is read again when its etag in the list changed (overwritten at the same path) */
+let textsGen = 0
 async function readTexts() {
+    // a later reload supersedes this one: its reads (of newer versions, maybe) are the ones kept; this one's stop
+    const gen = ++textsGen
     const todo = (S.files || []).filter(f => f.text && S.texts.get(f.path)?.etag !== f.etag)
     S.loading = todo.length; S.loaded = 0; S.failed = 0
     let i = 0, last = 0
     const one = async f => {
-        try {
-            const b = await api(textUrl(f.path), {cache: 'no-cache'})
-            const text = await b.text()
-            S.texts.set(f.path, {text, lower: text.toLowerCase(), info: null, etag: f.etag})
-            S.errors.delete(f.path)
-        } catch (e) { S.failed++; S.errors.set(f.path, String(e.message || e)) } // the panel says why (a file over the size limit, ...)
+        let text, error
+        try { text = await (await api(textUrl(f.path), {cache: 'no-cache'})).text() } catch (e) { error = String(e.message || e) }
+        if (gen !== textsGen) return
+        if (error === undefined) { S.texts.set(f.path, {text, lower: text.toLowerCase(), info: null, etag: f.etag}); S.errors.delete(f.path) }
+        else { S.failed++; S.errors.set(f.path, error) } // the panel says why (a file over the size limit, ...)
         S.loaded++
         if (S.loaded === S.loading || Date.now() - last > 250) { last = Date.now(); render(); if (S.open === f.path) drawFile() }
     }
-    await Promise.all(Array.from({length: Math.min(F_CONCURRENCY, todo.length)}, async() => { while (i < todo.length) await one(todo[i++]) }))
+    await Promise.all(Array.from({length: Math.min(F_CONCURRENCY, todo.length)}, async() => { while (i < todo.length && gen === textsGen) await one(todo[i++]) }))
+    if (gen !== textsGen) return
     render(); if (S.open) drawFile()
 }
 
