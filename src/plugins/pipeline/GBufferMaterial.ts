@@ -119,9 +119,11 @@ export class GBufferMaterial extends ShaderMaterial2 {
         }
 
         // the alpha of the material, also for a GBuffer material set on the object (customGBufferMaterial): the pixels
-        // that the material cuts (its map and alphaMap alpha under alphaTest) are not written, as in the render
+        // that the material cuts (its opacity times its map and alphaMap alpha, under alphaTest or alphaHash) are not
+        // written, as in the render
         setMap('map')
         setMap('alphaMap')
+        this.uniforms.opacity.value = material.opacity ?? 1
         // the alpha test of the material: none with alphaTest 0, as in the render (an opaque material ignores the alpha of
         // its texture). A flags-only draw (an overlay, drawn with blending) always leaves out the pixels with an alpha of
         // about 0, which add no colour
@@ -299,6 +301,7 @@ export class GBufferMaterial extends ShaderMaterial2 {
         this.uniforms.map.value = null
         this.side = DoubleSide
         this.uniforms.alphaMap.value = null
+        this.uniforms.opacity.value = 1
         this.alphaTest = 0.001
         this.alphaHash = false
 

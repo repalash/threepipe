@@ -12,8 +12,9 @@ name: Publish packages to npm
 
 on:
   push:
-    # next: prereleases of dev under the dist-tag `next`; lane/rNNN: a three.js upgrade lane under its own dist-tag
-    # (channel-guard below)
+    # master: releases (a push publishes only versions not on npm yet, so versions change only in a release pull
+    # request); next: prereleases of master under the dist-tag `next`; lane/rNNN: a three.js upgrade lane under its
+    # own dist-tag (channel-guard below)
     branches: ["master", "next", "lane/r*"]
   workflow_dispatch:
 
@@ -31,7 +32,7 @@ jobs:
   #   or a lane that was merged by mistake stops here)
   # - next: a prerelease with publishConfig.tag `next`
   # - lane/rNNN: a prerelease with publishConfig.tag `three-rNNN`
-  # Any other branch (a manual run on dev) publishes nothing.
+  # Any other branch (a manual run on a feature branch) publishes nothing.
   # A lane whose pinned three-modded or three-types-modded release candidate is not on npm yet cannot install, so its
   # release is skipped (a notice, no failure, no approval or review) until that rc is published.
   channel-guard:
@@ -93,7 +94,7 @@ jobs:
     permissions:
       contents: write # tags
       id-token: write # npm trusted publishing
-    uses: repalash/release-tools/.github/workflows/npm-release.yml@v1
+    uses: repalash/release-tools/.github/workflows/npm-release.yml@31a561ea1892990f5128d62fde65406afb2ae3ed # main after repalash/release-tools#12
     with:
       packages: . plugins/* !plugins/plugin-template-*
       build: npm ci

@@ -67,6 +67,8 @@ R=$(curl -s -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v1.txt "$CU
 [ "$(curl -sI "$CURL?fresh=1" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)" = "$E1" ] && ok "the files host serves the same etag" || bad "served etag"
 E2=$(curl -s -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v2.txt "$CU" | j "['etag']")
 [ -n "$E2" ] && [ "$E2" != "$E1" ] && [ "$(code -X PUT -H "$H" -H "if-match: $E1" --data-binary @$TMP/v3.txt "$CU")" = "412" ] && [ "$(curl -s "$CURL?fresh=2")" = "v2" ] && ok "if-match: writes over that version only; a stale etag gets 412 and changes nothing" || bad "if-match ($E1 -> $E2)"
+E3=$(curl -s -X PUT -H "$H" -H "if-match: W/$E2" --data-binary @$TMP/v3.txt "$CU" | j "['etag']")
+[ -n "$E3" ] && [ "$E3" != "$E2" ] && [ "$(curl -s "$CURL?fresh=weak")" = "v3" ] && ok "if-match: the weak etag of a compressed response (W/...) matches its file" || bad "weak if-match (W/$E2)"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: "x"' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && [ "$(code -X PUT -H "$H" -H 'if-match: abc' --data-binary @$TMP/v3.txt "$CU")" = "400" ] && ok "bad condition headers -> 400" || bad "condition headers"
 curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-match: *' --data-binary @$TMP/v3.txt "$CU")" = "412" ] && ok "if-match *: a removed file counts as none" || bad "if-match * over a tombstone"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
@@ -465,6 +467,9 @@ B=$(burst 8 -H "$AH" "$CQ"); [ "$B" = "200 200 200 200 200 200 200 200 " ] && ok
 B=$(burst 6 -H "$H0" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: a member over USER_RL -> 429" || bad "enforce member: $B"
 B=$(burst 11 -H "Authorization: Bearer $TS" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 200 200 200 200 200 429 " ] && ok "enforce: staff get STAFF_RL after USER_RL" || bad "enforce staff: $B"
 B=$(burst 6 "$PURL"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: the files host over FILES_RL -> 429" || bad "enforce files: $B"
+# the sender (src/env.ts ipSender): an IPv4-mapped IPv6 address is its IPv4 client, in any spelling, not one key for all
+B="$(burst 5 -H 'cf-connecting-ip: ::ffff:198.51.100.1' "$CQ")$(code -H 'cf-connecting-ip: 198.51.100.1' "$CQ") $(code -H 'cf-connecting-ip: ::FFFF:C633:6401' "$CQ") $(code -H 'cf-connecting-ip: ::ffff:198.51.100.2' "$CQ") $(code -H 'cf-connecting-ip: 64:ff9b::198.51.100.3' "$CQ")"
+[ "$B" = "200 200 200 200 200 429 429 200 200" ] && ok "enforce: IPv4-mapped and NAT64 senders are keyed by their IPv4 address" || bad "enforce mapped IPv4: $B"
 grep -q '"rate_limit":"PUBLIC_DB_RL","mode":"enforce"' "$TMP/dev2.log" && ok "enforce: logged too" || bad "enforce log: $(grep rate_limit "$TMP/dev2.log" | tail -2)"
 echo "failures: $FAILS"
 # what the worker logged, to see why a check failed

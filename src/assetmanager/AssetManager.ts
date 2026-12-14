@@ -580,9 +580,12 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
         }
     }
 
+    /**
+     * Adds a glTF extension to every new GLTFLoader2 and to the glTF exporters. An extension with the same name is
+     * replaced, its export hook included.
+     */
     registerGltfExtension(ext: AssetManager['gltfExtensions'][number]) {
-        const ext1 = this.gltfExtensions.findIndex(e => e.name === ext.name)
-        if (ext1 >= 0) this.gltfExtensions.splice(ext1, 1)
+        this.unregisterGltfExtension(ext.name)
         this.gltfExtensions.push(ext)
         this._gltfExporter.extensions.push(ext.export)
         const exporter2 = this.exporter.getExporter('gltf', 'glb')
@@ -590,17 +593,21 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
             exporter2.extensions?.push(ext.export)
     }
 
+    /**
+     * Removes a glTF extension added with {@link registerGltfExtension}, and its export hook from the glTF exporters.
+     * The export hook is found by reference: its function name is not the extension name.
+     */
     unregisterGltfExtension(name: string) {
         const ind = this.gltfExtensions.findIndex(e => e.name === name)
         if (ind < 0) return
-        this.gltfExtensions.splice(ind, 1)
-        const ind1 = this._gltfExporter.extensions.findIndex(e => e.name === name)
-        if (ind1 >= 0) this._gltfExporter.extensions.splice(ind1, 1)
-        const exporter2 = this.exporter.getExporter('gltf', 'glb')
-        if (exporter2?.extensions && exporter2 !== this._gltfExporter) {
-            const ind2 = exporter2.extensions.findIndex(e => e.name === name)
-            if (ind2 >= 0) exporter2.extensions?.splice(ind2, 1)
+        const [ext] = this.gltfExtensions.splice(ind, 1)
+        const remove = (list?: AssetManager['gltfExtensions'][number]['export'][]) => {
+            const i = list?.indexOf(ext.export) ?? -1
+            if (i >= 0) list!.splice(i, 1)
         }
+        remove(this._gltfExporter.extensions)
+        const exporter2 = this.exporter.getExporter('gltf', 'glb')
+        if (exporter2 && exporter2 !== this._gltfExporter) remove(exporter2.extensions)
     }
 
     // endregion
