@@ -111,16 +111,15 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      * Weight of the path inside the glass (three's thickness, scaled as three scales it) in the distance that spreads
      * the blur, next to the gap behind the glass. 'depth-aware' only.
      *
-     * Default 0, from path-traced references: with 1, a solid glass sphere (thickness 0.8) was much blurrier than the
-     * reference, with 0 closest (a thin slab hardly changes). Small-angle optics agree: the curved exit surface of a
-     * solid refocuses the spread of the first interface (for a ball, the spread on the wall is that of a thin glass at
-     * the exit, so the gap alone). A thick flat slab on a surface would need about 0.5 (the first interface turns the
-     * ray by (1 - 1 / ior) of the facet tilt).
+     * Default 0.5, from Blender Cycles references (GGX glass): a solid sphere of roughness 0.2 to 0.5, 2 cm in front of
+     * an edge, is closest with 0.5 (half the error of 0), and a 6 mm slab hardly changes. Small-angle optics agree for a
+     * flat slab: the first interface turns the ray by (1 - 1 / ior) of the facet tilt, about half the turn of the exit.
+     * (An earlier default of 0 came from three-gpu-pathtracer, whose rough transmission is not GGX.)
      */
     @uiSlider('Thickness weight', [0, 2], 0.01, (that: TransmissionPlugin) => ({hidden: () => that.mode !== 'depth-aware'}))
     @serialize()
     @onChange(TransmissionPlugin.prototype.setDirty)
-        thicknessWeight = 0
+        thicknessWeight = 0.5
 
     @uiMonitor('Depth', (that: TransmissionPlugin) => ({hidden: () => that.mode !== 'depth-aware'}))
     get depthStatus(): string {

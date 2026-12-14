@@ -50,7 +50,7 @@ Add the plugin before the materials are created (like other plugins with a mater
 | `depth-aware` (default) | the same chain | the cone of the rough surface (GGX) times the distance from the glass to the surface behind it (G-buffer depth) |
 
 - `sigma` (default 1): the standard deviation of the Gaussian of each level, in texels of the level it reads. In `depth-aware` it is a quality setting only: the level is chosen from the exact blur of the chain, so the size of the blur does not depend on it. In `gaussian` it also sets the blur of each level.
-- `thicknessWeight` (default 0, `depth-aware`): adds the path inside the glass to the distance behind it. 0 matched path-traced references best for solid glass; a thick flat slab lying on a surface needs about 0.5.
+- `thicknessWeight` (default 0.5, `depth-aware`): adds this share of the path inside the glass to the distance behind it. 0.5 matched Blender Cycles (GGX glass) best for solid glass and thick slabs.
 
 ## Refraction model
 
