@@ -17,6 +17,8 @@ import {
     TransformControlsPlugin,
     GeometryGeneratorPlugin,
     LineGeometryGenerator,
+    PathToolPlugin,
+    UndoManagerPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -27,7 +29,8 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [Object3DGeneratorPlugin, GeometryGeneratorPlugin, ObjectConstraintsPlugin, PopmotionPlugin, Object3DWidgetsPlugin, PickingPlugin, TransformControlsPlugin],
+        // PathToolPlugin: double-click the path to move its points, the model follows the new path (UndoManagerPlugin: Ctrl/Cmd+Z)
+        plugins: [Object3DGeneratorPlugin, GeometryGeneratorPlugin, ObjectConstraintsPlugin, PopmotionPlugin, Object3DWidgetsPlugin, PickingPlugin, TransformControlsPlugin, PathToolPlugin, UndoManagerPlugin],
         dropzone: false,
     })
     await viewer.setEnvironmentMap(getUrlQueryParam('env') ?? 'https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
@@ -109,6 +112,7 @@ async function init() {
     // Constraint controls
     ui.appendChild(objConstraint.uiConfig, {expanded: true})
     ui.appendChild(pathLine?.geometry?.uiConfig, {expanded: false, label: 'Line'})
+    ui.setupPluginUi(PathToolPlugin)
 
     // Position camera to get a good view of the scene
     viewer.scene.mainCamera.position.set(14, 8, 14)
