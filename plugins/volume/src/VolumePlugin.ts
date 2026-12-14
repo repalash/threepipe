@@ -132,7 +132,7 @@ export class VolumePlugin extends AViewerPluginSync {
         o.pendingFieldLinks = []
         for (const link of links) {
             try {
-                const data = await viewer.assetManager.importer.importSingle(link.filePath, {volumeDataOnly: true, fieldIndex: link.fieldIndex} as any) as unknown as VolumeData | undefined
+                const data = await viewer.assetManager.importer.importSingle(link.filePath, {volumeDataOnly: true, fieldIndex: link.fieldIndex, fieldName: link.fieldName} as any) as unknown as VolumeData | undefined
                 if (!(data as any)?.isVolumeData) {
                     console.warn('VolumePlugin: could not load the field', link.name, 'from', link.filePath)
                     continue

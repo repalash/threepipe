@@ -74,6 +74,25 @@ describe('TIFF', () => {
         expect(d.fieldIndex).toBe(3)
     })
 
+    test('OME TiffData with the default plane coordinates (review fixes #359)', async() => {
+        const fake = (tiffData: string, pages = 8) => ({
+            getImageCount: async() => pages,
+            getImage: async() => ({
+                getWidth: () => 4, getHeight: () => 4, getSamplesPerPixel: () => 1, getBitsPerSample: () => 8,
+                fileDirectory: {ImageDescription: `<OME><Image><Pixels SizeX="4" SizeY="4" SizeZ="5" SizeC="1" SizeT="1" DimensionOrder="XYZCT">${tiffData}</Pixels></Image></OME>`},
+            }),
+        }) as any
+        // the first five planes from IFDs 3 to 7 (FirstZ, FirstC, FirstT default to 0)
+        const a = await tiffLayout(fake('<TiffData IFD="3" PlaneCount="5"/>'))
+        expect([0, 1, 4].map(z => a.page(z, 0, 0))).toEqual([3, 4, 7])
+        // IFD alone: one plane
+        const b = await tiffLayout(fake('<TiffData IFD="6"/><TiffData IFD="2" FirstZ="1"/>'))
+        expect([b.page(0, 0, 0), b.page(1, 0, 0)]).toEqual([6, 2])
+        // neither: every IFD of the file, from the first
+        const c = await tiffLayout(fake('<TiffData/>', 5))
+        expect([0, 4].map(z => c.page(z, 0, 0))).toEqual([0, 4])
+    })
+
     test('numbered slices make one stack', async() => {
         const e = expected.slices
         const pages = []

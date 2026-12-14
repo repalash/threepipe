@@ -29,6 +29,15 @@ describe('FITS', () => {
         })
     }
 
+    test('the HDU read is the field name, saved and read back (review fixes #359)', () => {
+        const d = readFits(buffer('table_first.fits'))
+        expect(d.fieldName).toBe('2') // no EXTNAME: its index
+        const again = readFits(buffer('table_first.fits'), {fieldName: d.fieldName})
+        expect(Array.from(again.data as Float32Array).slice(0, 4)).toEqual(Array.from(d.data as Float32Array).slice(0, 4))
+        expect(() => readFits(buffer('table_first.fits'), {fieldName: 'NOPE'})).toThrow(/no HDU named/)
+        expect(readFits(buffer('ext_nan.fits.gz')).fieldName).toBe('SCI') // its EXTNAME
+    })
+
     test('a table is not read as an image (review fixes #359)', () => {
         expect(() => readFits(buffer('table_first.fits'), {hdu: 1})).toThrow(/TABLE, not an image/)
     })

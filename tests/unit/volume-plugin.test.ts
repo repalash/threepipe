@@ -404,7 +404,7 @@ describe('VolumeObject', () => {
         scene.add(node)
         await (volumeGLTFExtension.import({} as any) as any).afterRoot({scene, scenes: [scene]})
         expect(node.userData.rootPath).toBe('https://example.com/f.nii.gz')
-        expect(node.userData.rootPathOptions).toEqual({fieldIndex: 3})
+        expect(node.userData.rootPathOptions).toEqual({fieldIndex: 3, fieldName: ''})
     })
 
     test('a saved volume gives the loaded field its saved name and keeps the other links to load', () => {
@@ -1014,5 +1014,21 @@ describe('review fixes (#244, second pass)', () => {
         expect((m as any)._aoKey(o, o.data, renderer)).toBe(o)
         expect((m as any)._aoKey(o, o.data, {localClippingEnabled: false})).toBe(o.data)
         ao.dispose()
+    })
+})
+
+describe('review fixes (#359, second pass)', () => {
+    test('a saved field reloads with its field name (the HDU of a FITS file)', async() => {
+        const opts: any[] = []
+        const p = new VolumePlugin()
+        ;(p as any)._viewer = {assetManager: {importer: {importSingle: async(_: string, o: any) => {
+            opts.push(o)
+            return new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        }}}}
+        const o = new VolumeObject(new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'a'}))
+        o.pendingFieldLinks = [{name: 'b', filePath: 'cube.fits', fieldName: 'SCI', fieldIndex: 1}]
+        await (p as any)._loadFieldLinks(o)
+        expect(opts[0]).toMatchObject({fieldName: 'SCI', fieldIndex: 1})
+        expect(o.fields.b.fieldName).toBe('SCI')
     })
 })

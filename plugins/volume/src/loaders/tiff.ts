@@ -135,11 +135,12 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
             const other = !!uuid && !!ownUuid && uuid !== ownUuid
             const ifd = parseInt(attr(td, 'IFD') ?? '0')
             const z = parseInt(attr(td, 'FirstZ') ?? '0'), c = parseInt(attr(td, 'FirstC') ?? '0'), t = parseInt(attr(td, 'FirstT') ?? '0')
-            const planes = parseInt(attr(td, 'PlaneCount') ?? (attr(td, 'IFD') ? '1' : '0'))
-            if (attr(td, 'FirstZ') === undefined && attr(td, 'FirstC') === undefined && attr(td, 'FirstT') === undefined) continue
+            // the OME-TIFF specification: FirstZ, FirstC, FirstT default to 0; PlaneCount to 1 when IFD is given, else to
+            // the number of IFDs in the file
+            const planes = attr(td, 'PlaneCount') !== undefined ? parseInt(attr(td, 'PlaneCount')!) : attr(td, 'IFD') !== undefined ? 1 : count
             // PlaneCount consecutive planes from (z, c, t), in DimensionOrder
             const start = z * strides.Z + c * strides.C + t * strides.T
-            for (let k = 0; k < Math.max(1, planes); k++) {
+            for (let k = 0; k < Math.min(Math.max(1, planes), sizeZ * sizeC * sizeT - start); k++) {
                 const idx = start + k
                 const zz = Math.floor(idx / strides.Z) % sizeZ, cc = Math.floor(idx / strides.C) % sizeC, tt = Math.floor(idx / strides.T) % sizeT
                 const key = [zz, cc, tt].join(',')

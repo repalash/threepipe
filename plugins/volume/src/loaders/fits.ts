@@ -103,6 +103,11 @@ export interface ReadFitsOptions {
      * The HDU to read. Default: the first with an image of two or more axes.
      */
     hdu?: number
+    /**
+     * The HDU to read by its name ({@link VolumeData.fieldName}): its EXTNAME, or its index for one without. Used
+     * when {@link hdu} is not given.
+     */
+    fieldName?: string
 }
 
 /**
@@ -121,7 +126,13 @@ export function readFits(buffer: ArrayBuffer, options: ReadFitsOptions = {}): Vo
         const x = h.header.get('XTENSION')
         return x === undefined || x === 'IMAGE' || x === 'IUEIMAGE'
     }
-    const index = options.hdu ?? hdus.findIndex(h => isImage(h) && h.axes.length >= 2 && h.axes[0] > 0)
+    const extName = (h: typeof hdus[number]) => {
+        const v = h.header.get('EXTNAME')
+        return typeof v === 'string' ? v.trim() : ''
+    }
+    const named = options.fieldName ? hdus.findIndex((h, i) => extName(h) === options.fieldName || String(i) === options.fieldName) : -1
+    if (options.fieldName && named < 0 && options.hdu === undefined) throw new Error('FITS: no HDU named ' + options.fieldName)
+    const index = options.hdu ?? (named >= 0 ? named : hdus.findIndex(h => isImage(h) && h.axes.length >= 2 && h.axes[0] > 0))
     const hdu = hdus[index]
     if (hdu && !isImage(hdu)) throw new Error('FITS: HDU ' + index + ' is a ' + hdu.header.get('XTENSION') + ', not an image')
     if (!hdu) {
@@ -183,5 +194,7 @@ export function readFits(buffer: ArrayBuffer, options: ReadFitsOptions = {}): Vo
     res.fitsHeader = h
     res.fitsBlankCount = blanks
     res.fieldIndex = frame
+    // the HDU read, saved with the volume (USD fieldName): its EXTNAME, else its index
+    res.fieldName = extName(hdu) || String(index)
     return res
 }

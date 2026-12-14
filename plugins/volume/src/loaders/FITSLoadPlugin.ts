@@ -42,7 +42,7 @@ export class FITSLoadPlugin extends BaseImporterPlugin {
         }
 
         transform(res: ArrayBuffer, options: AnyOptions & FITSLoadOptions): VolumeObject | VolumeData {
-            const data = readFits(res, {frame: options?.fieldIndex, hdu: options?.fitsHdu})
+            const data = readFits(res, {frame: options?.fieldIndex, hdu: options?.fitsHdu, fieldName: options?.fieldName})
             const out = volumeLoadResult(data, volumeFilePath(options, (res as any).__url), options)
             const name = data.fitsHeader.get('OBJECT')
             if ((out as any).isVolumeObject && typeof name === 'string' && name.trim()) (out as VolumeObject).name = name.trim()
