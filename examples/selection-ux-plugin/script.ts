@@ -28,6 +28,10 @@ async function init() {
     // the selection is the PickingPlugin's: its box widget shows it, this plugin decides what a click or a key selects
     const ux = viewer.addPluginSync(SelectionUxPlugin)
 
+    // what a click selects: the group (levels), the part (parts) or every part with its material (materials)
+    const rule = document.getElementById('click-rule') as HTMLSelectElement
+    rule.onchange = () => ux.usePreset(rule.value as keyof typeof SelectionUxPlugin.Presets)
+
     // the hovered object (what a click would select) in the hover box of the PickingPlugin
     const picking = viewer.getPlugin(PickingPlugin)!
     ux.addEventListener('uxUpdate', (e) => {

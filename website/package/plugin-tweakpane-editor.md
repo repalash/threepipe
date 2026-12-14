@@ -575,13 +575,25 @@ The examples use the stack in their card (`createExampleCard` in `examples/examp
 [Source Code](https://github.com/repalash/threepipe/blob/master/plugins/tweakpane-editor/src/selection/SelectionUxPlugin.ts) &mdash;
 [API Reference](https://threepipe.org/plugins/tweakpane-editor/docs/classes/SelectionUxPlugin.html)
 
-`SelectionUxPlugin` selects objects in the viewport as in Figma: groups first, then one level deeper. This is the selection model; the overlay, the drags and the tools come in later versions.
+`SelectionUxPlugin` selects objects in the viewport by levels of the hierarchy (groups first, then one level deeper), by parts, or by materials. This is the selection model; the overlay, the drags and the tools come in later versions.
 
-- A click selects the outermost group under the pointer. A group with a single child is one level with that child (glTF wrappers like "Scene" > "root"). A top-level object that holds a whole file (an imported file root, or the only top-level object with meshes) passes the click to its parts.
-- A click on the selected group keeps it. A double click selects one level deeper. When a part of a group is selected, a click on another part of that group selects that part.
-- A click again on the same spot (after a pause, not a double click) selects the next object behind it.
-- Shift+click adds or removes an object. Ctrl/Cmd+click selects the deepest object under the pointer.
-- Keys: Esc or Shift+Enter select the parent, Enter the children, Tab / Shift+Tab the next / previous sibling, Ctrl/Cmd+A all objects at the level of the selection. They are actions in `viewer.actions` (`ux.actions`, group `Selection`, ids `selectionUx.selectParent`, `selectChildren`, `nextSibling`, `previousSibling`, `selectAll`): the app changes their keys there (`viewer.actions.setShortcut`). Their priority is 0.5, above the keys of the `PickingPlugin` (Esc clears the selection, Ctrl/Cmd+A selects all) and below the keys of a tool that is on (the pivot edit, the path tool). A key with nothing to do is left to the next action or the page: with nothing selected Esc goes to the `PickingPlugin` and Tab moves the focus, and Enter on a line with no parts edits it with the `PathToolPlugin`. A button reached with the keyboard keeps Enter and Tab, and an Esc that closes an open menu or popover does not change the selection (the menu stops the event).
+- What a click selects is `clickSelects`, and what a Ctrl/Cmd+click selects is `modClickSelects`. Each is one of:
+  - `'group'`: the outermost group under the pointer. A group with a single child is one level with that child (glTF wrappers like "Scene" > "root"), and a top-level object that holds a whole file (an imported file root, or the only top-level object with meshes) passes the click to its parts.
+  - `'part'`: the object under the pointer.
+  - `'material'`: every part with the material of the object under the pointer (the same material, or one with the same name).
+- Presets (`SelectionUxPlugin.Presets`, `ux.usePreset(name)`):
+
+  | Preset | A click selects | Ctrl/Cmd+click selects | For |
+  |---|---|---|---|
+  | `levels` (the default) | the group | the part | scenes with deep groups |
+  | `parts` | the part | the material | the iJewel Playground |
+  | `materials` | the material | the part | material-first editing (jewellery) |
+
+- A click on the selection keeps it. A double click goes one step finer: one level inside the selected group, or one part of a multiple selection (the parts of a material). When a part of a group is selected, a click on another part of that group selects that part.
+- A click again on the same spot (after a pause, not a double click) selects the next object behind it (`clickBehind`, on by default).
+- Shift+click adds or removes what the click selects (the whole material with `'material'`). A click on empty space selects nothing; with Shift or Ctrl/Cmd (a missed click while adding) the selection stays.
+- Shift+drag selects with a box: what is inside the box, by the centre of its box on the screen, joins the selection. With `'group'` these are the objects at the level of the selection, else the parts. The camera stays still during the drag (the right button pans). A Shift press with no drag is a Shift+click. With a mouse or a pen; a touch screen has no Shift.
+- Keys: Esc or Shift+Enter select the parent, Enter the children, Tab / Shift+Tab the next / previous sibling, Ctrl/Cmd+A all objects at the level of the selection (all parts with `'part'` or `'material'`). "Select every part with this material" has no key (a menu runs it). They are actions in `viewer.actions` (`ux.actions`, group `Selection`, ids `selectionUx.selectParent`, `selectChildren`, `nextSibling`, `previousSibling`, `selectAll`, `selectSameMaterial`): the app changes their keys there (`viewer.actions.setShortcut`). Their priority is 0.5, above the keys of the `PickingPlugin` (Esc clears the selection, Ctrl/Cmd+A selects all) and below the keys of a tool that is on (the pivot edit, the path tool). A key with nothing to do is left to the next action or the page: with nothing selected Esc goes to the `PickingPlugin` and Tab moves the focus, and Enter on a line with no parts edits it with the `PathToolPlugin`. A button reached with the keyboard keeps Enter and Tab, and an Esc that closes an open menu or popover does not change the selection (the menu stops the event).
 - While the `PathToolPlugin` edits or draws a path, its clicks, double clicks and keys are the tool's: this plugin does not select. A double click on a selected curve (a generated line) with nothing deeper to select goes on to the path tool, which edits the line. A key with nothing to do is also Tab when the selection is alone at its level: the focus moves.
 - A drag is not a click: the camera controls keep it.
 - As in the `PickingPlugin`, a hidden object, an object with `userData.userSelectable = false` or `userData.bboxVisible = false`, and everything inside it are not selected: a click goes to the object behind, and Enter, Tab and Ctrl/Cmd+A skip them. A click on a mesh that the `PickingPlugin` cannot select selects its first parent that it can.
@@ -602,9 +614,12 @@ ux.addEventListener('uxUpdate', (e) => {
     if (e.reason === 'hover') console.log(ux.hovered?.name) // what a click would select
 })
 
+ux.usePreset('parts')         // a click selects the part, Ctrl/Cmd+click every part with its material
+ux.clickSelects = 'material'  // or set each rule
 ux.select([object1, object2]) // the primary first; one undo step
 ux.levels(object1)            // the levels from the model root down to object1
-ux.resolveTarget(mesh, false, false) // what a click on mesh selects
+ux.targetsOf(mesh)            // what a click on mesh selects (a list: the parts of a material)
+ux.selectSameMaterial()       // every part that shares a material with the selection
 ux.selectParent()             // also selectChildren, selectSibling(1 | -1), selectAllInScope
 ux.enabled = false            // the PickingPlugin selects on click again
 ```

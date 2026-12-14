@@ -26,6 +26,10 @@
             margin: 0;
             overflow: hidden;
         }
+        .click-rule {
+            position: absolute; left: 12px; top: 12px; padding: 4px 8px; border-radius: 6px;
+            font: 12px sans-serif; color: #333; background: rgba(255,255,255,.85);
+        }
         .help {
             position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 6px; pointer-events: none;
             font: 12px/1.6 sans-serif; color: #333; background: rgba(255,255,255,.85);
@@ -38,9 +42,16 @@
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
 <div id="canvas-container">
     <canvas id="mcanvas"></canvas>
+    <label class="click-rule">A click selects
+        <select id="click-rule">
+            <option value="levels">the group (Ctrl/Cmd: the part)</option>
+            <option value="parts">the part (Ctrl/Cmd: the material)</option>
+            <option value="materials">the material (Ctrl/Cmd: the part)</option>
+        </select>
+    </label>
     <div class="help">
-        Click: the group · Double click: one level in · Click again: the one behind · Shift: add/remove · Ctrl/Cmd: deepest<br>
-        Esc / Shift+Enter: parent · Enter: children · Tab: next · Ctrl/Cmd+A: all at this level · Ctrl/Cmd+Z: undo
+        Double click: one step finer · Click again: the one behind · Shift: add/remove · Shift+drag: select with a box<br>
+        Esc / Shift+Enter: parent · Enter: children · Tab: next · Ctrl/Cmd+A: all · Ctrl/Cmd+Z: undo
     </div>
 </div>
 

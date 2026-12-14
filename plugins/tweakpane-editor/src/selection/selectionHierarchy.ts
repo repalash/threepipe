@@ -1,9 +1,9 @@
 import {IObject3D} from 'threepipe'
 
 /**
- * The selection rules of {@link SelectionUxPlugin} as functions of the model root and the current selection, like in
- * Figma: a click selects the outermost group under the pointer, a group with a single child is one level with that
- * child, and a top-level object that holds a whole file (a frame) passes a click to its parts.
+ * The selection rules of {@link SelectionUxPlugin} as functions of the model root and the current selection: a click
+ * selects the outermost group under the pointer, a group with a single child is one level with that child, and a
+ * top-level object that holds a whole file (a frame) passes a click to its parts; or the part, or the parts of a material.
  * Each function only reads the scene graph; the plugin applies the result.
  */
 
@@ -115,7 +115,7 @@ export function selectionLevels(root: IObject3D, node: IObject3D): SelectionLeve
 }
 
 /**
- * Whether `o` is a frame: a top-level object that holds a whole file, like a top-level frame in Figma. A click selects
+ * Whether `o` is a frame: a top-level object that holds a whole file. A click selects
  * its parts, not all of it (select it in a layers panel, or with Esc from a part).
  * It is an imported file root (glTF scene), or the only top-level object with meshes, and it has two or more parts.
  */
@@ -154,7 +154,7 @@ export function scopeObjects(root: IObject3D, selected: IObject3D[]): IObject3D[
 }
 
 /**
- * The object that a click on `leaf` selects (Figma rules), or null when `leaf` is not inside `root`:
+ * The object that a click on `leaf` selects by groups, or null when `leaf` is not inside `root`:
  * - `deep` (Ctrl/Cmd+click): the leaf's own level.
  * - When a level of the leaf is selected: that object, or with `drill` (double click) the next level inside it.
  * - When the leaf is in the same parent group as the primary selection: the sibling under the pointer.
@@ -210,4 +210,78 @@ export function siblingTarget(root: IObject3D, selected: IObject3D[], dir: 1 | -
 /** The selection after a Shift+click on `target`: removed when selected, else added in front (it becomes the primary) */
 export function toggleSelected(selected: IObject3D[], target: IObject3D): IObject3D[] {
     return selected.includes(target) ? selected.filter(o => o !== target) : [target, ...selected]
+}
+
+/** What a click selects: the outermost group (Enter or a double click go one level in), the part under the pointer, or every part with its material */
+export type SelectionUnit = 'group' | 'part' | 'material'
+
+/** The materials of an object, none for an object without one */
+export function materialsOf(o: IObject3D): any[] {
+    const m = (o as any).material
+    return (Array.isArray(m) ? m : [m]).filter(Boolean)
+}
+
+const materialName = (m: any) => typeof m?.name === 'string' ? m.name.trim() : ''
+
+/**
+ * Whether two objects share a material: the same material object, or materials with the same name (a file can hold two
+ * copies of one material, and the materials of an app are applied by name)
+ */
+export function sharesMaterial(a: IObject3D, b: IObject3D): boolean {
+    const mb = materialsOf(b)
+    const names = new Set(mb.map(materialName).filter(Boolean))
+    return materialsOf(a).some(m => mb.includes(m) || names.has(materialName(m)))
+}
+
+/** The part that a click on `leaf` selects: the target of its deepest level, null when `leaf` is not in the model */
+export function partTarget(root: IObject3D, leaf: IObject3D): IObject3D | null {
+    const levels = selectionLevels(root, leaf)
+    return levels.length ? levelTarget(levels[levels.length - 1]) : null
+}
+
+/**
+ * The parts of the model: the objects with a material (meshes, lines, points) that are not excluded or helpers, as
+ * their part targets ({@link partTarget}), each once, in the order of the scene
+ * @param selectable - the check of the picker (`ObjectPicker.selectionCondition`), as for a click
+ */
+export function modelParts(root: IObject3D, selectable?: (o: IObject3D) => boolean): {leaf: IObject3D, part: IObject3D}[] {
+    const out: {leaf: IObject3D, part: IObject3D}[] = []
+    const seen = new Set<IObject3D>()
+    const visit = (o: IObject3D) => {
+        for (const c of contentChildren(o)) {
+            if (materialsOf(c).length && c.geometry && (!selectable || selectable(c))) {
+                const part = partTarget(root, c)
+                if (part && !seen.has(part)) {
+                    seen.add(part)
+                    out.push({leaf: c, part})
+                }
+            }
+            visit(c)
+        }
+    }
+    visit(root)
+    return out
+}
+
+/** The parts with a material of `leaf` ({@link sharesMaterial}), the part of `leaf` first */
+export function sameMaterialParts(root: IObject3D, leaf: IObject3D, selectable?: (o: IObject3D) => boolean): IObject3D[] {
+    const own = partTarget(root, leaf)
+    if (!own) return []
+    if (!materialsOf(leaf).length) return [own]
+    const rest = modelParts(root, selectable).filter(p => p.part !== own && sharesMaterial(p.leaf, leaf)).map(p => p.part)
+    return [own, ...rest]
+}
+
+/**
+ * The selection after a Shift+click on `targets` (a part, a group, or the parts of a material): all removed when all are
+ * selected, else the ones that are not selected added in front (the first target becomes the primary)
+ */
+export function toggleAll(selected: IObject3D[], targets: IObject3D[]): IObject3D[] {
+    if (targets.every(t => selected.includes(t))) return selected.filter(o => !targets.includes(o))
+    return [...targets.filter(t => !selected.includes(t)), ...selected]
+}
+
+/** The same objects, in any order */
+export function sameSet(a: IObject3D[], b: IObject3D[]): boolean {
+    return a.length === b.length && a.every(o => b.includes(o))
 }
