@@ -3,12 +3,12 @@
 // keeping everything else of them (previews, counts). New builds have them already (a list entry's
 // `generators: {base, prefix}`).
 //
-//   npm run assets:patch-generators -- --build <the generators' build> --out <dir>      stage it as an a/ folder
-//   npm run assets:patch-generators -- --source threepipe --base <a/ folder URL> --dir <its staged copy> --prefix model- [--tag procedural] [--apply] [--purge]
-//   npm run assets:patch-generators -- --rows <catalog.json> --base <URL> [--dir <copy>] --prefix model-   a pending set's rows, in place
+//   npm run assets -- patch-generators --build <the generators' build> --out <dir>      stage it as an a/ folder
+//   npm run assets -- patch-generators --source threepipe --base <a/ folder URL> --dir <its staged copy> --prefix model- [--tag procedural] [--apply] [--purge]
+//   npm run assets -- patch-generators --rows <catalog.json> --base <URL> [--dir <copy>] --prefix model-   a pending set's rows, in place
 //
 // --build stages the build (model-<name>.js, chunks/, index.json; no source maps) in <out>/a/<id>/ and prints its URL:
-// upload it with `npm run assets:upload -- --out <out> --apply` (after the a/ folders are deployed), then patch the rows.
+// upload it with `npm run assets -- upload --out <out> --apply` (after the a/ folders are deployed), then patch the rows.
 // The rows of --source tagged --tag, in the tables of --api (or the rows of --rows): each gets the module of its name, its
 // hashes read from --dir (a local copy of the folder) or fetched from --base. In the tables, only rows whose module
 // answers on --base (HEAD 200) are changed. Without --apply it only says what it would do.
@@ -35,7 +35,7 @@ const {values: args} = parseArgs({options: {
 if (args.build) {
     if (!args.out) throw new Error('--build needs --out <dir>')
     const {id, base, dir, files} = stageGenerators(args.build, args.out)
-    console.log(`${files} files as the a/ folder ${id} in ${dir}: ${base}\nupload: npm run assets:upload -- --out ${args.out} --apply; then --base ${base} --dir ${dir}`)
+    console.log(`${files} files as the a/ folder ${id} in ${dir}: ${base}\nupload: npm run assets -- upload --out ${args.out} --apply; then --base ${base} --dir ${dir}`)
     process.exit(0)
 }
 if (!args.base?.endsWith('/')) throw new Error('--base (ending with /) is needed')

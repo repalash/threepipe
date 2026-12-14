@@ -47,7 +47,7 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 - **Linked files** stay where their source has them (Poly Haven, ambientCG, Khronos' other versions): the asset link
   `/api/v1/assets/<source>/<name>` keeps an app's URL the same if we host one later.
 
-## Groups (`npm run assets:catalog -- --group <group>`)
+## Groups (`npm run assets -- catalog --group <group>`)
 
 | Group | What | Files |
 |---|---|---|
@@ -129,7 +129,7 @@ with Blender and are in the samples bucket under `blender/` (uploaded before 202
 - `blend-zstd.py` compresses a `.blend` the way Blender saves a compressed file (zstd with a seek table), and checks
   that it decompresses to the same bytes. Run it with the Python inside Blender, which has `zstandard`.
 
-### Microsoft Rocketbox (`npm run assets:rocketbox`, `rocketbox/`)
+### Microsoft Rocketbox (`npm run assets -- rocketbox`, `rocketbox/`)
 
 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, archived in 2022): its 115 avatars and 25
 animals as `model` assets and its 471 animation clips as `animation` assets, source `microsoft-rocketbox`, named as
@@ -157,18 +157,18 @@ author; its wiki explains the material fixes, the rig and the clips.
   their `metadata.rig.clip_scale`); `rig`, `variant`, `root_motion`, `duration`, `loop` (its last frame is its first)
   and `speed` describe it. An avatar's `-facial.glb` is its file of `variant` `facial`.
 - The files go to threepipe cloud as an `a/` folder per asset (its id is known before the upload, so the rows have the
-  final URLs). `npm run assets:rocketbox-check` loads every file with three.js in Node (skins, face shapes, levels,
-  bounds, facing, and the clips on the bodies of their rig); `npm run assets:upload -- --out <out>` uploads the
-  folders and the previews (after the a/ folders are deployed), then `assets:insert` writes the rows.
+  final URLs). `npm run assets -- rocketbox-check` loads every file with three.js in Node (skins, face shapes, levels,
+  bounds, facing, and the clips on the bodies of their rig); `npm run assets -- upload --out <out>` uploads the
+  folders and the previews (after the a/ folders are deployed), then `assets -- insert` writes the rows.
 
 ## Steps
 
-1. **Build:** `npm run assets:catalog -- --group <group> --out <out> [--src <cache>] [--only Name] [--limit N]`. This writes
+1. **Build:** `npm run assets -- catalog --group <group> --out <out> [--src <cache>] [--only Name] [--limit N]`. This writes
    `<out>/catalog.json`, the copied files in `<out>/a/<id>/` (an a/ folder per asset; the older groups:
    `<out>/samples/`) and the source screenshots in `<out>/p/samples/`. Nothing is uploaded.
 2. **Render the previews on a GPU** (a Mac, or the Mac's browser from here; see `render-catalog.mjs`'s header for the
    options): run the dev server and
-   `npm run assets:render -- --out <out> --page <dev server> [--models <URL of out>] --video-sizes 512,1024 --hevc-host local`.
+   `npm run assets -- render --out <out> --page <dev server> [--models <URL of out>] --video-sizes 512,1024 --hevc-host local`.
    `--models` serves `<out>` before the upload: its `a/` and `samples/` folders stand in for the files' URLs. The
    renders stop on a software renderer (SwiftShader): a preview is never rendered without a GPU.
    - **Models:** stills at 512 and 1024; turntables on `#000000` (`video-<size>-dark.mp4`), on `#ffffff` (`-light`),
@@ -179,9 +179,9 @@ author; its wiki explains the material fixes, the rig and the clips.
    - A finished render writes `.rendered` in its folder, with the counts for formats read on the page. A rerun skips
      what is done (`--force` redoes it), and a rebuilt `catalog.json` gets the URLs and counts back from the folders.
 3. **Look at the results** before the upload: an a/ folder can't change once it is there.
-4. **Upload:** `npm run assets:upload -- --out <out> --apply`: each a/ folder (its id checked against the one the
+4. **Upload:** `npm run assets -- upload --out <out> --apply`: each a/ folder (its id checked against the one the
    server answers) and the previews to `p/samples/` (these can be redone). Without `--apply` it checks the folders.
-5. **Write the rows:** `npm run assets:insert -- --out <out> --remote --token-file <.prod.vars> --apply [--purge]`.
+5. **Write the rows:** `npm run assets -- insert --out <out> --remote --token-file <.prod.vars> --apply [--purge]`.
    Without `--apply` it only checks (below); `--remote` checks every URL on the web instead of in `<out>`, and looks up
    on the catalog the assets a link names outside the set. Each asset goes through `POST /api/v1/catalog/assets`
    (below) with its outgoing links, a link's target written first; `--purge` purges the catalog's cached responses
@@ -196,7 +196,7 @@ author; its wiki explains the material fixes, the rig and the clips.
 `catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes through
 `POST /api/v1/catalog/assets` with the admin token: an asset's row, its files, tags and parts in one D1 batch. A
 rewritten asset keeps its id and created; its files, tags and parts are replaced, and its outgoing links when the
-request has them (assets:insert sends them). From the row it takes:
+request has them (assets -- insert sends them). From the row it takes:
 
 - `status` from our markers (above); the tags normalised (trimmed, lower-case).
 - `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
@@ -218,12 +218,12 @@ The catalog tables are admin-only to read too, so every script sends the token (
 
 | Script | Does |
 |---|---|
-| `npm run assets:migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
-| `npm run assets:upload` | uploads a build's a/ folders and previews (step 4) |
-| `npm run assets:rename-source` | a source under a new name, with its files, tags, parts and links |
-| `npm run assets:patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
-| `npm run assets:patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
-| `npm run assets:migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
+| `npm run assets -- migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
+| `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
+| `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
+| `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /samples loads with that integrity |
+| `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
+| `npm run assets -- migrate-authors` | authors as objects (done in December 2026; kept for older exports) |
 
 ## The catalog deploy (the migration of 2026-12-14)
 
@@ -232,32 +232,32 @@ inserts. Nothing may write the catalog between the export and the migration. The
 whose `metadata.generator` is not pinned by hash, and /samples runs a module only when its a/ URL and sha256 match:
 the migration and the inserts write the generators pinned to the a/ folder of their build (`G` below:
 `https://files.threepipe.org/a/d985790a6625dea0/`, staged in `tmp/generators-2026-12-14/a/d985790a6625dea0` by
-`assets:patch-generators -- --build`), so that folder is uploaded before them.
+`assets -- patch-generators --build`), so that folder is uploaded before them.
 
 1. **Export**, right before the deploy, with the admin token (an anonymous read of the table API can be an answer the
-   edge cached, so stale): `npm run assets:migrate-schema -- --export tmp/catalog-export-<date> --token-file <.prod.vars>`.
+   edge cached, so stale): `npm run assets -- migrate-schema --export tmp/catalog-export-<date> --token-file <.prod.vars>`.
    It saves `assets.json`, `links.json` and `export.json` (when, from where, the counts) and writes nothing. It is the
    only copy of the rows the migration deletes: keep it until the read-back passes.
-2. **Check it:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date> --generators G --generators-dir tmp/generators-2026-12-14/a/d985790a6625dea0`
+2. **Check it:** `npm run assets -- migrate-schema --from tmp/catalog-export-<date> --generators G --generators-dir tmp/generators-2026-12-14/a/d985790a6625dea0`
    says what the migration writes: kinds, sources, re-keyed rows, bucket copies moved to their sources, statuses, files
    by format and variant, links by relation, the generators pinned, and any problem (a row with a problem stops `--apply`).
 3. **Deploy** the Worker (it renames `set_name` to `source` and adds the columns and tables) with the a/ folders (#327).
-4. **a/ uploads** (`npm run assets:upload -- --out <dir> --apply`: each folder's id checked against the server's): the
+4. **a/ uploads** (`npm run assets -- upload --out <dir> --apply`: each folder's id checked against the server's): the
    generators (`tmp/generators-2026-12-14`), the research scenes of v1.3.0 (`tmp/research-2026-12-14`), the 3D Viewer's
    samples (`tmp/viewer-samples-2026-12-14`) and Rocketbox (`tmp/rocketbox/rows`). Their previews are on p/ already.
-5. **Migrate:** `npm run assets:migrate-schema -- --from tmp/catalog-export-<date> --generators G --token-file <.prod.vars> --apply --purge`
+5. **Migrate:** `npm run assets -- migrate-schema --from tmp/catalog-export-<date> --generators G --token-file <.prod.vars> --apply --purge`
    (the generators' hashes are read from G, uploaded in step 4). It writes every asset, deletes the export's rows it
    replaced (old keys, the embedded textures) and the files, tags, parts and links of keys of the export that no asset
    has now, writes the export's links by their new keys, and reads every asset back. It refuses to run when the tables
    hold rows of the old shape that are not in the export (written after it: export again).
-6. **Inserts** (`npm run assets:insert -- --out <dir> --remote --token-file <.prod.vars> --apply`), each checked first
+6. **Inserts** (`npm run assets -- insert --out <dir> --remote --token-file <.prod.vars> --apply`), each checked first
    without `--apply` (`--remote` checks every file on the web and looks up on the migrated catalog the assets a link
    names outside the set): the 41 models' previews (`tmp/catalog-previews-41`), the glass assets' new previews
    (`tmp/catalog-glass`), batch-2 with the props gallery (`tmp/models-batch2/rows-2026-12-14`: converted with
    `--convert … --from <export> --generators G`, below), the viewer samples, the research scenes, Rocketbox. Then
    `POST /api/v1/catalog/purge` once (`--purge` on the last).
 
-`assets:patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
+`assets -- patch-generators` is for later: a new build of the generators (`--build`, upload, then `--base <its a/ URL>`
 pins the rows in the tables). The p/generators/v1/ copies stay for now; no row points at them after step 5.
 
 **A rerun** of step 5 with the same export gives the same tables for the export's assets and links. Rows and links
@@ -265,7 +265,7 @@ other inserts wrote since are left as they are, except that an asset of the expo
 back as the export has it: run those inserts again after a rerun (they replace in place).
 
 **Rows built before 2026-12-10** (`set_name`, kinds scene and hdri, links by the old keys, like batch-2's
-`tmp/models-batch2/rows/catalog.json`): `npm run assets:migrate-schema -- --convert <catalog.json> --to <dir> --generators G`
-converts them by the migration's own rules (their generators pinned to G) into `<dir>/catalog.json` for `assets:insert`; with `--from <export>`, an asset the
+`tmp/models-batch2/rows/catalog.json`): `npm run assets -- migrate-schema --convert <catalog.json> --to <dir> --generators G`
+converts them by the migration's own rules (their generators pinned to G) into `<dir>/catalog.json` for `assets -- insert`; with `--from <export>`, an asset the
 export has too keeps the export's links from it (an insert replaces an asset's links: batch-2's gallery links the 77
-models of the export and its 20 new ones). `assets:insert` refuses the old shape.
+models of the export and its 20 new ones). `assets -- insert` refuses the old shape.

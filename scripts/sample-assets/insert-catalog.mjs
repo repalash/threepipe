@@ -1,4 +1,4 @@
-// Writes catalog.json (npm run assets:catalog, assets:render, a converted set) to the catalog: each asset's row, files,
+// Writes catalog.json (npm run assets -- catalog, assets -- render, a converted set) to the catalog: each asset's row, files,
 // tags, parts (the textures in a model's file) and outgoing links in one D1 batch through POST /api/v1/catalog/assets
 // (catalog-tables.mjs toAsset: the files out of metadata.files, the status from our markers, the tags normalised,
 // commercial and attribution from the licence; withLinks: its links, the targets written first).
@@ -7,8 +7,8 @@
 // link can tell apart), the links (relations, both ends known, one preview_on per animation), and that every file is
 // there. Upload the files first (README.md, Steps):
 //
-//   npm run assets:upload -- --out <out> --apply                 a/ folders (checked against their ids) and previews
-//   npm run assets:insert -- --out <out> [--api <url>] [--token-file <file>] [--remote] [--apply] [--purge]
+//   npm run assets -- upload --out <out> --apply                 a/ folders (checked against their ids) and previews
+//   npm run assets -- insert --out <out> [--api <url>] [--token-file <file>] [--remote] [--apply] [--purge]
 //
 // The files: in --out (<out>/a/<id>/…, <out>/samples/…, <out>/p/samples/…) by default; --remote checks each URL on the
 // web instead (a HEAD): every file of every asset (each of metadata.files and their map_urls), the previews and the

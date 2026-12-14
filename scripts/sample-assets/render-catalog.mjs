@@ -2,7 +2,7 @@
 //
 //   aibox browser                                  on the Mac: the GPU browser (its URL is in ~/.aibox/host/browser.url)
 //   npm run dev -- --host 0.0.0.0 --port 8805      here: serves examples/_render-model
-//   npm run assets:render -- --out /tmp/models-out --page <dev server URL> --models <URL of --out, with CORS> [--only A,B] [--force]
+//   npm run assets -- render --out /tmp/models-out --page <dev server URL> --models <URL of --out, with CORS> [--only A,B] [--force]
 //   (--models: where --out is served before the upload; its samples/ and a/<id>/ folders stand in for the files' URLs)
 //   (without a GPU: --browser launch --chromium <path> --video 0, for the stills only)
 //

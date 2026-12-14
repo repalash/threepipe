@@ -3,7 +3,7 @@
 // encodes them all there with encode-hevc-alpha.swift (Apple's encoder; Linux has none for HEVC with alpha), brings the
 // .mov files back into each asset's preview folder, uploads them, and removes the frames.
 //
-//   npm run assets:hevc-batch -- --frames tmp/frames --out <render --out> --host <mac on the iJewel relay> [--batch 8]
+//   npm run assets -- hevc-batch --frames tmp/frames --out <render --out> --host <mac on the iJewel relay> [--batch 8]
 //                                [--upload] [--watch]
 //
 // One archive per batch, in parts of --part-mb (16 MB: the relay gives up on a request after about 90 s), every relay call retried with backoff; a

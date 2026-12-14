@@ -1,7 +1,7 @@
 // Builds the Microsoft Rocketbox assets of the catalog: every avatar (115) and animal (25) as glTF with levels of detail,
 // and every animation clip (471), with their catalog rows. It only reads the sources and writes locally; nothing is uploaded.
 //
-//   npm run assets:rocketbox -- [--src tmp/rocketbox/src/upstream] [--work tmp/rocketbox/work] [--out tmp/rocketbox/rows]
+//   npm run assets -- rocketbox [--src tmp/rocketbox/src/upstream] [--work tmp/rocketbox/work] [--out tmp/rocketbox/rows]
 //                               [--kinds avatar,animal,clip] [--only Female_Adult_01,f_walk_neutral_01] [--jobs 3] [--force]
 //
 // --src is a checkout of https://github.com/microsoft/Microsoft-Rocketbox at its last commit (UPSTREAM.commit; the
@@ -30,8 +30,8 @@
 //    textures and the source's previews in <out>/p/samples/microsoft-rocketbox/. <work>/report.json has the numbers.
 //
 // Kinds: avatars and animals are `model`; clips are `animation`, played on their rig's reference avatar
-// (REFERENCE_AVATARS). Then: render the previews (npm run assets:render -- --out <out> ...), upload (npm run assets:upload),
-// write the rows (npm run assets:insert).
+// (REFERENCE_AVATARS). Then: render the previews (npm run assets -- render --out <out> ...), upload (npm run assets -- upload),
+// write the rows (npm run assets -- insert).
 import {spawn, execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

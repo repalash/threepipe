@@ -1,6 +1,6 @@
 // Loads the Rocketbox files rocketbox.mjs made with three.js' GLTFLoader (threepipe's three) in Node and checks them:
 //
-//   npm run assets:rocketbox-check -- [--work tmp/rocketbox/work] [--out tmp/rocketbox/rows] [--only Female_Adult_01] [--clips all|sample]
+//   npm run assets -- rocketbox-check [--work tmp/rocketbox/work] [--out tmp/rocketbox/rows] [--only Female_Adult_01] [--clips all|sample]
 //
 // - every file: the skin binds (a SkinnedMesh, its skeleton has the skin's joints), the face shape names (ARKit and the
 //   visemes, 67, on the default files; all 175 on the facial file), the triangles of each level of detail as the

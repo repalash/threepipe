@@ -231,7 +231,7 @@ export function mapsVariants(files) {
 export function toAsset(row, {keepCreated = false} = {}) {
     const problems = []
     const id = `${row.source}/${row.name}`
-    if (row.set_name !== undefined && row.source === undefined) problems.push('set_name: the row is in the shape of before 2026-12-10 (convert it: npm run assets:migrate-schema -- --convert)')
+    if (row.set_name !== undefined && row.source === undefined) problems.push('set_name: the row is in the shape of before 2026-12-10 (convert it: npm run assets -- migrate-schema --convert)')
     let tags = [], metadata = {}, authors = null
     try { tags = parse(row.tags, []) } catch { problems.push('tags are not JSON') }
     try { metadata = parse(row.metadata, {}) } catch { problems.push('metadata is not JSON') }
@@ -439,7 +439,7 @@ export async function selectAll(api, table, {where, token, select} = {}) {
  */
 export async function readAssets(api, token, where) {
     const rows = await selectAll(api, 'threepipe_assets', {where, token})
-    if (rows.some(r => !r.key)) throw new Error(`${rows.filter(r => !r.key).length} rows have no key: run npm run assets:migrate-schema first`)
+    if (rows.some(r => !r.key)) throw new Error(`${rows.filter(r => !r.key).length} rows have no key: run npm run assets -- migrate-schema first`)
     // the files and parts in the order they were written (the default file first): the catalog's own endpoint gives that
     // order, the table API only orders by a column
     const read = new Map()
