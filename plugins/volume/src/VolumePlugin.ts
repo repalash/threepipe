@@ -110,11 +110,11 @@ export class VolumePlugin extends AViewerPluginSync {
                     continue
                 }
                 const d = data as VolumeData
-                d.name = link.name
                 d.fieldName = link.fieldName ?? ''
                 d.fieldIndex = link.fieldIndex ?? 0
                 if (!d.filePath) d.filePath = link.filePath
-                if (!o.fields[link.name]) o.addField(d)
+                // under its saved name in this volume (the data may be shared: it is not renamed)
+                if (!o.fields[link.name]) o.addField(d, link.name)
             } catch (e) {
                 console.warn('VolumePlugin: could not load the field', link.name, 'from', link.filePath, e)
             }
