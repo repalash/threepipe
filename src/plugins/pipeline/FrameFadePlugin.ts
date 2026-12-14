@@ -84,7 +84,7 @@ export class FrameFadePlugin
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
-        viewer.scene.addEventListener('mainCameraUpdate', this.stopTransition)
+        viewer.scene.addEventListener('mainCameraUpdate', this._onCameraUpdate)
         viewer.scene.addEventListener('mainCameraChange', this._fadeCam)
         viewer.scene.addEventListener('materialUpdate', this._fadeMat)
         viewer.scene.addEventListener('sceneUpdate', this._fadeScene)
@@ -93,7 +93,7 @@ export class FrameFadePlugin
     }
 
     onRemove(viewer: ThreeViewer) {
-        viewer.scene.removeEventListener('mainCameraUpdate', this.stopTransition)
+        viewer.scene.removeEventListener('mainCameraUpdate', this._onCameraUpdate)
         viewer.scene.removeEventListener('mainCameraChange', this._fadeCam)
         viewer.scene.removeEventListener('materialUpdate', this._fadeMat)
         viewer.scene.removeEventListener('sceneUpdate', this._fadeScene)
@@ -102,6 +102,16 @@ export class FrameFadePlugin
         super.onRemove(viewer)
     }
 
+    /**
+     * The view changed: the fade's saved frame is stale, so the transition stops. Not for the scene's automatic near/far
+     * refit (`source` 'RootScene', change 'nearFar'): it follows a scene change (an object added, removed or moved),
+     * which starts a fade of its own, and since the scene's bounds are recomputed once per frame before rendering
+     * (`RootScene.flushSceneBounds`), the refit comes after that scene change's `sceneUpdate` and would cancel its fade.
+     */
+    private _onCameraUpdate = (ev: any)=> {
+        if (ev.source === 'RootScene' && ev.change === 'nearFar') return
+        this.stopTransition()
+    }
     private _fadeCam = async(ev: any)=>
         ev.frameFade !== false && !this.isEditor && this.fadeOnActiveCameraChange && this.startTransition(ev.fadeDuration || 1000)
     private _fadeMat = async(ev: any)=>

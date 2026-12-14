@@ -112,6 +112,8 @@ export class EmptySpaceMap extends DerivedField {
     private _distance?: VolumeKernel
     private _tfCount?: DataTexture
     private _tfVersion = -1
+    // the transfer texture the counts were made from: another texture can have the same version and width
+    private _tfSource?: string
     private _params?: EmptySpaceParams
     private _key = ''
     private _minMaxVersion = -1
@@ -167,7 +169,8 @@ export class EmptySpaceMap extends DerivedField {
     }
 
     private _updateTfCount(tex: DataTexture) {
-        if (this._tfCount && this._tfVersion === tex.version && this._tfCount.image.width === tex.image.width) return
+        if (this._tfCount && this._tfSource === tex.uuid && this._tfVersion === tex.version && this._tfCount.image.width === tex.image.width) return
+        this._tfSource = tex.uuid
         const data = tex.image.data as Uint8Array
         const w = tex.image.width
         if (!this._tfCount || this._tfCount.image.width !== w) {
@@ -230,7 +233,7 @@ export class EmptySpaceMap extends DerivedField {
         ]
     }
 
-    dispose() {
+    protected _releaseGpu() {
         this._a?.dispose()
         this._b?.dispose()
         this._a = this._b = undefined
@@ -239,7 +242,7 @@ export class EmptySpaceMap extends DerivedField {
         this._occupancy = this._distance = undefined
         this._tfCount?.dispose()
         this._tfCount = undefined
-        super.dispose()
+        this._tfSource = undefined
     }
 }
 

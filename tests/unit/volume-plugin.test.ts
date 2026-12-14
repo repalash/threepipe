@@ -1,5 +1,5 @@
-import {describe, expect, test} from 'vitest'
-import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, Scene, UnsignedByteType, Vector3} from 'three'
+import {describe, expect, test, vi} from 'vitest'
+import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
@@ -9,6 +9,15 @@ import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src
 import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
 import {LightVolume} from '../../plugins/volume/src/derived/LightVolume'
 import {findShadowLight} from '../../plugins/volume/src/lighting'
+import {GradientField} from '../../plugins/volume/src/derived/GradientField'
+import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
+import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
+import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
+import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
+import {opacityParamsKey, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
+import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
+import {generateVolume} from '../../plugins/volume/src/procedural'
+import {VolumeKernel} from '../../plugins/volume/src/derived/VolumeKernel'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -548,5 +557,296 @@ describe('editor review fixes', () => {
         v.material.appliedMeshes.add(v as any)
         expect(v.material.lastField).toBe(data)
         v.material.dispose()
+    })
+})
+
+describe('review fixes (#238)', () => {
+    const field = (name: string, size: [number, number, number], spacing: [number, number, number] = [1, 1, 1]) =>
+        new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing, name, units: 'm'})
+
+    test('the box is sized from the field the material shows', () => {
+        const a = field('a', [2, 2, 2]), b = field('b', [4, 2, 2], [2, 1, 1])
+        const o = new VolumeObject([a, b])
+        const box = () => (o.geometry as any).parameters
+        expect(box().width).toBe(2)
+        const m = new VolumeMaterial()
+        m.sourceField = 'b'
+        o.material = m
+        expect(o.shownField).toBe(b)
+        expect(box().width).toBe(8)
+        o.dispose()
+    })
+
+    test('the shader reads the depth buffer of DepthBufferPlugin too', () => {
+        const m = new VolumeMaterial()
+        expect(m.fragmentShader).toMatch(/defined\(HAS_DEPTH_BUFFER\)[\s\S]*perspectiveDepthToViewZ/)
+        m.dispose()
+    })
+
+    test('standard settings and the range policy are saved', () => {
+        const m = new VolumeMaterial()
+        m.blending = 2 // AdditiveBlending
+        m.visible = false
+        const json = m.toJSON(undefined, true)
+        expect(json.rangeSet).toBe(false)
+        const r = new VolumeMaterial().fromJSON(json, undefined, true)!
+        expect(r.blending).toBe(2)
+        expect(r.visible).toBe(false)
+        // the range follows the data after a reload, as before saving
+        const f = field('a', [2, 2, 2])
+        f.setData({data: new Uint8Array([0, 10, 20, 30, 40, 50, 60, 200]), size: [2, 2, 2]})
+        expect(r.effectiveRange(f)).toEqual([0, 200])
+        m.range.set(5, 6)
+        expect(new VolumeMaterial().fromJSON(m.toJSON(undefined, true), undefined, true)!.effectiveRange(f)).toEqual([5, 6])
+        // files from before rangeSet: the saved range
+        const old = m.toJSON(undefined, true)
+        delete old.rangeSet
+        expect(new VolumeMaterial().fromJSON(old, undefined, true)!.effectiveRange(f)).toEqual([5, 6])
+    })
+
+    test('a node restored from the same file as another gets its own material', () => {
+        const a = field('density', [2, 2, 2])
+        const first = new VolumeObject(a)
+        ;(first.material as any).appliedMeshes.add(first)
+        const second = first.clone()
+        expect(second.material).toBe(first.material)
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'density', fields: {density: {filePath: 'x.nrrd'}}, material: {density: 3}}
+        second._copyFromEmbedded(saved as any)
+        expect(second.material).not.toBe(first.material)
+        expect(second.material.density).toBe(3)
+        expect(first.material.density).toBe(1)
+    })
+
+    test('disposing a volume keeps a material shared with another volume working', () => {
+        const a = field('a', [2, 2, 2])
+        const m = new VolumeMaterial()
+        const first = new VolumeObject(a, {material: m})
+        const second = new VolumeObject(a, {material: m})
+        let changes = 0
+        m.addEventListener('materialUpdate', () => changes++)
+        first.dispose()
+        m.transferFunction.setDirty()
+        expect(changes).toBeGreaterThan(0)
+        // disposeOnIdle false keeps the material when its object is disposed
+        let disposed = 0
+        m.addEventListener('dispose', () => disposed++)
+        m.userData.disposeOnIdle = false
+        second.dispose()
+        expect(disposed).toBe(0)
+        m.dispose()
+        expect(disposed).toBe(1)
+    })
+})
+
+describe('review fixes (#243)', () => {
+    const field = (name: string, values = [0, 10, 20, 30, 40, 50, 60, 200]) =>
+        new VolumeData({data: new Uint8Array(values), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the range follows the field when the derived maps see it first', () => {
+        const o = new VolumeObject(field('a'))
+        const m = o.material
+        m.emptySpaceSkipping = false
+        m.updateDerived(null as any, 0, {object: o})
+        expect([m.range.x, m.range.y]).toEqual([0, 200])
+        // onBeforeRender then sees the same field: the range stays synced and not set by the user
+        expect(m.toJSON(undefined, true).rangeSet).toBe(false)
+        o.dispose()
+    })
+
+    test('fromVolume keeps the memory budget', () => {
+        const v = {data: new Uint8Array(8), xLength: 2, yLength: 2, zLength: 2, spacing: [1, 1, 1], matrix: undefined} as any
+        expect(VolumeData.fromVolume(v, {maxGpuBytes: 1234}).maxGpuBytes).toBe(1234)
+    })
+
+    test('the transfer counts are made again for another texture of the same version', () => {
+        const map = new EmptySpaceMap(MinMaxBlocks.of(field('a')))
+        const tex = (alpha: number) => {
+            const t = new DataTexture(new Uint8Array(4 * 4).fill(alpha), 4, 1, RGBAFormat)
+            t.version = 3
+            return t
+        }
+        const counts = () => Array.from((map as any)._tfCount.image.data)
+        ;(map as any)._updateTfCount(tex(0))
+        expect(counts()).toEqual([0, 0, 0, 0])
+        ;(map as any)._updateTfCount(tex(255))
+        expect(counts()).toEqual([1, 2, 3, 4])
+        map.dispose()
+    })
+
+    test('disposing a volume frees the derived targets and they can be built again', () => {
+        const a = field('a')
+        const o = new VolumeObject(a)
+        const g = GradientField.of(a)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        ;(g as any)._built = true
+        o.dispose()
+        expect(g.texture).toBeUndefined()
+        expect(g.ready).toBe(false)
+        // still cached and listening to the field
+        expect(GradientField.of(a)).toBe(g)
+        ;(g as any)._built = true
+        a.setDirty()
+        expect(g.ready).toBe(false)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        a.dispose()
+    })
+
+    test('a restored context rebuilds the maps of every field, and a disabled plugin stops asking for frames', () => {
+        const a = field('a'), b = field('b')
+        const o = new VolumeObject([a, b])
+        const p = new VolumePlugin()
+        p.volumes.add(o)
+        const gb = GradientField.of(b)
+        ;(gb as any)._built = true
+        ;(p as any)._contextRestored()
+        expect(gb.ready).toBe(false)
+
+        let dirty = 0
+        ;(p as any)._viewer = {renderManager: {setDirty: () => dirty++}}
+        ;(p as any)._derivedPending = true
+        p.enabled = false
+        ;(p as any)._updateDerived()
+        ;(p as any)._postRender()
+        expect(dirty).toBe(0)
+        o.dispose()
+    })
+})
+
+describe('review fixes (#244)', () => {
+    const field = (name: string, gpuFormat?: 'r32f') =>
+        new VolumeData({data: new Float32Array(8).map((_, i) => i), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm', gpuFormat})
+    const params = (): VolumeOpacityParams => ({
+        source: new Data3DTexture(), transferTexture: new DataTexture(), valueMap: [1, 0], mode: 'transfer', iso: 0.5, density: 1, unitScale: [1, 1, 1],
+    })
+
+    test('a clone keeps the lighting and sampling settings', () => {
+        const m = new VolumeMaterial()
+        Object.assign(m, {sampling: 'cubic', shading: 'surface', gradientFactor: 3, anisotropy: 0.4, roughness: 0.2, specular: 0.7,
+            shadows: true, ambientOcclusion: true, aoRadius: 12, lightingResolution: 0.25})
+        const c = m.clone()
+        for (const k of ['sampling', 'shading', 'gradientFactor', 'anisotropy', 'roughness', 'specular', 'shadows', 'ambientOcclusion', 'aoRadius', 'lightingResolution'])
+            expect((c as any)[k]).toBe((m as any)[k])
+    })
+
+    test('cubic sampling needs interpolation, and fetches texels when float filtering is missing', () => {
+        const m = new VolumeMaterial()
+        m.sampling = 'cubic'
+        expect(m.defines.VOL_CUBIC).toBe(1)
+        const f = field('a', 'r32f')
+        const saved = VolumeData.floatLinearFiltering
+        try {
+            VolumeData.floatLinearFiltering = true
+            expect((m as any)._samplingDefines(f)).toEqual({VOL_CUBIC: 1})
+            VolumeData.floatLinearFiltering = false
+            expect((m as any)._samplingDefines(f)).toEqual({VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1})
+            // the cubic lookups are linear: none with interpolate off
+            m.interpolate = false
+            expect(m.defines.VOL_CUBIC).toBeUndefined()
+            expect((m as any)._samplingDefines(f)).toEqual({})
+        } finally {
+            VolumeData.floatLinearFiltering = saved
+        }
+    })
+
+    test('the lighting fields follow the sampling and the crop of the material', () => {
+        const p = params()
+        const key = opacityParamsKey(p)
+        expect(opacityParamsKey({...p, samplingDefines: {VOL_CUBIC: 1}})).not.toBe(key)
+        expect(opacityParamsKey({...p, cropMin: [0.5, 0, 0]})).not.toBe(key)
+        const m = new VolumeMaterial()
+        m.sampling = 'cubic'
+        m.cropMin.set(0.25, 0, 0)
+        const o = (m as any)._opacityParams(field('a')) as VolumeOpacityParams
+        expect(o.samplingDefines).toEqual({VOL_CUBIC: 1})
+        expect(o.cropMin).toEqual([0.25, 0, 0])
+        // the kernels get the defines and the crop
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...o, source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CUBIC).toBe(1)
+        expect(pass.kernel.uniforms.uCropMin.value).toEqual([0.25, 0, 0])
+        ao.dispose()
+    })
+
+    test('the occlusion radius is in data voxels when the texture is downsampled', () => {
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params(), sourceSize: [32, 64, 64], dataSize: [64, 64, 64], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.uniforms.uRadius.value).toEqual([4, 8, 8])
+        ao.dispose()
+    })
+
+    test('a light at the centre of the volume draws it without shadows', () => {
+        const lv = new LightVolume()
+        lv.setParams({...params(), lightDirection: new Vector3(), sourceSize: [8, 8, 8], scale: 1})
+        expect(lv.update({extensions: {has: () => true}} as any)).toBe(0)
+        expect(lv.ready).toBe(false)
+        lv.dispose()
+
+        const scene = new Scene()
+        const light = new PointLight()
+        light.castShadow = true
+        const o = new VolumeObject(field('a'))
+        scene.add(light, o)
+        const m = o.material
+        m.shading = 'surface'
+        m.shadows = true
+        m.emptySpaceSkipping = false
+        m.updateDerived(null as any, 0, {scene, object: o})
+        expect((m as any)._shadowLightType).toBe(0)
+        expect((m as any)._lightVolumes.size).toBe(0)
+        light.position.set(5, 0, 0)
+        m.updateDerived(null as any, 0, {scene, object: o})
+        expect((m as any)._shadowLightType).toBe(2)
+        o.dispose()
+    })
+
+    test('an isosurface draws its surface into depth passes', () => {
+        const o = new VolumeObject(field('a'))
+        expect(o.customDepthMaterial).toBeUndefined()
+        o.material.mode = 'iso'
+        o.material.shading = 'surface'
+        const d = o.customDepthMaterial as VolumeDepthMaterial
+        expect(d.isVolumeDepthMaterial).toBe(true)
+        expect(d.defines.VOL_DEPTH_OUTPUT).toBe(1)
+        expect(d.defines.VOL_WRITE_DEPTH).toBe(1)
+        expect(d.defines.DEPTH_PACKING).toBe(3201)
+        expect(d.uniforms).toBe(o.material.uniforms)
+        ;(d as any)._syncDefines(3200)
+        expect(d.defines.DEPTH_PACKING).toBe(3200)
+        expect(d.defines.VOL_LIGHTING).toBeUndefined()
+        expect(o.clone().customDepthMaterial).toBeDefined()
+        o.dispose()
+    })
+})
+
+describe('review fixes (#245)', () => {
+    test('float volumes are in 0..1 also when the GPU renders them as bytes', () => {
+        const run = vi.spyOn(VolumeKernel.prototype, 'run').mockImplementation(() => undefined)
+        try {
+            for (const floatTargets of [true, false]) {
+                const renderer = {
+                    extensions: {has: (n: string) => n === 'EXT_color_buffer_float' ? floatTargets : true},
+                    // every voxel at density 0.5
+                    readRenderTargetPixels: (_t: any, _x: number, _y: number, w: number, h: number, px: Float32Array | Uint8Array) => px.fill(px instanceof Uint8Array ? 255 : 1, 0, w * h * 4).fill(px instanceof Uint8Array ? 127.5 : 0.5),
+                } as any
+                const v = generateVolume(renderer, {size: [2, 2, 2], glsl: 'float density(vec3 p) { return 0.5; }', precision: 'float'})
+                expect(v.data).toBeInstanceOf(Float32Array)
+                expect(v.valueRange).toEqual([0, 1])
+                expect(v.data[0]).toBeCloseTo(0.5, 2)
+            }
+            // bytes when asked: 0..255
+            const bytes = generateVolume({extensions: {has: () => true}, readRenderTargetPixels: (_t: any, _x: any, _y: any, _w: any, _h: any, px: Uint8Array) => px.fill(128)} as any,
+                {size: [2, 2, 2], glsl: 'float density(vec3 p) { return 0.5; }'})
+            expect(bytes.data).toBeInstanceOf(Uint8Array)
+            expect(bytes.valueRange).toEqual([0, 255])
+        } finally {
+            run.mockRestore()
+        }
     })
 })

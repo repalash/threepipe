@@ -48,8 +48,8 @@ export class RectAreaLight2 extends RectAreaLight implements ILight<undefined> {
     @uiNumber('Height', {tags: [UiTags.Basic]})
     @onChange3('setDirty')
     declare height: number
+    // three.js's power accessor (computed from intensity, setting it sets intensity, whose onChange calls setDirty).
     @uiNumber('Power')
-    @onChange3('setDirty')
     declare power: number
 
 

@@ -190,8 +190,24 @@ export abstract class DerivedField {
         return target
     }
 
-    dispose() {
+    /**
+     * Free the render targets and kernels of the field. The field stays usable: the next {@link update} calls build
+     * it again. Used when the volume showing it is disposed, while the field can still be drawn elsewhere.
+     */
+    releaseGpu() {
         this.invalidate()
+        this._releaseGpu()
+    }
+
+    /**
+     * Dispose the render targets and kernels of the field and drop them, so {@link _createPasses} makes new ones.
+     */
+    protected _releaseGpu() {
+        return
+    }
+
+    dispose() {
+        this.releaseGpu()
         this.events.dispatchEvent({type: 'dispose'})
     }
 }
