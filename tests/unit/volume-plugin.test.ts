@@ -901,3 +901,12 @@ describe('review fixes (#245)', () => {
         }
     })
 })
+
+describe('review fixes (#248)', () => {
+    test('a saved volume reloads the field index it was saved with, also 0', async() => {
+        const {volumeGLTFExtension: ext} = await import('../../plugins/volume/src/gltf')
+        const node = {userData: {rootPathOptions: {fieldIndex: 3}, gltfExtensions: {[VOLUME_GLTF_EXTENSION]: {activeField: 'a', fields: {a: {filePath: 'x.nii'}}}}}, traverse(f: any) { f(this) }}
+        await (ext as any).import({} as any).afterRoot({scenes: [node]})
+        expect(node.userData.rootPathOptions.fieldIndex).toBe(0)
+    })
+})
