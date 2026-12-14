@@ -98,3 +98,15 @@ test('the G-buffer gets the roughness of the material of each draw, 1 where the 
     flagX({roughness: 0.05, roughnessMap: map})
     expect(uniforms.ssrRoughnessMap.value).toBe(null)
 })
+
+test('removing SSR removes the defines it set on a material, SSR_INLINE included', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    const material = new tp.PhysicalMaterial({roughness: 0.5})
+    material.registerMaterialExtensions([pass.materialExtension])
+    pass.materialExtension.onObjectRender(new tp.Mesh(), material, {userData: {}})
+    expect(material.defines.SSR_INLINE).toBe(0)
+    expect(material.defines.SSREFL_ENABLED).toBe(1)
+    material.unregisterMaterialExtensions([pass.materialExtension])
+    expect(material.defines.SSR_INLINE).toBeUndefined()
+    expect(material.defines.SSREFL_ENABLED).toBeUndefined()
+})
