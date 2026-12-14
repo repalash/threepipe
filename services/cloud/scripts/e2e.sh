@@ -35,6 +35,7 @@ URL=$(echo "$LINK" | j "['url']") && ok "access link: $URL" || bad "access link:
 LID=$(echo "$LINK" | j "['id']")
 CODE=${URL#*/api/v1/access/agents.md#}; [ "$CODE" != "$URL" ] && [ ${#CODE} -ge 16 ] && ok "the code is the link's fragment" || bad "link: $URL"
 MD=$(curl -s "$URL"); echo "$MD" | head -1 | grep -q "threepipe cloud" && echo "$MD" | grep -q "valid for 30 days" && echo "$MD" | grep -q "(max 90 MB)" && echo "$MD" | grep -q "$A/api/v1/access/key" && ok "agents.md (limits from src/limits.ts)" || bad "agents.md: $MD"
+echo "$MD" | grep -q "$A/api/v1/catalog/assets?kind=model" && echo "$MD" | grep -q "$A/api/v1/assets/<source>/<name>" && ok "agents.md: the sample asset catalog and its stable links" || bad "agents.md: no catalog"
 KEY=$(printf %s "$CODE" | curl -s --data-binary @- "$A/api/v1/access/key"); [ ${#KEY} -gt 50 ] && ok "key (${#KEY} chars)" || bad "key: $KEY"
 [ "$(printf %s "{\"code\":\"$CODE\"}" | code --data-binary @- "$A/api/v1/access/key")" = "404" ] && curl -s -X POST "$A/api/v1/access/key" | grep -q "send only the code" && ok "wrong body -> 404 that says what to send" || bad "wrong body"
 # the old form, the code in the path: 410 with the new form; the worker's log lines (not wrangler's own, which production does not have) show the code as …
