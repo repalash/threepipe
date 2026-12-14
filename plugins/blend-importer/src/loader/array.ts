@@ -135,7 +135,10 @@ export function arrayGeometry(geometry: any, amd: any, ctx: Ctx): any {
     if (outUv) out.setAttribute('uv', new ctx.BufferAttribute(outUv, 2))
     out.setIndex(new ctx.BufferAttribute(finalIdx, 1))
     if (ranges) for (const r of ranges) out.addGroup(r.start, r.count, r.materialIndex)
-    setMeshVertices(out, {of: outOf, count: ids.count * count}, ctx)
+    // a copy has the shading of its original
+    const flat = ids.flat ? new Uint8Array(n * count) : undefined
+    if (flat && ids.flat) for (let c = 0; c < count; c++) flat.set(ids.flat, c * n)
+    setMeshVertices(out, {of: outOf, count: ids.count * count, flat}, ctx)
     if (!outNor) out.computeVertexNormals()
     out.name = geometry.name
     return out

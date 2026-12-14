@@ -189,11 +189,12 @@ function computeCornerNormals(src: MeshSource, valid: Uint8Array, fn: Float64Arr
             const c = s + k, c2 = s + (k + 1) % n
             cornerFace[c] = f
             nextCorner[c] = c2
-            if (isFlat(f)) continue // edges of flat faces never join smooth fans
+            // As mesh_edges_sharp_tag (mesh_normals.cc): a flat face is a user of the edge like any other, and makes
+            // it sharp, so an edge of two smooth faces and a flat one doesn't join the smooth faces' fans.
             const key = edgeKey(cv[c], cv[c2])
             const first = edgeFirst.get(key)
-            if (first === undefined) edgeFirst.set(key, c)
-            else if (first >= 0 && !edgeSecond.has(key)) edgeSecond.set(key, c)
+            if (first === undefined) edgeFirst.set(key, isFlat(f) ? -1 : c)
+            else if (first >= 0 && !edgeSecond.has(key) && !isFlat(f)) edgeSecond.set(key, c)
             else { edgeFirst.set(key, -1); edgeSecond.delete(key) }
         }
     }
@@ -273,13 +274,16 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
     const cn = computeCornerNormals(src, valid, fn)
     const uv = src.cornerUVs && src.cornerUVs.length >= loopCount * 2 ? src.cornerUVs : null
 
-    // Weld corners into output vertices: same Blender vertex + same normal + same UV.
+    // Weld corners into output vertices: same Blender vertex + same normal + same UV + same shading (a flat face's
+    // corner stays apart from a smooth one even where their normals agree, so modifiers can tell them apart).
     const cornerOut = new Int32Array(loopCount).fill(-1)
     const perVert: number[][] = new Array(vertCount)
-    const outPos: number[] = [], outNor: number[] = [], outUv: number[] = [], outVert: number[] = []
+    const outPos: number[] = [], outNor: number[] = [], outUv: number[] = [], outVert: number[] = [], outFlat: number[] = []
+    const faceFlat = src.faceFlat
     const EPS = 1e-5
     for (let f = 0; f < faceCount; f++) {
         if (!valid[f]) continue
+        const flat = faceFlat && faceFlat[f] ? 1 : 0
         for (let c = fo[f]; c < fo[f + 1]; c++) {
             const v = cv[c]
             const nx = cn[c * 3], ny = cn[c * 3 + 1], nz = cn[c * 3 + 2]
@@ -288,7 +292,7 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
             let found = -1
             if (list) {
                 for (const o of list) {
-                    if (Math.abs(outNor[o * 3] - nx) < EPS && Math.abs(outNor[o * 3 + 1] - ny) < EPS && Math.abs(outNor[o * 3 + 2] - nz) < EPS
+                    if (outFlat[o] === flat && Math.abs(outNor[o * 3] - nx) < EPS && Math.abs(outNor[o * 3 + 1] - ny) < EPS && Math.abs(outNor[o * 3 + 2] - nz) < EPS
                         && (!uv || Math.abs(outUv[o * 2] - u) < EPS && Math.abs(outUv[o * 2 + 1] - w) < EPS)) { found = o; break }
                 }
             } else list = perVert[v] = []
@@ -298,6 +302,7 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
                 outPos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
                 outNor.push(nx, ny, nz)
                 outVert.push(v)
+                outFlat.push(flat)
                 if (uv) outUv.push(Number.isFinite(u) ? u : 0, Number.isFinite(w) ? w : 0)
             }
             cornerOut[c] = found
@@ -340,6 +345,6 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
     // Blender and three.js share the same UV origin (bottom-left), so no V flip.
     if (uv) geometry.setAttribute('uv', new ctx.BufferAttribute(new Float32Array(outUv), 2))
     geometry.setIndex(new ctx.BufferAttribute(index, 1))
-    setMeshVertices(geometry, {of: Int32Array.from(outVert), count: vertCount}, ctx)
+    setMeshVertices(geometry, {of: Int32Array.from(outVert), count: vertCount, flat: faceFlat ? Uint8Array.from(outFlat) : new Uint8Array(vCount)}, ctx)
     return geometry
 }
