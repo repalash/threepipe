@@ -79,3 +79,45 @@ describe('PickingPlugin isPickable', () => {
         expect(tp.isPickable(handle)).toBe(false)
     })
 })
+
+describe('PickingPlugin userData.selectWhole', () => {
+    test('a click on a part selects the nearest parent marked selectWhole, else the part', () => {
+        const {group} = tree()
+        const inner = new Object3D() as any
+        group.add(inner)
+        const m = mesh(inner)
+        expect(tp.selectWholeTarget(m)).toBe(m)
+        group.userData.selectWhole = true
+        expect(tp.selectWholeTarget(m)).toBe(group)
+        inner.userData.selectWhole = true
+        expect(tp.selectWholeTarget(m)).toBe(inner) // the nearest
+    })
+
+    test('the hit event selects the marked parent; a widget still selects its object', () => {
+        const {group} = tree()
+        group.userData.selectWhole = true
+        const m = mesh(group)
+        const plugin = new tp.PickingPlugin() as any
+        plugin._viewer = {}
+        plugin._picker = {pickingMode: 'auto', selectionMode: 'object'}
+        const hit = {type: 'hitObject', intersects: {selectedObject: m}} as any
+        plugin._onObjectHit(hit)
+        expect(hit.intersects.selectedObject).toBe(group)
+        // picking a material (or a geometry, a texture) keeps the part: the material is the part's
+        plugin._picker.selectionMode = 'material'
+        const hitMat = {type: 'hitObject', intersects: {selectedObject: m}} as any
+        plugin._onObjectHit(hitMat)
+        expect(hitMat.intersects.selectedObject).toBe(m)
+        plugin._picker.selectionMode = 'object'
+        // a widget of another object, under a marked parent: its object, as before
+        const target = mesh(tree().group)
+        const widget = new Object3D() as any
+        widget.assetType = 'widget'
+        widget.object = target
+        group.add(widget)
+        const part = mesh(widget)
+        const hit2 = {type: 'hitObject', intersects: {selectedObject: part}} as any
+        plugin._onObjectHit(hit2)
+        expect(hit2.intersects.selectedObject).toBe(target)
+    })
+})

@@ -170,6 +170,18 @@ const VIEWERS = {
         bar: a => '<span class="muted">' + esc(a.dims || '') + '</span><span class="grow"></span><a class="btn ghost" href="' + esc(safeUrl(a.url)) + '" target="_blank" rel="noopener">' + icon('open') + 'Full size</a>',
         code: (r, main) => 'const texture = ' + loadCall('await viewer.load', main),
     },
+    // a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag; its preview_on link
+    // names the one its preview uses, shown first. A clip that travels on the ground (root_motion xy: walks, runs) plays in
+    // place, like its video
+    animation: {
+        one: 'Animation', many: 'Animations', threepipe: true, open: 'Play in 3D',
+        meta: r => [size(r.size)], // a card has no metadata: the duration is in the panel
+        live: (f, a) => MODEL_FORMATS.has(f) && !!(a.previewOn || a.rig),
+        start: startAnimation,
+        bar: animationBar,
+        reset: () => frameAnimation(),
+        code: (r, main) => animationCode(r, main),
+    },
     // an html or md page in a frame (files.threepipe.org renders a .md file for a frame), with a link to open it
     page: {
         one: 'Page', many: 'Pages', open: 'Open the page here', auto: false,
@@ -182,7 +194,7 @@ const VIEWERS = {
         code: (r, main) => '<iframe src=' + lit(main.url) + ' style="width: 100%; aspect-ratio: 16 / 9; border: 0" allow="fullscreen; xr-spatial-tracking"></iframe>',
     },
 }
-const KIND_ORDER = ['model', 'material', 'environment', 'texture', 'page']
+const KIND_ORDER = ['model', 'material', 'environment', 'animation', 'texture', 'page']
 const KINDS = [['', 'All'], ...KIND_ORDER.map(k => [k, VIEWERS[k].many])]
 /** The viewer of a kind; a kind this page doesn't know yet shows as a model (its card and the 3D view) */
 const viewerOf = kind => VIEWERS[kind] || VIEWERS.model
@@ -250,6 +262,7 @@ const ROWS = [
     {title: 'Models', text: 'glTF showcase models, with turntables', query: {kind: 'model', tag: 'showcase'}, see: {kind: 'model', tag: ['showcase']}},
     {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment', order: '-created'}, see: {kind: 'environment', order: '-created'}, wide: true},
     {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material', order: '-created'}, see: {kind: 'material', order: '-created'}},
+    {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
 const HERO = ' free 3D models, procedural models and worlds, environments and materials, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
@@ -352,9 +365,12 @@ async function drawPanel() {
     // the file the live view opens: the default, or the one its viewer picks (an environment's 1k file)
     const shown = V.file?.(files, main) || main
     const format = fileExt(shown)
+    // an animation: the model its preview plays on (its preview_on link) and its skeleton (its rig: tag)
+    const previewOn = (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset || ''
+    const rig = tags.find(t => t.startsWith('rig:')) || ''
     // a procedural model with its generator module pinned by hash: the model viewer builds it live, with its parameters
     const gen = r.kind === 'model' ? pinnedGenerator(m.generator) : null
-    const a = {r, m, V, url: shown.url, loadAs: extOption(shown), format, size: shown.size, videos: videosOf(r), gen}
+    const a = {r, m, V, url: shown.url, loadAs: extOption(shown), format, size: shown.size, videos: videosOf(r), previewOn, rig, gen}
     const live = V.live(format, a)
     if (r.source_label) S.labels[r.source] = r.source_label
     // a CC licence without a version (LicenseRef-CC-BY...) links Creative Commons' page of the licences
@@ -368,10 +384,17 @@ async function drawPanel() {
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
         m.width && m.height && ['Size', m.width + ' × ' + m.height + ' px'],
-        m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
+        r.kind !== 'animation' && m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
         m.views && m.views.length && ['Views', m.views.map(v => v.label || v.name || 'camera').join(', ')],
         m.extensions && m.extensions.length && ['Extensions', m.extensions.join(', ')],
         m.exposure && m.exposure !== 1 && ['Preview exposure', String(m.exposure)],
+        // an animation: what it is made for and how it moves
+        r.kind === 'animation' && m.duration && ['Duration', (+m.duration).toFixed(1) + ' s' + (m.frames ? ' (' + m.frames + ' frames at ' + (m.fps || 30) + ' fps)' : '')],
+        r.kind === 'animation' && (rig || previewOn) && ['Rig', [rig.slice(4), previewOn && 'previewed on ' + previewOn.split('/').pop()].filter(Boolean).join(', ')],
+        r.kind === 'animation' && m.root_motion && ['Root motion', {none: 'none (in place)', xy: 'on the ground (xy)', xyz: 'on the ground and in height (xyz)'}[m.root_motion] || m.root_motion],
+        r.kind === 'animation' && m.loop !== undefined && ['Loops', m.loop ? 'yes' : 'no'],
+        r.kind === 'animation' && m.speed && ['Speed', m.speed + ' m/s'],
+        r.kind === 'animation' && m.turn_deg && ['Turns', m.turn_deg + '°'],
     ].filter(Boolean)
     const pageLink = location.origin + '/samples?a=' + encodeURIComponent(S.a)
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
@@ -415,10 +438,18 @@ async function drawPanel() {
     // small files open live at once; large ones (a world of 60 MB) and pages on a click
     const auto = live && (V.auto ?? (shown.size || 0) < (phone.matches ? 12e6 : 30e6))
     stageFor = a
+    a.main = main
+    // an animation: the models it plays on, read now for its code (the model's format), and again by its live view
+    if (r.kind === 'animation' && live) (a.models = modelsForRig(a)).then(list => { if (stageFor === a && !anim && list[0]) showCode(animationCode(r, main, list[0])) }).catch(() => undefined)
     if (a.videos.length && !auto) { el('stagebar').hidden = false; el('stagebar').innerHTML = previewBar(a, 'still') }
     if (auto) startStage()
 }
 
+/** The panel's code and its copy button, changed after the panel is drawn (an animation's model, once known) */
+function showCode(code) {
+    if (el('usecode')) el('usecode').textContent = code
+    if (el('usecopy')) el('usecopy').dataset.copy = code
+}
 /** A file in the Files list: its name, its counts, copy and download */
 const fileRow = (url, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
     + '<span class="z">' + esc(info.filter(Boolean).join(' · ')) + '</span>'
@@ -511,7 +542,8 @@ async function makeViewer(a, token, stage, progress) {
     tp = tp || await import('threepipe')
     // the effects and the material studio of the catalog's stills, so the live view looks like its still
     studio = studio || await import('material-studio')
-    const extraModel = a.V === VIEWERS.model && (a.format === 'zip' || EXTRA_MODEL_FORMATS.includes(a.format))
+    // a model, or a clip, in a format of the extra importers (or zipped)
+    const extraModel = (a.V === VIEWERS.model || a.V === VIEWERS.animation) && (a.format === 'zip' || EXTRA_MODEL_FORMATS.includes(a.format))
     if (a.format === 'acgzip' || a.format === 'phmatgltf' || extraModel) extra = extra || await import('@threepipe/plugins-extra-importers')
     if (token !== stageToken) return false
     const T = tp, canvas = document.createElement('canvas')
@@ -537,8 +569,7 @@ async function makeViewer(a, token, stage, progress) {
     // GLTFMeshOptDecodePlugin loads its decoder with an inline script, which this page's policy blocks
     // (issues/open/meshopt-decoder-inline-script-csp.md): the page imports the decoder, and the plugin uses it. Always,
     // not only when the catalog says a file is meshopt-compressed: a file can be without saying so (25 KB, kept a year)
-    window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
-    await window.MeshoptDecoder.ready
+    await meshoptDecoder()
     // another asset may have opened meanwhile: `viewer` is then its viewer, not this one's
     if (token !== stageToken) return false
     viewer.addPluginSync(new T.GLTFMeshOptDecodePlugin(false))
@@ -548,6 +579,11 @@ async function makeViewer(a, token, stage, progress) {
     if (clips) { clips.autoplayOnLoadForce = !playList(a).length; clips.loopAnimations = true }
     viewer.assetManager.importer.addEventListener('importFile', e => { if (progress && e.state === 'downloading' && e.progress != null) progress.style.width = Math.round(e.progress * 100) + '%' })
     return true
+}
+/** The meshopt decoder, imported once (from the import map) and ready: GLTFMeshOptDecodePlugin uses window.MeshoptDecoder */
+async function meshoptDecoder() {
+    window.MeshoptDecoder = window.MeshoptDecoder || (await import('@samples/meshopt-decoder')).MeshoptDecoder
+    await window.MeshoptDecoder.ready
 }
 /**
  * The model viewer: the file in the studio light, from its own first view or the still's. A procedural model with its
@@ -652,6 +688,133 @@ async function startEnvironment(a, token) {
     chrome.position.x = -0.55; matte.position.x = 0.55
     viewer.scene.addObject(chrome); viewer.scene.addObject(matte)
     await frameLikeStill(T, 'environment')
+}
+/**
+ * The animation viewer: the clip on a model with its skeleton, played by GLTFAnimationPlugin: the clip goes on the model
+ * before it is added, so the plugin's mixer finds the model's bones by their names. The models are those with the clip's
+ * `rig:` tag, the one of its preview_on link first; the bar switches between them. A clip that travels on the ground plays
+ * in place (inPlace); the view frames the whole motion, from the still's direction.
+ */
+let anim = null
+async function startAnimation(a, token) {
+    await viewer.setEnvironmentMap(STUDIO)
+    if (token !== stageToken) return
+    const [models, loaded] = await Promise.all([a.models ??= modelsForRig(a), viewer.import(a.url, {fileExtension: a.loadAs})])
+    if (token !== stageToken) return
+    const clip = (Array.isArray(loaded) ? loaded[0] : loaded)?.animations?.[0]
+    if (!clip) throw new Error('no clip in the file')
+    if (!models.length) throw new Error('no model with its skeleton (' + (a.rig || a.previewOn) + ')')
+    if (a.m.root_motion === 'xy') inPlace(clip)
+    anim = {clip, models, model: null, on: '', token}
+    await playOn(assetId(models[0]))
+}
+/** The loaders of @threepipe/plugins-extra-importers on the open viewer, for a file in one of their formats (zipped: all) */
+async function extraImporters(format) {
+    if (format !== 'zip' && !EXTRA_MODEL_FORMATS.includes(format)) return
+    extra = extra || await import('@threepipe/plugins-extra-importers')
+    if (viewer) viewer.addPluginsSync(extra.extraImportPlugins.filter(p => !viewer.getPlugin(p)))
+}
+/** The models a clip plays on: the one of its preview_on link first, then the others with its rig: tag (cards) */
+async function modelsForRig(a) {
+    const [byRig, preview] = await Promise.all([a.rig ? api('assets', {kind: 'model', tag: a.rig, limit: 100}).then(x => x.items) : [],
+        a.previewOn ? api('assets', {key: a.previewOn}).then(x => x.items) : []])
+    return [...preview, ...byRig.filter(x => !preview.some(p => assetId(p) === assetId(x)))]
+}
+/** Plays the clip on one of its models (its key), in place of the one shown; a later choice wins over one still loading */
+async function playOn(key) {
+    const T = tp, state = anim
+    const row = state?.models.find(x => assetId(x) === key)
+    if (!row || !viewer) return
+    const request = state.request = (state.request || 0) + 1
+    // a model in a format of the extra importers (a Collada with the same skeleton): their loaders first
+    await extraImporters(fileExt(cardFile(row)))
+    if (anim !== state || state.token !== stageToken || state.request !== request || !viewer) return
+    const model = await viewer.import(row.url, {fileExtension: extOption(cardFile(row))})
+    if (anim !== state || state.token !== stageToken || state.request !== request) { model?.dispose?.(); return }
+    if (!model) throw new Error('the model it plays on did not load')
+    if (state.model) state.model.dispose?.(true)
+    state.model = model; state.on = key
+    state.box = motionBounds(T, model, state.clip)
+    model.animations = [state.clip]
+    viewer.scene.addObject(model)
+    await frameAnimation()
+    if (stageFor) drawStageBar(stageFor)
+    showCode(animationCode(stageFor.r, stageFor.main, row))
+}
+/** A card's default file, as fileExt reads it: its format and load_as from files_main (the url may have no extension) */
+const cardFile = row => {
+    const f = (row.files_main || []).find(x => x.url === row.url) || {}
+    return {url: row.url, format: f.format, load_as: f.load_as}
+}
+/** A clip held in place: its root's travel on the ground (the first position track, from its first key to its last) taken out of x and z */
+function inPlace(clip) {
+    const track = clip.tracks.find(t => t.name.endsWith('.position'))
+    // a key per time (linear or step); a cubic spline's values also hold its tangents: left as it is
+    if (!track || track.values.length !== track.times.length * 3) return
+    const v = track.values, n = v.length / 3, t = track.times, span = (t[n - 1] - t[0]) || 1
+    const dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2]
+    for (let i = 0; i < n; i++) { const f = (t[i] - t[0]) / span; v[i * 3] -= dx * f; v[i * 3 + 2] -= dz * f }
+}
+/** The bounds of the posed model at moments of the clip (a mixer of its own, then the rest pose again) */
+function motionBounds(T, model, clip) {
+    const mixer = new T.AnimationMixer(model), box = new T.Box3()
+    mixer.clipAction(clip).play()
+    for (let i = 0; i <= 12; i++) {
+        mixer.setTime(clip.duration * i / 12)
+        model.updateMatrixWorld(true)
+        box.union(new T.Box3().setFromObject(model, true))
+    }
+    mixer.stopAllAction(); mixer.uncacheRoot(model)
+    model.traverse(o => o.isSkinnedMesh && o.skeleton.pose())
+    return box
+}
+/** The still's view of an animation (the render page's): from the model direction, the whole motion in the frame */
+async function frameAnimation() {
+    if (!anim) return
+    const T = tp, cam = viewer.scene.mainCamera
+    if (!anim?.box) return
+    const center = anim.box.getCenter(new T.Vector3()), radius = anim.box.getSize(new T.Vector3()).length() / 2 || 1
+    cam.fov = 30
+    const distance = radius / Math.sin(cam.fov * Math.PI / 360) * 1.02
+    cam.position.fromArray(STILL_DIRECTIONS.model).normalize().multiplyScalar(distance).add(center)
+    cam.target.copy(center)
+    // near and far around the whole motion, and as far as one can zoom out: the scene's automatic planes measure a skinned
+    // mesh in its rest pose, so a clip that moves the body towards the camera would be cut by the near plane
+    cam.autoNearFar = false
+    cam.minNearPlane = cam.near = 0.01
+    cam.maxFarPlane = cam.far = distance * 20 + radius * 4
+    cam.setDirty()
+}
+/** The animation viewer's controls: the model it plays on (those with its rig), play and pause */
+function animationBar() {
+    const clips = viewer?.getPlugin(tp.GLTFAnimationPlugin)
+    const playing = !clips || clips.animationState === 'playing'
+    const models = anim?.models || []
+    return (models.length > 1 ? '<label class="muted exposure">On <select data-animon aria-label="The model it plays on">'
+        + models.map(x => '<option value="' + esc(assetId(x)) + '"' + (assetId(x) === anim.on ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></label>' : '')
+        + ORBIT + '<button data-animplay>' + icon(playing ? 'pause' : 'play') + (playing ? 'Pause' : 'Play') + '</button>' + RESET()
+}
+/**
+ * The code that plays it: the clip, the model its preview uses (by its stable asset link: any model with the clip's rig
+ * tag plays it), the plugin that plays the clips of what is added
+ */
+function animationCode(r, main, row) {
+    const on = row ? assetId(row) : (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset
+    const model = on ? location.origin + '/api/v1/assets/' + assetPath(on) : 'model.glb'
+    // the asset link has no extension: the model's own format (known once its row is read)
+    const modelExt = row ? fileExt(cardFile(row)) : ''
+    // the meshopt decoder when the clip or the model needs it (the model: by its row's tags; until its row is read, kept)
+    const meshopt = (r.tags || []).includes('meshopt') || !row || (row.tags || []).includes('meshopt')
+    // the extra importers' loaders when the clip or the model is in one of their formats (a Collada with the same skeleton)
+    return (meshopt ? 'await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize()\n' : '')
+        + extraCall(main, row && cardFile(row))
+        + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
+        + '// the clip binds by bone names: any model with the same skeleton (the same rig: tag) plays it\n'
+        + 'const clip = (await viewer.import(' + lit(main.url) + (extOption(main) ? ', {fileExtension: ' + lit(extOption(main)) + '}' : '') + ')).animations[0]\n'
+        + 'const model = await viewer.import(' + lit(model) + (modelExt ? ', {fileExtension: ' + lit(modelExt) + '}' : '') + ')\n'
+        + 'model.animations = [clip]\n'
+        + 'viewer.scene.addObject(model)\n'
+        + 'viewer.getPlugin(GLTFAnimationPlugin).playAnimation()'
 }
 /** The texture viewer: the image itself, whole in the stage */
 async function startImage(a, token, stage) {
@@ -786,7 +949,7 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; closeViewerOnly() }
 
 /**
  * What moves in a generated model follows its viewer's timeline (RuntimeGeneratorPlugin: the result's `update`, and its clips
@@ -882,7 +1045,7 @@ document.addEventListener('click', e => {
         }
         return
     }
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -917,6 +1080,10 @@ document.addEventListener('click', e => {
         }, err => toast(String(err.message || err), true))
     }
     else if (t.hasAttribute('data-reset') && viewer && stageFor) stageFor.V.reset?.()
+    else if (t.hasAttribute('data-animplay') && viewer && anim) {
+        viewer.getPlugin(tp.GLTFAnimationPlugin)?.playPauseAnimation()
+        if (stageFor) drawStageBar(stageFor)
+    }
 })
 let lightRequest = 0
 document.addEventListener('input', e => {
@@ -934,6 +1101,7 @@ document.addEventListener('input', e => {
         if (p) { const s = genState; s.plugin.regenerate(s.root, {params: p}).then(() => genState === s && drawGenParams()) }
         return
     }
+    if (e.target.matches?.('[data-animon]') && anim) { playOn(e.target.value).catch(err => toast(String(err.message || err), true)); return }
     if (e.target.matches?.('[data-exposure]') && viewer && tp) {
         const tonemap = viewer.getPlugin(tp.TonemapPlugin)
         if (tonemap) tonemap.exposure = 2 ** Number(e.target.value)

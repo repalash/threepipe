@@ -45,6 +45,16 @@ function getRootIfWidget(selected: IObject3D) {
     return selected
 }
 
+/**
+ * The object a click on `hit` selects: the nearest of `hit` and its parents with `userData.selectWhole` (an object that
+ * is selected as a whole, like a generated model or an imported group a plugin marks), else `hit`.
+ */
+export function selectWholeTarget(hit: IObject3D): IObject3D {
+    for (let o: IObject3D | null = hit; o; o = o.parent as IObject3D | null)
+        if (o.userData?.selectWhole) return o
+    return hit
+}
+
 /** The parent of a selected object; none for a material, a geometry or a texture */
 const parentOf = (o: SelectionObject | undefined) => (o as IObject3D | undefined)?.isObject3D ? (o as IObject3D).parent : undefined
 
@@ -824,6 +834,9 @@ export class PickingPlugin extends AViewerPluginSync<PickingPluginEventMap> {
                 e.intersects.selectedObject = (selected as IObject3D&IWidget).object
                 e.intersects.selectedWidget = (selected as IObject3D&IWidget)
                 e.intersects.selectedHandle = obj.userData.isWidgetHandle ? obj : undefined
+            } else if (this._picker && (this._picker.pickingMode === 'auto' ? this._picker.selectionMode : this._picker.pickingMode) === 'object') {
+                // a part of an object selected as a whole; picking a material, a geometry or a texture keeps the part
+                e.intersects.selectedObject = selectWholeTarget(obj)
             }
         }
         this.dispatchEvent(e)

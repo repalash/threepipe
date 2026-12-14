@@ -404,7 +404,7 @@ curl -s -X DELETE -H "$H0" "$A/api/v1/projects/$P/reports/$RID2" | grep -q delet
 curl -sI "$A/reports" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" && [ "$(code "$A/reports/page.js")" = "200" ] && ok "reports page" || bad "reports page"
 # the catalog of sample assets (src/catalog.ts): anyone reads it through /api/v1/catalog, only the admin token writes it
 # (POST /api/v1/catalog/assets: an asset's row, files, tags and parts in one batch), and the table API of its tables is admin-only.
-# Assets are named <source>/<name>; a kind is the viewer that shows it (model, material, environment, texture, page)
+# Assets are named <source>/<name>; a kind is the viewer that shows it (model, material, environment, texture, page, animation)
 S="e2e-$U"
 cat_post() { curl -s -o "$TMP/cat.out" -w '%{http_code}' -X POST -H "${2:-Authorization: Bearer $ADMIN_TOKEN}" -H 'content-type: application/json' --data-binary "@$1" "$A/api/v1/catalog/assets"; }
 # check <url path> <python expression on d> <message>: GET it (no auth) and test the JSON
@@ -477,6 +477,46 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][3];a['n
 [ "$(cat_post "$TMP/withid.json")" = "200" ] && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/withid'")&select=id" | j "[0]['id']")" = "$NEWID" ] \
     && ok "a new asset written with an id keeps it" || bad "catalog: write with an id: $(cat "$TMP/cat.out")"
 cat_post "$TMP/assets.json" > /dev/null # back to the fixtures
+# an animation (a clip) plays on a model with its skeleton: the rig: tag on both, and one preview_on link to the model its
+# preview uses (a key, no URL); the model is checked: it exists, is a model, has the clip's rig
+python3 - "$S-anim" > "$TMP/anim.json" <<'PY'
+import json, sys
+s = sys.argv[1]
+avatar = {'kind': 'model', 'source': s, 'name': 'avatar', 'label': 'Avatar', 'url': 'https://example.com/avatar.glb', 'tags': ['e2e', f'rig:{s}-female'], 'status': 'ok',
+          'commercial': 1, 'attribution': 1, 'license': 'MIT', 'files': [{'format': 'glb', 'url': 'https://example.com/avatar.glb', 'is_default': True}]}
+other = {**avatar, 'name': 'other', 'label': 'Other', 'tags': ['e2e', f'rig:{s}-male'], 'url': 'https://example.com/other.glb', 'files': [{'format': 'glb', 'url': 'https://example.com/other.glb', 'is_default': True}]}
+clip = {'kind': 'animation', 'source': s, 'name': 'walk', 'label': 'Walk', 'url': 'https://example.com/walk.glb', 'tags': ['e2e', 'animation', f'rig:{s}-female'], 'status': 'ok',
+        'commercial': 1, 'attribution': 1, 'license': 'MIT', 'size': 34000, 'metadata': {'duration': 1.2, 'root_motion': 'xy', 'loop': True},
+        'links': [{'relation': 'preview_on', 'asset': f'{s}/avatar'}], 'files': [{'format': 'glb', 'url': 'https://example.com/walk.glb', 'size': 34000, 'is_default': True}]}
+print(json.dumps({'assets': [clip, avatar, other]}))
+PY
+[ "$(cat_post "$TMP/anim.json")" = "200" ] && check "/api/v1/catalog/assets?source=$S-anim&kind=animation" "[i['name'] for i in d['items']]==['walk']" "an animation is written and listed by its kind (its model in the same request)" || bad "catalog: animation write: $(cat "$TMP/cat.out")"
+check "/api/v1/catalog/assets/$S-anim/walk" "d['links']['uses']==[{'relation':'preview_on','asset':'$S-anim/avatar'}]" "an animation: its preview_on link"
+check "/api/v1/catalog/assets/$S-anim/avatar" "d['links']['used_by']==[{'relation':'preview_on','asset':'$S-anim/walk'}]" "a model: the animations previewed on it (used_by)"
+check "/api/v1/catalog/assets?kind=model&tag=rig:$S-anim-female" "[i['name'] for i in d['items']]==['avatar']" "the models a clip plays on: by its rig: tag"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/anim1.json"
+[ "$(cat_post "$TMP/anim1.json")" = "200" ] && ok "an animation written alone, its model already there" || bad "catalog: animation alone: $(cat "$TMP/cat.out")"
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.pop('links');a['label']='Walk again';d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/anim2.json"
+[ "$(cat_post "$TMP/anim2.json")" = "200" ] && check "/api/v1/catalog/assets/$S-anim/walk" "d['label']=='Walk again' and d['links']['uses']==[{'relation':'preview_on','asset':'$S-anim/avatar'}]" "an animation written again without links keeps its preview_on link" || bad "catalog: animation without links: $(cat "$TMP/cat.out")"
+# the stored preview_on link holds after a write: a clip written without links but another rig, or its model with another rig, is refused
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.pop('links');a['tags']=['e2e','rig:$S-anim-male'];d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+C1=$(cat_post "$TMP/bad.json")
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][1];a['tags']=['e2e','rig:$S-anim-male'];d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+C2=$(cat_post "$TMP/bad.json")
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][1];a['label']='Avatar again';d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/ok.json"
+C3=$(cat_post "$TMP/ok.json")
+# the clip rewritten as a model, without links (its stored preview_on kept): refused, the link is an animation's
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.pop('links');a['kind']='model';d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+C4=$(cat_post "$TMP/bad.json")
+[ "$C1 $C2 $C3 $C4" = "400 400 200 400" ] && ok "a stored preview_on link holds: the clip's or the model's rig can't change under it, nor the clip become another kind (the model rewritten with its rig: fine)" || bad "catalog: stored preview_on rigs: $C1 $C2 $C3 $C4 $(cat "$TMP/cat.out")"
+for bad_anim in "{'links': []}" "{'tags': ['e2e']}" "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/other'}]}" "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/nothing'}]}" \
+    "{'links': [{'relation': 'preview_on', 'asset': '$S/external'}], 'tags': ['e2e', 'rig:$S-anim-female']}" "{'metadata': {'preview_model': {'key': '$S-anim/avatar', 'url': 'https://example.com/avatar.glb'}}}" \
+    "{'links': [{'relation': 'preview_on', 'asset': '$S-anim/avatar'}, {'relation': 'preview_on', 'asset': '$S-anim/other'}]}"; do
+    python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a.update($bad_anim);a={k: v for k, v in a.items() if v is not None};d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+    [ "$(cat_post "$TMP/bad.json")" = "400" ] || bad "catalog: a bad animation was written ($bad_anim): $(cat "$TMP/cat.out")"
+done
+python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][1];a['links']=[{'relation':'preview_on','asset':'$S-anim/other'}];d['assets']=[a];print(json.dumps(d))" "$TMP/anim.json" > "$TMP/bad.json"
+[ "$(cat_post "$TMP/bad.json")" = "400" ] && ok "an animation needs its rig: tag and, when its links are sent, one preview_on link to a model with that rig (not another rig, kind or a missing one; no metadata.preview_model); only an animation has one" || bad "catalog: preview_on on a model: $(cat "$TMP/cat.out")"
 # the table API of the catalog tables: the admin token only
 for t in threepipe_assets threepipe_asset_files threepipe_asset_tags threepipe_asset_parts threepipe_asset_links; do
     [ "$(code "$A/api/v1/table/$t/select?limit=1")" != "200" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/table/$t/select?limit=1")" != "200" ] \
@@ -810,6 +850,9 @@ B=$(burst 8 -H "$AH" "$CQ"); [ "$B" = "200 200 200 200 200 200 200 200 " ] && ok
 B=$(burst 6 -H "$H0" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: a member over USER_RL -> 429" || bad "enforce member: $B"
 B=$(burst 11 -H "Authorization: Bearer $TS" "$A/api/v1/me"); [ "$B" = "200 200 200 200 200 200 200 200 200 200 429 " ] && ok "enforce: staff get STAFF_RL after USER_RL" || bad "enforce staff: $B"
 B=$(burst 6 "$PURL"); [ "$B" = "200 200 200 200 200 429 " ] && ok "enforce: the files host over FILES_RL -> 429" || bad "enforce files: $B"
+# the sender (src/env.ts ipSender): an IPv4-mapped IPv6 address is its IPv4 client, in any spelling, not one key for all
+B="$(burst 5 -H 'cf-connecting-ip: ::ffff:198.51.100.1' "$CQ")$(code -H 'cf-connecting-ip: 198.51.100.1' "$CQ") $(code -H 'cf-connecting-ip: ::FFFF:C633:6401' "$CQ") $(code -H 'cf-connecting-ip: ::ffff:198.51.100.2' "$CQ") $(code -H 'cf-connecting-ip: 64:ff9b::198.51.100.3' "$CQ")"
+[ "$B" = "200 200 200 200 200 429 429 200 200" ] && ok "enforce: IPv4-mapped and NAT64 senders are keyed by their IPv4 address" || bad "enforce mapped IPv4: $B"
 grep -q '"rate_limit":"PUBLIC_DB_RL","mode":"enforce"' "$TMP/dev2.log" && ok "enforce: logged too" || bad "enforce log: $(grep rate_limit "$TMP/dev2.log" | tail -2)"
 echo "failures: $FAILS"
 # what the worker logged, to see why a check failed

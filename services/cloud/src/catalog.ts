@@ -454,13 +454,43 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const keys = assets.map(a => a.key)
         if (new Set(keys).size !== keys.length) throw bad('assets: an asset twice')
         const db = c.env.PRIMARY_DB
-        // a link goes to an asset of this request or one already written (one read, of the keys not in this request)
+        // a link goes to an asset of this request or one already written (one read, of the keys not in this request: their
+        // kind and rig: tags, for an animation's preview_on link)
         const targets = [...new Set(assets.flatMap(a => a.links?.map(l => l.asset) ?? []).filter(k => !keys.includes(k)))]
-        if (targets.length) {
-            const found = new Set(((await db.prepare('SELECT key FROM threepipe_assets WHERE key IN (SELECT value FROM json_each(?))')
-                .bind(JSON.stringify(targets)).all()).results as {key: string}[]).map(r => r.key))
-            const missing = targets.filter(k => !found.has(k))
-            if (missing.length) throw bad(`links: no asset ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` (and ${missing.length - 5} more)` : ''}: write it first, or in the same request`)
+        const rigsOf = (tags: string[]) => tags.filter(t => t.startsWith('rig:'))
+        const known = new Map(assets.map(a => [a.key, {kind: a.row.kind as string, rigs: rigsOf(a.tags)}]))
+        // one read: the link targets not in this request (kind, rig tags), and the preview_on links already stored from or to an
+        // asset of this request (an animation written without `links` keeps its link; a model's rig may change under one)
+        const RIGS = (alias: string) => `(SELECT json_group_array(tag) FROM threepipe_asset_tags WHERE asset = ${alias}.key AND tag >= 'rig:' AND tag < 'rig;')`
+        const [targetRows, storedRows] = await db.batch([
+            db.prepare(`SELECT key, kind, ${RIGS('a')} AS rigs FROM threepipe_assets a WHERE key IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(targets)),
+            db.prepare(`SELECT l.from_asset, l.to_asset, f.kind AS from_kind, t.kind AS to_kind, ${RIGS('f')} AS from_rigs, ${RIGS('t')} AS to_rigs FROM threepipe_asset_links l
+                    JOIN threepipe_assets f ON f.key = l.from_asset JOIN threepipe_assets t ON t.key = l.to_asset
+                    WHERE l.relation = 'preview_on' AND (l.from_asset IN (SELECT value FROM json_each(?1)) OR l.to_asset IN (SELECT value FROM json_each(?1)))`)
+                .bind(JSON.stringify(keys)),
+        ])
+        for (const r of targetRows.results as {key: string, kind: string, rigs: string}[]) known.set(r.key, {kind: r.kind, rigs: JSON.parse(r.rigs || '[]')})
+        const missing = targets.filter(k => !known.has(k))
+        if (missing.length) throw bad(`links: no asset ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ` (and ${missing.length - 5} more)` : ''}: write it first, or in the same request`)
+        // every preview_on link as it will be after this write: the ones sent, and the stored ones this write keeps (from an
+        // asset written without `links`, or not written), each end with its rig tags after the write
+        const byKey = new Map(assets.map(a => [a.key, a]))
+        const previews: {from: string, to: string, fromKind: string, toKind: string, fromRigs: string[], toRigs: string[]}[] = []
+        for (const a of assets) for (const l of a.links ?? []) if (l.relation === 'preview_on') {
+            const to = known.get(l.asset)!
+            previews.push({from: a.key, to: l.asset, fromKind: a.row.kind as string, toKind: to.kind, fromRigs: rigsOf(a.tags), toRigs: to.rigs})
+        }
+        for (const r of storedRows.results as {from_asset: string, to_asset: string, from_kind: string, to_kind: string, from_rigs: string, to_rigs: string}[]) {
+            const from = byKey.get(r.from_asset), to = byKey.get(r.to_asset)
+            if (from?.links) continue // its links are replaced: checked above
+            previews.push({from: r.from_asset, to: r.to_asset, fromKind: (from?.row.kind as string) ?? r.from_kind, toKind: (to?.row.kind as string) ?? r.to_kind,
+                fromRigs: from ? rigsOf(from.tags) : JSON.parse(r.from_rigs || '[]'), toRigs: to ? rigsOf(to.tags) : JSON.parse(r.to_rigs || '[]')})
+        }
+        for (const p of previews) {
+            // a stored link kept by a write that makes its asset another kind too: preview_on is an animation's
+            if (p.fromKind !== 'animation') throw bad(`links: preview_on comes from an animation, ${p.from} would be a ${p.fromKind}: send its links without it`)
+            if (p.toKind !== 'model') throw bad(`links: preview_on goes to a model, ${p.to} is a ${p.toKind}`)
+            if (!p.fromRigs.some(t => p.toRigs.includes(t))) throw bad(`links: ${p.from} is previewed on ${p.to}, which would have no rig: tag of it (${p.fromRigs.join(', ') || 'none'} / ${p.toRigs.join(', ') || 'none'}): send the link again, or keep the rig tags`)
         }
         const statements = writeStatements(db, assets)
         if (statements.length > STATEMENTS_MAX) throw bad(`assets: too many files, tags and links for one request (${statements.length} statements, at most ${STATEMENTS_MAX}): send fewer assets`)
@@ -556,6 +586,7 @@ function checkAsset(a: unknown, i: number): AssetIn {
     if (isObject(a.metadata) && 'files' in a.metadata) throw at('metadata.files: the files go in `files`')
     const metaUrl = metadataUrlProblem(a.metadata)
     if (metaUrl) throw at(`${metaUrl}: an http(s) URL`)
+    if (isObject(a.metadata) && 'preview_model' in a.metadata) throw at('metadata.preview_model: the model is a preview_on link now (links: [{relation: \'preview_on\', asset}])')
     const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined)
     if (generator) throw at(generator)
     if (a.created !== undefined && !(typeof a.created === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(a.created))) throw at('created: YYYY-MM-DD HH:MM:SS')
@@ -584,6 +615,13 @@ function checkAsset(a: unknown, i: number): AssetIn {
         })
         if (new Set(links.map(l => l.relation + ' ' + l.asset)).size !== links.length) throw at('links: a link twice')
     }
+    // an animation plays on a model with its skeleton: its rig: tag, and one preview_on link to the model its preview uses
+    // (that model has the same rig: tag, checked with the write) when its links are sent; only an animation has one
+    const previewOn = links?.filter(l => l.relation === 'preview_on') ?? []
+    if (a.kind === 'animation') {
+        if (!tags.some(t => t.startsWith('rig:'))) throw at('tags: an animation has its skeleton\'s rig: tag (rig:<id>, as its models have)')
+        if (links && previewOn.length !== 1) throw at('links: an animation has one preview_on link, to the model its preview plays on')
+    } else if (previewOn.length) throw at('links: preview_on is an animation\'s link to the model it plays on')
     const json = (v: unknown) => v === undefined || v === null ? null : JSON.stringify(v)
     const row = {
         kind: a.kind, source: a.source, name: a.name, label: a.label, tags: JSON.stringify(tags), license: nul(a.license), authors: json(a.authors),

@@ -35,7 +35,7 @@
 - Ask for gpu access when requiring to do any rendering heavy task. Don't use software rendering for rendering heavy task. 
 - Do not merge PRs without asking unless user asked explicitly. Do not ask to create or push PRs for fixes and all unless there is context and sensitive data
 - Use judgement to see which changes should go to which branch and which PR. 
-- One branch: `master`. Base pull requests on it (a three.js upgrade on its `lane/rNNN`). Change a package `version` only in a release PR: a push to `master` publishes every version not on npm. CONTRIBUTING.md, Branches and sites.
+- One branch: `master`. Base pull requests on it (a three.js upgrade on its `lane/rNNN`). Change a package `version` only in a release PR: a push to `master` publishes every version not on npm. A release PR has the `release` label and fits `publish.yml`: a `## [<version>]` section in each bumped package's CHANGELOG.md; on `master` a release version without `publishConfig.tag`, on `next` or a lane the prerelease with its tag. CONTRIBUTING.md, Branches and sites and Publishing.
 - Read CONTRIBUTING.md when contributing or making PRs
 - Every PR that changes or adds an example has a preview link to that example's page in its description (see threepipe cloud below)
 

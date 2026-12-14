@@ -107,6 +107,7 @@ export async function setupRemoteCache(page: Page) {
 // ─── Screenshot helpers ─────────────────────────────────────────────────────
 
 export interface ScreenshotOptions {
+    /** Pauses what moves by itself while the screenshot is taken: glTF animations, and (with RuntimeGeneratorPlugin) the viewer timeline, at 0 */
     pauseGltf?: boolean
     stopPopmotion?: boolean
     waitConvergence?: boolean
@@ -120,6 +121,14 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (o.pauseGltf) {
                 const gltfAnim = viewer.getPlugin('GLTFAnimation')
                 if (gltfAnim) gltfAnim.pauseAnimation()
+                // generated objects move on the viewer timeline: stopped and back at 0 (the time before the screenshot
+                // varies), so they are at rest
+                if (viewer.getPlugin('RuntimeGeneratorPlugin') && viewer.timeline.running) {
+                    viewer.timeline.stop()
+                    viewer.timeline.setTime(0)
+                    viewer.__testTimelineStopped = true
+                    await new Promise<void>(r => viewer.doOnce('postFrame', () => r()))
+                }
             }
             if (o.stopPopmotion) {
                 const popmotion = viewer.getPlugin('PopmotionPlugin')
@@ -167,6 +176,10 @@ export const screenshotMatch = async(page: Page, _: TestInfo, name: string, opts
             if (!viewer) return
             const gltfAnim = viewer.getPlugin('GLTFAnimation')
             if (gltfAnim) gltfAnim.playAnimation()
+            if (viewer.__testTimelineStopped) {
+                viewer.timeline.start()
+                delete viewer.__testTimelineStopped
+            }
         })
     }
 }
