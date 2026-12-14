@@ -460,28 +460,45 @@ const statementsOf = a => 4 + Math.ceil(a.files.length / 5) + Math.ceil(a.tags.l
 export function withLinks(assets, links) {
     const byKey = new Map(assets.map(a => [`${a.source}/${a.name}`, {...a, links: []}]))
     for (const l of links) byKey.get(l.from_asset)?.links.push({relation: l.relation, asset: l.to_asset})
-    const out = [], state = new Map() // 1 visiting, 2 done
-    const visit = key => {
-        if (state.get(key) === 2 || !byKey.has(key)) return
-        if (state.get(key) === 1) return // a cycle: the endpoint takes both in one request when they share a batch
-        state.set(key, 1)
-        for (const l of byKey.get(key).links) visit(l.asset)
-        state.set(key, 2)
-        out.push(byKey.get(key))
+    // Tarjan's strongly connected components: a component's assets link to each other in a cycle, so they are written in
+    // one request (GROUP); the components come out targets first
+    const out = [], index = new Map(), low = new Map(), stack = [], onStack = new Set()
+    let next = 0
+    const connect = key => {
+        index.set(key, next); low.set(key, next); next++
+        stack.push(key); onStack.add(key)
+        for (const {asset: to} of byKey.get(key).links) {
+            if (!byKey.has(to)) continue // an asset outside the set: written already
+            if (!index.has(to)) { connect(to); low.set(key, Math.min(low.get(key), low.get(to))) }
+            else if (onStack.has(to)) low.set(key, Math.min(low.get(key), index.get(to)))
+        }
+        if (low.get(key) !== index.get(key)) return
+        const component = []
+        for (let k; k !== key;) { k = stack.pop(); onStack.delete(k); component.push(byKey.get(k)) }
+        for (const a of component) GROUP.set(a, component)
+        out.push(...component.reverse())
     }
-    for (const key of byKey.keys()) visit(key)
+    for (const key of byKey.keys()) if (!index.has(key)) connect(key)
     return out
 }
+/** The assets that have to be in one request (a cycle of links), by asset (withLinks) */
+const GROUP = new WeakMap()
 const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
 
-/** Requests of at most 100 assets and 800 statements each */
+/**
+ * Requests of at most 100 assets and 800 statements each, in order; the assets of a cycle of links (withLinks) stay in
+ * one request, and a cycle too big for one is an error before anything is written
+ */
 export function writeBatches(assets) {
     const out = []
     let cur = [], n = 0
-    for (const a of assets) {
-        const s = statementsOf(a)
-        if (cur.length && (cur.length >= BATCH_ASSETS || n + s > BATCH_STATEMENTS)) { out.push(cur); cur = []; n = 0 }
-        cur.push(a); n += s
+    for (let i = 0; i < assets.length;) {
+        const group = GROUP.get(assets[i]) ?? [assets[i]]
+        const s = group.reduce((t, a) => t + statementsOf(a), 0)
+        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
+        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS)) { out.push(cur); cur = []; n = 0 }
+        cur.push(...group); n += s
+        i += group.length
     }
     if (cur.length) out.push(cur)
     return out
