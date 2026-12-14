@@ -70,8 +70,8 @@ Agent Socket's app mode serves the page as an MCP App. You need two things:
      "card": {"title": "My 3D app", "subtitle": "A 3D viewer you and your AI share"},
      "script": "https://files.threepipe.org/<path>/examples/agent-socket-plugin/chat-app.js",
      "csp": {
-       "connectDomains": ["https://samples.threepipe.org", "https://files.threepipe.org", "https://cdn.jsdelivr.net", "https://unpkg.com"],
-       "resourceDomains": ["https://samples.threepipe.org", "https://files.threepipe.org", "https://cdn.jsdelivr.net", "https://unpkg.com", "https://fonts.googleapis.com", "https://fonts.gstatic.com"]
+       "connectDomains": ["https://samples.threepipe.org", "https://files.threepipe.org", "https://cdn.jsdelivr.net", "https://unpkg.com", "https://threejs.org"],
+       "resourceDomains": ["https://samples.threepipe.org", "https://files.threepipe.org", "https://cdn.jsdelivr.net", "https://unpkg.com", "https://fonts.googleapis.com", "https://fonts.gstatic.com", "https://threepipe.org"]
      },
      "open": {"description": "Open the 3D app in the chat.", "inputSchema": {"type": "object", "properties": {"model_url": {"type": "string"}}}}
    }
@@ -79,9 +79,16 @@ Agent Socket's app mode serves the page as an MCP App. You need two things:
 
 2. **The person adds the connector** `https://agentsocket.dev/apps/<your host>/mcp` in Claude.
 
-The page calls `connect({boot})`, and `boot` makes the viewer when the person clicks Open on the card. The example's
-`script.ts` does this when `window.AgentSocketLoader` is set. `chat-app.ts` maps the packages (an import map) and runs
-that script.
+The page calls `connect({boot})`, and `boot` makes the viewer when the person clicks Open on the card. The example
+(the full threepipe editor of the tweakpane-editor example, `startThreeEditor`, with this plugin added) does this in
+`script.ts` when `window.AgentSocketLoader` is set. `chat-app.ts` reads `index.html`'s import map and stylesheets,
+adds them to the loader page, and runs that script. The editor needs the hosts above: its text geometry fonts come from
+threejs.org (the editor does not start without them), its logo from threepipe.org.
+
+The editor shows one mode's settings at a time (Viewer, Post-processing, ...), and hides the folders of the others, so
+the agent's `outline()` and `find()` list only the current mode's. The example adds a `mode(name?)` helper that lists the
+modes and switches them, as the mode bar does. In the editor, `camera()` moves the editor's own camera (Edit mode); the
+saved scene keeps the start view (the scene's default camera), as an export does.
 
 `connect()` keeps the scene through `saveScene()` and `restoreScene()`. The scene is a `.glb` with the viewer's
 settings and camera, saved after the agent's calls and the person's edits. Pass your own `keep: {save, restore}`, or

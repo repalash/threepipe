@@ -2585,12 +2585,16 @@ test('annotations-plugin', async({page}) => {
     }
 })
 
-// The agent's tools in the page, without a relay: the settings (the panel's), the threepipe helpers, one undo history
-// with the person, a render, and the scene kept and restored (Continue inside an AI chat). The link door and app mode
-// against agent-socket's relay are checked by hand (plugins/agent-socket/README.md).
-test('agent-socket-plugin', async({page}) => {
+// The agent's tools in the threepipe editor (the tweakpane-editor example's), without a relay: the settings (the
+// panels'), the editor's modes, the threepipe helpers, one undo history with the person, a render, and the scene kept and
+// restored (Continue inside an AI chat). The link door and app mode against agent-socket's relay are checked by hand
+// (plugins/agent-socket/README.md).
+test('agent-socket-plugin', {tag: '@slow'}, async({page}) => {
     await expect(page).toHaveTitle('Agent Socket Plugin')
-    await expect(page.getByText('AI Agent', {exact: true})).toBeVisible() // the plugin's own folder in the panel (Connect AI)
+    // its own mode in the editor's mode bar, with the link door's Connect button
+    await page.locator('text="AI Agent" >> visible=true').first().click()
+    await expect(page.getByText('Connect AI (copy link)')).toBeVisible()
+    await page.locator('text="Viewer" >> visible=true').first().click()
     const r = await page.evaluate(async() => {
         const ai = (window as any).ai, viewer = (window as any).viewer
         const tool = async(code: string) => {
@@ -2599,7 +2603,8 @@ test('agent-socket-plugin', async({page}) => {
         }
         const out: Record<string, any> = {}
         out.outline = (await tool('return h.outline()')).text
-        out.scene = (await tool('return h.scene()')).text
+        out.modes = (await tool('return h.mode()')).text
+        out.post = (await tool('return h.mode("Post-processing") && h.outline()')).text
         out.set = await tool('await h.set("tonemapping/exposure", 2); await h.camera({position: [3, 1, 3], fov: 35}); return h.get("tonemapping/exposure")')
         out.badCamera = await tool('return h.camera({fov: 500})')
         out.stack = viewer.getPlugin('UndoManagerPlugin').undoManager.stack.map((c: any) => c.label ?? c.type)
@@ -2610,20 +2615,23 @@ test('agent-socket-plugin', async({page}) => {
         await tool('h.undo(); return h.get("tonemapping/exposure")')
         out.afterUndo = viewer.getPlugin('Tonemap').exposure
         await ai.restoreScene(kept)
-        out.restored = {exposure: viewer.getPlugin('Tonemap').exposure, position: viewer.scene.mainCamera.position.toArray(), fov: viewer.scene.mainCamera.fov, models: viewer.scene.modelRoot.children.length}
+        out.restored = {exposure: viewer.getPlugin('Tonemap').exposure, models: viewer.scene.modelRoot.children.length}
         return out
     })
     expect(r.outline).toMatch(/^viewer\/ · Viewer \(panel/m)
-    expect(r.outline).toMatch(/^tonemapping\/ · Tonemapping/m)
+    expect(r.outline).not.toMatch(/^tonemapping\//m) // in the Post-processing mode, hidden while Viewer is shown
     expect(r.outline).not.toMatch(/ai-agent/) // the plugin's own folder is not the agent's to use
-    expect(r.scene).toMatch(/"node_damagedHelmet_-6514" \(Mesh\) · [0-9a-f]{8} · MeshPhysicalMaterial/)
+    expect(r.modes).toMatch(/^\* Viewer: Viewer, /m)
+    expect(r.modes).toMatch(/^ {2}Post-processing: Tonemapping, /m)
+    expect(r.post).toMatch(/^tonemapping\/ · Tonemapping/m)
     expect(r.set).toMatchObject({isError: false, text: '2'})
     expect(r.badCamera).toMatchObject({isError: true, text: 'fov: a number of degrees between 0 and 180'})
     expect(r.stack).toEqual(['script: test (2 changes)']) // the setting and the camera, as one step of the shared history
     expect(r.render).toEqual([['image/png', true]])
     expect(r.keptBytes).toBe(true)
     expect(r.afterUndo).toBe(1)
-    expect(r.restored).toMatchObject({exposure: 2, position: [3, 1, 3], fov: 35, models: 1})
+    // the file's settings come back (the editor's own camera is not in the file: the start view is)
+    expect(r.restored).toMatchObject({exposure: 2, models: 1})
 })
 
 test('cloud-feedback', async({page}) => {

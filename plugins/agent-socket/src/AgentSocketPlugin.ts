@@ -92,7 +92,7 @@ few helpers for the 3D scene:
  * const link = await ai.connectLink()   // paste link.url into an agent
  * ```
  */
-@uiFolderContainer('AI Agent')
+@uiFolderContainer('AI Agent', {expanded: true})
 export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventMap> {
     public static readonly PluginType = 'AgentSocketPlugin'
     enabled = true
