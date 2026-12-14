@@ -676,3 +676,59 @@ describe('review fixes (#244)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#238, second pass)', () => {
+    const field = (name: string, size: [number, number, number]) =>
+        new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing: [1, 1, 1], name, units: 'm'})
+
+    test('adding the field the material shows sizes the box, also when it is not the active one', () => {
+        const o = new VolumeObject(field('a', [2, 2, 2]))
+        o.material.sourceField = 'b'
+        expect((o.geometry as any).parameters.width).toBe(2) // b is not there yet: a
+        o.addField(field('b', [6, 2, 2]))
+        expect(o.activeField).toBe('a')
+        expect((o.geometry as any).parameters.width).toBe(6)
+        o.dispose()
+    })
+
+    test('two volumes sharing a field name it each their own way, the data is not renamed', () => {
+        const d = field('density', [2, 2, 2])
+        const first = new VolumeObject(d)
+        const second = first.clone()
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'temperature', fields: {temperature: {filePath: 'x.nrrd'}}}
+        second._copyFromEmbedded(saved as any)
+        expect(second.activeField).toBe('temperature')
+        expect(second.data).toBe(d)
+        expect(d.name).toBe('density')
+        expect(first.activeField).toBe('density')
+        // a clone of the first keeps its names
+        const third = first.clone()
+        expect(third.data).toBe(d)
+        // and a clone of the second keeps the second's
+        expect(second.clone().fields.temperature).toBe(d)
+    })
+})
+
+describe('review fixes (#243, second pass)', () => {
+    test('pending maps are checked for the field of each volume', () => {
+        const a = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'a'})
+        const b = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'b'})
+        const m = new VolumeMaterial()
+        m.emptySpaceSkipping = false
+        m.gradientTexture = true
+        const va = new VolumeObject(a, {material: m}), vb = new VolumeObject(b, {material: m})
+        ;(GradientField.of(a) as any)._built = true
+        ;(m as any)._lastField = a
+        expect(m.derivedPending).toBe(false)
+        expect(m.isDerivedPending(vb)).toBe(true)
+        // the plugin: no budget left for b this frame, it is still pending
+        const p = new VolumePlugin()
+        p.volumes.add(va)
+        p.volumes.add(vb)
+        p.kernelBudget = 0
+        ;(p as any)._viewer = {renderManager: {webglRenderer: {}}, scene: {}}
+        ;(p as any)._updateDerived()
+        expect((p as any)._derivedPending).toBe(true)
+    })
+})

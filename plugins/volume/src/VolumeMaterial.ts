@@ -849,7 +849,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * Whether a map from {@link updateDerived} is still being built (the march then reads every sample).
      */
     get derivedPending(): boolean {
-        const field = this._lastField ?? this._field
+        return this.isDerivedPending()
+    }
+
+    /**
+     * Whether a map from {@link updateDerived} is still being built for the field this material shows on `object` (a
+     * material shared by volumes with different fields has maps for each). Without an object: the field last drawn.
+     */
+    isDerivedPending(object?: Object3D | null): boolean {
+        const field = (object ? this.resolveField(object) : undefined) ?? this._lastField ?? this._field
         if (!field) return false
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
