@@ -170,3 +170,25 @@ describe('label maps', () => {
         m.dispose()
     })
 })
+
+describe('review fixes (#250)', () => {
+    test('label precision comes from the ids in the data, not the value range', () => {
+        const d = new VolumeData({data: new Uint16Array([0, 2049, 1, 2, 3, 4, 5, 6]), size: [2, 2, 2], valueRange: [0, 2048]})
+        d.labelMap = true
+        expect(d.resolvedGpuFormat).toBe('r32f')
+        expect((d.texture.image.data as Float32Array)[1]).toBe(2049)
+        d.setData({data: new Uint16Array([0, 7, 1, 2, 3, 4, 5, 6]), size: [2, 2, 2], valueRange: [0, 4000]})
+        expect(d.resolvedGpuFormat).toBe('r16f')
+    })
+
+    test('a restored context rebuilds the label colour volumes', () => {
+        const m = new VolumeMaterial()
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        d.labelMap = true
+        const lcv = (m as any)._labelVolume(d)
+        ;(lcv as any)._built = true
+        m.invalidateDerived()
+        expect(lcv.ready).toBe(false)
+        m.dispose()
+    })
+})

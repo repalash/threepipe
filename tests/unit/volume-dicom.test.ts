@@ -67,3 +67,29 @@ describe('DICOM', () => {
         expect(Array.from(new Uint16Array(out.buffer))).toEqual([0x0102, 0x0102, 0x0304, 0x0005])
     })
 })
+
+describe('review fixes (#358)', () => {
+    const frame = (z: number, x = 0, stackKey?: string, n = 0) => ({path: 'f' + z + '-' + n, index: 0, instanceNumber: z * 10 + n, position: [x, 0, z] as [number, number, number], stackKey, slope: 1, intercept: 0, read: async() => new Int16Array(1)})
+    const image = (frames: any[]) => ({seriesUid: 's', rows: 1, columns: 1, orientation: [1, 0, 0, 0, 1, 0], pixelSpacing: [1, 1], frames} as any)
+
+    test('repeated positions with unequal counts keep every frame', () => {
+        const series = buildDicomSeries([image([frame(0, 0, undefined, 0), frame(0, 0, undefined, 1), frame(1, 0, undefined, 0), frame(1, 0, undefined, 1), frame(1, 0, undefined, 2), frame(2, 0, undefined, 0), frame(2, 0, undefined, 1)])])
+        expect(series.map(s => s.frames.length)).toEqual([3, 3, 1])
+        expect(series.reduce((a, s) => a + s.frames.length, 0)).toBe(7)
+    })
+
+    test('echoes are split by their number, a missing one leaves a gap', () => {
+        const series = buildDicomSeries([image([frame(0, 0, '1/'), frame(0, 0, '2/', 1), frame(1, 0, '1/'), frame(2, 0, '1/'), frame(2, 0, '2/', 1)])])
+        expect(series.map(s => s.frames.map(f => f.stackKey))).toEqual([['1/', '1/', '1/'], ['2/', '2/']])
+        expect(series[0].irregular).toBe(false)
+        expect(series[1].frames.map(f => f.position![2])).toEqual([0, 2])
+    })
+
+    test('a tilted stack keeps its positions: the spacing is along the stacking direction', () => {
+        const [s] = buildDicomSeries([image([frame(0, 0), frame(1, 1), frame(2, 2)])])
+        const k = s.axes![2]
+        expect(k[0]).toBeCloseTo(Math.SQRT1_2, 6)
+        expect(s.spacing[2]).toBeCloseTo(Math.SQRT2, 6)
+        for (let i = 0; i < 3; i++) for (let a = 0; a < 3; a++) expect(s.origin![a] + k[a] * s.spacing[2] * i).toBeCloseTo(s.frames[i].position![a], 6)
+    })
+})

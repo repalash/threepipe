@@ -4,6 +4,7 @@ import {glsl} from './scripts/vite-utils.mjs'
 
 export default defineConfig({
     plugins: [
+        // the core's shaders and the plugins' (their sources are tested from tests/unit too)
         glsl({include: ['src/**/*.glsl', 'plugins/*/src/**/*.glsl']}),
     ],
     resolve: {

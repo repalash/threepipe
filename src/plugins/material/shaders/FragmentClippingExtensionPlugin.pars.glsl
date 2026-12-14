@@ -2,9 +2,11 @@
 uniform vec4 fragClippingPosition;
 uniform vec4 fragClippingParams;
 uniform float fragClippingCamAspect;
+// The screen modes project -vViewPosition: three.js stores it negated, and with an orthographic camera (w = 1) the sign
+// would mirror the shape through the screen centre.
 #if FRAG_CLIPPING_MODE == FragmentClippingMode.Circle
 float fragClippingCircle(){
-    vec2 pos = viewToScreen(vViewPosition.xyz).xy;
+    vec2 pos = viewToScreen(-vViewPosition.xyz).xy;
     float radius = fragClippingParams.x;
     vec2 center = fragClippingPosition.xy;
     pos.y /= fragClippingCamAspect;
@@ -13,7 +15,7 @@ float fragClippingCircle(){
 }
 #elif FRAG_CLIPPING_MODE == FragmentClippingMode.Ellipse
 float fragClippingEllipse(){
-    vec2 pos = viewToScreen(vViewPosition.xyz).xy;
+    vec2 pos = viewToScreen(-vViewPosition.xyz).xy;
     vec2 radius = fragClippingParams.xy;
     vec2 center = fragClippingPosition.xy;
     pos.y /= fragClippingCamAspect;
@@ -22,7 +24,7 @@ float fragClippingEllipse(){
 }
 #elif FRAG_CLIPPING_MODE == FragmentClippingMode.Rectangle
 float fragClippingRectangle(){
-    vec2 pos = viewToScreen(vViewPosition.xyz).xy;
+    vec2 pos = viewToScreen(-vViewPosition.xyz).xy;
     vec2 radius = fragClippingParams.xy;
     vec2 center = fragClippingPosition.xy;
     pos.y /= fragClippingCamAspect;

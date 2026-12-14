@@ -43,4 +43,14 @@ im = sitk.GetImageFromArray(rng.integers(0, 255, (4, 5, 6, 2)).astype(np.uint8),
 sitk.WriteImage(im, 'channels.mha')
 record('channels.mha', 1)
 
+# 4) text data (BinaryData = False), written by hand: SimpleITK writes binary only. int16 with negative values
+a = rng.integers(-1000, 2000, (4, 5, 6)).astype(np.int16)
+with open('ascii.mha', 'w') as f:
+    f.write('ObjectType = Image\nNDims = 3\nBinaryData = False\nDimSize = 6 5 4\nElementSpacing = 1 1 2\n'
+            'TransformMatrix = 1 0 0 0 1 0 0 0 1\nOffset = 1 2 3\nElementType = MET_SHORT\nElementDataFile = LOCAL\n')
+    for z in range(4):
+        for y in range(5):
+            f.write(' '.join(str(v) for v in a[z, y]) + '\n')
+record('ascii.mha')
+
 json.dump(out, open('expect.json', 'w'), indent=1)

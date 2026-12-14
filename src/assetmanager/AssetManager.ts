@@ -61,7 +61,6 @@ import {legacySeparateMapSamplerUVFix} from '../utils/legacy'
 import type {GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {GLTFExporterPlugin} from 'three/examples/jsm/exporters/GLTFExporter.js'
 import {ThreeSerialization} from '../utils'
-import {PolyhavenMaterialGLTFLoader} from './import/PolyhavenMaterialGLTFLoader'
 
 // todo rename to AssetImporterCacheOptions
 export interface AssetManagerOptions{
@@ -369,7 +368,7 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
 
             new Importer(VideoTextureLoader, ['mp4', 'ogg', 'mov', 'webm', 'data:video'], ['video/mp4', 'video/ogg', 'video/quicktime', 'video/webm'], true),
 
-            new Importer(PolyhavenMaterialGLTFLoader, ['phmatgltf'], [], true),
+
         ]
 
         this.importer.addImporter(...importers)
@@ -459,12 +458,17 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
             if (res.status !== 'fulfilled') continue
             const models = res.value
             if (!models || !models.length) continue
-            const model = models.find(m => m?.isObject3D)
-            if (!model) {
+            const found = models.find(m => m?.isObject3D)
+            if (!found) {
                 this.viewer.console.warn('AssetManager - No valid model found in root path', res.value)
                 continue
             }
-            const others = models.filter(m => m && m !== model)
+            // several nodes link the same file: the importer returns the same cached object for each, so every node
+            // after the first gets a clone (sharing geometry and materials, as Object3D.clone does); the other results of
+            // the file are added once, with the first
+            const shared = !!(found as IObject3D).parent
+            const model = shared ? (found as IObject3D).clone() as typeof found : found
+            const others = shared ? [] : models.filter(m => m && m !== found)
             const parent = obj.parent
             const newIndex = parent ? parent.children.indexOf(obj) : -1
             if (parent) obj.removeFromParent()
