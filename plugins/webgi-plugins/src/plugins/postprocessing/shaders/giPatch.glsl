@@ -81,6 +81,9 @@ reflectedLight.indirectSpecular += ssgiColor * material.specularColor;
 #endif
 #endif
 
+#elif defined(GI_COMPOSER)
+// no environment map: a provider can still give its own light, and its multiscattering goes to the specular term
+reflectedLight.indirectSpecular *= giSpecVisibility;
 #endif
 
 #endif

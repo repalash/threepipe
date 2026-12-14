@@ -47,7 +47,9 @@ test('one composer per viewer; the extension comes with the first provider and g
     c.register(a)
     c.register(b)
     c.register(a)
-    expect(materials.registerMaterialExtension).toHaveBeenCalledTimes(1)
+    // once per new provider (MaterialManager ignores a second registration), so it comes back after clearExtensions
+    expect(materials.registerMaterialExtension).toHaveBeenCalledTimes(2)
+    expect(materials.registerMaterialExtension.mock.calls.every((call: any[]) => call[0] === c.materialExtension)).toBe(true)
     expect(c.providers).toEqual([b, a])
     c.unregister(a)
     expect(materials.unregisterMaterialExtension).not.toHaveBeenCalled()
@@ -168,4 +170,23 @@ test('removing SSGI removes its defines, so the composer applies the occlusion i
     expect(material.defines.SSRTAO_ENABLED).toBeUndefined()
     expect(material.defines.SSGI_ENABLED).toBeUndefined()
     expect(material.defines.OTHER).toBe(1)
+})
+
+test('setDirty re-sorts by priority and rebuilds the uniforms from the providers registered now', () => {
+    const c = GIComposer.Get(mockViewer())
+    const uniforms = c.materialExtension.extraUniforms
+    const a = envProvider('a', 1, {uniforms: {aScale: {value: 1}, shared: {value: 'a'}}})
+    const b = envProvider('b', 2, {uniforms: {bScale: {value: 2}}})
+    c.register(a)
+    c.register(b)
+    expect(c.providers).toEqual([b, a])
+    expect(Object.keys(uniforms).sort()).toEqual(['aScale', 'bScale', 'shared'])
+    a.priority = 3
+    a.uniforms.late = {value: 0}
+    c.setDirty()
+    expect(c.providers).toEqual([a, b])
+    expect(uniforms.late).toBe(a.uniforms.late)
+    c.unregister(a)
+    expect(Object.keys(uniforms)).toEqual(['bScale'])
+    c.unregister(b)
 })

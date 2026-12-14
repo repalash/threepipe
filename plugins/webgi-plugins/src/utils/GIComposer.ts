@@ -6,11 +6,13 @@ import {IMaterial, MaterialExtension, PhysicalMaterial, shaderReplaceString, Thr
  * environment light (`fragmentOcclusion`: a sky visibility grid), or both.
  */
 export interface GIEnvProvider {
+    // The composer reads isActive, priority, the flags, cacheKey and appliesTo when it compiles the materials: after a
+    // change of any of them, call GIComposer.setDirty().
     /** Unique id, in the material cache key and the shader comments (letters, digits and `_`). */
     id: string
     /** Environment light: higher wins where several providers have a value for the same pixel. */
     priority: number
-    /** True while the provider adds its code to the materials (a change recompiles them). */
+    /** True while the provider adds its code to the materials (call {@link GIComposer.setDirty} when it changes). */
     isActive(): boolean
     /** Fragment declarations (uniforms, varyings, functions). */
     fragmentPars?: string
@@ -76,8 +78,8 @@ export class GIComposer {
     }
 
     private _providers: GIEnvProvider[] = []
-    private _registered = false
-    // the uniforms of all providers (one object, updated in place: the material extension keeps a reference to it)
+    // the uniforms of all providers (one object, updated in place: the material extension keeps a reference to it). The
+    // names must differ between providers.
     private _uniforms: NonNullable<MaterialExtension['extraUniforms']> = {}
 
     private constructor(private _viewer: ThreeViewer) {}
@@ -90,12 +92,9 @@ export class GIComposer {
     register(p: GIEnvProvider) {
         if (this._providers.includes(p)) return
         this._providers.push(p)
-        this._providers.sort((a, b) => b.priority - a.priority)
-        Object.assign(this._uniforms, p.uniforms ?? {})
-        if (!this._registered) {
-            this._viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
-            this._registered = true
-        }
+        // also when it is registered already (a second registration does nothing), so it comes back after something
+        // removed it, as MaterialManager.clearExtensions does
+        this._viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
         this.setDirty()
     }
 
@@ -103,16 +102,19 @@ export class GIComposer {
         const i = this._providers.indexOf(p)
         if (i < 0) return
         this._providers.splice(i, 1)
-        for (const k of Object.keys(p.uniforms ?? {})) delete this._uniforms[k]
-        if (!this._providers.length && this._registered) {
-            this._viewer.assetManager.materials.unregisterMaterialExtension(this.materialExtension)
-            this._registered = false
-        }
+        if (!this._providers.length) this._viewer.assetManager.materials.unregisterMaterialExtension(this.materialExtension)
         this.setDirty()
     }
 
-    /** Recompiles the materials when a provider's activity or code changes. */
+    /**
+     * Recompiles the materials. Call it when a provider's activity, priority, flags, code, uniforms or the materials it
+     * applies to change.
+     */
     setDirty() {
+        this._providers.sort((a, b) => b.priority - a.priority)
+        // the uniforms of the providers registered now (keys of removed providers go, keys added later come in)
+        for (const k of Object.keys(this._uniforms)) delete this._uniforms[k]
+        for (const p of this._providers) Object.assign(this._uniforms, p.uniforms ?? {})
         this.materialExtension.setDirty?.()
         this._viewer.setDirty()
     }
@@ -206,8 +208,11 @@ reflectedLight.indirectSpecular *= giSpecVisibility;
 `, {prepend: true})
             }
         },
+        // before every draw: no array per call
         onObjectRender: (object, material, renderer) => {
-            for (const p of this._active(material)) p.onObjectRender?.(object, material, renderer)
+            for (const p of this._providers) {
+                if (p.onObjectRender && p.isActive() && (!p.appliesTo || p.appliesTo(material))) p.onObjectRender(object, material, renderer)
+            }
         },
         // the id, flags and custom key of each provider as separate fields, so different providers cannot give one key
         computeCacheKey: (material) => 'gic' + JSON.stringify(this._active(material as IMaterial).map(p => [p.id,
