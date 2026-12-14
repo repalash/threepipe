@@ -572,12 +572,26 @@ async function startModel(a, token) {
         drawGenParams()
         return
     }
-    const view = a.m.views && a.m.views[0] && !a.m.views[0].saved ? a.m.views[0] : null
-    const model = await viewer.load(a.url, {autoCenter: true, autoScale: true, fileExtension: a.loadAs})
+    // the still's view (scripts/sample-assets render page): a saved file loads as it was saved, its camera set by the
+    // file; any other view is in the file's coordinates, after centering and scaling
+    const view = a.m.views && a.m.views[0] || null, saved = !!view?.saved
+    const model = await viewer.load(a.url, {...saved ? {} : {autoCenter: true, autoScale: true}, fileExtension: a.loadAs})
     if (!model) throw new Error('the file did not load')
     if (token !== stageToken) return
+    // Phong, Lambert and toon materials (OBJ, 3MF, Collada, VRML) don't use the environment map, the only light here, and
+    // would be black: those models get the lights of their still, a hemisphere light and a directional light from above the front
+    let needsLights = false
+    viewer.scene.modelRoot.traverse(o => { for (const m of [o.material ?? []].flat()) if (m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshToonMaterial) needsLights = true })
+    if (needsLights) {
+        viewer.scene.addObject(new T.HemisphereLight2(0xffffff, 0x505050, 2))
+        const sun = new T.DirectionalLight2(0xffffff, 2.5)
+        sun.position.set(1, 2, 1.5)
+        viewer.scene.addObject(sun)
+    }
     const cam = viewer.scene.mainCamera
-    if (view && view.position && view.target) {
+    if (saved) {
+        // the file's camera, set on load
+    } else if (view && view.position && view.target) {
         viewer.scene.updateMatrixWorld(true)
         const root = Array.isArray(model) ? model[0] : model
         cam.position.fromArray(view.position).applyMatrix4(root.matrixWorld)
