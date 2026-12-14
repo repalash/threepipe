@@ -20,11 +20,12 @@ const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(
 const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
 /**
- * The model formats of @threepipe/plugins-extra-importers (extraImportPlugins), loaded with it when an asset needs one. A
+ * The model formats the loaders of @threepipe/plugins-extra-importers register (extraImportPlugins; LDraw: .mpd only),
+ * loaded with it when an asset needs one. A
  * zip (a model and its files, a zipped STL, DAE, WRL, VTK, XYZ or LDraw file) gets them too: what is inside is only known
  * once it is open. Splats, 3D tiles and .blend need plugins this page doesn't load: their still and files show.
  */
-const EXTRA_MODEL_FORMATS = ['3mf', 'amf', 'dae', 'wrl', 'vtk', 'vtp', 'xyz', 'pcd', 'mpd', 'ldr', '3ds', 'vox', 'gcode']
+const EXTRA_MODEL_FORMATS = ['3mf', 'amf', 'dae', 'wrl', 'vtk', 'vtp', 'xyz', 'pcd', 'mpd', '3ds', 'vox', 'gcode']
 const MODEL_FORMATS = new Set(['glb', 'gltf', 'fbx', 'obj', 'ply', 'stl', 'usdz', 'drc', 'zip', ...EXTRA_MODEL_FORMATS])
 const MATERIAL_FORMATS = new Set(['phmatgltf', 'acgzip'])
 const ENVIRONMENT_FORMATS = new Set(['hdr', 'exr', 'jpg', 'jpeg', 'png', 'webp', 'avif'])
