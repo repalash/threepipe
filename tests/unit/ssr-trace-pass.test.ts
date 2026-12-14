@@ -164,3 +164,22 @@ test('prefiltered roughness: a define for the pass and the materials, the blur c
     pass.render({renderManager: {}}, undefined, undefined, 0, false)
     expect(pass.material.uniforms.ssrBlurMaxLod.value).toBe(-1)
 })
+
+test('denoiser: spatial false skips the reflection prefilter and the a-trous filter, and keeps the temporal filter', () => {
+    const d = new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser
+    const rm = {
+        renderer: {extensions: {has: () => true}, capabilities: {isWebGL2: true}},
+        createTarget: () => new tp.WebGLRenderTarget(4, 4, {count: 2}),
+        blit: vi.fn(), frameCount: 1, totalFrameCount: 1,
+    }
+    const camera = new tp.PerspectiveCamera2()
+    const passes = [d.prefilterPass, d.temporalPass, d.atrousPass]
+    const spies = passes.map(p => vi.spyOn(p, 'render').mockImplementation(() => undefined))
+    d.reflectionData = new tp.Texture()
+    const raw = new tp.WebGLRenderTarget(4, 4, {count: 2}), output = new tp.WebGLRenderTarget(4, 4)
+    d.render({renderManager: rm}, raw, output, new tp.Texture(), camera, false)
+    expect(spies.map(s => s.mock.calls.length)).toEqual([1, 1, d.spatialIterations])
+    // the prefiltered roughness of the trace pass: the temporal filter only
+    d.render({renderManager: rm}, raw, output, new tp.Texture(), camera, false, false)
+    expect(spies.map(s => s.mock.calls.length)).toEqual([1, 2, d.spatialIterations])
+})

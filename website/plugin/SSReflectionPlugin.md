@@ -216,9 +216,9 @@ const ssr = new SSReflectionPlugin(
 
 ### Prefiltered Roughness (Both Modes)
 
-Rough reflections without noise and without a denoiser: one mirror ray per pixel, and the colour at its hit read from
-a blurred (Gaussian mip chain) copy of the last frame, as wide as the reflection lobe on screen. The same approach as
-the SSR of Unity HDRP (Approximation) and Godot.
+Rough reflections without noise and without a spatial denoiser: one mirror ray per pixel, and the colour at its hit
+read from a blurred (Gaussian mip chain) copy of the last frame, as wide as the reflection lobe on screen. The same
+approach as the SSR of Unity HDRP (Approximation) and Godot.
 
 ```typescript
 ssr.pass.prefilteredRoughness = true
@@ -226,7 +226,8 @@ ssr.pass.prefilteredBlurScale = 0.5 // blur size, in reflection lobe sizes (roug
 ```
 
 - Inline: no sparkle in motion, at about the cost of the inline trace plus the blur chain of the last frame.
-- Trace pass: the denoiser is skipped, so it costs a fraction of the denoised trace pass.
+- Trace pass: only the temporal filter of the denoiser runs (no prefilter or spatial filter). The SSR pass at 1920x1080
+  on a Mac VM GPU: 4.6 ms (watch example) and 4.7 ms (Sponza), against 7.3 ms and 13.9 ms with the full denoiser.
 - The blur is round and can mix colours across depth edges, so glossy reflections on a floor do not stretch towards
   the viewer as the true lobe does. Mirrors are unchanged.
 

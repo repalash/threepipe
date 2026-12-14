@@ -464,10 +464,11 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     /**
      * Rough reflections from a blurred copy of the last frame, without noise: one mirror ray per pixel, and the colour
      * at its hit read from a Gaussian mip chain of the last frame ({@link TransmissionBlurPass}) at the size of the
-     * reflection lobe on screen (roughness^2 x hit distance, see {@link prefilteredBlurScale}). Nothing changes from
-     * frame to frame, so the inline trace does not sparkle in motion and the trace pass needs no denoiser (it is
-     * skipped). The blur is an approximation of the lobe (round, and it can mix colours across depth edges); off, rays
-     * are sampled in the lobe ({@link rayCount}) and averaged over frames. Costs the mip chain of the last frame.
+     * reflection lobe on screen (roughness^2 x hit distance, see {@link prefilteredBlurScale}). The rays do not change
+     * from frame to frame, so the inline trace does not sparkle in motion, and the trace pass runs only the temporal
+     * filter of its denoiser (it smooths the hits that change with the march offset). The blur is an approximation of
+     * the lobe (round, and it can mix colours across depth edges); off, rays are sampled in the lobe ({@link rayCount})
+     * and averaged over frames. Costs the mip chain of the last frame.
      */
     @uiToggle('Prefiltered roughness')
     @serialize()
@@ -708,15 +709,10 @@ ${ssrUpsample}`,
             input = rawFull
         }
 
-        // With prefiltered roughness the trace has no noise: no denoiser.
-        if (this.prefilteredRoughness) {
-            rm.blit(target, {source: input.texture, respectColorSpace: false})
-            return
-        }
-
-        // Denoise into the target that the materials read.
+        // Denoise into the target that the materials read. With prefiltered roughness the trace has no ray noise: only
+        // the temporal filter, which smooths the hits and misses that change with the march offset from frame to frame.
         this.denoiser.reflectionData = input.textures[1]
-        this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0)
+        this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0, !this.prefilteredRoughness)
     }
 
     // Frees the history of cameras that did not render in the last cycle (see _viewCycles).
