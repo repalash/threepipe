@@ -131,6 +131,11 @@ describe('migrateRows', () => {
         expect(migrateRows(rows, []).links).toEqual(m.links)
         expect(m.rows.find((r: any) => r.id === 'demos-webgi-lights-only-env').source).toBe('threepipe')
     })
+    it('turns authors written as plain names into objects', () => {
+        const m = migrateRows([old('ambientcg', 'Tiles1', {authors: JSON.stringify(['ambientCG']), license: 'CC0-1.0'})], [])
+        expect(JSON.parse(m.rows[0].authors)).toEqual([{name: 'ambientCG', role: 'author', kind: 'organisation'}])
+        expect(toAsset(m.rows[0], {keepCreated: true}).problems).toEqual([])
+    })
     it('renames relations, drops the texture links and lists the ids it drops', () => {
         const rows = [old('models', 'a'), old('models', 'b'), {...old('models', 'texture-1'), kind: 'texture', tags: JSON.stringify(['embedded', 'baseColor'])}]
         const links = [{id: 'l1', from_asset: 'models/a', relation: 'variant-of', to_asset: 'models/b'}, {id: 'l2', from_asset: 'models/a', relation: 'uses', to_asset: 'models/texture-1'}]
