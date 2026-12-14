@@ -51,8 +51,11 @@ class TransmissionNormalDepthMaterial extends GBufferMaterial {
  *    clipping planes of their materials, into {@link normalDepth}: the surfaces the denoiser reprojects and filters on
  *    (the G-buffer has only opaque objects);
  * 2. the raw transmission: the glass objects with their own materials, in the variant of TransmissionPlugin's
- *    material extension that writes only the sampled transmitted light ({@link rawActive}), into {@link raw};
- * 3. the denoiser, into {@link output}, which the transmission render of the glass then reads at its pixel.
+ *    material extension that writes the ratio of the sampled transmitted light to the prefiltered blur of the same
+ *    pixel ({@link rawActive}), into {@link raw}: about 1, so the filter removes the noise without spreading the
+ *    refracted image (as SVGF takes the albedo out);
+ * 3. the denoiser, into {@link output}, which the transmission render of the glass then reads at its pixel and
+ *    multiplies onto its own prefiltered sample.
  * Skipped when no glass object of {@link isDenoisedMaterial} is visible.
  */
 export class TransmissionDenoisePass {

@@ -36,13 +36,20 @@ uniform vec4 transmissionGlassDepthSelector;
 uniform float transmissionSampleFrame; // the frame of the accumulation (renderer.frameCount), 0: not sampled
 uniform float transmissionSampleBlurScale; // the blur each sample keeps, a fraction of the prefiltered one
 // Real-time sampled glass (TransmissionDenoisePass): TRANSMISSION_OUTPUT_RAW == 1 in the raw pass (the fragment writes
-// only the sampled transmitted light, transmissionRawSample); TRANSMISSION_DENOISED == 1 in the transmission render,
-// which reads the denoised light at its pixel instead of tracing.
+// only transmissionRawSample, the ratio below); TRANSMISSION_DENOISED == 1 in the transmission render, which traces the
+// prefiltered blur and multiplies the denoised ratio of its pixel onto it.
 uniform sampler2D tTransmissionDenoised;
 // TransmissionDenoisePass.normalDepth: the depth of the nearest denoised glass at each pixel (the G-buffer's packing)
 uniform sampler2D tTransmissionDenoisedDepth;
+// The denoiser filters the ratio of the sampled light to the prefiltered blur at the same pixel, not the light itself
+// (as SVGF takes the albedo out): the prefiltered blur is calibrated against GGX (transmissionDepthAware.glsl), so the
+// ratio is about 1, and filtering it removes the noise without spreading the refracted image; the glass multiplies it
+// back onto its own prefiltered sample. TRANSMISSION_RATIO_OFFSET keeps dark samples from blowing it up.
+#define TRANSMISSION_RATIO_OFFSET 0.01
 vec3 transmissionRawSample = vec3(0.);
-bool transmissionDenoisedSample = false; // getTransmissionSampleRefraction0 returned the denoised light
+bool transmissionDenoisedSample = false; // getTransmissionSampleRefraction0 found the denoised ratio of this pixel
+vec3 transmissionDenoisedRatio = vec3(1.);
+bool transmissionForcePrefiltered = false; // the prefiltered sample of a sampled frame (the raw pass's base)
 
 // The length of the path inside the glass, for volumeAttenuation (written by getTransmissionSampleRefraction).
 float transmissionPathLength = 0.;
@@ -779,7 +786,7 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     // the thickness in world units, scaled by the model as three scales its transmission ray, along the normal
     vec3 modelScale = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
     float worldThickness = thickness * length(n * modelScale);
-    bool sampled = transmissionSampleFrame > 0.5 && roughness > 0.;
+    bool sampled = transmissionSampleFrame > 0.5 && roughness > 0. && !transmissionForcePrefiltered;
     float rIor = applyIorToRoughness(roughness, ior);
     transmissionSampleAlpha = sampled ? rIor * rIor : 0.;
     // the entry refraction, through a sampled microfacet when sampling (kept facing the camera)
@@ -873,12 +880,12 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 #endif
 
 #if TRANSMISSION_DENOISED == 1
-    // the denoised sampled light of this pixel (TransmissionDenoisePass); the path inside the glass above is this
-    // pixel's own (the attenuation uses it), up to an opaque object inside it. Smooth pixels (a roughness map with
-    // zeros) keep their own ray below, and so do pixels where the denoised light is of other glass in front of this one.
+    // the denoised ratio of this pixel (TransmissionDenoisePass), applied by getTransmissionSampleRefraction to the
+    // prefiltered sample this function goes on to make. Smooth pixels (a roughness map with zeros) and pixels where the
+    // denoised light is of other glass in front of this one keep the prefiltered sample alone.
     if (roughness > 0. && transmissionOwnsDenoised(entryView.z)) {
         transmissionDenoisedSample = true;
-        return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
+        transmissionDenoisedRatio = texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb;
     }
 #endif
 
@@ -1023,15 +1030,30 @@ vec4 getTransmissionSampleRefraction(const in vec2 fragCoord, const in float rou
     vec4 c = getTransmissionSampleRefraction0(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
 #if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
     // the refracted branch with its absorption and share, and the reflected shares of the surfaces it crossed. They
-    // change with each sampled ray (one crosses the glass behind, the next misses it), so the raw sample has them, and
-    // the denoised light already has them: not again on it. volumeAttenuation then has no path (in the traced one).
-    if (!transmissionDenoisedSample)
-        c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
+    // change with each sampled ray (one crosses the glass behind, the next misses it), so the raw sample and its
+    // prefiltered base both have them. volumeAttenuation then has no path (in the traced one).
+    c.rgb = c.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
 #endif
-    // the other models: the raw sample is before the absorption (volumeAttenuation after the denoised sample), so the
-    // denoised light gets this pixel's own absorption once, not the one in the raw samples again
+    // the other models: the samples are before the absorption (volumeAttenuation after), so the light gets this
+    // pixel's own absorption once
+#if TRANSMISSION_OUTPUT_RAW == 1
+    // the raw pass: the ratio of this sampled light to the prefiltered sample of the same pixel
+    vec3 sampledLight = c.rgb;
+    transmissionForcePrefiltered = true;
+    vec4 base = getTransmissionSampleRefraction0(fragCoord, roughness, ior, position, n, threeV, thickness, modelMatrix, viewMatrix, projMatrix, rayExit);
+#if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
+    base.rgb = base.rgb * (transmissionTracedTransmittance * transmissionTracedWeight) + transmissionTracedReflection;
+#endif
+    transmissionForcePrefiltered = false;
+    transmissionRawSample = (sampledLight + TRANSMISSION_RATIO_OFFSET) / (max(base.rgb, 0.) + TRANSMISSION_RATIO_OFFSET);
+    return c;
+#else
+    // the transmission render: the denoised ratio on this pixel's prefiltered sample
+    if (transmissionDenoisedSample)
+        c.rgb = max(transmissionDenoisedRatio * (c.rgb + TRANSMISSION_RATIO_OFFSET) - TRANSMISSION_RATIO_OFFSET, 0.);
     transmissionRawSample = c.rgb;
     return c;
+#endif
 }
 
 // getTransmissionSampleRefraction in three's dispersion loop (one call per channel, with its ior): the raw sample keeps
