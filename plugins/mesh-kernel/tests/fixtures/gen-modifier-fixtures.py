@@ -56,6 +56,13 @@ def grid(bm, n=2, wavy=False):  # n x n quads, optionally not flat
             bm.faces.new((vs[i, j], vs[i + 1, j], vs[i + 1, j + 1], vs[i, j + 1]))
 
 
+def zigzag(bm, n=6, rows=2):  # n quads along x folding up and down (short edges, sharp folds), rows deep along y
+    vs = {(i, j): bm.verts.new((0.1 * i, 0.5 * j, 0.12 * (-1) ** i)) for j in range(rows + 1) for i in range(n + 1)}
+    for j in range(rows):
+        for i in range(n):
+            bm.faces.new((vs[i, j], vs[i + 1, j], vs[i + 1, j + 1], vs[i, j + 1]))
+
+
 def cube(bm, open_top=False):
     bmesh.ops.create_cube(bm, size=1.0)
     if open_top:
@@ -128,11 +135,28 @@ def solidify(name, build, **s):
     m.use_thickness_angle_clamp = s.get('angle_clamp', False)
     m.material_offset = s.get('mat_offset', 0)
     m.material_offset_rim = s.get('mat_offset_rim', 0)
+    m.edge_crease_inner = s.get('crease_inner', 0)
+    m.edge_crease_outer = s.get('crease_outer', 0)
+    m.edge_crease_rim = s.get('crease_rim', 0)
+    m.bevel_convex = s.get('bevel_convex', 0)
+    if s.get('weights'):
+        # creases and bevel weights already on the input, which Solidify adds to (edges) or carries over (vertices)
+        me = ob.data
+        crease = me.attributes.new('crease_edge', 'FLOAT', 'EDGE')
+        bevel = me.attributes.new('bevel_weight_edge', 'FLOAT', 'EDGE')
+        bevel_v = me.attributes.new('bevel_weight_vert', 'FLOAT', 'POINT')
+        for i in range(len(me.edges)):
+            crease.data[i].value = 0.5 if i % 3 == 0 else 0
+            bevel.data[i].value = 0.3 if i % 5 == 0 else 0
+        for i in range(len(me.vertices)):
+            bevel_v.data[i].value = 0.1 * (i % 4)
     cases.append((ob, 'solidify', {
         'thickness': m.thickness, 'offset': m.offset, 'useEvenOffset': m.use_even_offset,
         'useHighQualityNormals': m.use_quality_normals, 'useRim': m.use_rim, 'useRimOnly': m.use_rim_only,
         'flipNormals': m.use_flip_normals, 'offsetClamp': m.thickness_clamp, 'useAngleClamp': m.use_thickness_angle_clamp,
         'materialOffset': m.material_offset, 'materialOffsetRim': m.material_offset_rim,
+        'creaseInner': m.edge_crease_inner, 'creaseOuter': m.edge_crease_outer, 'creaseRim': m.edge_crease_rim,
+        'bevelConvex': m.bevel_convex,
     }))
 
 
@@ -162,6 +186,20 @@ solidify('SolClosedCube', cube, thickness=0.1)
 solidify('SolMaterialOffsets', grid, mat_offset=1, mat_offset_rim=2)
 solidify('SolClamp', lambda bm: grid(bm, 3, True), thickness=0.6, clamp=0.5)
 solidify('SolClampAngle', lambda bm: grid(bm, 3, True), thickness=0.6, clamp=0.5, angle_clamp=True)
+# the clamps only act where an offset is long against the edges (and angle clamp at folds): the cases above do not
+# reach them (Blender's output is the same with and without), these do
+solidify('SolZigClamp', zigzag, thickness=0.3, clamp=1.0)
+# non-even, angle clamp scales an offset only where sqrt(shortest edge) < thickness * clamp * cos(angle / 2), at most
+# 0.707: a thick shell
+solidify('SolZigClampAngle', zigzag, thickness=1.0, clamp=1.0, angle_clamp=True)
+solidify('SolZigEvenClamp', zigzag, thickness=0.3, clamp=1.0, even=True)
+solidify('SolZigEvenClampAngle', zigzag, thickness=0.3, clamp=1.0, even=True, angle_clamp=True)
+solidify('SolZigRimOnlyClampAngle', zigzag, thickness=1.0, clamp=1.0, angle_clamp=True, rim_only=True)
+solidify('SolCreases', lambda bm: grid(bm, 3, True), crease_inner=0.25, crease_outer=0.75, crease_rim=0.4, weights=True)
+solidify('SolCreasesRimOnly', lambda bm: grid(bm, 3, True), crease_inner=0.25, crease_outer=0.75, crease_rim=0.4, rim_only=True, weights=True)
+solidify('SolBevelConvex', zigzag, bevel_convex=0.6, weights=True)
+solidify('SolBevelConcave', zigzag, bevel_convex=-0.6, even=True, weights=True)
+solidify('SolZigFlipClampAngle', zigzag, thickness=1.0, offset=0.5, clamp=1.0, angle_clamp=True, flip=True)
 
 dg = bpy.context.evaluated_depsgraph_get()
 
@@ -171,12 +209,18 @@ def dump(me):
     return {
         'positions': [[round(c, 6) for c in v.co] for v in me.vertices],
         'faces': [list(p.vertices) for p in me.polygons],
+        # the edges in Blender's order (Solidify's rim faces follow it; a port that keeps Blender's layout is checked on it)
+        'edges': [list(e.vertices) for e in me.edges],
         # per face, the UV of each corner in the face's vertex order, and the face's material slot
         'uvs': [[[round(c, 6) for c in uv.data[li].uv] for li in p.loop_indices] for p in me.polygons],
         'materials': [p.material_index for p in me.polygons],
         # shading: flat faces (sharp_face) and sharp edges (sharp_edge, as vertex pairs)
         'sharpFaces': [not p.use_smooth for p in me.polygons],
         'sharpEdges': [list(e.vertices) for e in me.edges if e.use_edge_sharp],
+        # per edge (in `edges` order) when the mesh has them, and per vertex
+        **({'creases': [round(d.value, 6) for d in me.attributes['crease_edge'].data]} if 'crease_edge' in me.attributes else {}),
+        **({'bevelWeights': [round(d.value, 6) for d in me.attributes['bevel_weight_edge'].data]} if 'bevel_weight_edge' in me.attributes else {}),
+        **({'vertBevelWeights': [round(d.value, 6) for d in me.attributes['bevel_weight_vert'].data]} if 'bevel_weight_vert' in me.attributes else {}),
     }
 
 

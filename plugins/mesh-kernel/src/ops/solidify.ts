@@ -42,86 +42,13 @@ import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
 import {diskEdgeExists} from '../bmesh/structure'
 import {copyElemAttrs, copyElemHeader, getComponent, setComponent} from '../bmesh/customdata'
-import {AttrName, ElemFlag} from '../constants'
+import {AttrName, ElemFlag, ElemType} from '../constants'
 import {faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
-import {Vec3, v3add, v3cross, v3dot, v3len, v3mul, v3normalize, v3sub} from '../math'
+import {Vec3, v3add, v3dot, v3len, v3mul, v3normalize} from '../math'
+import {angleNormalized, angleSignedOnAxis, midAngleWeighted, shellNormalizedToDist} from './solidifyMath'
 
 /** `FLT_EPSILON`. Blender clamps corner angles and the clamp offset against it. */
 const FLT_EPSILON = 1.1920928955078125e-7
-/** `SMALL_NUMBER` from `math_geom_inline.cc:18`, the guard inside the shell-distance helpers. */
-const SMALL_NUMBER = 1e-8
-
-// region Blender maths helpers
-
-/** `safe_asinf`: `asin` with the argument clamped, so a rounding overshoot cannot produce NaN. */
-function safeAsin(x: number): number {
-    return Math.asin(Math.max(-1, Math.min(1, x)))
-}
-
-/**
- * Angle between two unit vectors. Port of `angle_normalized_v3v3` (`math_vector.cc:335`), which goes
- * through the chord length rather than `acos(dot)` because that loses precision near 0 and pi - and
- * near 0 is exactly where a nearly flat surface lives.
- */
-function angleNormalized(a: Vec3, b: Vec3): number {
-    if (v3dot(a, b) >= 0) return 2 * safeAsin(v3len(v3sub(a, b)) / 2)
-    return Math.PI - 2 * safeAsin(v3len(v3add(a, b)) / 2)
-}
-
-/** `angle_v3v3` (`math_vector.cc:250`): normalise both, then {@link angleNormalized}. */
-function angleV3V3(a: Vec3, b: Vec3): number {
-    return angleNormalized(v3normalize(a), v3normalize(b))
-}
-
-/**
- * `shell_v3v3_normalized_to_dist` (`math_geom_inline.cc:133`): how far along the unit vector `a` you
- * must travel for the component along the unit vector `b` to be one unit, i.e. `1 / |cos|`.
- *
- * This single line is the whole of "even thickness". Offsetting a vertex along its own normal moves
- * it `cos(angle)` of the way off each of its faces, so a corner comes out thin; multiplying by
- * `1 / cos(angle)` puts it back.
- */
-function shellNormalizedToDist(a: Vec3, b: Vec3): number {
-    const angleCos = Math.abs(v3dot(a, b))
-    return angleCos < SMALL_NUMBER ? 1 : 1 / angleCos
-}
-
-/** `project_plane_normalized_v3_v3v3`: the component of `v` perpendicular to the unit `axis`. */
-function projectPlaneNormalized(v: Vec3, axis: Vec3): Vec3 {
-    return v3sub(v, v3mul(axis, v3dot(v, axis)))
-}
-
-/**
- * `angle_signed_on_axis_v3v3_v3` (`math_vector.cc:379`): the angle from `v2` round to `v1` about
- * `axis`, in `0..2pi` rather than `0..pi`. Solidify feeds it two face normals and the shared edge, so
- * the result is a dihedral angle in which below pi means convex and above means concave - which is
- * the distinction both the angle clamp and `bevel_convex` are made of.
- */
-function angleSignedOnAxis(v1: Vec3, v2: Vec3, axis: Vec3): number {
-    const v1Proj = projectPlaneNormalized(v1, axis)
-    const v2Proj = projectPlaneNormalized(v2, axis)
-    const angle = angleV3V3(v1Proj, v2Proj)
-    if (v3dot(v3cross(v2Proj, v1Proj), axis) < 0) return 2 * Math.PI - angle
-    return angle
-}
-
-/**
- * `mid_v3_v3v3_angle_weighted` (`math_vector.cc:227`): the bisector of two unit normals, scaled by
- * how far apart they are.
- *
- * Blender's constant looks wrong and is not: `M_2_PI` is `2/pi`, not `2*pi`, so the scale is
- * `(4/pi) * acos(|a + b| / 2)`, running 0 for parallel normals to 2 for opposed ones. Its own comment
- * says the point is a 0-1-ish factor rather than an angle. Only the high-quality normal pass uses it.
- */
-function midAngleWeighted(a: Vec3, b: Vec3): Vec3 {
-    const sum = v3add(a, b)
-    const len = v3len(sum)
-    const dir: Vec3 = len !== 0 ? [sum[0] / len, sum[1] / len, sum[2] / len] : [0, 0, 0]
-    // `normalize_v3` returns the length it had before normalising, which is what `acosf` is given.
-    const factor = (2 / Math.PI) * 2 * Math.acos(Math.max(-1, Math.min(1, len / 2)))
-    return v3mul(dir, factor)
-}
-
 /**
  * Newell's normal for a face, normalised, with Blender's degenerate fallback of `+Z`.
  *
@@ -304,33 +231,30 @@ export function solidify(bm: BMesh, faces: BMFace[], opts: SolidifyOptions = {})
         return {faces: [], verts: [], edges: [], innerFaces: [], rimFaces: [], vertMap: new Map()}
     }
 
-    // Blender's `orig_vert_positions` / `orig_edges` / `orig_faces` and the indices into them. Order
-    // is the region's corner order, which is the only order available; nothing depends on it beyond
-    // reproducing Blender's "walk vertices 0..verts_num" rim-vertex ordering.
-    const verts: BMVert[] = []
-    const vertIndex = new Map<BMVert, number>()
-    const edges: BMEdge[] = []
-    const edgeIndex = new Map<BMEdge, number>()
+    // Blender's `orig_vert_positions` / `orig_edges` / `orig_faces` and the indices into them, in the
+    // mesh's own element order (for the whole mesh, the order of the `Mesh` the modifier reads). The order
+    // is not cosmetic: under `use_rim_only` the angle clamp reads `vert_angs[i_orig]`, a vertex chosen by
+    // its position in the rim-vertex list (see `move` below), so numbering the region any other way
+    // moves different vertices by different amounts (`SolZigRimOnlyClampAngle` in the parity suite).
+    bm.elemIndexEnsure(ElemType.Vert | ElemType.Edge)
+    const vertSet = new Set<BMVert>()
+    const edgeSet = new Set<BMEdge>()
+    for (const f of region) {
+        for (const l of f.eachLoop()) {
+            vertSet.add(l.v)
+            edgeSet.add(l.e!)
+        }
+    }
+    const verts: BMVert[] = [...vertSet].sort((a, b) => a.index - b.index)
+    const edges: BMEdge[] = [...edgeSet].sort((a, b) => a.index - b.index)
+    const vertIndex = new Map<BMVert, number>(verts.map((v, i) => [v, i]))
+    const edgeIndex = new Map<BMEdge, number>(edges.map((e, i) => [e, i]))
     const faceIndex = new Map<BMFace, number>()
     /** The region corners at each vertex, which is Blender's `vert_to_face_map` with the loop kept. */
-    const vertCorners: BMLoop[][] = []
+    const vertCorners: BMLoop[][] = verts.map(() => [])
     for (const f of region) {
         faceIndex.set(f, faceIndex.size)
-        for (const l of f.eachLoop()) {
-            let vi = vertIndex.get(l.v)
-            if (vi === undefined) {
-                vi = verts.length
-                vertIndex.set(l.v, vi)
-                verts.push(l.v)
-                vertCorners.push([])
-            }
-            vertCorners[vi].push(l)
-            const e = l.e!
-            if (!edgeIndex.has(e)) {
-                edgeIndex.set(e, edges.length)
-                edges.push(e)
-            }
-        }
+        for (const l of f.eachLoop()) vertCorners[vertIndex.get(l.v)!].push(l)
     }
     const vertsNum = verts.length
 
