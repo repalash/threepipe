@@ -27,16 +27,21 @@ export const CATALOG_STATUSES = ['ok', 'wip', 'broken', 'hidden', 'pending']
  */
 export const MARKED_STATUSES = ['broken', 'wip', 'hidden']
 /**
- * The relations of threepipe_asset_links, snake_case: `uses` (a page or a world uses a model), `variant_of` (the same
- * asset in another form or copy), `preview_on` (an animation's preview plays on this model).
+ * The relations of threepipe_asset_links, snake_case (services/cloud/src/catalogRules.ts CATALOG_RELATIONS):
+ *   uses            a page or a world uses the assets it shows or loads
+ *   preview_on      an animation's preview and live view play it on this model (any model with its `rig:` tag can)
+ *   variant_of      the same asset in another form, look or copy
+ *   generated_by    the generator or kit that builds it
+ *   derived_from    a remix or a seed variant of it
+ *   optimized_from  an optimized copy of it
  */
-export const CATALOG_RELATIONS = ['uses', 'variant_of', 'preview_on']
+export const CATALOG_RELATIONS = ['uses', 'preview_on', 'variant_of', 'generated_by', 'derived_from', 'optimized_from']
 export const AUTHOR_ROLES = ['author', 'co-author', 'original', 'tool']
 export const AUTHOR_KINDS = ['person', 'organisation', 'ai']
 /** Columns of an asset row that are copied as they are */
 const COPY = ['kind', 'source', 'name', 'label', 'license', 'source_url', 'url', 'thumb_url', 'video_url', 'size', 'triangles', 'poly']
 /** A file's own fields (threepipe_asset_files); anything else of a file goes into its metadata */
-const FILE_FIELDS = ['format', 'variant', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls', 'normal_convention']
+const FILE_FIELDS = ['format', 'variant', 'version', 'resolution', 'lod', 'label', 'url', 'size', 'triangles', 'width', 'height', 'load_as', 'maps', 'map_urls', 'normal_convention']
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/, NAME = /^[A-Za-z0-9._-]{1,160}$/
 /** A file's format or variant: lower-case letters, digits and dashes */
 const TOKEN = /^[a-z0-9][a-z0-9.+-]{0,39}$/
@@ -257,7 +262,12 @@ export function toAsset(row, {keepCreated = false} = {}) {
 
 /* ---------- the checks (the Worker's, as the contract of 2026-12-14 sets them) ---------- */
 
-const isUrl = u => typeof u === 'string' && u.length <= 2000 && /^https?:\/\/[^\s/?#]+[^\s]*$/.test(u)
+/** An absolute http(s) URL with no spaces or control characters (catalogRules.ts httpUrl) */
+const isUrl = u => {
+    // eslint-disable-next-line no-control-regex -- control characters are what it refuses
+    if (typeof u !== 'string' || !u || u.length > 2000 || /[\s\u0000-\u001f\u007f]/.test(u)) return false
+    try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') && !!x.hostname } catch { return false }
+}
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v)
 
 /**
@@ -278,6 +288,21 @@ export function licenceProblem(license) {
     try { parseSpdx(String(license)); return undefined } catch (e) { return `license ${JSON.stringify(license)} is not an SPDX expression (${e.message})` }
 }
 
+/**
+ * The first value under a key `url` or `*_url` (any depth) of metadata that is not an http(s) URL, as its path, or ''
+ * (catalogRules.ts metadataUrlProblem: the page and apps turn these into links and loads)
+ */
+export function metadataUrlProblem(v, at = 'metadata', depth = 0) {
+    if (depth > 8 || !v || typeof v !== 'object') return ''
+    for (const [k, x] of Object.entries(v)) {
+        const p = Array.isArray(v) ? `${at}[${k}]` : `${at}.${k}`
+        if (!Array.isArray(v) && (k === 'url' || k.endsWith('_url')) && x !== null && x !== undefined && !isUrl(x)) return p
+        const inner = metadataUrlProblem(x, p, depth + 1)
+        if (inner) return inner
+    }
+    return ''
+}
+
 /** What stops an asset (the shape toAsset gives) from being written: [] when it can be */
 export function assetProblems(a) {
     const out = []
@@ -295,6 +320,7 @@ export function assetProblems(a) {
             if (!isObject(au) || typeof au.name !== 'string' || !au.name.trim()) { out.push(`an author is not {name, role, kind}: ${JSON.stringify(au).slice(0, 80)}`); continue }
             if (!AUTHOR_ROLES.includes(au.role) || !AUTHOR_KINDS.includes(au.kind)) out.push(`author ${au.name}: role ${au.role}, kind ${au.kind}`)
             if (au.url !== undefined && !isUrl(au.url)) out.push(`author ${au.name}: url ${au.url}`)
+            if (au.credit !== undefined && au.credit !== null && !(typeof au.credit === 'string' && au.credit.length <= 500)) out.push(`author ${au.name}: credit`)
             const extra = Object.keys(au).filter(k => !['name', 'role', 'kind', 'url', 'credit'].includes(k))
             if (extra.length) out.push(`author ${au.name}: fields ${extra.join(', ')}`)
         }
@@ -307,7 +333,8 @@ export function assetProblems(a) {
         if (unknown.length) out.push(`tags not in the facet vocabulary (facets.mjs): ${unknown.join(', ')}`)
     }
     if (isObject(a.metadata)) {
-        for (const k of ['thumbnails', 'videos', 'screenshots']) for (const x of Array.isArray(a.metadata[k]) ? a.metadata[k] : []) if (!isUrl(x?.url)) out.push(`metadata.${k}: url ${String(x?.url).slice(0, 80)}`)
+        const bad = metadataUrlProblem(a.metadata)
+        if (bad) out.push(`${bad}: an http(s) URL`)
         if (a.metadata.preview_model?.url) out.push('metadata.preview_model.url: an animation names its model by a preview_on link, not a URL')
     }
     const files = a.files ?? []
