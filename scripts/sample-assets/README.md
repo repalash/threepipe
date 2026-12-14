@@ -52,7 +52,7 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 | Group | What | Files |
 |---|---|---|
 | `khronos` | [glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) (licences from its REUSE.toml) | samples bucket (before 2026-12-14) |
-| `gltf-research-scenes` | [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes) | samples bucket (before 2026-12-14) |
+| `gltf-research-scenes` | [glTF research scenes](https://github.com/ErfanMo77/gltf-research-scenes) v1.3.0 (the extended file when a scene has one) | an a/ folder each (since v1.3.0; the copies of v1.2.0 in the samples bucket are on the delete list) |
 | `bucket` | the models already in the samples bucket (`bucket-models.mjs`: threepipe's demos, minimal examples and tests, tags `demo`, `minimal`, `test`; the copies of others' models among them with their maker's source, licence and credit) | linked where they are |
 | `poly-haven` | models picked from Poly Haven, packed to one GLB with WebP textures | samples bucket (before 2026-12-14) |
 | `lists` | hand-picked files of any format, from `lists/*.json` (the 3D Viewer's samples: `lists/viewer-samples.json`) | an a/ folder each, or linked |
