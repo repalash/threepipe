@@ -24,7 +24,7 @@ export interface VolumeOpacityParams {
      */
     mode: 'transfer' | 'iso'
     /**
-     * Iso value on the transfer function coordinate.
+     * Iso value on the transfer function coordinate before the value scale (not clamped to the range).
      */
     iso: number
     /**
@@ -129,8 +129,10 @@ float volOpacity(vec3 uvw) {
     return uLabelMode == 2 ? l : max(l, volTransferOpacity(uvw));
 }
 float volTransferOpacity(vec3 uvw) {
-    float v = volScale(volReconstruct(uSource, uvw) * uValueMap.x + uValueMap.y);
-    if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, v);
+    float raw = volReconstruct(uSource, uvw) * uValueMap.x + uValueMap.y;
+    // iso: on the value before the scale (uIso is too: the scale clamps to the range)
+    if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, raw);
+    float v = volScale(raw);
     // at the texel positions the material uses (TransferFunction.bake)
     float w = float(textureSize(uTransfer, 0).x);
     return texture(uTransfer, vec2((clamp(v, 0.0, 1.0) * (w - 1.0) + 0.5) / w, 0.5)).a;

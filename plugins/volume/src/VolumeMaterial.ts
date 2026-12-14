@@ -617,6 +617,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uPhysicalSize: {value: new Vector3(1, 1, 1)},
                 uOpacityUnit: {value: 1},
                 uIsoValue: {value: 0.5},
+                uIsoRaw: {value: 0.5},
                 uCropMin: {value: new Vector3(0, 0, 0)},
                 uCropMax: {value: new Vector3(1, 1, 1)},
                 uResolution: {value: new Vector2(1, 1)},
@@ -850,6 +851,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     /**
      * {@link isoValue} on the transfer function coordinate.
      */
+    // the iso value on the transfer function coordinate before the value scale, not clamped (the crossing)
+    private _isoRaw(field: VolumeData) {
+        const [r0, r1] = this.effectiveRange(field)
+        return (this.isoValue - r0) / (r1 - r0 || 1)
+    }
+
     private _isoCoordinate(field: VolumeData) {
         const [r0, r1] = this.effectiveRange(field)
         return scaleValue((this.isoValue - r0) / (r1 - r0 || 1), this.valueScale, this.logExponent)
@@ -884,7 +891,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         emptySpace.setParams({
             mode: this.mode === 'iso' ? 'iso' : 'transfer',
             valueMap: this._valueMap(field),
-            iso: this._isoCoordinate(field),
+            iso: this._isoRaw(field),
             transferTexture: this.transferFunction.texture,
             valueScale: this.valueScale,
             logExponent: this.logExponent,
@@ -949,7 +956,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             transferTexture: this.transferFunction.texture,
             valueMap: this._valueMap(field),
             mode: this.mode === 'iso' ? 'iso' : 'transfer',
-            iso: this._isoCoordinate(field),
+            iso: this._isoRaw(field),
             density: this.density,
             unitScale: this._unitScale(field),
             samplingDefines: this._samplingDefines(field),
@@ -1049,7 +1056,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this._labelVolumes.set(labels, lcv = new LabelColorVolume())
             this._watchField(labels)
         }
-        lcv.setParams({source: labels, table: this.labels.texture(labels.valueRange[1]), tableVersion: this.labels.version, smooth: this.labelSmoothing})
+        // the table covers the largest id in the data (valueRange can be set narrower)
+        const ids = labels.labelIds
+        const maxId = ids.length ? ids[ids.length - 1] : 0
+        lcv.setParams({source: labels, table: this.labels.texture(maxId), tableVersion: this.labels.version, smooth: this.labelSmoothing})
         return lcv
     }
 
@@ -1259,6 +1269,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             const [vx, vy] = this._valueMap(field)
             u.uValueMap.value.set(vx, vy)
             u.uIsoValue.value = this._isoCoordinate(field)
+            u.uIsoRaw.value = this._isoRaw(field)
             u.uLogExponent.value = this.logExponent
             if (this._usesMinMax()) {
                 const {minMax, emptySpace} = this._blocks(field)

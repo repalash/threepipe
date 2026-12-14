@@ -27,7 +27,7 @@ export interface EmptySpaceParams {
      */
     valueMap: [number, number]
     /**
-     * The iso value on the transfer function coordinate, for `iso`.
+     * The iso value on the transfer function coordinate before the value scale (not clamped), for `iso`.
      */
     iso: number
     /**
@@ -60,7 +60,9 @@ vec4 kernel(ivec3 b) {
     float hi = max(v0, v1);
     bool occupied;
     if (uMode == 1) {
-        occupied = lo <= uIso && uIso <= hi;
+        // the iso value is before the value scale (which clamps to the range)
+        float r0 = t0 * uValueMap.x + uValueMap.y, r1 = t1 * uValueMap.x + uValueMap.y;
+        occupied = min(r0, r1) <= uIso && uIso <= max(r0, r1);
     } else {
         // the texels a linear lookup between clamp(lo) and clamp(hi) can touch: the material reads value v at texel
         // position v * (w - 1) (texel centres at whole numbers), between texels floor and floor + 1
