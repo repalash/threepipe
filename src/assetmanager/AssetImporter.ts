@@ -327,6 +327,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         const baseFiles: string[] = []
         const altFiles: string[] = []
 
+        // registered first: the files get their ext and mime (also browser File objects), for the allowlist below
+        files.forEach((file, path) => this.registerFile(path, file))
+
         // files that load together as one asset (IImporter.group), claimed before the files are loaded one by one
         const groups: {importer: IImporter, group: IFileGroup}[] = []
         const claimed = new Set<string>()
@@ -352,8 +355,6 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
 
         // Note: mostly path === file.name
         files.forEach((file, path) => { // todo: handle only one file at the top
-
-            this.registerFile(path, file)
             if (claimed.has(path)) return
             const ext = file.ext
             const mime = file.mime

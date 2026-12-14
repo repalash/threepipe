@@ -15,7 +15,7 @@ export const dicomCodecs = {
         charls: '@cornerstonejs/codec-charls@1.2.7/dist/charlswasm_decode',
         libjpegTurbo: '@cornerstonejs/codec-libjpeg-turbo-8bit@1.2.8/dist/libjpegturbowasm_decode',
         openjph: '@cornerstonejs/codec-openjph@2.4.11/dist/openjphjs',
-        jpegLossless: 'jpeg-lossless-decoder-js@2.1.2/release/lossless.js',
+        jpegLossless: 'jpeg-lossless-decoder-js@2.1.2/release/cjs/lossless.cjs',
     },
 }
 
@@ -28,18 +28,25 @@ interface EmscriptenDecoder {
 
 const modules = new Map<string, Promise<any>>()
 
+// a CommonJS module without dependencies, fetched and run from its source text: in browsers and in Node.js (with fetch),
+// where a dynamic import of an https url is not supported
+async function commonJs(url: string, name: string) {
+    const r = await fetch(url)
+    if (!r.ok) throw new Error(`DICOM: could not load the ${name} codec from ${url} (${r.status})`)
+    const text = await r.text()
+    const module = {exports: {} as any}
+    // eslint-disable-next-line no-new-func
+    new Function('module', 'exports', text)(module, module.exports)
+    return module.exports
+}
+
 // an Emscripten module (CommonJS factory and its .wasm next to it), run from its source text
 function emscripten(name: keyof typeof dicomCodecs.packages) {
     let m = modules.get(name)
     if (!m) {
         const base = dicomCodecs.baseUrl + dicomCodecs.packages[name]
-        m = fetch(base + '.js').then(async r => {
-            if (!r.ok) throw new Error(`DICOM: could not load the ${name} codec from ${base}.js (${r.status})`)
-            const text = await r.text()
-            const module = {exports: {} as any}
-            // eslint-disable-next-line no-new-func
-            new Function('module', 'exports', text)(module, module.exports)
-            const factory = module.exports.default ?? module.exports
+        m = commonJs(base + '.js', name).then(exports => {
+            const factory = exports.default ?? exports
             return factory({locateFile: (f: string) => f.endsWith('.wasm') ? base + '.wasm' : f})
         })
         // a failed load can be tried again
@@ -67,7 +74,7 @@ function wasmDecoder(name: keyof typeof dicomCodecs.packages, className: string)
 const jpegLossless: DicomDecoder = async(encoded: Uint8Array, info: DicomFrameInfo) => {
     let m = modules.get('jpegLossless')
     if (!m) {
-        m = import(/* @vite-ignore */ dicomCodecs.baseUrl + dicomCodecs.packages.jpegLossless)
+        m = commonJs(dicomCodecs.baseUrl + dicomCodecs.packages.jpegLossless, 'jpegLossless')
         m.catch(() => modules.delete('jpegLossless'))
         modules.set('jpegLossless', m)
     }

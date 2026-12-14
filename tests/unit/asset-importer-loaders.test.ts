@@ -95,6 +95,9 @@ describe('AssetImporter loaders', () => {
         expect(groups).toEqual([['m.glb']])
         await importer.importFiles(new Map([['scan/a.slice', file('scan/a.slice')]]) as any, {allowedExtensions: ['slice']})
         expect(groups[1]).toEqual(['scan/a.slice'])
+        // browser File objects (no ext yet): the extension is found from the name first
+        await importer.importFiles(new Map([['scan/b.slice', new File([''], 'b.slice')], ['m.glb', new File([''], 'm.glb')]]) as any, {allowedExtensions: ['slice']})
+        expect(groups[2]).toEqual(['scan/b.slice'])
     })
 
     it('importFiles loads a two-part extension (nii.gz) dropped with other root files', async() => {
