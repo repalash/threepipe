@@ -120,7 +120,9 @@ describe('migrateRows', () => {
         const {asset} = toAsset(copy, {keepCreated: true})
         expect(asset.status).toBe('hidden')
         expect(asset.tags).toContain('minimal')
-        expect(m.links).toContainEqual({from_asset: 'khronos/DamagedHelmet-minimal', relation: 'variant_of', to_asset: 'khronos/DamagedHelmet'})
+        // an added link has an id from what it links (the same on every run)
+        expect(m.links).toContainEqual({id: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), from_asset: 'khronos/DamagedHelmet-minimal', relation: 'variant_of', to_asset: 'khronos/DamagedHelmet'})
+        expect(migrateRows(rows, []).links).toEqual(m.links)
         expect(m.rows.find((r: any) => r.id === 'demos-webgi-lights-only-env').source).toBe('threepipe')
     })
     it('renames relations, drops the texture links and lists the ids it drops', () => {
