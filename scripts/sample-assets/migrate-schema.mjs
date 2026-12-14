@@ -135,7 +135,7 @@ export function migrateRows(rows, links) {
             }
         }
     }
-    const kindChanges = [], copies = [], licences = [], defaults = []
+    const kindChanges = [], copies = [], licences = [], defaults = [], textures = []
     const extraLinks = []
     const out = assets.map(r => {
         const [source, name] = renamed.get(keyOf(r)).split(/\/(.*)/s)
@@ -143,7 +143,8 @@ export function migrateRows(rows, links) {
         if (kind === 'hdri') kind = 'environment'
         else if (kind === 'scene' && tags.includes('page')) { kind = 'page'; tags = tags.filter(t => t !== 'page') }
         else if (kind === 'scene') { kind = 'model'; if (!tags.includes('world')) tags = [...tags, 'world'] }
-        else if (kind === 'texture') problems.push(`${keyOf(r)}: a texture that is not embedded stays a texture`)
+        // a texture of its own (not embedded in a model): `texture` is a kind of the catalog, so it stays one (reported)
+        else if (kind === 'texture') textures.push(keyOf(r))
         if (kind !== r.kind) kindChanges.push(`${r.kind} → ${kind}`)
         const setTag = SET_TAGS[setOf(r)]
         if (setTag && !tags.includes(setTag)) tags = [...tags, setTag]
@@ -208,7 +209,7 @@ export function migrateRows(rows, links) {
     const keys = new Set(out.map(r => `${r.source}/${r.name}`))
     for (const l of linksOut) problems.push(...linkProblems(l, keys))
     const moved = [...renamed].filter(([a, b]) => a !== b)
-    return {rows: out, links: linksOut, problems, collisions, kindChanges, moved, partRows, copies, licences, defaults, dropLinkIds: dropIds,
+    return {rows: out, links: linksOut, problems, collisions, kindChanges, moved, partRows, copies, licences, defaults, textures, dropLinkIds: dropIds,
         texturesMoved: rows.filter(isPart).length, linksDropped: dropped, linksRewritten: rewritten, linksDangling: dangling}
 }
 
@@ -289,6 +290,7 @@ async function main() {
     console.log(`name collisions: ${m.collisions.length}${m.collisions.length ? '\n  ' + m.collisions.join('\n  ') : ''}`)
     console.log(`bucket copies of others' models: ${m.copies.length}${m.copies.length ? '\n  ' + m.copies.join('\n  ') : ''}`)
     console.log(`licences from notes: ${m.licences.length}${m.licences.length ? '\n  ' + m.licences.join('\n  ') : ''}`)
+    console.log(`textures of their own (not embedded), kept as textures: ${m.textures.length}${m.textures.length ? '\n  ' + m.textures.join('\n  ') : ''}`)
     console.log(`environments with a single file as the default (was a zip): ${m.defaults.length} (${JSON.stringify(count(m.defaults, d => d.split(': ')[1]))})`)
     console.log(`embedded textures out of the asset list: ${m.texturesMoved} rows → ${m.partRows} parts of ${assets.filter(a => a.parts.length).length} models (${JSON.stringify(count(assets.flatMap(a => a.parts), p => p.role ?? 'none'))})`)
     console.log(`links: ${links.length} → ${m.links.length}: ${m.linksDropped} model-uses-texture links dropped (parts now), ${m.linksRewritten} rewritten (keys, relation names), ${m.linksDangling} dangling dropped; relations ${JSON.stringify(count(m.links, l => l.relation))}`)
