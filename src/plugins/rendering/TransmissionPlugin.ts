@@ -523,7 +523,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const lastMipLevel = renderer.getActiveMipmapLevel()
         const backfacePass = this._backfacePass?.enabled ? this._backfacePass : undefined
         if (raw || !sceneSoFar || !blurPass) {
-            backfacePass?.renderLayerOf(renderer, scene, camera, object)
+            // with the groups the raw render hides (smooth faces of the same mesh are back faces too)
+            if (backfacePass) this._denoisePass!.withOtherGroupsShown(() => backfacePass.renderLayerOf(renderer, scene, camera, object))
             renderer.setRenderTarget(lastTarget, lastCubeFace, lastMipLevel)
             return
         }
