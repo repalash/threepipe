@@ -1,4 +1,4 @@
-import type {Light} from 'threepipe'
+import type {Light} from 'three'
 import {Ctx} from './ctx'
 import {idnameOf, inputsOf, listBaseToArray, socketByName, socketConst} from './material'
 

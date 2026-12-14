@@ -4,6 +4,14 @@ Integration and plugin for [threepipe](https://threepipe.org/) to import and ren
 
 Compressed `.blend` files are loaded automatically: gzip (legacy Blender) decoded via the bundled fflate, and zstd (Blender 3.0+ default save format) decoded via [fzstd](https://github.com/101arrowz/fzstd).
 
+## Install
+
+```bash
+npm install @threepipe/plugin-blend-importer threepipe
+```
+
+`threepipe` and `three` are both optional peer dependencies, so npm installs neither and doesn't warn when one is missing: install `threepipe` for `BlendLoadPlugin` (the main entry), or `three` for `BlendLoader` from `/three` ([without threepipe](#using-it-without-threepipe-plain-threejs)).
+
 ## Accessing the parsed file
 
 Pass `onBlendLoad` to `viewer.load(...)` to receive the raw parsed Blender file alongside the Scene. Useful for the embedded preview thumbnail, the raw DNA tree, library/kinematics references — anything that isn't represented in the three.js Scene.

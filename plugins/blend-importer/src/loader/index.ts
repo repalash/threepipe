@@ -1,7 +1,7 @@
 import {createCamera} from './camera'
 import {createLight, isUnnormalizedArea, unnormalizedArea} from './light'
 import {createMesh} from './mesh'
-import type {EulerOrder, IObject3D, Matrix4, Object3D, Quaternion} from 'threepipe'
+import type {EulerOrder, Matrix4, Object3D, Quaternion} from 'three'
 import {Ctx} from './ctx'
 import {chosenScene, sceneRenderAspect, withBackgroundScenes} from './scene'
 
@@ -417,7 +417,8 @@ function mat4FromBlender(ctx: Ctx, m: any): Matrix4 | null {
     return new ctx.Matrix4().fromArray(e)
 }
 
-function setTransform(object: any, obj: IObject3D, ctx: Ctx) {
+// `setDirty`: threepipe's objects have it (re-render); a plain three.js object doesn't.
+function setTransform(object: any, obj: Object3D & {setDirty?: () => void}, ctx: Ctx) {
     obj.name = object.aname
     // Faithful port of Blender's solve_parenting: world = parent · parentinv · localTRS. The three parent
     // already carries C·parent·C⁻¹, so the three LOCAL matrix is C · (parentinv · localTRS) · C⁻¹. This
