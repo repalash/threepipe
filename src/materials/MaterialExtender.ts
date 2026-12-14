@@ -109,6 +109,7 @@ export class MaterialExtender {
             for (const ext of removed) {
                 ext.onUnregister && ext.onUnregister(material)
             }
+            removeExtensionDefines(material, removed)
             material.needsUpdate = true
         }
 
@@ -122,6 +123,26 @@ export class MaterialExtender {
             delete (material as any).__extListen
         }
         return removed
+    }
+}
+
+/** The defines of an extension: the keys of its extraDefines and its ownedDefines. */
+function extensionDefineKeys(ext: MaterialExtension): string[] {
+    const own = getOrCall(ext.ownedDefines) ?? []
+    return ext.extraDefines ? [...Object.keys(ext.extraDefines), ...own] : own
+}
+
+/**
+ * Removes the defines of the removed extensions from the material, except the ones that an extension still on the
+ * material lists too (a define such as PERSPECTIVE_CAMERA is set by several).
+ */
+function removeExtensionDefines(material: IMaterial, removed: MaterialExtension[]) {
+    const defines = material.defines
+    if (!defines) return
+    const kept = new Set<string>()
+    for (const ext of material.materialExtensions || []) for (const key of extensionDefineKeys(ext)) kept.add(key)
+    for (const ext of removed) {
+        for (const key of extensionDefineKeys(ext)) if (!kept.has(key)) delete defines[key]
     }
 }
 

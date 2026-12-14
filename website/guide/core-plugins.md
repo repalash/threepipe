@@ -62,7 +62,7 @@ Plugins to add importers/loaders for different file formats.
 - [STLLoadPlugin](../plugin/STLLoadPlugin) - Add support for loading .stl files
 - [KTX2LoadPlugin](../plugin/KTX2LoadPlugin) - Add support for loading .ktx2 files
 - [KTXLoadPlugin](../plugin/KTXLoadPlugin) - Add support for loading .ktx files
-- [USDZLoadPlugin](../plugin/USDZLoadPlugin) - Add support for loading .usdz files
+- [USDZLoadPlugin](../plugin/USDZLoadPlugin) - Add support for loading .usdz, .usda, .usdc, .usd files
 - [GLTFMeshOptDecodePlugin](../plugin/GLTFMeshOptDecodePlugin) - Decode gltf files with EXT_meshopt_compression extension.
 
 ## Post-processing
@@ -134,7 +134,9 @@ Plugins to configure export options and methods for different file formats.
 - [Object3DWidgetsPlugin](../plugin/Object3DWidgetsPlugin) - Automatically create light and camera helpers/gizmos when they are added to the scene.
 - [Object3DGeneratorPlugin](../plugin/Object3DGeneratorPlugin) - Provides UI and API to create scene objects like lights, cameras, meshes, etc.
 - [GeometryGeneratorPlugin](../plugin/GeometryGeneratorPlugin) - Generate parametric geometries (plane, box, sphere, circle, torus, cylinder, tube, shape, tubeShape, line) that can be re-generated from UI/API.
+- [RuntimeGeneratorPlugin](../plugin/RuntimeGeneratorPlugin) - Load procedural models from generator modules (like the asset catalog's), live: a control per parameter, presets and a seed, saved with their recipe.
 - [ShapeTubeExtrudePlugin](../plugin/ShapeTubeExtrudePlugin) - Interactive extrusion of flat geometry along a curve path, with configurable cross-sections and multi-material splits.
+- [PathToolPlugin](../plugin/PathToolPlugin) - Draw and edit 3D paths on the screen, like the vector edit of Figma: drag, add and remove points, and a pen that draws Bezier paths (an editable GeometryGenerator line), with undo.
 - [GLTFKHRMaterialVariantsPlugin](../plugin/GLTFKHRMaterialVariantsPlugin) - Support using for variants from KHR_materials_variants extension in gltf models.
 - [SimplifyModifierPlugin](../plugin/SimplifyModifierPlugin) - Boilerplate for plugin to simplify geometries
 - [MeshOptSimplifyModifierPlugin](../plugin/MeshOptSimplifyModifierPlugin) - Simplify geometries using meshoptimizer library
