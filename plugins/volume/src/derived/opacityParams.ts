@@ -1,6 +1,5 @@
 import {setValueScaleUniforms, valueScaleGLSL, valueScaleUniforms, VolumeValueScale} from '../scaling'
-import {Matrix4} from 'threepipe'
-import type {DataTexture, Data3DTexture} from 'threepipe'
+import {type DataTexture, type Data3DTexture, Matrix4, Vector4} from 'threepipe'
 import samplingGLSL from '../shaders/sampling.glsl'
 
 /**
@@ -68,6 +67,12 @@ export interface VolumeOpacityParams {
      * Texture coordinate to that of the label map ({@link VolumeMaterial.labelTransform}). Default identity.
      */
     labelTransform?: Matrix4
+    /**
+     * The clip planes of the material in texture coordinates (`nx, ny, nz, constant` each, a point is cut where
+     * `n . p + constant < 0`, as three.js), and whether a point is cut by any of them (union) or only by all
+     * (`intersection`, the material's `clipIntersection`). Default: none.
+     */
+    clip?: {planes: number[], intersection: boolean}
 }
 
 export function opacityParamsKey(p: VolumeOpacityParams) {
@@ -75,7 +80,8 @@ export function opacityParamsKey(p: VolumeOpacityParams) {
         p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), JSON.stringify(p.samplingDefines ?? {}),
         (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
         p.valueScale ?? 'linear', p.valueScale === 'log' ? p.logExponent ?? 1000 : '',
-        p.labelMode ?? 'none', p.labelMode && p.labelMode !== 'none' ? [p.labelTexture?.uuid, p.labelVersion, p.labelOpacity ?? 1, p.labelTransform?.elements.map(x => x.toFixed(6)).join(' ')].join('/') : ''].join(',')
+        p.labelMode ?? 'none', p.labelMode && p.labelMode !== 'none' ? [p.labelTexture?.uuid, p.labelVersion, p.labelOpacity ?? 1, p.labelTransform?.elements.map(x => x.toFixed(6)).join(' ')].join('/') : '',
+        p.clip ? (p.clip.intersection ? 'and:' : 'or:') + p.clip.planes.map(v => v.toFixed(5)).join(' ') : ''].join(',')
 }
 
 /**
@@ -92,6 +98,20 @@ uniform float uIso;
 uniform float uDensity;
 uniform vec3 uCropMin;
 uniform vec3 uCropMax;
+#ifdef VOL_CLIP_PLANES
+uniform vec4 uClipPlanes[VOL_CLIP_PLANES];
+uniform int uClipIntersection;
+// cut by the clip planes of the material, as three.js: by any of them, or with clipIntersection by all
+bool volClipped(vec3 uvw) {
+    bool cutByAll = true, cutByAny = false;
+    for (int i = 0; i < VOL_CLIP_PLANES; i++) {
+        bool c = dot(uClipPlanes[i].xyz, uvw) + uClipPlanes[i].w < 0.0;
+        cutByAll = cutByAll && c;
+        cutByAny = cutByAny || c;
+    }
+    return uClipIntersection == 1 ? cutByAll : cutByAny;
+}
+#endif
 ${valueScaleGLSL}
 uniform int uLabelMode;     // 0 none, 1 labels over the transfer function, 2 labels only
 uniform sampler3D uLabelColor;
@@ -100,6 +120,9 @@ uniform mat4 uLabelTransform;
 float volTransferOpacity(vec3 uvw);
 float volOpacity(vec3 uvw) {
     if (any(lessThan(uvw, uCropMin)) || any(greaterThan(uvw, uCropMax))) return 0.0;
+    #ifdef VOL_CLIP_PLANES
+    if (volClipped(uvw)) return 0.0;
+    #endif
     if (uLabelMode == 0) return volTransferOpacity(uvw);
     vec3 lu = (uLabelTransform * vec4(uvw, 1.0)).xyz;
     float l = any(lessThan(lu, vec3(0.0))) || any(greaterThan(lu, vec3(1.0))) ? 0.0 : texture(uLabelColor, lu).a * uLabelOpacity;
@@ -132,6 +155,8 @@ export function opacityUniforms() {
         uLabelColor: {value: null},
         uLabelOpacity: {value: 1},
         uLabelTransform: {value: new Matrix4()},
+        uClipPlanes: {value: [] as Vector4[]},
+        uClipIntersection: {value: 0},
     }
 }
 
@@ -151,20 +176,24 @@ export function setOpacityUniforms(uniforms: Record<string, {value: any}>, p: Vo
     uniforms.uLabelOpacity.value = p.labelOpacity ?? 1
     if (p.labelTransform) uniforms.uLabelTransform.value.copy(p.labelTransform)
     else uniforms.uLabelTransform.value.identity()
+    const planes = p.clip?.planes ?? []
+    uniforms.uClipPlanes.value = Array.from({length: planes.length / 4}, (_, i) => new Vector4(planes[i * 4], planes[i * 4 + 1], planes[i * 4 + 2], planes[i * 4 + 3]))
+    uniforms.uClipIntersection.value = p.clip?.intersection ? 1 : 0
 }
 
 /**
  * Sets the sampling defines of {@link VolumeOpacityParams.samplingDefines} on the kernels that read the opacity.
  */
 export function setOpacityDefines(kernels: ({material: {defines: Record<string, any>, needsUpdate: boolean}} | undefined)[], p: VolumeOpacityParams) {
-    const want = p.samplingDefines ?? {}
+    const want: Record<string, number> = {...p.samplingDefines}
+    if (p.clip?.planes.length) want.VOL_CLIP_PLANES = p.clip.planes.length / 4
     for (const k of kernels) {
         if (!k) continue
         const d = k.material.defines
         let changed = false
-        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR']) {
-            if (!!d[name] === !!want[name]) continue
-            if (want[name]) d[name] = 1
+        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR', 'VOL_CLIP_PLANES']) {
+            if ((d[name] ?? 0) === (want[name] ?? 0)) continue
+            if (want[name]) d[name] = want[name]
             else delete d[name]
             changed = true
         }
