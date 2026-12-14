@@ -25,10 +25,11 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   `metadata.broken`, `metadata.wip` or `metadata.hidden` with the reason (a list entry's `broken`, `wip`, `hidden`).
   A source's tags never do: ambientCG's `broken` tag means broken tiles.
 - Tags are trimmed and lower-case. Facets are prefixed tags from the fixed vocabulary in `facets.mjs` (`style:gothic`,
-  `size:large`, `rig:rocketbox-female`, ...); a new value goes there first.
-- Links between assets (`threepipe_asset_links`), relations from one list (`CATALOG_RELATIONS`): `uses` (a page or a
-  world uses a model), `variant_of` (the same asset in another form or copy), `preview_on` (an animation's preview plays
-  on that model; its other models are those with the same `rig:` tag).
+  `size:large`, ...; a new value goes there first), and the open facet `rig:` (any slug: `rig:rocketbox-female`).
+- Links between assets (`threepipe_asset_links`), relations from one list (`CATALOG_RELATIONS`, as the Worker's): `uses`
+  (a page or a world uses a model), `preview_on` (an animation's preview plays on that model; its other models are those
+  with the same `rig:` tag), `variant_of` (the same asset in another form or copy), `generated_by`, `derived_from`,
+  `optimized_from`.
 
 ### Where the files are
 
@@ -181,10 +182,11 @@ author; its wiki explains the material fixes, the rig and the clips.
 4. **Upload:** `npm run assets:upload -- --out <out> --apply`: each a/ folder (its id checked against the one the
    server answers) and the previews to `p/samples/` (these can be redone). Without `--apply` it checks the folders.
 5. **Write the rows:** `npm run assets:insert -- --out <out> --remote --token-file <.prod.vars> --apply [--purge]`.
-   Without `--apply` it only checks (below); `--remote` checks every URL on the web instead of in `<out>`. Each asset
-   goes through `POST /api/v1/catalog/assets` (below), then the links; `--purge` purges the catalog's cached
-   responses once at the end. A failed request writes none of its assets, their links are left out, and the run lists
-   what is left: run it again (it replaces in place).
+   Without `--apply` it only checks (below); `--remote` checks every URL on the web instead of in `<out>`, and looks up
+   on the catalog the assets a link names outside the set. Each asset goes through `POST /api/v1/catalog/assets`
+   (below) with its outgoing links, a link's target written first; `--purge` purges the catalog's cached responses
+   once at the end. A failed request writes none of its assets and links, and the run lists what is left: run it again
+   (it replaces in place, the links too: a link removed from the set goes).
 6. **Old previews:** after a new render is uploaded and the rows are written, delete the files that no row uses with
    `DELETE /api/v1/uploads/<path>` and the cloud key. They then answer 410.
 
@@ -193,7 +195,8 @@ author; its wiki explains the material fixes, the rig and the clips.
 `catalog.json` keeps the older shape of a row: JSON text columns and the files in `metadata.files`.
 `catalog-tables.mjs` turns a row into what the cloud stores (`toAsset`), and every script writes through
 `POST /api/v1/catalog/assets` with the admin token: an asset's row, its files, tags and parts in one D1 batch. A
-rewritten asset keeps its id and created; its files, tags and parts are replaced. From the row it takes:
+rewritten asset keeps its id and created; its files, tags and parts are replaced, and its outgoing links when the
+request has them (assets:insert sends them). From the row it takes:
 
 - `status` from our markers (above); the tags normalised (trimmed, lower-case).
 - `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
@@ -240,9 +243,10 @@ may write the catalog between the export and the migration.
    parts and links of keys of the export that no asset has now, writes the export's links by their new keys, and reads
    every asset back. It refuses to run when the tables hold rows of the old shape that are not in the export (written
    after it: export again).
-5. **Inserts**, each checked first without `--apply`: the 41 models' previews (`tmp/catalog-previews-41`), batch-2
-   (converted: `--convert` below), then, once the a/ folders (#327) are deployed, Rocketbox and the 3D Viewer's samples
-   (`assets:upload`, then `assets:insert`).
+5. **Inserts**, each checked first without `--apply` (with `--remote`: their links to assets of the export are looked up
+   on the migrated catalog): the 41 models' previews (`tmp/catalog-previews-41`), batch-2 (converted: `--convert`
+   below), then, once the a/ folders (#327) are deployed, Rocketbox and the 3D Viewer's samples (`assets:upload`, then
+   `assets:insert`).
 
 **A rerun** of step 4 with the same export gives the same tables for the export's assets and links. Rows and links
 other inserts wrote since are left as they are, except that an asset of the export an insert updated since is written
@@ -250,4 +254,6 @@ back as the export has it: run those inserts again after a rerun (they replace i
 
 **Rows built before 2026-12-10** (`set_name`, kinds scene and hdri, links by the old keys, like batch-2's
 `tmp/models-batch2/rows/catalog.json`): `npm run assets:migrate-schema -- --convert <catalog.json> --to <dir>` converts
-them by the migration's own rules into `<dir>/catalog.json` for `assets:insert`. `assets:insert` refuses the old shape.
+them by the migration's own rules into `<dir>/catalog.json` for `assets:insert`; with `--from <export>`, an asset the
+export has too keeps the export's links from it (an insert replaces an asset's links: batch-2's gallery links the 77
+models of the export and its 20 new ones). `assets:insert` refuses the old shape.
