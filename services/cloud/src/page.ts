@@ -9,6 +9,8 @@ import DRIVE from './page/drive.html'
 import DRIVE_SCRIPT from './page/drive.client.js'
 import REPORTS from './page/reports.html'
 import REPORTS_SCRIPT from './page/reports.client.js'
+import FINDINGS from './page/findings.html'
+import FINDINGS_SCRIPT from './page/findings.client.js'
 import ACCOUNT from './page/account.html'
 import ACCOUNT_SCRIPT from './page/account.client.js'
 import INVITE from './page/invite.html'
@@ -52,8 +54,8 @@ export async function revalidated(c: Context<CloudEnv>, body: string, headers: R
 
 /**
  * The pages on the API host, with the session cookie: the drive (src/drive.ts), the reports of your projects
- * (src/projects.ts), the account (connected apps and access links, src/access.ts; staff also see the invites) and an
- * invite's page (src/invites.ts). One look for all of them, also the server-rendered cards (the consent page,
+ * (src/projects.ts), the findings (staff, src/findings.ts), the account (connected apps and access links, src/access.ts;
+ * staff also see the invites) and an invite's page (src/invites.ts). One look for all of them, also the server-rendered cards (the consent page,
  * src/connect.ts, and the local sign-in, src/devLogin.ts): /ui.css, the clean colour mode of @threepipe/plugin-tweakpane.
  */
 export function pageRoutes(app: Hono<CloudEnv>) {
@@ -65,6 +67,8 @@ export function pageRoutes(app: Hono<CloudEnv>) {
     app.get('/drive/page.js', c => c.body(DRIVE_SCRIPT, 200, js))
     app.get('/reports', c => c.body(REPORTS, 200, html))
     app.get('/reports/page.js', c => c.body(REPORTS_SCRIPT, 200, js))
+    app.get('/findings', c => c.body(FINDINGS, 200, html))
+    app.get('/findings/page.js', c => c.body(FINDINGS_SCRIPT, 200, js))
     app.get('/', c => c.redirect('/drive', 302))
     app.get('/account', c => c.body(ACCOUNT, 200, html))
     app.get('/account/page.js', c => c.body(ACCOUNT_SCRIPT, 200, js))
