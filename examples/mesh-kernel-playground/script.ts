@@ -4,9 +4,11 @@ import {
     BufferAttribute,
     BufferGeometry2,
     LoadingScreenPlugin,
+    LineSegments,
     Mesh2,
     PhysicalMaterial,
     ThreeViewer,
+    UnlitLineMaterial,
 } from 'threepipe'
 import {
     bakeGeometry,
@@ -21,6 +23,7 @@ import {
     splitEdgeMakeVert,
     splitFaceMakeEdge,
 } from '@threepipe/mesh-kernel'
+import {createExampleCard} from '../examples-utils/example-card.js'
 
 /**
  * A playground for the mesh kernel: build an editable n-gon mesh, run real topology operators on it,
@@ -40,14 +43,15 @@ async function init() {
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
 
-    const material = new PhysicalMaterial({color: '#c8c8d0', roughness: 0.35, metalness: 0.05})
+    // pushed back a little in depth, so the edges drawn on its faces don't z-fight with them
+    const material = new PhysicalMaterial({color: '#c8c8d0', roughness: 0.35, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1})
     const mesh = new Mesh2(new BufferGeometry2(), material)
     mesh.name = 'Kernel Mesh'
     viewer.scene.addObject(mesh)
 
-    const wireMaterial = new PhysicalMaterial({color: '#101014', wireframe: true, roughness: 1})
-    const wire = new Mesh2(new BufferGeometry2(), wireMaterial)
-    wire.name = 'Wireframe'
+    // the mesh's own edges (not the triangles the bake makes): an n-gon shows as one face
+    const wire = new LineSegments(new BufferGeometry2(), new UnlitLineMaterial({color: '#101014'}))
+    wire.name = 'Edges'
     viewer.scene.addObject(wire)
 
     // --- starting meshes -------------------------------------------------------------------
@@ -96,7 +100,8 @@ async function init() {
     let current: MeshData = cube()
     let lastNote = 'cube'
 
-    const statsEl = document.getElementById('stats')!
+    // what the card's monitors show, updated by refresh()
+    const stats = {triangles: 0, boundary: 0, nonManifold: 0, problems: [] as string[]}
 
     function refresh(note?: string) {
         if (note) lastNote = note
@@ -108,9 +113,14 @@ async function init() {
         const ctors = {BufferGeometry: BufferGeometry2, BufferAttribute}
         mesh.geometry.dispose()
         mesh.geometry = geometryDataToBufferGeometry<BufferGeometry2>(data, ctors)
+        const ev = current.edgeVerts, p = current.positions
+        const lines = new Float32Array(current.edgesNum * 6)
+        for (let e = 0; e < current.edgesNum; e++) {
+            for (let k = 0; k < 2; k++) lines.set(p.subarray(ev[e * 2 + k] * 3, ev[e * 2 + k] * 3 + 3), e * 6 + k * 3)
+        }
         wire.geometry.dispose()
-        wire.geometry = geometryDataToBufferGeometry<BufferGeometry2>(
-            bakeGeometry(current, {includeNormals: false}).data, ctors)
+        wire.geometry = new BufferGeometry2()
+        wire.geometry.setAttribute('position', new BufferAttribute(lines, 3))
 
         // A quick topology read-out, the kind of thing an agent would call measure() for.
         const bm = bmFromMesh(current)
@@ -130,17 +140,10 @@ async function init() {
             else if (faces > 2) nonManifold++
         }
 
-        const chi = current.vertsNum - current.edgesNum + current.facesNum
-        statsEl.innerHTML =
-            `${lastNote}\n`
-            + `verts ${current.vertsNum}  edges ${current.edgesNum}\n`
-            + `faces ${current.facesNum}  corners ${current.cornersNum}\n`
-            + `triangles ${triangleToFace.length}\n`
-            + `V-E+F = ${chi}\n`
-            + `boundary edges ${boundary}, non-manifold ${nonManifold}\n`
-            + (problems.length
-                ? `<span class="bad">INVALID: ${problems[0]}</span>`
-                : 'valid')
+        stats.triangles = triangleToFace.length
+        stats.boundary = boundary
+        stats.nonManifold = nonManifold
+        stats.problems = problems
 
         viewer.setDirty()
     }
@@ -226,19 +229,49 @@ async function init() {
         reset: () => { current = cube(); refresh('reset to cube') },
     }
 
-    for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('#panel button'))) {
-        button.addEventListener('click', () => {
-            const op = button.dataset.op!
-            try {
-                ops[op]()
-            } catch (err) {
-                statsEl.innerHTML = `<span class="bad">${(err as Error).message}</span>`
-            }
-        })
+    // run an operator; an error is shown in the card instead of the counts going stale
+    const run = (op: keyof typeof ops) => () => {
+        try {
+            ops[op]()
+        } catch (err) {
+            lastNote = `failed: ${(err as Error).message}`
+        }
     }
 
     refresh('cube')
+    viewer.scene.mainCamera.position.set(2.4, 1.8, 3) // a three-quarter view, so the cube reads as a solid
     await viewer.fitToView(undefined, 1.4)
+
+    createExampleCard(viewer, {
+        description: [
+            'An editable polygon mesh from @threepipe/mesh-kernel: faces stay n-gons (the lines are its edges, not triangles). Run topology operators ported from Blender and watch the counts.',
+            'In the console, kernel.mesh is the mesh: edit it and call kernel.refresh().',
+        ],
+        actions: [
+            {type: 'monitor', label: 'Mesh', getValue: () => `${current.vertsNum} verts, ${current.edgesNum} edges, ${current.facesNum} faces`},
+            {type: 'monitor', label: 'Triangles', getValue: () => stats.triangles},
+            {type: 'monitor', label: 'V − E + F', getValue: () => current.vertsNum - current.edgesNum + current.facesNum},
+            {type: 'monitor', label: 'Open edges', getValue: () => `${stats.boundary} boundary, ${stats.nonManifold} non-manifold`},
+            {type: 'monitor', label: 'Valid', getValue: () => stats.problems.length ? `no: ${stats.problems[0]}` : 'yes'},
+            {type: 'monitor', label: 'Last', getValue: () => lastNote},
+            {type: 'folder', label: 'Start from', children: [
+                {type: 'button', label: 'Cube', icon: 'cuboid', value: run('cube')},
+                {type: 'button', label: '12-gon', icon: 'shapes', value: run('ngon')},
+                {type: 'button', label: 'Grid 4×4', icon: 'grid-3x3', value: run('grid')},
+            ]},
+            {type: 'folder', label: 'Topology', children: [
+                {type: 'button', label: 'Split every edge', icon: 'scissors', value: run('subdivide')},
+                {type: 'button', label: 'Split every face', icon: 'triangle', value: run('triangulate')},
+                {type: 'button', label: 'Dissolve an edge', icon: 'minus', value: run('dissolve')},
+                {type: 'button', label: 'Poke faces (fan)', icon: 'sparkles', value: run('poke')},
+            ]},
+            {type: 'folder', label: 'Check', children: [
+                {type: 'button', label: 'Validate', icon: 'check', value: run('validate')},
+                {type: 'button', label: 'Round trip through BMesh', icon: 'refresh-cw', value: run('roundtrip')},
+                {type: 'button', label: 'Reset', icon: 'rotate-ccw', value: run('reset')},
+            ]},
+        ],
+    })
 
     // Expose the kernel for console experiments: the scripting API is the agent API.
     Object.assign(window as never, {
