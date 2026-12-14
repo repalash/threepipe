@@ -46,10 +46,12 @@ const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
 /* ---------- small helpers ---------- */
 const lit = JSON.stringify // a string in a line of code
 /** The threepipe code that loads a generator with these parameters */
-function genCall(url, params, seed) {
+function genCall(url, params, seed, moves) {
     const p = Object.keys(params).length ? ', params: ' + JSON.stringify(params) : ''
     // a module from an a/ folder runs only when its folder is trusted (GeneratorPlugin.trustedUrls: anyone can upload to a/)
     return 'const generators = viewer.addPluginSync(GeneratorPlugin)\ngenerators.trustedUrls.push(' + lit(new URL('./', url).href) + ')\nawait viewer.load(' + lit(url) + ", {fileExtension: 'tpgen'" + p + (seed !== undefined ? ', seed: ' + seed : '') + '})'
+        // what moves in it follows the viewer timeline, which does not run by default
+        + (moves ? '\nviewer.timeline.endTime = 0 // no end: it moves until stopped\nviewer.timeline.start()' : '')
 }
 /**
  * Generator modules run on this page only pinned by hash (Palash, 2026-12-14: "pin by hash, run on the page"): the
@@ -563,6 +565,9 @@ async function startModel(a, token) {
         const module = await plugin.module(a.gen.url)
         if (token !== stageToken) return
         genState = {plugin, root, info: module.generator, url: a.gen.url, defaults: {...root.userData.generator.params}}
+        // a change of parameters can make it move or stop moving (a new result, the plugin's `generate`)
+        plugin.addEventListener('generate', e => { if (genState?.root === e.object) { genMotion(genState); genCode() } })
+        genMotion(genState)
         await frameLikeStill(T, 'model', root)
         drawGenParams()
         return
@@ -742,7 +747,33 @@ function closeViewerOnly() {
     if (viewer) { try { viewer.dispose() } catch (e) { /* a half-made viewer */ } viewer = null }
     el('stage')?.querySelectorAll(':scope > canvas, :scope > .live').forEach(x => x.remove())
 }
-function closeStage() { stageToken++; stageFor = null; mat = null; genState = null; closeViewerOnly() }
+function closeStage() { stageToken++; stageFor = null; mat = null; genStill(genState); genState = null; closeViewerOnly() }
+
+/**
+ * What moves in a generated model follows its viewer's timeline (GeneratorPlugin: the result's `update`, and its clips
+ * when GLTFAnimationPlugin plays them on the timeline). The timeline runs, with no end, only while the open result
+ * moves; its own end and state are put back when the result stops moving or the stage closes. Each asset has its own
+ * viewer, and a loaded model's clips (glTF, Rocketbox) are GLTFAnimationPlugin's, on its own time: never the timeline.
+ */
+function genMotion(s) {
+    const tl = viewer?.timeline
+    if (!tl || genState !== s) return
+    const result = s.plugin.resultOf(s.root), clips = viewer.getPlugin(tp.GLTFAnimationPlugin)
+    // its clips follow the timeline only when GLTFAnimationPlugin plays on it (here it plays them on its own time)
+    const moves = typeof result?.update === 'function' || !!(result?.object?.animations?.length && clips && !clips.autoIncrementTime)
+    if (moves && !s.timeline) {
+        s.timeline = {tl, endTime: tl.endTime, running: tl.running}
+        tl.endTime = 0
+        tl.start()
+    } else if (!moves) genStill(s)
+}
+function genStill(s) {
+    const before = s?.timeline
+    if (!before) return
+    s.timeline = null
+    if (!before.running) before.tl.stop()
+    before.tl.endTime = before.endTime
+}
 
 /** The parameters of the open generator: a control per documented parameter, the seed, reset, download */
 function drawGenParams() {
@@ -774,7 +805,7 @@ function genCode() {
     if (!genState) return
     const recipe = genState.root.userData.generator, changed = {}
     for (const [k, v] of Object.entries(recipe.params)) if (v !== genState.defaults[k]) changed[k] = v
-    const code = genCall(genState.url, changed, recipe.seed)
+    const code = genCall(genState.url, changed, recipe.seed, !!genState.timeline)
     if (el('usecode')) el('usecode').textContent = code
     if (el('usecopy')) el('usecopy').dataset.copy = code
 }
