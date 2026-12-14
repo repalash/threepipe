@@ -284,13 +284,32 @@ export class VolumeData extends Volume {
     get resolvedGpuFormat(): Exclude<VolumeGpuFormat, 'auto'> {
         const u8 = this.data instanceof Uint8Array || this.data instanceof Uint8ClampedArray
         // label ids are stored as they are, exact: bytes, half floats up to 2048 (exact integers), else floats
-        if (this._labelMap) return u8 ? 'r8' : this.valueRange[0] >= 0 && this.valueRange[1] <= 2048 ? 'r16f' : 'r32f'
+        // (from the values in the data: valueRange can be set narrower)
+        if (this._labelMap) {
+            if (u8) return 'r8'
+            const [lo, hi] = this._dataExtent()
+            return lo >= -2048 && hi <= 2048 ? 'r16f' : 'r32f'
+        }
         if (this.gpuFormat !== 'auto') return this.gpuFormat
         return u8 ? 'r8' : 'r16f'
     }
 
     private _labelMap = false
     private _labelIds?: number[]
+    private _extent?: [number, number]
+
+    // the smallest and largest value in the data (kept until the data changes)
+    private _dataExtent(): [number, number] {
+        if (!this._extent) {
+            let lo = Infinity, hi = -Infinity
+            for (const v of this.data as TypedArray) {
+                if (v < lo) lo = v
+                if (v > hi) hi = v
+            }
+            this._extent = [lo, hi]
+        }
+        return this._extent
+    }
 
     /**
      * The look of the labels as the file gives them (the segments of a 3D Slicer `.seg.nrrd`), for the
@@ -643,6 +662,7 @@ export class VolumeData extends Volume {
      */
     setDirty() {
         this._labelIds = undefined
+        this._extent = undefined
         this._baseHistogram = undefined
         this._lastHistogram = undefined
         this._texture?.dispose()

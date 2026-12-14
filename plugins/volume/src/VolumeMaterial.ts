@@ -935,6 +935,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         for (const v of this._lightVolumes.values()) v.invalidate()
         for (const v of this._aoVolumes.values()) v.invalidate()
+        for (const v of this._labelVolumes.values()) v.invalidate()
         this._field?.invalidateDerived()
     }
 
