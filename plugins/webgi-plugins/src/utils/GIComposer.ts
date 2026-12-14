@@ -209,9 +209,10 @@ reflectedLight.indirectSpecular *= giSpecVisibility;
         onObjectRender: (object, material, renderer) => {
             for (const p of this._active(material)) p.onObjectRender?.(object, material, renderer)
         },
-        computeCacheKey: (material) => 'gic' + this._active(material as IMaterial).map(p => p.id +
+        // the id, flags and custom key of each provider as separate fields, so different providers cannot give one key
+        computeCacheKey: (material) => 'gic' + JSON.stringify(this._active(material as IMaterial).map(p => [p.id,
             (p.includesOcclusion?.() ? 'o' : '') + (p.includesBounce?.() ? 'b' : '') + (p.specularOcclusion?.() ? 's' : '') +
-            (p.fragmentSample ? 'e' : '') + (p.fragmentOcclusion ? 'v' : '') + (p.cacheKey?.() ?? '')).join(','),
+            (p.fragmentSample ? 'e' : '') + (p.fragmentOcclusion ? 'v' : ''), p.cacheKey?.() ?? ''])),
         uuid: 'GIComposer',
         isCompatible: (material: IMaterial) => (material as PhysicalMaterial).isPhysicalMaterial,
     }

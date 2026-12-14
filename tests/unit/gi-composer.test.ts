@@ -66,7 +66,12 @@ test('environment light by priority, occlusion as the minimum; the define and th
     for (const p of [a, b, off, v]) c.register(p)
     expect(ext.extraDefines.GI_COMPOSER()).toBe(1)
     const material = {}
-    expect(ext.computeCacheKey(material)).toBe('gicbse,aoe,vv')
+    expect(ext.computeCacheKey(material)).toBe('gic[["b","se",""],["a","oe",""],["v","v",""]]')
+    // an id that ends like a flag gives another key than the same letters as id and flags
+    c.register(envProvider('ao', 0))
+    expect(ext.computeCacheKey(material)).not.toContain('"aoe"')
+    expect(ext.computeCacheKey(material)).toContain('["ao","e",""]')
+    c.unregister(c.providers.find((p: any) => p.id === 'ao'))
 
     const s = shader()
     ext.shaderExtender(s, material)
@@ -119,8 +124,8 @@ test('a provider applies only to the materials it accepts', () => {
     const p = envProvider('opaque', 1, {appliesTo: (m: any) => !m.transparent, onObjectRender})
     c.register(p)
     const opaque = {transparent: false}, glass = {transparent: true}
-    expect(ext.computeCacheKey(opaque)).toBe('gicopaquee')
-    expect(ext.computeCacheKey(glass)).toBe('gic')
+    expect(ext.computeCacheKey(opaque)).toBe('gic[["opaque","e",""]]')
+    expect(ext.computeCacheKey(glass)).toBe('gic[]')
     const s = shader()
     ext.shaderExtender(s, glass)
     expect(s.fragmentShader).not.toContain('opaqueScale')
