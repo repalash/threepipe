@@ -25,7 +25,7 @@ import {execFileSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
-import {BACKGROUNDS, DONE, setUrls} from './previews.mjs'
+import {BACKGROUNDS, DONE, DONE_HDRI, setUrls} from './previews.mjs'
 
 const {values: args} = parseArgs({options: {
     out: {type: 'string', default: 'tmp/models'},
@@ -342,7 +342,9 @@ for (const row of catalog.rows) {
             if (result.error) throw new Error(result.error)
             if (/SwiftShader/i.test(result.renderer ?? '') && !args['allow-software'] && !args.chromium) throw new SoftwareRenderer(result.renderer)
             const still = decode(result.still)
-            for (const t of THUMBS) await sharp(still).resize(t, t, {kernel: 'lanczos3'}).webp({quality: 85, alphaQuality: 100}).toFile(path.join(dir, `thumb-${t}.webp`))
+            // an environment's stills are render-hdris' when it has made them (its marker): this render makes its video only
+            const hdriStills = kind === 'environment' && fs.existsSync(path.join(dir, DONE_HDRI))
+            if (!hdriStills) for (const t of THUMBS) await sharp(still).resize(t, t, {kernel: 'lanczos3'}).webp({quality: 85, alphaQuality: 100}).toFile(path.join(dir, `thumb-${t}.webp`))
             const renderedAt = Date.now()
             if (result.frames) encodeVideos(frames, dir, sizes, result.hasBackground)
             if (result.frames && !result.hasBackground && args['hevc-host']) await encodeHevc(frames, dir, sizes)

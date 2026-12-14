@@ -877,7 +877,9 @@ for (const [group, list] of Object.entries(groups)) {
                 rows.push(manifestRow(m, fields))
                 continue
             }
-            if (m.kind === 'environment' || m.kind === 'material') {
+            // an environment or material of a source's API: linked where it is (its url and files). One from a list has a
+            // file fetched here: it is hosted like any other file of a list (below), with its kind
+            if ((m.kind === 'environment' || m.kind === 'material') && file === undefined) {
                 rows.push(linkedRow(m, {...fields, files: m.files, extra}))
                 continue
             }
@@ -955,7 +957,7 @@ for (const [group, list] of Object.entries(groups)) {
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
-            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: 'model', url, previews, linked, size, triangles,
+            rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
                 textures: root.listTextures().length, animations: root.listAnimations().length,
                 extensions: JSON.stringify(root.listExtensionsUsed().map(e => e.extensionName)), poly: polyClass(triangles), over_limit: overLimit})
