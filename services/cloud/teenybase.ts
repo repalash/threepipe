@@ -203,6 +203,52 @@ export default {
             deleteRule: null,
         } as TableRulesExtensionData],
     }, {
+        // Invites (src/invites.ts): a link /invite#<code> that staff give out; signing in with it sets the user's
+        // user_limits.drive_quota. Like access_links, only the code's hash is kept. `uses`: the sign-ups it allows, `used`:
+        // how many redeemed it (one row each in invite_uses). Revoking sets revoked_at; the quotas it gave stay.
+        // Read and changed only through those routes (staff and admins) and the admin token.
+        name: 'invites',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'code_hash', type: 'text', sqlType: 'text', notNull: true, unique: true, noSelect: true},
+            {name: 'created_by', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
+            {name: 'drive_quota', type: 'integer', sqlType: 'integer', notNull: true}, // bytes
+            {name: 'uses', type: 'integer', sqlType: 'integer', notNull: true},
+            {name: 'used', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
+            {name: 'expires_at', type: 'text', sqlType: 'text'}, // ISO 8601 UTC; empty: never
+            {name: 'revoked_at', type: 'text', sqlType: 'text'},
+            {name: 'note', type: 'text', sqlType: 'text'}, // who it is for, for the next admin
+        ],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // Who redeemed an invite: one row per invite and user, so redeeming again takes no other seat.
+        name: 'invite_uses',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'invite_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'invites', column: 'id'}},
+            {name: 'user_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
+        ],
+        indexes: [{fields: ['invite_id', 'user_id'], unique: true}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
         // Projects: where an app's reports go (src/projects.ts). Read and changed only through those routes.
         name: 'projects',
         autoSetUid: true,

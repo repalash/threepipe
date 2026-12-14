@@ -48,7 +48,7 @@ export const APP_KEY_SECONDS = DAY
 
 // ---- drive (src/drive.ts) ----
 /** The sum of a user's drive files, per role. */
-export const DRIVE_QUOTA: Record<'member' | 'staff' | 'admin', number> = {member: 1 * GB, staff: 50 * GB, admin: 50 * GB}
+export const DRIVE_QUOTA: Record<'member' | 'staff' | 'admin', number> = {member: 5 * GB, staff: 50 * GB, admin: 50 * GB}
 /** Signed URLs of private items: the default and the longest. */
 export const SIGN_DEFAULT_SECONDS = HOUR
 export const SIGN_MAX_SECONDS = 7 * DAY
@@ -64,7 +64,15 @@ export const DRIVE_LIST_MAX = 1000
 /** Folder depth followed when resolving a path. */
 export const FOLDER_DEPTH_MAX = 64
 
-/** Names people give a project or an access link: characters kept. */
+// ---- invites (src/invites.ts) ----
+/** The drive quota an invite gives, unless its maker sets another; at most the staff quota. */
+export const INVITE_DRIVE_QUOTA = 10 * GB
+/** Sign-ups one invite allows, at most. */
+export const INVITE_USES_MAX = 1000
+/** An invite's expiry, at most, in days (none: it never expires). */
+export const INVITE_DAYS_MAX = 365
+
+/** Names people give a project, an access link or an invite: characters kept. */
 export const LABEL_MAX = 100
 
 // ---- projects and reports (src/projects.ts, src/reports.ts) ----

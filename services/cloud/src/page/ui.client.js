@@ -253,5 +253,7 @@ const UI = (() => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-report-problem]')) { e.preventDefault(); reportProblem() }
     })
 
-    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, login, chooseHandle, dialog, prompt, confirm, toast}
+    /** the signed-in user as the side bar read it (/api/v1/me), once side() is done; null before or signed out */
+    const user = () => me
+    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, user, login, chooseHandle, dialog, prompt, confirm, toast}
 })()
