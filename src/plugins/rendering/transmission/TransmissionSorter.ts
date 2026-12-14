@@ -355,6 +355,25 @@ function hasOwnBounds(object: Object3D): boolean {
     return !!o.isInstancedMesh || !!o.isBatchedMesh
 }
 
+// some point is off the line through the first point and the one farthest from it, by more than a millionth of their distance
+function offOneLine(vertices: Vector3[]): boolean {
+    const a = vertices[0]
+    let b = a, far = 0
+    for (const v of vertices) {
+        const d = v.distanceToSquared(a)
+        if (d > far) {
+            far = d
+            b = v
+        }
+    }
+    if (!(far > 0)) return false
+    const ab = new Vector3().subVectors(b, a)
+    const ap = new Vector3()
+    let off = 0 // |ab|² times the squared distance to the line
+    for (const v of vertices) off = Math.max(off, ap.subVectors(v, a).cross(ab).lengthSq())
+    return off > 1e-12 * far * far
+}
+
 const hulls = new WeakMap<BufferGeometry, {attribute: BufferAttribute | InterleavedBufferAttribute, version: number, points: Float32Array | undefined}>()
 
 /**
@@ -372,6 +391,11 @@ export function transmissionHullPoints(geometry: BufferGeometry): Float32Array |
     if (cached && cached.attribute === attribute && cached.version === version) return cached.points
     const vertices: Vector3[] = []
     for (let i = 0; i < attribute.count; i++) vertices.push(new Vector3().fromBufferAttribute(attribute, i))
+    // points on one line, or all at one point: three's QuickHull throws (no point is off its first line), no hull
+    if (vertices.length < 4 || !offOneLine(vertices)) {
+        hulls.set(geometry, {attribute, version, points: undefined})
+        return undefined
+    }
     const hull = new ConvexHull().setFromPoints(vertices)
     // points in one plane: QuickHull starts from a flat tetrahedron whose faces have an area, and adds no point to it,
     // so its vertices can miss a corner. No hull when its volume (divergence theorem: the sum of area * the signed

@@ -529,5 +529,8 @@ test('transmissionHullPoints: kept until the positions change; none for points i
     // the last point is never added, so the hull would miss a corner of the pane
     const pane = new Float32Array([0, 0, 0, 2, 0, 0, 0, 2, 0, 0.5, 0.5, 0, 2, 2, 0])
     expect(transmissionHullPoints(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(pane, 3)))).toBeUndefined()
+    // points on one line, or all at one point: three's QuickHull throws on these, so they get no hull (not an error)
+    expect(transmissionHullPoints(new BoxGeometry(0, 1, 0))).toBeUndefined()
+    expect(transmissionHullPoints(new BoxGeometry(0, 0, 0))).toBeUndefined()
 })
 
