@@ -53,8 +53,26 @@ export class TIFFLoadPlugin extends BaseImporterPlugin {
             this.setResponseType('arraybuffer')
         }
 
+        // the bytes, for transform (which reads them with the load options): what the asset importer loads
+        loadAsync(url: string, onProgress?: (event: ProgressEvent) => void): Promise<any> {
+            return new Promise((resolve, reject) => this._loadBytes(url, resolve, onProgress, reject))
+        }
+
+        _loadBytes(url: string, onLoad: (data: TiffLoadResult) => void, onProgress?: (event: ProgressEvent) => void, onError?: (err: unknown) => void) {
+            return FileLoader.prototype.load.call(this, url, (buffer: string | ArrayBuffer) => onLoad({buffer: buffer as ArrayBuffer, url}), onProgress, onError)
+        }
+
+        // a three.js loader that finds this as the TIFF handler of the loading manager (MTLLoader2 for the texture of a
+        // material) calls load and needs a texture: the first image of the file
         load(url: string, onLoad: (data: any) => void, onProgress?: (event: ProgressEvent) => void, onError?: (err: unknown) => void) {
-            return super.load(url, (buffer) => onLoad({buffer: buffer as ArrayBuffer, url} satisfies TiffLoadResult), onProgress, onError)
+            this._loadBytes(url, (res) => {
+                loadGeoTiff().then(lib => lib.fromArrayBuffer(res.buffer!)).then(readTiffTexture).then(tex => {
+                    const name = url.split('/').pop()?.split('?')[0]
+                    if (name) tex.name = name
+                    onLoad(tex)
+                }, e => onError ? onError(e) : console.error('TIFFLoadPlugin: could not read', url, e))
+            }, onProgress, onError)
+            return undefined as any
         }
 
         async loadGroupAsync(files: Map<string, IFile>): Promise<TiffLoadResult> {
@@ -64,13 +82,14 @@ export class TIFFLoadPlugin extends BaseImporterPlugin {
 
         async transform(res: TiffLoadResult, options: AnyOptions & TIFFLoadOptions): Promise<VolumeObject | VolumeData | DataTexture | (VolumeObject | VolumeData)[]> {
             const lib = await loadGeoTiff()
-            const path = res.url ? volumeFilePath(options, res.url) : ''
+            // the file it is read again from: the rootPath given (a group of files has no url), else the url
+            const path = volumeFilePath(options, res.url)
             if (res.slices) {
                 // one page per file: the first file gives the size and the voxel size
                 const tiffs = await Promise.all(res.slices.map(b => lib.fromArrayBuffer(b)))
                 const layout = await tiffLayout(tiffs[0])
                 // numbered files that are stacks themselves: a volume each
-                if (isTiffStack(layout)) return Promise.all(tiffs.map(async t => volumeLoadResult(await readTiffVolume(t, {frame: options?.fieldIndex}), '', options))) as any
+                if (isTiffStack(layout)) return Promise.all(tiffs.map(async t => volumeLoadResult(await readTiffVolume(t, {frame: options?.fieldIndex}), path, options))) as any
                 const pages: TypedArray[] = []
                 for (const t of tiffs) {
                     const img = await t.getImage(0)
@@ -78,7 +97,7 @@ export class TIFFLoadPlugin extends BaseImporterPlugin {
                     const r = await img.readRasters({samples: [0]})
                     pages.push(Array.isArray(r) ? r[0] : r)
                 }
-                return volumeLoadResult(stackPages(pages, {...layout, sizeZ: pages.length}), '', options)
+                return volumeLoadResult(stackPages(pages, {...layout, sizeZ: pages.length}), path, options)
             }
             const tiff = await lib.fromArrayBuffer(res.buffer!)
             const layout = await tiffLayout(tiff)

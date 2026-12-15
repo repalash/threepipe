@@ -90,9 +90,10 @@ const unitName = (u: string | undefined) => {
     return s || 'px'
 }
 
+// an attribute of an XML element, in double or single quotes
 const attr = (xml: string, name: string) => {
-    const m = xml.match(new RegExp('\\s' + name + '\\s*=\\s*"([^"]*)"'))
-    return m ? m[1] : undefined
+    const m = xml.match(new RegExp('\\s' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')'))
+    return m ? m[1] ?? m[2] : undefined
 }
 
 /**
@@ -167,7 +168,12 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
             page: (z, c, t) => {
                 const key = [z, c, t].join(',')
                 if (elsewhere.has(key)) throw new Error(`TIFF: plane z ${z}, channel ${c}, time ${t} is in another file of the OME-TIFF set (multi-file sets are not supported)`)
-                return map.get(key) ?? z * strides.Z + c * strides.C + t * strides.T
+                const mapped = map.get(key)
+                if (mapped !== undefined) return mapped
+                // with TiffData the planes it does not map are not in the file (OME-TIFF specification), not in
+                // DimensionOrder; without, they are the pages in DimensionOrder
+                if (mapped === undefined && (map.size || elsewhere.size)) throw new Error(`TIFF: the OME-XML maps no page to plane z ${z}, channel ${c}, time ${t}`)
+                return z * strides.Z + c * strides.C + t * strides.T
             },
             spacing: [n('PhysicalSizeX', 1), n('PhysicalSizeY', 1) * inX('Y'), n('PhysicalSizeZ', 1) * inX('Z')],
             units: attr(pixels, 'PhysicalSizeX') ? unit : 'px',
@@ -191,11 +197,13 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
             units: unit,
         }
     }
+    // the resolution tags in pixels per centimetre (3) or per inch (2): spacing in millimetres
+    const mmPerUnit = resUnit === 3 ? 10 : resUnit === 2 ? 25.4 : 0
     return {
         kind: 'pages', width, height, sizeZ: count, sizeC: 1, sizeT: 1,
         page: (z) => z,
-        spacing: resUnit === 3 ? [fromRes(xres) * 10, fromRes(yres) * 10, 1] : [1, 1, 1],
-        units: resUnit === 3 ? 'mm' : 'px',
+        spacing: mmPerUnit ? [fromRes(xres) * mmPerUnit, fromRes(yres) * mmPerUnit, 1] : [1, 1, 1],
+        units: mmPerUnit ? 'mm' : 'px',
     }
 }
 
