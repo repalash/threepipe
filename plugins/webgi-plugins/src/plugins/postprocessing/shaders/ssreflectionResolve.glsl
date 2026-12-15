@@ -21,15 +21,12 @@ varying vec2 vUv;
 
 #define SSR_RESOLVE_PI 3.141592653589793
 
-// ssrLobeDensity of ssreflection.glsl, inside the cone the trace samples
+// same as ssrLobeDensity in ssreflection.glsl
 float ssrResolveLobe(const in vec3 N, const in vec3 V, const in vec3 L, const in float rough) {
     float r4 = max(rough * rough * rough * rough, 1e-6);
     float n = max(2. / r4 - 2., 0.);
     vec3 H = normalize(V + L);
-    float NdotH = dot(N, H);
-    // outside the cone the trace samples (GetRandomE keeps E.y >= 0.7)
-    if (NdotH < pow(0.7, r4 / (2. - r4))) return 0.;
-    return (n + 1.) / (2. * SSR_RESOLVE_PI) * pow(NdotH, n) / (4. * max(dot(V, H), 1e-4));
+    return (n + 1.) / (2. * SSR_RESOLVE_PI) * pow(max(dot(N, H), 0.), n) / (4. * max(dot(V, H), 1e-4));
 }
 
 void main() {
