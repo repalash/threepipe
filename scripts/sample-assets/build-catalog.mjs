@@ -45,6 +45,7 @@ import {extensionOf, singleFileDefault, spdxOf} from './catalog-tables.mjs'
 import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
 import {sizeFacet, unknownFacets} from './facets.mjs'
+import {fileTags, partsOf, polyClass, sceneTriangles, tagsOf} from './gltf-info.mjs'
 
 const {values: args} = parseArgs({options: {
     src: {type: 'string', default: '/tmp/models-src'},
@@ -62,78 +63,6 @@ const FILES = 'https://files.threepipe.org'
 // outside the bounds of an open box, where a full turn shows its back).
 const INSIDE = new Set(['Sponza', 'sponza-ssgi-ssr', 'cornell-box', 'cornell-caustic', 'house', 'veach-ajar', 'veach-bidir', 'veach-mis'])
 const MAX_BYTES = 90 * 1024 * 1024 // the cloud's upload limit (services/cloud/src/limits.ts)
-
-/** low | mid | high: a rough guide, the row keeps the real count to filter on. */
-const polyClass = triangles => triangles < 50_000 ? 'low' : triangles < 500_000 ? 'mid' : 'high'
-
-const trianglesOf = mesh => mesh.listPrimitives().reduce((n, p) => {
-    const count = (p.getIndices() ?? p.getAttribute('POSITION'))?.getCount() ?? 0
-    return n + (p.getMode() === 4 ? Math.floor(count / 3) : p.getMode() === 5 || p.getMode() === 6 ? Math.max(0, count - 2) : 0) // triangles, strip, fan
-}, 0)
-
-/** The triangles the default scene draws: a mesh counts once per node using it and per GPU instance. */
-function sceneTriangles(root) {
-    const scene = root.getDefaultScene() ?? root.listScenes()[0]
-    if (!scene) return root.listMeshes().reduce((n, m) => n + trianglesOf(m), 0)
-    let total = 0
-    scene.traverse(node => {
-        const mesh = node.getMesh()
-        if (!mesh) return
-        const instances = node.getExtension('EXT_mesh_gpu_instancing')?.listAttributes()[0]?.getCount() ?? 1
-        total += trianglesOf(mesh) * instances
-    })
-    return total
-}
-
-const SLOTS = {getBaseColorTexture: 'baseColor', getNormalTexture: 'normal', getMetallicRoughnessTexture: 'metallicRoughness', getOcclusionTexture: 'occlusion', getEmissiveTexture: 'emissive'}
-
-/** What each texture is used for in the core material slots. Textures of material extensions are just `extension`. */
-function slotsOf(root) {
-    const slots = new Map()
-    for (const material of root.listMaterials()) {
-        for (const [getter, slot] of Object.entries(SLOTS)) {
-            const texture = material[getter]()
-            if (texture) slots.set(texture, (slots.get(texture) ?? new Set()).add(slot))
-        }
-    }
-    return slots
-}
-
-/**
- * The textures in a model's file as its parts (threepipe_asset_parts): one per texture and material slot (a material
- * extension's texture: `extension`), with its thumbnail; the same image in several models of a folder is one thumbnail.
- */
-async function partsOf(root, model, thumbs) {
-    const slots = slotsOf(root)
-    const parts = []
-    for (const texture of root.listTextures()) {
-        const image = texture.getImage()
-        if (!image) continue
-        const hash = crypto.createHash('sha256').update(image).digest('hex').slice(0, 12)
-        const textureDir = `p/samples/${model.folder}/textures`
-        let known = thumbs.get(`${model.folder}/${hash}`)
-        if (!known) {
-            known = {thumb_url: null, width: null, height: null, placeholder: false}
-            try {
-                const meta = await sharp(image).metadata()
-                ;({width: known.width, height: known.height} = meta)
-                // a placeholder an exporter wrote for a texture it couldn't load: not a texture to list
-                known.placeholder = meta.width < 16 && meta.height < 16
-                if (!known.placeholder) {
-                    fs.mkdirSync(path.join(args.out, textureDir), {recursive: true})
-                    await sharp(image).resize(256, 256, {fit: 'inside', withoutEnlargement: true}).webp({quality: 80}).toFile(path.join(args.out, textureDir, `${hash}.webp`))
-                    known.thumb_url = `${FILES}/${textureDir}/${hash}.webp`
-                }
-            } catch { /* a format sharp doesn't read (KTX2): no thumbnail or dimensions */ }
-            thumbs.set(`${model.folder}/${hash}`, known)
-        }
-        if (known.placeholder) continue
-        const name = texture.getName() || texture.getURI() || `${model.label} texture`
-        for (const role of slots.get(texture) ?? ['extension']) parts.push({kind: 'texture', name, role, ...known.width ? {width: known.width, height: known.height} : {},
-            ...known.thumb_url ? {thumb_url: known.thumb_url} : {}, metadata: {hash, size: image.byteLength}})
-    }
-    return parts
-}
 
 /**
  * The views of a model, in the file's coordinates: its cameras, or a view from inside for a room with none. The first is
@@ -210,25 +139,6 @@ async function rawJson(file) {
     return JSON.parse(bytes.toString('utf8', 0, 4) === 'glTF' ? bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)) : bytes.toString('utf8'))
 }
 
-/** Tags for grouping and filtering: the source's, plus what the file has (`animated`, `transmission`, ...). */
-function tagsOf(tags, root) {
-    const out = new Set(tags)
-    if (root.listAnimations().length) out.add('animated')
-    if (root.listSkins().length) out.add('skinned')
-    if (root.listMeshes().some(m => m.listPrimitives().some(p => p.listTargets().length))) out.add('morph')
-    if (root.listCameras().length) out.add('camera')
-    if (root.listTextures().length) out.add('textured')
-    for (const e of root.listExtensionsUsed()) {
-        const material = /^KHR_materials_(.+)$/.exec(e.extensionName)?.[1]
-        if (material) out.add(material)
-        if (e.extensionName === 'KHR_lights_punctual') out.add('lights')
-        // how the file itself is compressed, as fileTags does for the formats in metadata.files
-        const compressed = {EXT_meshopt_compression: 'meshopt', KHR_draco_mesh_compression: 'draco', KHR_texture_basisu: 'ktx2', KHR_mesh_quantization: 'quantized'}[e.extensionName]
-        if (compressed) out.add(compressed)
-    }
-    return [...out].sort()
-}
-
 /**
  * A Khronos sample's version as a file: `format` the file's extension, `variant` the version's name without glTF
  * (glTF-Draco → draco, glTF-KTX-BasisU → ktx2, glTF-Binary-KTX-ETC1S-Draco → ktx2-etc1s-draco; glTF and glTF-Binary are
@@ -237,13 +147,6 @@ function tagsOf(tags, root) {
 function khronosFile(version, file) {
     const variant = version.replace(/^glTF(-Binary)?-?/, '').toLowerCase().replace('ktx-basisu', 'ktx2').replace(/^ktx-/, 'ktx2-')
     return {format: path.extname(file).slice(1).toLowerCase(), ...variant ? {variant: variant === 'embedded' ? 'embedded' : variant} : {}}
-}
-
-/** Tags for what lists filter on in the files of an asset: compressed versions and levels of detail */
-function fileTags(files) {
-    const out = files.flatMap(f => (f.variant ?? '').split('-')).filter(v => ['draco', 'ktx2', 'meshopt', 'quantized'].includes(v))
-    if (files.some(f => f.lod > 0)) out.push('lods')
-    return [...new Set(out)]
 }
 
 const run = (cmd, ...a) => execFileSync(cmd, a, {stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 28}).trim()
@@ -1056,7 +959,7 @@ for (const [group, list] of Object.entries(groups)) {
             const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
-            const parts = await partsOf(root, m, thumbs)
+            const parts = await partsOf(root, m, thumbs, args.out)
             rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {}}), screenshots: JSON.stringify(screenshots), tags: JSON.stringify(tags), links: JSON.stringify(m.links), files: JSON.stringify(files), kind: m.kind ?? 'model', url, previews, linked, size, triangles,
                 vertices: root.listMeshes().reduce((n, mesh) => n + mesh.listPrimitives().reduce((v, p) => v + (p.getAttribute('POSITION')?.getCount() ?? 0), 0), 0), meshes: root.listMeshes().length, materials: root.listMaterials().length,
                 textures: root.listTextures().length, animations: root.listAnimations().length,

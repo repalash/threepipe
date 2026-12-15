@@ -184,3 +184,81 @@ test('a traced material is drawn with sphere where its surfaces are not in the B
     unused.geometry.addGroup(0, 6, 1) // drawn now: not all traced
     expect(plugin._groupOf(unused)).toBe(undefined)
 })
+
+test('in the sorted render, glass reads the denoised light unless its rectangle is over a refreshed part of the chain', () => {
+    const plugin = new tp.TransmissionPlugin()
+    const scene = new tp.Scene()
+    const glass = new tp.PhysicalMaterial({transmission: 1, thickness: 1, roughness: 0.4})
+    const left = new tp.Mesh(new tp.SphereGeometry(0.4), glass)
+    const right = new tp.Mesh(new tp.SphereGeometry(0.4), glass)
+    left.position.x = -1.5
+    right.position.x = 1.5
+    scene.add(left, right)
+    scene.updateMatrixWorld()
+    const camera = new tp.PerspectiveCamera2()
+    camera.position.set(0, 0, 6)
+    camera.updateMatrixWorld()
+    plugin._sorter.begin(camera, scene, () => true)
+    // outside the sorted render: always
+    expect(plugin.readsDenoised(left)).toBe(true)
+    plugin._sceneSoFar = () => undefined
+    expect(plugin.readsDenoised(left)).toBe(true)
+    // a refresh of the left half of the screen (uv): the left glass is over it, the right one is not
+    plugin._refreshedRects.push(new tp.Box2(new tp.Vector2(0, 0), new tp.Vector2(0.45, 1)))
+    expect(plugin.readsDenoised(left)).toBe(false)
+    expect(plugin.readsDenoised(right)).toBe(true)
+})
+
+test('in a sorted frame the medium around glass is the sorter\'s, also before the sorted draw (the raw render of the denoiser)', () => {
+    const plugin = new tp.TransmissionPlugin()
+    const scene = new tp.Scene()
+    const water = new tp.Mesh(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial({transmission: 1, thickness: 1, ior: 1.333}))
+    const ice = new tp.Mesh(new tp.BoxGeometry(0.3, 0.3, 0.3), new tp.PhysicalMaterial({transmission: 1, thickness: 0.3, ior: 1.31, roughness: 0.4}))
+    scene.add(water, ice)
+    scene.updateMatrixWorld()
+    const camera = new tp.PerspectiveCamera2()
+    camera.position.set(0, 0, 5)
+    camera.updateMatrixWorld()
+    plugin._sorter.begin(camera, scene, (m: any) => m.transmission > 0 && m.thickness > 0)
+    expect(plugin.outerIorOf(ice)).toBe(1) // not a sorted frame
+    plugin._sortedFrame = true // beforeTransmission: sorted, before the denoiser's raw render and the sorted draw
+    expect(plugin.outerIorOf(ice)).toBeCloseTo(1.333)
+    expect(plugin.outerIorOf(water)).toBe(1)
+})
+
+test('the raw render of the denoiser in a sorted frame renders the back faces of the layer of each glass, without a refresh', () => {
+    const plugin = new tp.TransmissionPlugin() as any
+    const glass = new tp.Mesh(new tp.SphereGeometry(1), new tp.PhysicalMaterial({transmission: 1, roughness: 0.5}))
+    const calls: any[] = []
+    const target = {}
+    const renderer = {
+        getRenderTarget: () => target, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+        setRenderTarget: (t: any) => calls.push(['target', t]),
+    }
+    plugin._viewer = {renderManager: {renderPass: {scene: new tp.Scene(), camera: new tp.PerspectiveCamera2()}}}
+    plugin._backfacePass = {enabled: true, renderLayerOf: (_r: any, _s: any, _c: any, o: any) => calls.push(['layer', o])}
+    plugin._pass = {render: () => calls.push(['chain'])}
+    plugin._denoisePass = {rawActive: true, withOtherGroupsShown: (f: () => void) => { calls.push(['shown']); f() }}
+    // not a sorted frame: nothing
+    plugin.beforeTransmissiveObject(glass, renderer)
+    expect(calls).toEqual([])
+    // a sorted frame, the raw render (no scene so far): the back faces of its layer, the target restored, no chain
+    plugin._sortedFrame = true
+    plugin.beforeTransmissiveObject(glass, renderer)
+    expect(calls).toEqual([['shown'], ['layer', glass], ['target', target]])
+})
+
+test('TransmissionDenoisePass.withOtherGroupsShown shows the groups hidden for the raw render, then hides them again', () => {
+    const pass = Object.create(tp.TransmissionDenoisePass.prototype) as any
+    const rough = new tp.PhysicalMaterial({transmission: 1, roughness: 0.5})
+    const smooth = new tp.PhysicalMaterial({transmission: 1, roughness: 0})
+    pass.isDenoisedMaterial = (m: any) => m.roughness > 0
+    pass._objects = [new tp.Mesh(new tp.BoxGeometry(), [rough, smooth])]
+    pass._hidden = pass._hideOtherGroups()
+    expect(smooth.visible).toBe(false)
+    let inside: boolean | undefined
+    pass.withOtherGroupsShown(() => inside = smooth.visible)
+    expect(inside).toBe(true)
+    expect(smooth.visible).toBe(false)
+    expect(rough.visible).toBe(true)
+})
