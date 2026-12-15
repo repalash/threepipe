@@ -28,31 +28,48 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, LoadingScreenPlugin, ThreeViewer, Vector3, Box3B} from 'threepipe'
+        import {_testFinish, _testStart, LoadingScreenPlugin, ThreeViewer} from 'threepipe'
         import {CMPTLoadPlugin} from '@threepipe/plugin-3d-tiles-renderer'
+        import {createExampleCard} from '../examples-utils/example-card.js'
+        import {modelStats} from '../examples-utils/model-stats.js'
+        import {frame, setupStage} from '../examples-utils/stage.js'
 
-        const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas')})
+        const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas'), msaa: true})
         viewer.addPluginsSync([CMPTLoadPlugin, LoadingScreenPlugin])
 
         async function init() {
 
-            viewer.scene.backgroundColor.set(0)
-            //
-            // viewer.scene.mainCamera.position.set(2,2,3)
-            // viewer.scene.mainCamera.setDirty()
+            setupStage(viewer, {background: '#d9d5cc'})
+            // a composite tile from the test data of Cesium's 3d-tiles-tools (https://github.com/CesiumGS/3d-tiles-tools,
+            // Apache-2.0): one file that packs tiles of other kinds
+            const loadStart = performance.now()
+            const [, result] = await Promise.all([
+                viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'),
+                viewer.load('https://raw.githubusercontent.com/CesiumGS/3d-tiles-tools/main/specs/data/contentTypes/content.cmpt', {
+                    autoCenter: true,
+                    autoScale: true,
+                }),
+            ])
+            const loadMs = Math.round(performance.now() - loadStart)
+            const parts = result?.children.length ?? 0
 
-            await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+            viewer.scene.mainCamera.position.set(2, 2.2, 3)
+            viewer.scene.mainCamera.target.set(0, 0, 0)
+            viewer.scene.mainCamera.setDirty()
+            frame(viewer, 0.9)
 
-            // https://github.com/CesiumGS/3d-tiles-tools
-            // https://github.com/NASA-AMMOS/3DTilesRendererJS/blob/master/example/data/root.b3dm
-            const result2 = await viewer.load('https://raw.githubusercontent.com/CesiumGS/3d-tiles-tools/main/specs/data/contentTypes/content.cmpt', {
-                autoCenter: true,
-                autoScale: true,
-                // autoScaleRadius: 1.5,
+            const stats = modelStats(viewer)
+            createExampleCard(viewer, {
+                description: [
+                    'CMPTLoadPlugin loads Composite tiles (.cmpt) of 3D Tiles: one file that packs several tiles, here batched and instanced models, loaded together.',
+                    'A test tile from Cesium\'s 3d-tiles-tools.',
+                ],
+                actions: [
+                    {type: 'monitor', label: 'Tiles inside', getValue: () => parts.toLocaleString()},
+                    {type: 'monitor', label: 'Meshes', getValue: () => stats.meshes.toLocaleString()},
+                    {type: 'monitor', label: 'Load time', getValue: () => `${loadMs} ms`},
+                ],
             })
-            console.log(result2)
-            result2.setDirty()
-            console.log(new Box3B(result2).getCenter(new Vector3())) // todo why is this is NaN?
         }
 
         _testStart()
