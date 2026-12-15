@@ -32,6 +32,8 @@ interface Batch {
     mirrored: boolean
     /** The world matrices the instances were set from, 16 numbers per member (float64, as Matrix4.elements) */
     last: Float64Array
+    /** 1 for a member checked for moves every frame, 0 for one in a static subtree (`matrixWorldStatic`) */
+    dynamic: Uint8Array
 }
 
 /** A level of a {@link LodBatch}: one `InstancedMesh` per mesh (part) of the level, and the copies shown at it */
@@ -72,6 +74,8 @@ interface LodBatch {
     hysteresis: number[]
     /** The bounds of the positions of the copies */
     positions: Box3
+    /** 1 for a copy checked for moves every frame, 0 for one in a static subtree (`matrixWorldStatic`) */
+    dynamic: Uint8Array
 }
 
 export interface RenderBatchingGroups {
@@ -194,6 +198,10 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     private _lodBatches: LodBatch[] = []
     /** A change was seen: compare the groups with the batches before the next render */
     private _needsCheck = true
+    /** Check the members in static subtrees for moves in the next sync (a change in the scene, or refresh()) */
+    private _checkStatic = true
+    /** Whether an object is in a static subtree, by object, for one build */
+    private _staticCache = new Map<Object3D, boolean>()
     private _warned = false
 
     constructor(enabled = true) {
@@ -209,6 +217,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     @uiButton('Refresh')
     refresh() {
         this._needsCheck = true
+        this._checkStatic = true
         this._viewer?.setDirty()
     }
 
@@ -275,6 +284,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
 
     private _onSceneChange = () => {
         this._needsCheck = true
+        this._checkStatic = true
     }
 
     private _onPreRender = () => {
@@ -440,6 +450,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
 
     /** Builds the batches of the groups that are not batched as they are yet, and removes the others */
     protected _build(groups: RenderBatchingGroups) {
+        this._staticCache.clear()
         const keep: Batch[] = []
         for (const b of this._batches) {
             const g = groups.meshes.get(b.key)
@@ -462,6 +473,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         }
         this._lodBatches = keepLods
         for (const [key, g] of groups.lods) this._lodBatches.push(this._makeLodBatch(key, g.lods, g.parts))
+        this._staticCache.clear()
         this._markSubtrees()
         this.dispatchEvent({type: 'rebuild', batches: this.batchCount, objects: this.batchedCount, lods: this.batchedLodCount})
         this.uiConfig?.uiRefresh?.(true, 'postFrame')
@@ -489,7 +501,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         const first = members[0]
         const mirrored = first.matrixWorld.determinant() < 0
         const mesh = this._makeProxy(first, members.length, mirrored)
-        const batch: Batch = {key, mesh, members, mirrored, last: new Float64Array(members.length * 16)}
+        const batch: Batch = {key, mesh, members, mirrored, last: new Float64Array(members.length * 16), dynamic: this._dynamicFlags(members)}
         for (let i = 0; i < members.length; i++) {
             this._setInstance(batch, i)
             members[i].drawnBy = mesh
@@ -507,11 +519,32 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         batch.mesh.setMatrixAt(i, tempMatrix)
     }
 
+    /**
+     * 1 per object that is not in a static subtree (`matrixWorldStatic` on it or an ancestor): checked for moves every
+     * frame. The objects in a static subtree are checked after a change in the scene, or {@link refresh}.
+     */
+    protected _dynamicFlags(objects: Object3D[]): Uint8Array {
+        const cache = this._staticCache
+        const isStatic = (o: Object3D | null): boolean => {
+            if (!o) return false
+            let r = cache.get(o)
+            if (r === undefined) cache.set(o, r = !!(o as IObject3D).matrixWorldStatic || isStatic(o.parent))
+            return r
+        }
+        const flags = new Uint8Array(objects.length)
+        objects.forEach((o, i) => flags[i] = isStatic(o) ? 0 : 1)
+        return flags
+    }
+
     /** The instances follow their meshes; a mesh that is mirrored now, or no longer, makes its group change */
     protected _sync() {
+        // the static members only after a change
+        const all = this._checkStatic
+        this._checkStatic = false
         for (const b of this._batches) {
             let moved = false
             for (let i = 0; i < b.members.length; i++) {
+                if (!all && !b.dynamic[i]) continue
                 const e = b.members[i].matrixWorld.elements
                 const last = b.last
                 const o = i * 16
@@ -534,7 +567,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                 b.mesh.boundingBox = null
             }
         }
-        this._syncLods()
+        this._syncLods(all)
     }
 
     protected _makeLodBatch(key: string, lods: LOD[], parts: IObject3D[][][]): LodBatch {
@@ -565,6 +598,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             distances: lods[0].levels.map(l => l.distance),
             hysteresis: lods[0].levels.map(l => l.hysteresis),
             positions: new Box3(),
+            dynamic: this._dynamicFlags(lods),
         }
         for (let i = 0; i < n; i++) for (let l = 0; l < levels.length; l++) {
             const p = parts[i][l]
@@ -590,7 +624,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     }
 
     /** Each LOD copy picks its level from its distance to the main camera, and the instances follow the copies */
-    protected _syncLods() {
+    protected _syncLods(all = true) {
         if (!this._lodBatches.length) return
         const camera = this._viewer?.scene.mainCamera as Camera | undefined
         if (!camera) return
@@ -612,9 +646,10 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                     continue
                 }
                 const current = b.level[i]
-                const moved = current >= 0 && this._moved(b, i)
-                const level = still && !moved ? current :
-                    this._pickLevel(lod, tempVec.setFromMatrixPosition(lod.matrixWorld).distanceTo(cameraPos) / zoom, current)
+                const moved = current >= 0 && (all || b.dynamic[i] === 1) && this._moved(b, i)
+                // a still batch: only a moved copy can change level
+                if (still && !moved) continue
+                const level = this._pickLevel(lod, tempVec.setFromMatrixPosition(lod.matrixWorld).distanceTo(cameraPos) / zoom, current)
                 if (moved) {
                     b.boundsDirty = true
                     const lv = b.levels[level]

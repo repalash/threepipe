@@ -38,7 +38,9 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 // CPU, GPU and frame times, draw calls and triangles of each.
 // The trees, rocks and plants are three.js LODs of the catalog's three levels of detail (lod0, lod1, lod2; the ground
 // cover is not drawn past 160 m): RenderBatchingPlugin batches the copies of a LOD, each copy at its own level.
-// ?size=small|medium|large|huge (default large), ?batching=0, ?post=0, ?lod=0 (lod0 only, no LOD)
+// The placed props do not move: their groups are static (matrixWorldStatic), so the scene does not update their
+// matrices every frame and the batches do not check them for moves (setDirty() on a prop still moves it).
+// ?size=small|medium|large|huge (default large), ?batching=0, ?post=0, ?lod=0 (lod0 only, no LOD), ?static=0
 
 const sizes = {
     small: 0.15,
@@ -52,6 +54,7 @@ const density = sizes[sizeName]
 const startBatching = getUrlQueryParam('batching') !== '0'
 const startPost = getUrlQueryParam('post') !== '0' && !window.TESTING
 const useLod = getUrlQueryParam('lod') !== '0'
+const useStatic = getUrlQueryParam('static') !== '0'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -595,7 +598,11 @@ async function init() {
     const groups = await buildWorld(protos)
     const buildMs = performance.now() - t1
     const t2 = performance.now()
-    for (const g of groups) viewer.scene.addObject(g, {autoScale: false, autoCenter: false})
+    for (const g of groups) {
+        // the props stay where they are placed
+        ;(g as IObject3D).matrixWorldStatic = useStatic
+        viewer.scene.addObject(g, {autoScale: false, autoCenter: false})
+    }
     const addMs = performance.now() - t2
     findForestView()
     setView('Valley')
@@ -620,14 +627,14 @@ async function init() {
     document.head.appendChild(style)
     const info = document.createElement('p')
     info.textContent = `${stats.objects.toLocaleString()} objects, ${stats.meshes.toLocaleString()} meshes (size ${sizeName}), ${
-        useLod ? `${stats.lods.toLocaleString()} of them LODs` : 'no LOD'}. Loaded in ${stats.load} ms, placed in ${stats.build} ms, added in ${stats.add} ms.`
+        useLod ? `${stats.lods.toLocaleString()} of them LODs` : 'no LOD'}${useStatic ? ', static' : ''}. Loaded in ${stats.load} ms, placed in ${stats.build} ms, added in ${stats.add} ms.`
     results.appendChild(info)
     const table = document.createElement('div')
     results.appendChild(table)
     const creditsEl = document.createElement('div')
     creditsEl.className = 'rbw-credits'
     creditsEl.innerHTML = 'Assets: ' + credits.map(([what, who, url, lic]) => `<a href="${url}" target="_blank" rel="noopener">${what}</a> by ${who}, ${lic}`).join('; ')
-    const state = {size: sizeName, lod: useLod, frames: 60, running: false}
+    const state = {size: sizeName, lod: useLod, static: useStatic, frames: 60, running: false}
     const reload = (key: string, value: string) => {
         const url = new URL(location.href)
         url.searchParams.set(key, value)
@@ -649,6 +656,7 @@ async function init() {
         actions: [
             {type: 'dropdown', label: 'Size', property: [state, 'size'], children: Object.keys(sizes).map(s => ({label: s, value: s})), onChange: () => reload('size', state.size)},
             {type: 'checkbox', label: 'LOD (reload)', property: [state, 'lod'], onChange: () => reload('lod', state.lod ? '1' : '0')},
+            {type: 'checkbox', label: 'Static props (reload)', property: [state, 'static'], onChange: () => reload('static', state.static ? '1' : '0')},
             {type: 'checkbox', label: 'Batching', property: [batching, 'enabled']},
             {type: 'checkbox', label: 'Post-processing', property: [postState, 'on'], onChange: () => setPost(postState.on)},
             {type: 'folder', label: 'Views', children: (Object.keys(views) as ViewName[]).map(v => ({type: 'button', label: v, value: () => setView(v)}))},

@@ -34,7 +34,7 @@ At this many objects, walking the scene graph costs more than the draws. The plu
 
 The scene does not change. The meshes stay where they are, with their geometry, material, name and data, so picking, the editor, undo, saving and export work on them as before. The plugin keeps the batches in its own group, which is not saved or exported, and marks each batched mesh with `drawnBy`: the renderer leaves it out and draws the batch in its place.
 
-Needs three-modded 0.168.10011 or newer (`Object3D.drawnBy`, see `RenderBatchingPlugin.supported`). With an older three.js, the plugin warns once and batches nothing.
+Needs three-modded 0.168.10011 or newer (`Object3D.drawnBy` and `Object3D.matrixWorldStatic`, see `RenderBatchingPlugin.supported`). With an older three.js, the plugin warns once and batches nothing.
 
 ```typescript
 import {ThreeViewer, RenderBatchingPlugin} from 'threepipe'
@@ -53,6 +53,39 @@ A mesh is batched when it is visible, opaque (not transparent, no transmission),
 Meshes with the same key are one batch, from `minInstances` meshes (default 2). The key is the material, the geometry, whether the mesh is mirrored (a negative scale: mirrored meshes have their own batch, which carries the mirror), `castShadow`, `receiveShadow`, `renderOrder`, the layers, `frustumCulled` and the chunk.
 
 Meshes with the same material and different geometries are not batched yet (that needs `BatchedMesh`, with the three.js of a later three-modded lane).
+
+## Levels of detail
+
+Copies of a three.js `LOD` (with `autoUpdate` and two levels or more) whose levels have the same meshes, distances and hysteresis form an LOD batch: one `InstancedMesh` per mesh of each level, per chunk (by the position of the LOD). Each copy picks its level from its distance to the main camera as `LOD.update` does, hysteresis included, and is an instance of that level's meshes. A copy that changes level moves to the other level's instances, and only the instances that changed are uploaded. A chunk whose copies are all at one level, and that lies inside that level's distances, picks no level at all.
+
+A level may be empty (an `Object3D` with no mesh): the copy is not drawn past that distance, as ground cover in a game. The copies keep `getCurrentLevel()` and the visibility of their levels as `LOD.update` sets them.
+
+A LOD that cannot be batched (a level with a transparent or selected mesh, a light, a hidden part) is left to three.js, and none of its meshes is batched on its own: the LOD shows and hides them every frame.
+
+```typescript
+const tree = new LOD()
+tree.addLevel(lod0, 0, 0.1)
+tree.addLevel(lod1, 70, 0.1)
+tree.addLevel(lod2, 170, 0.1)
+for (const p of positions) {
+    const copy = tree.clone() // shares the geometries and materials
+    copy.position.copy(p)
+    viewer.scene.addObject(copy)
+}
+// the copies are batched by level
+```
+
+## Static subtrees
+
+A world of placed props does not move. Set `matrixWorldStatic` (three-modded) on the group that holds them: the scene does not update their world matrices every frame, and the plugin does not check them for moves every frame, only after a change in the scene or `refresh()`. Each LOD level is a few objects, so a large LOD world has hundreds of thousands of them; walking them all is most of the frame without it (see the numbers above).
+
+`setDirty()` on an object in a static subtree updates its world matrices (the editor, the gizmos and the object UI call it). After moving one in code without `setDirty()`, call `updateMatrixWorld()` on it and `refresh()`; after moving the static group itself, set its `matrixWorldNeedsUpdate`.
+
+```typescript
+const props = new Object3D()
+props.matrixWorldStatic = true
+viewer.scene.addObject(props)
+```
 
 ## Chunks
 

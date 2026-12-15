@@ -596,6 +596,15 @@ export interface IObject3D<
     proxiedSubtree?: boolean
 
     /**
+     * three-modded: the transforms in this subtree do not change by themselves (a placed world of props, a level).
+     * `updateMatrixWorld()` does not walk it unless its parent's world matrix changed or its `matrixWorldNeedsUpdate`
+     * is set (`add()` sets it). `setDirty()` on an object in it updates that object's world matrices; after moving
+     * one in code without `setDirty()`, call `updateMatrixWorld()` on it. `RenderBatchingPlugin` does not check the
+     * batched objects in it for moves every frame, only after a change in the scene or `refresh()`.
+     */
+    matrixWorldStatic?: boolean
+
+    /**
      * @internal - store for the actual material. see also {@link currentMaterial}
      */
     ['_currentMaterial']?: IMaterial | IMaterial[] | null

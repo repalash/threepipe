@@ -347,6 +347,55 @@ describe('RenderBatchingPlugin', {timeout}, () => {
         expect(marked).toBe(0)
     })
 
+    test('meshes in a static subtree are checked for moves only after a change in the scene or refresh()', () => {
+        const {viewer, modelRoot} = makeViewer()
+        const g = triangleGeometry()
+        const m = new tp.PhysicalMaterial()
+        const world = new Object3D()
+        world.matrixWorldStatic = true
+        const still = [0, 1, 2].map(i => mesh(g, m, i))
+        world.add(...still)
+        const moving = [3, 4].map(i => mesh(g, m, i))
+        modelRoot.add(world, ...moving)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        markMembers(p)
+        expect(still[0].drawnBy).toBe(moving[0].drawnBy) // one batch: static or not is not in the key
+        expect(drawnMatrix(still[1]).elements[12]).toBeCloseTo(1)
+        const batch = still[0].drawnBy as any
+        // the static members are not read in a frame without a change
+        let reads = 0
+        for (const o of still) {
+            const w = o.matrixWorld
+            Object.defineProperty(o, 'matrixWorld', {configurable: true, get: () => {
+                reads++
+                return w
+            }})
+        }
+        viewer.scene.updateMatrixWorld()
+        p._sync()
+        expect(reads).toBe(0)
+        // moved in code, its world matrix updated by hand: not seen until a change is signalled
+        still[1].position.x = 20
+        still[1].updateMatrixWorld()
+        moving[1].position.x = 30
+        viewer.scene.updateMatrixWorld()
+        p._sync()
+        expect(drawnMatrix(moving[1]).elements[12]).toBeCloseTo(30) // a dynamic one follows at once
+        expect(drawnMatrix(still[1]).elements[12]).toBeCloseTo(1)
+        viewer.scene.dispatchEvent({type: 'sceneUpdate'})
+        p._sync()
+        expect(reads).toBeGreaterThan(0)
+        expect(drawnMatrix(still[1]).elements[12]).toBeCloseTo(20)
+        expect(still[1].drawnBy).toBe(batch)
+        // and refresh()
+        still[2].position.x = 40
+        still[2].updateMatrixWorld()
+        p.refresh()
+        p._sync()
+        expect(drawnMatrix(still[2]).elements[12]).toBeCloseTo(40)
+    })
+
     test('disabled, or removed: no batch, no drawnBy, the group leaves the scene', () => {
         const {viewer, modelRoot} = makeViewer()
         const g = triangleGeometry()
@@ -534,6 +583,42 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
         // 17 to 21 m: the nearest still before 20 m, the farthest past it: picked one by one
         expect(at(-17)).toEqual([0, 0, 0, 1, 1])
         expect(picks).toBe(5)
+    })
+
+    test('static LOD copies in a still batch are not read in a frame; a change in the scene checks them', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = geo(), m = mat()
+        const world = new Object3D()
+        world.matrixWorldStatic = true
+        const trees = [0, 1, 2, 3].map(i => lodTree(i, 0, g, m, 0))
+        world.add(...trees)
+        modelRoot.add(world)
+        const camera = scene.mainCamera as PerspectiveCamera
+        camera.position.set(-200, 0, 0)
+        camera.updateMatrixWorld(true)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        const b = p._lodBatches[0]
+        expect(Array.from(b.level)).toEqual([2, 2, 2, 2])
+        const moved = p._moved.bind(p)
+        let checks = 0
+        p._moved = (...a: any[]) => {
+            checks++
+            return moved(...a)
+        }
+        viewer.scene.updateMatrixWorld()
+        p._sync()
+        expect(checks).toBe(0)
+        // a copy brought to the camera, signalled by a change: picks level 0
+        trees[2].position.set(-195, 0, 0)
+        trees[2].updateMatrixWorld()
+        p._sync()
+        expect(b.level[2]).toBe(2) // not signalled yet
+        viewer.scene.dispatchEvent({type: 'sceneUpdate'})
+        p._sync()
+        expect(checks).toBe(4)
+        expect(b.level[2]).toBe(0)
+        expect(b.levels[0].parts[0].count).toBe(1)
     })
 
     test('a level change uploads only the instances that changed', () => {

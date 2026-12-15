@@ -14,10 +14,21 @@ import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
 import {ThreeViewer} from '../../viewer'
 
+/** Whether an object is static or under one (`matrixWorldStatic`) */
+function isInStaticSubtree(o: IObject3D | null): boolean {
+    for (; o; o = o.parent) if (o.matrixWorldStatic) return true
+    return false
+}
+
 export const iObjectCommons = {
     setDirty: function(this: IObject3D, options?: IObjectSetDirtyOptions, ...args: any[]): void {
         if (typeof options === 'string') { // just incase called by decorators
             options = {change: options}
+        }
+        // in a static subtree the scene does not update the world matrices: a changed object updates its own
+        if (this.matrixWorldStatic || isInStaticSubtree(this.parent)) {
+            this.matrixWorldNeedsUpdate = true
+            this.updateMatrixWorld()
         }
         this.dispatchEvent({bubbleToParent: this.userData?.autoUpdateParent ?? true, object: this, ...options, type: 'objectUpdate', args}) // this sets sceneUpdate in root scene
         if (options?.refreshUi !== false && options?.last !== false && this.refreshUi) this.refreshUi()
