@@ -18,6 +18,7 @@ import {
     PhysicalMaterial,
     PickingPlugin,
     PlaneGeometry,
+    ProgressivePlugin,
     RepeatWrapping,
     shaderReplaceString,
     SphereGeometry,
@@ -406,8 +407,9 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        // GBufferPlugin: the depth of the opaque scene, for depth-aware and the trace of the refraction models
-        plugins: [LoadingScreenPlugin, GBufferPlugin, PickingPlugin],
+        // GBufferPlugin: the depth of the opaque scene, for depth-aware and the trace of the refraction models;
+        // ProgressivePlugin: frames keep coming while the camera is still, so the denoised rough glass converges
+        plugins: [LoadingScreenPlugin, GBufferPlugin, PickingPlugin, ProgressivePlugin],
     })
 
     // added to the materials when they are made, so before any model is loaded

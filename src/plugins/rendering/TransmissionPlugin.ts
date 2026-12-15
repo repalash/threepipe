@@ -225,11 +225,15 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
 
     /**
      * Sampled rough glass in real time (TransmissionDenoisePass): every frame, moving or not, the transmitted light of
-     * rough glass (roughness > 0, refraction models other than 'fixed') is sampled with one GGX microfacet ray per
-     * pixel in a separate render of the glass and denoised over time and space (SpatioTemporalDenoiser), then the glass
+     * rough glass (roughness > 0, refraction models other than 'fixed') is sampled with one ray of its lobe per pixel
+     * in a separate render of the glass and denoised as EEVEE denoises its rays (TransmissionRayDenoiser), then the glass
      * reads it. Smooth glass keeps its single ray (nothing to denoise). Replaces {@link sampled} for those materials.
      * Costs two more renders of the glass objects and the denoiser's full-screen passes, only on frames with such glass
-     * in view. A still view keeps refining while frames render: add ProgressivePlugin for that.
+     * in view.
+     *
+     * Add ProgressivePlugin to the viewer: the denoiser converges over the frames, and a still view only gets more
+     * frames from it. Without it, rendering stops a frame or two after the camera does, and rough glass stays as noisy
+     * as in motion.
      */
     @uiToggle('Denoised (real time)')
     @serialize()
