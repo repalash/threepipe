@@ -42,6 +42,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `GBufferMaterial`: a GBuffer material set on an object (`customGBufferMaterial`) gives back the material extensions of the object's material after its draw, as for other objects; an extension removed from that material (a volume's `volSample` hook) was kept and still drawn into the GBuffer
 - `TransmissionPlugin`: frosted glass moving past other glass no longer flips between its denoised and its prefiltered blur. The real-time denoiser stays on in the frames where glass overlaps glass (sorted): glass reads it unless it is over a part of the scene refreshed for glass behind it (`readsDenoised`). The sorter's screen rectangle of an object is of the convex hull of its vertices (`transmissionHullPoints`), not of its bounding box, so glass next to glass is no longer counted as overlapping
 - `GBufferMaterial` draws materials with `alphaHash`: their program did not compile (`vPosition`, which three's `begin_vertex` sets for the hash, was not declared), so they were missing from the G-buffer; the hash now cuts the same pixels as the render
 - `GBufferMaterial` multiplies the alpha of its alpha cut by the material's `opacity`, as three.js does: a pixel the render discards (`alphaTest` above the opacity times the alpha of the `map` and `alphaMap`, or `alphaHash`) was still written to the G-buffer
