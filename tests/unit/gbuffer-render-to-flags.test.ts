@@ -256,19 +256,25 @@ describe('Helper widgets write their flags', {timeout}, () => {
 })
 
 describe('GBufferRenderPass.preprocessObject', {timeout}, () => {
-    test('a custom depth material is hidden with the material of its object', () => {
+    test('an object with a hidden material draws nothing with its custom depth material, also when it is shared', () => {
         const pass = new tp.GBufferRenderPass('depth', () => undefined, new tp.MeshDepthMaterial())
-        const mat = new tp.PhysicalMaterial()
-        const mesh = new tp.Mesh2(new tp.BoxGeometry(), mat)
         const depth = new tp.MeshDepthMaterial()
-        mesh.customDepthMaterial = depth
-        mat.visible = false
-        expect(pass.preprocessObject(mesh)).toBe(depth)
-        expect(depth.visible).toBe(false)
-        pass.postprocessObject(mesh)
-        mat.visible = true
-        pass.preprocessObject(mesh)
+        const shown = new tp.Mesh2(new tp.BoxGeometry(), new tp.PhysicalMaterial())
+        const hiddenMat = new tp.PhysicalMaterial()
+        hiddenMat.visible = false
+        const hidden = new tp.Mesh2(new tp.BoxGeometry(), hiddenMat)
+        shown.customDepthMaterial = depth
+        hidden.customDepthMaterial = depth
+        expect(pass.preprocessObject(shown)).toBe(depth)
+        const h = pass.preprocessObject(hidden)
+        expect(h).not.toBe(depth)
+        expect(h.visible).toBe(false)
+        expect(hidden.material).toBe(h) // forced for the pass
+        // the shared material stays visible for the other one
         expect(depth.visible).toBe(true)
-        pass.postprocessObject(mesh)
+        expect(shown.material).toBe(depth)
+        pass.postprocessObject(shown)
+        pass.postprocessObject(hidden)
+        expect(hidden.material).toBe(hiddenMat)
     })
 })
