@@ -1,6 +1,6 @@
 # Real-time rough glass: denoise by reusing neighbouring rays
 
-Status: plan, waiting for approval. Follows repalash/threepipe#350 (merged).
+Status: done (approved, implemented on this branch). Follows repalash/threepipe#350 (merged). Differences from the plan: the lobe is EEVEE's (one sampled exit with a known density, not a Gaussian: a Monte Carlo showed the Gaussian does not fit), and still frames keep what converges (see TransmissionRayDenoiser).
 
 ## Why
 
