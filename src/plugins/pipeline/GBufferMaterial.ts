@@ -14,6 +14,7 @@ import {
     Object3D,
     Scene,
     ShaderMaterialParameters,
+    Side,
     TangentSpaceNormalMap,
     Texture,
     UniformsLib,
@@ -107,6 +108,9 @@ export class GBufferMaterial extends ShaderMaterial2 {
      */
     frontDepth?: Texture
 
+    /** The side before the back-face flip of the current draw, put back after it ({@link backfaces}). */
+    private _sideBeforeBackfaces?: Side
+
     onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onBeforeRender(renderer, scene, camera, geometry, object, group)
 
@@ -199,7 +203,12 @@ export class GBufferMaterial extends ShaderMaterial2 {
             }, this)
         }
 
-        if (this.backfaces) this.side = this.side === BackSide ? FrontSide : BackSide
+        // from the side before any flip: a material set on several objects (customGBufferMaterial) is not reset between their
+        // draws, so the flip of the last draw is undone after it (onAfterRender)
+        if (this.backfaces) {
+            this._sideBeforeBackfaces = this.side
+            this.side = this.side === BackSide ? FrontSide : BackSide
+        }
         const front = this.backfaces ? this.frontDepth : undefined
         this.uniforms.tFrontDepth.value = front ?? null
         if (front) this.uniforms.frontDepthSize.value.set(front.image?.width || 1, front.image?.height || 1)
@@ -309,6 +318,10 @@ export class GBufferMaterial extends ShaderMaterial2 {
     onAfterRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onAfterRender(renderer, scene, camera, geometry, object, group)
         this._endFlagsOnlyDraw(renderer)
+        if (this._sideBeforeBackfaces !== undefined) {
+            this.side = this._sideBeforeBackfaces
+            this._sideBeforeBackfaces = undefined
+        }
 
         const material = this._sourceMaterial((object as any).material, group)
         if (!material || material === this as any) return
