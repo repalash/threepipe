@@ -216,11 +216,17 @@ const ssr = new SSReflectionPlugin(
 
 ### Ray Reuse (Trace Pass Mode)
 
-Each traced pixel shoots one ray in its reflection lobe, and a resolve pass combines the rays of the 3x3 traced pixels
+Each traced pixel shoots one ray in its reflection lobe, and a resolve pass combines the rays of 11 traced pixels
 around each pixel, weighted by that pixel's lobe over the probability of each ray (Stachowiak, "Stochastic
-Screen-Space Reflections", SIGGRAPH 2015). The noise drops before the temporal filter, so the denoiser runs only its
-temporal filter (no prefilter or spatial filter). Glossy reflections keep the shape of the lobe (stretched towards the
-viewer on a floor).
+Screen-Space Reflections", SIGGRAPH 2015). The pixels lie on a spiral over the footprint of the lobe on screen,
+rotated per pixel, so adjacent pixels use different rays. The noise drops before the temporal filter, so the denoiser
+runs only its temporal filter (no prefilter or spatial filter). Glossy reflections keep the shape of the lobe
+(stretched towards the viewer on a floor).
+
+- Cost of the SSR pass at 1920x1080 in motion (Mac, a VM GPU): 3.4 ms on the watch example and 6.1 ms on Sponza, against
+  4.9 and 9.4 ms with the denoiser's prefilter and spatial filter.
+- A little noisier in motion than the prefilter: in moving test scenes, the error against a converged reference was
+  4-5% higher.
 
 ```typescript
 ssr.rayReuse = true

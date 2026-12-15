@@ -169,6 +169,8 @@ test('ray reuse: the trace writes its rays (a define), a resolve pass in the tra
     expect(reset).toHaveBeenCalled()
     // the resolve has the roughness factor of the trace (copied in render: the materials clone their uniforms)
     expect(pass.resolvePass!.material.uniforms.roughnessFactor).toBeDefined()
+    // and its noise seed, which rotates the sample spiral
+    expect(pass.resolvePass!.material.uniforms.frameIndex).toBeDefined()
     pass.rayReuse = false
     expect('SSR_RAY_REUSE' in pass.material.defines).toBe(false)
 })
