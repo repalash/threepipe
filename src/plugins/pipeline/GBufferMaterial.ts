@@ -288,7 +288,17 @@ export class GBufferMaterial extends ShaderMaterial2 {
         this._endFlagsOnlyDraw(renderer)
 
         const material = this._sourceMaterial((object as any).material, group)
-        if (!material || material === this as any) return
+        if (material === this as any) {
+            // a GBuffer material set on the object (customGBufferMaterial): give back the extensions its material lent
+            // for the draw (onBeforeRender), so one removed from that material is not kept here. A variant of
+            // GBufferPlugin keeps the ones it was made with. It is not reset: it is the object's look
+            const source = this._sourceMaterial((object as IObject3D).currentMaterial, group)
+            if (source && source !== this as any && !this.stableSource && source.materialExtensions?.length) {
+                this.unregisterMaterialExtensions(source.materialExtensions)
+            }
+            return
+        }
+        if (!material) return
 
         if (material.materialExtensions?.length) {
             this.unregisterMaterialExtensions(material.materialExtensions)
