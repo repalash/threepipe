@@ -333,3 +333,36 @@ describe('selection survives mesh validity', () => {
         expect(bm.validate()).toEqual([])
     })
 })
+
+describe('selectInvert flushes up as the select mode does (BM_mesh_select_mode_flush_ex)', () => {
+    const sel = (xs: Iterable<{hflag: number}>) => [...xs].filter(x => x.hflag & ElemFlag.Select)
+
+    it('edge mode: inverting AB on a triangle selects BC and CA, not AB again', () => {
+        const bm = new BMesh()
+        const [a, b, c] = [[0, 0, 0], [1, 0, 0], [0.5, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+        bm.faceCreate([a, b, c])
+        selectModeSet(bm, SelectMode.Edge)
+        const ab = diskEdgeExists(a, b)!
+        edgeSelectSet(bm, ab, true)
+        selectInvert(bm)
+        expect(sel(bm.edges).length).toBe(2)
+        expect(ab.hflag & ElemFlag.Select).toBe(0)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([sel(bm.verts).length, 2, sel(bm.faces).length])
+    })
+
+    it('face mode: inverting the middle triangle leaves it out even though its neighbours cover its edges', () => {
+        const bm = new BMesh()
+        const [a, b, c, d, e, f] = [[0, 0, 0], [1, 0, 0], [0.5, 1, 0], [0.5, -1, 0], [1.5, 1, 0], [-0.5, 1, 0]]
+            .map(p => bm.vertCreate(p[0], p[1], p[2]))
+        const mid = bm.faceCreate([a, b, c])
+        bm.faceCreate([b, a, d])
+        bm.faceCreate([c, b, e])
+        bm.faceCreate([a, c, f])
+        selectModeSet(bm, SelectMode.Face)
+        faceSelectSet(bm, mid, true)
+        selectInvert(bm)
+        expect(mid.hflag & ElemFlag.Select).toBe(0)
+        expect(sel(bm.faces).length).toBe(3)
+        expect(bm.totfacesel).toBe(3)
+    })
+})

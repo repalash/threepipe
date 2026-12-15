@@ -144,12 +144,25 @@ function rawSelectSet(elem: BMVert | BMEdge | BMFace, select: boolean): boolean 
  * changes rather than per element.
  */
 export function selectFlush(bm: BMesh): void {
-    for (const e of bm.edges) {
-        const ok = !(e.hflag & ElemFlag.Hidden)
-            && (e.v1.hflag & ElemFlag.Select) !== 0
-            && (e.v2.hflag & ElemFlag.Select) !== 0
-        if (rawSelectSet(e, ok)) bm.totedgesel += ok ? 1 : -1
+    selectFlushUp(bm, SelectMode.Vertex)
+}
+
+/**
+ * The upward half of `BM_mesh_select_mode_flush_ex` for a select mode: vertices to edges only in vertex mode
+ * (`bm_mesh_select_mode_flush_vert_to_edge`), edges to faces in vertex or edge mode
+ * (`bm_mesh_select_mode_flush_edge_to_face`), nothing in face mode. The mode's own domain is never rebuilt
+ * from the one below it.
+ */
+function selectFlushUp(bm: BMesh, mode: SelectModeMask): void {
+    if (mode & SelectMode.Vertex) {
+        for (const e of bm.edges) {
+            const ok = !(e.hflag & ElemFlag.Hidden)
+                && (e.v1.hflag & ElemFlag.Select) !== 0
+                && (e.v2.hflag & ElemFlag.Select) !== 0
+            if (rawSelectSet(e, ok)) bm.totedgesel += ok ? 1 : -1
+        }
     }
+    if (!(mode & (SelectMode.Vertex | SelectMode.Edge))) return
     for (const f of bm.faces) {
         let ok = !(f.hflag & ElemFlag.Hidden)
         if (ok) {
@@ -190,7 +203,7 @@ export function selectFlushMode(bm: BMesh): void {
             if (rawSelectSet(e.v2, true)) bm.totvertsel++
         }
     }
-    selectFlush(bm)
+    selectFlushUp(bm, bm.selectMode)
     selectHistoryValidate(bm)
 }
 
@@ -243,7 +256,8 @@ export function selectInvert(bm: BMesh): void {
         selectNone(bm)
         for (const v of wanted) vertSelectSet(bm, v, true)
     }
-    selectFlush(bm)
+    // EDBM_select_swap then EDBM_selectmode_flush: up from the mode's domain only.
+    selectFlushUp(bm, bm.selectMode)
 }
 
 /** Recount the selection counters from scratch. For tests and after bulk flag edits. */
