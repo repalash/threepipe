@@ -148,3 +148,13 @@ describe('review fixes (#358, tenth pass)', () => {
         }
     })
 })
+
+describe('review fixes (#358, eleventh pass)', () => {
+    test('RT Dose values are the stored values times DoseGridScaling', async() => {
+        const [d] = await load(['rtdose_scaled.dcm'])
+        const v = [0, 1, 2].map(z => (d.data as any)[z * d.size[0] * d.size[1]])
+        v.forEach((x, i) => expect(x).toBeCloseTo(10 * (i + 1), 5))
+        expect(d.valueRange[0]).toBeCloseTo(10, 5)
+        expect(d.valueRange[1]).toBeCloseTo(30, 5)
+    })
+})
