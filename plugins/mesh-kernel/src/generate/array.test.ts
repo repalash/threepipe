@@ -725,3 +725,19 @@ describe('arrayCurve', () => {
         expect(Math.max(...xs)).toBeCloseTo(4, 6)
     })
 })
+
+describe('arrayGeometry relative offset is off unless set', () => {
+    it('a unit-wide triangle with no options gives coincident copies; useRelativeOffset steps one width', () => {
+        const tri = () => {
+            const bm = new BMesh()
+            const [a, b, c] = [[0, 0, 0], [1, 0, 0], [0, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+            return {bm, f: bm.faceCreate([a, b, c])}
+        }
+        const off = tri()
+        arrayGeometry(off.bm, {faces: [off.f]})
+        expect(Math.max(...[...off.bm.verts].map(v => v.x))).toBeCloseTo(1)
+        const on = tri()
+        arrayGeometry(on.bm, {faces: [on.f]}, {useRelativeOffset: true})
+        expect(Math.max(...[...on.bm.verts].map(v => v.x))).toBeCloseTo(2)
+    })
+})

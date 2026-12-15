@@ -20,7 +20,8 @@ import {BMEdge, BMFace, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
 import {duplicateGeometry} from '../ops/duplicate'
 import {weldVerts} from '../ops/weld'
-import {copyElemAttrs, getComponent, setComponent} from '../bmesh/customdata'
+import {getComponent, setComponent} from '../bmesh/customdata'
+import {faceNormalFlip} from '../bmesh/flip'
 import {Mat4, Vec3, mat4Identity, mat4Invert, mat4Multiply, mat4Scale, mat4TransformPoint} from '../math'
 // The same "verts, edges, faces" selection shape every generator takes; declared once, in `array.ts`.
 import type {ArrayInput as GeometryInput} from './array'
@@ -132,13 +133,15 @@ export function mirrorGeometry(
         nv.setCo(p[0], p[1], p[2])
     }
 
-    // Reverse the winding of every mirrored face. `mesh_flip_faces` swaps corners around corner 0,
-    // so the face keeps its first vertex and runs the other way; doing it by rebuilding the face is
-    // the linked-topology equivalent, since a BMesh loop cycle cannot simply be re-indexed.
+    // Reverse the winding of every mirrored face in place. `mesh_flip_faces` swaps corners around corner 0, so the
+    // face keeps its first vertex and runs the other way; `faceNormalFlip` (BM_face_normal_flip) gives the same
+    // order with each corner's data still on its vertex, and keeps the face on the edges it was built on, where a
+    // rebuild by vertex pairs could take a parallel wire edge instead.
     const flipped = new Map<BMFace, BMFace>()
     for (const f of srcFaces) {
         const mf = dup.faceMap.get(f)!
-        flipped.set(f, flipFace(bm, mf))
+        faceNormalFlip(mf)
+        flipped.set(f, mf)
     }
 
     // `if (mirror_u || mirror_v)`: flip the UVs of the copy's faces.
@@ -209,29 +212,6 @@ export function mirrorGeometry(
     }
 
     return {verts, edges, faces, vertMap, faceMap, welded}
-}
-
-/**
- * Rebuild `f` with its winding reversed, keeping the first corner in place.
- *
- * Port of `bke::mesh_flip_faces` (`blenkernel/intern/mesh_flip_faces.cc:40`). It swaps
- * `face[j + 1]` with `face.last(j)` for the first half of the face, which for a mesh means
- * reversing corners 1 onwards; per-corner data moves with the corner it belongs to.
- */
-function flipFace(bm: BMesh, f: BMFace): BMFace {
-    const loops = [...f.eachLoop()]
-    if (loops.length < 3) return f
-
-    // `(v0, v1, ... vn-1)` becomes `(v0, vn-1, ... v1)`.
-    const order = [loops[0], ...loops.slice(1).reverse()]
-    const verts = order.map(l => l.v)
-
-    const nf = bm.faceCreate(verts, f)
-    const dstLoops = [...nf.eachLoop()]
-    for (let i = 0; i < order.length; i++) copyElemAttrs(order[i], dstLoops[i], bm.ldata)
-
-    bm.faceKill(f)
-    return nf
 }
 
 /**

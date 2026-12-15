@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {BMesh} from '../bmesh/BMesh'
 import {BMFace, BMVert} from '../bmesh/types'
 import {radialLoops} from '../bmesh/structure'
-import {AttrType} from '../constants'
+import {AttrType, ElemFlag} from '../constants'
 import {getComponent, setComponent} from '../bmesh/customdata'
 import {Vec3, mat4TransformDir, mat4Translation} from '../math'
 import {mirrorGeometry} from './mirror'
@@ -382,5 +382,23 @@ describe('mirrorGeometry - edge cases', () => {
             0, 0, 0, 1,
         ], [1, 2, 3])
         expect(d).toEqual([-1, 2, 3])
+    })
+})
+
+describe('mirrorGeometry flips faces in place', () => {
+    it('a mirrored face keeps the copy of its own edge, not a parallel wire', () => {
+        const bm = new BMesh()
+        const [a, b, c] = [[1, 0, 0], [2, 0, 0], [1, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+        const f = bm.faceCreate([a, b, c])
+        const surface = [...f.eachLoop()].map(l => l.e!).find(e => e.joins(a, b))!
+        const wire = bm.edgeCreate(a, b)
+        expect(wire).not.toBe(surface)
+        surface.hflag |= ElemFlag.Seam
+        const r = mirrorGeometry(bm, {edges: [wire], faces: [f]}, {axis: 'x'})
+        const mf = r.faceMap.get(f)!
+        const ma = r.vertMap.get(a)!, mb = r.vertMap.get(b)!
+        const e = [...mf.eachLoop()].map(l => l.e!).find(x => x.joins(ma, mb))!
+        expect(e.hflag & ElemFlag.Seam).toBeTruthy()
+        expect(bm.validate()).toEqual([])
     })
 })

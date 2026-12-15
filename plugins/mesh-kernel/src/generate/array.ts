@@ -97,7 +97,10 @@ export interface ArrayOptions {
     useConstantOffset?: boolean
     /** A fixed displacement per copy. Blender's `offset`, default `(1, 0, 0)`. */
     constantOffset?: Vec3
-    /** Blender's `MOD_ARR_OFF_RELATIVE`, on by default exactly as the modifier is. */
+    /**
+     * Blender's `MOD_ARR_OFF_RELATIVE`. Off unless set: the modifier turns it on by default, but this API leaves each
+     * offset to the caller, so a call with only a constant or object offset gets just that.
+     */
     useRelativeOffset?: boolean
     /** A displacement in units of the input's bounding box per axis. Blender's `scale`, default `(1, 0, 0)`. */
     relativeOffset?: Vec3
