@@ -6,7 +6,7 @@ import styles from './PerfPanelPlugin.css?inline'
 import {gpuName, PERF_WINDOW, PerfMeter, PerfStats} from './PerfMeter'
 import {raiseOnPress} from '../../utils/raiseOnPress'
 
-export type {PerfStats, PerfWarning, PerfWarningId} from './PerfMeter'
+export type {PerfPassStats, PerfStats, PerfWarning, PerfWarningId} from './PerfMeter'
 
 export type PerfPanelPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 
@@ -45,7 +45,10 @@ interface RendererInfoLike {
     update: (count: number, mode: number, instances: number) => void
     render: {triangles: number}
 }
-type RowKey = 'frame' | 'render' | 'renders' | 'draws' | 'canvas' | 'gpu' | 'heap'
+interface ShadowMapLike {
+    render: (...args: any[]) => void
+}
+type RowKey = 'frame' | 'render' | 'renders' | 'draws' | 'passes' | 'canvas' | 'gpu' | 'heap'
 
 /**
  * PerfPanelPlugin shows a small FPS / performance panel over the canvas, in plain DOM.
@@ -66,7 +69,9 @@ type RowKey = 'frame' | 'render' | 'renders' | 'draws' | 'canvas' | 'gpu' | 'hea
  *
  * It measures with its own requestAnimationFrame loop and the viewer's `preRender` / `postRender` events. It never
  * calls `setDirty`, so an idle viewer stays idle. Draw calls and triangles are summed over all the passes of a render
- * (it wraps `renderer.info.update` while rendering, and restores it on remove).
+ * (it wraps `renderer.info.update` while rendering, and restores it on remove), and split by pass (`stats.passes`, the
+ * Draws by pass row): the pass is the composer's `currentPass`, and the shadow maps, which three.js draws inside the
+ * scene pass, are counted as `shadows` (it wraps `renderer.shadowMap.render` the same way).
  *
  * @example
  * ```ts
@@ -130,11 +135,18 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
     private _inRender = false
     private _calls = 0
     private _tris = 0
+    /** Draws of each pass in this render, in the order the passes first drew */
+    private _passes = new Map<string, {drawCalls: number, triangles: number}>()
+    /** Inside `renderer.shadowMap.render` (it can nest, as three.js renders shadows inside a render) */
+    private _inShadows = 0
 
     private _battery?: BatteryLike
     private _info?: RendererInfoLike
     private _origUpdate?: RendererInfoLike['update']
     private _hookedUpdate?: RendererInfoLike['update']
+    private _shadowMap?: ShadowMapLike
+    private _origShadowRender?: ShadowMapLike['render']
+    private _hookedShadowRender?: ShadowMapLike['render']
 
     constructor(options: PerfPanelOptions = {}) {
         super()
@@ -168,6 +180,7 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
         row('render', 'Render CPU', 'CPU time of a render, from the viewer\'s preRender to postRender. The GPU works after it, in parallel.')
         row('renders', 'Renders/s', 'The viewer renders only when something changes: 0 when nothing moves is normal and saves power')
         row('draws', 'Draws · tris', 'Draw calls and triangles of the last render, summed over all passes (shadows, scene, effects, screen)')
+        row('passes', 'By pass', 'Draw calls of the last render in each pass, in the order they ran; shadows are the shadow maps, drawn inside the scene pass')
         row('canvas', 'Canvas', 'Canvas size in CSS pixels, render scale and device pixel ratio')
         row('gpu', 'GPU')
         const heap = row('heap', 'JS heap', 'JavaScript heap used / limit (Chrome only)')
@@ -327,6 +340,8 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
         if (info !== this._info) this._hookInfo() // a restored WebGL context makes a new info object
         this._calls = 0
         this._tris = 0
+        this._passes.clear()
+        this._inShadows = 0
         this._inRender = true
         this._renderStart = performance.now()
     }
@@ -338,6 +353,15 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
         this._tickRenders++
         this.stats.drawCalls = this._calls
         this.stats.triangles = this._tris
+        this.stats.passes = Array.from(this._passes, ([id, p]) => ({id, ...p}))
+    }
+
+    /** The pass a draw belongs to: `shadows` inside the shadow map render, else the pass the composer is rendering */
+    private _passKey() {
+        if (this._inShadows > 0) return 'shadows'
+        const pass = this._viewer?.renderManager.composer?.currentPass as {passId?: string, constructor?: {name?: string}} | undefined
+        if (!pass) return 'other'
+        return pass.passId || pass.constructor?.name || 'pass'
     }
 
     /**
@@ -356,19 +380,49 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
             if (!this._inRender || this._hookedUpdate !== hooked) return orig(count, mode, instances)
             const t = render.triangles
             orig(count, mode, instances)
+            const tris = render.triangles - t
             this._calls++
-            this._tris += render.triangles - t
+            this._tris += tris
+            const key = this._passKey()
+            const p = this._passes.get(key)
+            if (p) {
+                p.drawCalls++
+                p.triangles += tris
+            } else this._passes.set(key, {drawCalls: 1, triangles: tris})
         }
         info.update = hooked
         this._info = info
         this._origUpdate = orig
         this._hookedUpdate = hooked
+        this._hookShadows()
+    }
+
+    /** Marks the draws of the shadow maps, see {@link _passKey} */
+    private _hookShadows() {
+        const shadowMap = (this._viewer?.renderManager.webglRenderer as {shadowMap?: ShadowMapLike} | undefined)?.shadowMap
+        if (!shadowMap || typeof shadowMap.render !== 'function') return
+        const orig = shadowMap.render
+        const hooked = (...args: any[]) => {
+            if (this._hookedShadowRender !== hooked) return orig.apply(shadowMap, args)
+            this._inShadows++
+            try {
+                return orig.apply(shadowMap, args)
+            } finally {
+                this._inShadows--
+            }
+        }
+        shadowMap.render = hooked
+        this._shadowMap = shadowMap
+        this._origShadowRender = orig
+        this._hookedShadowRender = hooked
     }
 
     private _unhookInfo() {
         // another wrapper on top of this one keeps it; it then only passes through
         if (this._info && this._origUpdate && this._info.update === this._hookedUpdate) this._info.update = this._origUpdate
         this._info = this._origUpdate = this._hookedUpdate = undefined
+        if (this._shadowMap && this._origShadowRender && this._shadowMap.render === this._hookedShadowRender) this._shadowMap.render = this._origShadowRender
+        this._shadowMap = this._origShadowRender = this._hookedShadowRender = undefined
     }
 
     private async _watchBattery() {
@@ -482,6 +536,7 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
         }
         setText(r.renders, renders)
         setText(r.draws, s.drawCalls ? `${s.drawCalls} · ${formatCount(s.triangles)}` : '–')
+        setText(r.passes, s.passes.length ? s.passes.map(p => `${p.id} ${p.drawCalls}`).join(' · ') : '–')
         const v = this._viewer
         if (v) {
             const c = v.canvas

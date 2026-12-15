@@ -361,6 +361,43 @@ describe('PerfPanelPlugin', () => {
         p.onRemove(viewer)
     })
 
+    test('draws are split by the pass the composer renders, and shadow map draws are their own entry', () => {
+        const {viewer, info, renderFrame} = makeViewer()
+        const composer = {currentPass: undefined as any}
+        const shadowMap = {render(draw: () => void) { draw() }}
+        viewer.renderManager.composer = composer
+        viewer.renderManager.webglRenderer.shadowMap = shadowMap
+        const origShadowRender = shadowMap.render
+        const p = new PerfPanelPlugin()
+        p.onAdded(viewer)
+        viewer.dispatchEvent({type: 'preRender'})
+        composer.currentPass = {passId: 'gbuffer'}
+        info.update(30, 4, 1)
+        info.update(30, 4, 1)
+        composer.currentPass = {passId: 'render'}
+        // three.js renders the shadow maps inside the scene pass
+        shadowMap.render(() => info.update(3, 4, 1))
+        info.update(6, 4, 1)
+        class ScreenPass {}
+        composer.currentPass = new ScreenPass() // no passId: the class name
+        info.update(3, 4, 1)
+        composer.currentPass = undefined
+        viewer.dispatchEvent({type: 'postRender'})
+        expect(p.stats.drawCalls).toBe(5)
+        expect(p.stats.passes).toEqual([
+            {id: 'gbuffer', drawCalls: 2, triangles: 20},
+            {id: 'shadows', drawCalls: 1, triangles: 1},
+            {id: 'render', drawCalls: 1, triangles: 2},
+            {id: 'ScreenPass', drawCalls: 1, triangles: 1},
+        ])
+        // the next render starts again
+        composer.currentPass = {passId: 'render'}
+        renderFrame(4)
+        expect(p.stats.passes).toEqual([{id: 'render', drawCalls: 1, triangles: 4}])
+        p.onRemove(viewer)
+        expect(shadowMap.render).toBe(origShadowRender)
+    })
+
     test('renders per second and render CPU time come from preRender / postRender', () => {
         const {viewer, renderFrame} = makeViewer()
         const p = new PerfPanelPlugin()
