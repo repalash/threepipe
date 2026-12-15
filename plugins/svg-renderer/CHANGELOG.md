@@ -6,7 +6,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [0.4.0-r172.2] - 2026-12-15
 
-Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `three-r172`, for threepipe 0.8.0-r172.2. From `master`: `ThreeSVGRendererPlugin.render()` updates the scene bounds and the camera's near/far first (`RootScene.flushSceneBounds()`, #214), since threepipe now does that once per frame.
+Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `three-r172`, for threepipe 0.8.0-r172.2. From `master`: `BasicSVGRendererPlugin.render()` updates the scene bounds and the camera's near/far first (`RootScene.flushSceneBounds()`, #214), since threepipe now does that once per frame; with an older core, which refits them on every change, it skips that.
 
 ## [0.4.0-r172.1] - 2026-12-05
 
@@ -15,6 +15,10 @@ Was 0.3.0-r172.1 (not published), which sorts below the released 0.3.0.
 Release candidate of the three.js r172 upgrade lane, under the npm dist-tag `three-r172`, for threepipe 0.8.0-r172.1: the changes listed under [Unreleased] below.
 
 ## [Unreleased]
+
+### Fixed
+
+- `BasicSVGRendererPlugin.render()` updates the scene bounds and the camera's near/far first (`RootScene.flushSceneBounds()`, #214), so a render right after a change of the scene, between frames, uses the new near/far. With a core older than #214, which refits them on every change, it skips that
 
 ## [0.3.0] - 2026-12-01
 
