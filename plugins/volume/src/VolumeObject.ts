@@ -70,7 +70,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         const list = data ? Array.isArray(data) ? data : [data] : []
         for (const d of list) this.addField(d)
         this.orientation = options.orientation ?? 'anatomical'
-        if (this.data?.direction) this.applyOrientation(false)
+        if (this.shownField?.direction) this.applyOrientation(false)
         // the object's own panel (made by Mesh2): the scan's turn can be switched there
         ;(this as unknown as IObject3D).uiConfig?.children?.push({
             type: 'dropdown',
@@ -109,10 +109,11 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     }
 
     /**
-     * Set the rotation from {@link orientation} and the {@link VolumeData.direction} of the active field.
+     * Set the rotation from {@link orientation} and the {@link VolumeData.direction} of the field the material shows
+     * ({@link shownField}, the one the box is sized from).
      */
     applyOrientation(setDirty = true) {
-        const d = this.data?.direction
+        const d = this.shownField?.direction
         const sx = Math.abs(this.scale.x)
         if (this.orientation !== 'anatomical' || !d) {
             this.quaternion.identity()
