@@ -2,6 +2,7 @@ import {
     _testFinish,
     _testStart,
     BoxGeometry,
+    BufferGeometry,
     CanvasTexture,
     CylinderGeometry,
     DirectionalLight2,
@@ -57,17 +58,17 @@ async function init() {
     viewer.scene.addObject(sun)
 
     // Objects with their own materials: the decals are drawn in them, no decal geometry
-    const add = (geometry: IGeometry, color: string, x: number, y: number, z: number, roughness = 0.5) => {
-        const mesh = new Mesh2(geometry, new PhysicalMaterial({color, roughness, metalness: 0}))
+    const add = (geometry: BufferGeometry, color: string, x: number, y: number, z: number, roughness = 0.5) => {
+        const mesh = new Mesh2(geometry as IGeometry, new PhysicalMaterial({color, roughness, metalness: 0})) // Mesh2 upgrades a three.js geometry to an IGeometry
         mesh.position.set(x, y, z)
         viewer.scene.addObject(mesh)
         return mesh
     }
-    add(new BoxGeometry(8, 0.2, 6) as IGeometry, '#9aa0a8', 0, -0.1, 0, 0.8)
-    add(new SphereGeometry(0.7, 48, 24) as IGeometry, '#d8d2c4', 0.9, 0.7, 0.6, 0.35)
-    add(new BoxGeometry(1.6, 1.2, 1.2) as IGeometry, '#7d8fa3', -1.9, 0.6, -0.8)
-    add(new CylinderGeometry(0.6, 0.6, 1.6, 48) as IGeometry, '#b48a6a', 2.4, 0.8, -1.4)
-    add(new TorusKnotGeometry(0.4, 0.14, 160, 24) as IGeometry, '#6f8f6f', -0.6, 0.9, -1.7, 0.3)
+    add(new BoxGeometry(8, 0.2, 6), '#9aa0a8', 0, -0.1, 0, 0.8)
+    add(new SphereGeometry(0.7, 48, 24), '#d8d2c4', 0.9, 0.7, 0.6, 0.35)
+    add(new BoxGeometry(1.6, 1.2, 1.2), '#7d8fa3', -1.9, 0.6, -0.8)
+    add(new CylinderGeometry(0.6, 0.6, 1.6, 48), '#b48a6a', 2.4, 0.8, -1.4)
+    add(new TorusKnotGeometry(0.4, 0.14, 160, 24), '#6f8f6f', -0.6, 0.9, -1.7, 0.3)
 
     // Projectors: a box each, its +z out of the surface
     const at = (rect: string, point: Vector3, normal: Vector3, size: number, rotation = 0) =>
