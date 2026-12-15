@@ -1,8 +1,9 @@
 // Volume ray march: fragment shader.
 //
 // The march calls four hook functions. A material extension can replace any of them: define the matching
-// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). Default versions are
-// at the end of this file.
+// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). volSample and
+// volClassify, and their defaults, are in classify.glsl (shared with the lighting kernels); the other defaults are at
+// the end of this file.
 //   float volSample(vec3 uvw)                       raw texture value at a texture coordinate (0..1 per axis)
 //   vec4  volClassify(float v, vec3 uvw)            value on the transfer function (0..1) to colour and opacity per voxel
 //   vec3  volShade(vec3 color, vec3 uvw, vec3 dir)  lighting of a sample; dir is the ray direction in texture space
@@ -19,18 +20,13 @@ varying vec3 vDirection;
 varying vec3 vOriginView;
 varying vec3 vDirectionView;
 
-uniform sampler3D volumeMap;       // the field
-uniform sampler2D transferMap;     // RGBA lookup over 0..1
 uniform vec3 uBoxSize;             // size of the box in object units
 uniform vec3 uVolumeSize;          // texel counts of the texture
-uniform vec2 uValueMap;            // transfer function coordinate = texture value * x + y
 uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
 uniform vec3 uPhysicalSize;        // size of the field in its units (voxel counts times spacing)
 uniform float uOpacityUnit;        // distance in field units over which a sample has the transfer function opacity
 uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate
-uniform vec3 uCropMin;             // crop box in texture coordinates
-uniform vec3 uCropMax;
 uniform vec2 uResolution;          // size of the target, for the depth lookup
 uniform vec2 cameraNearFar;
 uniform float frameCount;
@@ -101,8 +97,6 @@ uniform float uGradientReady;
 #define VOL_COUNT(x)
 #endif
 
-float volSample(vec3 uvw);
-vec4 volClassify(float v, vec3 uvw);
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir);
 void volBlend(inout vec4 acc, vec4 s);
 
@@ -119,11 +113,6 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
     vec3 tmin = min(t0, t1);
     vec3 tmax = max(t0, t1);
     return vec2(max(max(tmin.x, tmin.y), tmin.z), min(min(tmax.x, tmax.y), tmax.z));
-}
-
-// value on the transfer function at a texture coordinate
-float volValue(vec3 uvw) {
-    return volSample(uvw) * uValueMap.x + uValueMap.y;
 }
 
 vec3 volGradient(vec3 uvw);
@@ -641,19 +630,6 @@ vec3 volLight(vec3 albedo, vec3 uvw, int model) {
 #endif
 
 // region default hooks
-
-#ifndef VOL_CUSTOM_SAMPLE
-float volSample(vec3 uvw) {
-    return volReconstruct(volumeMap, uvw); // sampling.glsl
-}
-#endif
-
-#ifndef VOL_CUSTOM_CLASSIFY
-vec4 volClassify(float v, vec3 uvw) {
-    // texel i holds the value at i / (width - 1) (TransferFunction.bake); its centre is at (i + 0.5) / width
-    return texture2D(transferMap, vec2((clamp(v, 0.0, 1.0) * (VOL_TF_WIDTH - 1.0) + 0.5) / VOL_TF_WIDTH, 0.5));
-}
-#endif
 
 #ifndef VOL_CUSTOM_SHADE
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir) {
