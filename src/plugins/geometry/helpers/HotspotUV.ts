@@ -280,7 +280,8 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     // islands: grow from a triangle while the normals stay within the angle of the first one
     const islandOf = new Int32Array(triCount).fill(-1)
     const islandTris: number[][] = []
-    const cosAngle = Math.cos(angle * Math.PI / 180)
+    // less a rounding margin: coplanar faces have normals whose dot product can be 1 - 2e-16 (angle 0 must join them)
+    const cosAngle = Math.cos(angle * Math.PI / 180) - 1e-9
     for (let seed = 0; seed < triCount; seed++) {
         if (!selected[seed] || islandOf[seed] >= 0 || degenerate(seed)) continue
         const id = islandTris.length
