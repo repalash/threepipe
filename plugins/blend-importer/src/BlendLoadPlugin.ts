@@ -45,6 +45,7 @@ import {decompressBlend} from './decompress'
 import type {BlendEvaluationMode} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
 import {createCtx} from './loader/ctx'
+import {blenderImageLabel, blenderImagePath} from './loader/imagePath'
 import type {BlendFileData} from './blendFile'
 import {decodeTGA} from './loader/tga.js'
 
@@ -105,12 +106,8 @@ class TGATextureLoader extends FileLoader implements ILoader {
     }
 }
 
-interface ExternalTextureRequest { url: string, path: string }
-
-// Blender's path of an external image as a URL path: `//` (the .blend's folder) and `./` dropped, `\` as `/`.
-function blenderImagePath(blenderPath: string): string {
-    return blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
-}
+/** `path`: relative to the `.blend` ({@link blenderImagePath}); `label`: how a problem with it is reported. */
+interface ExternalTextureRequest { url: string, path: string, label: string }
 
 /**
  * Resolve a Blender Image file path to an absolute URL relative to the `.blend`, as a request to import it
@@ -118,15 +115,16 @@ function blenderImagePath(blenderPath: string): string {
  * import is deferred (see {@link importExternalTexture}) because importing re-enters the AssetImporter and would
  * clobber that root context for sibling textures.
  *
- * Blender path conventions: leading `//` means relative to the `.blend`'s directory; `\` separators and a
- * leading `./` are normalised. Returns `null` in Node (no DOM), for an empty path or a format no importer reads.
+ * `path` is the image's path relative to the `.blend` ({@link blenderImagePath}: Blender's `//` paths, and the file
+ * name of a path absolute on the author's disk). Returns `null` in Node (no DOM), for an empty path or a format no
+ * importer reads.
  */
-function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
+function resolveExternalTexture(path: string, label: string, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
     if (typeof document === 'undefined') return null // image decoding needs the DOM
     if (!path) return null
     // No importer for the format: say so once, at the end, instead of an AssetImporter error per image.
     if (!canImport(importer, extOf(path))) {
-        issues.unsupported.push(path)
+        issues.unsupported.push(label)
         return null
     }
     // resolveURL is on threepipe's AssetImporter (0.3.0+) but not declared on IAssetImporter.
@@ -136,7 +134,7 @@ function resolveExternalTexture(path: string, importer: IAssetImporter, blendUrl
     if (url === path && !/^([a-z][a-z0-9+.-]*:|\/|blob:|data:)/i.test(url)) {
         url = blendUrl.replace(/[?#].*$/, '').replace(/[^/]*$/, '') + path
     }
-    return {url, path}
+    return {url, path, label}
 }
 
 /**
@@ -162,7 +160,7 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
             // Single-page-app servers (Vite's included) answer a missing path with 200 and index.html.
             const html = res.ok && /text\/html/i.test(res.headers.get('content-type') ?? '')
             if (res.status === 404 || res.status === 410 || html) {
-                issues.missing.push(req.path)
+                issues.missing.push(req.label)
                 return null
             }
         } catch (e) {
@@ -172,7 +170,7 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
     try {
         const imported: any = await importer.importSingle<Texture>(req.url)
         if (!imported || !imported.isTexture || !imported.image) {
-            issues.failed.push(req.path)
+            issues.failed.push(req.label)
             return null
         }
         // The importer's texture is cached and may be shared: the materials get clones (of its class, so a
@@ -187,7 +185,7 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
         }
         return imported
     } catch (e) {
-        issues.failed.push(req.path)
+        issues.failed.push(req.label)
         return null
     }
 }
@@ -359,7 +357,7 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
                 loadExternalTexture: importer
                     ? (p: string) => {
                         const path = blenderImagePath(p)
-                        if (!texReqs.has(path)) texReqs.set(path, resolveExternalTexture(path, importer, url, issues))
+                        if (!texReqs.has(path)) texReqs.set(path, resolveExternalTexture(path, blenderImageLabel(p, path), importer, url, issues))
                         if (!texReqs.get(path)) return null
                         // a stand-in, never rendered (rebuildExternalMaterials replaces it)
                         const placeholder = new Texture()

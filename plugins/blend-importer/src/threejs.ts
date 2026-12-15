@@ -24,6 +24,7 @@ import {BlendEvaluationMode, createCtx, srgbSetter} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
 import {decompressBlend} from './decompress'
 import {decodeTGA} from './loader/tga.js'
+import {blenderImageLabel, blenderImagePath} from './loader/imagePath'
 import type {BlendFileData} from './blendFile'
 
 /** The parsed `.blend`, with `scene` the three.js `Group` holding its objects. */
@@ -200,10 +201,11 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
     private _loadExternal(blenderPath: string, srgb: boolean, resourcePath: string, ext: ExternalLoads, pending: Promise<void>[], issues: TextureIssues): Texture | null {
         const path = blenderImagePath(blenderPath)
         if (!path) return null
+        const label = blenderImageLabel(blenderPath, path)
         const custom = this._textureLoader
         const isTga = /\.tga$/i.test(path.split(/[?#]/)[0])
         if (!custom && (typeof document === 'undefined' || /\.(exr|hdr|rgbe|ktx2|dds|tif|tiff|psd)$/i.test(path))) {
-            if (typeof document !== 'undefined') issues.unsupported.push(path)
+            if (typeof document !== 'undefined') issues.unsupported.push(label)
             return null
         }
         const {manager, crossOrigin, requestHeader, withCredentials} = this as any
@@ -250,10 +252,10 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
             ext.loads.set(path, load)
             pending.push(load.then((tex) => {
                 ext.results.set(path, tex && tex.isTexture ? tex : null)
-                if (!tex) issues.missing.push(path)
+                if (!tex) issues.missing.push(label)
             }, () => {
                 ext.results.set(path, null)
-                issues.missing.push(path)
+                issues.missing.push(label)
             }))
         }
         // A stand-in, never rendered: no image, so no DOM needed.
@@ -286,11 +288,6 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         }
         return s.clone()
     }
-}
-
-// Blender's path of an external image as a URL path: `//` (the .blend's folder) and `./` dropped, `\` as `/`.
-function blenderImagePath(blenderPath: string): string {
-    return blenderPath.replace(/^\/\//, '').replace(/\\/g, '/').replace(/^\.\//, '')
 }
 
 /** External images of one parse: their loads, results, and the stand-ins handed to the materials meanwhile. */
