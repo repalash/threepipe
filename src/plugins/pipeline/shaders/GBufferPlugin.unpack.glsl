@@ -50,6 +50,13 @@ ivec4 getGBufferFlags(const in vec2 uv){
     #endif
 }
 
+#if defined(GBUFFER_HAS_BACKFACE) && GBUFFER_HAS_BACKFACE == 1
+// The nearest back face behind each pixel (GBufferPlugin.requestBackfaces), packed as tNormalDepth: its depth (as
+// getDepth, 1 where there is none) and its view normal
+uniform sampler2D tGBufferBackface;
+#define getBackfaceDepth(uv) unpackDepth(texture2D(tGBufferBackface, uv).xy)
+#endif
+
 #if defined(GBUFFER_HAS_DEPTH_TEXTURE) && GBUFFER_HAS_DEPTH_TEXTURE == 1
 // NOT TESTED
 uniform sampler2D tGBufferDepthTexture;

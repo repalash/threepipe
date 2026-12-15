@@ -75,6 +75,99 @@ export class GBufferPlugin
     @uiToggle('Material variants')
         materialVariants = true
 
+    private readonly _backfaceUsers = new Set<unknown>()
+    /** True during the back-face render: a variant made then draws back faces too. */
+    private _drawingBackfaces = false
+
+    /**
+     * The back faces of the objects (see {@link requestBackfaces}), after the first render that drew them: the nearest back
+     * face behind each pixel, with the normal and depth packing of {@link normalDepthTexture} (depth 1 where there is none).
+     */
+    backfaceTarget?: GBufferPluginTarget
+
+    @uiImage(undefined, {readOnly: true})
+    get backfaceTexture(): ITexture|undefined {
+        return this.backfaceTarget?.texture as ITexture|undefined
+    }
+
+    /**
+     * Whether a user asked for the back faces ({@link requestBackfaces}).
+     */
+    get rendersBackfaces(): boolean {
+        return this._backfaceUsers.size > 0
+    }
+
+    /**
+     * Ask for the back faces of the objects, or stop asking (`need` false). While a user asks, the pass draws the objects of
+     * the G-buffer a second time with the other side of their materials (the back faces of a double-sided one) into
+     * {@link backfaceTarget}: the nearest back face behind each pixel. The material variants draw them, so the alpha cut,
+     * displacement and skinning are the same as in the first draw. Screen-space effects read it as the thickness of the
+     * objects (the `GBUFFER_HAS_BACKFACE` define and `getBackfaceDepth(uv)` of {@link unpackExtension}); SSReflectionPlugin
+     * does. It costs a second draw of the opaque objects; it is freed when no user asks for it.
+     * @param user - any key, the same one to stop asking
+     * @param need - false to stop asking
+     */
+    requestBackfaces(user: unknown, need = true) {
+        const had = this.rendersBackfaces
+        if (need) this._backfaceUsers.add(user)
+        else this._backfaceUsers.delete(user)
+        if (had === this.rendersBackfaces) return
+        if (!this.rendersBackfaces) this._disposeBackfaceTarget()
+        this.setDirty()
+    }
+
+    // made on the first back-face render
+    protected _getBackfaceTarget() {
+        if (this.backfaceTarget || !this._viewer) return this.backfaceTarget
+        this.backfaceTarget = this._viewer.renderManager.createTarget<GBufferPluginTarget>({
+            depthBuffer: true,
+            samples: 0,
+            type: this.bufferType,
+            wrapS: ClampToEdgeWrapping,
+            wrapT: ClampToEdgeWrapping,
+        })
+        this.backfaceTarget.texture.name = 'gbufferBackfaceNormalDepth'
+        this.unpackExtension.setDirty?.() // GBUFFER_HAS_BACKFACE
+        return this.backfaceTarget
+    }
+
+    protected _disposeBackfaceTarget() {
+        if (!this.backfaceTarget) return
+        this._viewer?.renderManager.disposeTarget(this.backfaceTarget)
+        this.backfaceTarget = undefined
+        this.unpackExtension.setDirty?.()
+    }
+
+    /**
+     * The second draw of the pass, into {@link backfaceTarget}: the materials of the pass draw the other side, no flags-only
+     * objects (the target has no flags).
+     */
+    protected _renderBackfaces(pass: GBufferPluginPass, render: GBufferPluginPass['render'], renderer: Parameters<GBufferPluginPass['render']>[0], deltaTime?: number, maskActive?: boolean) {
+        const target = this._getBackfaceTarget()
+        if (!target) return
+        const materials = (backfaces: boolean) => {
+            const front = backfaces ? this.normalDepthTexture : undefined
+            for (const m of [this.material, ...this._variants.values()]) {
+                if (!m) continue
+                m.backfaces = backfaces
+                m.frontDepth = front
+            }
+        }
+        const frontTarget = pass.target, flagsOnly = pass.renderFlagsOnly
+        pass.target = () => target
+        pass.renderFlagsOnly = false
+        this._drawingBackfaces = true
+        materials(true)
+        try {
+            render(renderer, null, undefined, deltaTime, maskActive)
+        } finally {
+            materials(false)
+            this._drawingBackfaces = false
+            pass.renderFlagsOnly = flagsOnly
+            pass.target = frontTarget
+        }
+    }
+
     private readonly _variants = new Map<string, GBufferMaterial>()
     /** The extensions of the shared material the variants were made with (a change drops them). */
     private _variantsBase: MaterialExtension[] = []
@@ -131,6 +224,8 @@ export class GBufferPlugin
             v.transparent = false
             v.flagUpdaters = this.material!.flagUpdaters
             v.flagsOnlyMaterials = this.material!.flagsOnlyMaterials
+            v.backfaces = this._drawingBackfaces
+            v.frontDepth = this._drawingBackfaces ? this.normalDepthTexture : undefined
             const exts = [...this.material!.materialExtensions || [], ...m.materialExtensions || []]
             if (exts.length) v.registerMaterialExtensions(exts)
             this._variants.set(key, v)
@@ -222,12 +317,14 @@ export class GBufferPlugin
             tNormalDepth: ()=>({value: this.normalDepthTexture}),
             tGBufferFlags: ()=>({value: this.flagsTexture}),
             tGBufferDepthTexture: ()=>({value: this.depthTexture}),
+            tGBufferBackface: ()=>({value: this.backfaceTexture}),
         },
         extraDefines: {
             // ['GBUFFER_PACKING']: BasicDepthPacking,
             ['HAS_NORMAL_DEPTH_BUFFER']: ()=>this.normalDepthTexture ? 1 : undefined,
             ['GBUFFER_HAS_DEPTH_TEXTURE']: ()=>this.depthTexture ? 1 : undefined,
             ['GBUFFER_HAS_FLAGS']: ()=>this.flagsTexture ? 1 : undefined,
+            ['GBUFFER_HAS_BACKFACE']: ()=>this.backfaceTexture ? 1 : undefined,
             // ['HAS_FLAGS_BUFFER']: ()=>this.flagsTexture ? 1 : undefined,
             ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.normalDepthTexture ? 1 : undefined,
             // LINEAR_DEPTH: 1, // to tell that the depth is linear. todo; see SSAOPlugin. also add support in DepthBufferPlugin?
@@ -367,6 +464,13 @@ export class GBufferPlugin
             // postprocessObject(object)
         }
 
+        // the back faces, after the front (requestBackfaces)
+        const renderFront = pass.render.bind(pass)
+        pass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
+            renderFront(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
+            if (this.rendersBackfaces) this._renderBackfaces(pass, renderFront, renderer, deltaTime, maskActive)
+        }
+
         pass.before = ['render']
         pass.after = []
         pass.required = ['render']
@@ -405,6 +509,7 @@ export class GBufferPlugin
     }
 
     onRemove(viewer: ThreeViewer): void {
+        this._disposeBackfaceTarget()
         this._disposeTarget()
         this.material?.dispose()
         this.material = undefined

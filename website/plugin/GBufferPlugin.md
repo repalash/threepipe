@@ -57,3 +57,15 @@ material.userData.renderToFlags = true // but the flags: not tone mapped
 ```
 
 `renderToFlags` needs the flags texture (`renderFlagsBuffer`, on by default) and a material that the GBuffer material draws: one with `allowOverride` true, or a fat line (`LineMaterial2`, drawn with its `customGBufferMaterial`). A material that is drawn into the GBuffer always writes its flags.
+
+## Back faces
+
+Screen-space effects see only the front faces: behind a pixel the object could be a sheet of paper or a solid block. `requestBackfaces(user)` adds a second draw of the GBuffer objects with the other side of their materials (the back faces of a double-sided one), into `backfaceTarget`: the nearest back face behind the surface seen at each pixel, with the normal and depth packing of `normalDepthTexture`. The front depth minus the back depth is the thickness of the object there. A back face in front of that surface, like the outside of a one-sided wall between the camera and the room, is left out; where there is no back face (a one-sided plane, the background) the depth is 1.
+
+```typescript
+gBufferPlugin.requestBackfaces('my-effect') // drawn from the next frame, while someone asks
+const backfaces = gBufferPlugin.backfaceTexture
+gBufferPlugin.requestBackfaces('my-effect', false) // freed when nobody asks
+```
+
+In a shader with the unpack extension (`gBufferPlugin.unpackExtension`), `GBUFFER_HAS_BACKFACE` is defined while the target exists, and `getBackfaceDepth(uv)` reads it as `getDepth(uv)` reads the front. The material variants draw the back faces too, so the alpha cut, displacement and skinning match the front. It costs a second draw of the opaque objects. `SSReflectionPlugin` uses it for the thickness of the objects its rays pass behind.

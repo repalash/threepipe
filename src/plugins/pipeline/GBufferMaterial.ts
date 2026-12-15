@@ -1,10 +1,12 @@
 import type {ICamera, IMaterial, IMaterialParameters, IObject3D, PhysicalMaterial} from '../../core'
 import {
+    BackSide,
     Blending,
     BufferGeometry,
     Camera,
     DepthModes,
     DoubleSide,
+    FrontSide,
     GLSL1,
     GLSL3, Group,
     NoBlending,
@@ -49,6 +51,8 @@ export class GBufferMaterial extends ShaderMaterial2 {
                 {
                     cameraNearFar: {value: new Vector2(0.1, 1000)}, // this has to be set from outside
                     flags: {value: new Vector4(255, 255, 255, 255)},
+                    tFrontDepth: {value: null}, // backfaces: the normal and depth of the front faces, see frontDepth
+                    frontDepthSize: {value: new Vector2(1, 1)},
                 },
             ]),
             defines: {
@@ -89,6 +93,19 @@ export class GBufferMaterial extends ShaderMaterial2 {
      * of every draw.
      */
     stableSource = false
+
+    /**
+     * Draw the other side of each material: the back faces of a front-sided or double-sided material, the front faces of
+     * a back-sided one. Set by GBufferPlugin on its materials for the back-face render ({@link GBufferPlugin.requestBackfaces}).
+     */
+    backfaces = false
+
+    /**
+     * With {@link backfaces}: the normal and depth texture of the front faces (the first render of the G-buffer). Only the
+     * back faces behind it are drawn, so a back face in front of the surface seen at a pixel (the outside of a one-sided
+     * wall between the camera and the room) does not hide the back of the object there.
+     */
+    frontDepth?: Texture
 
     onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onBeforeRender(renderer, scene, camera, geometry, object, group)
@@ -179,6 +196,12 @@ export class GBufferMaterial extends ShaderMaterial2 {
                 ['FORCED_LINEAR_DEPTH']: material.userData.forcedLinearDepth ?? undefined, // todo add to DepthBufferPlugin as well.
             }, this)
         }
+
+        if (this.backfaces) this.side = this.side === BackSide ? FrontSide : BackSide
+        const front = this.backfaces ? this.frontDepth : undefined
+        this.uniforms.tFrontDepth.value = front ?? null
+        if (front) this.uniforms.frontDepthSize.value.set(front.image?.width || 1, front.image?.height || 1)
+        updateMaterialDefines({['GBUFFER_BACKFACES']: front ? 1 : undefined}, this)
 
         const flags = this.uniforms.flags.value
         this._updateFlagsUniform(flags, material, renderer, scene, camera, geometry, object)
