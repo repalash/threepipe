@@ -102,8 +102,10 @@ export class GBufferPlugin
      * the G-buffer a second time with the other side of their materials (the back faces of a double-sided one) into
      * {@link backfaceTarget}: the nearest back face behind each pixel. The material variants draw them, so the alpha cut,
      * displacement and skinning are the same as in the first draw. Screen-space effects read it as the thickness of the
-     * objects (the `GBUFFER_HAS_BACKFACE` define and `getBackfaceDepth(uv)` of {@link unpackExtension}); SSReflectionPlugin
-     * does. It costs a second draw of the opaque objects; it is freed when no user asks for it.
+     * objects, with the packing of {@link normalDepthTexture} (`unpackDepth(texture2D(backfaceTexture, uv).xy)` of the unpack
+     * snippet); SSReflectionPlugin does. It is not added to {@link unpackExtension}: a shader that reads it declares its own
+     * sampler (declared in every shader of the G-buffer, it slowed passes that do not read it on a Metal GPU). It costs a
+     * second draw of the opaque objects; it is freed when no user asks for it.
      * @param user - any key, the same one to stop asking
      * @param need - false to stop asking
      */
@@ -127,54 +129,63 @@ export class GBufferPlugin
             wrapT: ClampToEdgeWrapping,
         })
         this.backfaceTarget.texture.name = 'gbufferBackfaceNormalDepth'
-        this.unpackExtension.setDirty?.() // GBUFFER_HAS_BACKFACE
         return this.backfaceTarget
     }
 
     protected _disposeBackfaceTarget() {
+        for (const v of this._backVariants.values()) v.dispose()
+        this._backVariants.clear()
+        this._backArrays = new WeakMap()
         if (!this.backfaceTarget) return
         this._viewer?.renderManager.disposeTarget(this.backfaceTarget)
         this.backfaceTarget = undefined
-        this.unpackExtension.setDirty?.()
     }
 
     /**
-     * The second draw of the pass, into {@link backfaceTarget}: the materials of the pass draw the other side, no flags-only
-     * objects (the target has no flags).
+     * The second draw of the pass, into {@link backfaceTarget}: the back-face variants of the materials ({@link _variantOf})
+     * and the shared material draw the other side, no flags-only objects (the target has no flags).
      */
     protected _renderBackfaces(pass: GBufferPluginPass, render: GBufferPluginPass['render'], renderer: Parameters<GBufferPluginPass['render']>[0], deltaTime?: number, maskActive?: boolean) {
         const target = this._getBackfaceTarget()
         if (!target) return
-        const materials = (backfaces: boolean) => {
-            const front = backfaces ? this.normalDepthTexture : undefined
-            for (const m of [this.material, ...this._variants.values()]) {
-                if (!m) continue
-                m.backfaces = backfaces
-                m.frontDepth = front
-            }
+        const front = this.normalDepthTexture
+        for (const v of this._backVariants.values()) v.frontDepth = front
+        const shared = this.material
+        if (shared) {
+            shared.backfaces = true
+            shared.frontDepth = front
         }
         const frontTarget = pass.target, flagsOnly = pass.renderFlagsOnly
         pass.target = () => target
         pass.renderFlagsOnly = false
         this._drawingBackfaces = true
-        materials(true)
         try {
             render(renderer, null, undefined, deltaTime, maskActive)
         } finally {
-            materials(false)
             this._drawingBackfaces = false
+            if (shared) {
+                shared.backfaces = false
+                shared.frontDepth = undefined
+            }
             pass.renderFlagsOnly = flagsOnly
             pass.target = frontTarget
         }
     }
 
     private readonly _variants = new Map<string, GBufferMaterial>()
+    /**
+     * The variants of the back-face render ({@link requestBackfaces}): `backfaces` stays on in them, so each keeps its
+     * program (switching a define in the variants of the first render twice a frame made three.js rebuild the program
+     * parameters of every draw).
+     */
+    private readonly _backVariants = new Map<string, GBufferMaterial>()
     /** The extensions of the shared material the variants were made with (a change drops them). */
     private _variantsBase: MaterialExtension[] = []
     /** Bumped when the variants are dropped: the cached arrays of variants made before are stale. */
     private _variantsGen = 0
     private readonly _keys = new WeakMap<IMaterial, {version: number, exts: MaterialExtension[], key: string}>()
     private readonly _arrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], keys: string[], variants: GBufferMaterial[]}>()
+    private _backArrays = new WeakMap<IMaterial[], {gen: number, sources: IMaterial[], keys: string[], variants: GBufferMaterial[]}>()
 
     /**
      * The key of the variant for a source material: what changes the program of a GBufferMaterial drawing it. Cached
@@ -210,10 +221,11 @@ export class GBufferPlugin
         return (m.userData.renderToDepth ?? m.userData.renderToGBuffer) !== false
     }
 
-    /** The variant for a source material, made the first time its key is seen. */
+    /** The variant for a source material, made the first time its key is seen (a back-face one in the back-face render). */
     protected _variantOf(m: IMaterial): GBufferMaterial {
         const key = this._variantKey(m)
-        let v = this._variants.get(key)
+        const variants = this._drawingBackfaces ? this._backVariants : this._variants
+        let v = variants.get(key)
         if (!v) {
             v = this.createMaterial()
             v.userData.isGBufferMaterial = true
@@ -228,7 +240,7 @@ export class GBufferPlugin
             v.frontDepth = this._drawingBackfaces ? this.normalDepthTexture : undefined
             const exts = [...this.material!.materialExtensions || [], ...m.materialExtensions || []]
             if (exts.length) v.registerMaterialExtensions(exts)
-            this._variants.set(key, v)
+            variants.set(key, v)
         }
         return v
     }
@@ -252,7 +264,8 @@ export class GBufferPlugin
         if (!Array.isArray(m)) return m && this._variantDraws(m) ? this._variantOf(m) : undefined
         if (!m.length || !m.every(x => this._variantDraws(x))) return undefined
         // the same array for the same materials (no new array each frame)
-        const cached = this._arrays.get(m)
+        const arrays = this._drawingBackfaces ? this._backArrays : this._arrays
+        const cached = arrays.get(m)
         // while each entry is the same material with the same key (an entry replaced in place by a material that happens
         // to have the same version, or a material whose extensions changed, needs another variant)
         if (cached && cached.gen === this._variantsGen && cached.sources.length === m.length) {
@@ -261,13 +274,15 @@ export class GBufferPlugin
             if (unchanged) return cached.variants
         }
         const variants = m.map(x => this._variantOf(x))
-        this._arrays.set(m, {gen: this._variantsGen, sources: [...m], keys: m.map(x => this._variantKey(x)), variants})
+        arrays.set(m, {gen: this._variantsGen, sources: [...m], keys: m.map(x => this._variantKey(x)), variants})
         return variants
     }
 
     private _disposeVariants() {
         for (const v of this._variants.values()) v.dispose()
+        for (const v of this._backVariants.values()) v.dispose()
         this._variants.clear()
+        this._backVariants.clear()
         this._variantsGen++
     }
 
@@ -317,14 +332,12 @@ export class GBufferPlugin
             tNormalDepth: ()=>({value: this.normalDepthTexture}),
             tGBufferFlags: ()=>({value: this.flagsTexture}),
             tGBufferDepthTexture: ()=>({value: this.depthTexture}),
-            tGBufferBackface: ()=>({value: this.backfaceTexture}),
         },
         extraDefines: {
             // ['GBUFFER_PACKING']: BasicDepthPacking,
             ['HAS_NORMAL_DEPTH_BUFFER']: ()=>this.normalDepthTexture ? 1 : undefined,
             ['GBUFFER_HAS_DEPTH_TEXTURE']: ()=>this.depthTexture ? 1 : undefined,
             ['GBUFFER_HAS_FLAGS']: ()=>this.flagsTexture ? 1 : undefined,
-            ['GBUFFER_HAS_BACKFACE']: ()=>this.backfaceTexture ? 1 : undefined,
             // ['HAS_FLAGS_BUFFER']: ()=>this.flagsTexture ? 1 : undefined,
             ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.normalDepthTexture ? 1 : undefined,
             // LINEAR_DEPTH: 1, // to tell that the depth is linear. todo; see SSAOPlugin. also add support in DepthBufferPlugin?
