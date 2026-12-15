@@ -200,10 +200,21 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
                 loaded.fieldName = link.fieldName ?? ''
                 loaded.fieldIndex = link.fieldIndex ?? 0
             }
-            // the other fields are loaded by VolumePlugin
-            this.pendingFieldLinks = Object.entries(saved.fields ?? {})
-                .filter(([name, l]: [string, any]) => !this.fields[name] && l?.filePath)
-                .map(([name, l]: [string, any]) => ({name, filePath: l.filePath, fieldName: l.fieldName, fieldIndex: l.fieldIndex}))
+            // the other fields are loaded by VolumePlugin. A clone of a volume loaded before (the asset manager caches
+            // the file) has that volume's fields: one this node did not save, or saved from another file, is dropped
+            const links = (saved.fields ?? {}) as Record<string, any>
+            const sameLink = (d: VolumeData, l: any) => d.filePath === l.filePath &&
+                (d.fieldName || '') === (l.fieldName || '') && (d.fieldIndex || 0) === (l.fieldIndex || 0)
+            for (const [name, d] of Object.entries(this.fields)) {
+                if (d === loaded) continue
+                const l = links[name]
+                if (l?.filePath && sameLink(d, l)) continue
+                d.events.removeEventListener('update', this._onFieldUpdate)
+                delete this.fields[name]
+            }
+            this.pendingFieldLinks = Object.entries(links)
+                .filter(([name, l]) => !this.fields[name] && l?.filePath)
+                .map(([name, l]) => ({name, filePath: l.filePath, fieldName: l.fieldName, fieldIndex: l.fieldIndex}))
             if (saved.activeField && this.fields[saved.activeField]) this.activeField = saved.activeField
             if (saved.material) {
                 // a clone restored for another node of the same file shares the first one's material: its own settings

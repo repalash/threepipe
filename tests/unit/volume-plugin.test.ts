@@ -673,3 +673,37 @@ describe('review fixes (#238, fourth pass)', () => {
         m.dispose()
     })
 })
+
+describe('review fixes (#238, fifth pass)', () => {
+    test('a node restored from a cached volume keeps only the fields it saved, from its own files', () => {
+        const mk = (name: string, filePath: string) => {
+            const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'm'})
+            d.filePath = filePath
+            return d
+        }
+        const density = mk('density', 'scan.nrrd'), temperature = mk('temperature', 'first_t.nrrd'), extra = mk('extra', 'x.nrrd')
+        const first = new VolumeObject([density, temperature, extra])
+        first.activeField = 'density'
+        const second = first.clone()
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'density', fields: {
+            density: {filePath: 'scan.nrrd'},
+            temperature: {filePath: 'second_t.nrrd'},
+        }}
+        second._copyFromEmbedded(saved as any)
+        expect(second.fields.density).toBe(density)
+        expect(second.fields.temperature).toBeUndefined()
+        expect(second.fields.extra).toBeUndefined()
+        expect(second.pendingFieldLinks).toEqual([{name: 'temperature', filePath: 'second_t.nrrd', fieldName: undefined, fieldIndex: undefined}])
+        // the first volume keeps its fields
+        expect(Object.keys(first.fields).sort()).toEqual(['density', 'extra', 'temperature'])
+
+        // a field saved from the same file is kept
+        const third = first.clone()
+        const saved3 = new VolumeObject()
+        saved3.userData.__volumeSettings = {activeField: 'density', fields: {density: {filePath: 'scan.nrrd'}, temperature: {filePath: 'first_t.nrrd'}}}
+        third._copyFromEmbedded(saved3 as any)
+        expect(third.fields.temperature).toBe(temperature)
+        expect(third.pendingFieldLinks).toEqual([])
+    })
+})
