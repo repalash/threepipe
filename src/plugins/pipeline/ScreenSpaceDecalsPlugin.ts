@@ -69,7 +69,8 @@ void main() {
             vec3 p = vec3(dot(decalRows[i * 3], world), dot(decalRows[i * 3 + 1], world), dot(r2, world));
             if (any(greaterThan(abs(p), vec3(0.5)))) continue;
             vec4 params = decalParams[i];
-            float facing = smoothstep(params.y, params.y + 0.15, dot(normal, normalize(r2.xyz)));
+            float facingStart = min(params.y, 0.999); // inside the cosines a surface can have (a narrow maxAngle still reaches 1)
+            float facing = smoothstep(facingStart, min(facingStart + 0.15, 1.0), dot(normal, normalize(r2.xyz)));
             float depthFade = 1.0 - smoothstep(0.4, 0.5, abs(p.z));
             vec4 uvRect = decalUv[i];
             vec4 decal = texture2D(decalAtlas, uvRect.xy + (p.xy + 0.5) * uvRect.zw);
@@ -91,13 +92,18 @@ void main() {
     render(renderer: IWebGLRenderer, writeBuffer?: WebGLRenderTarget | null, readBuffer?: WebGLRenderTarget, deltaTime?: number, maskActive?: boolean) {
         this.needsSwap = this.enabled && this.material.uniforms.decalCount.value > 0
         if (!this.needsSwap) return
+        // the camera's matrix as the G-buffer and the scene were drawn with: the renders update it after beforeRender
+        // (a camera moved by code without updateMatrixWorld)
+        if (this._camera) this.material.uniforms.cameraMatrixWorld.value.copy(this._camera.matrixWorld)
         super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
     }
 
+    private _camera?: ICamera
+
     beforeRender(_: IScene, camera: ICamera, _1: IRenderManager) {
         if (!this.enabled) return
+        this._camera = camera
         this.updateShaderProperties(camera) // projection, near and far, position (the render manager's frame count and size are not used)
-        this.material.uniforms.cameraMatrixWorld.value.copy(camera.matrixWorld)
     }
 }
 

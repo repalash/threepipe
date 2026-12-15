@@ -1,12 +1,12 @@
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiSlider, uiToggle} from 'uiconfig.js'
-import {BufferGeometry, Matrix3, Matrix4, Mesh, Texture, Vector3} from 'three'
+import {BufferGeometry, Matrix3, Matrix4, Mesh, Raycaster, Texture, Vector2, Vector3} from 'three'
 import {JSUndoManager} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {IGeometry, IMaterial, IObject3D, Mesh2, PhysicalMaterial} from '../../core'
 import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import {HotspotLayout, HotspotRect, hotspotUV, isTilingRow} from './helpers/HotspotUV'
-import {edgeBandGeometry, projectDecalGeometry} from './helpers/Decals'
+import {edgeBandGeometry, frontSurfaceHit, projectDecalGeometry} from './helpers/Decals'
 import {HotspotUVPlugin} from './HotspotUVPlugin'
 
 export interface EdgeDecalOptions {
@@ -254,10 +254,18 @@ export class DecalsPlugin extends AViewerPluginSync {
         }
     }
 
+    private _raycaster = new Raycaster()
+
+    /** The frontmost visible mesh under the pointer, see {@link frontSurfaceHit} */
+    private _frontHit(mouse: Vector2) {
+        const viewer = this._viewer
+        return viewer ? frontSurfaceHit(this._raycaster, viewer.scene.mainCamera, viewer.scene.modelRoot, mouse) : undefined
+    }
+
     private _onHit = (e: PickingPluginEventMap['hitObject']) => {
         if (!this.placing || this.isDisabled() || !this.material || e.kind !== 'select') return // clicks only, not hover
-        const hit = e.intersects.intersect
-        if (!hit?.face || !(hit.object as any).isMesh) return
+        const hit = this._frontHit(e.intersects.mouse)
+        if (!hit?.face) return
         let target = hit.object as IObject3D
         while (target.userData.decal && target.parent) target = target.parent as IObject3D // over a decal: on what it is on
         if (!(target as any).isMesh) return

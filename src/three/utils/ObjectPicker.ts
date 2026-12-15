@@ -346,9 +346,9 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
      * (with a hit made by {@link selectableFor}), so all of them behave the same.
      */
     selectHit(hit: HitIntersects | null, event?: {shiftKey?: boolean, ctrlKey?: boolean, metaKey?: boolean}) {
-        const {obj, intersects} = this._hitObject(hit, 'select')
+        const {obj, intersects, consumed} = this._hitObject(hit, 'select')
 
-        if (intersects?.consumed) return
+        if (consumed) return
 
         if (this.multiSelectEnabled && (event?.shiftKey || event?.ctrlKey || event?.metaKey) && obj && this.selectionMode === 'object') {
             // Multi-select toggle: add if not selected, remove if selected. Last clicked is primary (index 0).
@@ -368,13 +368,9 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
     }
 
     private _hitObject(intersects: HitIntersects | null, kind: 'select' | 'hover') {
-        if (intersects) this.dispatchEvent({type: 'hitObject', time: this.time, intersects, kind})
-        else this.dispatchEvent({
-            type: 'hitObject',
-            time: this.time,
-            intersects: {selectedObject: null, intersect: null, intersects: [], mouse: this.mouse.clone()},
-            kind,
-        })
+        // a miss is sent as an empty hit; a listener can consume it too (a click on nothing that keeps the selection)
+        const sent = intersects ?? {selectedObject: null, intersect: null, intersects: [], mouse: this.mouse.clone()}
+        this.dispatchEvent({type: 'hitObject', time: this.time, intersects: sent, kind})
 
         let obj: SelectionObject = intersects?.selectedObject || null
 
@@ -407,7 +403,7 @@ export class ObjectPicker extends EventDispatcher<ObjectPickerEventMap> {
                 break
             }
         }
-        return {obj, intersects}
+        return {obj, intersects, consumed: !!sent.consumed}
     }
 
     /**
