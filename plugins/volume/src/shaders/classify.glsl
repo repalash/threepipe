@@ -16,14 +16,17 @@ uniform vec3 uCropMin;             // crop box in texture coordinates
 uniform vec3 uCropMax;
 #include <vol_value_scale>
 
-#if defined(VOL_LABELS) && VOLUME_MODE == 0
-// labels (material.labelField), composite mode only
+// labels (material.labelField), composite mode only. Nested: VOLUME_MODE is read only with VOL_LABELS (the kernels
+// get it only then, and GLSL has no undefined macro as 0)
+#ifdef VOL_LABELS
+#if VOLUME_MODE == 0
 #define VOL_LABELS_ON
 uniform highp sampler3D uLabelMap; // LabelColorVolume: label colour premultiplied by opacity
 uniform float uLabelReady;
 uniform float uLabelsOnly;         // 1: the label map is the field shown, the labels show alone
 uniform float uLabelOpacity;
 uniform mat4 uLabelTransform;      // texture coordinate to that of the label map (their patient spaces)
+#endif
 #endif
 
 float volSample(vec3 uvw);

@@ -280,3 +280,23 @@ describe('review fixes (#250, sixth pass)', () => {
         plain.dispose()
     })
 })
+
+describe('review of the voxel model refactor (#250)', () => {
+    test('another mode does not build the lighting fields again, unless labels are read in it', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'scan'})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        const key = () => m._derived._opacityParams(d, o).key
+        const composite = key()
+        m.mode = 'mip'
+        expect(key()).toBe(composite)
+        expect(m._derived._opacityParams(d, o).defines.VOLUME_MODE).toBeUndefined()
+        // with labels the mode decides whether they are read
+        m.labelField = 'seg'
+        const mip = key()
+        m.mode = 'composite'
+        expect(key()).not.toBe(mip)
+        expect(m._derived._opacityParams(d, o).defines.VOLUME_MODE).toBe(0)
+        o.dispose()
+    })
+})
