@@ -794,7 +794,8 @@ describe('ProjectedDecalsPlugin placement', () => {
         const mesh = new tp.Mesh2(new PlaneGeometry(1, 1), new tp.PhysicalMaterial())
         mesh.scale.set(20, 1, 1)
         mesh.updateMatrixWorld(true)
-        const hit = (kind: 'select' | 'hover') => (plugin as any)._onHit({kind, time: 0, intersects: {selectedObject: mesh, intersect: {object: mesh, point: new Vector3(), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}, intersects: [], mouse: new tp.Vector2()}})
+        ;(plugin as any)._frontHit = () => ({object: mesh, point: new Vector3(), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}) // the raycast of the viewer
+        const hit = (kind: 'select' | 'hover') => (plugin as any)._onHit({kind, time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}})
         hit('hover')
         expect(added.length).toBe(0)
         hit('select')

@@ -1,4 +1,4 @@
-import {Matrix3, Matrix4, Texture, Vector3, Vector4} from 'three'
+import {Matrix3, Matrix4, Raycaster, Texture, Vector2, Vector3, Vector4} from 'three'
 import {uiButton, uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {JSUndoManager, onChange} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -9,6 +9,7 @@ import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import type {HotspotLayout, HotspotRect} from '../geometry/helpers/HotspotUV'
 import {HotspotUVPlugin} from '../geometry/HotspotUVPlugin'
+import {frontSurfaceHit} from '../geometry/helpers/Decals'
 import {Object3DWidgetsPlugin} from '../extras/Object3DWidgetsPlugin'
 import {DecalProjectorHelper} from '../../three/widgets/DecalProjectorHelper'
 
@@ -144,7 +145,9 @@ uniform sampler2D projectedDecalAtlas;
         if (any(greaterThan(abs(p), vec3(0.5)))) continue;
         vec4 params = projectedDecalParams[i];
         // facing the projector (its +z, the third row of the inverse matrix), with a soft edge; softer toward the ends of the box
-        float facing = smoothstep(params.y, params.y + 0.15, dot(projectedDecalNormal, normalize(r2.xyz)));
+        // the soft edge stays inside the cosines a surface can have, so a narrow maxAngle still reaches full opacity
+        float facingStart = min(params.y, 0.999);
+        float facing = smoothstep(facingStart, min(facingStart + 0.15, 1.0), dot(projectedDecalNormal, normalize(r2.xyz)));
         float depthFade = 1.0 - smoothstep(0.4, 0.5, abs(p.z));
         vec4 uvRect = projectedDecalUv[i];
         vec4 decal = texture2D(projectedDecalAtlas, uvRect.xy + (p.xy + 0.5) * uvRect.zw);
@@ -265,7 +268,7 @@ uniform sampler2D projectedDecalAtlas;
     /** Removes every projector of the scene */
     @uiButton('Remove all projectors', {sendArgs: false})
     removeAll(trackUndo = true) {
-        const projectors = this.projectors()
+        const projectors = this.projectors(true) // hidden ones too, or they come back when shown and are saved
         const parents = projectors.map(p => p.parent!)
         const command = {
             redo: () => projectors.forEach(p => p.removeFromParent()),
@@ -278,11 +281,15 @@ uniform sampler2D projectedDecalAtlas;
     }
 
     /** The visible projectors of the scene */
-    projectors(): IObject3D[] {
+    /** The projectors of the scene: the visible ones (drawn), or all of them with `includeHidden` (to remove or save) */
+    projectors(includeHidden = false): IObject3D[] {
         const list: IObject3D[] = []
-        this._viewer?.scene.modelRoot.traverseVisible((o: IObject3D) => {
+        const collect = (o: IObject3D) => {
             if (o.userData.projectedDecal) list.push(o)
-        })
+        }
+        const root = this._viewer?.scene.modelRoot
+        if (includeHidden) root?.traverse(collect)
+        else root?.traverseVisible(collect)
         return list
     }
 
@@ -309,10 +316,19 @@ uniform sampler2D projectedDecalAtlas;
         this._uniforms.projectedDecalCount.value = count
     }
 
+    private _raycaster = new Raycaster()
+
+    /** The frontmost visible mesh under the pointer, see {@link frontSurfaceHit} */
+    private _frontHit(mouse: Vector2) {
+        const viewer = this._viewer
+        return viewer ? frontSurfaceHit(this._raycaster, viewer.scene.mainCamera, viewer.scene.modelRoot, mouse) : undefined
+    }
+
     private _onHit = (e: PickingPluginEventMap['hitObject']) => {
         if (!this.placing || this.isDisabled() || !this.atlas || e.kind !== 'select') return // clicks only, not hover
-        const hit = e.intersects.intersect
-        if (!hit?.face || !(hit.object as any).isMesh) return
+        // the frontmost surface, not the picker's hit (it can cycle past the selected object, or give none)
+        const hit = this._frontHit(e.intersects.mouse)
+        if (!hit?.face) return
         // the face normal in world space: with the normal matrix, right under a scale that is not uniform
         const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
         this.addProjector(hit.point, normal)
