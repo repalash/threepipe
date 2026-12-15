@@ -102,7 +102,7 @@ Splats are not tone mapped by default: [`KHR_gaussian_splatting`](https://github
 - `toneMapped: false` (default): the `SparkRenderer` is on its own layer (`GaussianSplatOverlayPass.Layer`, 28), which the render pass and the GBuffer pass do not draw. A pipeline pass of the plugin, `GaussianSplatOverlayPass` (`'gsplat'`, after the render and progressive passes, before the screen pass), draws the scene with only that layer into a target of its own (RGBA8, the size of the render), with a `SplatOverlayMaterial`: Spark's shaders and uniforms, the colours in display sRGB, blended in sRGB as they were trained. A splat behind a mesh is not drawn: its depth (at its center) is compared with the depth of `GBufferPlugin` at its pixel, which is why the plugin depends on `GBufferPlugin` (added with it). The screen pass composites the splats over the tone mapped image, in sRGB (an extension with priority -100.5: after `TonemapPlugin`, before outlines), with their alpha on a transparent canvas.
 - `toneMapped: true`: the splats are drawn in the render pass with the meshes (depth test, no depth write), and tone mapped with the scene.
 
-Not tone mapped, the splats also skip the effects that run on the image before tone mapping: bloom, depth of field, SSR, SSAO, vignette, film grain and chromatic aberration. Transparent meshes are not in the GBuffer depth: they do not hide the splats behind them. Helper widgets (the selection box, the transform gizmo, light and camera helpers) are drawn in the render pass and are not in the GBuffer depth either, so the splats are drawn over them; a core stage for widgets after tone mapping is planned (threepipe bug log T131). Set `toneMapped: true` while editing to see the widgets over the splats.
+Not tone mapped, the splats also skip the effects that run on the image before tone mapping: bloom, depth of field, SSR, SSAO, vignette, film grain and chromatic aberration. Transparent meshes are not in the GBuffer depth: they do not hide the splats behind them. Helper widgets (the selection box, the transform gizmo, light and camera helpers) are drawn in the render pass and are not in the GBuffer depth either, so the splats are drawn over them; a core stage for widgets after tone mapping is planned (threepipe bug log T131). Set `toneMapped: true` while editing to see the widgets over the splats. Renders of the scene outside the viewer's pipeline (`snapObject`, offscreen renders) do not draw the splats while they are not tone mapped: the `SparkRenderer` is then only on the layer of the plugin's pass.
 
 The pass draws without the jitter of `SSAAPlugin`, so the splats do not shimmer while `ProgressivePlugin` accumulates, and draws again only in the first frame after a change (the camera, a sort of Spark, a setting, the size), not in the other frames of progressive rendering. `plugin.overlayPass` is the pass, `plugin.overlayActive` says whether it draws the splats.
 
@@ -142,6 +142,10 @@ import {spark, setupSplatObject} from '@threepipe/plugin-gaussian-splatting'
 const text = spark.textSplats({text: 'threepipe'})
 viewer.scene.addObject(setupSplatObject(text))
 ```
+
+Duplicating a splat object (or copy and paste in the editor, `clone()`) makes a `SplatMesh` that shares the splats of the source; they are freed with the last one that uses them.
+
+Spark draws a `SplatMesh` with a uniform scale: with a nonuniform scale of the object or a parent (like `[2, 1, 1]`), the splats are drawn with the average of the three. Spark's covariance splats (`covSplats`) would keep it, but the plugin does not use them; loading a glTF file warns for such nodes.
 
 ## glTF
 

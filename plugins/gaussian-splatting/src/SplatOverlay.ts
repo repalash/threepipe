@@ -212,7 +212,8 @@ export function makeSplatOverlayScreenExtension(texture: {value: WebGLRenderTarg
  * for the splat objects that the camera's layers can see, so the camera has its own layers while Spark's `onBeforeRender`
  * runs.
  *
- * The camera draws without the jitter of `SSAAPlugin` (its view offset), and the target is drawn again only when it can
+ * The camera draws without the jitter of `SSAAPlugin` (the view offset it sets, `userData.__jittered`; a view offset of
+ * the camera itself is kept), and the target is drawn again only when it can
  * have changed: in the first frame after the viewer was set dirty (a camera move, a sort of Spark, a setting, a resize),
  * or for another camera or another size; not in the other frames of progressive rendering.
  */
@@ -290,9 +291,13 @@ export class GaussianSplatOverlayPass extends Pass implements IPipelinePass<'gsp
         const scene = this._scene, camera = this._camera
         if (!this.enabled || !scene || !camera) return
         const target = this._getTarget()
-        // without the jitter of SSAAPlugin: the splats would shimmer while progressive rendering accumulates
+        // without the jitter of SSAAPlugin: the splats would shimmer while progressive rendering accumulates. Only the
+        // view that SSAAPlugin set (it marks the camera `userData.__jittered`, and its view is only the jitter): a view
+        // offset of the camera itself (a part of a larger view, a lens shift) is kept, as the meshes and the GBuffer have
+        // it. When SSAAPlugin keeps a camera's own view under the jitter (bug log T124, repalash/threepipe#366), this
+        // must remove only the sample
         const view = (camera as {view?: PerspectiveCamera['view'] | OrthographicCamera['view']}).view
-        const jittered = !!view?.enabled
+        const jittered = !!view?.enabled && !!camera.userData.__jittered
         if (jittered) {
             view!.enabled = false
             camera.updateProjectionMatrix()

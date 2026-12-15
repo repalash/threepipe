@@ -7,7 +7,7 @@ import type {
     InterleavedBufferAttribute,
     Object3D,
 } from 'threepipe'
-import {Group} from 'threepipe'
+import {Group, Quaternion, Vector3} from 'threepipe'
 import {SplatMesh} from '@sparkjsdev/spark'
 import {createSplatMesh, readSplatData, SH_C0, SH_DEGREE_COEFS, type SplatData} from './splatData'
 import {isSplatMesh, type ISplatObject, setupSplatObject} from './splatObject'
@@ -166,6 +166,27 @@ export class GLTFGaussianSplattingImport implements GLTFLoaderPlugin {
         if ((def.projection ?? 'perspective') !== 'perspective') warn(`projection "${def.projection}" is not supported, rendered with "perspective"`)
         if ((def.sortingMethod ?? 'cameraDistance') !== 'cameraDistance') warn(`sortingMethod "${def.sortingMethod}" is not supported, sorted with the setting of the plugin`)
         return def
+    }
+
+    /**
+     * Warns for splats with a nonuniform scale in the scene of the file (their node or a parent node): Spark 2.4 draws a
+     * `SplatMesh` with the average of the three scales of its world transform, unless the splats are covariance splats
+     * (`covSplats`, with `ExtSplats`, and a `SparkRenderer` with `covSplats`), which the plugin does not use.
+     */
+    afterRoot(result: {scene?: Object3D, scenes?: Object3D[]}): null {
+        if (!this._active()) return null
+        const position = new Vector3(), quaternion = new Quaternion(), scale = new Vector3()
+        for (const scene of result.scenes ?? (result.scene ? [result.scene] : [])) {
+            scene.updateMatrixWorld(true)
+            scene.traverse((o) => {
+                if (!isSplatMesh(o)) return
+                o.matrixWorld.decompose(position, quaternion, scale)
+                const s = [Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z)]
+                if (Math.max(...s) > Math.min(...s) * (1 + 1e-4))
+                    this._warn(`GLTFGaussianSplattingImport: "${o.name}" has a nonuniform scale (${s.map(v => +v.toFixed(4)).join(', ')}): its splats are drawn with the average scale (Spark draws a SplatMesh with a uniform scale)`)
+            })
+        }
+        return null
     }
 
     createNodeMesh(nodeIndex: number): Promise<any> | null {

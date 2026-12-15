@@ -35,6 +35,10 @@ Release candidate of the three.js r187 upgrade lane, under the npm dist-tag `thr
 
 ### Fixed
 
+- Duplicating a splat object (or copy and paste in the editor) made an empty `SplatMesh`: the clone shares the splats of the source, freed with the last `SplatMesh` that uses them
+- The bounds of splats loaded with level of detail (the `lod` import option) were empty, so `autoCenter`, `autoScale` and fit to view did nothing: they are the bounds of the level of detail tree
+- The splat pass kept a camera's own view offset (a part of a larger view, a lens shift) out of the splats: it now removes only the jitter of `SSAAPlugin` (`userData.__jittered`)
+- glTF: a warning for splat nodes with a nonuniform scale, which Spark draws with the average scale
 - The bounds of a `SplatMesh` made in code from a `PackedSplats` (like Spark's `textSplats`) were empty until Spark rendered it: they used `SplatMesh.numSplats`, which Spark sets when rendering, instead of the count of the splats
 
 ### Removed

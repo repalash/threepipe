@@ -196,6 +196,52 @@ describe('splat object: picking, bounds, saving', {timeout}, () => {
         o.userData.rootPath = 'https://example.com/scene.rad'
         expect(gs.splatGltfExportMode(o, 'always')).toBe('url')
     })
+    test('loaded with level of detail (only the tree is kept): the box of the tree', async() => {
+        const packed = new spark.PackedSplats()
+        const lod = new spark.PackedSplats()
+        lod.pushSplat(new tp.Vector3(-1, 0, 0), new tp.Vector3(0.01, 0.01, 0.01), new tp.Quaternion(), 1, new tp.Color())
+        lod.pushSplat(new tp.Vector3(3, 2, 1), new tp.Vector3(0.01, 0.01, 0.01), new tp.Quaternion(), 1, new tp.Color())
+        packed.lodSplats = lod
+        const o = gs.setupSplatObject(new spark.SplatMesh({packedSplats: packed}))
+        await o._loadingPromise
+        expect(packed.getNumSplats()).toBe(0)
+        const b = new tp.Box3B().expandByObject(o, true, true)
+        expect([b.min.toArray(), b.max.toArray()]).toEqual([[-1, 0, 0], [3, 2, 1]])
+    })
+    test('clone (duplicate, copy and paste): the same splats, shared, disposed with the last user', async() => {
+        const o = gs.setupSplatObject(splatMesh([[-2, 0, 0], [2, 1, 0]]))
+        await o._loadingPromise
+        o.position.set(1, 2, 3)
+        o.opacity = 0.5
+        o.recolor.set(1, 0, 0)
+        o.userData.rootPath = 'https://example.com/a.spz'
+        const c = o.clone(true) as any
+        expect(c).toBeInstanceOf(spark.SplatMesh)
+        expect(c).not.toBe(o)
+        expect(c.isGaussianSplatObject).toBe(true)
+        expect(c.packedSplats).toBe(o.packedSplats)
+        expect(c.position.toArray()).toEqual([1, 2, 3])
+        expect(c.opacity).toBe(0.5)
+        expect(c.recolor.toArray()).toEqual([1, 0, 0])
+        expect(c.userData.rootPath).toBe('https://example.com/a.spz')
+        expect(c.userData.userSelectable).toBe(true)
+        await c._loadingPromise
+        const b = new tp.Box3B().expandByObject(c, true, true)
+        const b0 = new tp.Box3B().expandByObject(o, true, true)
+        expect(b.min.toArray()).toEqual(b0.min.toArray())
+        expect(b.max.toArray()).toEqual(b0.max.toArray())
+        // the shared splats are freed only with the last SplatMesh that uses them
+        const packed = o.packedSplats!
+        const free = vi.spyOn(packed, 'dispose')
+        const c2 = c.clone(true) as any
+        expect(c2.packedSplats).toBe(packed)
+        c.dispose()
+        o.dispose()
+        expect(packed.getNumSplats()).toBe(2)
+        c2.dispose()
+        expect(free).toHaveBeenCalledTimes(3)
+        expect(packed.packedArray).toBeFalsy()
+    })
     test('an object without splats has an empty box, not cached', () => {
         const o = gs.setupSplatObject(splatMesh([]))
         const b = new tp.Box3B().expandByObject(o, true, true)
@@ -538,6 +584,7 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         // jitter of SSAAPlugin: drawn without it, the camera keeps it
         const projection = camera.projectionMatrix.clone()
         camera.setViewOffset(100, 100, 0.5, 0.25, 100, 100)
+        camera.userData.__jittered = true // as SSAAPlugin marks its jitter
         const jittered = camera.projectionMatrix.clone()
         frame(3)
         expect(drawn).toHaveLength(1) // the same projection without the jitter
@@ -551,6 +598,16 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(drawn[1].projection.equals(projection)).toBe(true)
         expect(camera.projectionMatrix.equals(jittered)).toBe(true)
         camera.clearViewOffset()
+        delete camera.userData.__jittered
+        // a view offset of the camera itself (a part of a larger view, not SSAAPlugin's): kept, as the meshes have it
+        camera.setViewOffset(200, 100, 100, 0, 100, 100)
+        const cropped = camera.projectionMatrix.clone()
+        frame(0)
+        expect(drawn).toHaveLength(3)
+        expect(drawn[2].projection.equals(cropped)).toBe(true)
+        expect(camera.view.enabled).toBe(true)
+        camera.clearViewOffset()
+        drawn.pop()
         // a new frame after setDirty, a setting, another size, another camera
         frame(0)
         expect(drawn).toHaveLength(3)

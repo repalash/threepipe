@@ -487,6 +487,22 @@ describe('KHR_gaussian_splatting import', {timeout}, () => {
         expect(r.objects[0].isPoints).toBe(true)
         expect(r.warnings[0]).toMatch(/different counts/)
     })
+    test('a splat node with a nonuniform scale (Spark draws the average scale): a warning', async() => {
+        const attributes: any = {
+            'POSITION': [new Float32Array([0, 0, 0, 1, 1, 1]), 3],
+            [A + 'ROTATION']: [new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]), 4],
+            [A + 'SCALE']: [new Float32Array(6).fill(0.1), 3],
+            [A + 'OPACITY']: [new Float32Array([1, 1]), 1],
+            [A + 'SH_DEGREE_0_COEF_0']: [new Float32Array(6), 3],
+        }
+        const warnings: string[] = []
+        await importGlb(splatGlb([{attributes}], {nodes: [{mesh: 0, name: 'stretched', scale: [2, 1, 1]}]}), warnings)
+        expect(warnings.filter(w => /nonuniform scale/.test(w))).toHaveLength(1)
+        expect(warnings.join()).toMatch(/"stretched" has a nonuniform scale \(2, 1, 1\)/)
+        const uniform: string[] = []
+        await importGlb(splatGlb([{attributes}], {nodes: [{mesh: 0, name: 'even', scale: [2, 2, 2]}]}), uniform)
+        expect(uniform.filter(w => /nonuniform/.test(w))).toHaveLength(0)
+    })
     test('a mesh used by two nodes: a splat object each; a mesh with a splat and a triangle primitive: a group', async() => {
         const attributes: any = {
             'POSITION': [new Float32Array([0, 0, 0, 1, 1, 1, 0, 1, 0]), 3],
