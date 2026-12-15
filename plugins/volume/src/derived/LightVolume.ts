@@ -3,7 +3,7 @@ import {
     HalfFloatType,
     LinearFilter,
     Matrix3,
-    RedFormat,
+    RGFormat,
     UnsignedByteType,
     Vector3,
     WebGL3DRenderTarget,
@@ -32,11 +32,13 @@ export interface LightVolumeParams extends VolumeOpacityParams {
 
 // One slice: the optical depth toward the light at each voxel is the one at the point one slice closer to the light
 // (bilinear in the previous slice; light from outside the box is unshadowed), plus the one of the segment between.
-// Stored encoded (lightDepth.ts), in the slices and in the volume.
+// Each texel holds the transmittance (r) and the optical depth (g, encoded: lightDepth.ts). Filtered, r averages the
+// light that gets through (a penumbra half lit is half the light) but is 0 in dense media; g keeps those. The light
+// read back is the larger of the two (volLightDepth).
 const stepKernel = `
 ${opacityKernelGLSL}
 ${lightDepthGLSL}
-uniform sampler2D uPrev;      // optical depth of the previous slice, toward the light (encoded)
+uniform sampler2D uPrev;      // the previous slice, toward the light
 uniform int uFirst;           // 1 for the first slice, on the side of the light
 uniform int uSlice;           // index of this slice along the sweep axis
 uniform vec3 uStep;           // one slice toward the light, in light grid voxels (permuted axes, |z| = 1)
@@ -44,18 +46,18 @@ uniform ivec3 uGrid;          // light grid size (permuted axes)
 uniform mat3 uToTexture;      // permuted light grid coordinate / grid size -> texture coordinate
 uniform float uStepLength;    // length of uStep in opacity unit distances
 vec4 kernel(ivec3 p) {
-    if (uFirst == 1) return vec4(volEncodeLightDepth(0.0));
+    if (uFirst == 1) return vec4(1.0, volEncodeLightDepth(0.0), 0.0, 0.0);
     vec3 pos = vec3(vec2(p.xy) + 0.5, float(uSlice) + 0.5);
     vec3 q = pos + uStep;
     float prev = 0.0;
     vec2 g = vec2(uGrid.xy);
-    if (q.x > 0.0 && q.y > 0.0 && q.x < g.x && q.y < g.y) prev = volDecodeLightDepth(texture(uPrev, q.xy / g).r);
+    if (q.x > 0.0 && q.y > 0.0 && q.x < g.x && q.y < g.y) prev = volLightDepth(texture(uPrev, q.xy / g).rg);
     // two samples on the segment, each for half of it, in opacity unit distances
     float len = 0.5 * uStepLength;
     vec3 gs = vec3(uGrid);
     float tau = volOpticalDepth(volOpacity(uToTexture * ((pos + 0.25 * uStep) / gs)), len) +
                 volOpticalDepth(volOpacity(uToTexture * ((pos + 0.75 * uStep) / gs)), len);
-    return vec4(volEncodeLightDepth(prev + tau));
+    return vec4(exp(-(prev + tau)), volEncodeLightDepth(prev + tau), 0.0, 0.0);
 }
 `
 
@@ -81,7 +83,7 @@ class LightPropagation {
         if (!this._ping || this._ping.width !== w || this._ping.height !== h) {
             this._ping?.dispose()
             this._pong?.dispose()
-            const opts = {format: RedFormat, type: this.sliceType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false}
+            const opts = {format: RGFormat, type: this.sliceType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false}
             this._ping = new WebGLRenderTarget(w, h, opts)
             this._pong = new WebGLRenderTarget(w, h, opts)
         }
@@ -109,9 +111,10 @@ class LightPropagation {
 
 /**
  * The light that reaches each point of a volume from one light, through the volume, for shadows of the volume on
- * itself. It holds the optical depth τ toward the light (the transmittance is exp(-τ)), stored as `1 / (1 + k τ)`
- * ({@link encodeLightDepth}): 8 bits then keep dense media (a cloud core) that a stored transmittance would round to
- * no light, which the softer orders of multiple scattering still see. Built on the GPU by sweeping slices from the side of the light, each from the
+ * itself. Each voxel holds the transmittance toward the light (red) and the optical depth τ, stored as `1 / (1 + k τ)`
+ * ({@link encodeLightDepth}, green). Filtered, the transmittance averages the light that gets through, right in a
+ * penumbra, but 8 bits round it to no light past τ ≈ 5.5; the optical depth keeps dense media (a cloud core), which the
+ * softer orders of multiple scattering still see. The light is the larger of the two. Built on the GPU by sweeping slices from the side of the light, each from the
  * previous one (light propagation, as in Ropinski et al., "Interactive Volumetric Lighting Simulating Scattering and
  * Shadowing", 2010), so it costs a few reads per voxel whatever the size. The slices go along the axis closest to
  * the light direction, so the texture is stored with its axes permuted: look it up with {@link permutation}.
@@ -161,7 +164,8 @@ export class LightVolume extends DerivedField {
 
     get gpuBytes() {
         const [x, y, z] = this._size
-        return ((this._front ? 1 : 0) + (this._back ? 1 : 0)) * x * y * z
+        // two bytes a voxel (transmittance and optical depth)
+        return ((this._front ? 1 : 0) + (this._back ? 1 : 0)) * x * y * z * 2
     }
 
     /**
@@ -225,7 +229,7 @@ export class LightVolume extends DerivedField {
         const dirLen = Math.hypot(dir[0], dir[1], dir[2]) || 1
         this._offset.set(dir[0] / dirLen / grid[0], dir[1] / dirLen / grid[1], dir[2] / dirLen / grid[2]).multiplyScalar(this.bias)
 
-        this._back = this._makeTarget(this._back, this._size, {format: RedFormat, type: UnsignedByteType, linear: true, name: 'light-volume'})
+        this._back = this._makeTarget(this._back, this._size, {format: RGFormat, type: UnsignedByteType, linear: true, name: 'light-volume'})
         const ext = renderer.extensions
         const sliceType = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float') ? HalfFloatType : UnsignedByteType
         if (!this._step) this._step = new VolumeKernel({
