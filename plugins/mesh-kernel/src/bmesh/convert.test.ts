@@ -4,6 +4,7 @@ import {AttrDomain, AttrName, ElemFlag, SelectMode} from '../constants'
 import {bmFromMesh, bmToMesh} from './convert'
 import {edgeIsManifold, radialLength} from './structure'
 import {BMFace} from './types'
+import {selectAll, selectNone} from './marking'
 
 function cubeMesh(): MeshData {
     const s = 0.5
@@ -85,15 +86,25 @@ describe('round trip', () => {
         expect([...got.data].map(v => +v.toFixed(5))).toEqual(expected.map(v => +v.toFixed(5)))
     })
 
+    // a selection as Blender writes one: a selected face's edges and vertices are selected, and an edge's vertices
+    const consistentSelection = (mesh: MeshData) => {
+        const sv = mesh.attributes.ensure(AttrName.selectVert, AttrDomain.Point, 'bool')
+        const se = mesh.attributes.ensure(AttrName.selectEdge, AttrDomain.Edge, 'bool')
+        const sf = mesh.attributes.ensure(AttrName.selectFace, AttrDomain.Face, 'bool')
+        sf.data[4] = 1
+        for (let c = mesh.faceOffsets[4]; c < mesh.faceOffsets[5]; c++) {
+            sv.data[mesh.cornerVerts[c]] = 1
+            se.data[mesh.cornerEdges[c]] = 1
+        }
+        const e = 2
+        se.data[e] = 1
+        sv.data[mesh.edgeVerts[e * 2]] = sv.data[mesh.edgeVerts[e * 2 + 1]] = 1
+        return {sv, se, sf}
+    }
+
     it('preserves selection flags on all three domains', () => {
         const before = cubeMesh()
-        const sv = before.attributes.ensure(AttrName.selectVert, AttrDomain.Point, 'bool')
-        const se = before.attributes.ensure(AttrName.selectEdge, AttrDomain.Edge, 'bool')
-        const sf = before.attributes.ensure(AttrName.selectFace, AttrDomain.Face, 'bool')
-        sv.data[0] = 1
-        sv.data[3] = 1
-        se.data[2] = 1
-        sf.data[4] = 1
+        const {sv, se, sf} = consistentSelection(before)
         before.select.mode = SelectMode.Edge | SelectMode.Face
 
         const after = bmToMesh(bmFromMesh(before))
@@ -104,6 +115,25 @@ describe('round trip', () => {
         expect([...after.attributes.require(AttrName.selectFace, AttrDomain.Face, 'bool').data])
             .toEqual([...sf.data])
         expect(after.select.mode).toBe(SelectMode.Edge | SelectMode.Face)
+    })
+
+    it('counts the selection it imports, as BM_*_select_set does (Codex)', () => {
+        const mesh = cubeMesh()
+        const {sv, se, sf} = consistentSelection(mesh)
+        const bm = bmFromMesh(mesh)
+        const count = (a: ArrayLike<number>) => Array.from(a).filter(Boolean).length
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([count(sv.data), count(se.data), count(sf.data)])
+        selectNone(bm)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([0, 0, 0])
+        selectAll(bm)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([bm.totvert, bm.totedge, bm.totface])
+    })
+
+    it('a selected face selects its edges and vertices, as BM_face_select_set does', () => {
+        const mesh = cubeMesh()
+        mesh.attributes.ensure(AttrName.selectFace, AttrDomain.Face, 'bool').data[4] = 1
+        const bm = bmFromMesh(mesh)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([4, 4, 1])
     })
 
     it('preserves sharp edges and flat faces, which BMesh stores inverted as smooth flags', () => {
