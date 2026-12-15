@@ -49,6 +49,8 @@ A projector is any object with `userData.projectedDecal`:
 | `opacity` | 1 | |
 | `maxAngle` | 70 | surfaces turned more than this (degrees) from the box's +z get no decal, with a soft edge |
 | `roughness` | -1 | the roughness where the decal is, -1 keeps the surface's |
+| `screen` | false | drawn over the lit image by [ScreenSpaceDecalsPlugin](./ScreenSpaceDecalsPlugin) instead of in the materials |
+| `blend` | `'alpha'` | in screen mode: `'alpha'` paints over, `'multiply'` darkens |
 
 Its world matrix is the box: -0.5 to 0.5 on each axis, scaled by the object's scale (width, height, depth), the decal
 projected along -z. `addProjector` makes one (an `Object3D` in the scene's model root, with undo), as wide as `size`,

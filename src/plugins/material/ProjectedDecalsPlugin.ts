@@ -22,6 +22,13 @@ export interface ProjectedDecalSettings {
     maxAngle?: number
     /** Roughness where the decal is (wet paint, a stain), or -1 to keep the surface's. Default -1. */
     roughness?: number
+    /**
+     * Drawn by {@link ScreenSpaceDecalsPlugin} over the lit image (any opaque surface, not lit) instead of in the
+     * materials. Default false.
+     */
+    screen?: boolean
+    /** In screen mode: `'alpha'` paints over the lit color, `'multiply'` darkens it (dirt, stains). Default `'alpha'`. */
+    blend?: 'alpha' | 'multiply'
 }
 
 /** Projectors drawn per material: 5 vec4 uniforms each */
@@ -37,7 +44,7 @@ export function packProjectedDecal(matrixWorld: Matrix4, rect: HotspotRect, flip
     // uv = offset + (box xy + 0.5) * scale; the rectangle is from the top left of the image
     if (flipY) out.uv.set(rect.x, 1 - rect.y - rect.h, rect.w, rect.h)
     else out.uv.set(rect.x, rect.y + rect.h, rect.w, -rect.h)
-    out.params.set(settings.opacity ?? 1, Math.cos((settings.maxAngle ?? 70) * Math.PI / 180), settings.roughness ?? -1, 0)
+    out.params.set(settings.opacity ?? 1, Math.cos((settings.maxAngle ?? 70) * Math.PI / 180), settings.roughness ?? -1, settings.blend === 'multiply' ? 1 : 0)
     return out
 }
 
@@ -55,7 +62,8 @@ export function packProjectedDecal(matrixWorld: Matrix4, rect: HotspotRect, flip
  *
  * The atlas is a texture with alpha and a layout (as {@link HotspotUVPlugin}): {@link setAtlas}, or
  * {@link useMaterial} with the material of {@link DecalsPlugin}. A material opts out with
- * `userData.projectedDecals = false`. With {@link Object3DWidgetsPlugin}, each projector shows its box (a
+ * `userData.projectedDecals = false`. Projectors with `screen: true` are drawn by {@link ScreenSpaceDecalsPlugin} instead.
+ * With {@link Object3DWidgetsPlugin}, each projector shows its box (a
  * {@link DecalProjectorHelper}); a click on it selects the projector, to move, turn or scale it.
  *
  * @category Plugins
@@ -240,7 +248,10 @@ uniform sampler2D projectedDecalAtlas;
         new Matrix4().makeBasis(xr, yr, z).decompose(projector.position, projector.quaternion, projector.scale)
         projector.position.copy(point)
         projector.scale.set(width, height, settings.depth ?? Math.max(width, height) * 0.5)
-        projector.userData.projectedDecal = {rect: rectIndex, opacity: settings.opacity ?? 1, maxAngle: settings.maxAngle ?? 70, roughness: settings.roughness ?? -1} as ProjectedDecalSettings
+        projector.userData.projectedDecal = {
+            rect: rectIndex, opacity: settings.opacity ?? 1, maxAngle: settings.maxAngle ?? 70, roughness: settings.roughness ?? -1,
+            ...settings.screen ? {screen: true, blend: settings.blend ?? 'alpha'} : {},
+        } as ProjectedDecalSettings
 
         const root = this._viewer?.scene.modelRoot
         const command = {
@@ -283,7 +294,7 @@ uniform sampler2D projectedDecalAtlas;
             this._uniforms.projectedDecalCount.value = 0
             return
         }
-        const projectors = this.projectors()
+        const projectors = this.projectors().filter(o => !(o.userData.projectedDecal as ProjectedDecalSettings).screen) // screen ones: ScreenSpaceDecalsPlugin
         if (projectors.length > MAX_PROJECTED_DECALS && !this._warned) {
             this._warned = true
             viewer.console.warn(`ProjectedDecalsPlugin: ${projectors.length} projectors, only the first ${MAX_PROJECTED_DECALS} are drawn`)

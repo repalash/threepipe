@@ -15,6 +15,8 @@ import {
     PhysicalMaterial,
     PickingPlugin,
     ProjectedDecalsPlugin,
+    ScreenSpaceDecalsPlugin,
+    UnlitMaterial,
     SphereGeometry,
     SRGBColorSpace,
     ThreeViewer,
@@ -49,6 +51,7 @@ async function init() {
         plugins: [PickingPlugin, UndoManagerPlugin, TransformControlsPlugin, Object3DWidgetsPlugin, LoadingScreenPlugin],
     })
     const decals = viewer.addPluginSync(ProjectedDecalsPlugin)
+    viewer.addPluginSync(ScreenSpaceDecalsPlugin) // draws the projectors in screen mode over the lit image
     decals.setAtlas(createAtlas(), layout)
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
@@ -69,6 +72,10 @@ async function init() {
     add(new BoxGeometry(1.6, 1.2, 1.2), '#7d8fa3', -1.9, 0.6, -0.8)
     add(new CylinderGeometry(0.6, 0.6, 1.6, 48), '#b48a6a', 2.4, 0.8, -1.4)
     add(new TorusKnotGeometry(0.4, 0.14, 160, 24), '#6f8f6f', -0.6, 0.9, -1.7, 0.3)
+    // an unlit box: the material extension does not reach it, a screen space decal does
+    const unlit = new Mesh2(new BoxGeometry(1, 0.8, 1) as BufferGeometry as IGeometry, new UnlitMaterial({color: '#e9c46a'}))
+    unlit.position.set(2.6, 0.4, 1.4)
+    viewer.scene.addObject(unlit)
 
     // Projectors: a box each, its +z out of the surface
     const at = (rect: string, point: Vector3, normal: Vector3, size: number, rotation = 0) =>
@@ -79,6 +86,8 @@ async function init() {
     at('target', new Vector3(-0.6, 0.9, -1.3), new Vector3(0, 0, 1), 0.9)
     at('arrow', new Vector3(-2.6, 0, 1.6), new Vector3(0, 1, 0), 1.2, -Math.PI / 2)
     at('label', new Vector3(-1.9, 1.2, -0.8), new Vector3(0, 1, 0), 1.4)
+    // screen space: a stain multiplied over the unlit box and the floor around it
+    decals.addProjector(new Vector3(2.6, 0.8, 1.4), new Vector3(0, 1, 0), {rect: layout.rects.findIndex(r => r.name === 'splat'), size: 2, screen: true, blend: 'multiply', trackUndo: false})
     decals.decalRect = layout.rects.findIndex(r => r.name === 'target')
 
     const camera = viewer.scene.mainCamera
@@ -87,7 +96,14 @@ async function init() {
     camera.setDirty?.()
 
     // Move: the splat slides over the sphere and the floor, nothing is rebuilt
-    const state = {move: false}
+    const state = {
+        move: false,
+        get screenSplat() { return !!splat.userData.projectedDecal.screen },
+        set screenSplat(v: boolean) { // the same projector in the materials (lit) or over the image (not lit)
+            splat.userData.projectedDecal.screen = v
+            viewer.setDirty()
+        },
+    }
     const start = splat.position.clone()
     viewer.addEventListener('preFrame', () => {
         if (!state.move) return
@@ -101,11 +117,13 @@ async function init() {
         description: [
             'Projected decals: each orange box is a projector, and every material inside it shows a stamp of the atlas, mixed into its color before the lighting. One projector covers the floor and the sphere at once; no decal geometry is made.',
             'Click a box to select it and move, turn or scale it with the gizmo: the decal follows for free. Place projectors adds one where you click.',
+            'Screen space decals (ScreenSpaceDecalsPlugin) are drawn over the lit image from the G-buffer: they reach any surface, like the unlit yellow box with its stain, but are not lit. "Splat in screen space" switches the red splat to compare.',
         ],
         actions: [
             {type: 'checkbox', label: 'Place projectors (click)', icon: 'sparkles', property: [decals, 'placing']},
             {type: 'dropdown', label: 'Decal', property: [decals, 'decalRect'], children: layout.rects.map((r, i) => ({label: r.name!, value: i}))},
             {type: 'checkbox', label: 'Move the splat', icon: 'refresh-cw', property: [state, 'move']},
+            {type: 'checkbox', label: 'Splat in screen space', icon: 'layers', property: [state, 'screenSplat']},
             {type: 'checkbox', label: 'Show boxes', icon: 'box', property: [widgets, 'enabled']},
             {type: 'checkbox', label: 'Decals', icon: 'image', property: [decals, 'enabled']},
         ],

@@ -667,3 +667,32 @@ describe('ProjectedDecalsPlugin enabled', () => {
         expect(dirty).toBe(2)
     })
 })
+
+describe('ScreenSpaceDecalsPlugin', () => {
+    test('screen projectors: blend mode packed in params.w, settings kept by addProjector', () => {
+        const out = {rows: [new tp.Vector4(), new tp.Vector4(), new tp.Vector4()], uv: new tp.Vector4(), params: new tp.Vector4()}
+        tp.packProjectedDecal(new Matrix4(), {x: 0, y: 0, w: 1, h: 1}, true, {screen: true, blend: 'multiply'}, out)
+        expect(out.params.w).toBe(1)
+        tp.packProjectedDecal(new Matrix4(), {x: 0, y: 0, w: 1, h: 1}, true, {screen: true}, out)
+        expect(out.params.w).toBe(0)
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture())
+        const p = plugin.addProjector(new Vector3(), new Vector3(0, 1, 0), {screen: true, blend: 'multiply', trackUndo: false})
+        expect(p.userData.projectedDecal.screen).toBe(true)
+        expect(p.userData.projectedDecal.blend).toBe('multiply')
+        expect(plugin.addProjector(new Vector3(), new Vector3(0, 1, 0), {trackUndo: false}).userData.projectedDecal.screen).toBeUndefined()
+    })
+
+    test('the pass runs after the render and before the tone mapping, needs the render', () => {
+        const pass = new tp.ScreenSpaceDecalsPass('screenSpaceDecals')
+        expect(pass.after).toContain('render')
+        expect(pass.before).toContain('screen')
+        // no projector: nothing drawn and no swap, but still enabled (beforeRender runs only on enabled passes)
+        let drawn = 0
+        const renderer = {renderWithModes: (_: any, fn: () => void) => { drawn++; fn() }} as any
+        pass.render(renderer, null, undefined)
+        expect(pass.enabled).toBe(true)
+        expect(pass.needsSwap).toBe(false)
+        expect(drawn).toBe(0)
+    })
+})
