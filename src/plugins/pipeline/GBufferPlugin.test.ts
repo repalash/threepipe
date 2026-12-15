@@ -369,7 +369,7 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
         expect(v.defines.GBUFFER_BACKFACES).toBe(1)
         expect(v.uniforms.tFrontDepth.value).toBe(front)
         expect(v.uniforms.frontDepthSize.value.toArray()).toEqual([640, 480])
-        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('if(backZ<frontLinear*frontLinear-2e-4)discard;')
+        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('if(backZ<frontSqrt*frontSqrt*(1.0-2e-3)-frontSqrt*1.25e-4)discard;')
         v.backfaces = false
         v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
         expect(v.defines.GBUFFER_BACKFACES).toBeUndefined()
