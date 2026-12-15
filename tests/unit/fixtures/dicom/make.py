@@ -136,6 +136,23 @@ ds.save_as('enhanced_time.dcm', enforce_file_format=True)
 # not read by ITK (one volume per file there): the test checks the values of each time point
 assert pydicom.dcmread('enhanced_time.dcm').PerFrameFunctionalGroupsSequence[0].FrameContentSequence[0]['TemporalPositionIndex'].VR == 'UL'
 
+# RT Dose multi-frame: the plane positions from the GridFrameOffsetVector (PS3.3 C.8.8.3.2), the standard's example:
+# origin (4, 5, 6), planes at z 6, 8, 10, given relative ([0, 2, 4], option a) and as patient z ([6, 8, 10], option b,
+# only with the orientation (1, 0, 0, 0, 1, 0)). Each frame holds its plane number.
+from pydicom.uid import RTDoseStorage
+for name, offsets in [('rtdose_rel.dcm', [0.0, 2.0, 4.0]), ('rtdose_abs.dcm', [6.0, 8.0, 10.0])]:
+    ds = base(RTDoseStorage, generate_uid(), ExplicitVRLittleEndian)
+    ds.Modality = 'RTDOSE'
+    ds.NumberOfFrames = 3
+    ds.FrameIncrementPointer = 0x3004000C
+    ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 16, 15, 0
+    ds.ImagePositionPatient = [4.0, 5.0, 6.0]
+    ds.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
+    ds.PixelSpacing = [1, 1]
+    ds.GridFrameOffsetVector = offsets
+    ds.PixelData = np.stack([np.full((NY, NX), z) for z in range(3)]).astype(np.uint16).tobytes()
+    ds.save_as(name, enforce_file_format=True)
+
 # the same CT series in the compressed lossless transfer syntaxes, written by GDCM (pip install python-gdcm): the
 # browser test decodes them with the codecs fetched on demand and compares with 'ct'
 try:
