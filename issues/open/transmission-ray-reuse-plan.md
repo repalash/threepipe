@@ -1,6 +1,6 @@
 # Real-time rough glass: denoise by reusing neighbouring rays
 
-Status: plan, waiting for approval. Follows repalash/threepipe#350.
+Status: plan, waiting for approval. Follows repalash/threepipe#350 (merged).
 
 ## Why
 
