@@ -921,3 +921,39 @@ describe('review fixes (#244, third pass)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#243, fourth pass)', () => {
+    test('block ranges of a 32-bit field past the half float range stay conservative', () => {
+        const d = new VolumeData({data: new Float32Array([70000, 71000, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        expect(d.textureOutsideUnitRange).toBe(true)
+        const type = (exts: string[]) => {
+            const mm = new MinMaxBlocks(d, 8)
+            ;(mm as any)._createPasses({extensions: {has: (n: string) => exts.includes(n)}})
+            const r = [(mm as any)._type, mm.openEnds]
+            mm.dispose()
+            return r
+        }
+        expect(type(['EXT_color_buffer_float'])).toEqual([FloatType, false])
+        // half floats cannot hold 70000: 8 bits with open ends
+        expect(type(['EXT_color_buffer_half_float'])).toEqual([UnsignedByteType, true])
+        const h = new VolumeData({data: new Float32Array([2, 3, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        const mm = new MinMaxBlocks(h, 8)
+        ;(mm as any)._createPasses({extensions: {has: (n: string) => n === 'EXT_color_buffer_half_float'}})
+        expect((mm as any)._type).toBe(HalfFloatType)
+        mm.dispose()
+    })
+})
+
+describe('review fixes (#244, fourth pass)', () => {
+    test('changing the interpolation builds the lighting fields again', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const p1 = (m as any)._opacityParams(d)
+        expect(p1.filter).toBe('linear')
+        m.interpolate = false
+        const p2 = (m as any)._opacityParams(d)
+        expect(p2.filter).toBe('nearest')
+        expect(opacityParamsKey(p2)).not.toBe(opacityParamsKey(p1))
+        m.dispose()
+    })
+})
