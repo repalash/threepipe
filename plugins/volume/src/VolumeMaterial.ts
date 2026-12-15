@@ -492,6 +492,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     private _aoVolumes = new Map<VolumeData | IObject3D, AmbientOcclusionVolume>()
     // the shadow light of each volume object (none: no shadow, as for a light at its centre); set by updateDerived
     private _shadowLights = new Map<IObject3D, {type: number, index: number} | null>()
+    // the occlusion entry each object was last built with (_aoKey)
+    private _aoActiveKeys = new WeakMap<IObject3D, VolumeData | IObject3D>()
     // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
     private _fieldDisposeListeners = new Map<VolumeData, () => void>()
 
@@ -543,6 +545,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uBlockGrid: {value: new Vector3(1, 1, 1)},
                 uBlockSize: {value: 8},
                 uOpenEnds: {value: 0},
+                uOpenExtent: {value: new Vector2(0, 1)},
                 uGradientMap: {value: null},
                 uGradientReady: {value: 0},
                 uEnvSH: {value: Array.from({length: 9}, () => new Vector3())},
@@ -855,6 +858,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         if (this._usesAO()) {
             const key = this._aoKey(object, field, renderer)
+            // the entry built (and drawn) for the object now, for _lightingPendingFor (which has no renderer)
+            if (object) this._aoActiveKeys.set(object, key)
             let ao = this._aoVolumes.get(key)
             if (!ao) {
                 this._aoVolumes.set(key, ao = new AmbientOcclusionVolume())
@@ -884,7 +889,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             if (this._shadowLights.get(object) && !this._lightVolumes.get(object)?.ready) return true
         }
         if (this._usesAO()) {
-            const ao = this._aoVolumes.get(object) ?? this._aoVolumes.get(field)
+            // the entry of the last build for the object: a per object entry left from clipping is not the one drawn
+            const key = this._aoActiveKeys.get(object)
+            const ao = this._aoVolumes.get(key === object || key === field ? key : field)
             if (!ao?.ready) return true
         }
         return false
@@ -1092,6 +1099,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 u.uBlockGrid.value.set(gx, gy, gz)
                 u.uBlockSize.value = minMax.blockSize
                 u.uOpenEnds.value = minMax.openEnds ? 1 : 0
+                u.uOpenExtent.value.fromArray(field.textureExtent)
                 if (minMax.ready) {
                     u.uMinMaxMap.value = minMax.texture
                     u.uMinMaxReady.value = 1
