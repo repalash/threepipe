@@ -446,7 +446,7 @@ describe('review fixes (#243)', () => {
         const o = new VolumeObject(field('a'))
         const m = o.material
         m.emptySpaceSkipping = false
-        m.updateDerived(null as any, 0, {object: o})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {object: o})
         expect([m.range.x, m.range.y]).toEqual([0, 200])
         // onBeforeRender then sees the same field: the range stays synced and not set by the user
         expect(m.toJSON(undefined, true).rangeSet).toBe(false)
@@ -705,5 +705,20 @@ describe('review fixes (#238, fifth pass)', () => {
         third._copyFromEmbedded(saved3 as any)
         expect(third.fields.temperature).toBe(temperature)
         expect(third.pendingFieldLinks).toEqual([])
+    })
+})
+
+describe('review fixes (#243, fifth pass)', () => {
+    test('the derived maps see the float filtering of the renderer before the first draw', () => {
+        const before = VolumeData.floatLinearFiltering
+        VolumeData.floatLinearFiltering = true
+        const d = new VolumeData({data: new Float32Array(8), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        const o = new VolumeObject(d)
+        o.material.emptySpaceSkipping = false // no kernels: only the filter
+        o.material.updateDerived({extensions: {has: (n: string) => n !== 'OES_texture_float_linear'}} as any, 0, {object: o})
+        expect(VolumeData.floatLinearFiltering).toBe(false)
+        expect(d.texture.minFilter).toBe(NearestFilter)
+        o.dispose()
+        VolumeData.floatLinearFiltering = before
     })
 })

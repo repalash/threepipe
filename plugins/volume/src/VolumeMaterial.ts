@@ -70,6 +70,14 @@ export interface VolumeDerivedContext {
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
 
 /**
+ * Linear filtering of float textures needs `OES_texture_float_linear`: without it a float texture filtered linearly is
+ * incomplete and reads as 0. Sets {@link VolumeData.floatLinearFiltering} from the renderer.
+ */
+function detectFloatFiltering(renderer: WebGLRenderer) {
+    VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+}
+
+/**
  * The material of a {@link VolumeObject}: a ray march through a 3D texture, drawn on the back faces of the object's box.
  *
  * The march is built from four hook functions (`volSample`, `volClassify`, `volShade`, `volBlend`, see
@@ -556,6 +564,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         const field = this.resolveField(context.object) ?? this._lastField
         if (!field) return 0
         if (field !== this._lastField) this._recordField(field)
+        // before the kernels read the field: its texture filter depends on it
+        detectFloatFiltering(renderer)
         let spent = 0
         if (this._usesMinMax()) {
             const {minMax, emptySpace} = this._blocks(field)
@@ -652,8 +662,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uGradientReady.value = 0
         if (field) {
             if (field !== this._lastField) this._recordField(field)
-            // linear filtering of float textures needs OES_texture_float_linear, else they read as 0
-            VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+            detectFloatFiltering(renderer)
             field.interpolate = this.interpolate
             const tex = field.texture
             u.volumeMap.value = tex
