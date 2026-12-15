@@ -500,8 +500,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             this._fileDatabase.set(path, file)
         }
 
-        // a given fileExtension picks the loader by that extension only, not by the path
-        return loader || this._getLoader(extension ? undefined : path, ext, mime) || this._createLoader(path, ext, mime)
+        // a given fileExtension picks the loader by that extension only, not by the path (nor its two-part extension)
+        const name = extension ? undefined : path
+        return loader || this._getLoader(name, ext, mime) || this._createLoader(name ?? '', ext, mime)
     }
 
     /**
