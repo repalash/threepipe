@@ -70,7 +70,8 @@ export class TransferFunctionEditor {
     private _resize?: ResizeObserver
     // perPx: data units per pixel of the window bar, fixed for the drag (the bar's scale grows when the window leaves
     // the value range of the field)
-    private _drag?: {kind: DragKind, index: number, startX: number, startY: number, moved: boolean, before: Snapshot, rangeStart: [number, number], perPx?: number}
+    // one gesture at a time, by the pointer that started it (a second finger is ignored until it ends)
+    private _drag?: {kind: DragKind, index: number, pointerId: number, startX: number, startY: number, moved: boolean, before: Snapshot, rangeStart: [number, number], perPx?: number}
     private _longPress?: ReturnType<typeof setTimeout>
     private _colorInput: HTMLInputElement
     // the colour stop being picked; the picker opens after the double-click time, so a double-click removes instead
@@ -438,7 +439,7 @@ export class TransferFunctionEditor {
     }
 
     private _down = (e: PointerEvent) => {
-        if (e.button !== 0) return
+        if (e.button !== 0 || this._drag) return
         const [x, y] = this._local(e)
         const r = this._hitRadius(e)
         const tf = this.material.transferFunction
@@ -446,7 +447,7 @@ export class TransferFunctionEditor {
         tf.opacityPoints = sorted(tf.opacityPoints)
         tf.colorPoints = sorted(tf.colorPoints)
         const before = this._snapshot()
-        const start = {startX: x, startY: y, moved: false, before, rangeStart: before.range}
+        const start = {pointerId: e.pointerId, startX: x, startY: y, moved: false, before, rangeStart: before.range}
         if (y >= this._windowTop - 4) {
             const [d0, d1] = this._dataRange()
             const toX = (v: number) => this._pad + (v - d0) / ((d1 - d0) || 1) * (this._width - 2 * this._pad)
@@ -468,9 +469,9 @@ export class TransferFunctionEditor {
                 tf.setDirty()
                 start.moved = true
             }
-            this._drag = {kind: 'opacity', index: i, ...start}
-            // a long press on a point removes it (touch has no double-click)
-            if (e.pointerType === 'touch') this._longPress = setTimeout(() => this._removeOpacity(this._drag?.index ?? -1, true), 600)
+            const drag = this._drag = {kind: 'opacity', index: i, ...start}
+            // a long press on a point removes it (touch has no double-click); only if it is still this gesture
+            if (e.pointerType === 'touch') this._longPress = setTimeout(() => this._drag === drag && this._removeOpacity(drag.index, true), 600)
         }
         try {
             this.canvas.setPointerCapture(e.pointerId)
@@ -480,7 +481,7 @@ export class TransferFunctionEditor {
 
     private _move = (e: PointerEvent) => {
         const d = this._drag
-        if (!d) return
+        if (!d || e.pointerId !== d.pointerId) return
         const [x, y] = this._local(e)
         if (!d.moved && Math.hypot(x - d.startX, y - d.startY) < 3) return
         d.moved = true
@@ -514,8 +515,8 @@ export class TransferFunctionEditor {
 
     private _up = (e: PointerEvent) => {
         const d = this._drag
+        if (!d || e.pointerId !== d.pointerId) return
         clearTimeout(this._longPress)
-        if (!d) return
         this._drag = undefined
         if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId)
         if (d.kind === 'color' && !d.moved) {
