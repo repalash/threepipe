@@ -1,6 +1,6 @@
 import type {Context} from 'hono'
 import type {CloudEnv} from './env'
-import {ipSender, redactLog} from './env'
+import {redactLog, requestSender} from './env'
 import {hasSession} from './auth'
 
 /**
@@ -8,11 +8,11 @@ import {hasSession} from './auth'
  * Cloudflare location, approximate: https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
  * Responses served from the edge cache never run the Worker, so they never count.
  *
- *   FILES_RL      the files host                                           per IP (IPv6: its /64)
+ *   FILES_RL      the files host, and asset links (/api/v1/assets/...)     per IP (IPv6: its /64)
  *   PUBLIC_DB_RL  anonymous requests to /api/ (the table API, the catalog)   per IP
  *   USER_RL       signed-in requests to /api/ (cookie or key)               per user
  *   STAFF_RL      staff and admins, once USER_RL is used up (600 + 5400: 10x a member's)
- *   AUTH_RL       sign-in with GitHub/Google, POST /access/key              per IP, as well as the above
+ *   AUTH_RL       sign-in with GitHub/Google, POST /access/key, POST /invites/redeem   per IP, as well as the above
  *   REPORT_RL     POST /projects/<slug>/reports                             per user, or per IP, as well as the above
  *
  * The admin token (ADMIN_SERVICE_TOKEN, the admin panel) has no limit: the catalog scripts read thousands of rows with it.
@@ -24,8 +24,8 @@ export type RateBinding = 'FILES_RL' | 'PUBLIC_DB_RL' | 'USER_RL' | 'STAFF_RL' |
 /** Every binding's period (wrangler.jsonc): what Retry-After says. */
 const PERIOD_SECONDS = 60
 
-/** Who an anonymous request is: its IP, the /64 of an IPv6 address. */
-export const clientIp = (req: Request) => 'ip:' + ipSender(req.headers.get('cf-connecting-ip') || 'unknown')
+/** Who an anonymous request is: its IP, the /64 of an IPv6 address (src/env.ts requestSender). */
+export const clientIp = (req: Request) => 'ip:' + requestSender(req)
 
 /** Whether `key` is over the binding's limit. No binding, or a failing one, never stops a request. */
 async function over(env: CloudflareBindings, binding: RateBinding, key: string): Promise<boolean> {
@@ -77,6 +77,10 @@ async function isStaffUser(c: Context<CloudEnv>, uid: string): Promise<boolean> 
 
 const SIGN_IN = /^\/api\/v1\/table\/users\/auth\/oauth\//
 const REPORT = /^\/api\/v1\/projects\/[^/]+\/reports$/
+/** asset links (src/catalog.ts): apps load files through them, so they count as file requests, not database reads */
+const ASSET_LINK = /^\/api\/v1\/assets\//
+/** Routes that take a code (an access link's, an invite's): AUTH_RL per IP. */
+const CODE_POSTS = ['/api/v1/access/key', '/api/v1/invites/redeem']
 
 /**
  * The limits of a request to /api/ (from guardRequest, src/auth.ts): who it is from the session's JWT, no database read.
@@ -91,8 +95,8 @@ export async function limitApi(c: Context<CloudEnv>): Promise<Response | undefin
     const ip = clientIp(c.req.raw)
     const path = c.req.path, method = c.req.method
     const checks: [RateBinding, string][] = []
-    if (SIGN_IN.test(path) || method === 'POST' && path === '/api/v1/access/key') checks.push(['AUTH_RL', ip])
+    if (SIGN_IN.test(path) || method === 'POST' && CODE_POSTS.includes(path)) checks.push(['AUTH_RL', ip])
     if (method === 'POST' && REPORT.test(path)) checks.push(['REPORT_RL', uid ? 'user:' + uid : ip])
-    checks.push(uid ? ['USER_RL', 'user:' + uid] : ['PUBLIC_DB_RL', ip])
+    checks.push(uid ? ['USER_RL', 'user:' + uid] : ASSET_LINK.test(path) ? ['FILES_RL', ip] : ['PUBLIC_DB_RL', ip])
     return checkLimits(c, checks, uid)
 }

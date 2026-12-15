@@ -1,7 +1,7 @@
 // One direction of the separable Gaussian of TransmissionBlurPass, from one mip level of tSource.
 // A separable Gaussian (gaussianPdf, KERNEL_RADIUS), linear in and out (no RGBM), that reads an
 // explicit level, so the blurred levels can be read back from the mip chain they are written into.
-// tSource and tSourceTexelToLinear are declared by ExtendedShaderMaterial.
+// tSource and tSourceTexelToLinear are declared by the shader material of TransmissionBlurPass (texture id tSource).
 
 varying vec2 vUv;
 uniform float sourceLod; // the level of tSource to read

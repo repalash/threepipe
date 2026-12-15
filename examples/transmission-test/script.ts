@@ -31,7 +31,8 @@ async function init() {
         msaa: false,
         plugins: [LoadingScreenPlugin, GBufferPlugin],
     })
-    const transmission = viewer.addPluginSync(TransmissionPlugin)
+    // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
+    const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))
     transmission.mode = (params.get('mode') as TransmissionBlurMode) ?? 'depth-aware'
     transmission.refractionModel = (params.get('model') as TransmissionRefractionModel) ?? 'backface'
 
