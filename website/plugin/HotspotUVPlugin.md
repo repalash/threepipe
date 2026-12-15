@@ -135,7 +135,7 @@ By hand, draw the rectangles first, then paint the panels in them:
 - Keep the content of a rectangle without an up direction (no drips or streaks), as it may be turned. Use
   `rotate: false` for a rectangle that has one. Directional dirt is better as decals on top.
 - Leave a gutter between the rectangles (`padding`), or mip-maps bleed the neighbours in at a distance.
-- The texture's `flipY` is read from the material's `map` (true for images loaded with three.js loaders, false for glTF).
+- The texture's `flipY` is read from the material's atlas: its `map`, else its first other texture (a normal or roughness atlas without a color map); true for images loaded with three.js loaders, false for glTF. `apply(object, {flipY})` sets it.
 
 Normal maps need no tangents: three.js computes the tangent frame from the UVs in the shader when the geometry has no
 `tangent` attribute, so turned islands shade right. A `tangent` attribute is computed again after the mapping.

@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, Float32BufferAttribute, InterleavedBufferAttribute, Matrix3, Matrix4, Mesh, Vector3} from 'three'
+import {BufferAttribute, BufferGeometry, Camera, Float32BufferAttribute, Intersection, InterleavedBufferAttribute, Matrix3, Matrix4, Mesh, Object3D, Raycaster, Vector2, Vector3} from 'three'
 import type {HotspotRect} from './HotspotUV'
 
 /** A vertex while clipping: world position (clipped against), and what is interpolated with it */
@@ -224,11 +224,14 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
     // clip each wall triangle to the band of its group, keep geometry space positions and normals along
     const out: ClipVertex[] = []
     const down = up.clone().negate()
+    const toGeometryNormal = new Matrix3().setFromMatrix4(matrix).transpose()
     walls.forEach((t, i) => {
         const e = extent.get(find(i))!
         let polygon: ClipVertex[] = t.ids.map(id => ({
             p: world[id],
-            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id) : t.n.clone().transformDirection(inverse),
+            // without normals: the face normal (world) back in geometry space, by the transpose of the matrix (a normal's
+            // transform is the inverse transpose, here of the inverse)
+            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id) : t.n.clone().applyMatrix3(toGeometryNormal).normalize(),
         }))
         // top: keep dot(p, up) >= hi - height, i.e. dot(p, -up) <= height - hi; bottom: dot(p, up) <= lo + height
         polygon = top ? clipPolygon(polygon, down, height - e.hi) : clipPolygon(polygon, up, e.lo + height)
@@ -260,4 +263,18 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
     result.setAttribute('position', new Float32BufferAttribute(positions, 3))
     result.setAttribute('normal', new Float32BufferAttribute(normals, 3))
     return result
+}
+
+/**
+ * The frontmost visible mesh under the pointer (`mouse` in normalized device coordinates), not in a widget: where a
+ * click places a decal. Not the hit of the picker, which can cycle to the object behind the selected one (or to none)
+ * and gives the selectable object instead of the mesh that was hit.
+ */
+export function frontSurfaceHit(raycaster: Raycaster, camera: Camera, root: Object3D, mouse: Vector2): Intersection | undefined {
+    raycaster.setFromCamera(mouse, camera)
+    const visible = (o: Object3D | null) => {
+        for (let p = o; p; p = p.parent) if (!p.visible || (p as any).isWidget || (p as any).assetType === 'widget') return false
+        return true
+    }
+    return raycaster.intersectObject(root, true).find(h => (h.object as Mesh).isMesh && h.face && visible(h.object))
 }
