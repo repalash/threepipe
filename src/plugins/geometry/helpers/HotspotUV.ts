@@ -205,12 +205,15 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     const mirrored = options.matrix ? options.matrix.determinant() < 0 : false
 
     // weld: the same point gets the same id, whatever its other attributes (normals, old UVs) are
-    let min = Infinity, max = -Infinity
-    for (const x of wp) {
-        if (x < min) min = x
-        if (x > max) max = x
+    // the size of the geometry from its extent on each axis, so moving it far from the origin changes nothing
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < wp.length; i++) {
+        const axis = i % 3
+        if (wp[i] < lo[axis]) lo[axis] = wp[i]
+        if (wp[i] > hi[axis]) hi[axis] = wp[i]
     }
-    const tolerance = options.weldTolerance ?? (Math.max(max - min, 0) * 1e-6 || 1e-9)
+    const size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 0)
+    const tolerance = options.weldTolerance ?? (size * 1e-6 || 1e-9)
     const weld = new Int32Array(vertexCount)
     {
         const ids = new Map<string, number>()

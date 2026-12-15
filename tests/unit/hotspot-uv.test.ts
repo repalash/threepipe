@@ -159,6 +159,13 @@ describe('hotspotUV', () => {
         }
     })
 
+    test('far from the origin: the same islands (the weld tolerance follows the size, not the position)', () => {
+        const box = new BoxGeometry(1, 1, 1)
+        box.translate(1e6, 0, 0)
+        expect(tp.hotspotUV(box, layout()).islands.length).toBe(6)
+        expect(tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix: new Matrix4().makeTranslation(0, 0, -1e6)}).islands.length).toBe(6)
+    })
+
     test('a subdivided plane is one island', () => {
         const {islands} = tp.hotspotUV(new PlaneGeometry(1, 1, 4, 4), layout())
         expect(islands.length).toBe(1)
