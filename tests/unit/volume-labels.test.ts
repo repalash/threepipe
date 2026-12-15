@@ -211,6 +211,13 @@ describe('review fixes (#250)', () => {
         m.dispose()
     })
 
+    test('a label map reports the extent of its ids, so its block ranges are not clamped to 1', () => {
+        const d = new VolumeData({data: new Uint16Array([0, 3, 12, 1, 0, 0, 0, 0]), size: [2, 2, 2]})
+        d.labelMap = true
+        expect(d.textureOutsideUnitRange).toBe(true)
+        expect(d.textureExtent).toEqual([0, 12])
+    })
+
     test('a restored context rebuilds the label colour volumes', () => {
         const m = new VolumeMaterial()
         const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})

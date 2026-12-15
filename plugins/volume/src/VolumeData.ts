@@ -573,8 +573,11 @@ export class VolumeData extends Volume {
             type = UnsignedByteType
             this._textureRange = [0, 255]
         } else if (this._labelMap) {
-            // ids as they are (exact as half floats up to 2048, as floats beyond)
+            // ids as they are (exact as half floats up to 2048, as floats beyond): the texture holds the ids' extent
             this._textureRange = [0, 1]
+            const [eMin, eMax] = this._dataExtent()
+            this._textureOutside = eMin < 0 || eMax > 1
+            if (this._textureOutside) this._textureExtent = [eMin, eMax]
             if (format === 'r16f') {
                 const out = new Uint16Array(n)
                 for (let i = 0; i < n; i++) out[i] = DataUtils.toHalfFloat(src[i])
