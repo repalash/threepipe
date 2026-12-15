@@ -17,12 +17,13 @@ Who notices: users of a plugin, an example, the editor, the API? Link the issue,
 ## Try it
 
 <!--
-Links a reviewer can open, each with what to look at or click and what they should see.
-`npm run build:all`, then `npm run cloud:upload-preview -- pr-<number>`: it prints this list for the examples the
-branch changes. Screenshots and videos: `npm run cloud:upload -- shot.png b/threepipe/pr-<number>/shot.png`.
-When no example shows the change well (a fix in the core, a material setting, a timing bug), add a demo page that
-shows only it, before and after side by side: copy `scripts/pr-demo/` (CONTRIBUTING.md, Pull requests, Demo pages).
-For an API change, a short code snippet that uses it. Delete only when nothing can be tried (CI, types, docs wording).
+Pages a reviewer opens and uses with clicks only: each link shows the change, with what to do and what to see there.
+Not a code snippet to paste (a preview page has no console `viewer`) and not the examples index alone.
+`npm run build:all`, then `npm run cloud:upload-preview -- pr-<number>`: it prints the links to the examples the branch
+changes. If none of them shows the change (a fix in the core or a plugin, a material setting, a click, a timing bug),
+a demo page is required: copy `scripts/pr-demo/`, before and after side by side (CONTRIBUTING.md, Pull requests,
+Demo pages). Screenshots and videos: `npm run cloud:upload -- shot.png b/threepipe/pr-<number>/shot.png`.
+Delete this section only when nothing can be seen (CI, types, docs wording), and say so in How it was checked.
 -->
 
 - [All examples of this build](https://files.threepipe.org/b/threepipe/pr-<number>/examples/index.html)
@@ -32,8 +33,9 @@ For an API change, a short code snippet that uses it. Delete only when nothing c
 ## What to test
 
 <!--
-Numbered steps a reviewer can follow, each with the result to expect. Then what could break outside the diff
-(other plugins, serialization and saved files, phones, WebGPU, Node.js) and how to check it.
+Numbered steps a reviewer can do on the Try it pages, each with the result to expect (on a demo page: on each side).
+Then what could break outside the diff (other plugins, serialization and saved files, phones, WebGPU, Node.js) and
+how to check it.
 -->
 
 1. <step>
@@ -61,9 +63,9 @@ test:e2e -- --grep <example>. What was looked at in a browser, on which device. 
 ## Checklist
 
 - [ ] Summary, Try it and What to test make sense to someone who has not seen the work
-- [ ] A preview link for each changed example or visible change, with what to look at
+- [ ] I opened each Try it link and did the What to test steps there, and they show what this description says
 - [ ] A fix has a test that fails without it
 - [ ] An entry under `## [Unreleased]` in the CHANGELOG.md of each package it changes
 - [ ] Docs updated for an API it adds or changes
-- [ ] No `version` changed (only in a release PR)
-- [ ] Milestone and labels set (`lane`, `stacked`, `blocked`, `later`)
+- [ ] No `version` changed (only in a release PR, which has the `release` label)
+- [ ] Milestone and labels set (`release`, `lane`, `stacked`, `blocked`, `later`)
