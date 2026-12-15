@@ -91,6 +91,14 @@ export interface VolumeDerivedContext {
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
 
 /**
+ * Linear filtering of float textures needs `OES_texture_float_linear`: without it a float texture filtered linearly is
+ * incomplete and reads as 0. Sets {@link VolumeData.floatLinearFiltering} from the renderer.
+ */
+function detectFloatFiltering(renderer: WebGLRenderer) {
+    VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+}
+
+/**
  * The material of a {@link VolumeObject}: a ray march through a 3D texture, drawn on the back faces of the object's box.
  *
  * The march is built from four hook functions (`volSample`, `volClassify`, `volShade`, `volBlend`, see
@@ -746,7 +754,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (field !== this._lastField) this._recordField(field)
         // the kernels below read the texture as the march does (_samplingDefines): with this material's filter, set here
         // as the march sets it before drawing (another material sharing the field may draw it with another filter)
-        if (renderer) VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+        detectFloatFiltering(renderer)
         field.interpolate = this.interpolate
         let spent = 0
         spent += this._updateLighting(renderer, budget, field, context)
@@ -1059,8 +1067,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         if (field) {
             if (field !== this._lastField) this._recordField(field)
-            // linear filtering of float textures needs OES_texture_float_linear, else they read as 0
-            VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+            detectFloatFiltering(renderer)
             field.interpolate = this.interpolate
             const fetch = !!this._samplingDefines(field).VOL_FETCH_LINEAR
             if (!!this.defines.VOL_FETCH_LINEAR !== fetch) {
