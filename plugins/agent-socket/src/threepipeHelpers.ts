@@ -149,7 +149,7 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined): Thre
 }
 
 /** Sets the main camera's values as one undo step, and answers with its state */
-async function setCamera(viewer: ThreeViewer, set: {position?: unknown, target?: unknown, fov?: unknown, zoom?: unknown, fit?: boolean}) {
+export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, target?: unknown, fov?: unknown, zoom?: unknown, fit?: boolean}) {
     const camera = viewer.scene.mainCamera
     // every value is checked before anything changes
     const position = set.position !== undefined ? toVec(set.position, 'position') : undefined
@@ -161,21 +161,21 @@ async function setCamera(viewer: ThreeViewer, set: {position?: unknown, target?:
     }
     const zoom = set.zoom !== undefined ? Number(set.zoom) : undefined
     if (zoom !== undefined && !(zoom > 0)) throw new Error('zoom: a number above 0')
-    const before = {position: camera.position.clone(), target: camera.target.clone(), fov: (camera as any).fov as number | undefined, zoom: camera.zoom}
+    // The camera's view (position, target, rotation and zoom, as camera views keep them) and the fov: the rotation too,
+    // since with controls that don't face the target (first person, pointer lock) setDirty doesn't turn the camera
+    const snapshot = () => ({view: camera.getView(true), fov: (camera as any).fov as number | undefined})
+    const before = snapshot()
     if (set.fit) await viewer.fitToView(undefined, 1, 0)
     if (position) camera.position.copy(position)
     if (target) camera.target.copy(target)
     if (fov !== undefined) (camera as any).fov = fov
     if (zoom !== undefined) camera.zoom = zoom
-    const after = {position: camera.position.clone(), target: camera.target.clone(), fov: (camera as any).fov as number | undefined, zoom: camera.zoom}
+    camera.setDirty()
+    const after = snapshot()
     const apply = (s: typeof before) => {
-        camera.position.copy(s.position)
-        camera.target.copy(s.target)
         if (camera.isPerspectiveCamera && s.fov !== undefined) (camera as any).fov = s.fov
-        camera.zoom = s.zoom
-        camera.setDirty()
+        camera.setView(s.view) // sets position, target, rotation and zoom, then setDirty
     }
-    apply(after)
     viewer.getPlugin<any>('UndoManagerPlugin')?.undoManager?.record({label: 'camera', undo: () => apply(before), redo: () => apply(after)})
     return cameraState(camera)
 }

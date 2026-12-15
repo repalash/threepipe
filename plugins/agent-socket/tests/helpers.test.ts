@@ -1,6 +1,7 @@
 import {describe, expect, test} from 'vitest'
-import {BoxGeometry, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera2, Vector3} from 'threepipe'
+import {BoxGeometry, Euler, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera2, Quaternion, Vector3} from 'threepipe'
 import {AgentSocketPlugin, cameraState, findObject, sceneOutline} from '../src'
+import {setCamera} from '../src/threepipeHelpers'
 
 function scene() {
     const root = new Object3D()
@@ -36,6 +37,27 @@ describe('threepipe helpers', () => {
         expect(findObject(root as any, box.uuid.slice(0, 8))).toBe(box)
         expect(findObject(root as any, box.uuid.slice(0, 4))).toBeUndefined() // too short to be an id
         expect(findObject(root as any, 'Nope')).toBeUndefined()
+    })
+
+    test('setCamera: one undo step that brings back the rotation too (controls that do not face the target)', async() => {
+        const camera = new PerspectiveCamera2()
+        camera.userData.autoLookAtTarget = false // as with first-person or pointer-lock controls: setDirty does not turn it
+        camera.position.set(0, 0, 5)
+        camera.target = new Vector3(0, 0, 0)
+        camera.quaternion.setFromEuler(new Euler(0.3, 0.6, 0))
+        const q0 = camera.quaternion.clone()
+        let step: {undo: () => void, redo: () => void} | undefined
+        const viewer = {scene: {mainCamera: camera}, fitToView: async() => camera.quaternion.set(0, 0, 0, 1), getPlugin: () => ({undoManager: {record: (s: any) => { step = s }}})}
+        await setCamera(viewer as any, {fit: true, position: [1, 2, 3]})
+        expect(camera.position.toArray()).toEqual([1, 2, 3])
+        const q1 = camera.quaternion.clone()
+        expect(q1.angleTo(q0)).toBeGreaterThan(0.1)
+        step!.undo()
+        expect(camera.position.toArray()).toEqual([0, 0, 5])
+        expect(camera.quaternion.angleTo(q0)).toBeLessThan(1e-6)
+        step!.redo()
+        expect(camera.quaternion.angleTo(q1)).toBeLessThan(1e-6)
+        expect(new Quaternion().copy(camera.quaternion).angleTo(q1)).toBeLessThan(1e-6)
     })
 
     test('cameraState: plain, rounded values', () => {
