@@ -169,7 +169,7 @@ uniform sampler2D projectedDecalAtlas;
     }
 
     private _active(material?: IMaterial) {
-        return this.enabled && !!this.atlas && material?.userData?.projectedDecals !== false
+        return !this.isDisabled() && !!this.atlas && material?.userData?.projectedDecals !== false // isDisabled: enabled and disable(key)
     }
 
     onAdded(viewer: ThreeViewer) {

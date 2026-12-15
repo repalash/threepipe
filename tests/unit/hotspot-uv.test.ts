@@ -863,4 +863,20 @@ describe('ProjectedDecalsPlugin enabled', () => {
         plugin.enabled = true
         expect(dirty).toBe(2)
     })
+
+    test('disable(key) stops drawing the decals, enable(key) brings them back', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        let dirty = 0
+        plugin.materialExtension.setDirty = () => dirty++
+        const material = new tp.PhysicalMaterial()
+        const key = () => plugin.materialExtension.computeCacheKey!(material as any)
+        expect(key()).toBe('1')
+        plugin.disable('test')
+        expect(dirty).toBe(1)
+        expect(key()).toBe('0')
+        plugin.enable('test')
+        expect(dirty).toBe(2)
+        expect(key()).toBe('1')
+    })
 })
