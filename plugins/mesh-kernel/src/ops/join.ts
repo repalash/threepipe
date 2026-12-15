@@ -255,9 +255,21 @@ export function separateFaces(
     const kept: number[] = []
     for (let f = 0; f < mesh.facesNum; f++) if (!taken.has(f)) kept.push(f)
 
+    // What stays is what `DEL_FACES` (`bmesh_delete.cc`) leaves: the separated faces' edges and vertices go unless a
+    // kept face uses them, and a vertex stays while any edge that stays uses it. Loose vertices and wire edges are
+    // not touched.
+    const delEdge = new Uint8Array(mesh.edgesNum), delVert = new Uint8Array(mesh.vertsNum)
+    const fo = mesh.faceOffsets, cv = mesh.cornerVerts, ce = mesh.cornerEdges, ev = mesh.edgeVerts
+    for (const f of taken) for (let c = fo[f]; c < fo[f + 1]; c++) { delVert[cv[c]] = 1; delEdge[ce[c]] = 1 }
+    for (const f of kept) for (let c = fo[f]; c < fo[f + 1]; c++) { delVert[cv[c]] = 0; delEdge[ce[c]] = 0 }
+    for (let e = 0; e < mesh.edgesNum; e++) if (!delEdge[e]) delVert[ev[2 * e]] = delVert[ev[2 * e + 1]] = 0
+    const remainingVerts: number[] = []
+    for (let v = 0; v < mesh.vertsNum; v++) if (!delVert[v]) remainingVerts.push(v)
+
     return {
-        separated: extractSubset(mesh, vertsOfFaces(mesh, [...taken]), [...taken]),
-        remaining: extractSubset(mesh, vertsOfFaces(mesh, kept), kept),
+        // the selection alone, as Blender's new object: the faces with their own edges and vertices
+        separated: extractSubset(mesh, vertsOfFaces(mesh, [...taken]), [...taken], {wireEdges: false}),
+        remaining: extractSubset(mesh, remainingVerts, kept),
     }
 }
 
@@ -273,11 +285,11 @@ function vertsOfFaces(mesh: MeshData, faces: number[]): number[] {
 /**
  * Build a mesh from a subset of another's vertices and faces, carrying every attribute layer.
  *
- * Edges are re-derived rather than remapped: an edge subset taken from a face subset is exactly what
- * `calculateEdges` produces, and re-deriving avoids carrying an edge that now joins nothing. Edge
- * attributes are therefore not preserved - the same caveat `MeshData.calculateEdges` documents.
+ * The edges are the source's, with their attributes: those the included faces use, and (unless `wireEdges` is
+ * false) the wire edges, used by no face, whose two vertices are included.
  */
-export function extractSubset(mesh: MeshData, verts: number[], faces: number[]): MeshData {
+export function extractSubset(mesh: MeshData, verts: number[], faces: number[], opts: {wireEdges?: boolean} = {}): MeshData {
+    const wireEdges = opts.wireEdges !== false
     const out = new MeshData()
     const vertMap = new Map<number, number>()
     for (const v of verts) vertMap.set(v, vertMap.size)
@@ -318,7 +330,7 @@ export function extractSubset(mesh: MeshData, verts: number[], faces: number[]):
     const srcEdgeVerts = mesh.edgeVerts
     const edges: number[] = []
     for (let e = 0; e < mesh.edgesNum; e++) {
-        const wire = !usedByAny[e] && vertMap.has(srcEdgeVerts[e * 2]) && vertMap.has(srcEdgeVerts[e * 2 + 1])
+        const wire = wireEdges && !usedByAny[e] && vertMap.has(srcEdgeVerts[e * 2]) && vertMap.has(srcEdgeVerts[e * 2 + 1])
         if (usedByIncluded[e] || wire) edges.push(e)
     }
     out.resize({edges: edges.length})

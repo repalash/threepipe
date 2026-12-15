@@ -21,6 +21,7 @@ import {diskEdges, edgeFaceCount, edgeIsBoundary, radialLoops} from '../bmesh/st
 import {copyElemAttrs} from '../bmesh/customdata'
 import {faceCreateNgon} from '../bmesh/ngon'
 import {faceFindDouble} from '../bmesh/splice'
+import {deleteTaggedFaces} from './deleteTagged'
 
 /**
  * Is `v` manifold *within* `region` - every edge at it used by two faces, and every one of those
@@ -146,12 +147,12 @@ export function facesJoin(bm: BMesh, faces: readonly BMFace[], doDel: boolean): 
  * groups with `BM_mesh_calc_face_groups`; a flood fill over the same adjacency gives the same
  * partition, because the grouping is defined by that adjacency and nothing else.
  *
- * Blender's `use_verts` pass (dissolving vertices left with exactly two edges afterwards) and its
- * `BMO_error_raise` on a region that will not join are not ported - the primitives that need this
- * pass neither.
+ * Blender's `use_verts` pass (dissolving vertices left with exactly two edges afterwards) is not ported. A region
+ * that will not join is left as it is, as Blender has done since 3.0.
  */
 export function dissolveFaces(bm: BMesh, faces: readonly BMFace[]): BMFace[] {
     const remaining = new Set(faces)
+    const orig = new Set(faces) // `FACE_ORIG`: input faces still to be deleted if the join leaves them
     const out: BMFace[] = []
 
     while (remaining.size) {
@@ -172,8 +173,18 @@ export function dissolveFaces(bm: BMesh, faces: readonly BMFace[]): BMFace[] {
             }
         }
         const joined = facesJoin(bm, group, true)
-        if (joined) out.push(joined)
+        if (joined) {
+            out.push(joined)
+            orig.delete(joined)
+        } else {
+            for (const f of group) orig.delete(f) // a region that won't join is left as it is
+        }
     }
+    // "Typically no faces need to be deleted": the join removes the input faces by killing the edges and vertices
+    // between them, but an edge that is also the side of a face outside the region is kept, and with it the faces
+    // on both sides. Those input faces go here, `delete geom=%ff context=DEL_FACES` on `FACE_ORIG`.
+    const left = [...orig].filter(f => bm.faces.has(f))
+    if (left.length) deleteTaggedFaces(bm, left)
 
     return out
 }

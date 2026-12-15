@@ -231,3 +231,21 @@ describe('facesJoin keeps the winding of what it replaced', () => {
         for (const l of joined.eachLoop()) expect(diskEdgeExists(l.v, l.next.v)).toBe(l.e)
     })
 })
+
+describe('dissolveFaces with a shared edge another face also uses', () => {
+    it('deletes the joined faces the join leaves, as bmo_dissolve_faces_exec does', () => {
+        // two triangles of a quad, and a fin on their diagonal. Blender 5.3 (bmesh.ops.dissolve_faces): the quad and
+        // the fin, 5 vertices, 7 edges (the diagonal stays for the fin)
+        const bm = new BMesh()
+        const v = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0.5, 0.5, 1]].map(([x, y, z]) => bm.vertCreate(x, y, z))
+        const a = bm.faceCreate([v[0], v[1], v[2]]), b = bm.faceCreate([v[0], v[2], v[3]])
+        const fin = bm.faceCreate([v[0], v[2], v[4]])
+        const out = dissolveFaces(bm, [a, b])
+        expect(out.length).toBe(1)
+        expect(new Set(out[0].verts())).toEqual(new Set(v.slice(0, 4)))
+        expect([bm.totvert, bm.totedge, bm.totface]).toEqual([5, 7, 2])
+        expect(bm.faces.has(a) || bm.faces.has(b)).toBe(false)
+        expect(bm.faces.has(fin)).toBe(true)
+        expect(bm.validate()).toEqual([])
+    })
+})

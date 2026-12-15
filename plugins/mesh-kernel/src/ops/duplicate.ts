@@ -12,6 +12,7 @@ import {copyElemAttrs} from '../bmesh/customdata'
 import {ElemFlag} from '../constants'
 import {edgeSelectSet, faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
 import {weldVerts} from './weld'
+import {deleteTaggedFaces} from './deleteTagged'
 
 export interface DuplicateResult {
     verts: BMVert[]
@@ -114,33 +115,15 @@ export function duplicateSelection(bm: BMesh): DuplicateResult | null {
  * attached to, which is the difference from a plain duplicate.
  */
 export function splitSelection(bm: BMesh): DuplicateResult | null {
+    // `split geom=%hvef`: the selected vertices, edges and faces (an edge-only selection splits a wire off too)
     const faces = [...bm.faces].filter(f => f.hflag & ElemFlag.Select)
+    const edges = [...bm.edges].filter(e => e.hflag & ElemFlag.Select)
     const verts = [...bm.verts].filter(v => v.hflag & ElemFlag.Select)
-    if (!faces.length && !verts.length) return null
+    if (!faces.length && !edges.length && !verts.length) return null
 
-    const result = duplicateGeometry(bm, {faces, verts})
-    // Delete the originals as Blender's `DEL_FACES` context does (`BMO_mesh_delete_oflag_context`): the faces, then
-    // their edges that no remaining face uses, then the vertices that no remaining edge uses. Killing only the faces
-    // left a split-off island's edges behind as a wire skeleton.
-    const doomedEdges = new Set<BMEdge>()
-    const doomedVerts = new Set<BMVert>(verts)
-    for (const f of faces) {
-        for (const l of f.eachLoop()) {
-            doomedEdges.add(l.e!)
-            doomedVerts.add(l.v)
-        }
-    }
-    const selected = new Set(faces)
-    for (const f of bm.faces) {
-        if (selected.has(f)) continue
-        for (const l of f.eachLoop()) {
-            doomedEdges.delete(l.e!)
-            doomedVerts.delete(l.v)
-        }
-    }
-    for (const f of faces) bm.faceKill(f)
-    for (const e of doomedEdges) if (bm.edges.has(e) && !e.l) bm.edgeKill(e)
-    for (const v of doomedVerts) if (bm.verts.has(v) && v.e === null) bm.vertKill(v)
+    const result = duplicateGeometry(bm, {faces, edges, verts})
+    // delete the input: `BMO_mesh_delete_oflag_context(..., SPLIT_INPUT, DEL_FACES)`
+    deleteTaggedFaces(bm, faces, edges, verts)
     return result
 }
 
