@@ -22,7 +22,6 @@ test('the trace pass mode has a reflection denoiser and an upsample pass', () =>
     expect(d.temporalPass.material.defines.REFLECTION_MODE).toBe(1)
     expect(d.atrousPass.material.defines.REFLECTION_MODE).toBe(1)
     expect([d.maxHistory, d.parallaxHistory, d.historyOnStop]).toEqual([16, 2, 4])
-    // the prefilter, and one a-trous iteration: as close to a converged reference in motion as 4 (see the constructor)
     expect([d.prefilterRadius, d.spatialIterations]).toEqual([0.5, 1])
     expect(pass.upsamplePass).toBeDefined()
 

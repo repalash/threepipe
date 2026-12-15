@@ -66,7 +66,7 @@ test('denoiser settings and resetHistory ask for a new frame without recompiling
     expect(pass.material.version).toBe(version)
 })
 
-test('the SSGI denoiser keeps 4 spatial iterations (the reflection default does not apply to it)', () => {
+test('the SSGI denoiser keeps 4 spatial iterations', () => {
     const pass = new SSGIPluginPass('ssgi', () => undefined)
     expect(pass.denoiser.spatialIterations).toBe(4)
 })

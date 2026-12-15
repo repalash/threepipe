@@ -152,8 +152,7 @@ export class SpatioTemporalDenoiser {
     reflectionData?: Texture
 
     /**
-     * Iterations of the spatial a-trous filter, at steps of 1, 2, 4... pixels. 0 turns it off. 4 by default, 1 in
-     * reflection mode (where the prefilter does most of the spatial filtering).
+     * Iterations of the spatial a-trous filter, at steps of 1, 2, 4... pixels. 0 turns it off. 1 in reflection mode.
      */
     @uiSlider('Spatial iterations', [0, 5], 1)
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
@@ -262,12 +261,7 @@ export class SpatioTemporalDenoiser {
         }, 'tRaw', 'tHistColor', 'tHistMoments')
         this.temporalPass.clear = false
         if (reflection) {
-            // With the prefilter, the history clamp works on a low-noise neighborhood, so a 16-frame history keeps the
-            // reflections steady in motion (32 measured no better); the parallax term shortens it where a glossy
-            // reflection and its surface move apart. The prefilter does most of the spatial filtering in motion, so one
-            // a-trous iteration: in moving test scenes, the error against a converged reference was the same with 1 as
-            // with 4 iterations (16.9 on a rough metal floor; 21.0 without the prefilter and 2 iterations), and each
-            // iteration costs 0.8-1.5 ms at 1080p.
+            // the prefilter does most of the spatial filtering, 1 iteration has the same quality as 4
             this.maxHistory = 16
             this.parallaxHistory = 2
             this.historyOnStop = 4
