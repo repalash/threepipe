@@ -617,3 +617,41 @@ describe('decals', () => {
         expect(() => plugin.addEdgeDecals(new tp.Mesh2(new tp.BoxGeometry(), new tp.PhysicalMaterial()))).toThrow(/row/)
     })
 })
+
+describe('ProjectedDecalsPlugin', () => {
+    test('packProjectedDecal: rows map a world point into the box, uv offset and scale per flipY, settings', () => {
+        const m = new Matrix4().compose(new Vector3(1, 2, 3), new tp.Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2), new Vector3(2, 1, 0.5))
+        const out = {rows: [new tp.Vector4(), new tp.Vector4(), new tp.Vector4()], uv: new tp.Vector4(), params: new tp.Vector4()}
+        tp.packProjectedDecal(m, {x: 0.5, y: 0.25, w: 0.25, h: 0.125}, true, {opacity: 0.5, maxAngle: 60}, out)
+        // a point at the box's local (0.25, -0.5, 0.5) corner region: world = m * local
+        const local = new Vector3(0.25, -0.5, 0.5), world = local.clone().applyMatrix4(m)
+        const w4 = new tp.Vector4(world.x, world.y, world.z, 1)
+        expect(out.rows[0].dot(w4)).toBeCloseTo(0.25)
+        expect(out.rows[1].dot(w4)).toBeCloseTo(-0.5)
+        expect(out.rows[2].dot(w4)).toBeCloseTo(0.5)
+        // the third row is along the box's +z (here world +x after the turn)
+        const dir = new Vector3(out.rows[2].x, out.rows[2].y, out.rows[2].z).normalize()
+        expect(dir.x).toBeCloseTo(1)
+        // flipY: v of the bottom of the rectangle (t = 0) is 1 - y - h, up to 1 - y
+        expect(out.uv.toArray()).toEqual([0.5, 1 - 0.25 - 0.125, 0.25, 0.125])
+        tp.packProjectedDecal(m, {x: 0.5, y: 0.25, w: 0.25, h: 0.125}, false, {}, out)
+        expect(out.uv.toArray()).toEqual([0.5, 0.375, 0.25, -0.125])
+        expect(out.params.x).toBe(1)
+        expect(out.params.y).toBeCloseTo(Math.cos(70 * Math.PI / 180))
+        expect(out.params.z).toBe(-1)
+    })
+
+    test('addProjector: the box faces along the normal, as wide as the size, as high as the rectangle', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 0.5, h: 0.25}]})
+        const p = plugin.addProjector(new Vector3(1, 0, 0), new Vector3(1, 0, 0), {size: 2, trackUndo: false})
+        p.updateMatrixWorld(true)
+        expect(p.userData.projectedDecal.rect).toBe(0)
+        expect(p.scale.x).toBeCloseTo(2)
+        expect(p.scale.y).toBeCloseTo(1) // 0.5 x 0.25 of a square image: 2:1
+        const z = new Vector3().setFromMatrixColumn(p.matrixWorld, 2).normalize()
+        expect(z.x).toBeCloseTo(1)
+        const y = new Vector3().setFromMatrixColumn(p.matrixWorld, 1).normalize()
+        expect(y.y).toBeCloseTo(1) // up stays up on a wall
+    })
+})

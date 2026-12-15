@@ -92,6 +92,7 @@ test('polyhaven-ambientcg-material-load', async({page}) => expect(page).toHaveTi
 // test('flickity-carousel', async({page}) => expect(page).toHaveTitle('Threepipe + Flickity Carousel')) // not testFinish
 test('filmic-grain-plugin', async({page}) => expect(page).toHaveTitle('Filmic Grain Plugin'))
 test('follow-path-constraint', async({page}) => expect(page).toHaveTitle('Follow Path Constraint'))
+test('projected-decals-plugin', async({page}) => expect(page).toHaveTitle('Projected Decals Plugin'))
 test('fragment-clipping-extension-plugin', async({page}) => expect(page).toHaveTitle('Fragment Clipping Extension Plugin'))
 test('geometry-generator-plugin', async({page}) => expect(page).toHaveTitle('Geometry Generator Plugin'))
 test('runtime-generator-plugin', async({page}) => expect(page).toHaveTitle('Runtime Generator Plugin'))

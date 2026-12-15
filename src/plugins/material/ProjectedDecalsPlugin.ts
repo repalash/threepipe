@@ -1,0 +1,309 @@
+import {Matrix4, Texture, Vector3, Vector4} from 'three'
+import {uiButton, uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
+import {JSUndoManager} from 'ts-browser-helpers'
+import {AViewerPluginSync, ThreeViewer} from '../../viewer'
+import {IMaterial, IObject3D, Object3D2, PhysicalMaterial} from '../../core'
+import {MaterialExtension} from '../../materials'
+import {shaderReplaceString} from '../../utils'
+import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin'
+import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
+import type {HotspotLayout, HotspotRect} from '../geometry/helpers/HotspotUV'
+import {HotspotUVPlugin} from '../geometry/HotspotUVPlugin'
+import {Object3DWidgetsPlugin} from '../extras/Object3DWidgetsPlugin'
+import {DecalProjectorHelper} from '../../three/widgets/DecalProjectorHelper'
+
+/** The settings of a projector, in `object.userData.projectedDecal` */
+export interface ProjectedDecalSettings {
+    /** Index of the rectangle of the atlas layout. Default 0. */
+    rect?: number
+    /** Opacity, 0–1. Default 1. */
+    opacity?: number
+    /** Surfaces turned more than this angle (degrees) from the projector get no decal (with a soft edge). Default 70. */
+    maxAngle?: number
+    /** Roughness where the decal is (wet paint, a stain), or -1 to keep the surface's. Default -1. */
+    roughness?: number
+}
+
+/** Projectors drawn per material: 5 vec4 uniforms each */
+export const MAX_PROJECTED_DECALS = 16
+
+/**
+ * The uniforms of one projector: the rows of the world → box matrix (the box is -0.5..0.5 on each axis), the atlas
+ * rectangle as an offset and a scale of the UV, and the settings.
+ */
+export function packProjectedDecal(matrixWorld: Matrix4, rect: HotspotRect, flipY: boolean, settings: ProjectedDecalSettings, out: {rows: Vector4[], uv: Vector4, params: Vector4}) {
+    const inv = new Matrix4().copy(matrixWorld).invert().elements // column major
+    for (let r = 0; r < 3; r++) out.rows[r].set(inv[r], inv[4 + r], inv[8 + r], inv[12 + r])
+    // uv = offset + (box xy + 0.5) * scale; the rectangle is from the top left of the image
+    if (flipY) out.uv.set(rect.x, 1 - rect.y - rect.h, rect.w, rect.h)
+    else out.uv.set(rect.x, rect.y + rect.h, rect.w, -rect.h)
+    out.params.set(settings.opacity ?? 1, Math.cos((settings.maxAngle ?? 70) * Math.PI / 180), settings.roughness ?? -1, 0)
+    return out
+}
+
+/**
+ * Projected Decals Plugin
+ *
+ * Decals projected in the material, no geometry: each projector is a box in the scene (an object with
+ * `userData.projectedDecal`, its world matrix is the box, -0.5..0.5 scaled), and every `PhysicalMaterial` inside a box
+ * shows a rectangle of the decal atlas, blended into its color (and roughness) before the lighting, so decals are lit
+ * like the surface. Moving a projector is free: nothing is rebuilt. Up to {@link MAX_PROJECTED_DECALS} projectors.
+ *
+ * The projection math (a projector matrix, a facing test against the surface normal, alpha blending into the
+ * diffuse color) follows three-projected-material by Marco Fugaro (MIT, https://github.com/marcofugaro/three-projected-material),
+ * here with box projectors, an atlas and a material extension, so the meshes keep their own materials.
+ *
+ * The atlas is a texture with alpha and a layout (as {@link HotspotUVPlugin}): {@link setAtlas}, or
+ * {@link useMaterial} with the material of {@link DecalsPlugin}. A material opts out with
+ * `userData.projectedDecals = false`. With {@link Object3DWidgetsPlugin}, each projector shows its box (a
+ * {@link DecalProjectorHelper}); a click on it selects the projector, to move, turn or scale it.
+ *
+ * @category Plugins
+ */
+@uiFolderContainer('Projected Decals')
+export class ProjectedDecalsPlugin extends AViewerPluginSync {
+    public static readonly PluginType = 'ProjectedDecalsPlugin'
+
+    @uiToggle('Enabled', (that: ProjectedDecalsPlugin) => ({onChange: () => that.setDirty()}))
+        enabled = true
+    toJSON: any = undefined
+
+    /** The decal atlas: a texture with alpha */
+    atlas: Texture | null = null
+    /** The rectangles of the atlas */
+    layout: HotspotLayout = {rects: [{x: 0, y: 0, w: 1, h: 1}]}
+
+    /** New projectors: width in world units (the height follows the rectangle) */
+    @uiSlider('Decal size', [0.05, 5], 0.05)
+        decalSize = 0.6
+
+    /** New projectors: turn around the surface normal, degrees */
+    @uiSlider('Decal rotation', [-180, 180], 1)
+        decalRotation = 0
+
+    /** New projectors: the rectangle of the atlas */
+    @uiDropdown('Decal', undefined, (that: ProjectedDecalsPlugin) => ({
+        children: [() => that.layout.rects.map((r, i) => ({label: r.name ?? String(i), value: i}))],
+    }))
+        decalRect = 0
+
+    /** While on, a click on a surface adds a projector there (with {@link PickingPlugin}) instead of selecting */
+    @uiToggle('Place projectors')
+        placing = false
+
+    undoManager?: JSUndoManager
+
+    private _rows = Array.from({length: MAX_PROJECTED_DECALS * 3}, () => new Vector4())
+    private _uvs = Array.from({length: MAX_PROJECTED_DECALS}, () => new Vector4())
+    private _params = Array.from({length: MAX_PROJECTED_DECALS}, () => new Vector4())
+    private _uniforms = {
+        projectedDecalRows: {value: this._rows},
+        projectedDecalUv: {value: this._uvs},
+        projectedDecalParams: {value: this._params},
+        projectedDecalCount: {value: 0},
+        projectedDecalAtlas: {value: null as Texture | null},
+    }
+    private _warned = false
+
+    readonly materialExtension: MaterialExtension = {
+        parsVertexSnippet: (_, material) => this._active(material) ? 'varying vec3 vProjectedDecalWorld;\n' : '',
+        parsFragmentSnippet: (_, material) => this._active(material) ? `
+varying vec3 vProjectedDecalWorld;
+uniform vec4 projectedDecalRows[${MAX_PROJECTED_DECALS * 3}];
+uniform vec4 projectedDecalUv[${MAX_PROJECTED_DECALS}];
+uniform vec4 projectedDecalParams[${MAX_PROJECTED_DECALS}];
+uniform int projectedDecalCount;
+uniform sampler2D projectedDecalAtlas;
+` : '',
+        shaderExtender: (shader, material) => {
+            if (!this._active(material)) return
+            // the world position, after skinning, morphs, batching and instancing (as worldpos_vertex)
+            shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', `
+{
+    vec4 projectedDecalPos = vec4(transformed, 1.0);
+    #ifdef USE_BATCHING
+    projectedDecalPos = batchingMatrix * projectedDecalPos;
+    #endif
+    #ifdef USE_INSTANCING
+    projectedDecalPos = instanceMatrix * projectedDecalPos;
+    #endif
+    vProjectedDecalWorld = (modelMatrix * projectedDecalPos).xyz;
+}
+`, {append: true})
+            // into the color and roughness, after the normal maps and before the lighting
+            shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#glMarker beforeAccumulation', `
+{
+    vec3 projectedDecalNormal = normalize((vec4(normal, 0.0) * viewMatrix).xyz); // world space
+    vec4 projectedDecalWorld = vec4(vProjectedDecalWorld, 1.0);
+    for (int i = 0; i < ${MAX_PROJECTED_DECALS}; i++) {
+        if (i >= projectedDecalCount) break;
+        vec4 r2 = projectedDecalRows[i * 3 + 2];
+        vec3 p = vec3(dot(projectedDecalRows[i * 3], projectedDecalWorld), dot(projectedDecalRows[i * 3 + 1], projectedDecalWorld), dot(r2, projectedDecalWorld));
+        if (any(greaterThan(abs(p), vec3(0.5)))) continue;
+        vec4 params = projectedDecalParams[i];
+        // facing the projector (its +z, the third row of the inverse matrix), with a soft edge; softer toward the ends of the box
+        float facing = smoothstep(params.y, params.y + 0.15, dot(projectedDecalNormal, normalize(r2.xyz)));
+        float depthFade = 1.0 - smoothstep(0.4, 0.5, abs(p.z));
+        vec4 uvRect = projectedDecalUv[i];
+        vec4 decal = texture2D(projectedDecalAtlas, uvRect.xy + (p.xy + 0.5) * uvRect.zw);
+        float a = decal.a * params.x * facing * depthFade;
+        diffuseColor.rgb = mix(diffuseColor.rgb, decal.rgb, a);
+        if (params.z >= 0.0) roughnessFactor = mix(roughnessFactor, params.z, a);
+    }
+}
+`, {prepend: true})
+        },
+        extraUniforms: {},
+        computeCacheKey: (material) => this._active(material) ? '1' : '0',
+        isCompatible: (material) => !!(material as PhysicalMaterial).isPhysicalMaterial,
+    }
+
+    constructor() {
+        super()
+        Object.assign(this.materialExtension.extraUniforms!, this._uniforms)
+    }
+
+    private _active(material?: IMaterial) {
+        return this.enabled && !!this.atlas && material?.userData?.projectedDecals !== false
+    }
+
+    onAdded(viewer: ThreeViewer) {
+        super.onAdded(viewer)
+        viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
+        viewer.addEventListener('preRender', this._preRender)
+        viewer.forPlugin<UndoManagerPlugin>('UndoManagerPlugin', (um) => {
+            this.undoManager = um.undoManager
+        }, () => this.undoManager = undefined, this)
+        // the boxes of the projectors, as widgets (not saved, a click selects the projector)
+        viewer.forPlugin(Object3DWidgetsPlugin, (widgets) => {
+            if (!widgets.helpers.includes(DecalProjectorHelper)) widgets.helpers.push(DecalProjectorHelper)
+        }, (widgets) => {
+            const i = widgets.helpers.indexOf(DecalProjectorHelper)
+            if (i >= 0) widgets.helpers.splice(i, 1)
+        }, this)
+        viewer.forPlugin(PickingPlugin, (picking) => {
+            picking.addEventListener('hitObject', this._onHit)
+        }, (picking) => {
+            picking.removeEventListener('hitObject', this._onHit)
+        }, this)
+    }
+
+    onRemove(viewer: ThreeViewer) {
+        viewer.assetManager.materials.unregisterMaterialExtension(this.materialExtension)
+        viewer.removeEventListener('preRender', this._preRender)
+        super.onRemove(viewer)
+    }
+
+    /** The decal atlas: a texture with alpha, and its rectangles */
+    setAtlas(atlas: Texture | null, layout?: HotspotLayout) {
+        this.atlas = atlas
+        if (layout) this.layout = JSON.parse(JSON.stringify(layout))
+        this._uniforms.projectedDecalAtlas.value = atlas
+        this.setDirty()
+    }
+
+    /** The atlas of a decal material (its `map` and `userData.hotspotLayout`), for example the one of DecalsPlugin */
+    useMaterial(material: IMaterial) {
+        const layout = material.userData?.[HotspotUVPlugin.LAYOUT_KEY] as HotspotLayout | undefined
+        this.setAtlas((material as PhysicalMaterial).map ?? null, layout)
+    }
+
+    /** Marks the materials to compile again (the shader code depends on `enabled` and the atlas) */
+    setDirty() {
+        this.materialExtension.setDirty?.()
+        this._viewer?.setDirty()
+    }
+
+    /**
+     * Adds a projector at a world point, facing along the surface normal (+z of the box points out of the surface).
+     * @returns the projector object, added to the scene's model root
+     */
+    addProjector(point: Vector3, normal: Vector3, settings: ProjectedDecalSettings & {size?: number, rotation?: number, depth?: number, trackUndo?: boolean} = {}): IObject3D {
+        const rectIndex = settings.rect ?? this.decalRect
+        const rect = this.layout.rects[rectIndex] ?? {x: 0, y: 0, w: 1, h: 1}
+        const width = settings.size ?? this.decalSize
+        const image = this.atlas?.image as {width?: number, height?: number} | undefined
+        const imageAspect = image?.width && image.height ? image.width / image.height : 1
+        const height = width * rect.h / (rect.w * imageAspect)
+        const z = normal.clone().normalize()
+        const upHint = Math.abs(z.y) > 0.99 ? new Vector3(0, 0, -1) : new Vector3(0, 1, 0)
+        const x = new Vector3().crossVectors(upHint, z).normalize()
+        const y = new Vector3().crossVectors(z, x)
+        const angle = settings.rotation ?? this.decalRotation * Math.PI / 180
+        const xr = x.clone().multiplyScalar(Math.cos(angle)).addScaledVector(y, Math.sin(angle))
+        const yr = new Vector3().crossVectors(z, xr)
+
+        const projector = new Object3D2()
+        projector.name = 'Decal projector ' + (rect.name ?? rectIndex)
+        new Matrix4().makeBasis(xr, yr, z).decompose(projector.position, projector.quaternion, projector.scale)
+        projector.position.copy(point)
+        projector.scale.set(width, height, settings.depth ?? Math.max(width, height) * 0.5)
+        projector.userData.projectedDecal = {rect: rectIndex, opacity: settings.opacity ?? 1, maxAngle: settings.maxAngle ?? 70, roughness: settings.roughness ?? -1} as ProjectedDecalSettings
+
+        const root = this._viewer?.scene.modelRoot
+        const command = {
+            redo: () => root?.add(projector),
+            undo: () => projector.removeFromParent(),
+        }
+        command.redo()
+        if (settings.trackUndo !== false) this.undoManager?.record(command)
+        this._viewer?.setDirty()
+        return projector
+    }
+
+    /** Removes every projector of the scene */
+    @uiButton('Remove all projectors', {sendArgs: false})
+    removeAll(trackUndo = true) {
+        const projectors = this.projectors()
+        const parents = projectors.map(p => p.parent!)
+        const command = {
+            redo: () => projectors.forEach(p => p.removeFromParent()),
+            undo: () => projectors.forEach((p, i) => parents[i].add(p)),
+        }
+        command.redo()
+        if (projectors.length && trackUndo) this.undoManager?.record(command)
+        this._viewer?.setDirty()
+        return projectors.length
+    }
+
+    /** The visible projectors of the scene */
+    projectors(): IObject3D[] {
+        const list: IObject3D[] = []
+        this._viewer?.scene.modelRoot.traverseVisible((o: IObject3D) => {
+            if (o.userData.projectedDecal) list.push(o)
+        })
+        return list
+    }
+
+    private _preRender = () => {
+        const viewer = this._viewer
+        if (!viewer || !this._active({userData: {}} as IMaterial)) {
+            this._uniforms.projectedDecalCount.value = 0
+            return
+        }
+        const projectors = this.projectors()
+        if (projectors.length > MAX_PROJECTED_DECALS && !this._warned) {
+            this._warned = true
+            viewer.console.warn(`ProjectedDecalsPlugin: ${projectors.length} projectors, only the first ${MAX_PROJECTED_DECALS} are drawn`)
+        }
+        const count = Math.min(projectors.length, MAX_PROJECTED_DECALS)
+        const flipY = this.atlas?.flipY ?? true
+        for (let i = 0; i < count; i++) {
+            const o = projectors[i]
+            o.updateWorldMatrix(true, false)
+            const settings = o.userData.projectedDecal as ProjectedDecalSettings
+            const rect = this.layout.rects[settings.rect ?? 0] ?? {x: 0, y: 0, w: 1, h: 1}
+            packProjectedDecal(o.matrixWorld, rect, flipY, settings, {rows: this._rows.slice(i * 3, i * 3 + 3), uv: this._uvs[i], params: this._params[i]})
+        }
+        this._uniforms.projectedDecalCount.value = count
+    }
+
+    private _onHit = (e: PickingPluginEventMap['hitObject']) => {
+        if (!this.placing || this.isDisabled() || !this.atlas) return
+        const hit = e.intersects.intersect
+        if (!hit?.face || !(hit.object as any).isMesh) return
+        const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+        this.addProjector(hit.point, normal)
+        e.intersects.consumed = true // a projector, not a selection
+    }
+}

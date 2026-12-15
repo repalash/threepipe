@@ -20,6 +20,7 @@ import {
     HotspotUVPlugin,
     DecalsPlugin,
     FragmentClippingExtensionPlugin,
+    ProjectedDecalsPlugin,
     FrameFadePlugin,
     FullScreenPlugin,
     GBufferPlugin,
@@ -135,6 +136,7 @@ export class ThreeEditor extends ThreeViewer {
         ViewerUiConfigPlugin,
         ClearcoatTintPlugin,
         FragmentClippingExtensionPlugin,
+        ProjectedDecalsPlugin,
         NoiseBumpMaterialPlugin,
         CustomBumpMapPlugin,
         AnisotropyPlugin,
@@ -201,7 +203,7 @@ export class ThreeEditor extends ThreeViewer {
         ['Export']: [AssetExporterPlugin, CanvasSnapshotPlugin, AWSClientPlugin, TransfrSharePlugin, AssimpJsPlugin, LoadingScreenPlugin],
         ['Configurator']: [MaterialConfiguratorPlugin, SwitchNodePlugin, GLTFKHRMaterialVariantsPlugin],
         ['Animation']: [TimelineUiPlugin, AnimationObjectPlugin, GLTFAnimationPlugin, CameraViewPlugin],
-        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
+        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, ProjectedDecalsPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
         ['Debug']: [RenderTargetPreviewPlugin, PerfPanelPlugin, DynamicImportPlugin],
     }
 
