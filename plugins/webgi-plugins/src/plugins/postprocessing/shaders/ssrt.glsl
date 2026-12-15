@@ -90,6 +90,16 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 #ifndef SSRT_REFINE_STEPS
 #define SSRT_REFINE_STEPS 5
 #endif
+// crossings that can be refined and rejected without using the steps of the march
+#ifndef SSRT_MAX_CROSSINGS
+#define SSRT_MAX_CROSSINGS 4
+#endif
+// 4 iterations per chunk: 1 per step, up to 8 per crossing
+#ifdef SSR_STEP_COUNT
+#define SSRT_CHUNKS ((SSR_STEP_COUNT + 8 * SSRT_MAX_CROSSINGS + 3) / 4)
+#else
+#define SSRT_CHUNKS ((16 + 8 * SSRT_MAX_CROSSINGS + 3) / 4)
+#endif
 // slack behind the back faces, fraction of view depth
 #ifndef SSRT_BACKFACE_EPSILON
 #define SSRT_BACKFACE_EPSILON 0.002
@@ -197,7 +207,6 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
     tolerance *= 0.125;
 
     SsrtMarch m = SsrtMarch(state.y, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
-    _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
@@ -205,11 +214,16 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
-    #if defined(SSR_STEP_COUNT) && SSR_STEP_COUNT > 16
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    #if SSRT_CHUNKS > 8
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     #endif
-    #if defined(SSR_STEP_COUNT) && SSR_STEP_COUNT > 24
+    #if SSRT_CHUNKS > 12
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
+    if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     #endif

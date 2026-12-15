@@ -138,7 +138,7 @@ ssrPass.thickness = 0.02 // Default
 
 ### Thin Objects and Holes: Thickness
 
-The depth buffer holds only the front faces, so a ray that ends up behind a surface can be inside the object or behind it. The ray march takes a hit only where the ray crosses from in front of the depth buffer to behind it; it finds the crossing by binary search between its steps (no stair steps), and checks how far behind the surface the ray is there. Farther than the thickness of the object, the ray passed behind it (a rod, a prong, a chain, the rim of a hole) and goes on.
+The depth buffer holds only the front faces, so a ray that ends up behind a surface can be inside the object or behind it. The ray march takes a hit only where the ray crosses from in front of the depth buffer to behind it; it finds the crossing by binary search between its steps (no stair steps), and checks how far behind the surface the ray is there. Farther than the thickness of the object, the ray passed behind it (a rod, a prong, a chain, the rim of a hole) and goes on. The march keeps its steps for up to 4 such objects per ray (the define `SSRT_MAX_CROSSINGS`).
 
 The thickness comes from the back faces of the objects: `backfaceThickness` (on by default) asks the G-buffer for them ([`GBufferPlugin.requestBackfaces`](./GBufferPlugin#back-faces)), the nearest back face behind each pixel. Where an object has no back face (a one-sided plane), and with it off, the surfaces are `pass.thickness` thick.
 
