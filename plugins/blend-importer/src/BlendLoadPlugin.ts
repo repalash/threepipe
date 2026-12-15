@@ -48,6 +48,7 @@ import {createCtx} from './loader/ctx'
 import {blenderImageLabel, blenderImagePath} from './loader/imagePath'
 import type {BlendFileData} from './blendFile'
 import {decodeTGA} from './loader/tga.js'
+import {decodeTIFF} from './loader/tiff'
 
 /** What went wrong with a .blend's images, reported in one warning when the import finishes. */
 interface TextureIssues {
@@ -75,6 +76,7 @@ function reportTextureIssues(issues: TextureIssues, blendUrl: string) {
 
 // File extension of a Blender image path, lower case.
 const extOf = (path: string) => (path.split(/[?#]/)[0].split('/').pop()?.split('.').pop() ?? '').toLowerCase()
+const isTiffPath = (path: string) => /^tiff?$/.test(extOf(path))
 
 // Whether any importer registered with the AssetImporter reads files with this extension. `importers` and
 // `ext` are public on threepipe's AssetImporter/Importer (0.3.0 and later) but not on the interface.
@@ -95,15 +97,31 @@ class TGATextureLoader extends FileLoader implements ILoader {
     async loadAsync(url: string, onProgress?: (event: ProgressEvent) => void): Promise<any> {
         this.setResponseType('arraybuffer')
         const buffer = await super.loadAsync(url, onProgress) as ArrayBuffer
-        const tga = decodeTGA(buffer)
-        const texture = new DataTexture(tga.data, tga.width, tga.height)
-        texture.flipY = true
-        texture.generateMipmaps = true
-        texture.minFilter = LinearMipmapLinearFilter
-        texture.magFilter = LinearFilter
-        texture.needsUpdate = true
-        return texture
+        return rgbaTexture(decodeTGA(buffer))
     }
+}
+
+/**
+ * Reads `.tif` / `.tiff` files for the AssetImporter (browsers can't decode TIFF): as {@link TGATextureLoader}, with
+ * three.js's TIFFLoader's decoder (UTIF.js, loaded on demand, see `loader/tiff.ts`).
+ */
+class TIFFTextureLoader extends FileLoader implements ILoader {
+    async loadAsync(url: string, onProgress?: (event: ProgressEvent) => void): Promise<any> {
+        this.setResponseType('arraybuffer')
+        const buffer = await super.loadAsync(url, onProgress) as ArrayBuffer
+        return rgbaTexture(await decodeTIFF(buffer))
+    }
+}
+
+// RGBA8 pixels, rows top-down, as a DataTexture uploaded flipped like an image texture.
+function rgbaTexture(px: {data: Uint8Array & {buffer: ArrayBuffer}, width: number, height: number}) {
+    const texture = new DataTexture(px.data, px.width, px.height)
+    texture.flipY = true
+    texture.generateMipmaps = true
+    texture.minFilter = LinearMipmapLinearFilter
+    texture.magFilter = LinearFilter
+    texture.needsUpdate = true
+    return texture
 }
 
 /** `path`: relative to the `.blend` ({@link blenderImagePath}); `label`: how a problem with it is reported. */
@@ -122,8 +140,9 @@ interface ExternalTextureRequest { url: string, path: string, label: string }
 function resolveExternalTexture(path: string, label: string, importer: IAssetImporter, blendUrl: string, issues: TextureIssues): ExternalTextureRequest | null {
     if (typeof document === 'undefined') return null // image decoding needs the DOM
     if (!path) return null
-    // No importer for the format: say so once, at the end, instead of an AssetImporter error per image.
-    if (!canImport(importer, extOf(path))) {
+    // No importer for the format: say so once, at the end, instead of an AssetImporter error per image. TIFF is
+    // read by this plugin's own loader (see importExternalTexture).
+    if (!isTiffPath(path) && !canImport(importer, extOf(path))) {
         issues.unsupported.push(label)
         return null
     }
@@ -168,7 +187,10 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
         }
     }
     try {
-        const imported: any = await importer.importSingle<Texture>(req.url)
+        // TIFF through the plugin's decoder, whatever is registered: threepipe's image importer claims `.tiff`, but it
+        // decodes through <img>, which only Safari can do with a TIFF
+        const imported: any = await importer.importSingle<Texture>(req.url, isTiffPath(req.path)
+            ? {fileHandler: new TIFFTextureLoader(), fileExtension: extOf(req.path)} : undefined)
         if (!imported || !imported.isTexture || !imported.image) {
             issues.failed.push(req.label)
             return null
@@ -283,10 +305,12 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
         super()
     }
 
-    // `.tga` support for the AssetImporter, so external TGA maps in .blend files load. Added only when no
-    // other importer already reads .tga, and removed with the plugin.
+    // `.tga` and `.tif`/`.tiff` support for the AssetImporter, so external TGA and TIFF maps in .blend files load.
+    // Each is added only when no other importer already reads the format, and removed with the plugin.
     protected _tgaImporter = new Importer(TGATextureLoader, ['tga'], ['image/x-tga', 'image/x-targa', 'image/tga'], false)
+    protected _tiffImporter = new Importer(TIFFTextureLoader, ['tif', 'tiff'], ['image/tiff'], false)
     private _addedTga = false
+    private _addedTiff = false
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
@@ -295,12 +319,20 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
             importer.addImporter(this._tgaImporter)
             this._addedTga = true
         }
+        if (!canImport(importer, 'tif') && !canImport(importer, 'tiff')) {
+            importer.addImporter(this._tiffImporter)
+            this._addedTiff = true
+        }
     }
 
     onRemove(viewer: ThreeViewer) {
         if (this._addedTga) {
             viewer.assetManager.importer.removeImporter(this._tgaImporter)
             this._addedTga = false
+        }
+        if (this._addedTiff) {
+            viewer.assetManager.importer.removeImporter(this._tiffImporter)
+            this._addedTiff = false
         }
         super.onRemove(viewer)
     }

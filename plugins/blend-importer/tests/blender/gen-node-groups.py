@@ -1,0 +1,97 @@
+"""
+Materials whose surface comes out of a node group, and what Blender's glTF exporter makes of each: writes
+tmp/blend-fixtures/node-groups-5.3.blend and node-groups-5.3.json beside this file (the exporter's material per
+material name). Checked by tests/node-groups.test.ts.
+
+    python tests/blender/gen-node-groups.py   (with the `bpy` module, Blender 5.3)
+
+- GroupTex: an image -> Brightness/Contrast -> the group's Color input; inside, Color -> Reroute -> Mix (A) ->
+  Principled Base Color, the group's Roughness input (unlinked outside, 0.75) -> Principled Roughness, and the
+  Principled added to a Translucent BSDF into the Group Output. (The shader ball's "Basic Material_New" in small.)
+- GroupPlain: the same group, no image: Color red, Roughness 0.3 on the Group node.
+- GroupNested: a group whose Group Output is fed by another group (the first one), the image through both.
+- GroupStray: as GroupTex, with a Principled BSDF (green) in the material that feeds nothing: the shader is the one
+  reaching the output through the group, not the first Principled in the tree.
+"""
+import bpy, json, os
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+here = os.path.dirname(os.path.abspath(__file__))
+fixtures = os.path.normpath(os.path.join(here, '..', '..', '..', '..', 'tmp', 'blend-fixtures'))
+os.makedirs(fixtures, exist_ok=True)
+blend_path = os.path.join(fixtures, 'node-groups-5.3.blend')
+
+# a small external image next to the .blend, //tex/check.png
+tex_dir = os.path.join(fixtures, 'tex'); os.makedirs(tex_dir, exist_ok=True)
+img = bpy.data.images.new('check.png', 4, 4)
+img.pixels = [((i // 4 + i % 4) % 2) * 1.0 if c < 3 else 1.0 for i in range(16) for c in range(4)]
+img.filepath_raw = os.path.join(tex_dir, 'check.png'); img.file_format = 'PNG'; img.save()
+
+# the group: Color, Roughness in; Shader out
+g = bpy.data.node_groups.new('BasicMaterial', 'ShaderNodeTree')
+g.interface.new_socket('Color', in_out='INPUT', socket_type='NodeSocketColor')
+rs = g.interface.new_socket('Roughness', in_out='INPUT', socket_type='NodeSocketFloat'); rs.default_value = 0.5
+g.interface.new_socket('Shader', in_out='OUTPUT', socket_type='NodeSocketShader')
+gi = g.nodes.new('NodeGroupInput'); go = g.nodes.new('NodeGroupOutput')
+rr = g.nodes.new('NodeReroute')
+mix = g.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.inputs['Factor'].default_value = 0.0
+p = g.nodes.new('ShaderNodeBsdfPrincipled'); tl = g.nodes.new('ShaderNodeBsdfTranslucent'); add = g.nodes.new('ShaderNodeAddShader')
+g.links.new(gi.outputs['Color'], rr.inputs[0]); g.links.new(rr.outputs[0], mix.inputs[6])  # Mix A (RGBA)
+g.links.new(mix.outputs[2], p.inputs['Base Color']); g.links.new(gi.outputs['Roughness'], p.inputs['Roughness'])
+g.links.new(p.outputs['BSDF'], add.inputs[0]); g.links.new(tl.outputs['BSDF'], add.inputs[1]); g.links.new(add.outputs[0], go.inputs['Shader'])
+
+# a group that only relays the first one
+outer = bpy.data.node_groups.new('Wrapper', 'ShaderNodeTree')
+outer.interface.new_socket('Color', in_out='INPUT', socket_type='NodeSocketColor')
+outer.interface.new_socket('Shader', in_out='OUTPUT', socket_type='NodeSocketShader')
+ogi = outer.nodes.new('NodeGroupInput'); ogo = outer.nodes.new('NodeGroupOutput')
+inner = outer.nodes.new('ShaderNodeGroup'); inner.node_tree = g; inner.inputs['Roughness'].default_value = 0.6
+outer.links.new(ogi.outputs['Color'], inner.inputs['Color']); outer.links.new(inner.outputs['Shader'], ogo.inputs['Shader'])
+
+
+def material(name, group, color=None, rough=None, image=False, stray=False):
+    m = bpy.data.materials.new(name); m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        if n.type != 'OUTPUT_MATERIAL': nt.nodes.remove(n)
+    out = [n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'][0]
+    if stray:
+        sp = nt.nodes.new('ShaderNodeBsdfPrincipled'); sp.inputs['Base Color'].default_value = (0, 1, 0, 1); sp.inputs['Roughness'].default_value = 0.1
+    gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = group
+    if color: gn.inputs['Color'].default_value = color
+    if rough is not None: gn.inputs['Roughness'].default_value = rough
+    if image:
+        tex = nt.nodes.new('ShaderNodeTexImage'); tex.image = bpy.data.images.load('//tex/check.png' if bpy.data.filepath else os.path.join(tex_dir, 'check.png'))
+        bc = nt.nodes.new('ShaderNodeBrightContrast')
+        nt.links.new(tex.outputs['Color'], bc.inputs['Color']); nt.links.new(bc.outputs['Color'], gn.inputs['Color'])
+    nt.links.new(gn.outputs['Shader'], out.inputs['Surface'])
+    bpy.ops.mesh.primitive_plane_add(location=(len(bpy.data.materials) * 3, 0, 0))
+    ob = bpy.context.object; ob.name = name; ob.data.materials.append(m)
+    return m
+
+
+bpy.ops.wm.save_as_mainfile(filepath=blend_path)  # so the image path is relative (//tex/check.png)
+material('GroupTex', g, rough=0.75, image=True)
+material('GroupPlain', g, color=(0.8, 0.05, 0.05, 1), rough=0.3)
+material('GroupNested', outer, image=True)
+material('GroupStray', g, rough=0.75, image=True, stray=True)
+for im in bpy.data.images:
+    if im.filepath and not im.filepath.startswith('//'): im.filepath = bpy.path.relpath(im.filepath)
+bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+
+gltf = os.path.join(fixtures, 'node-groups-export', 'node-groups.gltf'); os.makedirs(os.path.dirname(gltf), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=gltf, export_format='GLTF_SEPARATE', export_image_format='AUTO')
+g2 = json.load(open(gltf))
+images = [i.get('uri') or i.get('name') for i in g2.get('images', [])]
+truth = {}
+for m in g2['materials']:
+    pbr = m.get('pbrMetallicRoughness', {})
+    tex = pbr.get('baseColorTexture')
+    truth[m['name']] = {
+        'baseColorTexture': images[g2['textures'][tex['index']]['source']] if tex else None,
+        'baseColorFactor': pbr.get('baseColorFactor', [1, 1, 1, 1]),
+        'roughnessFactor': pbr.get('roughnessFactor', 1), 'metallicFactor': pbr.get('metallicFactor', 1),
+    }
+with open(os.path.join(here, 'node-groups-5.3.json'), 'w') as fh:
+    json.dump({'blender': bpy.app.version_string, 'materials': truth}, fh, indent=1)
+print(json.dumps(truth, indent=1))
