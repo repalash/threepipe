@@ -14,12 +14,12 @@ import {AttrDomain, AttrName, ElemFlag} from '../src/constants'
 /**
  * A mesh as the fixtures write it. `edges`: every edge as a vertex pair, in Blender's order; `uvs`: per face, the UV of
  * each corner in face order; `materials`: per face; `sharpFaces`: per face, flat shaded (`sharp_face`); `sharpEdges`:
- * the sharp edges (`sharp_edge`) as vertex pairs; `creases` / `bevelWeights`: per edge in `edges` order (`crease_edge`,
+ * the sharp edges (`sharp_edge`) and `seams` (`uv_seam`) as vertex pairs; `creases` / `bevelWeights`: per edge in `edges` order (`crease_edge`,
  * `bevel_weight_edge`), `vertBevelWeights` per vertex (`bevel_weight_vert`), when the mesh has them.
  */
 export interface MeshArrays {
     positions: number[][], faces: number[][], edges?: number[][], uvs?: number[][][], materials?: number[]
-    sharpFaces?: boolean[], sharpEdges?: number[][]
+    sharpFaces?: boolean[], sharpEdges?: number[][], seams?: number[][]
     creases?: number[], bevelWeights?: number[], vertBevelWeights?: number[]
 }
 
@@ -99,12 +99,14 @@ export function compare(got: MeshArrays, want: MeshArrays): string[] {
             }
         }
     })
-    if (want.sharpEdges && got.sharpEdges) {
+    for (const [key, what] of [['sharpEdges', 'sharp'], ['seams', 'a seam']] as const) {
+        const w = want[key], g = got[key]
+        if (!w || !g) continue
         const pair = (a: number, b: number) => a < b ? `${a},${b}` : `${b},${a}`
-        const gotSharp = new Set(got.sharpEdges.map(([a, b]) => pair(a, b)))
-        const wantSharp = new Set(want.sharpEdges.map(([a, b]) => pair(map[a], map[b])))
-        for (const [a, b] of want.sharpEdges) if (!gotSharp.has(pair(map[a], map[b]))) problems.push(`edge [${a}, ${b}] is sharp in Blender, not here`)
-        for (const k of gotSharp) if (!wantSharp.has(k)) problems.push(`edge (${k}, received indices) is sharp here, not in Blender`)
+        const gotSet = new Set(g.map(([a, b]) => pair(a, b)))
+        const wantSet = new Set(w.map(([a, b]) => pair(map[a], map[b])))
+        for (const [a, b] of w) if (!gotSet.has(pair(map[a], map[b]))) problems.push(`edge [${a}, ${b}] is ${what} in Blender, not here`)
+        for (const k of gotSet) if (!wantSet.has(k)) problems.push(`edge (${k}, received indices) is ${what} here, not in Blender`)
     }
     // per-edge values, matched by vertex pair (a mesh without the attribute reads 0)
     for (const key of ['creases', 'bevelWeights'] as const) {
@@ -137,6 +139,7 @@ export function meshOf(bm: BMesh): MeshArrays {
         materials: [...bm.faces].map(f => f.matNr),
         sharpFaces: [...bm.faces].map(f => !(f.hflag & ElemFlag.Smooth)),
         sharpEdges: [...bm.edges].filter(e => !(e.hflag & ElemFlag.Smooth)).map(e => [index.get(e.v1)!, index.get(e.v2)!]),
+        seams: [...bm.edges].filter(e => e.hflag & ElemFlag.Seam).map(e => [index.get(e.v1)!, index.get(e.v2)!]),
         ...uv ? {uvs: [...bm.faces].map(f => [...f.eachLoop()].map(l => [getComponent(l, uv, 0), getComponent(l, uv, 1)]))} : {},
     }
 }
@@ -176,6 +179,13 @@ export function buildMeshData(input: MeshArrays, slots = 3): MeshData {
         const key = (a: number, b: number) => a < b ? `${a},${b}` : `${b},${a}`
         const want = new Set(input.sharpEdges.map(([a, b]) => key(a, b)))
         for (let e = 0; e < mesh.edgesNum; e++) if (want.has(key(ev[2 * e], ev[2 * e + 1]))) sharp.data[e] = 1
+    }
+    if (input.seams?.length) {
+        const seam = mesh.attributes.add({name: AttrName.uvSeam, domain: AttrDomain.Edge, type: 'bool'})
+        const ev = mesh.edgeVerts
+        const key = (a: number, b: number) => a < b ? `${a},${b}` : `${b},${a}`
+        const want = new Set(input.seams.map(([a, b]) => key(a, b)))
+        for (let e = 0; e < mesh.edgesNum; e++) if (want.has(key(ev[2 * e], ev[2 * e + 1]))) seam.data[e] = 1
     }
     // per-edge values are in Blender's edge order, so they need `edges`
     if (input.edges && input.creases) mesh.attributes.add({name: AttrName.creaseEdge, domain: AttrDomain.Edge, type: 'float'}).data.set(input.creases)
