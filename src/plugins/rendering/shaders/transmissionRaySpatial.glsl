@@ -80,7 +80,8 @@ void main() {
     vec2 up = length(N.xy) > 1e-4 ? normalize(N.xy) : vec2(0.0, 1.0);
     vec2 side = vec2(-up.y, up.x);
     float aspect = 1.0 - 0.5 * clamp(min(rp * 12.0, 2.0 - rp * 5.0), 0.0, 1.0);
-    float noise = rayNoise(gl_FragCoord.xy, frameIndex, 0.0);
+    // the rotation of the kernel: blue noise, a channel the raw pass's sample (its R and G) does not use
+    float noise = blueNoise4(gl_FragCoord.xy, frameIndex).z;
 
     vec3 sumL = vec3(0.0), sumL2 = vec3(0.0);
     float sumW = 0.0;

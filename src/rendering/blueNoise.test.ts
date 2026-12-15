@@ -16,22 +16,18 @@ describe('makeBlueNoiseTexture', () => {
         expect(tex.magFilter).toBe(NearestFilter)
     })
 
-    it('has R and G uniform over the 256 levels (16 texels each), B 0 and A 255', () => {
-        for (const c of [0, 1]) {
+    it('has each channel uniform over the 256 levels (16 texels each)', () => {
+        for (let c = 0; c < 4; c++) {
             const counts = new Array(256).fill(0)
             for (let i = c; i < data.length; i += 4) counts[data[i]]++
             expect(counts.every(k => k === 16)).toBe(true)
         }
-        for (let i = 0; i < data.length; i += 4) {
-            expect(data[i + 2]).toBe(0)
-            expect(data[i + 3]).toBe(255)
-        }
     })
 
-    it('is blue: the means of 8x8 blocks vary far less than those of white noise', () => {
-        // white noise of 0..255 (variance 5461): block means of 64 texels vary by 5461 / 64 = 85 (this tile: 8); blue noise has
+    it('is blue in each channel: the means of 8x8 blocks vary far less than those of white noise', () => {
+        // white noise of 0..255 (variance 5461): block means of 64 texels vary by 5461 / 64 = 85 (this tile: 8 to 11); blue noise has
         // little power at low frequencies, so its block means are close to 127.5
-        for (const c of [0, 1]) {
+        for (let c = 0; c < 4; c++) {
             let variance = 0
             for (let by = 0; by < 64; by += 8) for (let bx = 0; bx < 64; bx += 8) {
                 let sum = 0

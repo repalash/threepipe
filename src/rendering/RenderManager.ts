@@ -587,9 +587,9 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     private _blueNoise?: DataTexture
 
     /**
-     * A tile of two-channel blue noise (64x64, the noise in R and G of an RGBA8 texture, nearest filter, repeat wrap), to tile
-     * over the screen: per-pixel random numbers whose error is fine-grained, so a blur or temporal accumulation removes it
-     * faster than white noise, and it changes evenly from frame to frame.
+     * A tile of blue noise (64x64 RGBA8, four independent channels, nearest filter, repeat wrap), to tile over the screen:
+     * per-pixel random numbers whose error is fine-grained, so a blur or temporal accumulation removes it faster than
+     * white noise, and it changes evenly from frame to frame.
      * Read it in a shader with the `blueNoiseHelpers` chunk (`#include <blueNoiseHelpers>`, `blueNoise2(gl_FragCoord.xy, frameCount)`),
      * {@link updateShaderProperties} sets its `blueNoiseTexture` uniform. Made on first use.
      * The noise is by Christoph Peters (https://momentsingraphics.de/BlueNoise.html, CC0).

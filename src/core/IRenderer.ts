@@ -78,7 +78,7 @@ export interface IRenderManager<TE extends IRenderManagerEventMap = IRenderManag
     unregisterPass(pass: IPipelinePass): void
     readonly frameCount: number
     readonly totalFrameCount: number
-    /** A 64x64 tile of two-channel blue noise in R and G, for the `blueNoiseHelpers` shader chunk */
+    /** A 64x64 tile of blue noise in RGBA (four independent channels), for the `blueNoiseHelpers` shader chunk */
     readonly blueNoiseTexture: Texture
     pipeline: IPassID[]
     composer: EffectComposer2
