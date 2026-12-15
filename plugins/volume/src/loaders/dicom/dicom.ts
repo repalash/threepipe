@@ -155,6 +155,10 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
     // classic multi-frame (NM, some CT and US): GridFrameOffsetVector along the normal from the first position
     const offsets = nFrames > 1 && !perFrame ? Array.from({length: nFrames}, (_, i) => ds.floatString('x3004000c', i)) : undefined
     const normal = orientation ? cross(orientation.slice(0, 3), orientation.slice(3, 6)) : undefined
+    // the offsets are relative to the first plane (first value 0), or (RT Dose, PS3.3 C.8.8.3.2 option b) the patient
+    // z of each plane: the first value is the position's z and the planes are transverse
+    const transverse = orientation?.every((v, i) => Math.abs(v - [1, 0, 0, 0, 1, 0][i]) < 1e-6)
+    const offsetBase = offsets?.[0] && position && transverse && Math.abs(offsets[0] - position[2]) < 1e-4 ? offsets[0] : 0
 
     const img: DicomImage = {
         path,
@@ -183,7 +187,7 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
         const slope = (vt ?? ds).floatString('x00281053') ?? ds.floatString('x00281053') ?? 1
         const intercept = (vt ?? ds).floatString('x00281052') ?? ds.floatString('x00281052') ?? 0
         let pos = numbers(fg(i, 'x00209113') ?? ds, 'x00200032', 3) as DicomFrame['position'] // PlanePositionSequence
-        if (offsets && position && normal && offsets[i] !== undefined) pos = [0, 1, 2].map(a => position[a] + normal[a] * offsets[i]!) as DicomFrame['position']
+        if (offsets && position && normal && offsets[i] !== undefined) pos = [0, 1, 2].map(a => position[a] + normal[a] * (offsets[i]! - offsetBase)) as DicomFrame['position']
         img.frames.push({
             path, index: i, instanceNumber: instanceNumber * 100000 + i, stackKey,
             position: perFrame || offsets ? pos : position,

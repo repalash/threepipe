@@ -133,3 +133,18 @@ describe('review fixes (#358, sixth pass)', () => {
         expect((await loader.transform({images: [img]}, {volumeDataOnly: true})).filePath).toBe('')
     })
 })
+
+describe('review fixes (#358, tenth pass)', () => {
+    test('RT Dose plane offsets relative to the first plane or as patient z give the same planes', async() => {
+        for (const name of ['rtdose_rel.dcm', 'rtdose_abs.dcm']) {
+            const img = parseDicomImage(buffer(name), name)!
+            expect(img.frames.map(f => f.position)).toEqual([[4, 5, 6], [4, 5, 8], [4, 5, 10]])
+            const [d] = await load([name])
+            expect(d.size[2]).toBe(3)
+            expect(d.spacing[2]).toBeCloseTo(2, 6)
+            // RAS: x and y negated from the file's LPS
+            expect(d.origin).toEqual([-4, -5, 6])
+            expect([0, 1, 2].map(z => (d.data as any)[z * d.size[0] * d.size[1]])).toEqual([0, 1, 2])
+        }
+    })
+})
