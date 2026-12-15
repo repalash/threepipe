@@ -24,8 +24,11 @@ In the `render-batching-world` example, an open world of separate copies of cata
 
 | Size | Objects | Meshes | Batching off | Batching on |
 | --- | --- | --- | --- | --- |
-| large | 21,959 | 44,191 | 44,949 draws, 379 ms (2.6 fps) | 2,053 draws, 50 ms (20 fps) |
-| huge | 43,858 | 87,525 | 88,864 draws, 582 ms (1.7 fps) | 1,455 draws, 60 ms (17 fps) |
+| medium | 8,862 | 18,201 | 18,514 draws, 135 ms (7 fps) | 1,150 draws, 18 ms (56 fps) |
+| large | 21,959 | 44,191 | 44,949 draws, 320 ms (3 fps) | 1,386 draws, 37 ms (27 fps) |
+| huge | 43,858 | 87,525 | 88,864 draws, 710 ms (1.4 fps) | 1,455 draws, 74 ms (14 fps) |
+
+A batch is culled as a whole chunk, so it draws more triangles (105 M against 41 M at the large size, all passes); there the GPU time is about the frame time, and levels of detail would be the next step.
 
 At this many objects, walking the scene graph costs more than the draws. The plugin marks each subtree that the batches draw whole (a placed copy of a model) with `proxiedSubtree`, and the renderer, the shadow maps and the G-buffer pass skip it; `RenderManager.updateMatricesOncePerFrame` updates the world matrices once per frame, not in every pass.
 
