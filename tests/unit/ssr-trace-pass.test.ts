@@ -156,3 +156,41 @@ test('the ray noise follows renderManager.stableNoise: fixed while moving with i
     expect(seed(rm(false, 0, 100))).not.toBe(seed(rm(false, 0, 101)))
     expect(seed(rm(false, 0, 4096 + 7))).toBe(7)
 })
+
+test('thickness: shared with the inline materials; back faces asked from the G-buffer while the plugin is on, read once they exist', () => {
+    const pass = new SSReflectionPluginPass('ssrefl', () => undefined, false)
+    for (const k of ['ssrThickness', 'tSSRBackface']) expect(pass.materialExtension.extraUniforms[k]).toBe(pass.material.uniforms[k])
+    pass.thickness = 0.05
+    expect(pass.material.uniforms.ssrThickness.value).toBe(0.05)
+
+    const plugin = new SSReflectionPlugin(false)
+    const texture = new tp.Texture()
+    const gbuffer = {requestBackfaces: vi.fn(), backfaceTexture: undefined as any}
+    ;(plugin as any)._viewer = {getPlugin: (c: any) => c === tp.GBufferPlugin ? gbuffer : undefined, setDirty: () => undefined}
+    ;(plugin as any)._pass = pass
+    const frame = () => (plugin as any)._beforeRender()
+    // asked, not drawn yet: nothing read
+    frame()
+    expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, true)
+    expect([pass.backfaces, pass.material.uniforms.tSSRBackface.value]).toEqual([false, null])
+    // drawn: the define (in the inline materials too) and the sampler
+    gbuffer.backfaceTexture = texture
+    frame()
+    expect(pass.material.defines.SSR_BACKFACE_THICKNESS).toBe('1')
+    expect(pass.materialExtension.extraDefines.SSR_BACKFACE_THICKNESS()).toBe('1')
+    expect(pass.material.uniforms.tSSRBackface.value).toBe(texture)
+    // the define changes only on a change: its setter asks for a new frame
+    const version = pass.material.version
+    frame()
+    expect(pass.material.version).toBe(version)
+    // off, then the plugin disabled: released
+    plugin.backfaceThickness = false
+    frame()
+    expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, false)
+    expect([pass.backfaces, pass.material.uniforms.tSSRBackface.value]).toEqual([false, null])
+    plugin.backfaceThickness = true
+    plugin.enabled = false
+    frame()
+    expect(gbuffer.requestBackfaces).toHaveBeenLastCalledWith(plugin, false)
+    expect(pass.backfaces).toBe(false)
+})

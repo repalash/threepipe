@@ -129,11 +129,27 @@ ssrPass.objectRadius = 1.0 // Default, adjust based on scene size
 ssrPass.autoRadius = true // Automatic (default)
 ssrPass.autoRadius = false // Use manual objectRadius
 
-// Tolerance: intersection threshold (0.1-5)
+// Tolerance: how far behind the depth buffer a step can end and still be a crossing (0.1-5)
 ssrPass.tolerance = 0.5 // Default
-ssrPass.tolerance = 0.2 // Tighter (fewer artifacts, may miss hits)
-ssrPass.tolerance = 1.0 // Looser (more hits, may have artifacts)
+
+// Thickness of the surfaces where their back faces are not known, a fraction of the view depth (0-0.2)
+ssrPass.thickness = 0.02 // Default
 ```
+
+### Thin Objects and Holes: Thickness
+
+The depth buffer holds only the front faces, so a ray that ends up behind a surface can be inside the object or behind it. The ray march takes a hit only where the ray crosses from in front of the depth buffer to behind it; it finds the crossing by binary search between its steps (no stair steps), and checks how far behind the surface the ray is there. Farther than the thickness of the object, the ray passed behind it (a rod, a prong, a chain, the rim of a hole) and goes on.
+
+The thickness comes from the back faces of the objects: `backfaceThickness` (on by default) asks the G-buffer for them ([`GBufferPlugin.requestBackfaces`](./GBufferPlugin#back-faces)), the nearest back face behind each pixel. Where an object has no back face (a one-sided plane), and with it off, the surfaces are `pass.thickness` thick.
+
+```typescript
+ssr.backfaceThickness = true // the thickness of each object from its back faces (default)
+ssr.pass.thickness = 0.02 // elsewhere: a fraction of the view depth
+```
+
+- Before: thin objects reflected as streaks below them, and holes (the inside of a ring) filled.
+- Without back faces, a ray that hits a face the camera does not see (the underside of a ring) can miss: the face is farther behind the visible surface than the thickness.
+- Cost: a second draw of the opaque objects into the G-buffer; 0.2-0.3 ms at 1080p in the SSR examples on a Mac.
 
 ### Front Ray Masking
 
@@ -389,7 +405,7 @@ SSR has inherent screen-space limitations:
 
 - **Off-Screen Objects**: Cannot reflect objects not visible on screen
 - **Edge Artifacts**: Reflections may fade at screen edges
-- **Occluded Surfaces**: Cannot reflect surfaces behind other geometry
+- **Occluded Surfaces**: Cannot reflect surfaces behind other geometry. A ray that hits a face the camera does not see (the underside of a ring) takes the color of the front face there
 - **Depth Discontinuities**: May show artifacts at sharp depth changes
 
 For complete reflections, consider combining with:
