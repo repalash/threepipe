@@ -176,8 +176,8 @@ export function metadataUrlProblem(v: unknown, path = 'metadata', depth = 0): st
 }
 
 /**
- * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash (Palash,
- * 2026-12-14: "pin by hash, run on the page"): {url, sha256, chunks?: [{url, sha256}], ...} where url is the module and
+ * What is wrong with an asset's metadata.generator, or '': a procedural model's generator module, pinned by hash:
+ * {url, sha256, chunks?: [{url, sha256}], ...} where url is the module and
  * chunks the files it imports, all on the files host's a/ (immutable), each with the sha256 of its bytes. /samples runs
  * only a module whose files match.
  */

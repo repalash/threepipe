@@ -62,7 +62,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   step builds the scripts again before the secrets are set, and the deploy uploads them as the Worker's static assets;
   Discord gets the approval link, a Claude review and the commits since the last deploy; the deploy runs
   `npm run deploy:ci` once a reviewer approves the `cloud-deploy` environment. Setup, once: the environment
-  `cloud-deploy` with Palash as required reviewer, deployments from the `cloud` branch only, and two environment
+  `cloud-deploy` with a required reviewer, deployments from the `cloud` branch only, and two environment
   secrets, `CLOUDFLARE_API_TOKEN` (an account token: Specified Workers `threepipe-cloud`, Editor) and
   `ADMIN_SERVICE_TOKEN` (the one in `.prod.vars`); the repository secrets `DISCORD_WEBHOOK_URL`,
   `CLAUDE_REVIEW_FIRE_URL`, `CLAUDE_REVIEW_TOKEN` (as for releases). The workflow passes each secret by name: a reusable

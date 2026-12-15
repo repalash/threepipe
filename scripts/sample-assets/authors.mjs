@@ -1,4 +1,4 @@
-// The catalog's authors: a JSON array of {name, role, kind, url?, credit?} (Palash, 2026-12-05: "Yes, objects").
+// The catalog's authors: a JSON array of {name, role, kind, url?, credit?}.
 // - role: author | co-author | original (whose work this is a port or derivative of) | tool (what generated it)
 // - kind: person | organisation | ai
 // - credit: the source's own words for the contribution (Poly Haven's "All", "Photography", ...), when it has them

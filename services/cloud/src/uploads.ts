@@ -44,7 +44,7 @@ function target(prefix: Prefix, segs: string[], c: Context<CloudEnv>): Target {
     switch (prefix) {
     case 's': {
         if (segs.length < 2) throw new HTTPException(400, {message: 's/<slug>/<file path>'})
-        // shares stay until deleted (Palash, 2026-12-04); a `?ttl=` from an older client is ignored
+        // shares stay until deleted; a `?ttl=` from an older client is ignored
         return {key: 's/' + segs.join('/'), scope: scopeOf(prefix, segs), expiresAt: null}
     }
     case 'b':
