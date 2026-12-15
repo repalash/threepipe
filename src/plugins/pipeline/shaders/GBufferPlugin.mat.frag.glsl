@@ -84,9 +84,11 @@ void main() {
         float backZ = linstep(-cameraNearFar.x, -cameraNearFar.y, -vViewPosition.z);
         #endif
         vec2 frontZ = texture2D(tFrontDepth, gl_FragCoord.xy / frontDepthSize).xy;
-        float frontLinear = frontZ.x + frontZ.y / 255.0; // unpackDepth (GBufferPlugin.unpack.glsl)
-        // a plane drawn from both sides is its own back face: kept (the epsilon is about the precision of the packing)
-        if (backZ < frontLinear * frontLinear - 2e-4) discard;
+        float frontSqrt = frontZ.x + frontZ.y / 255.0; // the packed depth is its square root (unpackDepth, GBufferPlugin.unpack.glsl)
+        // a plane drawn from both sides is its own back face: kept. The slack is the precision of the packed front depth: in
+        // 8 bits a step of 1/255^2 of its square root (4 of them: 2 frontSqrt / 255^2 each in linear depth), in half float
+        // about 0.1% of the depth (its 11-bit mantissa); a back face farther in front is discarded
+        if (backZ < frontSqrt * frontSqrt * (1.0 - 2e-3) - frontSqrt * 1.25e-4) discard;
     }
     #endif
 
