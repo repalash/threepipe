@@ -2,6 +2,7 @@ import {
     _testFinish, _testStart,
     AssetExporterPlugin,
     GBufferPlugin,
+    getUrlQueryParam,
     IObject3D,
     LoadingScreenPlugin,
     Object3DWidgetsPlugin,
@@ -53,13 +54,16 @@ async function init() {
     if (!window.TESTING) {
         const targetPreview = viewer.addPluginSync(RenderTargetPreviewPlugin)
         targetPreview.addTarget(() => viewer.getPlugin(SSGIPlugin)!.target, 'ssgi')
-        !ssrInline && targetPreview.addTarget(() => viewer.getPlugin(SSReflectionPlugin)!.target, 'ssr')
+        if (!ssrInline) {
+            targetPreview.addTarget(() => viewer.getPlugin(SSReflectionPlugin)!.target, 'ssr')
+            targetPreview.addTarget(() => viewer.getPlugin(SSReflectionPlugin)!.rawTarget, 'ssr raw')
+        }
     }
 
 }
 
-// todo: inline = false has a bug, not clearing maybe?
-const ssrInline = true
+// The trace pass mode (denoised reflections, steady in motion); ?ssr=inline traces in the material shaders instead.
+const ssrInline = getUrlQueryParam('ssr') === 'inline'
 
 _testStart()
 init().finally(_testFinish)
