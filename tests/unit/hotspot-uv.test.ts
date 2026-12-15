@@ -166,6 +166,13 @@ describe('hotspotUV', () => {
         expect(tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix: new Matrix4().makeTranslation(0, 0, -1e6)}).islands.length).toBe(6)
     })
 
+    test('angle 0 still joins coplanar faces (rounding of their normals)', () => {
+        const plane = new PlaneGeometry(1, 1, 3, 3)
+        plane.rotateX(Math.PI / 4)
+        plane.rotateY(Math.PI / 3) // normals like (0.61, 0.71, 0.35): their dot products round below 1
+        expect(tp.hotspotUV(plane, layout(), {angle: 0}).islands.length).toBe(1)
+    })
+
     test('a subdivided plane is one island', () => {
         const {islands} = tp.hotspotUV(new PlaneGeometry(1, 1, 4, 4), layout())
         expect(islands.length).toBe(1)
@@ -720,6 +727,30 @@ describe('decals', () => {
             expect(n.getX(i)).toBeCloseTo(Math.SQRT1_2)
             expect(n.getZ(i)).toBeCloseTo(Math.SQRT1_2)
         }
+    })
+
+    test('DecalsPlugin on an InstancedMesh: a decal on the instance clicked, its normal; no edge decals', () => {
+        const plugin = new tp.DecalsPlugin()
+        plugin.material = plugin.createMaterial(null, {rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.5, w: 0.5, h: 0.5}]})
+        const instanced = new tp.InstancedMesh(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial(), 2)
+        instanced.setMatrixAt(0, new Matrix4())
+        instanced.setMatrixAt(1, new Matrix4().makeRotationY(Math.PI / 2).setPosition(5, 0, 0)) // turned: its local +z faces world +x
+        instanced.updateMatrixWorld(true)
+        // a decal on the front of instance 1 (world x = 5.5, facing +x)
+        const decal = plugin.placeDecal(instanced as any, new Vector3(5.5, 0, 0), new Vector3(1, 0, 0), {rect: 1, size: 0.5, instanceId: 1, trackUndo: false})!
+        expect(decal).toBeDefined()
+        const pos = decal.geometry.getAttribute('position')
+        for (let i = 0; i < pos.count; i++) expect(pos.getX(i)).toBeCloseTo(5.5 + plugin.offset, 4)
+        expect(decal.userData.decalInstanceId).toBe(1)
+        // a click on that face: the normal of the instance (local +z, world +x)
+        const calls: Vector3[] = []
+        plugin.placeDecal = ((_t: any, _p: Vector3, n: Vector3) => calls.push(n)) as any
+        plugin.placing = true
+        ;(plugin as any)._frontHit = () => ({object: instanced, instanceId: 1, point: new Vector3(5.5, 0, 0), face: {normal: new Vector3(0, 0, 1)}})
+        ;(plugin as any)._onHit({kind: 'select', time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}})
+        expect(calls[0].x).toBeCloseTo(1)
+        // edge decals: none on an InstancedMesh (one band cannot fit instances turned differently)
+        expect(plugin.addEdgeDecals(instanced as any).length).toBe(0)
     })
 
     test('DecalsPlugin: edge decals need a row as wide as the texture', () => {

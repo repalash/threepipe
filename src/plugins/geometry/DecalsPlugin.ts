@@ -6,7 +6,7 @@ import {IGeometry, IMaterial, IObject3D, Mesh2, PhysicalMaterial} from '../../co
 import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import {HotspotLayout, HotspotRect, hotspotUV, isTilingRow} from './helpers/HotspotUV'
-import {edgeBandGeometry, frontSurfaceHit, projectDecalGeometry} from './helpers/Decals'
+import {edgeBandGeometry, frontSurfaceHit, projectDecalGeometry, surfaceMatrix} from './helpers/Decals'
 import {HotspotUVPlugin} from './HotspotUVPlugin'
 
 export interface EdgeDecalOptions {
@@ -31,6 +31,8 @@ export interface PlaceDecalOptions {
     rotation?: number
     /** Index in the layout of the rectangle to use. Default the plugin's `decalRect`. */
     rect?: number
+    /** The instance of an InstancedMesh the decal is on (the decal is a child of the InstancedMesh, in its space). */
+    instanceId?: number
     /** The decal material. Default the plugin's `material`. */
     material?: IMaterial
     /** Record the change in the undo history. Default true. */
@@ -157,7 +159,8 @@ export class DecalsPlugin extends AViewerPluginSync {
         object.updateWorldMatrix(true, true)
         const targets: Mesh[] = []
         object.traverse((o: IObject3D) => {
-            if ((o as any).isMesh && !o.userData.decal && o.geometry?.getAttribute('position') && !(o.geometry as any).isInstancedBufferGeometry) targets.push(o as any)
+            // not an InstancedMesh: its instances can be turned differently, so one band does not fit them all
+            if ((o as any).isMesh && !(o as any).isInstancedMesh && !o.userData.decal && o.geometry?.getAttribute('position') && !(o.geometry as any).isInstancedBufferGeometry) targets.push(o as any)
         })
         for (const mesh of targets) {
             const band = edgeBandGeometry(mesh.geometry as BufferGeometry, {edge, height: options.height ?? this.bandHeight, offset: this.offset, matrix: mesh.matrixWorld})
@@ -202,7 +205,7 @@ export class DecalsPlugin extends AViewerPluginSync {
 
         target.updateWorldMatrix(true, false)
         const geometry = projectDecalGeometry(target as IObject3D & Mesh, projector, new Vector3(width, height, Math.max(width, height)), {
-            rect, flipY: map?.flipY ?? true, maxAngle: this.maxAngle,
+            rect, flipY: map?.flipY ?? true, maxAngle: this.maxAngle, matrix: surfaceMatrix(target, options.instanceId),
         })
         if (!geometry.getAttribute('position').count) {
             geometry.dispose()
@@ -213,6 +216,7 @@ export class DecalsPlugin extends AViewerPluginSync {
         geometry.applyMatrix4(target.matrixWorld.clone().invert())
         const decal = new Mesh2(geometry as IGeometry, material) // Mesh2 upgrades a three.js geometry to an IGeometry
         decal.name = 'Decal ' + (rect.name ?? rectIndex)
+        if (options.instanceId !== undefined) decal.userData.decalInstanceId = options.instanceId
         this._markDecal(decal, 'placed')
         this._attach(decal, target)
         this._record([decal], options.trackUndo)
@@ -267,11 +271,16 @@ export class DecalsPlugin extends AViewerPluginSync {
         const hit = this._frontHit(e.intersects.mouse)
         if (!hit?.face) return
         let target = hit.object as IObject3D
-        while (target.userData.decal && target.parent) target = target.parent as IObject3D // over a decal: on what it is on
+        let instanceId = hit.instanceId
+        while (target.userData.decal && target.parent) { // over a decal: on what it is on (and its instance)
+            instanceId = target.userData.decalInstanceId
+            target = target.parent as IObject3D
+        }
         if (!(target as any).isMesh) return
-        // the face normal in world space: with the normal matrix (the inverse transpose), right under a scale that is not uniform
-        const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
-        this.placeDecal(target, hit.point, normal)
+        // the face normal in world space: with the normal matrix (the inverse transpose) of the surface (the instance's for
+        // an InstancedMesh), right under a scale that is not uniform
+        const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(surfaceMatrix(hit.object, hit.instanceId))).normalize()
+        this.placeDecal(target, hit.point, normal, {instanceId})
         e.intersects.consumed = true // a placed decal, not a selection
     }
 
