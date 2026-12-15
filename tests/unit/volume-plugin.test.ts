@@ -1032,3 +1032,21 @@ describe('review fixes (#238, sixth pass)', () => {
         expect((first.geometry as any).parameters.width).toBe(2)
     })
 })
+
+describe('review fixes (#244, sixth pass)', () => {
+    test('the pending occlusion is that of the entry built for the object, not one left from clipping', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        Object.assign(m, {shading: 'hybrid', ambientOcclusion: true, shadows: false})
+        // built per object while clipped; clipping off: built per field, not ready yet
+        m._aoVolumes.set(o, {ready: true, dispose() {}})
+        m._aoVolumes.set(d, {ready: false, dispose() {}})
+        m._aoActiveKeys.set(o, d)
+        expect(m._lightingPendingFor(o, d)).toBe(true)
+        m._aoActiveKeys.set(o, o)
+        expect(m._lightingPendingFor(o, d)).toBe(false)
+        m._aoVolumes.clear()
+        o.dispose()
+    })
+})
