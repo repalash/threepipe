@@ -119,7 +119,8 @@ export class SSReflectionPlugin
      * of 11 traced pixels around each pixel, on a spiral rotated per pixel over the footprint of the lobe on screen,
      * weighted by its own lobe over the density of each ray. The noise drops before the temporal filter, so the denoiser
      * runs only its temporal filter (no prefilter or spatial filter). With {@link halfResolutionTrace} the resolve also
-     * does the upsample. Cheaper than the denoiser's prefilter and spatial filter (the SSR pass at 1080p: 3.4 ms on the
+     * does the upsample. In moving frames only: a still image accumulates each pixel's own rays, as with the
+     * denoiser's prefilter, so it converges to the same image. Cheaper than the denoiser's prefilter and spatial filter (the SSR pass at 1080p: 3.4 ms on the
      * watch example, 6.1 ms on Sponza, 4.9 and 9.4 ms without it), and a little noisier in motion.
      */
     @uiToggle('Ray reuse', (that: SSReflectionPlugin)=>({hidden: ()=>that.inlineShaderRayTrace}))
@@ -710,7 +711,9 @@ ${ssrResolve}`,
         super.render(renderer, raw, readBuffer, deltaTime, maskActive)
 
         let input = raw
-        const reuse = this._rayReuse && !!rawFull && !!this.resolvePass && raw.textures.length > 2
+        // Ray reuse in moving frames only: a still image accumulates each pixel's own rays, as the denoiser's prefilter
+        // does, so it converges without the small bias of the neighbors' rays.
+        const reuse = this._rayReuse && rm.frameCount < 1 && !!rawFull && !!this.resolvePass && raw.textures.length > 2
         if (reuse) {
             // ray reuse: combine the rays around each pixel at full resolution (also the upsample of a half-resolution trace)
             const u = this.resolvePass!.uniforms
@@ -738,7 +741,7 @@ ${ssrResolve}`,
 
         // Denoise into the target that the materials read.
         this.denoiser.reflectionData = input.textures[1]
-        // with ray reuse the rays are already combined in space: the temporal filter only
+        // with ray reuse (moving frames) the rays are already combined in space: the temporal filter only
         this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0, !reuse)
     }
 
