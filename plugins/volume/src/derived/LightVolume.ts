@@ -44,7 +44,7 @@ uniform int uSlice;           // index of this slice along the sweep axis
 uniform vec3 uStep;           // one slice toward the light, in light grid voxels (permuted axes, |z| = 1)
 uniform ivec3 uGrid;          // light grid size (permuted axes)
 uniform mat3 uToTexture;      // permuted light grid coordinate / grid size -> texture coordinate
-uniform vec3 uVoxelScale;     // opacity unit distances per light grid voxel (permuted axes)
+uniform float uStepLength;    // length of uStep in opacity unit distances
 vec4 kernel(ivec3 p) {
     if (uFirst == 1) return vec4(1.0, volEncodeLightDepth(0.0), 0.0, 0.0);
     vec3 pos = vec3(vec2(p.xy) + 0.5, float(uSlice) + 0.5);
@@ -53,7 +53,7 @@ vec4 kernel(ivec3 p) {
     vec2 g = vec2(uGrid.xy);
     if (q.x > 0.0 && q.y > 0.0 && q.x < g.x && q.y < g.y) prev = volLightDepth(texture(uPrev, q.xy / g).rg);
     // two samples on the segment, each for half of it, in opacity unit distances
-    float len = 0.5 * length(uStep * uVoxelScale);
+    float len = 0.5 * uStepLength;
     vec3 gs = vec3(uGrid);
     float tau = volOpticalDepth(volOpacity(uToTexture * ((pos + 0.25 * uStep) / gs)), len) +
                 volOpticalDepth(volOpacity(uToTexture * ((pos + 0.75 * uStep) / gs)), len);
@@ -238,7 +238,7 @@ export class LightVolume extends DerivedField {
             uniforms: {
                 ...opacityUniforms(),
                 uPrev: {value: null}, uFirst: {value: 1}, uSlice: {value: 0}, uStep: {value: new Vector3()},
-                uGrid: {value: [1, 1, 1]}, uToTexture: {value: new Matrix3()}, uVoxelScale: {value: new Vector3()},
+                uGrid: {value: [1, 1, 1]}, uToTexture: {value: new Matrix3()}, uStepLength: {value: 1},
             },
         })
         setOpacityProgram([this._step], p)
@@ -252,8 +252,13 @@ export class LightVolume extends DerivedField {
         prop.flip = dir[c] > 0
         const stepLen = Math.abs(dir[c])
         const step = new Vector3(dir[a] / stepLen, dir[b] / stepLen, dir[c] / stepLen)
-        // opacity unit distances per light grid voxel, per (permuted) axis
-        const voxelScale = new Vector3(p.sourceSize[a] / grid[a] * p.unitScale[a], p.sourceSize[b] / grid[b] * p.unitScale[b], p.sourceSize[c] / grid[c] * p.unitScale[c])
+        // the length of a step in opacity unit distances: per texture axis, light grid voxels to source texels to
+        // unit distances, then the shear of a slanted box
+        const unit = [0, 0, 0]
+        ;[step.x, step.y, step.z].forEach((v, row) => unit[axes[row]] = v * p.sourceSize[axes[row]] / grid[axes[row]] * p.unitScale[axes[row]])
+        const stepVec = new Vector3(unit[0], unit[1], unit[2])
+        if (p.shear) stepVec.applyMatrix3(new Matrix3().fromArray(p.shear))
+        const stepLength = stepVec.length()
         return [{
             kernel: prop,
             target: this._back,
@@ -264,7 +269,7 @@ export class LightVolume extends DerivedField {
                 u.uStep.value.copy(step)
                 u.uGrid.value = this._size
                 u.uToTexture.value.copy(toTexture)
-                u.uVoxelScale.value.copy(voxelScale)
+                u.uStepLength.value = stepLength
             },
         }]
     }

@@ -111,7 +111,8 @@ export class VolumeData extends Volume {
      * Where the grid is in patient space, when the file says (NRRD `space directions`, NIfTI `sform`/`qform`, MetaImage
      * `TransformMatrix`): the i, j and k axes as unit vectors, the columns of the matrix, in RAS (x to the patient's
      * right, y to the front, z up). Undefined for data with no patient space, like volumes made in code.
-     * {@link VolumeObject.orientation} uses it to stand a scan up.
+     * {@link VolumeObject.orientation} uses it to stand a scan up. The axes need not be square: the slices of a CT scan
+     * with a tilted gantry step along the tilt, and the volume is a slanted box ({@link VolumeObject.boxShear}).
      */
     direction?: Matrix3
 

@@ -20,7 +20,9 @@ varying vec3 vDirection;
 varying vec3 vOriginView;
 varying vec3 vDirectionView;
 
-uniform vec3 uBoxSize;             // size of the box in object units
+uniform vec3 uBoxSize;             // size of the box in object units, before its shear
+uniform mat3 uShear;               // the shear of the box (VolumeObject.boxShear): object = uShear * ((uvw - 0.5) * uBoxSize)
+uniform mat3 uShearInv;
 uniform vec3 uVolumeSize;          // texel counts of the texture
 uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
@@ -118,6 +120,25 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
     return vec2(max(max(tmin.x, tmin.y), tmin.z), min(min(tmax.x, tmax.y), tmax.z));
 }
 
+// object space <-> texture coordinates (0..1 over the box): an affine map, a box slanted by its shear
+vec3 volTexToObject(vec3 uvw) {
+    return uShear * ((uvw - 0.5) * uBoxSize);
+}
+vec3 volObjectToTex(vec3 p) {
+    return (uShearInv * p) / uBoxSize + 0.5;
+}
+vec3 volObjectDirToTex(vec3 d) {
+    return (uShearInv * d) / uBoxSize;
+}
+// a gradient per texture unit to the object space normal direction (unnormalized): the inverse transpose of the map
+vec3 volGradientToObject(vec3 g) {
+    return transpose(uShearInv) * (g / uBoxSize);
+}
+// length in field units of a step in texture coordinates
+float volPhysicalLength(vec3 dTex) {
+    return length(uShear * (dTex * uPhysicalSize));
+}
+
 vec3 volGradient(vec3 uvw);
 vec3 volLight(vec3 albedo, vec3 uvw, int model);
 
@@ -176,11 +197,9 @@ vec2 volBlockRange(vec3 blk) {
 #endif
 
 void main() {
-    // ray in object space, parametrized by t' along the unnormalized direction (same as the view-space ray)
-    vec3 halfSize = 0.5 * uBoxSize;
-    vec3 cropMin = (uCropMin - 0.5) * uBoxSize;
-    vec3 cropMax = (uCropMax - 0.5) * uBoxSize;
-    vec2 bounds = volIntersectBox(vOrigin, vDirection, max(-halfSize, cropMin), min(halfSize, cropMax));
+    // ray in object space, parametrized by t' along the unnormalized direction (same as the view-space ray); the box
+    // (slanted by its shear) and the crop are a box in texture coordinates, and the map is affine: same t'
+    vec2 bounds = volIntersectBox(volObjectToTex(vOrigin), volObjectDirToTex(vDirection), max(vec3(0.0), uCropMin), min(vec3(1.0), uCropMax));
     if (!isOrthographic) bounds.x = max(bounds.x, 0.0); // camera inside the box
     // only what the camera sees, between its near and far planes (view space z = -near .. -far): the part of the box
     // behind the camera or past the far plane is not drawn (an orthographic ray starts behind the box)
@@ -256,7 +275,7 @@ void main() {
     if (bounds.x >= bounds.y) discard;
 
     // texture space ray: sample k is at base + stepTex * k, for k from 0 to steps - 1 (up to kEnd, the end of the ray)
-    vec3 dirTex = vDirection / uBoxSize;
+    vec3 dirTex = volObjectDirToTex(vDirection);
     float voxelsPerUnit = length(dirTex * uVolumeSize); // voxels crossed per unit of t'
     #ifdef VOL_LABELS_ON
     // a label map finer than the scan sets the step too, so thin labelled structures are not stepped over
@@ -266,8 +285,8 @@ void main() {
     // a ray longer than VOLUME_MAX_STEPS samples takes longer steps, so it still reaches the end
     float dt = max(dtRate, (bounds.y - bounds.x) / float(VOLUME_MAX_STEPS));
     // opacity correction for the physical length of a step, in opacity unit distances
-    float opacityExp = uDensity * length(dirTex * dt * uPhysicalSize) / max(uOpacityUnit, 1e-12);
-    vec3 startTex = (vOrigin + vDirection * bounds.x) / uBoxSize + 0.5;
+    float opacityExp = uDensity * volPhysicalLength(dirTex * dt) / max(uOpacityUnit, 1e-12);
+    vec3 startTex = volObjectToTex(vOrigin + vDirection * bounds.x);
     vec3 stepTex = dirTex * dt;
     float offset = uJitter > 0.5 ? volNoise(gl_FragCoord.xy) : 0.5;
     vec3 base = startTex + stepTex * offset;
@@ -460,7 +479,7 @@ void main() {
     #ifdef VOL_LIGHTING
     acc = vec4(volLight(s.rgb, uvw, 1), 1.0);
     #else
-    vec3 n = volGradient(uvw) / uBoxSize; // object space normal direction, unnormalized
+    vec3 n = volGradientToObject(volGradient(uvw)); // object space normal direction, unnormalized
     vec3 nView = normalize(uNormalMatrix * n);
     if (dot(nView, vDirectionView) > 0.0) nView = -nView;
     // headlight: diffuse plus a little ambient, until scene lights come in phase 3
@@ -478,15 +497,15 @@ void main() {
     // premultiplied colour
     #ifdef VOL_GBUFFER
     // G-buffer of an isosurface (VolumeGBufferMaterial): view space position and normal of the hit
-    vec3 normal = normalize(uNormalMatrix * (volGradient(uvw) / uBoxSize));
+    vec3 normal = normalize(uNormalMatrix * volGradientToObject(volGradient(uvw)));
     if (dot(normal, vDirectionView) > 0.0) normal = -normal;
-    vec3 gbViewPosition = (modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0)).xyz;
+    vec3 gbViewPosition = (modelViewMatrix * vec4(volTexToObject(uvw), 1.0)).xyz;
     // defined by VolumeGBufferMaterial; vViewPosition is -mvPosition, as in three.js
     volGBufferOutput(normal, -gbViewPosition);
     #elif defined(VOL_DEPTH_OUTPUT)
     // depth pass of an isosurface (VolumeDepthMaterial, DepthBufferPlugin): the depth of the hit, packed as
     // MeshDepthMaterial does (DEPTH_PACKING)
-    vec4 depthClip = projectionMatrix * modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0);
+    vec4 depthClip = projectionMatrix * modelViewMatrix * vec4(volTexToObject(uvw), 1.0);
     float fragCoordZ = 0.5 * depthClip.z / depthClip.w + 0.5;
     #if DEPTH_PACKING == 3200
     gl_FragColor = vec4(vec3(1.0 - fragCoordZ), 1.0);
@@ -505,7 +524,7 @@ void main() {
 
     #ifdef VOL_WRITE_DEPTH
     // depth of the surface instead of the back face of the box, so it is depth tested with the scene
-    vec4 hitClip = projectionMatrix * modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0);
+    vec4 hitClip = projectionMatrix * modelViewMatrix * vec4(volTexToObject(uvw), 1.0);
     #ifdef USE_LOGDEPTHBUF
     gl_FragDepth = isOrthographic ? (hitClip.z / hitClip.w) * 0.5 + 0.5 : log2(1.0 + hitClip.w) * logDepthBufFC * 0.5;
     #else
@@ -630,7 +649,7 @@ void volAddLight(IncidentLight light, float shadow, vec3 n, vec3 v, vec3 albedo,
 // gives them; the environment and ambient lights are scaled by the ambient occlusion, the shadow light by the light
 // volume.
 vec3 volLight(vec3 albedo, vec3 uvw, int model) {
-    vec3 posView = (modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0)).xyz;
+    vec3 posView = (modelViewMatrix * vec4(volTexToObject(uvw), 1.0)).xyz;
     vec3 v = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-posView);
     float surfaceWeight = model == 1 ? 1.0 : 0.0;
     vec3 n = v;
@@ -638,7 +657,7 @@ vec3 volLight(vec3 albedo, vec3 uvw, int model) {
     if (model != 2) {
         vec3 g = volGradient(uvw); // per texture unit
         if (dot(g, g) > 0.0) {
-            n = normalize(uNormalMatrix * (g / uBoxSize));
+            n = normalize(uNormalMatrix * volGradientToObject(g));
             float side = 1.0;
             if (dot(n, v) < 0.0) { n = -n; side = -1.0; }
             #ifdef VOL_AO

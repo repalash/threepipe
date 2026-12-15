@@ -1,4 +1,4 @@
-import {BoxGeometry, IGeometry, IObject3D, Intersection, Material, Matrix3, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, IGeometry, IObject3D, Intersection, Material, Matrix3, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
 import {unitInMetres, VolumeData} from './VolumeData'
 import {VolumeMaterial, VolumeRenderMode} from './VolumeMaterial'
 
@@ -114,25 +114,18 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
      */
     applyOrientation(setDirty = true) {
         const d = this.shownField?.direction
+        // the frame the object is turned by: the box of a field shown later is slanted in it (boxShear)
+        this._frameDirection = d?.clone()
         const sx = Math.abs(this.scale.x)
         if (this.orientation !== 'anatomical' || !d) {
             this.quaternion.identity()
             this.scale.x = sx
         } else {
-            // RAS to the scene: x to the patient's left (-R), y up (S), z to the front (A)
-            const w = new Matrix3().set(-1, 0, 0, 0, 0, 1, 0, 1, 0).multiply(d)
-            const e = w.elements
-            const c0 = new Vector3(e[0], e[1], e[2]), c1 = new Vector3(e[3], e[4], e[5])
-            // a left-handed grid (common in NIfTI) is a mirror: flip the x axis and give the object a negative x scale
-            const mirror = w.determinant() < 0
-            if (mirror) c0.negate()
-            // an oblique scan can be slightly off square: make the axes orthonormal (Gram-Schmidt)
-            c0.normalize()
-            c1.addScaledVector(c0, -c1.dot(c0)).normalize()
-            const c2 = new Vector3().crossVectors(c0, c1)
-            this.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(c0, c1, c2))
+            const {basis, mirror} = gridFrame(rasToScene(d))
+            this.quaternion.setFromRotationMatrix(new Matrix4().setFromMatrix3(basis))
             this.scale.x = mirror ? -sx : sx
         }
+        this.refreshBox()
         if (setDirty) (this as unknown as IObject3D).setDirty?.({change: 'orientation'})
     }
 
@@ -205,16 +198,53 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     }
 
     /**
-     * Resize the box to the physical size of the field the material shows ({@link shownField}).
+     * The shape of the box, beyond its size: object position = `boxShear * ((uvw - 0.5) * size)` for a texture
+     * coordinate `uvw`. The identity for a square grid. A grid whose slices are not square to its rows and columns (a CT
+     * scan with a tilted gantry, a NIfTI or NRRD with a sheared affine) is a slanted box: its columns are the grid axes
+     * of the field shown ({@link shownField}) in the frame {@link applyOrientation} turned the object by (the field
+     * shown then; another field shown later is drawn in that frame), so every voxel is where its file says. Set by
+     * {@link refreshBox}; read by the material.
+     */
+    readonly boxShear = new Matrix3()
+    // the direction of the field applyOrientation turned the object by
+    private _frameDirection?: Matrix3
+
+    /**
+     * The direction ({@link VolumeData.direction}) of the field {@link applyOrientation} turned the object by: the
+     * frame a field shown later is slanted in ({@link boxShear}). Saved with the volume, with its rotation.
+     */
+    get frameDirection(): Matrix3 | undefined {
+        return this._frameDirection
+    }
+
+    /**
+     * Resize the box to the physical size of the field the material shows ({@link shownField}), slanted by
+     * {@link boxShear}.
      */
     refreshBox() {
         const d = this.shownField
         if (!d) return
         const scale = this.unitScale || defaultUnitScale(d.units)
         const [sx, sy, sz] = d.physicalSize.map(s => s * scale)
+        const shear = gridShear(this._frameDirection ?? d.direction, d.direction, _shear)
         const p = (this.geometry as unknown as BoxGeometry).parameters
-        if (p && p.width === sx && p.height === sy && p.depth === sz) return
+        if (p && p.width === sx && p.height === sy && p.depth === sz && shear.equals(this.boxShear)) return
+        this.boxShear.copy(shear)
         const geom = new BoxGeometry(sx, sy, sz) as unknown as IGeometry
+        if (!isIdentity(shear)) {
+            geom.applyMatrix4(new Matrix4().setFromMatrix3(shear))
+            // a mirrored shown grid (the other handedness than the active one): the reflection turns the triangles
+            // inside out, so their order is reversed to keep the faces outward (the material draws the back faces)
+            if (shear.determinant() < 0) {
+                const index = geom.index!
+                for (let i = 0; i < index.count; i += 3) {
+                    const b = index.getX(i + 1)
+                    index.setX(i + 1, index.getX(i + 2))
+                    index.setX(i + 2, b)
+                }
+                index.needsUpdate = true
+            }
+        }
         const old = this.geometry
         this.geometry = geom
         old.dispose()
@@ -227,12 +257,17 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
      */
     raycast(raycaster: Raycaster, intersects: Intersection[]) {
         if (!this.visible) return
-        const box = this.geometry.boundingBox ?? (this.geometry.computeBoundingBox(), this.geometry.boundingBox!)
-        _inv.copy(this.matrixWorld).invert()
+        const p = (this.geometry as unknown as BoxGeometry).parameters
+        if (!p || p.width === undefined) return
+        // in the box before its shear: an axis aligned box
+        _box.min.set(-p.width / 2, -p.height / 2, -p.depth / 2)
+        _box.max.set(p.width / 2, p.height / 2, p.depth / 2)
+        _toBox.setFromMatrix3(this.boxShear)
+        _inv.copy(this.matrixWorld).multiply(_toBox).invert()
         _ray.copy(raycaster.ray).applyMatrix4(_inv)
-        const local = _ray.intersectBox(box, _point)
+        const local = _ray.intersectBox(_box, _point)
         if (!local) return
-        const world = local.clone().applyMatrix4(this.matrixWorld)
+        const world = local.clone().applyMatrix4(this.matrixWorld.clone().multiply(_toBox))
         const distance = raycaster.ray.origin.distanceTo(world)
         if (distance < raycaster.near || distance > raycaster.far) return
         intersects.push({distance, point: world, object: this} as Intersection)
@@ -250,6 +285,10 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             this._activeField = ''
             this.unitScale = source.unitScale
             this.orientation = source.orientation
+            // the frame the source was turned by (its rotation is copied above), and the slant of the geometry it
+            // shares, so the fields added below keep the box of the source
+            this._frameDirection = source._frameDirection?.clone()
+            this.boxShear.copy(source.boxShear)
             for (const [name, d] of Object.entries(source.fields)) this.addField(d, name)
             if (source.activeField) this.activeField = source.activeField
             this.pendingFieldLinks = source.pendingFieldLinks.map(l => ({...l}))
@@ -286,6 +325,10 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             this.unitScale = saved.unitScale || 0
             // the saved rotation is restored above; only name the orientation (the default when none was saved)
             this.orientation = saved.orientation || 'anatomical'
+            // the frame the saved rotation turned it by: the box of a field other than that one is slanted in it (an
+            // old save has none: the loaded field's)
+            const frame = saved.frameDirection
+            if (Array.isArray(frame) && frame.length === 9) this._frameDirection = new Matrix3().fromArray(frame)
             const links = (saved.fields ?? {}) as Record<string, any>
             const link = links[saved.activeField]
             const sameLink = (d: VolumeData, l: any) => d.filePath === l.filePath &&
@@ -375,3 +418,53 @@ export function defaultUnitScale(units: string) {
 const _inv = new Matrix4()
 const _ray = new Ray()
 const _point = new Vector3()
+const _box = new Box3()
+const _toBox = new Matrix4()
+const _shear = new Matrix3()
+
+// RAS (patient space) to the scene: x to the patient's left (-R), y up (S), z to the front (A)
+const _rasToScene = new Matrix3().set(-1, 0, 0, 0, 0, 1, 0, 1, 0)
+function rasToScene(direction: Matrix3) {
+    return _rasToScene.clone().multiply(direction)
+}
+
+/**
+ * The orthonormal frame a grid (its axes as the columns of `axes`) is turned by: its first axis, the second made square
+ * to it (an oblique scan can be slightly off square: Gram-Schmidt), and their cross product. A left-handed grid (common
+ * in NIfTI) is a mirror: the first axis is flipped, and the object gets a negative x scale.
+ */
+function gridFrame(axes: Matrix3) {
+    const e = axes.elements
+    const c0 = new Vector3(e[0], e[1], e[2]), c1 = new Vector3(e[3], e[4], e[5])
+    const mirror = axes.determinant() < 0
+    if (mirror) c0.negate()
+    c0.normalize()
+    c1.addScaledVector(c0, -c1.dot(c0)).normalize()
+    const c2 = new Vector3().crossVectors(c0, c1)
+    return {basis: new Matrix3().set(c0.x, c1.x, c2.x, c0.y, c1.y, c2.y, c0.z, c1.z, c2.z), mirror}
+}
+
+/**
+ * {@link VolumeObject.boxShear}: the axes of the shown grid in the object frame of a grid (the one the object was turned
+ * by), `diag(m, 1, 1) * frameᵀ * shown` (m = -1 for a mirrored frame). It does not depend on the orientation
+ * (`anatomical` turns both grids by the same RAS to scene matrix), and it is the identity when the shown grid is that
+ * one and square. Without a direction on either: the identity.
+ */
+export function gridShear(active: Matrix3 | undefined, shown: Matrix3 | undefined, out = new Matrix3()) {
+    out.identity()
+    if (!active || !shown) return out
+    const {basis, mirror} = gridFrame(active)
+    out.copy(basis).transpose().multiply(shown)
+    if (mirror) {
+        const e = out.elements // column major: the first row is elements 0, 3, 6
+        e[0] = -e[0]; e[3] = -e[3]; e[6] = -e[6]
+    }
+    // clean round off of a square grid, so its box is an exact box
+    for (let i = 0; i < 9; i++) if (Math.abs(out.elements[i] - _identity[i]) < 1e-6) out.elements[i] = _identity[i]
+    return out
+}
+const _identity = new Matrix3().elements.slice()
+
+function isIdentity(m: Matrix3) {
+    return m.elements.every((v, i) => v === _identity[i])
+}

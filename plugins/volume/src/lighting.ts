@@ -1,4 +1,4 @@
-import {Camera, ILight, IObject3D, Matrix4, Object3D, Scene, Vector3} from 'threepipe'
+import {Camera, ILight, IObject3D, Matrix3, Matrix4, Object3D, Scene, Vector3} from 'threepipe'
 
 /**
  * The light that shadows the volume and its index in the three.js light uniforms: three.js lists the visible lights
@@ -24,13 +24,15 @@ export function findShadowLight(scene: Scene, camera?: Camera): {light: ILight, 
 }
 
 const _m4 = new Matrix4()
+const _m3 = new Matrix3()
 const _v1 = new Vector3()
 const _v2 = new Vector3()
 
 /**
- * Direction toward a light in the texture coordinates of a volume object (not normalized).
+ * Direction toward a light in the texture coordinates of a volume object (not normalized), for a box of `boxSize`
+ * slanted by `shear` (`VolumeObject.boxShear`).
  */
-export function lightDirectionInTexture(light: ILight, object: IObject3D, boxSize: Vector3): Vector3 {
+export function lightDirectionInTexture(light: ILight, object: IObject3D, boxSize: Vector3, shear?: Matrix3): Vector3 {
     const l = light as any
     light.updateWorldMatrix(true, false)
     object.updateWorldMatrix(true, false)
@@ -45,5 +47,6 @@ export function lightDirectionInTexture(light: ILight, object: IObject3D, boxSiz
         // point and spot lights: from the centre of the volume
         dir = lightPos.clone()
     }
+    if (shear) dir.applyMatrix3(_m3.copy(shear).invert())
     return dir.divide(boxSize)
 }

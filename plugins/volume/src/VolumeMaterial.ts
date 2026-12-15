@@ -105,6 +105,8 @@ export interface VolumeMaterialExtension extends MaterialExtension {
 
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
 
+const _noShear = new Matrix3()
+
 /**
  * Linear filtering of float textures needs `OES_texture_float_linear`: without it a float texture filtered linearly is
  * incomplete and reads as 0. Sets {@link VolumeData.floatLinearFiltering} from the renderer.
@@ -625,6 +627,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 volumeMap: {value: null},
                 transferMap: {value: null},
                 uBoxSize: {value: new Vector3(1, 1, 1)},
+                uShear: {value: new Matrix3()},
+                uShearInv: {value: new Matrix3()},
                 uVolumeSize: {value: new Vector3(1, 1, 1)},
                 uValueMap: {value: new Vector2(1, 0)},
                 uSamplingRate: {value: 1},
@@ -939,6 +943,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
 
     /**
+     * The shear of a volume object's box (`VolumeObject.boxShear`), else none.
+     * @internal
+     */
+    _boxShear(object?: Object3D | null): Matrix3 {
+        const m = (object as any)?.boxShear
+        return m?.isMatrix3 ? m : _noShear
+    }
+
+    /**
      * The distance over which the transfer function opacity applies, in field units ({@link opacityUnitDistance}).
      */
     /** @internal */
@@ -1097,6 +1110,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         const box = (geometry as any)?.parameters
         if (box && box.width !== undefined) u.uBoxSize.value.set(box.width, box.height, box.depth)
+        const shear = this._boxShear(object)
+        u.uShear.value.copy(shear)
+        u.uShearInv.value.copy(shear).invert()
         const rate = Math.max(0.01, this.interactive ? this.interactiveSamplingRate : this.samplingRate)
         u.uSamplingRate.value = rate
         u.uDensity.value = this.density

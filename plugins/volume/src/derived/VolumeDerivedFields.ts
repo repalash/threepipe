@@ -1,4 +1,4 @@
-import {getOrCall, IObject3D, IUniform, MaterialExtender, Matrix4, Object3D, Plane, Vector3, WebGLRenderer} from 'threepipe'
+import {getOrCall, IObject3D, IUniform, MaterialExtender, Matrix3, Matrix4, Object3D, Plane, Vector3, WebGLRenderer} from 'threepipe'
 import type {VolumeData} from '../VolumeData'
 import type {VolumeDerivedContext, VolumeMaterial, VolumeMaterialExtension} from '../VolumeMaterial'
 import {findShadowLight, lightDirectionInTexture} from '../lighting'
@@ -20,6 +20,11 @@ function uniformsKey(values: Record<string, any>, versions: boolean) {
                 typeof x.toArray === 'function' ? x.toArray().join(' ') :
                     Array.isArray(x) ? x.map(v).join(' ') : JSON.stringify(x)
     return Object.keys(values).sort().map(k => k + '=' + v(values[k])).join(';')
+}
+
+const _identity = new Matrix3().elements
+function isIdentity(m: Matrix3) {
+    return m.elements.every((v, i) => v === _identity[i])
 }
 
 /**
@@ -163,6 +168,8 @@ export class VolumeDerivedFields {
             iso: this.m._isoRaw(field),
             density: this.m.density,
             unitScale: this._unitScale(field),
+            // undefined for a square box (most volumes), so their key is unchanged
+            shear: object && !isIdentity(this.m._boxShear(object)) ? this.m._boxShear(object).toArray() : undefined,
         }
     }
 
@@ -201,7 +208,7 @@ export class VolumeDerivedFields {
         if (this._kernelExtensions() === null) return spent
         if (this._usesShadows() && context.scene && object) {
             const found = findShadowLight(context.scene, context.camera)
-            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object))
+            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object), this.m._boxShear(object))
             // a light at the centre of the volume has no direction to sweep along: it is drawn without shadows
             if (found && dir && dir.lengthSq() > 1e-12) {
                 this._shadowLights.set(object, {type: found.type, index: found.index})
@@ -269,8 +276,9 @@ export class VolumeDerivedFields {
         if (!this._clipActive(renderer)) return undefined
         object.updateWorldMatrix(true, false)
         const size = this._boxSize(object)
-        // texture coordinate -> world: the box is centred on the object, size `size`
-        const toWorld = new Matrix4().copy(object.matrixWorld).multiply(new Matrix4().makeScale(size.x, size.y, size.z))
+        // texture coordinate -> world: the box is centred on the object, size `size`, slanted by its shear
+        const toWorld = new Matrix4().copy(object.matrixWorld).multiply(new Matrix4().setFromMatrix3(this.m._boxShear(object)))
+            .multiply(new Matrix4().makeScale(size.x, size.y, size.z))
             .multiply(new Matrix4().makeTranslation(-0.5, -0.5, -0.5))
         const toTexture = toWorld.clone().invert()
         const planes: number[] = []

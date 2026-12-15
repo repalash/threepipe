@@ -45,6 +45,11 @@ export interface VolumeOpacityParams {
      */
     unitScale: [number, number, number]
     /**
+     * The shear of a slanted box (`VolumeObject.boxShear`, column major): a step along the texture axes scaled by
+     * {@link unitScale} is `shear * step` long. Default: none (a square grid).
+     */
+    shear?: number[]
+    /**
      * The clip planes in texture coordinates (`nx, ny, nz, constant` each, a point is cut where `n . p + constant < 0`,
      * as three.js): the first `unionCount` cut on their own (the renderer's global planes, and the material's without
      * `clipIntersection`), the others only all together (the material's with `clipIntersection`). Default: none.
@@ -53,7 +58,7 @@ export interface VolumeOpacityParams {
 }
 
 export function opacityParamsKey(p: VolumeOpacityParams) {
-    return [p.key, p.mode, p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'),
+    return [p.key, p.mode, p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), p.shear?.map(v => v.toFixed(6)).join(' ') ?? '',
         p.clip ? (p.clip.intersection ? 'and:' : 'or:') + (p.clip.unionCount ?? '') + ':' + p.clip.planes.map(v => v.toFixed(5)).join(' ') : ''].join(',')
 }
 
