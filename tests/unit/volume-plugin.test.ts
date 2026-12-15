@@ -1524,3 +1524,26 @@ describe('review of the voxel model refactor', () => {
         expect(c.m._derived._aoVolumes.has(c.o)).toBe(false)
     })
 })
+
+describe('review fixes (#248, eighth pass)', () => {
+    test('the orientation is that of the field the material shows', () => {
+        const mk = (name: string, direction: Matrix3) => {
+            const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'm'})
+            d.direction = direction
+            return d
+        }
+        // a: axis aligned; b: turned 90 degrees about the patient's z (its i axis along y)
+        const a = mk('a', new Matrix3())
+        const b = mk('b', new Matrix3().set(0, -1, 0, 1, 0, 0, 0, 0, 1))
+        const o = new VolumeObject([a, b])
+        const fromA = o.quaternion.clone()
+        o.material.sourceField = 'b'
+        o.applyOrientation()
+        expect(o.quaternion.angleTo(fromA)).toBeCloseTo(Math.PI / 2, 5)
+        // the same as a volume of b alone
+        const alone = new VolumeObject(mk('b', b.direction!.clone()))
+        expect(o.quaternion.angleTo(alone.quaternion)).toBeCloseTo(0, 5)
+        o.dispose()
+        alone.dispose()
+    })
+})
