@@ -86,7 +86,7 @@ export async function purgeCache(c: Context<CloudEnv>, tags: string[]): Promise<
 }
 
 /**
- * The cache tag of an upload scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, `a/<hash>/<name>`): on the files host's
+ * The cache tag of an upload scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, `a/<hash>/<name>`, an a/ folder's `a/<id>`): on the files host's
  * responses, for a purge of one scope (an a/ removal, src/uploads.ts; src/limits.ts says why no other). Tags are printable ASCII
  * of at most 1024 characters (others are dropped without an error): the scope percent-encoded, or its sha256 when longer.
  */

@@ -25,8 +25,11 @@ export interface CloudUser {
     scope?: string
 }
 
-/** The owner of an upload scope (`s/<slug>`, `b/<repo>/<ref>`, `p/<name>`) as read with the user, or null when unclaimed. */
-export interface ScopeRow {owner: string}
+/**
+ * The owner of an upload scope (`s/<slug>`, `b/<repo>/<ref>`, `p/<name>`, an a/ folder `a/<id>`) as read with the user, or
+ * null when unclaimed. An a/ folder's row has its manifest (src/assetFolders.ts).
+ */
+export interface ScopeRow {owner: string, manifest?: string}
 
 export const isStaff = (u: CloudUser) => u.role === 'staff' || u.role === 'admin'
 
@@ -62,17 +65,17 @@ export async function requireUserAndScope(c: Context<CloudEnv>, uploadScope?: st
     const link = typeof auth.meta?.link === 'string' ? auth.meta.link as string : undefined
     // one query: the user, its limits, (a key) its link and (an upload) the scope's owner
     const row = await c.env.PRIMARY_DB.prepare(`SELECT u.id, u.username, u.email, u.role, u.handle_set, l.drive_quota, l.projects, l.reports_daily,
-                a.id AS link_id, a.app, a.scope, a.last_used, s.owner_id AS scope_owner
+                a.id AS link_id, a.app, a.scope, a.last_used, s.owner_id AS scope_owner, s.manifest AS scope_manifest
             FROM users u LEFT JOIN user_limits l ON l.user_id = u.id LEFT JOIN access_links a ON a.id = ?1 AND a.owner_id = u.id
                 LEFT JOIN scopes s ON s.scope = ?3
             WHERE u.id = ?2`).bind(link ?? null, auth.uid, uploadScope ?? null)
         .first<{id: string, username: string, email: string, role: string | null, handle_set: string | null, link_id: string | null, app: string | null, scope: string | null,
-            last_used: string | null, scope_owner: string | null} & {[k in keyof UserLimits]: number | null}>()
+            last_used: string | null, scope_owner: string | null, scope_manifest: string | null} & {[k in keyof UserLimits]: number | null}>()
     if (!row) throw new HTTPException(401, {message: 'unknown user'})
     if (link && !row.link_id) throw new HTTPException(401, {message: 'access link revoked'})
     // last used: written at most once a day per link, not on every request
     if (link && (!row.last_used || Date.parse(row.last_used) < Date.now() - 86_400_000)) touchLink(c, link)
-    const scopeRow = row.scope_owner ? {owner: row.scope_owner} : null
+    const scopeRow = row.scope_owner ? {owner: row.scope_owner, ...row.scope_manifest !== null ? {manifest: row.scope_manifest} : {}} : null
     if (cached) return {user: cached, scopeRow}
     const app = row.app ?? undefined, scope = row.scope ?? undefined
     // an admin sets role 'blocked' (admin panel or API) to stop an account; its files stay, owned by it (files.owner_id)

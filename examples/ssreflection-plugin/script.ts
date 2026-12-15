@@ -3,6 +3,7 @@ import {
     BaseGroundPlugin,
     Color,
     GBufferPlugin,
+    getUrlQueryParam,
     LoadingScreenPlugin,
     PickingPlugin,
     RenderTargetPreviewPlugin,
@@ -29,7 +30,8 @@ async function init() {
     })
     viewer.renderManager.stableNoise = true
 
-    const inline = true
+    // The trace pass mode (denoised reflections, steady in motion); ?ssr=inline traces in the material shaders instead.
+    const inline = getUrlQueryParam('ssr') === 'inline'
     const ssrefl = viewer.addPluginSync(new SSReflectionPlugin(inline))
     const ground = viewer.addPluginSync(BaseGroundPlugin)
     viewer.addPluginSync(PickingPlugin)
@@ -44,6 +46,7 @@ async function init() {
     const targetPreview = viewer.addPluginSync(RenderTargetPreviewPlugin)
     if (!ssrefl.inlineShaderRayTrace) {
         targetPreview.addTarget(() => ssrefl.target, 'ssrefl')
+        targetPreview.addTarget(() => ssrefl.rawTarget, 'ssrefl raw')
     }
 
     await viewer.load('https://samples.threepipe.org/demos/classic-watch.glb', {
