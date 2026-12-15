@@ -1,11 +1,12 @@
-import {getOrCall, IObject3D, IUniform, MaterialExtender, Matrix3, Matrix4, Object3D, Plane, Vector3, WebGLRenderer} from 'threepipe'
+import {getOrCall, IObject3D, IUniform, MaterialExtender, Matrix3, Matrix4, Object3D, Plane, Vector3, Vector4, WebGLRenderer} from 'threepipe'
 import type {VolumeData} from '../VolumeData'
 import type {VolumeDerivedContext, VolumeMaterial, VolumeMaterialExtension} from '../VolumeMaterial'
-import {findShadowLight, lightDirectionInTexture} from '../lighting'
+import {findShadowLight, lightDirectionInTexture, lightDirectionInWorld, worldDirectionInTexture} from '../lighting'
 import {AmbientOcclusionVolume} from './AmbientOcclusionVolume'
 import {EmptySpaceMap} from './EmptySpaceMap'
 import {GradientField} from './GradientField'
 import {LabelColorVolume} from './LabelColorVolume'
+import {LightCache} from './LightCache'
 import {LightVolume} from './LightVolume'
 import {MinMaxBlocks} from './MinMaxBlocks'
 import type {VolumeOpacityParams} from './opacityParams'
@@ -43,6 +44,8 @@ export class VolumeDerivedFields {
     // the shadow and occlusion volumes of each volume object (they depend on its transform, its clip planes)
     _lightVolumes = new Map<IObject3D, LightVolume>()
     _aoVolumes = new Map<IObject3D, AmbientOcclusionVolume>()
+    // the cloud light of each volume object (lightModel 'cloud'), instead of the two above
+    _lightCaches = new Map<IObject3D, LightCache>()
     // the shadow light of each volume object (none: no shadow, as for a light at its centre); set by updateDerived
     _shadowLights = new Map<IObject3D, {type: number, index: number} | null>()
     // the field each volume object's lighting fields are built from
@@ -184,11 +187,67 @@ export class VolumeDerivedFields {
     }
 
     _usesShadows() {
-        return this.m.shading !== 'none' && this.m.shadows
+        return this.m.shading !== 'none' && this.m.shadows && !this._usesCloud()
     }
 
     _usesAO() {
-        return this.m.shading !== 'none' && this.m.ambientOcclusion
+        return this.m.shading !== 'none' && this.m.ambientOcclusion && !this._usesCloud()
+    }
+
+    _usesCloud() {
+        return this.m._cloudLight()
+    }
+
+    /**
+     * Builds the cloud light of a volume object: from its shadow light, else from straight above (the sky and the
+     * fill are still drawn).
+     */
+    _updateLightCache(renderer: WebGLRenderer, budget: number, field: VolumeData, context: VolumeDerivedContext): number {
+        const object = context.object!
+        const found = context.scene ? findShadowLight(context.scene, context.camera) : undefined
+        const box = this._boxSize(object)
+        const shear = this.m._boxShear(object)
+        const up = new Vector3(0, 1, 0)
+        let sunWorld = found ? lightDirectionInWorld(found.light, object) : up.clone()
+        // a point light at the centre has no direction: lit from above, the light drawn as a standard one
+        const hasSun = !!found && sunWorld.lengthSq() > 1e-12
+        if (!hasSun) sunWorld = up.clone()
+        this._shadowLights.set(object, hasSun ? {type: found!.type, index: found!.index} : null)
+        const sideWorld = new Vector3(sunWorld.x, 0.001, sunWorld.z).normalize()
+        let lc = this._lightCaches.get(object)
+        if (!lc) this._lightCaches.set(object, lc = new LightCache())
+        lc.setParams({
+            ...this._opacityParams(field, object, renderer),
+            lightDirection: worldDirectionInTexture(sunWorld, object, box, shear),
+            upDirection: worldDirectionInTexture(up, object, box, shear),
+            sideDirection: worldDirectionInTexture(sideWorld, object, box, shear),
+            sourceSize: field.textureSize,
+            scale: this.m.lightingResolution,
+        })
+        const v = lc.version
+        const spent = budget > 0 ? lc.update(renderer, budget) : 0
+        if (lc.version !== v) this._lightingVersion++
+        if (!lc.ready) this._lightingPending = true
+        return spent
+    }
+
+    /**
+     * The height along world up in the box of a volume object, 0 at its lowest corner and 1 at its highest, as a
+     * function of the texture coordinate: `dot(uvw, xyz) + w`.
+     */
+    _heightInBox(object: IObject3D, out: Vector4) {
+        object.updateWorldMatrix(true, false)
+        const box = this._boxSize(object)
+        const toWorld = new Matrix3().setFromMatrix4(object.matrixWorld).multiply(this.m._boxShear(object))
+        const a = [0, 1, 2].map(i => {
+            const e = new Vector3()
+            e.setComponent(i, box.getComponent(i))
+            return e.applyMatrix3(toWorld).y
+        })
+        const lo = a.reduce((m, x) => m + Math.min(x, 0), 0)
+        const hi = a.reduce((m, x) => m + Math.max(x, 0), 0)
+        const range = hi - lo > 1e-12 ? hi - lo : 1
+        return out.set(a[0] / range, a[1] / range, a[2] / range, -lo / range)
     }
 
     /**
@@ -206,6 +265,7 @@ export class VolumeDerivedFields {
         }
         // hooks the kernels cannot follow: no shadow or occlusion volume (drawn without them)
         if (this._kernelExtensions() === null) return spent
+        if (this._usesCloud() && object) return spent + this._updateLightCache(renderer, budget - spent, field, context)
         if (this._usesShadows() && context.scene && object) {
             const found = findShadowLight(context.scene, context.camera)
             const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object), this.m._boxShear(object))
@@ -249,6 +309,7 @@ export class VolumeDerivedFields {
     // the lighting fields of one volume object are still being built (one not updated yet is too)
     _lightingPendingFor(object: IObject3D) {
         if (this._kernelExtensions() === null) return false // not built
+        if (this._usesCloud()) return !this._lightCaches.get(object)?.ready
         if (this._usesShadows()) {
             if (!this._shadowLights.has(object)) return true
             if (this._shadowLights.get(object) && !this._lightVolumes.get(object)?.ready) return true
@@ -339,6 +400,19 @@ export class VolumeDerivedFields {
         u.uGradientReady.value = 0
         u.uLightReady.value = 0
         u.uAOReady.value = 0
+        u.uCloudReady.value = 0
+        const lc = this._usesCloud() && this._kernelExtensions() !== null ? this._lightCaches.get(object as IObject3D) : undefined
+        if (lc?.texture) {
+            u.uCloudCache.value = lc.texture
+            u.uCloudSunStep.value.copy(lc.sunStep.step)
+            u.uCloudSunUnits.value = lc.sunStep.units
+            u.uCloudUpStep.value.copy(lc.upStep)
+            this._heightInBox(object as IObject3D, u.uCloudHeight.value)
+            const sun = this._shadowLights.get(object as IObject3D)
+            u.uCloudLightType.value = sun?.type ?? 0
+            u.uCloudLightIndex.value = sun?.index ?? 0
+            u.uCloudReady.value = 1
+        }
         const lv = this._lightVolumes.get(object as IObject3D)
         const shadowLight = this._shadowLights.get(object as IObject3D)
         if (this._usesShadows() && shadowLight && lv?.texture) {
@@ -419,6 +493,7 @@ export class VolumeDerivedFields {
         }
         for (const v of this._lightVolumes.values()) v.invalidate()
         for (const v of this._aoVolumes.values()) v.invalidate()
+        for (const v of this._lightCaches.values()) v.invalidate()
         for (const v of this._labelVolumes.values()) v.invalidate()
     }
 
@@ -439,6 +514,8 @@ export class VolumeDerivedFields {
         this._lightVolumes.delete(object as IObject3D)
         this._aoVolumes.get(object as IObject3D)?.dispose()
         this._aoVolumes.delete(object as IObject3D)
+        this._lightCaches.get(object as IObject3D)?.dispose()
+        this._lightCaches.delete(object as IObject3D)
         this._shadowLights.delete(object as IObject3D)
         this._objectFields.delete(object as IObject3D)
     }
@@ -458,6 +535,7 @@ export class VolumeDerivedFields {
         for (const m of this._emptySpace.values()) b += m.gpuBytes
         for (const v of this._lightVolumes.values()) b += v.gpuBytes
         for (const v of this._aoVolumes.values()) b += v.gpuBytes
+        for (const v of this._lightCaches.values()) b += v.gpuBytes
         for (const v of this._labelVolumes.values()) b += v.gpuBytes
         return b
     }
@@ -466,8 +544,10 @@ export class VolumeDerivedFields {
         this.resetBlocks()
         for (const v of this._lightVolumes.values()) v.dispose()
         for (const v of this._aoVolumes.values()) v.dispose()
+        for (const v of this._lightCaches.values()) v.dispose()
         this._lightVolumes.clear()
         this._aoVolumes.clear()
+        this._lightCaches.clear()
         this._shadowLights.clear()
         for (const v of this._labelVolumes.values()) v.dispose()
         this._labelVolumes.clear()

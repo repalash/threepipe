@@ -50,3 +50,34 @@ export function lightDirectionInTexture(light: ILight, object: IObject3D, boxSiz
     if (shear) dir.applyMatrix3(_m3.copy(shear).invert())
     return dir.divide(boxSize)
 }
+
+/**
+ * A world direction (world up, the horizontal direction of the sun) in the texture coordinates of a volume object
+ * (not normalized), for a box of `boxSize` slanted by `shear`, as {@link lightDirectionInTexture}.
+ */
+export function worldDirectionInTexture(direction: Vector3, object: IObject3D, boxSize: Vector3, shear?: Matrix3): Vector3 {
+    object.updateWorldMatrix(true, false)
+    // a direction: the inverse of the linear part of the object's world matrix
+    _m3.setFromMatrix4(object.matrixWorld).invert()
+    const dir = direction.clone().applyMatrix3(_m3)
+    if (shear) dir.applyMatrix3(_m3.copy(shear).invert())
+    return dir.divide(boxSize)
+}
+
+/**
+ * The world direction toward a light (from the centre of `object` for point and spot lights), normalized.
+ */
+export function lightDirectionInWorld(light: ILight, object: IObject3D): Vector3 {
+    const l = light as any
+    light.updateWorldMatrix(true, false)
+    object.updateWorldMatrix(true, false)
+    const lightPos = new Vector3().setFromMatrixPosition(light.matrixWorld)
+    const from = new Vector3()
+    if (l.isDirectionalLight) {
+        l.target?.updateWorldMatrix(true, false)
+        from.setFromMatrixPosition(l.target?.matrixWorld ?? new Matrix4())
+    } else {
+        from.setFromMatrixPosition(object.matrixWorld)
+    }
+    return lightPos.sub(from).normalize()
+}

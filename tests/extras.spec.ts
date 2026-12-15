@@ -213,6 +213,7 @@ test('volume-lighting', async({page}) => expect(page).toHaveTitle('Volume Lighti
 test('volume-showcase', async({page}) => expect(page).toHaveTitle('Volume Showcase'))
 test('volume-nebula', async({page}) => expect(page).toHaveTitle('Volume Nebula'))
 test('volume-clouds', async({page}) => expect(page).toHaveTitle('Volume Clouds'))
+test('volume-cloud-forms', async({page}) => expect(page).toHaveTitle('Volume Cloud Forms'))
 test('volume-fractal', async({page}) => expect(page).toHaveTitle('Volume Fractal'))
 test('volume-transfer-function', async({page}) => expect(page).toHaveTitle('Volume Transfer Function'))
 test('volume-mri', async({page}) => expect(page).toHaveTitle('Volume MRI'))

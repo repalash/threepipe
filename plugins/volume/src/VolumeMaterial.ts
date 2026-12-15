@@ -4,6 +4,7 @@ import {
     BackSide,
     BufferGeometry,
     Camera,
+    Color,
     generateUiConfig,
     Group,
     ICamera,
@@ -30,6 +31,7 @@ import {
     threeMaterialPropList,
     ThreeSerialization,
     WebGLProgramParametersWithUniforms,
+    uiColor,
     uiDropdown,
     uiInput,
     uiNumber,
@@ -39,6 +41,7 @@ import {
     uiVector,
     Vector2,
     Vector3,
+    Vector4,
     WebGLRenderer,
     UniformsLib,
     UniformsUtils,
@@ -78,6 +81,25 @@ export type VolumeRenderMode = 'composite' | 'mip' | 'minip' | 'average' | 'iso'
 export type VolumeShading = 'none' | 'surface' | 'volume' | 'hybrid'
 
 const shadingDefine: Record<VolumeShading, number> = {none: 0, surface: 1, volume: 2, hybrid: 3}
+
+/**
+ * How light reaches the inside of a volume with `volume` or `hybrid` shading ({@link VolumeMaterial.lightModel}).
+ * - `standard`: the shadow light through the {@link LightVolume} (sharp shadows), multiple scattering by octaves, and
+ *   the environment scaled by the local ambient occlusion. For any data.
+ * - `cloud`: Cloud Lab's light for clouds, smoke and other thick media (lovisdotio/cloud-lab, MIT): the sun's light
+ *   through a soft cone ({@link LightCache}) with short taps near each sample for the fine detail, three scattering
+ *   orders that fade slowly, light from the lit parts around, and the sky above and the ground below by how open the
+ *   space is there. Soft, bright, with deep shadows only in thick parts.
+ */
+export type VolumeLightModel = 'standard' | 'cloud'
+
+/**
+ * Views of the cloud light for checking it ({@link VolumeMaterial.cloudDebug}): the light that reaches each point from
+ * the sun (`sun`), the open sky above (`sky`), the lit mass around (`mass`), the open space below (`below`), the beam
+ * of the sun alone (`direct`).
+ */
+export type VolumeCloudDebug = 'none' | 'sun' | 'sky' | 'mass' | 'below' | 'direct'
+const cloudDebugViews: VolumeCloudDebug[] = ['none', 'sun', 'sky', 'mass', 'below', 'direct']
 
 /**
  * Context for {@link VolumeMaterial.updateDerived}: the object drawn with the material and its scene, for the
@@ -554,6 +576,44 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() multipleScattering = 0
 
     /**
+     * Volume and hybrid shading: how light reaches the inside, see {@link VolumeLightModel}. `cloud` builds a
+     * {@link LightCache} per volume (instead of the light volume and the ambient occlusion), at
+     * {@link lightingResolution}; {@link shadows}, {@link ambientOcclusion}, {@link anisotropy} and
+     * {@link multipleScattering} are then not used.
+     */
+    @uiDropdown('Light Model', (['standard', 'cloud'] as VolumeLightModel[]).map(label => ({label})))
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() lightModel: VolumeLightModel = 'standard'
+
+    /**
+     * Cloud light model: strength of the light scattered more than once (the scattering orders, the light from the lit
+     * parts around and the fill from the sky), as Cloud Lab's `scattering`. 1 by default; about 0.1 to 2.
+     */
+    @uiSlider('Cloud Scattering', [0, 2], 0.01)
+    @serialize() cloudScattering = 1
+
+    /**
+     * Cloud light model: light from the sky on the cloud, radiance, added to what the environment gives from above.
+     * Cloud Lab's rigs set it apart from the sky seen behind the cloud, so a reddened sun keeps a cool fill.
+     */
+    @uiColor('Cloud Sky Light')
+    @serialize() cloudSkyLight = new Color(0x000000)
+
+    /**
+     * Cloud light model: light from below (the ground, a cloud deck under it), radiance, added to what the environment
+     * gives from below (Cloud Lab's `bounce`).
+     */
+    @uiColor('Cloud Ground Light')
+    @serialize() cloudGroundLight = new Color(0x000000)
+
+    /**
+     * Cloud light model: shows one part of the light instead of the image, see {@link VolumeCloudDebug}.
+     */
+    @uiDropdown('Cloud Debug', cloudDebugViews.map(label => ({label})))
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() cloudDebug: VolumeCloudDebug = 'none'
+
+    /**
      * Scale of the colour in every mode. Unlit (`shading: 'none'`), the transfer function colour is emitted light, and
      * above 1 it glows with `BloomPlugin`; lit, it scales the shaded result.
      */
@@ -671,6 +731,17 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uAOMap: {value: null},
                 uAOReady: {value: 0},
                 uAOBias: {value: 3},
+                uCloudCache: {value: null},
+                uCloudReady: {value: 0},
+                uCloudSunStep: {value: new Vector3()},
+                uCloudSunUnits: {value: 1},
+                uCloudUpStep: {value: new Vector3()},
+                uCloudHeight: {value: new Vector4(0, 1, 0, 0)},
+                uCloudScattering: {value: 1},
+                uCloudSkyLight: {value: new Color()},
+                uCloudGroundLight: {value: new Color()},
+                uCloudLightType: {value: 0},
+                uCloudLightIndex: {value: 0},
                 uLogExponent: {value: 1000},
                 uLabelMap: {value: null},
                 uLabelReady: {value: 0},
@@ -836,10 +907,18 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this.lights = shading > 0
             this.needsUpdate = true
         }
-        set('VOL_SHADOWS', shading > 0 && this.shadows)
+        const cloud = this._cloudLight()
+        set('VOL_SHADOWS', shading > 0 && this.shadows && !cloud)
         // compiled in only when used: the octaves cost three more phase functions per light and sample
-        set('VOL_MULTIPLE_SCATTERING', shading > 0 && this.multipleScattering > 0)
-        set('VOL_AO', shading > 0 && this.ambientOcclusion)
+        set('VOL_MULTIPLE_SCATTERING', shading > 0 && this.multipleScattering > 0 && !cloud)
+        set('VOL_AO', shading > 0 && this.ambientOcclusion && !cloud)
+        set('VOL_CLOUD_LIGHT', cloud)
+        const debug = cloud ? Math.max(0, cloudDebugViews.indexOf(this.cloudDebug)) : 0
+        if ((d.VOL_CLOUD_DEBUG ?? 0) !== debug) {
+            if (debug) d.VOL_CLOUD_DEBUG = debug
+            else delete d.VOL_CLOUD_DEBUG
+            this.needsUpdate = true
+        }
         set('VOL_GRADIENT_MAP', this.gradientTexture)
         set('VOL_DEBUG_STEPS', this.debugSteps)
         set('VOL_LABELS', !!this.labelField)
@@ -1028,6 +1107,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     // the B-spline is made from linear lookups: with interpolate off the field is sampled nearest
     /** @internal */
+    /**
+     * The cloud light model is on: volume or hybrid shading with {@link lightModel} `cloud`.
+     * @internal
+     */
+    _cloudLight() {
+        return (this.shading === 'volume' || this.shading === 'hybrid') && this.lightModel === 'cloud'
+    }
+
     _cubic() {
         return this.sampling === 'cubic' && this.interpolate
     }
@@ -1080,6 +1167,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uAnisotropy.value = this.anisotropy
         u.uRoughness.value = this.roughness
         u.uMultipleScattering.value = this.multipleScattering
+        u.uCloudScattering.value = this.cloudScattering
+        u.uCloudSkyLight.value.copy(this.cloudSkyLight)
+        u.uCloudGroundLight.value.copy(this.cloudGroundLight)
         u.uIntensity.value = this.intensity
         u.uSpecular.value = this.specular
         if (field) {
@@ -1265,6 +1355,11 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.gradientFactor = source.gradientFactor
         this.anisotropy = source.anisotropy
         this.multipleScattering = source.multipleScattering
+        this.lightModel = source.lightModel
+        this.cloudScattering = source.cloudScattering
+        this.cloudSkyLight.copy(source.cloudSkyLight)
+        this.cloudGroundLight.copy(source.cloudGroundLight)
+        this.cloudDebug = source.cloudDebug
         this.intensity = source.intensity
         this.roughness = source.roughness
         this.specular = source.specular
