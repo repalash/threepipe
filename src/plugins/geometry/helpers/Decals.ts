@@ -63,6 +63,11 @@ export interface ProjectDecalOptions {
     rect?: HotspotRect
     /** `flipY` of the decal texture (true for images loaded with three.js loaders). Default true. */
     flipY?: boolean
+    /**
+     * Transform from the mesh's geometry space to world space. Default `mesh.matrixWorld`; for an instance of an
+     * InstancedMesh, {@link surfaceMatrix} with its instance id.
+     */
+    matrix?: Matrix4
 }
 
 /**
@@ -83,8 +88,9 @@ export function projectDecalGeometry(mesh: Mesh, projector: Matrix4, size: Vecto
     const inverse = projector.clone().invert()
     const facing = new Vector3().setFromMatrixColumn(projector, 2).normalize() // +z of the projector, toward the viewer
     const minDot = Math.cos((options.maxAngle ?? 80) * Math.PI / 180)
-    const mirrored = mesh.matrixWorld.determinant() < 0
-    const normalMatrix = new Matrix3().getNormalMatrix(mesh.matrixWorld)
+    const matrix = options.matrix ?? mesh.matrixWorld
+    const mirrored = matrix.determinant() < 0
+    const normalMatrix = new Matrix3().getNormalMatrix(matrix)
     const planes = [new Vector3(1, 0, 0), new Vector3(-1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, -1, 0), new Vector3(0, 0, 1), new Vector3(0, 0, -1)]
     const half = [size.x / 2, size.x / 2, size.y / 2, size.y / 2, size.z / 2, size.z / 2]
 
@@ -93,7 +99,7 @@ export function projectDecalGeometry(mesh: Mesh, projector: Matrix4, size: Vecto
     const e1 = new Vector3(), e2 = new Vector3(), faceNormal = new Vector3()
     forEachTriangle(geometry, (a, b, c) => {
         const ids = [a, b, c]
-        ids.forEach((id, k) => w[k].fromBufferAttribute(position, id).applyMatrix4(mesh.matrixWorld))
+        ids.forEach((id, k) => w[k].fromBufferAttribute(position, id).applyMatrix4(matrix))
         faceNormal.crossVectors(e1.subVectors(w[1], w[0]), e2.subVectors(w[2], w[0]))
         if (faceNormal.lengthSq() === 0) return
         faceNormal.normalize()
@@ -277,4 +283,15 @@ export function frontSurfaceHit(raycaster: Raycaster, camera: Camera, root: Obje
         return true
     }
     return raycaster.intersectObject(root, true).find(h => (h.object as Mesh).isMesh && h.face && visible(h.object))
+}
+
+/**
+ * The world matrix of the surface of a hit: the object's, times the instance's for an instance of an InstancedMesh
+ * (as the anchors of the annotations plugin).
+ */
+export function surfaceMatrix(object: Object3D, instanceId?: number, target = new Matrix4()): Matrix4 {
+    const mesh = object as any
+    if (instanceId === undefined || !mesh.isInstancedMesh || instanceId >= mesh.count) return target.copy(object.matrixWorld)
+    mesh.getMatrixAt(instanceId, target)
+    return target.premultiply(object.matrixWorld)
 }
