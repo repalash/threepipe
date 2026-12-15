@@ -2808,3 +2808,47 @@ test('render-batching', async({page}, testInfo) => {
     await frame()
     expect(await state()).toMatchObject({batches: 0, batched: 0, drawnBy: 0})
 })
+
+test('render-batching-world', async({page}, testInfo) => {
+    test.slow() // thousands of objects and software WebGL
+    await expect(page).toHaveTitle('Render Batching: Open World')
+    // the small world in the test (window.TESTING), without post-processing: thousands of separate copies of catalog models
+    const state = () => page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const p = v.getPlugin('RenderBatchingPlugin')
+        let marked = 0
+        v.scene.modelRoot.traverse((o: any) => { if (o.proxiedSubtree) marked++ })
+        return {stats: (window as any).worldStats, batches: p.batchCount, batched: p.batchedCount, marked}
+    })
+    const s = await state()
+    expect(s.stats.objects).toBeGreaterThan(1500)
+    expect(s.stats.meshes).toBeGreaterThan(3000)
+    // nearly every mesh is drawn by a batch (the terrain, the lake and single copies are not)
+    expect(s.batched / s.stats.meshes).toBeGreaterThan(0.95)
+    expect(s.batches).toBeGreaterThan(0)
+    // the placed copies are skipped whole by the renderer
+    expect(s.marked).toBeGreaterThan(0)
+    // the draws of one render, counted where three.js counts them
+    const draws = await page.evaluate(() => new Promise<number>(resolve => {
+        const v = (window as any).threeViewers[0]
+        const info = v.renderManager.renderer.info
+        const update = info.update
+        let n = 0
+        info.update = (...a: any[]) => {
+            n++
+            return update(...a)
+        }
+        const done = () => {
+            v.removeEventListener('postRender', done)
+            info.update = update
+            resolve(n)
+        }
+        v.addEventListener('postRender', done)
+        v.setDirty()
+    }))
+    expect(draws).toBeGreaterThan(0)
+    // the shadow cascades and the scene: far fewer draws than meshes
+    expect(draws).toBeLessThan(s.stats.meshes / 2)
+    // the render above starts the progressive frames again: wait until they are done
+    await screenshotMatch(page, testInfo, 'valley', {waitConvergence: true})
+})

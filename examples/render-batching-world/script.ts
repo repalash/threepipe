@@ -12,7 +12,6 @@ import {
     IObject3D,
     ITexture,
     RepeatWrapping,
-    SRGBColorSpace,
     LoadingScreenPlugin,
     Mesh,
     Object3D,
@@ -133,7 +132,7 @@ function height(x: number, z: number) {
     return h
 }
 
-function makeTerrain(detail: {map: ITexture, normalMap: ITexture}) {
+function makeTerrain(detail: {normalMap: ITexture}) {
     const seg = 320
     const g = new PlaneGeometry(WORLD, WORLD, seg, seg).rotateX(-Math.PI / 2)
     const pos = g.attributes.position
@@ -141,7 +140,6 @@ function makeTerrain(detail: {map: ITexture, normalMap: ITexture}) {
     g.computeVertexNormals()
     const nor = g.attributes.normal
     const colors = new Float32Array(pos.count * 3)
-    // colours over the detail texture (its mean is about 0.35): a factor of 2.6 brings them back to these
     const grass = new Color('#6b8a3a'), dry = new Color('#9a944e'), forest = new Color('#46592a'), alpine = new Color('#7f8452'),
         rock = new Color('#8a837a'), sand = new Color('#c2ae84'), dirt = new Color('#86684a')
     const c = new Color()
@@ -155,13 +153,15 @@ function makeTerrain(detail: {map: ITexture, normalMap: ITexture}) {
         c.lerp(alpine, smooth(70, 110, y) * 0.8)
         c.lerp(rock, smooth(120, 150, y) * 0.7)
         c.lerp(dirt, 1 - smooth(3, 6, roadDistance(x, z)))
-        const v = (0.85 + 0.3 * fbm(x / 25, z / 25, 3)) * 2.6
+        // large patches and small speckle, so the ground does not read as one flat colour
+        const v = (0.8 + 0.35 * fbm(x / 30, z / 30, 3)) * (0.92 + 0.16 * hash(Math.floor(x / 2), Math.floor(z / 2)))
         colors[i * 3] = c.r * v
         colors[i * 3 + 1] = c.g * v
         colors[i * 3 + 2] = c.b * v
     }
     g.setAttribute('color', new BufferAttribute(colors, 3))
-    const terrain = new Mesh(g, new PhysicalMaterial({vertexColors: true, roughness: 0.95, metalness: 0, map: detail.map, normalMap: detail.normalMap}))
+    const terrain = new Mesh(g, new PhysicalMaterial({vertexColors: true, roughness: 0.95, metalness: 0, normalMap: detail.normalMap}))
+    terrain.material.normalScale.set(0.8, 0.8)
     terrain.name = 'Terrain'
     terrain.receiveShadow = true
     terrain.castShadow = true
@@ -174,8 +174,8 @@ function makeTerrain(detail: {map: ITexture, normalMap: ITexture}) {
 
 /** Where the forest is: 0 to 1 */
 function forestMask(x: number, z: number) {
-    const n = fbm(x / 180 + 31, z / 180 + 17, 4)
-    return smooth(0.42, 0.62, n) * smooth(VILLAGE_R * 1.1, VILLAGE_R * 1.6, Math.hypot(x - VILLAGE.x, z - VILLAGE.z))
+    const n = fbm(x / 200 + 31, z / 200 + 17, 4)
+    return smooth(0.36, 0.52, n) * smooth(VILLAGE_R * 1.1, VILLAGE_R * 1.6, Math.hypot(x - VILLAGE.x, z - VILLAGE.z))
 }
 
 // endregion
@@ -191,7 +191,7 @@ const models = {
     boulder: prop('boulder'), rubble: prop('rubble_heap'), bigBoulder: V1 + 'namaqualand_boulder_03.glb', mossRocks: V1 + 'rock_moss_set_01.glb',
     grass: prop('grass_tuft'), fern: prop('fern'), moss: prop('moss_cushion'), cattail: prop('cattail'),
     house: prop('house'), diner: prop('diner'), motel: prop('motel'), pizza: prop('pizza_place'), shed: prop('corrugated_shed'),
-    tower: prop('water_tower'), facade: prop('street_facade'), cart: prop('cart'), bridge: prop('plank_bridge'), car: V1 + 'covered_car.glb',
+    tower: prop('water_tower'), cart: prop('cart'), bridge: prop('plank_bridge'), car: V1 + 'covered_car.glb',
 } as const
 type ModelName = keyof typeof models
 
@@ -234,7 +234,9 @@ function scatter(group: Object3D, proto: IObject3D, n: number, accept: (x: numbe
     return placed
 }
 
-const dry = (x: number, z: number) => height(x, z) > WATER + 1.5 && roadDistance(x, z) > 6
+/** Places kept free of trees, rocks and plants: the lake view's spot, so the camera sees the water */
+const clearings: {x: number, z: number, r: number}[] = []
+const dry = (x: number, z: number) => height(x, z) > WATER + 1.5 && roadDistance(x, z) > 6 && !clearings.some(c => Math.hypot(c.x - x, c.z - z) < c.r)
 const inVillage = (x: number, z: number) => Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE_R
 const slope = (x: number, z: number) => Math.abs(height(x + 2, z) - height(x - 2, z)) + Math.abs(height(x, z + 2) - height(x, z - 2))
 
@@ -247,10 +249,11 @@ async function buildWorld(protos: Record<ModelName, IObject3D>) {
     village.name = 'Village'
     const inForest = (x: number, z: number) => dry(x, z) && !inVillage(x, z) && rng() < forestMask(x, z) && slope(x, z) < 3.5
     const mixed = (x: number, z: number) => dry(x, z) && !inVillage(x, z) && slope(x, z) < 2.5 && rng() < 0.25 + forestMask(x, z) * 0.3
-    scatter(forest, protos.fir, 1600 * d, inForest, [0.8, 1.5])
-    scatter(forest, protos.spruce, 1500 * d, inForest, [0.9, 1.6])
-    scatter(forest, protos.larch, 900 * d, inForest, [0.8, 1.4])
-    scatter(forest, protos.maple, 600 * d, mixed, [0.7, 1.2])
+    // about 400 trees a hectare in the forest at the large size, as a managed conifer forest
+    scatter(forest, protos.fir, 4200 * d, inForest, [0.8, 1.5])
+    scatter(forest, protos.spruce, 3800 * d, inForest, [0.9, 1.6])
+    scatter(forest, protos.larch, 1800 * d, inForest, [0.8, 1.4])
+    scatter(forest, protos.maple, 900 * d, mixed, [0.7, 1.2])
     scatter(forest, protos.cypress, 220 * d, (x, z) => dry(x, z) && Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE_R * 1.6, [0.8, 1.3])
     scatter(forest, protos.cherry, 160 * d, mixed, [0.8, 1.2])
     // big trees near the village and the road
@@ -273,25 +276,38 @@ async function buildWorld(protos: Record<ModelName, IObject3D>) {
         return r > LAKE_R * 0.6 && r < LAKE_R * 1.05 && height(x, z) < WATER + 2 && height(x, z) > WATER - 1
     }, [0.8, 1.3], WORLD * 0.45)
 
-    // the village: houses in rows along the road, shops by the square, sheds and carts around
-    const houses = Math.round(46 * Math.max(d, 0.3))
-    const lots: [IObject3D, number][] = [[protos.house, houses], [protos.diner, 3], [protos.motel, 2], [protos.pizza, 3], [protos.facade, 5], [protos.tower, 2], [protos.shed, 24]]
+    // the village: two rows of buildings on each side of the road, facing it, the shops by the middle; sheds behind
     const taken: {x: number, z: number, r: number}[] = []
-    for (const [proto, n] of lots) {
-        for (let i = 0, tries = 0; i < n && tries < 4000; tries++) {
-            const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * VILLAGE_R * 0.95
-            const x = VILLAGE.x + Math.cos(a) * r, z = VILLAGE.z + Math.sin(a) * r
-            const size = proto === protos.house ? 9 : proto === protos.shed ? 6 : 14
-            if (roadDistance(x, z) < size * 0.8 + 6 || taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + size)) continue
-            taken.push({x, z, r: size})
-            const o = proto.clone()
-            o.position.set(x, height(x, z), z)
+    const place = (proto: IObject3D, x: number, z: number, facing: number, size: number) => {
+        if (taken.some(t => Math.hypot(t.x - x, t.z - z) < (t.r + size) * 0.62)) return false
+        if (roadDistance(x, z) < size * 0.45 + 4 || height(x, z) < WATER + 1) return false
+        taken.push({x, z, r: size})
+        const o = proto.clone()
+        o.position.set(x, height(x, z), z)
+        o.rotation.y = facing
+        village.add(o)
+        counts.objects++
+        return true
+    }
+    const shops = [protos.diner, protos.pizza, protos.motel, protos.diner, protos.pizza, protos.tower]
+    const rows = d >= 0.4 ? [16, 34] : [16]
+    let shop = 0
+    for (let i = 0; i < roadPoints.length; i += 3) {
+        const p = roadPoints[i], q = roadPoints[Math.min(i + 1, roadPoints.length - 1)]
+        const fromCentre = Math.hypot(p.x - VILLAGE.x, p.z - VILLAGE.z)
+        if (fromCentre > VILLAGE_R * 1.15) continue
+        const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1
+        const nx = -dz / len, nz = dx / len
+        for (const side of [1, -1]) for (const off of rows) {
+            const x = p.x + nx * side * off, z = p.z + nz * side * off
             // face the road
-            const p = road.getPointAt(nearestRoadT(x, z))
-            o.rotation.y = Math.atan2(p.x - x, p.z - z) + (proto === protos.shed ? rng() * Math.PI : 0)
-            village.add(o)
-            i++
-            counts.objects++
+            const facing = Math.atan2(-nx * side, -nz * side)
+            const isShop = fromCentre < VILLAGE_R * 0.45 && off === rows[0] && shop < shops.length
+            if (isShop) {
+                if (place(shops[shop], x + nx * side * 4, z + nz * side * 4, facing, 16)) shop++
+            } else if (place(protos.house, x, z, facing + (rng() - 0.5) * 0.2, 10)) {
+                if (rng() < 0.55) place(protos.shed, x + nx * side * 9 + dx / len * 4, z + nz * side * 9 + dz / len * 4, facing + Math.PI / 2, 5)
+            }
         }
     }
     scatter(village, protos.cart, 30 * Math.max(d, 0.3), (x, z) => roadDistance(x, z) < 12 && roadDistance(x, z) > 5, [1, 1], WORLD * 0.45)
@@ -315,30 +331,68 @@ async function buildWorld(protos: Record<ModelName, IObject3D>) {
     return [forest, rocks, plants, village]
 }
 
-function nearestRoadT(x: number, z: number) {
-    let best = 0, bd = Infinity
-    for (let i = 0; i < roadPoints.length; i++) {
-        const p = roadPoints[i]
-        const dd = (p.x - x) ** 2 + (p.z - z) ** 2
-        if (dd < bd) {
-            bd = dd
-            best = i / (roadPoints.length - 1)
-        }
-    }
-    return best
-}
-
 // endregion
 
 // region views and benchmark
 
-const views = {
+const views: Record<'Valley' | 'Village' | 'Forest' | 'Lake', {position: number[], target: number[]}> = {
     'Valley': {position: [420, 190, 470], target: [-40, 20, -40]},
     'Village': {position: [205, villageLevel + 12, 10], target: [140, villageLevel + 4, -70]},
     'Forest': {position: [-300, 0, -120], target: [-380, 0, -240]},
     'Lake': {position: [-30, 0, 260], target: [-200, 0, 120]},
-} as const
+}
 type ViewName = keyof typeof views
+
+/** The Village view: on the road at the edge of the village, looking along it to the middle */
+function findVillageView() {
+    let best = 0, bd = Infinity
+    roadPoints.forEach((p, i) => {
+        const d = Math.abs(Math.hypot(p.x - VILLAGE.x, p.z - VILLAGE.z) - VILLAGE_R * 0.9)
+        if (d < bd && Math.hypot(p.x - LAKE.x, p.z - LAKE.z) > Math.hypot(VILLAGE.x - LAKE.x, VILLAGE.z - LAKE.z)) {
+            bd = d
+            best = i
+        }
+    })
+    const p = roadPoints[best]
+    views.Village = {position: [p.x, height(p.x, p.z) + 7, p.z], target: [VILLAGE.x, villageLevel + 4, VILLAGE.z]}
+}
+
+/** The Lake view: on the shore, a little above it, looking across the water */
+function findLakeView() {
+    let best = {score: -Infinity, x: 0, z: 0}
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 24) for (let r = LAKE_R * 0.8; r < LAKE_R * 1.4; r += 8) {
+        const x = LAKE.x + Math.cos(a) * r, z = LAKE.z + Math.sin(a) * r
+        if (height(x, z) < WATER + 1.5) continue
+        // little forest and the sun behind the camera (the sun is to -x, +z): reflections of the lit side
+        const score = -forestMask(x, z) * 2 - Math.abs(height(x, z) - WATER - 4) * 0.05 + (x - LAKE.x) / LAKE_R * 0.3
+        if (score > best.score) best = {score, x, z}
+        break
+    }
+    views.Lake = {position: [best.x, height(best.x, best.z) + 8, best.z], target: [LAKE.x, WATER + 2, LAKE.z]}
+    // a clearing from the camera to the water
+    for (let t = 0; t <= 1; t += 0.25) clearings.push({x: best.x + (LAKE.x - best.x) * t * 0.5, z: best.z + (LAKE.z - best.z) * t * 0.5, r: 28})
+}
+
+/** The Forest view: a dry, gentle spot deep in the forest, looking towards more of it */
+function findForestView() {
+    let best = {score: -1, x: 0, z: 0}
+    for (let x = -460; x <= 460; x += 20) for (let z = -460; z <= 460; z += 20) {
+        if (!dry(x, z) || inVillage(x, z) || slope(x, z) > 2) continue
+        let around = 0
+        for (let a = 0; a < 8; a++) around += forestMask(x + Math.cos(a) * 40, z + Math.sin(a) * 40)
+        const score = forestMask(x, z) + around / 8
+        if (score > best.score) best = {score, x, z}
+    }
+    let dir = 0, most = -1
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        const m = forestMask(best.x + Math.cos(a) * 80, best.z + Math.sin(a) * 80)
+        if (m > most) {
+            most = m
+            dir = a
+        }
+    }
+    views.Forest = {position: [best.x, 0, best.z], target: [best.x + Math.cos(dir) * 60, 0, best.z + Math.sin(dir) * 60]}
+}
 
 function setView(name: ViewName) {
     const v = views[name]
@@ -456,7 +510,6 @@ async function init() {
         // in the e2e test the card measures out of sight: its numbers change every frame
         container: window.TESTING ? document.body.appendChild(Object.assign(document.createElement('div'), {hidden: true})) : undefined}))
     const batching = viewer.addPluginSync(new RenderBatchingPlugin(startBatching))
-    batching.chunksPerAxis = 6
     postPlugins.push(viewer.getPlugin(GBufferPlugin)!, viewer.addPluginSync(SSAOPlugin), viewer.addPluginSync(SSReflectionPlugin), viewer.addPluginSync(BloomPlugin), viewer.addPluginSync(TemporalAAPlugin))
     const bloom = viewer.getPlugin(BloomPlugin)!
     bloom.pass!.intensity = 0.15
@@ -495,22 +548,22 @@ async function init() {
     const loadMs = performance.now() - t0
 
     const t1 = performance.now()
-    // a tiled ground texture for detail, under the colours of the terrain (Poly Haven, CC0)
-    const tex = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_'
-    const [map, normalMap] = await Promise.all([viewer.load<ITexture>(tex + 'diff_2k.jpg'), viewer.load<ITexture>(tex + 'nor_gl_2k.jpg')])
-    for (const t of [map!, normalMap!]) {
-        t.wrapS = t.wrapT = RepeatWrapping
-        t.repeat.set(WORLD / 8, WORLD / 8)
-        t.anisotropy = 8
-        t.needsUpdate = true
-    }
-    map!.colorSpace = SRGBColorSpace
-    for (const o of makeTerrain({map: map!, normalMap: normalMap!})) viewer.scene.addObject(o)
+    // the relief of a ground texture, tiled, for detail under the colours of the terrain (Poly Haven, CC0); its colour map
+    // would show the tiling from above
+    const normalMap = (await viewer.load<ITexture>('https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_nor_gl_2k.jpg'))!
+    normalMap.wrapS = normalMap.wrapT = RepeatWrapping
+    normalMap.repeat.set(WORLD / 6, WORLD / 6)
+    normalMap.anisotropy = 8
+    normalMap.needsUpdate = true
+    for (const o of makeTerrain({normalMap})) viewer.scene.addObject(o)
+    findVillageView()
+    findLakeView()
     const groups = await buildWorld(protos)
     const buildMs = performance.now() - t1
     const t2 = performance.now()
     for (const g of groups) viewer.scene.addObject(g, {autoScale: false, autoCenter: false})
     const addMs = performance.now() - t2
+    findForestView()
     setView('Valley')
 
     const stats = {
