@@ -460,15 +460,14 @@ Fly keys (from the camera controller of the blueprint editor): in Edit, keys mov
 - With a selection, the keys fly only while the left button is held. Else W, E, R and Q stay the keys of the transform gizmo. A key that flies is not also a key of the gizmo: `viewer.actions` leaves it.
 - The keys are places on the keyboard (`KeyboardEvent.code`), so they are the same keys on AZERTY. They do nothing in a text field, with Ctrl or Cmd held, in View, or while a camera view animates. When the window loses the focus, the keys stop.
 - `flyKeys`: on or off (on by default).
-- `flySpeed` and `flySpeedUnit`: a speed of 1 is the distance to the target each second (`'distance'`, the default; for the orthographic camera, the height of the view), the radius of the model each second (`'scene'`), or 60 world units each second (`'world'`, 1 unit per frame at 60 fps, as the blueprint editor). The speed does not change with the frame rate.
+- `flySpeed` and `flySpeedUnit`: a speed of 1 is the radius of the model (everything in `scene.modelRoot`, measured when a fly starts) each second (`'scene'`, the default: the same feel in a small and a large scene, and the same speed near the target), the distance to the target each second (`'distance'`: it slows down near the target; for the orthographic camera, the height of the view), or 60 world units each second (`'world'`, 1 unit per frame at 60 fps, as the blueprint editor). The speed does not change with the frame rate.
 - `flySteady`: in a diagonal fly (W and A together), the target moves with the camera, so the view does not turn (on by default). Off: the target moves only sideways, and the view turns a little.
 
 Projection: `projection` is `'perspective'` (the default, `camera`) or `'orthographic'` (`orthoCamera`). `editorCamera` is the editor camera of the projection. A change keeps the view: the same target and direction, and the same size of the view at the target. The orthographic camera goes back from its target until the model is in front of it, so the near plane does not cut the model. On the orthographic camera, W / S zoom. With the `EditorViewWidgetPlugin`, an orthographic camera gives the front, top and side views. The action `editorCamera.toggleProjection` switches it (no key by default). `copyStartView()` and `setStartViewFromEditor()` keep the size of the view between a perspective start view and the orthographic editor camera.
 
 ```typescript
 editorCamera.projection = 'orthographic'
-editorCamera.flySpeedUnit = 'scene' // a speed of 1: the radius of the model each second
-editorCamera.flySpeed = 0.5
+editorCamera.flySpeed = 0.5 // half the radius of the model each second (flySpeedUnit 'scene', the default)
 viewer.actions.setShortcut('editorCamera.toggleProjection', 'Numpad5')
 ```
 

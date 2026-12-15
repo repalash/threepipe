@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, test, vi} from 'vitest'
-import {EventDispatcher, Object3D, PerspectiveCamera, Vector3} from 'three'
+import {BoxGeometry, EventDispatcher, Mesh, Object3D, PerspectiveCamera, Vector3} from 'three'
 import {FirstPersonControls2, MathUtils, OrbitControls3, OrthographicCamera2, PerspectiveCamera2, ThreeViewer, ViewerActions} from 'threepipe'
 import {editorCameraFly, EditorCameraFlyState} from '../../plugins/tweakpane-editor/src/editorCameraFly'
 import {EditorCameraPlugin} from '../../plugins/tweakpane-editor/src/EditorCameraPlugin'
@@ -1590,6 +1590,18 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         const off = flyKey('keydown', 'KeyW')
         p._onFlyKeyDown(off)
         expect(off.defaultPrevented).toBe(false)
+    })
+
+    test('by default a fly key moves the radius of the model each second (measured when a fly starts)', () => {
+        const {plugin, viewer, scene} = flySetup()
+        expect(plugin.flySpeedUnit).toBe('scene')
+        scene.modelRoot = new Object3D()
+        scene.modelRoot.add(new Mesh(new BoxGeometry(2, 2, 2))) // radius √3
+        scene.modelRoot.updateMatrixWorld(true)
+        const p = plugin as any
+        p._onFlyKeyDown(flyKey('keydown', 'KeyW'))
+        viewer.dispatchEvent({type: 'preFrame'}) // the first frame of a fly: 1/60 s
+        expect(10 - plugin.camera.position.z).toBeCloseTo(Math.sqrt(3) / 60)
     })
 
     test('with a selection a fly key is the gizmo\'s, but taken while the left button is held', () => {

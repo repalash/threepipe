@@ -3,8 +3,8 @@ import type {CameraViewPlugin, PickingPlugin, ThreeViewer} from 'threepipe'
 
 /**
  * What a fly speed of 1 means ({@link EditorCameraFlyState.speedUnit}):
- * - `distance`: the distance from the camera to its target, each second (for an orthographic camera, the height of the view)
  * - `scene`: the radius of the bounds of the model, each second
+ * - `distance`: the distance from the camera to its target, each second (for an orthographic camera, the height of the view)
  * - `world`: 60 world units each second (1 unit per frame at 60 fps, as in the blueprint editor)
  */
 export type EditorCameraFlyUnit = 'distance' | 'scene' | 'world'

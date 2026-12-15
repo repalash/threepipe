@@ -74,8 +74,8 @@ async function init() {
                     {label: 'Orthographic', value: 'orthographic'},
                 ]},
                 {type: 'dropdown', label: 'Fly speed by', property: [editorCamera, 'flySpeedUnit'], children: [
-                    {label: 'Distance to target', value: 'distance'},
                     {label: 'Size of the model', value: 'scene'},
+                    {label: 'Distance to target', value: 'distance'},
                     {label: 'World units', value: 'world'},
                 ]},
                 {type: 'slider', label: 'Fly speed', property: [editorCamera, 'flySpeed'], bounds: [0.1, 4], stepSize: 0.1},

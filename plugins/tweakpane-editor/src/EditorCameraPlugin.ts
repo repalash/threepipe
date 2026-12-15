@@ -236,12 +236,15 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         flySpeed = 1
 
     /**
-     * What a {@link flySpeed} of 1 is: `distance`, the distance to the target each second (for the orthographic camera,
-     * the height of the view); `scene`, the radius of the model each second; `world`, 60 world units each second (1 unit
-     * per frame at 60 fps, as the blueprint editor).
+     * What a {@link flySpeed} of 1 is:
+     * - `scene` (the default): the radius of the model (everything in `scene.modelRoot`) each second, measured when a fly
+     *   starts. The same feel in a small and a large scene, and the same speed near the target.
+     * - `distance`: the distance to the target each second (for the orthographic camera, the height of the view). It
+     *   slows down near the target.
+     * - `world`: 60 world units each second (1 unit per frame at 60 fps, as the blueprint editor).
      */
-    @uiDropdown('Fly speed by', [{label: 'Distance to target', value: 'distance'}, {label: 'Size of the model', value: 'scene'}, {label: 'World units', value: 'world'}])
-        flySpeedUnit: EditorCameraFlyUnit = 'distance'
+    @uiDropdown('Fly speed by', [{label: 'Size of the model', value: 'scene'}, {label: 'Distance to target', value: 'distance'}, {label: 'World units', value: 'world'}])
+        flySpeedUnit: EditorCameraFlyUnit = 'scene'
 
     /**
      * In a diagonal fly (W and A together), the target moves with the camera, so the view does not turn. Off: the target
@@ -1066,7 +1069,7 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
             speedUnit: this.flySpeedUnit,
             steady: this.flySteady,
             dt,
-            sceneRadius: () => this._flyRadius ??= new Box3B().expandByObject(viewer.scene.modelRoot, false, true).getBoundingSphere(new Sphere()).radius,
+            sceneRadius: () => this._flyRadius ??= viewer.scene.modelRoot ? new Box3B().expandByObject(viewer.scene.modelRoot, false, true).getBoundingSphere(new Sphere()).radius : 0,
         })
     }
 
