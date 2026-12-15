@@ -11,10 +11,10 @@ import {
     WebGLRenderTarget,
 } from 'three'
 import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
-import {serialize} from 'ts-browser-helpers'
-import {uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {ExtendedShaderMaterial, ICamera} from '../../../core'
 import {RenderManager} from '../../../rendering'
+import {serialize} from 'ts-browser-helpers'
+import {uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {shaderUtils} from '../../../utils'
 import cameraHelpers from '../../../utils/shaders/cameraHelpers.glsl'
 import unpackGbuffer from '../../pipeline/shaders/GBufferPlugin.unpack.glsl'
@@ -46,6 +46,10 @@ ${transmissionRayCommon}
  * 2. temporal: the history reprojected at the glass and at the hit, weighted by and clamped to the statistics of the new
  *    light around the pixel (transmissionRayTemporal.glsl);
  * 3. bilateral: where it is still noisy, a small average along the glass (transmissionRayBilateral.glsl).
+ * In a still frame (nothing changed since the last one) the passes keep what converges to the light of the lobe, where
+ * EEVEE's choices bias it: the averages are of the light itself (EEVEE's log space darkens small bright lights), and the
+ * temporal pass keeps the plain running mean of the frames since the view stopped (no clamp, no share that follows the
+ * noise, both of which narrow a blur). In motion they are EEVEE's.
  * The raw pass writes the ray of each pixel: its light, direction, distance and density, the exit point and the lobe
  * (see transmissionRefraction.glsl, transmissionRawRay).
  */
