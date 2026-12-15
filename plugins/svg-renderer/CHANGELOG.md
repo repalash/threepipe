@@ -4,7 +4,26 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.4.0-r182.1] - 2026-12-15
+
+Was 0.3.0-r182.1 (not published), which sorts below the released 0.3.0.
+
+Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `three-r182`, for threepipe 0.8.0-r182.1: the changes listed under [Unreleased] below.
+
 ## [Unreleased]
+
+### Fixed
+
+- `BasicSVGRendererPlugin.render()` updates the scene bounds and the camera's near/far first (`RootScene.flushSceneBounds()`, #214), so a render right after a change of the scene, between frames, uses the new near/far. With a core older than #214, which refits them on every change, it skips that
+
+### Changed
+
+- `license` in `package.json` is the SPDX id `GPL-3.0-only` (was `GPLV3`, not an SPDX id), as the bundled `three-svg-renderer` is GPLv3 with no "or any later version" notice (the bundled CGAL build is GPL-3.0-or-later, which allows it); the same in the README and the docs
+
+### Fixed
+
+- The npm package no longer has the unit tests of the bundled `three-mesh-halfedge` and `three-svg-renderer` (`*.test.ts`, `setuptests.ts` and `utils/testutils.ts` in `src`, and their `.d.ts` in `dist`)
+- `assignPolygons` skips a hit whose `faceIndex` is `null` (allowed by the three.js r172 types), as it skipped `undefined`
 
 ## [0.3.0] - 2026-12-01
 

@@ -11,7 +11,7 @@
     },
     "peerDependencies": {
         "threepipe": ">=0.1.0",
-        "three": ">=0.125.0"
+        "three": ">=0.125.0 || >=0.182.10001-rc.0"
     },
     "peerDependenciesMeta": {
         "threepipe": {
