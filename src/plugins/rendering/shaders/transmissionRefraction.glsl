@@ -1085,8 +1085,11 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 
 #else
     // No depth: Filament's screen-space refraction (evaluateRefraction, REFRACTION_MODE_SCREEN_SPACE), the screen at
-    // the projection of the exit point.
+    // the projection of the exit point. No ray is traced, so the sampled exit direction is not used and the exit point
+    // is the same every frame: the full prefiltered blur, and no ray for the denoiser to share.
     transmissionDebugHit = -2.;
+    transmissionBlurScale = 1.;
+    transmissionRayPdf = 0.;
     return transmissionSampleRoughness(uvExit, roughness, ior);
 #endif
 }
