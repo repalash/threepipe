@@ -477,3 +477,51 @@ describe('review fixes (#238, fifth pass)', () => {
         expect(third.pendingFieldLinks).toEqual([])
     })
 })
+
+describe('review fixes (#238, sixth pass)', () => {
+    const mk = (name: string, filePath: string, fieldIndex = 0) => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'mm'})
+        d.filePath = filePath
+        d.fieldIndex = fieldIndex
+        return d
+    }
+    const restore = (from: VolumeObject, settings: any) => {
+        const o = from.clone()
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = settings
+        o._copyFromEmbedded(saved as any)
+        return o
+    }
+
+    test('a node restored from a cached volume showing another field takes the field of its saved link', () => {
+        const scan = mk('scan', 'scan.nrrd'), temp = mk('temp', 'temp.nrrd')
+        const first = new VolumeObject([scan, temp])
+        first.activeField = 'temp' // the cached volume shows its second field
+        const o = restore(first, {activeField: 'scan', fields: {scan: {filePath: 'scan.nrrd'}}})
+        expect(o.activeField).toBe('scan')
+        expect(o.data).toBe(scan)
+        expect(Object.keys(o.fields)).toEqual(['scan'])
+        expect(o.pendingFieldLinks).toEqual([])
+    })
+
+    test('a saved active field the cached volume does not have is loaded', () => {
+        const s0 = mk('s0', 'study.zip', 0), s1 = mk('s1', 'study.zip', 1)
+        const first = new VolumeObject([s0, s1])
+        first.activeField = 's1'
+        const o = restore(first, {activeField: 'series', fields: {series: {filePath: 'study.zip', fieldIndex: 2}}})
+        expect(o.activeField).toBe('series')
+        expect(o.data).toBeUndefined()
+        expect(o.pendingFieldLinks).toEqual([{name: 'series', filePath: 'study.zip', fieldName: undefined, fieldIndex: 2}])
+        // the cached volume's fields are its own
+        expect(first.fields.s1).toBe(s1)
+        expect(s1.fieldIndex).toBe(1)
+    })
+
+    test('a node with the automatic unit scale does not keep the scale of the cached volume', () => {
+        const first = new VolumeObject(mk('scan', 'scan.nrrd'), {unitScale: 1})
+        const o = restore(first, {activeField: 'scan', fields: {scan: {filePath: 'scan.nrrd'}}})
+        expect(o.unitScale).toBe(0)
+        expect((o.geometry as any).parameters.width).toBeCloseTo(0.002, 9) // 2 voxels of 1 mm
+        expect((first.geometry as any).parameters.width).toBe(2)
+    })
+})
