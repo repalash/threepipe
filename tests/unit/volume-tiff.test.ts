@@ -164,7 +164,7 @@ describe('review fixes (#359, eighth pass)', () => {
     })
 
     test('OME-XML attributes in single quotes', async() => {
-        const desc = "<OME><Image><Pixels SizeX='4' SizeY='4' SizeZ='2' SizeC='1' SizeT='1' DimensionOrder='XYZCT' PhysicalSizeX='0.5' PhysicalSizeZ='2'/></Image></OME>"
+        const desc = `<OME><Image><Pixels SizeX='4' SizeY='4' SizeZ='2' SizeC='1' SizeT='1' DimensionOrder='XYZCT' PhysicalSizeX='0.5' PhysicalSizeZ='2'/></Image></OME>`
         const layout = await tiffLayout(tiffOf(image(desc)))
         expect(layout.sizeZ).toBe(2)
         expect(layout.spacing).toEqual([0.5, 1, 2])
