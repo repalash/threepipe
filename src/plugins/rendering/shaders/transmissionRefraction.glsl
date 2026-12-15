@@ -918,7 +918,16 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     bool hitsInside = false;
     vec3 hitIn = vec3(0.);
     if (!straight && !entryTir && e.inside > 0.) {
-        vec3 t1View = normalize((viewMatrix * vec4(t1, 0.)).xyz);
+        // when sampling, along a refraction through a sampled microfacet of the entry (the rough interface in front of
+        // the object, as 'traced' and 'peeled' sample theirs), not the fixed dominant direction: the frames then move
+        // the hit and its silhouette, and add up to the blur of the entry
+        vec3 t1In = t1;
+        if (sampled) {
+            vec3 m = transmissionSampleGgx(n, rIor * rIor, vec2(transmissionNoise(transmissionSampleFrame * 3.17), transmissionNoise(transmissionSampleFrame * 5.31 + 1.)));
+            vec3 t = refract(-v, m, 1. / ior);
+            if (dot(m, v) > 0. && dot(t, t) > 1e-8) t1In = t;
+        }
+        vec3 t1View = normalize((viewMatrix * vec4(t1In, 0.)).xyz);
         float tIn;
         hitIn = transmissionTraceRay(entryView, t1View * e.inside, transmissionRayThickness * e.inside / 16., traceJitter, 16, tIn);
         if (tIn <= 1.) {
