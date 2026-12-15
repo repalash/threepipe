@@ -95,6 +95,11 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 #ifndef SSRT_REFINE_STEPS
 #define SSRT_REFINE_STEPS 5
 #endif
+// with the back faces (SSR_BACKFACE_THICKNESS): the slack behind them, a fraction of the view depth (the precision of the
+// packed depth, and the planes drawn from both sides, which are their own back face)
+#ifndef SSRT_BACKFACE_EPSILON
+#define SSRT_BACKFACE_EPSILON 0.002
+#endif
 
 // state: x = ray minus scene view z at the last step (> 0: in front of the depth buffer), y = t of the next step,
 // z = t of the crossing (> 1: none yet), w = ray view z at the last step. Stops at the first crossing.
@@ -159,7 +164,13 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
         }
         s = ray_origin + ray_dir * t1;
         float sceneZ = getDepth2(s.xy, 0.);
-        if (sceneZ - s.z / s.w <= thickness * abs(sceneZ)) {
+        float maxBehind = thickness * abs(sceneZ);
+        #if defined(SSR_BACKFACE_THICKNESS) && SSR_BACKFACE_THICKNESS > 0 && defined(GBUFFER_HAS_BACKFACE) && GBUFFER_HAS_BACKFACE == 1
+        // the thickness of the object at this pixel: its nearest back face behind it (GBufferPlugin.requestBackfaces)
+        float backDepth = getBackfaceDepth(s.xy);
+        if (backDepth < 0.999) maxBehind = sceneZ - depthToViewZ(backDepth) + SSRT_BACKFACE_EPSILON * abs(sceneZ);
+        #endif
+        if (sceneZ - s.z / s.w <= maxBehind) {
             hitT = t1;
             hitSample = s;
             break;

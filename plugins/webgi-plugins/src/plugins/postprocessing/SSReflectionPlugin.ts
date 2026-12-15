@@ -112,6 +112,17 @@ export class SSReflectionPlugin
     @onChange(SSReflectionPlugin.prototype._halfResolutionTraceChanged)
     @serialize() halfResolutionTrace = true
 
+    /**
+     * The thickness of the objects from their back faces ({@link GBufferPlugin.requestBackfaces}): a ray that passes behind
+     * a thin object (a rod, a prong, the rim of a hole) goes on, and one that hits a face the camera cannot see (the
+     * underside of a ring) is still a hit. Where an object has no back face (a one-sided plane), and with this off, the
+     * surfaces are {@link SSReflectionPluginPass.thickness} thick. Costs a second draw of the opaque objects into the
+     * G-buffer while the plugin is enabled.
+     */
+    @uiToggle('Back-face thickness')
+    @onChange(SSReflectionPlugin.prototype.setDirty)
+    @serialize() backfaceThickness = true
+
     @uiConfig(undefined, {unwrapContents: true}) declare protected _pass?: SSReflectionPluginPass
 
     // @onChange2(SSReflectionPlugin.prototype._createTarget)
@@ -314,6 +325,7 @@ varying vec2 vSsrRoughnessUv;
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.getPlugin(GBufferPlugin)?.requestBackfaces?.(this, false)
         this._pass?.denoiser.dispose(viewer.renderManager)
         this._pass?.upsamplePass?.dispose()
         this._disposeTarget()
@@ -324,6 +336,10 @@ varying vec2 vSsrRoughnessUv;
     protected _beforeRender(_?: IScene, _1?: ICamera, _2?: IRenderManager): boolean {
         if (!this._viewer) return false
         const e = super._beforeRender(_, _1, _2)
+        // the back faces while they are used, for the thickness of the objects (a request that does not change is a no-op)
+        const gbuffer = this._viewer.getPlugin(GBufferPlugin)
+        gbuffer?.requestBackfaces?.(this, e && this.backfaceThickness)
+        if (this._pass) this._pass.backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
         if(!e) return e
         const progressive = this._viewer.getPlugin(ProgressivePlugin)
         this._pass?.updateShaderProperties([progressive])
@@ -467,6 +483,13 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @matDefineBool('SSR_MASK_FRONT_RAYS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
         maskFrontRays = true
 
+    /**
+     * Set by SSReflectionPlugin ({@link SSReflectionPlugin.backfaceThickness}): the back faces of the objects are in the
+     * G-buffer, and the trace takes the thickness of each object from them.
+     */
+    @matDefineBool('SSR_BACKFACE_THICKNESS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
+        backfaces = false
+
     @uiSlider('Mask front rays factor', [-1, 1], 0.01, (that: SSReflectionPluginPass)=>({hidden: () => !that.maskFrontRays}))
     @serialize() @uniform() maskFrontFactor = -0.2
     public readonly passId: IPassID
@@ -498,6 +521,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 ['SSR_INLINE']: inlineShaderRayTrace ? '1' : '0',
                 // ['SSR_NON_PHYSICAL']: '0', only in inline, so it should not be here
                 ['SSR_MASK_FRONT_RAYS']: true,
+                ['SSR_BACKFACE_THICKNESS']: false,
                 ['PERSPECTIVE_CAMERA']: 1, // set in PerspectiveCamera2
                 // ['SSREFL_PACKING']: 1, // 1 is (r: ssrefl, gba: depth), 2 is (rgb: ssrefl, a: 1), 3 is (rgba: packed_ssrefl), 4 is (rgb: packed_ssrefl, a: 1)
             },
@@ -711,6 +735,7 @@ ${ssrUpsample}`,
             ['SSR_LOW_QUALITY_FRAMES']: ()=>this.material.defines.SSR_LOW_QUALITY_FRAMES,
             // SSR_INLINE is set per material in onObjectRender
             ['SSR_MASK_FRONT_RAYS']: ()=>this.material.defines.SSR_MASK_FRONT_RAYS,
+            ['SSR_BACKFACE_THICKNESS']: ()=>this.material.defines.SSR_BACKFACE_THICKNESS,
             ['PERSPECTIVE_CAMERA']: ()=>this.material.defines.PERSPECTIVE_CAMERA,
             // todo gbuffer stuff
         },
