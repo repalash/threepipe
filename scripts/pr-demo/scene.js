@@ -2,7 +2,8 @@
 // Keep it to what shows the change. Plain JavaScript, no build step.
 import {LoadingScreenPlugin, ThreeViewer} from 'threepipe'
 
-const viewer = new ThreeViewer({
+// window.viewer: to check the demo with a script (Playwright), as the What to test steps
+const viewer = window.viewer = new ThreeViewer({
     canvas: document.getElementById('canvas'),
     msaa: true,
     plugins: [LoadingScreenPlugin],
