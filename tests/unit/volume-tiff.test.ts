@@ -129,3 +129,25 @@ describe('TIFF', () => {
         expect(d.data).toBeInstanceOf(Int16Array)
     })
 })
+
+describe('review fixes (#359, sixth pass)', () => {
+    const image = (desc: string, extra: any = {}) => ({getWidth: () => 4, getHeight: () => 4, getSamplesPerPixel: () => 1, getBitsPerSample: () => 8, fileDirectory: {ImageDescription: desc}, ...extra})
+
+    test('OME-XML with a namespace prefix on its root', async() => {
+        const desc = '<?xml version="1.0"?><ome:OME xmlns:ome="http://www.openmicroscopy.org/Schemas/OME/2016-06"><ome:Image ID="Image:0">' +
+            '<ome:Pixels SizeX="4" SizeY="4" SizeZ="2" SizeC="1" SizeT="1" DimensionOrder="XYZCT"><ome:TiffData IFD="2" PlaneCount="2"/></ome:Pixels></ome:Image></ome:OME>'
+        const fake = {getImageCount: async() => 4, getImage: async() => image(desc)} as any
+        const layout = await tiffLayout(fake)
+        // the planes of the TiffData, not the pages in order
+        expect([layout.page(0, 0, 0), layout.page(1, 0, 0)]).toEqual([2, 3])
+    })
+
+    test('4-bit grey samples are over 0 to 15', async() => {
+        const img = image('', {getWidth: () => 2, getHeight: () => 1, getBitsPerSample: () => 4,
+            fileDirectory: {PhotometricInterpretation: 1}, readRasters: async() => new Uint8Array([15, 5])})
+        const tex = await readTiffTexture({getImage: async() => img} as any)
+        const d = tex.image.data as unknown as Float32Array
+        expect(d[0]).toBeCloseTo(1, 6)
+        expect(d[4]).toBeCloseTo(5 / 15, 6)
+    })
+})

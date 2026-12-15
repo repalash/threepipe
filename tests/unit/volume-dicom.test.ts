@@ -119,3 +119,17 @@ describe('review fixes (#358, fourth pass)', () => {
         expect((await loader.transform({images: [img]}, {volumeDataOnly: true, fieldIndex: 1})).fieldIndex).toBe(1)
     })
 })
+
+describe('review fixes (#358, sixth pass)', () => {
+    test('a group of files loaded with a rootPath keeps it as the file of its volumes', async() => {
+        const {DICOMLoadPlugin} = await import('../../plugins/volume/src/loaders/DICOMLoadPlugin')
+        const Loader = (new DICOMLoadPlugin() as any)._importer.cls
+        const loader = new Loader()
+        const img = parseDicomImage(buffer('enhanced.dcm'), 'enhanced.dcm')!
+        // a group (loadGroupAsync) has no url
+        const d = await loader.transform({images: [img]}, {volumeDataOnly: true, rootPath: 'https://example.com/study.zip'})
+        expect(d.filePath).toBe('https://example.com/study.zip')
+        // dropped files with no rootPath: none
+        expect((await loader.transform({images: [img]}, {volumeDataOnly: true})).filePath).toBe('')
+    })
+})

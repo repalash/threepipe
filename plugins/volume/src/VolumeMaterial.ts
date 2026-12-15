@@ -181,6 +181,11 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
             this._fieldDisposeListeners.clear()
         }
+        // the drawn field is recorded again (and listened to) when the material is drawn again
+        if (this._lastField) {
+            this._lastField.events.removeEventListener('update', this._lastFieldChanged)
+            this._lastField = undefined
+        }
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this
@@ -609,6 +614,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     private _shadowLights = new Map<IObject3D, {type: number, index: number} | null>()
     // the colour volume of each label map, from this material's label table
     private _labelVolumes = new Map<VolumeData, LabelColorVolume>()
+    // the occlusion entry each object was last built with (_aoKey)
+    private _aoActiveKeys = new WeakMap<IObject3D, VolumeData | IObject3D>()
     // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
     private _fieldDisposeListeners = new Map<VolumeData, () => void>()
 
@@ -668,6 +675,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uBlockGrid: {value: new Vector3(1, 1, 1)},
                 uBlockSize: {value: 8},
                 uOpenEnds: {value: 0},
+                uOpenExtent: {value: new Vector2(0, 1)},
                 uGradientMap: {value: null},
                 uGradientReady: {value: 0},
                 uEnvSH: {value: Array.from({length: 9}, () => new Vector3())},
@@ -1067,6 +1075,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         if (this._usesAO()) {
             const key = this._aoKey(object, field, renderer)
+            // the entry built (and drawn) for the object now, for _lightingPendingFor (which has no renderer)
+            if (object) this._aoActiveKeys.set(object, key)
             let ao = this._aoVolumes.get(key)
             if (!ao) {
                 this._aoVolumes.set(key, ao = new AmbientOcclusionVolume())
@@ -1110,7 +1120,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             if (this._shadowLights.get(object) && !this._lightVolumes.get(object)?.ready) return true
         }
         if (this._usesAO()) {
-            const ao = this._aoVolumes.get(object) ?? this._aoVolumes.get(field)
+            // the entry of the last build for the object: a per object entry left from clipping is not the one drawn
+            const key = this._aoActiveKeys.get(object)
+            const ao = this._aoVolumes.get(key === object || key === field ? key : field)
             if (!ao?.ready) return true
         }
         return false
@@ -1143,9 +1155,11 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform) or
-    // its box is slanted (the shear depends on the object's fields)
+    // its labels add to the opacity or its box is slanted (the shear depends on the object's fields)
     private _aoKey(object: IObject3D | undefined, field: VolumeData, renderer?: WebGLRenderer): VolumeData | IObject3D {
-        return object && (this._clipActive(renderer) || !this._boxShear(object).equals(_noShear)) ? object : field
+        // per object too when labels add their opacity (composite): volumes sharing the field can have other labels
+        const labels = this.mode === 'composite' && !!object && !!this.resolveLabelField(object)
+        return object && (this._clipActive(renderer) || labels || !this._boxShear(object).equals(_noShear)) ? object : field
     }
 
     // the shear of a volume object's box (VolumeObject.boxShear), else none
@@ -1333,6 +1347,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 u.uBlockGrid.value.set(gx, gy, gz)
                 u.uBlockSize.value = minMax.blockSize
                 u.uOpenEnds.value = minMax.openEnds ? 1 : 0
+                u.uOpenExtent.value.fromArray(field.textureExtent)
                 if (minMax.ready) {
                     u.uMinMaxMap.value = minMax.texture
                     u.uMinMaxReady.value = 1
