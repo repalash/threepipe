@@ -40,6 +40,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `autoGPUInstanceMeshes` (Auto GPU Instances of a geometry, Auto GPU Instance Meshes of the scene) keeps mirrored meshes mirrored: a mesh with a negative scale was drawn unmirrored, or turned 180 degrees for a mirror on y or z, and exported so. Mirrored meshes now get their own `InstancedMesh`, which carries the mirror, and `sourceTrs` holds the instance matrices
 - `TransmissionPlugin`: frosted glass moving past other glass no longer flips between its denoised and its prefiltered blur. The real-time denoiser stays on in the frames where glass overlaps glass (sorted): glass reads it unless it is over a part of the scene refreshed for glass behind it (`readsDenoised`). The sorter's screen rectangle of an object is of the convex hull of its vertices (`transmissionHullPoints`), not of its bounding box, so glass next to glass is no longer counted as overlapping
 - `GBufferMaterial` draws materials with `alphaHash`: their program did not compile (`vPosition`, which three's `begin_vertex` sets for the hash, was not declared), so they were missing from the G-buffer; the hash now cuts the same pixels as the render
 - `GBufferMaterial` multiplies the alpha of its alpha cut by the material's `opacity`, as three.js does: a pixel the render discards (`alphaTest` above the opacity times the alpha of the `map` and `alphaMap`, or `alphaHash`) was still written to the G-buffer
