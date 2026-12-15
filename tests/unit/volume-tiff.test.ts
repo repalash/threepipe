@@ -104,6 +104,15 @@ describe('TIFF', () => {
         expect((await loader.transform(res, {asVolume: true})).isVolumeObject).toBe(true)
     })
 
+    test('OME with several images: the planes of the first image (review fixes #359)', async() => {
+        const desc = '<OME><Image ID="Image:0"><Pixels SizeX="4" SizeY="4" SizeZ="2" SizeC="1" SizeT="1" DimensionOrder="XYZCT">' +
+            '<TiffData IFD="0" PlaneCount="2"/></Pixels></Image><Image ID="Image:1"><Pixels SizeX="4" SizeY="4" SizeZ="2" SizeC="1" ' +
+            'SizeT="1" DimensionOrder="XYZCT"><TiffData IFD="2" PlaneCount="2"/></Pixels></Image></OME>'
+        const fake = {getImageCount: async() => 4, getImage: async() => ({getWidth: () => 4, getHeight: () => 4, getSamplesPerPixel: () => 1, getBitsPerSample: () => 8, fileDirectory: {ImageDescription: desc}})} as any
+        const layout = await tiffLayout(fake)
+        expect([layout.page(0, 0, 0), layout.page(1, 0, 0)]).toEqual([0, 1])
+    })
+
     test('numbered slices make one stack', async() => {
         const e = expected.slices
         const pages = []

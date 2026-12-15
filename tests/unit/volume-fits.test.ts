@@ -38,6 +38,15 @@ describe('FITS', () => {
         expect(readFits(buffer('ext_nan.fits.gz')).fieldName).toBe('SCI') // its EXTNAME
     })
 
+    test('a saved field name wins over an HDU index left from an earlier load (review fixes #359)', async() => {
+        const {FITSLoadPlugin} = await import('../../plugins/volume/src/loaders/FITSLoadPlugin')
+        const Loader = (new FITSLoadPlugin() as any)._importer.cls
+        const loader = new Loader()
+        // table_first.fits: HDU 1 is a table, HDU 2 the image
+        const d = loader.transform(buffer('table_first.fits'), {volumeDataOnly: true, fitsHdu: 1, fieldName: '2'})
+        expect(d.fieldName).toBe('2')
+    })
+
     test('a table is not read as an image (review fixes #359)', () => {
         expect(() => readFits(buffer('table_first.fits'), {hdu: 1})).toThrow(/TABLE, not an image/)
     })

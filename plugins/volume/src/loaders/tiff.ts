@@ -110,7 +110,10 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
     const fromRes = (r: number) => Number.isFinite(r) && r > 0 ? 1 / r : 1
 
     if (desc.includes('<OME')) {
+        // the first image: its Pixels element, and the TiffData inside it (another image maps its own planes)
+        const pixelsElement = desc.match(/<(?:\w+:)?Pixels\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?Pixels>)/)
         const pixels = desc.match(/<(?:\w+:)?Pixels\b[^>]*>/)?.[0] ?? ''
+        const pixelsContent = pixelsElement?.[1] ?? ''
         const n = (name: string, def: number) => {
             const v = parseFloat(attr(pixels, name) ?? '')
             return Number.isFinite(v) && v > 0 ? v : def
@@ -133,7 +136,7 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
         // multi-file sets: planes in another file (a TiffData UUID that is not this file's) are not here
         const ownUuid = attr(desc.match(/<(?:\w+:)?OME\b[^>]*>/)?.[0] ?? '', 'UUID')
         const elsewhere = new Set<string>()
-        for (const m of desc.matchAll(/<(?:\w+:)?TiffData\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?TiffData>)/g)) {
+        for (const m of pixelsContent.matchAll(/<(?:\w+:)?TiffData\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?TiffData>)/g)) {
             const td = '<TiffData' + m[1] + '>'
             const uuid = m[2]?.match(/<(?:\w+:)?UUID\b[^>]*>([^<]*)</)?.[1]?.trim()
             const other = !!uuid && !!ownUuid && uuid !== ownUuid

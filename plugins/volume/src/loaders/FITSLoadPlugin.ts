@@ -11,7 +11,7 @@ import {readFits} from './fits'
  */
 export interface FITSLoadOptions extends VolumeLoadOptions {
     /**
-     * The HDU to read. Default: the first with an image.
+     * The HDU to read, by its index, unless {@link fieldName} names one. Default: the first with an image.
      */
     fitsHdu?: number
 }
@@ -42,7 +42,8 @@ export class FITSLoadPlugin extends BaseImporterPlugin {
         }
 
         transform(res: ArrayBuffer, options: AnyOptions & FITSLoadOptions): VolumeObject | VolumeData {
-            const data = readFits(res, {frame: options?.fieldIndex, hdu: options?.fitsHdu, fieldName: options?.fieldName})
+            // a field name (the HDU a saved volume reloads) wins over fitsHdu, which can be left from an earlier load
+            const data = readFits(res, {frame: options?.fieldIndex, hdu: options?.fieldName ? undefined : options?.fitsHdu, fieldName: options?.fieldName})
             const out = volumeLoadResult(data, volumeFilePath(options, (res as any).__url), options)
             const name = data.fitsHeader.get('OBJECT')
             if ((out as any).isVolumeObject && typeof name === 'string' && name.trim()) (out as VolumeObject).name = name.trim()
