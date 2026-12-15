@@ -655,3 +655,15 @@ describe('ProjectedDecalsPlugin', () => {
         expect(y.y).toBeCloseTo(1) // up stays up on a wall
     })
 })
+
+describe('ProjectedDecalsPlugin enabled', () => {
+    test('setting enabled marks the materials and the viewer dirty', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        let dirty = 0
+        plugin.materialExtension.setDirty = () => dirty++
+        plugin.enabled = false
+        expect(dirty).toBe(1)
+        plugin.enabled = true
+        expect(dirty).toBe(2)
+    })
+})

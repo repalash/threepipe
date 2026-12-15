@@ -1,6 +1,6 @@
 import {Matrix4, Texture, Vector3, Vector4} from 'three'
 import {uiButton, uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
-import {JSUndoManager} from 'ts-browser-helpers'
+import {JSUndoManager, onChange} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {IMaterial, IObject3D, Object3D2, PhysicalMaterial} from '../../core'
 import {MaterialExtension} from '../../materials'
@@ -64,7 +64,9 @@ export function packProjectedDecal(matrixWorld: Matrix4, rect: HotspotRect, flip
 export class ProjectedDecalsPlugin extends AViewerPluginSync {
     public static readonly PluginType = 'ProjectedDecalsPlugin'
 
-    @uiToggle('Enabled', (that: ProjectedDecalsPlugin) => ({onChange: () => that.setDirty()}))
+    /** Off: no decals, the materials are compiled again without the decal code */
+    @uiToggle('Enabled')
+    @onChange(ProjectedDecalsPlugin.prototype.setDirty)
         enabled = true
     toJSON: any = undefined
 
@@ -210,7 +212,7 @@ uniform sampler2D projectedDecalAtlas;
 
     /** Marks the materials to compile again (the shader code depends on `enabled` and the atlas) */
     setDirty() {
-        this.materialExtension.setDirty?.()
+        this.materialExtension?.setDirty?.() // undefined while the fields are set up (enabled is set first)
         this._viewer?.setDirty()
     }
 
