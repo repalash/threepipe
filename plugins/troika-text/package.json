@@ -10,7 +10,7 @@
     },
     "peerDependencies": {
         "threepipe": ">=0.1.0",
-        "troika-three-text": ">=0.52.4"
+        "troika-three-text": "^0.52.4"
     },
     "peerDependenciesMeta": {
         "troika-three-text": {

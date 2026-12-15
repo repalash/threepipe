@@ -9,6 +9,7 @@ uniform float currentFrameCount;
 #define D_frameCount
 uniform float frameCount;
 #endif
+uniform float ssrFrameIndex; // noise seed (mod 4096): frameCount with renderManager.stableNoise, else totalFrameCount (see SSReflectionPluginPass.beforeRender)
 uniform float objectRadius;
 uniform float radius;
 //uniform float power;
@@ -24,7 +25,7 @@ uniform bool autoRadius;
 uniform float sceneBoundingRadius;
 #endif
 
-#if SSREFL_ENABLED == 2 // split mode
+#if defined(SSREFL_ENABLED) && SSREFL_ENABLED == 2 // split mode
 uniform float ssrSplitX;
 #endif
 
@@ -62,16 +63,26 @@ vec3 ComputeReflectionL(vec3 N, vec2 E, vec3 V, float rough){
 
 }
 
+// Noise seed of this frame (ssrFrameIndex follows renderManager.stableNoise, as the frameCount uniform). The pattern
+// repeats every 64 frames (a small seed keeps interleavedGradientNoise precise); each block of 64 frames is shifted by
+// a golden-ratio offset, so a still image keeps getting new samples past 64 frames.
+float ssrNoiseFrame(){ return mod(ssrFrameIndex, 64.); }
+float ssrNoiseBlock(){ return floor(ssrFrameIndex / 64.); }
+
 vec2 GetRandomE(float seed){
 
     vec2 rand_e;// random
-    rand_e.x = interleavedGradientNoise(gl_FragCoord.xy, frameCount*34. + seed);
+    rand_e.x = fract(interleavedGradientNoise(gl_FragCoord.xy, ssrNoiseFrame()*34. + seed) + ssrNoiseBlock() * 0.6180339887);
     rand_e.y = fract(rand_e.x * 38.65435);
     // https://www.slideshare.net/DICEStudio/stochastic-screenspace-reflections#p=67
     rand_e.y = mix(rand_e.y, 1.0, 0.7);
     return rand_e;
 
 }
+
+// Distance (view units) from the surface to the hit of the last calculateSSR call, 0 when it missed. The SSR trace pass
+// passes it to the denoiser, which reprojects glossy reflections with the reflected point.
+float ssrHitDistance = 0.;
 
 vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float radiusFactor, in float roughness){
 
@@ -80,7 +91,10 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     vec3 viewPos = screenToView3(screenPos.xy, screenPos.z);
     normal = normalize(normal);
     vec2 E = GetRandomE(seed);
-    vec3 L = ComputeReflectionL(normal, E, -normalize(viewPos), roughness * ssrRoughnessFactor);
+    // towards the camera: its axis (view +z) in orthographic (projection[2][3] is 0 there, -1 in perspective). Written
+    // here and not with viewDirectionToCamera (cameraHelpers) so the plugin works with the threepipe of its peer range
+    vec3 V = projection[2][3] == 0. ? vec3(0., 0., 1.) : -normalize(viewPos);
+    vec3 L = ComputeReflectionL(normal, E, V, roughness * ssrRoughnessFactor);
 
     L = normalize(L);
 //    L *= sign(dot(L, normal));
@@ -101,7 +115,7 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     rayLen *= radiusFactor;
 //    rayLen = 10.;
 
-    float r = interleavedGradientNoise(gl_FragCoord.xy, frameCount + seed);
+    float r = fract(interleavedGradientNoise(gl_FragCoord.xy, ssrNoiseFrame() + seed) + ssrNoiseBlock() * 0.4142135624);
 
     // jitter rayLen
     //    rayLen = rayLen * (.75 + 0.5 * (random(r)));//mix(rayLen*(1.-.5), rayLen*(1.+.5), random(r));
@@ -115,7 +129,9 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     vec3 screenHitP = traceRay(viewPos, L * rayLen, tolerance * rayLen, state, steps);
 //    return vec4(screenHitP.x);
 //    return vec4(-viewPos.z,0,0,1);
+    ssrHitDistance = 0.;
     if(state.z < 0.99){
+        ssrHitDistance = length(screenToView3(screenHitP.xy, screenHitP.z) - viewPos);
 
         if(currentFrameCount < 1.){
             #if HAS_VELOCITY_BUFFER == 0
