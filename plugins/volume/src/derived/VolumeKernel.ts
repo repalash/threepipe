@@ -39,6 +39,10 @@ export class VolumeKernel {
      * `material.needsUpdate` after changing the list.
      */
     extensions: MaterialExtension[] = []
+    /**
+     * The program keys and versions of {@link extensions} when the kernel was last set up (see `setOpacityProgram`).
+     */
+    extensionsKey?: string
 
     constructor(options: VolumeKernelOptions) {
         this.baseDefines = {...options.defines}

@@ -360,6 +360,8 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     }
 
     private _onDispose = () => {
+        // what the material built for this volume (its light and occlusion volumes)
+        ;(this.material as VolumeMaterial | undefined)?._derived?.release(this as unknown as IObject3D)
         for (const d of Object.values(this.fields)) {
             d.events.removeEventListener('update', this._onFieldUpdate)
             // free the GPU memory; a field still used elsewhere builds its texture and derived maps again when drawn
