@@ -1143,9 +1143,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         return {planes, intersection: this.clipIntersection}
     }
 
-    // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform)
+    // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform) or
+    // its labels add to the opacity
     private _aoKey(object: IObject3D | undefined, field: VolumeData, renderer?: WebGLRenderer): VolumeData | IObject3D {
-        return object && this._clipActive(renderer) ? object : field
+        // per object too when labels add their opacity (composite): volumes sharing the field can have other labels
+        const labels = this.mode === 'composite' && !!object && !!this.resolveLabelField(object)
+        return object && (this._clipActive(renderer) || labels) ? object : field
     }
 
     private _boxSize(object: IObject3D): Vector3 {
