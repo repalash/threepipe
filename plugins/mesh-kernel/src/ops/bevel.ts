@@ -80,7 +80,7 @@
 import {BMEdge, BMFace, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
 import {edgeIsManifold} from '../bmesh/structure'
-import {ElemFlag} from '../constants'
+import {ElemFlag, SelectMode} from '../constants'
 import {edgeSelectSet, faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
 import {maxIi} from './bevel-math'
 import {
@@ -466,8 +466,8 @@ export function bevelVerts(bm: BMesh, verts: readonly BMVert[], opts: BevelOptio
  * Bevel whatever is selected - the editor-facing entry, like `extrudeSelection`.
  *
  * With {@link BevelOptions.affectVerts} the selected vertices are beveled; otherwise the selected
- * edges are, and an edge counts as selected when both its vertices are, which is how edit mode
- * derives an edge selection from a vertex selection. Returns null when nothing is selected.
+ * edges are, and in vertex select mode an edge counts as selected when both its vertices are, which is
+ * how edit mode derives an edge selection from a vertex selection. Returns null when nothing is selected.
  */
 export function bevelSelection(bm: BMesh, opts: BevelOptions = {}): BevelResult | null {
     if (opts.affectVerts) {
@@ -478,9 +478,12 @@ export function bevelSelection(bm: BMesh, opts: BevelOptions = {}): BevelResult 
         if (verts.length === 0) return null
         return bevelVerts(bm, verts, opts)
     }
+    // Blender bevels the edges whose own select flag is set. Only vertex mode derives that from the vertices;
+    // in edge or face mode an edge between two selected vertices may be deliberately unselected.
+    const fromVerts = (bm.selectMode & SelectMode.Vertex) !== 0
     const edges: BMEdge[] = []
     for (const e of bm.edges) {
-        if (e.testFlag(ElemFlag.Select) || (e.v1.testFlag(ElemFlag.Select) && e.v2.testFlag(ElemFlag.Select))) {
+        if (e.testFlag(ElemFlag.Select) || (fromVerts && e.v1.testFlag(ElemFlag.Select) && e.v2.testFlag(ElemFlag.Select))) {
             edges.push(e)
         }
     }

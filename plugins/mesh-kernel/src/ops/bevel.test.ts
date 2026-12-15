@@ -26,8 +26,8 @@ import {BMesh} from '../bmesh/BMesh'
 import {BMEdge, BMFace, BMVert} from '../bmesh/types'
 import {bmFromMesh, bmToMesh} from '../bmesh/convert'
 import {getValue, setValue} from '../bmesh/customdata'
-import {selectNone, vertSelectSet} from '../bmesh/marking'
-import {ElemFlag} from '../constants'
+import {edgeSelectSet, selectModeSet, selectNone, vertSelectSet} from '../bmesh/marking'
+import {ElemFlag, SelectMode} from '../constants'
 import {primitiveCube, primitiveIcoSphere} from '../generate/primitives'
 import {
     degenerateFaceProblems, eulerCharacteristic, faceCenter, faceNormal, windingProblems,
@@ -1230,5 +1230,23 @@ describe('bevelEdges - the corner surface', () => {
             }
             expect(maxOutside / w).toBeLessThan(0.012)
         }
+    })
+})
+
+describe('bevelSelection in edge mode takes only the selected edges', () => {
+    it('three selected edges of a face bevel three, not the fourth between selected vertices', () => {
+        const pick = (bm: BMesh) => {
+            const top = [...bm.faces].find(f => [...f.eachLoop()].every(l => near(l.v.z, 1)))!
+            return [...top.eachLoop()].map(l => l.e!).slice(0, 3)
+        }
+        const bm = cube()
+        selectModeSet(bm, SelectMode.Edge)
+        selectNone(bm)
+        for (const e of pick(bm)) edgeSelectSet(bm, e, true)
+        const res = bevelSelection(bm, {offset: 0.2, segments: 1})!
+        const ref = cube()
+        const want = bevelEdges(ref, pick(ref), {offset: 0.2, segments: 1})
+        expect(res.faces.length).toBe(want.faces.length)
+        expect(bm.verts.size).toBe(ref.verts.size)
     })
 })

@@ -145,15 +145,15 @@ function domainOffset(offset: {verts: number, edges: number, faces: number, corn
 }
 
 function remapMaterials(out: MeshData, inputs: JoinInput[]): void {
+    // Blender's join_materials: the slots in order, each once; a mesh without slots adds one unnamed slot (its null
+    // material, here ''), shared by every such mesh, and dropped again when it is the only slot.
     const slots: string[] = []
-    const bases: number[] = []
     for (const {mesh} of inputs) {
-        bases.push(slots.length)
-        for (const name of mesh.materials) {
-            const existing = slots.indexOf(name)
-            if (existing < 0) slots.push(name)
+        for (const name of mesh.materials.length ? mesh.materials : ['']) {
+            if (!slots.includes(name)) slots.push(name)
         }
     }
+    if (slots.length === 1 && slots[0] === '' && inputs.every(i => i.mesh.materials.length === 0)) slots.length = 0
     out.materials = slots
 
     // An absent `material_index` is every face on slot 0, which is still a slot to remap: two meshes on one slot
@@ -167,12 +167,19 @@ function remapMaterials(out: MeshData, inputs: JoinInput[]): void {
     }
     const data = layer.data as Int32Array
     let faceOffset = 0
-    for (let i = 0; i < inputs.length; i++) {
-        const {mesh} = inputs[i]
+    for (const {mesh} of inputs) {
+        const names = mesh.materials
+        const hasLayer = mesh.attributes.get(AttrName.materialIndex) !== undefined
         for (let f = 0; f < mesh.facesNum; f++) {
             const local = data[faceOffset + f]
-            const name = mesh.materials[local]
-            data[faceOffset + f] = name === undefined ? local + bases[i] : slots.indexOf(name)
+            if (!names.length) {
+                // A mesh without slots: its faces go to the unnamed slot, but indices it does carry are copied as they
+                // are, invalid as they may be, as Blender does "to avoid destroying user data".
+                if (!hasLayer) data[faceOffset + f] = Math.max(0, slots.indexOf(''))
+                continue
+            }
+            // Indices past the mesh's own slots clamp to its last one, as Blender does.
+            data[faceOffset + f] = slots.indexOf(names[Math.min(Math.max(local, 0), names.length - 1)])
         }
         faceOffset += mesh.facesNum
     }

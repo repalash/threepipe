@@ -242,3 +242,21 @@ describe('joinMeshes remaps faces when deduplicated slots leave one', () => {
         expect(idx ? [...idx.data] : [0, 0]).toEqual([0, 0])
     })
 })
+
+describe('joinMeshes gives a material-less mesh the unnamed slot (join_materials)', () => {
+    it('[red, blue] joined with a mesh without slots: its faces land on an unnamed third slot', () => {
+        const a = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], faces: [[0, 1, 2]], materialIndices: [1]})
+        a.materials = ['red', 'blue']
+        const b = MeshData.fromFaces({positions: [2, 0, 0, 3, 0, 0, 2, 1, 0], faces: [[0, 1, 2]]})
+        const out = joinMeshes([{mesh: a}, {mesh: b}])
+        expect(out.materials).toEqual(['red', 'blue', ''])
+        expect([...out.attributes.get(AttrName.materialIndex)!.data]).toEqual([1, 2])
+    })
+
+    it('meshes that all have no slots join without any', () => {
+        const a = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], faces: [[0, 1, 2]]})
+        const b = MeshData.fromFaces({positions: [2, 0, 0, 3, 0, 0, 2, 1, 0], faces: [[0, 1, 2]]})
+        const out = joinMeshes([{mesh: a}, {mesh: b}])
+        expect(out.materials).toEqual([])
+    })
+})
