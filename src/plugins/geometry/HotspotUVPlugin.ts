@@ -6,6 +6,7 @@ import {IGeometry, IMaterial, IObject3D} from '../../core'
 import {PickingPlugin} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import {HotspotLayout, hotspotUV, HotspotUVOptions} from './helpers/HotspotUV'
+import {HotspotGuideOptions, hotspotGuideSVG, hotspotLayoutPresets} from './helpers/HotspotLayouts'
 
 export interface HotspotUVApplyOptions extends Omit<HotspotUVOptions, 'matrix' | 'materialIndices' | 'flipY'> {
     /**
@@ -39,6 +40,10 @@ interface GeometryData {
  *
  * A geometry used by several meshes is mapped once, measured with the first mesh's world transform.
  *
+ * Ready made layouts are in {@link hotspotLayoutPresets} (the Layout dropdown): download one as a guide image
+ * ({@link downloadGuide}) to paint over or to give to an image model, and its JSON ({@link downloadLayout}) or put it
+ * on the selected object's materials ({@link usePresetSelected}).
+ *
  * @category Plugins
  */
 @uiFolderContainer('Hotspot UV')
@@ -69,6 +74,12 @@ export class HotspotUVPlugin extends AViewerPluginSync {
     /** Rectangles whose aspect ratio is within this fraction of the best match are all candidates, the closest size wins */
     @uiSlider('Aspect tolerance', [0, 1], 0.01)
         aspectTolerance = 0.2
+
+    /** The ready made layout (a key of {@link hotspotLayoutPresets}) of the guide and layout downloads */
+    @uiDropdown('Layout', undefined, () => ({
+        children: [() => Object.keys(hotspotLayoutPresets).map(label => ({label}))],
+    }))
+        preset = 'basic'
 
     undoManager?: JSUndoManager
 
@@ -199,6 +210,58 @@ export class HotspotUVPlugin extends AViewerPluginSync {
             return
         }
         materials.forEach(m => this.setLayout(m, layout))
+    }
+
+    /** A copy of a ready made layout, by default the one picked in the Layout dropdown */
+    getPreset(name = this.preset): HotspotLayout {
+        const make = hotspotLayoutPresets[name]
+        if (!make) throw new Error('HotspotUVPlugin: no layout preset named ' + name)
+        return make()
+    }
+
+    /** Puts the layout picked in the Layout dropdown on the materials of the selected object */
+    @uiButton('Use layout on selected', {sendArgs: false})
+    async usePresetSelected() {
+        const viewer = this._viewer
+        if (!viewer) return
+        const selected = viewer.getPlugin(PickingPlugin)?.getSelectedObject<IObject3D>()
+        const materials = new Set<IMaterial>()
+        selected?.traverse((o: IObject3D) => o.materials?.forEach(m => materials.add(m)))
+        if (!materials.size) {
+            await viewer.dialog.alert('Hotspot UV: select an object with a material')
+            return
+        }
+        const layout = this.getPreset()
+        materials.forEach(m => this.setLayout(m, layout))
+    }
+
+    /**
+     * A guide image of a layout as a PNG (in a browser): the rectangles with black lines between them, to paint the
+     * panels over or to give to an image model. See {@link hotspotGuideSVG} for the SVG (also in Node.js).
+     */
+    async guideImage(layout: HotspotLayout = this.getPreset(), options: HotspotGuideOptions = {}): Promise<Blob> {
+        const size = options.size ?? 1024
+        const image = new Image()
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hotspotGuideSVG(layout, {...options, size}))
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = size
+        canvas.getContext('2d')!.drawImage(image, 0, 0, size, size)
+        return new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('HotspotUVPlugin: PNG encoding failed')), 'image/png'))
+    }
+
+    /** Downloads the guide image (PNG) of the layout picked in the Layout dropdown, or of the given one */
+    @uiButton('Download guide image', {sendArgs: false})
+    async downloadGuide(layout?: HotspotLayout, options?: HotspotGuideOptions) {
+        const blob = await this.guideImage(layout ?? this.getPreset(), options)
+        await this._viewer?.exportBlob(blob, `hotspot-guide-${layout ? 'layout' : this.preset}.png`)
+    }
+
+    /** Downloads the layout picked in the Layout dropdown (or the given one) as JSON, for `setLayout` */
+    @uiButton('Download layout', {sendArgs: false})
+    async downloadLayout(layout?: HotspotLayout) {
+        const blob = new Blob([JSON.stringify(layout ?? this.getPreset(), null, 2)], {type: 'application/json'})
+        await this._viewer?.exportBlob(blob, `hotspot-layout-${layout ? 'layout' : this.preset}.json`)
     }
 }
 

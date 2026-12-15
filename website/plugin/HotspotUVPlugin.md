@@ -68,9 +68,50 @@ maps every triangle with the given layout instead, without layouts on the materi
 
 The method is a port of the HotSpot tool of [DreamUV](https://github.com/leukbaars/DreamUV) for Blender (CC0).
 
+## Ready made layouts and guide images
+
+The plugin has ready made layouts, `hotspotLayoutPresets` (the Layout dropdown of its UI):
+
+| Layout | Rectangles | The texture covers |
+| --- | --- | --- |
+| `basic` | 17: 2 x 2 m panels down to 8:1 strips | 4 x 4 m |
+| `large-panels` | big panels for walls and floors, a row of strips | 8 x 8 m |
+| `fine` | smaller panels, three rows of strips, for detailed props | 4 x 4 m |
+| `trims-and-panels` | three full-width rows at the top for long edges, panels and strips below | 4 x 4 m |
+
+For each, **Download guide image** gives a PNG of the rectangles with black lines between them, and **Download
+layout** its JSON. Paint the panels over the guide, or give it to an image model to fill (see below), then use the
+texture with that layout:
+
+```typescript
+const layout = hotspot.getPreset('trims-and-panels')
+await hotspot.downloadGuide(layout)          // hotspot-guide-layout.png, or hotspot.guideImage(layout) for the Blob
+hotspot.setLayout(material, layout)          // once the texture painted on the guide is on the material
+```
+
+`generateHotspotLayout({grid, seed, largest, maxAspect, trimRows, stripRows, detail})` makes a new layout: it cuts a
+grid again and again until every rectangle has a power-of-two aspect ratio (1:1, 2:1, 4:1, 8:1), with full-width rows
+at the top (`trimRows`) and rows of 8:1 strips at the bottom (`stripRows`). The same seed gives the same layout.
+`hotspotGuideSVG(layout, {size, lineWidth, labels, fill})` draws any layout as an SVG string (also in Node.js);
+`labels: true` writes the name of each rectangle with an arrow to its top, to check the mapping (as in the example's
+Show rectangles), not for an image model, which would paint the letters.
+
 ## Making a hotspot texture
 
-Draw the rectangles first, then paint (or generate) the panels in them:
+With an image model: give it the guide image and ask for one map at a time in the same conversation, so the maps line
+up, for example:
+
+1. "Fill each rectangle of this guide with a concrete panel with chamfered, worn edges and seams on the lines. Top
+   down, flat light, no perspective." (the color map)
+2. "Remove the streaks and drips: the panels are turned when used." (content without an up direction, see below)
+3. "Now the normal map of the same texture." and "Now the roughness map: rough concrete, smoother where it is worn,
+   on the edges."
+
+Check the result against the guide: the seams have to stay on its lines. The maps are drawn, not computed from one
+another, so they can disagree a little; a height map turned into a normal map in an image editor is more exact.
+Check the terms of the model before using its images in public work.
+
+By hand, draw the rectangles first, then paint the panels in them:
 
 - Mix sizes and aspect ratios: squares, 2:1, 4:1, and thin 8:1 strips for bevels and thin sides.
 - Keep the content of a rectangle without an up direction (no drips or streaks), as it may be turned. Use

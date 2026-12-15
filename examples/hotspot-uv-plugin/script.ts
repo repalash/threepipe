@@ -7,6 +7,8 @@ import {
     CanvasTexture,
     ExtrudeGeometry,
     HotspotLayout,
+    hotspotGuideSVG,
+    hotspotLayoutPresets,
     HotspotUVPlugin,
     IGeometry,
     LatheGeometry,
@@ -24,20 +26,8 @@ import {
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
-// The rectangles of the atlas, in 16ths of the texture (x, y from the top left, w, h). Each one is a whole concrete
-// panel with chamfered edges. The texture covers 4 x 4 m, so the big square is a 2 x 2 m panel and the 8:1 strips are
-// for the bevels and the thin sides.
-const grid: [number, number, number, number][] = [
-    [0, 0, 8, 8], [8, 0, 8, 4], [8, 4, 4, 4], [12, 4, 4, 2], [12, 6, 4, 2],
-    [0, 8, 4, 8], [4, 8, 4, 4], [4, 12, 4, 2], [4, 14, 2, 2], [6, 14, 2, 2],
-    [8, 8, 8, 1], [8, 9, 8, 1], [8, 10, 8, 2], [8, 12, 4, 4], [12, 12, 4, 2], [12, 14, 4, 1], [12, 15, 4, 1],
-]
+// The atlas is drawn in code from a hotspot layout, a texture of 1024 x 1024
 const SIZE = 1024
-const layout: HotspotLayout = {
-    worldSize: 4,
-    padding: 2 / SIZE,
-    rects: grid.map(([x, y, w, h], i) => ({name: String.fromCharCode(65 + i), x: x / 16, y: y / 16, w: w / 16, h: h / 16})),
-}
 
 async function init() {
 
@@ -55,18 +45,28 @@ async function init() {
     sun.position.set(-4, 8, 6)
     viewer.scene.addObject(sun)
 
-    // One material for every mesh: the atlas maps and the layout of the atlas
-    const maps = createConcreteAtlas()
-    const labels = createLabelAtlas()
-    const material = new PhysicalMaterial({
-        name: 'Concrete hotspot',
-        map: maps.color,
-        normalMap: maps.normal,
-        roughnessMap: maps.roughness,
-        roughness: 1,
-        metalness: 0,
-    })
-    hotspot.setLayout(material, layout)
+    // One material for every mesh: the atlas maps, and the layout of the atlas (a ready made one of the plugin)
+    const material = new PhysicalMaterial({name: 'Concrete hotspot', roughness: 1, metalness: 0})
+    const state = {preset: 'basic', labels: false}
+    let maps: ReturnType<typeof createConcreteAtlas> | undefined
+    let labels: CanvasTexture | undefined
+    const showMaps = () => {
+        material.map = state.labels ? labels! : maps!.color
+        material.normalMap = state.labels ? null : maps!.normal
+        material.roughnessMap = maps!.roughness
+        material.setDirty()
+    }
+    async function useLayout(name: string) {
+        state.preset = hotspot.preset = name
+        const layout = hotspot.getPreset(name)
+        const old = [maps?.color, maps?.normal, maps?.roughness, labels]
+        maps = createConcreteAtlas(layout)
+        labels = await createLabelAtlas(layout)
+        showMaps()
+        old.forEach(t => t?.dispose())
+        hotspot.setLayout(material, layout)
+        hotspot.applyAll()
+    }
 
     // Blockout geometry, with UVs of no use for the atlas
     const add = (geometry: BufferGeometry, x: number, y: number, z: number, rotation = new Vector3()) => {
@@ -95,26 +95,17 @@ async function init() {
     const square = new Shape().moveTo(-0.3, -0.3).lineTo(0.3, -0.3).lineTo(0.3, 0.3).lineTo(-0.3, 0.3).closePath()
     add(new ExtrudeGeometry(square, {depth: 2.2, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.06, bevelThickness: 0.06}), 3.4, 0.06, -1.6, new Vector3(-Math.PI / 2, 0, 0))
 
-    hotspot.applyAll()
+    await useLayout('basic')
 
     const camera = viewer.scene.mainCamera
     camera.position.set(-5.5, 4.2, 8.5)
     camera.target = new Vector3(0, 0.8, 0)
     camera.setDirty?.()
 
-    const view = {
-        get labels() { return material.map === labels },
-        set labels(v: boolean) {
-            material.map = v ? labels : maps.color
-            material.normalMap = v ? null : maps.normal
-            material.setDirty()
-        },
-    }
-
     createExampleCard(viewer, {
         description: [
             'Hotspot UV mapping: every flat face of the blockout is mapped to the panel of the atlas that matches its shape and size, so each one gets chamfered, worn edges. No unwrapping and no unique textures.',
-            'Shuffle picks other panels among equal ones. "Show rectangles" shows which panel each face got. The panel on the right has the settings, and applies to the selected object.',
+            'Shuffle picks other panels among equal ones. "Show rectangles" shows which panel each face got. Layout switches between the ready made layouts of the plugin; Download guide gives its guide image, to paint over or to give to an image model, and Download layout its JSON. The panel on the right has the settings, and applies to the selected object.',
         ],
         actions: [
             {type: 'button', label: 'Shuffle', icon: 'refresh-cw', value: () => {
@@ -122,7 +113,10 @@ async function init() {
                 hotspot.applyAll()
             }},
             {type: 'checkbox', label: 'Random rotation', icon: 'rotate-cw', property: [hotspot, 'randomRotation'], onChange: () => hotspot.applyAll()},
-            {type: 'checkbox', label: 'Show rectangles', icon: 'grid-3x3', property: [view, 'labels']},
+            {type: 'checkbox', label: 'Show rectangles', icon: 'grid-3x3', property: [state, 'labels'], onChange: showMaps},
+            {type: 'dropdown', label: 'Layout', property: [state, 'preset'], children: Object.keys(hotspotLayoutPresets).map(label => ({label, value: label})), onChange: () => useLayout(state.preset)},
+            {type: 'button', label: 'Download guide', icon: 'image', value: () => hotspot.downloadGuide()},
+            {type: 'button', label: 'Download layout', icon: 'layers', value: () => hotspot.downloadLayout()},
         ],
     })
 
@@ -160,22 +154,25 @@ function valueNoise(cells: number, rand: () => number) {
  * A concrete atlas drawn from a height field: every rectangle is a panel, lower towards its edges (a chamfer), with
  * noise, chips on the edges and tie holes. Color, roughness and normal map come from the same height.
  */
-function createConcreteAtlas() {
+function createConcreteAtlas(layout: HotspotLayout) {
     const rand = random(7)
     const noises = [valueNoise(8, rand), valueNoise(32, rand), valueNoise(128, rand)]
     const chips = valueNoise(64, rand)
     const height = new Float32Array(SIZE * SIZE)
     const tone = new Float32Array(SIZE * SIZE)
-    const bevel = 10 // pixels
+    const worldSize = typeof layout.worldSize === 'number' ? layout.worldSize : layout.worldSize?.[0] ?? 1
+    const pixelsPerMeter = SIZE / worldSize
+    const bevel = 0.04 * pixelsPerMeter // a 4 cm chamfer
+    const holeSpacing = 0.6 * pixelsPerMeter, holeRadius = 0.028 * pixelsPerMeter
 
     for (const r of layout.rects) {
         const x0 = Math.round(r.x * SIZE), y0 = Math.round(r.y * SIZE)
         const x1 = Math.round((r.x + r.w) * SIZE), y1 = Math.round((r.y + r.h) * SIZE)
         const panelTone = 0.9 + rand() * 0.2
-        // tie holes in a grid of about 0.6 m (150 px)
-        const holesX = Math.max(1, Math.round((x1 - x0) / 150)), holesY = Math.max(1, Math.round((y1 - y0) / 150))
+        // tie holes in a grid of about 0.6 m, on panels at least 0.4 m wide
+        const holesX = Math.max(1, Math.round((x1 - x0) / holeSpacing)), holesY = Math.max(1, Math.round((y1 - y0) / holeSpacing))
         const holes: [number, number][] = []
-        if (x1 - x0 > 100 && y1 - y0 > 100) {
+        if (Math.min(x1 - x0, y1 - y0) > holeSpacing * 2 / 3) {
             for (let i = 0; i < holesX; i++) for (let j = 0; j < holesY; j++) {
                 holes.push([x0 + (i + 0.5) * (x1 - x0) / holesX, y0 + (j + 0.5) * (y1 - y0) / holesY])
             }
@@ -192,7 +189,7 @@ function createConcreteAtlas() {
             h += (n - 0.5) * 0.06
             for (const [hx, hy] of holes) {
                 const d = Math.hypot(x - hx, y - hy)
-                if (d < 7) h -= (1 - d / 7) * 0.5
+                if (d < holeRadius) h -= (1 - d / holeRadius) * 0.5
             }
             if (edge < 1) h = 0 // the seam between panels
             const i = y * SIZE + x
@@ -241,25 +238,16 @@ function createConcreteAtlas() {
     return {color, roughness, normal}
 }
 
-/** The rectangles of the layout, each in its own color with its name and an arrow to its top */
-function createLabelAtlas() {
+/** The rectangles of the layout, each in its own color with its name and an arrow to its top (the guide image of the plugin, with labels) */
+async function createLabelAtlas(layout: HotspotLayout) {
+    const image = new Image()
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hotspotGuideSVG(layout, {
+        size: SIZE, lineWidth: 4, labels: true, line: '#222', fill: (_, i) => `hsl(${i * 137.5 % 360}, 55%, 60%)`,
+    }))
+    await image.decode()
     const c = document.createElement('canvas')
     c.width = c.height = SIZE
-    const ctx = c.getContext('2d')!
-    layout.rects.forEach((r, i) => {
-        const x = r.x * SIZE, y = r.y * SIZE, w = r.w * SIZE, h = r.h * SIZE
-        ctx.fillStyle = `hsl(${i * 137.5 % 360}, 55%, 60%)`
-        ctx.fillRect(x, y, w, h)
-        ctx.strokeStyle = '#222'
-        ctx.lineWidth = 4
-        ctx.strokeRect(x + 2, y + 2, w - 4, h - 4)
-        ctx.fillStyle = '#111'
-        const size = Math.min(w, h) * 0.6
-        ctx.font = `bold ${size}px sans-serif`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillText((r.name ?? '') + '↑', x + w / 2, y + h / 2)
-    })
+    c.getContext('2d')!.drawImage(image, 0, 0)
     const t = new CanvasTexture(c)
     t.colorSpace = SRGBColorSpace
     t.anisotropy = 8

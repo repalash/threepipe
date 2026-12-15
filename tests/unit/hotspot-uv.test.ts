@@ -341,3 +341,66 @@ describe('HotspotUVPlugin', () => {
         expect(plugin.apply(mesh, {layout: layout()})).toBe(1)
     })
 })
+
+describe('hotspot layouts', () => {
+    const cellsOf = (l: import('threepipe').HotspotLayout, grid: number) => l.rects.map(r => [r.x * grid, r.y * grid, r.w * grid, r.h * grid].map(v => Math.round(v * 1e6) / 1e6))
+
+    test('the generated rectangles cover the texture once, on the grid, with power-of-two aspect ratios', () => {
+        for (let seed = 1; seed <= 20; seed++) {
+            const grid = 16
+            const l = tp.generateHotspotLayout({grid, seed, trimRows: [1, 2], stripRows: [1]})
+            const covered = new Uint8Array(grid * grid)
+            for (const [x, y, w, h] of cellsOf(l, grid)) {
+                expect([x, y, w, h].every(Number.isInteger)).toBe(true)
+                for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) covered[j * grid + i]++
+            }
+            expect(Array.from(covered).every(c => c === 1)).toBe(true)
+            for (const [, y, w, h] of cellsOf(l, grid)) {
+                if (y < 3) continue // the trim rows are as wide as the texture
+                const ratio = Math.max(w, h) / Math.min(w, h)
+                expect(Math.log2(ratio) % 1).toBe(0)
+                expect(ratio).toBeLessThanOrEqual(8)
+                expect(Math.max(w, h)).toBeLessThanOrEqual(8)
+            }
+        }
+    })
+
+    test('trim rows on top, strip rows at the bottom', () => {
+        const grid = 16
+        const cells = cellsOf(tp.generateHotspotLayout({grid, trimRows: [1, 2], stripRows: [1, 2]}), grid)
+        expect(cells).toContainEqual([0, 0, 16, 1])
+        expect(cells).toContainEqual([0, 1, 16, 2])
+        expect(cells.filter(([, y]) => y === 15)).toEqual([[0, 15, 8, 1], [8, 15, 8, 1]]) // 8:1 strips
+        expect(cells.filter(([, y, , h]) => y === 13 && h === 2)).toEqual([[0, 13, 16, 2]]) // 8:1 of a 2-cell row
+    })
+
+    test('the same seed gives the same layout, names in reading order', () => {
+        const a = tp.generateHotspotLayout({seed: 4}), b = tp.generateHotspotLayout({seed: 4})
+        expect(a).toEqual(b)
+        expect(a).not.toEqual(tp.generateHotspotLayout({seed: 5}))
+        expect(a.rects[0]).toMatchObject({name: 'A', x: 0, y: 0})
+        const many = tp.generateHotspotLayout({grid: 32, largest: 4, detail: 1}).rects
+        expect(many.length).toBeGreaterThan(27)
+        expect([many[25].name, many[26].name, many[27].name]).toEqual(['Z', 'AA', 'AB'])
+    })
+
+    test('every preset covers the texture and maps a box', () => {
+        for (const [name, make] of Object.entries(tp.hotspotLayoutPresets)) {
+            const l = make()
+            expect(l.rects.reduce((s, r) => s + r.w * r.h, 0), name).toBeCloseTo(1, 9)
+            expect(make()).not.toBe(make()) // a new copy each time
+            expect(tp.hotspotUV(new BoxGeometry(1, 0.5, 0.25), l).islands.length).toBe(6)
+        }
+    })
+
+    test('the guide image is an SVG with a rectangle per rect, labels only when asked', () => {
+        const l = tp.hotspotLayoutPresets.basic()
+        const svg = tp.hotspotGuideSVG(l, {size: 512})
+        expect(svg.startsWith('<svg')).toBe(true)
+        expect(svg.match(/<rect /g)!.length).toBe(l.rects.length + 2) // the background and the outer border
+        expect(svg).not.toContain('<text')
+        const labelled = tp.hotspotGuideSVG(l, {labels: true, fill: () => '<red>'})
+        expect(labelled.match(/<text /g)!.length).toBe(l.rects.length)
+        expect(labelled).toContain('&lt;red&gt;')
+    })
+})

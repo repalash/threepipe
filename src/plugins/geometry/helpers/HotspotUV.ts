@@ -547,7 +547,7 @@ export function convexHull(points: [number, number][]): [number, number][] {
 }
 
 /** Small seeded random number generator (mulberry32), 0 ≤ x < 1 */
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
     let a = seed >>> 0
     return () => {
         a = a + 0x6D2B79F5 >>> 0
