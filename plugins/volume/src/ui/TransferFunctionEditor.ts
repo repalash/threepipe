@@ -98,7 +98,7 @@ export class TransferFunctionEditor {
         bar.appendChild(this._presetSelect)
         bar.appendChild(this._button('Load', 'Load a .clut colour table, a NiiVue colour map or a saved transfer function', () => this._load()))
         bar.appendChild(this._button('Save', 'Save as an MRIcroGL .clut colour table', () => this._save()))
-        bar.appendChild(this._button('Fit', 'Fit the window to the value range of the data', () => this._recordAround(() => this.material.resetRange())))
+        bar.appendChild(this._button('Fit', 'Fit the window to the value range of the data', () => this._recordAround(() => this.material.resetRange(), true)))
         el.appendChild(bar)
 
         const canvas = this.canvas = document.createElement('canvas')
@@ -385,18 +385,24 @@ export class TransferFunctionEditor {
         m.setDirty({change: 'range', needsUpdate: false, refreshUi: last})
     }
 
-    private _record(before: Snapshot) {
-        const after = this._snapshot()
+    // `edited`: a change made by hand to the points or the window, which are then no longer the preset: its name is
+    // cleared, so picking the preset again applies it (undo brings the name back)
+    private _record(before: Snapshot, edited = true) {
+        let after = this._snapshot()
         if (JSON.stringify(before) === JSON.stringify(after)) return
+        if (edited && this.material.preset) {
+            this.material.setPresetName('')
+            after = this._snapshot()
+        }
         const um = this.options.undoManager ?? this.material.undoManager
         um?.record({undo: () => this._apply(before), redo: () => this._apply(after)})
         this.material.setDirty({change: 'transferFunction'}) // the panels show the final values
     }
 
-    private _recordAround(change: () => void) {
+    private _recordAround(change: () => void, edited = false) {
         const before = this._snapshot()
         change()
-        this._record(before)
+        this._record(before, edited)
         this._queueDraw()
     }
 
@@ -585,7 +591,8 @@ export class TransferFunctionEditor {
         s.innerHTML = ''
         const none = document.createElement('option')
         none.value = ''
-        none.textContent = 'Preset…'
+        // the points are not a preset (edited by hand, loaded from a file): picking a preset applies it
+        none.textContent = 'Custom'
         s.appendChild(none)
         for (const name of Object.keys(volumePresets)) {
             const o = document.createElement('option')
