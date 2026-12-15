@@ -382,10 +382,9 @@ export class TransferFunctionEditor {
         else this._setRange(s.range[0], s.range[1], true)
     }
 
+    // set by hand (or restored by undo): it stays when the field changes, also when it equals the data range
     private _setRange(lo: number, hi: number, last: boolean) {
-        const m = this.material
-        m.range.set(lo, hi)
-        m.setDirty({change: 'range', needsUpdate: false, refreshUi: last})
+        this.material.setRange(lo, hi, {refreshUi: last})
     }
 
     // `edited`: a change made by hand. When the points are then no longer the preset (or the window, for a preset with

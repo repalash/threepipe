@@ -200,6 +200,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this._lastField.events.removeEventListener('update', this._lastFieldChanged)
             this._lastField = undefined
         }
+        // the editors (their element leaves the page, their listeners go): made again when used
+        this._editor?.dispose()
+        this._uiEditor?.dispose()
+        this._editor = this._uiEditor = undefined
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this
@@ -1154,6 +1158,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     /**
+     * Set {@link range}: it then stays when another field is drawn, also when it equals the field's value range
+     * (setting `range` in place is noticed only when it differs). {@link resetRange} makes it follow the field again.
+     */
+    setRange(min: number, max: number, setDirty: {refreshUi?: boolean} = {}) {
+        this.range.set(min, max)
+        this._rangeSet = true
+        this.setDirty({change: 'range', needsUpdate: false, ...setDirty})
+    }
+
+    /**
      * Fit {@link range} to the value range of the field (the one last drawn, or {@link field}); the range then follows
      * the field until it is set again.
      */
@@ -1450,6 +1464,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     /**
      * An editor for the transfer function and the range (DOM, made on first use): put its `element` in a page (one
      * place at a time). The "Transfer Function" folder of {@link uiConfig} (in Tweakpane) has an editor of its own.
+     * Disposed with the material (its element is removed): get it again after.
      */
     get transferFunctionEditor(): TransferFunctionEditor {
         if (!this._editor) this._editor = new TransferFunctionEditor(this)

@@ -1355,3 +1355,34 @@ describe('review fixes (#244, seventh pass): extension hooks in the lighting ker
         o.dispose()
     })
 })
+
+describe('review fixes (#246, seventh pass)', () => {
+    test('a range set to the data range stays when another field is drawn', () => {
+        const a = new VolumeData({data: new Uint8Array([0, 10, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], name: 'a'})
+        const b = new VolumeData({data: new Uint8Array([0, 200, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], name: 'b'})
+        const o = new VolumeObject([a, b])
+        const m = o.material
+        m.emptySpaceSkipping = false
+        const renderer = {extensions: {has: () => true}} as any
+        m.updateDerived(renderer, 0, {object: o})
+        expect(m.rangeFollowsData).toBe(true)
+        m.setRange(0, 10) // the data range of a, set by hand (an undo of Fit)
+        expect(m.rangeFollowsData).toBe(false)
+        o.activeField = 'b'
+        m.updateDerived(renderer, 0, {object: o})
+        expect([m.range.x, m.range.y]).toEqual([0, 10])
+        expect(m.effectiveRange(b)).toEqual([0, 10])
+        o.dispose()
+    })
+
+    test('disposing the material disposes its editors', () => {
+        const m = new VolumeMaterial() as any
+        let disposed = 0
+        m._editor = {dispose: () => disposed++}
+        m._uiEditor = {dispose: () => disposed++}
+        m.dispose()
+        expect(disposed).toBe(2)
+        expect(m._editor).toBeUndefined()
+        expect(m._uiEditor).toBeUndefined()
+    })
+})
