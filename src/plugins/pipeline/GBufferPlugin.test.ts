@@ -304,17 +304,23 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
 
     test('while a user asks, the pass renders again into the back-face target with the materials flipped; freed when nobody asks', () => {
         // the renders of the pass, with the target and the state of the materials at the time
-        const renders: {target: any, shared: boolean, variant: boolean, newVariant: boolean, front: boolean}[] = []
+        const renders: {target: any, shared: boolean, variant: boolean, newVariant: boolean, front: boolean, custom: boolean}[] = []
         let p: any, pass: any
         const o = mesh(opaque())
+        // an object with its own GBufferMaterial: drawn with it in both renders
+        const c = mesh(opaque())
+        c.customGBufferMaterial = new tp.GBufferMaterial(true)
         const spy = vi.spyOn(tp.GBufferRenderPass.prototype, 'render').mockImplementation(function(this: any) {
             const v = pass.preprocessObject(o)
+            const cm = pass.preprocessObject(c)
             // a kind of material first seen in this render gets a variant made now
             const fresh = pass.preprocessObject(mesh(opaque({normalMap: new tp.Texture(), side: renders.length ? tp.BackSide : tp.FrontSide})))
             renders.push({target: typeof this.target === 'function' ? this.target() : this.target, shared: p.material.backfaces, variant: v.backfaces, newVariant: fresh.backfaces,
                 // only the back faces behind the front ones: the materials get the depth of the first render
-                front: !!p.normalDepthTexture && v.frontDepth === p.normalDepthTexture && fresh.frontDepth === p.normalDepthTexture})
+                front: !!p.normalDepthTexture && v.frontDepth === p.normalDepthTexture && fresh.frontDepth === p.normalDepthTexture,
+                custom: cm === c.customGBufferMaterial && cm.backfaces && cm.frontDepth === p.normalDepthTexture})
             pass.postprocessObject(o)
+            pass.postprocessObject(c)
         })
         try {
             ({p, pass} = plugin())
@@ -328,9 +334,9 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
             renders.length = 0
             pass.render({})
             expect(renders.length).toBe(2)
-            expect(renders[0]).toEqual({target: p.target, shared: false, variant: false, newVariant: false, front: false})
+            expect(renders[0]).toEqual({target: p.target, shared: false, variant: false, newVariant: false, front: false, custom: false})
             expect(renders[1].target).toBe(p.backfaceTarget)
-            expect(renders[1]).toMatchObject({shared: true, variant: true, newVariant: true, front: true})
+            expect(renders[1]).toMatchObject({shared: true, variant: true, newVariant: true, front: true, custom: true})
             expect(p.backfaceTexture).toBe(p.backfaceTarget.texture)
             expect(p.unpackExtension.extraDefines.GBUFFER_HAS_BACKFACE()).toBe(1)
             // the pass and its materials are back as they were

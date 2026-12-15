@@ -446,6 +446,9 @@ export class GBufferPlugin
                 if (mat instanceof GBufferMaterial && this.material) {
                     mat.flagUpdaters = this.material.flagUpdaters
                     mat.flagsOnlyMaterials = pass.flagsOnlyMaterials
+                    // in the back-face render, the other side too, behind the front faces (requestBackfaces)
+                    mat.backfaces = this._drawingBackfaces
+                    mat.frontDepth = this._drawingBackfaces ? this.normalDepthTexture : undefined
                 }
                 return mat as IMaterial
             }
