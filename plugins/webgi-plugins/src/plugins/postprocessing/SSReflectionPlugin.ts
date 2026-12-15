@@ -339,7 +339,9 @@ varying vec2 vSsrRoughnessUv;
         // the back faces while they are used, for the thickness of the objects (a request that does not change is a no-op)
         const gbuffer = this._viewer.getPlugin(GBufferPlugin)
         gbuffer?.requestBackfaces?.(this, e && this.backfaceThickness)
-        if (this._pass) this._pass.backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
+        // only on a change: the define's setter recompiles and asks for a new frame on every assignment
+        const backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
+        if (this._pass && this._pass.backfaces !== backfaces) this._pass.backfaces = backfaces
         if(!e) return e
         const progressive = this._viewer.getPlugin(ProgressivePlugin)
         this._pass?.updateShaderProperties([progressive])
