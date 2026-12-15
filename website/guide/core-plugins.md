@@ -115,6 +115,7 @@ Plugins to add support for custom materials and material extensions for existing
 - [CustomBumpMapPlugin](../plugin/CustomBumpMapPlugin) - Custom Bump Map material extension for PhysicalMaterial
 - [ClearcoatTintPlugin](../plugin/ClearcoatTintPlugin) - Clearcoat Tint material extension for PhysicalMaterial
 - [FragmentClippingExtensionPlugin](../plugin/FragmentClippingExtensionPlugin) - Fragment/SDF Clipping material extension for PhysicalMaterial
+- [ProjectedDecalsPlugin](../plugin/ProjectedDecalsPlugin) - Decals projected in the material by box projectors from a decal atlas, lit like the surface, moved for free, no decal geometry
 - [ParallaxMappingPlugin](../plugin/ParallaxMappingPlugin) - Relief Parallax Bump Mapping extension for PhysicalMaterial
 
 ## Export

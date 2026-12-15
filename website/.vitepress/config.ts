@@ -165,6 +165,7 @@ export default defineConfig({
               {text: 'ClearcoatTintPlugin', link: 'plugin/ClearcoatTintPlugin'},
               {text: 'FragmentClippingExtensionPlugin', link: 'plugin/FragmentClippingExtensionPlugin'},
               {text: 'ParallaxMappingPlugin', link: 'plugin/ParallaxMappingPlugin'},
+              {text: 'ProjectedDecalsPlugin', link: 'plugin/ProjectedDecalsPlugin'},
             ],
           },
           {
