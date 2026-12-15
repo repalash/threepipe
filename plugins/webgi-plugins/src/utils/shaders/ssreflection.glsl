@@ -81,7 +81,8 @@ vec2 GetRandomE(float seed){
 }
 
 #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
-#define SSR_TRACED_RAYS 1
+uniform float ssrRayReuseActive; // 0 in still frames
+#define SSR_TRACED_RAYS (ssrRayReuseActive > 0.5 ? 1 : SSR_RAY_COUNT)
 #else
 #define SSR_TRACED_RAYS SSR_RAY_COUNT
 #endif

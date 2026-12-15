@@ -169,6 +169,9 @@ test('ray reuse: the trace writes its rays (a define), a resolve pass in the tra
     expect(reset).toHaveBeenCalled()
     expect(pass.resolvePass!.material.uniforms.roughnessFactor).toBeDefined()
     expect(pass.resolvePass!.material.uniforms.frameIndex).toBeDefined()
+    // still frames trace all rays
+    expect(pass.material.uniforms.ssrRayReuseActive.value).toBe(0)
+    expect(pass.material.fragmentShader).toContain('#define SSR_TRACED_RAYS (ssrRayReuseActive > 0.5 ? 1 : SSR_RAY_COUNT)')
     pass.rayReuse = false
     expect('SSR_RAY_REUSE' in pass.material.defines).toBe(false)
 })

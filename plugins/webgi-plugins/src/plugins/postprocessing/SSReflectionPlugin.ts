@@ -532,6 +532,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 currentFrameCount: {value: 0}, // set in RenderManager
                 frameCount: {value: 0}, // set in RenderManager
                 ssrFrameIndex: {value: 0}, // seeds the ray noise, set in beforeRender
+                ssrRayReuseActive: {value: 0}, // set in render
                 cameraNearFar: {value: new Vector2(0.1, 1000)}, // set in PerspectiveCamera2
                 cameraPositionWorld: {value: new Vector3()}, // set in PerspectiveCamera2
                 projection: {value: new Matrix4()}, // set in PerspectiveCamera2
@@ -700,11 +701,12 @@ ${ssrResolve}`,
         this.uniforms.traceOffset.value.copy(offset)
         if (half) this.uniforms.traceFullSize.value.set(rawFull!.width, rawFull!.height)
         else this.uniforms.traceFullSize.value.set(0, 0)
+        // ray reuse only in moving frames, so still frames converge without its bias (and trace all rays)
+        const reuse = this._rayReuse && rm.frameCount < 1 && !!rawFull && !!this.resolvePass && raw.textures.length > 2
+        this.uniforms.ssrRayReuseActive.value = reuse ? 1 : 0
         super.render(renderer, raw, readBuffer, deltaTime, maskActive)
 
         let input = raw
-        // ray reuse only in moving frames, so still frames converge without its bias
-        const reuse = this._rayReuse && rm.frameCount < 1 && !!rawFull && !!this.resolvePass && raw.textures.length > 2
         if (reuse) {
             // also upsamples the half resolution trace
             const u = this.resolvePass!.uniforms
