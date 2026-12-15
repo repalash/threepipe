@@ -3,6 +3,7 @@ import {
     _testStart,
     AgXToneMapping,
     DirectionalLight2,
+    GBufferPlugin,
     LoadingScreenPlugin,
     ProgressivePlugin,
     ThreeViewer,
@@ -10,8 +11,17 @@ import {
     UiObjectConfig,
     VignettePlugin,
 } from 'threepipe'
-import {BloomPlugin} from '@threepipe/webgi-plugins'
-import {NRRDLoadPlugin, VolumeObject, VolumeRenderMode, VolumeShading} from '@threepipe/plugin-volume'
+import {BloomPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
+import {
+    createStudioLights,
+    NRRDLoadPlugin,
+    StudioLightingName,
+    studioLightingRigs,
+    VolumeLightModel,
+    VolumeObject,
+    VolumeRenderMode,
+    VolumeShading,
+} from '@threepipe/plugin-volume'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 const viewer = new ThreeViewer({
@@ -19,7 +29,8 @@ const viewer = new ThreeViewer({
     msaa: false,
     // heavy for the software renderer of the screenshot tests
     renderScale: window.TESTING ? 0.5 : 'auto',
-    plugins: [LoadingScreenPlugin, ProgressivePlugin, NRRDLoadPlugin, VignettePlugin, BloomPlugin],
+    // the temporal filter (with the G-buffer it reads) averages the noise of the march while the head turns
+    plugins: [LoadingScreenPlugin, ProgressivePlugin, GBufferPlugin, TemporalAAPlugin, NRRDLoadPlugin, VignettePlugin, BloomPlugin],
 })
 
 // Transfer functions over Hounsfield units: [HU, r, g, b] colours and [HU, opacity] points
@@ -66,8 +77,14 @@ const looks: Look[] = [
 ]
 
 // the turn is off in the screenshot tests (window.TESTING), which need a still image
-const state = {look: looks[0].label, cut: 0, turn: !window.TESTING, shadows: true}
+const state = {
+    look: looks[0].label, cut: 0, turn: !window.TESTING, shadows: true,
+    // the studio, and the light inside the volume: cinematic (soft, scattered through the tissue) or standard
+    studio: 'studio' as StudioLightingName,
+    light: 'cinematic' as VolumeLightModel,
+}
 let scan: VolumeObject
+let lights: DirectionalLight2[] = []
 
 const huRange = [-1024, 2000]
 const t = (hu: number) => (hu - huRange[0]) / (huRange[1] - huRange[0])
@@ -86,7 +103,24 @@ function applyLook() {
     m.intensity = look.intensity ?? 1
     if (look.iso !== undefined) m.isoValue = look.iso
     m.shadows = state.shadows
+    m.lightModel = state.light
+    const rig = studioLightingRigs[state.studio]
+    // the studio's fill from above and below the head (cinematic light)
+    m.cloudSkyLight.setRGB(...rig.softbox)
+    m.cloudGroundLight.setRGB(...rig.floor)
     viewer.setDirty()
+}
+
+// the studio: its key light (soft shadows through the volume) and rim light, its backdrop, its exposure
+function applyStudio() {
+    const rig = studioLightingRigs[state.studio]
+    for (const l of lights) l.removeFromParent()
+    const {key, rim} = createStudioLights(rig, 6, scan?.position)
+    lights = [key, rim]
+    for (const l of lights) viewer.scene.addObject(l)
+    viewer.scene.setBackgroundColor(rig.backdrop)
+    viewer.getPlugin(TonemapPlugin)!.exposure = Math.pow(2, rig.exposure)
+    if (scan) applyLook()
 }
 
 function applyCut() {
@@ -99,7 +133,6 @@ function applyCut() {
 async function init() {
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/studio_small_09_1k.hdr', {setBackground: false})
     viewer.scene.environmentIntensity = 0.2 // a dark fill: the key and the rim light shape the head
-    viewer.scene.setBackgroundColor('#0b0c10')
     const tonemap = viewer.getPlugin(TonemapPlugin)!
     tonemap.toneMapping = AgXToneMapping
     tonemap.contrast = 1.15
@@ -107,17 +140,6 @@ async function init() {
     const bloom = viewer.getPlugin(BloomPlugin)!
     bloom.pass!.threshold = 1.1
     bloom.pass!.intensity = 0.25
-
-    // a warm key light from above and the front, which the volume takes its shadows from, and a cool rim light behind
-    const key = new DirectionalLight2('#fff1e0', 6)
-    key.castShadow = true
-    key.position.set(-2.5, 2.5, 2)
-    key.lookAt(0, 0, 0)
-    viewer.scene.addObject(key)
-    const rim = new DirectionalLight2('#9fc3ff', 4)
-    rim.position.set(2, 1, -3)
-    rim.lookAt(0, 0, 0)
-    viewer.scene.addObject(rim)
 
     // CT angiography of the head and neck (VolView sample data, 256 x 256 x 295 voxels after a 2x downsampling in
     // plane, Hounsfield units), hosted on threepipe cloud
@@ -138,7 +160,10 @@ async function init() {
     m.samplingRate = window.TESTING ? 1 : 2
     // the camera turns all the time: keep the quality up while it moves (the interactive rate is for slow GPUs)
     m.interactiveSamplingRate = 2
-    applyLook()
+    // cinematic light: some forward scattering in the tissue, the studio fill a little stronger than the cloud's
+    m.anisotropy = 0.25
+    m.cloudScattering = 1.3
+    applyStudio()
 
     const camera = viewer.scene.mainCamera
     camera.position.set(1.4, 0.5, 2.5)
@@ -152,10 +177,12 @@ async function init() {
         {type: 'dropdown', label: 'Look', property: [state, 'look'], children: looks.map(l => ({label: l.label})), onChange: applyLook},
         {type: 'slider', label: 'Cut', property: [state, 'cut'], bounds: [0, 1], stepSize: 0.01, onChange: applyCut},
         {type: 'checkbox', label: 'Turn', icon: 'rotate-3d', property: [state, 'turn'], onChange: () => controls.autoRotate = state.turn},
+        {type: 'dropdown', label: 'Studio', property: [state, 'studio'], children: (Object.keys(studioLightingRigs) as StudioLightingName[]).map(value => ({label: studioLightingRigs[value].name, value})), onChange: applyStudio},
+        {type: 'dropdown', label: 'Light', property: [state, 'light'], children: ['cinematic', 'standard'].map(label => ({label})), onChange: applyLook},
         {type: 'checkbox', label: 'Shadows', property: [state, 'shadows'], onChange: applyLook},
     ]
     createExampleCard(viewer, {
-        description: 'A CT angiography of the head and neck, rendered like a cinematic medical render: a glass of skin over the contrast-filled vessels and the bone, lit by a key and a rim light with shadows and ambient occlusion. Cut through the head, or switch to glass, skin, x-ray or maximum intensity.',
+        description: 'A CT angiography of the head and neck, rendered like a cinematic medical render: a glass of skin over the contrast-filled vessels and the bone in a studio, its key light scattered softly through the tissue and a rim light behind. Pick a studio, compare the cinematic light with the standard one, cut through the head, or switch to glass, skin, x-ray or maximum intensity.',
         actions,
     })
 }

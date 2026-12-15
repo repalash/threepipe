@@ -90,8 +90,14 @@ const shadingDefine: Record<VolumeShading, number> = {none: 0, surface: 1, volum
  *   through a soft cone ({@link LightCache}) with short taps near each sample for the fine detail, three scattering
  *   orders that fade slowly, light from the lit parts around, and the sky above and the ground below by how open the
  *   space is there. Soft, bright, with deep shadows only in thick parts.
+ * - `cinematic`: the same light for any data, as cinematic medical renders look: soft shadows through the cone, light
+ *   scattered through the tissue in three orders, light from the lit parts around, and the fill of a studio (the
+ *   environment and {@link VolumeMaterial.cloudSkyLight} from above, {@link VolumeMaterial.cloudGroundLight} from
+ *   below). The phase function is Henyey-Greenstein with {@link VolumeMaterial.anisotropy} instead of the cloud's
+ *   droplets, and backlit parts are not darkened as Cloud Lab does for clouds. With `hybrid` shading, surfaces keep
+ *   their gradient shading under the same soft shadows.
  */
-export type VolumeLightModel = 'standard' | 'cloud'
+export type VolumeLightModel = 'standard' | 'cloud' | 'cinematic'
 
 /**
  * Views of the cloud light for checking it ({@link VolumeMaterial.cloudDebug}): the light that reaches each point from
@@ -590,12 +596,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() multipleScattering = 0
 
     /**
-     * Volume and hybrid shading: how light reaches the inside, see {@link VolumeLightModel}. `cloud` builds a
-     * {@link LightCache} per volume (instead of the light volume and the ambient occlusion), at
-     * {@link lightingResolution}; {@link shadows}, {@link ambientOcclusion}, {@link anisotropy} and
-     * {@link multipleScattering} are then not used.
+     * Volume and hybrid shading: how light reaches the inside, see {@link VolumeLightModel}. `cloud` and `cinematic`
+     * build a {@link LightCache} per volume (instead of the light volume and the ambient occlusion), at
+     * {@link lightingResolution}; {@link shadows}, {@link ambientOcclusion} and {@link multipleScattering} are then
+     * not used, nor {@link anisotropy} with `cloud`.
      */
-    @uiDropdown('Light Model', (['standard', 'cloud'] as VolumeLightModel[]).map(label => ({label})))
+    @uiDropdown('Light Model', (['standard', 'cloud', 'cinematic'] as VolumeLightModel[]).map(label => ({label})))
     @onChange(VolumeMaterial.prototype._definesChanged)
     @serialize() lightModel: VolumeLightModel = 'standard'
 
@@ -967,6 +973,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         set('VOL_MULTIPLE_SCATTERING', shading > 0 && this.multipleScattering > 0 && !cloud)
         set('VOL_AO', shading > 0 && this.ambientOcclusion && !cloud)
         set('VOL_CLOUD_LIGHT', cloud)
+        set('VOL_CINEMATIC', cloud && this.lightModel === 'cinematic')
         set('VOL_NEAR_FADE', this.mode === 'composite' && this.nearFade > 0)
         set('VOL_HAZE', this.mode === 'composite' && this.haze > 0)
         set('VOL_STEP_GROWTH', this.mode === 'composite' && this.stepGrowth > 0)
@@ -1165,11 +1172,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     // the B-spline is made from linear lookups: with interpolate off the field is sampled nearest
     /** @internal */
     /**
-     * The cloud light model is on: volume or hybrid shading with {@link lightModel} `cloud`.
+     * The light of the {@link LightCache} is on: volume or hybrid shading with {@link lightModel} `cloud` or
+     * `cinematic`.
      * @internal
      */
     _cloudLight() {
-        return (this.shading === 'volume' || this.shading === 'hybrid') && this.lightModel === 'cloud'
+        return (this.shading === 'volume' || this.shading === 'hybrid') && (this.lightModel === 'cloud' || this.lightModel === 'cinematic')
     }
 
     _cubic() {

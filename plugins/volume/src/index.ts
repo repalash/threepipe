@@ -93,3 +93,5 @@ export type {CloudForm, CloudFormName, CloudLightingRig, CloudLightingName, Clou
 export {TransferFunctionEditor} from './ui/TransferFunctionEditor'
 export type {TransferFunctionEditorOptions, TransferFunctionEditorUndo} from './ui/TransferFunctionEditor'
 export type {ProceduralVolumeOptions} from './procedural'
+export {studioLightingRigs, studioLightDirection, createStudioLights} from './studio'
+export type {StudioLight, StudioLightingRig, StudioLightingName} from './studio'

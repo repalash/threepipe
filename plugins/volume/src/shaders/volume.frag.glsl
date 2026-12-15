@@ -800,15 +800,25 @@ void volAddCloudSun(IncidentLight light, vec3 uvw, vec3 n, vec3 v, vec3 albedo, 
     float dotNL = saturate(dot(n, light.direction));
     surface += dotNL * light.color * shadow * (BRDF_Lambert(albedo) + volSpecularGGX(light.direction, v, n, f0, uRoughness));
     float mu = dot(-light.direction, v);
+    #ifdef VOL_CINEMATIC
+    // any medium: Henyey-Greenstein with the material's anisotropy
+    float beam = volPhaseG(mu, uAnisotropy) * shadow;
+    #else
     float beam = volCloudPhase(mu) * shadow;
+    #endif
     float multiple = ((0.406 + 0.103 * mu) * exp(-0.32 * tau) + (0.221 + 0.02 * mu) * exp(-0.094 * tau) + 0.068 * exp(-0.034 * tau)) * 0.25 * RECIPROCAL_PI;
     vec4 local = textureLod(uCloudCache, uvw, 2.0);
     vec4 wide = textureLod(uCloudCache, uvw + uCloudUpStep * 3.0, 3.6);
     float indirect = (local.b * 0.31 + wide.b * 0.52) * 0.25 * RECIPROCAL_PI;
     vec4 aperture = textureLod(uCloudCache, uvw, 0.0);
+    #ifdef VOL_CINEMATIC
+    float shoulder = 1.0;
+    #else
+    // Cloud Lab: backlit parts darker, more where the sky is blocked
     float back = smoothstep(0.03, 0.91, -mu);
     float relief = mix(0.42, 1.0, aperture.g);
     float shoulder = mix(1.0, 0.49 * relief + 0.06, back);
+    #endif
     #if VOL_CLOUD_DEBUG == 1
     volume += vec3(shadow); return;
     #elif VOL_CLOUD_DEBUG == 2
