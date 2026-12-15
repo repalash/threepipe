@@ -86,7 +86,8 @@ export class DICOMLoadPlugin extends BaseImporterPlugin {
                 const data = await readDicomSeries(s)
                 // its series in the file, saved with the volume, to read the same one when the scene is opened again
                 data.fieldIndex = series.indexOf(s)
-                const r = volumeLoadResult(data, res.url ? volumeFilePath(options, res.url) : '', options)
+                // the file it is read again from: the rootPath given, else the url (a group of dropped files has none)
+                const r = volumeLoadResult(data, volumeFilePath(options, res.url), options)
                 if ((r as any).isVolumeObject && s.description) (r as VolumeObject).name = s.description
                 out.push(r)
             }
