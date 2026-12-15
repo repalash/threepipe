@@ -3,7 +3,7 @@
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 import {BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, PlaneGeometry, Vector3} from 'three'
-import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {mergeGeometries, mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
 let tp: typeof import('threepipe')
@@ -627,6 +627,41 @@ describe('decals', () => {
 
         expect(plugin.removeDecals(root, false)).toBe(3)
         expect(mesh.children.length).toBe(0)
+    })
+
+    test('DecalsPlugin: a click places a decal, a hover does not; the normal is right under a scale that is not uniform', () => {
+        const plugin = new tp.DecalsPlugin()
+        plugin.material = plugin.createMaterial(null, {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const geometry = new PlaneGeometry(1, 1)
+        geometry.rotateY(Math.PI / 4) // its normal: (0.71, 0, 0.71)
+        const mesh = new tp.Mesh2(geometry, new tp.PhysicalMaterial())
+        mesh.scale.set(20, 1, 1) // in the world the face turns toward +z: its normal is about (0.05, 0, 1)
+        mesh.updateMatrixWorld(true)
+        const hit = (kind: 'select' | 'hover') => {
+            const e = {kind, time: 0, intersects: {selectedObject: mesh, intersect: {object: mesh, point: new Vector3(0, 0, 0), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}, intersects: [], mouse: new tp.Vector2()}} as any
+            ;(plugin as any)._onHit(e)
+            return e.intersects.consumed
+        }
+        expect(hit('hover')).toBeUndefined()
+        expect(mesh.children.length).toBe(0)
+        expect(hit('select')).toBe(true)
+        expect(mesh.children.length).toBe(1)
+        expect(mesh.children[0].geometry.getAttribute('position').count).toBeGreaterThan(0)
+    })
+
+    test('edgeBandGeometry far from the origin: separate walls stay separate (each gets its own top)', () => {
+        // two boxes 0.3 m apart in one geometry, 1 m and 2 m high: a tolerance from the position (about 1 m at x = 1e6)
+        // welded them into one group, and the low box got the top of the high one (no band)
+        const low = new BoxGeometry(0.5, 1, 0.5).translate(0, 0.5, 0), high = new BoxGeometry(0.5, 2, 0.5).translate(0.8, 1, 0)
+        const both = mergeGeometries([low.toNonIndexed(), high.toNonIndexed()])
+        both.translate(1e6, 0, 0)
+        const pos = tp.edgeBandGeometry(both, {height: 0.25}).getAttribute('position')
+        const lowBand: number[] = []
+        for (let i = 0; i < pos.count; i++) if (pos.getX(i) < 1e6 + 0.4) lowBand.push(pos.getY(i))
+        expect(lowBand.length).toBeGreaterThan(0)
+        expect(Math.max(...lowBand)).toBeCloseTo(1)
+        expect(Math.min(...lowBand)).toBeCloseTo(0.75)
     })
 
     test('DecalsPlugin: edge decals need a row as wide as the texture', () => {

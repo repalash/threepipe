@@ -167,14 +167,16 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
     // world positions, welded to find the walls that touch
     const count = position.count
     const world: Vector3[] = []
-    let min = Infinity, max = -Infinity
+    const lo = new Vector3(Infinity, Infinity, Infinity), hi = new Vector3(-Infinity, -Infinity, -Infinity)
     for (let i = 0; i < count; i++) {
         const v = new Vector3().fromBufferAttribute(position, i).applyMatrix4(matrix)
         world.push(v)
-        min = Math.min(min, v.x, v.y, v.z)
-        max = Math.max(max, v.x, v.y, v.z)
+        lo.min(v)
+        hi.max(v)
     }
-    const tolerance = options.weldTolerance ?? (Math.max(max - min, 0) * 1e-6 || 1e-9)
+    // the size from the extent on each axis, so the tolerance does not depend on where the geometry is
+    const size = count ? Math.max(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z, 0) : 0
+    const tolerance = options.weldTolerance ?? (size * 1e-6 || 1e-9)
     const weldIds = new Map<string, number>()
     const weld = world.map(v => {
         const key = Math.round(v.x / tolerance) + '_' + Math.round(v.y / tolerance) + '_' + Math.round(v.z / tolerance)
