@@ -1,11 +1,16 @@
 import {describe, expect, test} from 'vitest'
-import {DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, UnsignedByteType} from 'three'
+import {DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, UnsignedByteType} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
 import {VolumeMaterial} from '../../plugins/volume/src/VolumeMaterial'
 import {VolumeObject} from '../../plugins/volume/src/VolumeObject'
 import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src/library'
+import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
+import {GradientField} from '../../plugins/volume/src/derived/GradientField'
+import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
+import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
+import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -155,6 +160,79 @@ describe('VolumeData', () => {
         expect(d.valueRange).toEqual([-100, 1000])
         expect(Array.from(d.data as Int16Array)).toEqual(Array.from(values))
         expect(d.physicalSize).toEqual([1, 1, 1])
+    })
+})
+
+describe('VolumeData texture budget', () => {
+    test('a field over maxGpuBytes is downsampled, halving the finest axis first', () => {
+        const d = new VolumeData({data: new Float32Array(64 ** 3), size: [64, 64, 64], maxGpuBytes: 64 ** 3 * 2 / 8})
+        expect(d.textureSize).toEqual([32, 32, 32])
+        expect(d.downsampled).toBe(true)
+        expect(d.gpuBytes).toBe(32 ** 3 * 2)
+        // thick slices along z: x and y are halved before z
+        const a = new VolumeData({data: new Float32Array(64 ** 3), size: [64, 64, 64], spacing: [1, 1, 4], maxGpuBytes: 64 ** 3 * 2 / 4})
+        expect(a.textureSize).toEqual([32, 32, 64])
+    })
+
+    test('a field over the texture size limit is downsampled along that axis', () => {
+        const prev = VolumeData.maxTextureSize
+        VolumeData.maxTextureSize = 32
+        try {
+            const d = new VolumeData({data: new Uint8Array(100 * 10 * 10), size: [100, 10, 10]})
+            expect(d.textureSize).toEqual([25, 10, 10])
+            expect(d.texture.image.width).toBe(25)
+        } finally {
+            VolumeData.maxTextureSize = prev
+        }
+    })
+
+    test('each texel averages the voxels it covers in the box', () => {
+        // 5 voxels into 3 texels: voxels 0 | 1 2 | 3 4
+        const d = new VolumeData({data: new Uint8Array([10, 20, 40, 60, 100]), size: [5, 1, 1], maxGpuBytes: 3})
+        expect(d.textureSize).toEqual([3, 1, 1])
+        expect(Array.from(d.texture.image.data as Uint8Array)).toEqual([10, 30, 80])
+        const f = new VolumeData({data: new Float32Array([0, 1, 2, 3]), size: [4, 1, 1], maxGpuBytes: 4, gpuFormat: 'r16f'})
+        expect(f.textureSize).toEqual([2, 1, 1])
+        const out = Array.from(f.texture.image.data as Uint16Array).map(h => DataUtils.fromHalfFloat(h))
+        expect(out[0]).toBeCloseTo(0.5 / 3, 3)
+        expect(out[1]).toBeCloseTo(2.5 / 3, 3)
+    })
+})
+
+describe('DerivedField', () => {
+    class TestField extends DerivedField {
+        runs: [number, number][] = []
+        target = {width: 4, height: 4, depth: 10} as any
+        get size(): [number, number, number] {return [4, 4, 10]}
+        get texture() {return undefined}
+        get gpuBytes() {return 0}
+        protected _createPasses(): DerivedFieldPass[] {
+            const kernel = {run: (_r: any, _t: any, from: number, to: number) => this.runs.push([from, to])} as any
+            return [{kernel, target: this.target, cost: 1}]
+        }
+    }
+
+    test('is built a few layers per call within the budget', () => {
+        const f = new TestField()
+        // one layer is 16 reads
+        expect(f.update(null as any, 40)).toBe(32)
+        expect(f.ready).toBe(false)
+        while (!f.ready) f.update(null as any, 40)
+        expect(f.runs).toEqual([[0, 2], [2, 4], [4, 6], [6, 8], [8, 10]])
+        expect(f.version).toBe(1)
+        expect(f.update(null as any, 40)).toBe(0)
+        f.invalidate()
+        expect(f.ready).toBe(false)
+        f.update(null as any)
+        expect(f.ready).toBe(true)
+        expect(f.runs.at(-1)).toEqual([0, 10])
+        expect(f.version).toBe(2)
+    })
+
+    test('does at least one layer even when the budget is smaller', () => {
+        const f = new TestField()
+        f.update(null as any, 1)
+        expect(f.runs).toEqual([[0, 1]])
     })
 })
 
@@ -360,6 +438,82 @@ describe('review fixes (#238)', () => {
     })
 })
 
+describe('review fixes (#243)', () => {
+    const field = (name: string, values = [0, 10, 20, 30, 40, 50, 60, 200]) =>
+        new VolumeData({data: new Uint8Array(values), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the range follows the field when the derived maps see it first', () => {
+        const o = new VolumeObject(field('a'))
+        const m = o.material
+        m.emptySpaceSkipping = false
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {object: o})
+        expect([m.range.x, m.range.y]).toEqual([0, 200])
+        // onBeforeRender then sees the same field: the range stays synced and not set by the user
+        expect(m.toJSON(undefined, true).rangeSet).toBe(false)
+        o.dispose()
+    })
+
+    test('fromVolume keeps the memory budget', () => {
+        const v = {data: new Uint8Array(8), xLength: 2, yLength: 2, zLength: 2, spacing: [1, 1, 1], matrix: undefined} as any
+        expect(VolumeData.fromVolume(v, {maxGpuBytes: 1234}).maxGpuBytes).toBe(1234)
+    })
+
+    test('the transfer counts are made again for another texture of the same version', () => {
+        const map = new EmptySpaceMap(MinMaxBlocks.of(field('a')))
+        const tex = (alpha: number) => {
+            const t = new DataTexture(new Uint8Array(4 * 4).fill(alpha), 4, 1, RGBAFormat)
+            t.version = 3
+            return t
+        }
+        const counts = () => Array.from((map as any)._tfCount.image.data)
+        ;(map as any)._updateTfCount(tex(0))
+        expect(counts()).toEqual([0, 0, 0, 0])
+        ;(map as any)._updateTfCount(tex(255))
+        expect(counts()).toEqual([1, 2, 3, 4])
+        map.dispose()
+    })
+
+    test('disposing a volume frees the derived targets and they can be built again', () => {
+        const a = field('a')
+        const o = new VolumeObject(a)
+        const g = GradientField.of(a)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        ;(g as any)._built = true
+        o.dispose()
+        expect(g.texture).toBeUndefined()
+        expect(g.ready).toBe(false)
+        // still cached and listening to the field
+        expect(GradientField.of(a)).toBe(g)
+        ;(g as any)._built = true
+        a.setDirty()
+        expect(g.ready).toBe(false)
+        ;(g as any)._createPasses()
+        expect(g.texture).toBeDefined()
+        a.dispose()
+    })
+
+    test('a restored context rebuilds the maps of every field, and a disabled plugin stops asking for frames', () => {
+        const a = field('a'), b = field('b')
+        const o = new VolumeObject([a, b])
+        const p = new VolumePlugin()
+        p.volumes.add(o)
+        const gb = GradientField.of(b)
+        ;(gb as any)._built = true
+        ;(p as any)._contextRestored()
+        expect(gb.ready).toBe(false)
+
+        let dirty = 0
+        ;(p as any)._viewer = {renderManager: {setDirty: () => dirty++}}
+        ;(p as any)._derivedPending = true
+        p.enabled = false
+        ;(p as any)._updateDerived()
+        ;(p as any)._postRender()
+        expect(dirty).toBe(0)
+        o.dispose()
+    })
+})
+
 describe('review fixes (#238, second pass)', () => {
     const field = (name: string, size: [number, number, number]) =>
         new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing: [1, 1, 1], name, units: 'm'})
@@ -390,6 +544,82 @@ describe('review fixes (#238, second pass)', () => {
         expect(third.data).toBe(d)
         // and a clone of the second keeps the second's
         expect(second.clone().fields.temperature).toBe(d)
+    })
+})
+
+describe('review fixes (#243, second pass)', () => {
+    test('pending maps are checked for the field of each volume', () => {
+        const a = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'a'})
+        const b = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'b'})
+        const m = new VolumeMaterial()
+        m.emptySpaceSkipping = false
+        m.gradientTexture = true
+        const va = new VolumeObject(a, {material: m}), vb = new VolumeObject(b, {material: m})
+        ;(GradientField.of(a) as any)._built = true
+        ;(m as any)._lastField = a
+        expect(m.derivedPending).toBe(false)
+        expect(m.isDerivedPending(vb)).toBe(true)
+        // the plugin: no budget left for b this frame, it is still pending
+        const p = new VolumePlugin()
+        p.volumes.add(va)
+        p.volumes.add(vb)
+        p.kernelBudget = 0
+        ;(p as any)._viewer = {renderManager: {webglRenderer: {}}, scene: {}}
+        ;(p as any)._updateDerived()
+        expect((p as any)._derivedPending).toBe(true)
+    })
+})
+
+describe('review fixes (#243, third pass)', () => {
+    test('a disposed field frees the skip map the material built for it', () => {
+        const d = new VolumeData({data: new Uint8Array(16 ** 3), size: [16, 16, 16]})
+        const m = new VolumeMaterial({field: d})
+        const caches = m as unknown as {_blocks(f: VolumeData): unknown, _emptySpace: Map<VolumeData, unknown>}
+        caches._blocks(d)
+        expect(caches._emptySpace.size).toBe(1)
+        d.dispose()
+        expect(caches._emptySpace.size).toBe(0)
+        m.dispose()
+    })
+
+    test('a map built for other settings is pending, also for a volume that got no budget', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(d, {material: m})
+        const {minMax, emptySpace} = (m as any)._blocks(d)
+        ;(minMax as any)._built = true
+        ;(m as any)._setEmptySpaceParams(d, emptySpace)
+        ;(emptySpace as any)._built = true
+        ;(emptySpace as any)._minMaxVersion = minMax.version
+        expect(m.isDerivedPending(o)).toBe(false)
+        m.transferFunction.opacityPoints = [[0, 0], [0.5, 0], [1, 1]]
+        m.transferFunction.setDirty()
+        expect(m.isDerivedPending(o)).toBe(true)
+    })
+})
+
+describe('review fixes (#243, fourth pass)', () => {
+    test('block ranges of a 32-bit field past the half float range stay conservative', () => {
+        const d = new VolumeData({data: new Float32Array([70000, 71000, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        expect(d.textureOutsideUnitRange).toBe(true)
+        const type = (exts: string[]) => {
+            const mm = new MinMaxBlocks(d, 8)
+            ;(mm as any)._createPasses({extensions: {has: (n: string) => exts.includes(n)}})
+            const r = [(mm as any)._type, mm.openEnds]
+            mm.dispose()
+            return r
+        }
+        expect(type(['EXT_color_buffer_float'])).toEqual([FloatType, false])
+        // half floats cannot hold 70000: 8 bits with open ends
+        expect(type(['EXT_color_buffer_half_float'])).toEqual([UnsignedByteType, true])
+        const h = new VolumeData({data: new Float32Array([2, 3, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        for (const exts of [['EXT_color_buffer_half_float'], ['EXT_color_buffer_float']]) {
+            // values that fit half floats: half floats, also where 32-bit floats render
+            const mm = new MinMaxBlocks(h, 8)
+            ;(mm as any)._createPasses({extensions: {has: (n: string) => exts.includes(n)}})
+            expect((mm as any)._type).toBe(HalfFloatType)
+            mm.dispose()
+        }
     })
 })
 
@@ -475,6 +705,21 @@ describe('review fixes (#238, fifth pass)', () => {
         third._copyFromEmbedded(saved3 as any)
         expect(third.fields.temperature).toBe(temperature)
         expect(third.pendingFieldLinks).toEqual([])
+    })
+})
+
+describe('review fixes (#243, fifth pass)', () => {
+    test('the derived maps see the float filtering of the renderer before the first draw', () => {
+        const before = VolumeData.floatLinearFiltering
+        VolumeData.floatLinearFiltering = true
+        const d = new VolumeData({data: new Float32Array(8), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        const o = new VolumeObject(d)
+        o.material.emptySpaceSkipping = false // no kernels: only the filter
+        o.material.updateDerived({extensions: {has: (n: string) => n !== 'OES_texture_float_linear'}} as any, 0, {object: o})
+        expect(VolumeData.floatLinearFiltering).toBe(false)
+        expect(d.texture.minFilter).toBe(NearestFilter)
+        o.dispose()
+        VolumeData.floatLinearFiltering = before
     })
 })
 

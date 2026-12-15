@@ -244,8 +244,9 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     private _onDispose = () => {
         for (const d of Object.values(this.fields)) {
             d.events.removeEventListener('update', this._onFieldUpdate)
-            // free the GPU memory; a field still used elsewhere builds its texture again when drawn
+            // free the GPU memory; a field still used elsewhere builds its texture and derived maps again when drawn
             d.disposeTexture()
+            d.releaseDerivedGpu()
         }
     }
 
