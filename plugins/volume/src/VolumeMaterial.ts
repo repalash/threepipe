@@ -417,6 +417,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uBlockGrid: {value: new Vector3(1, 1, 1)},
                 uBlockSize: {value: 8},
                 uOpenEnds: {value: 0},
+                uOpenExtent: {value: new Vector2(0, 1)},
                 uGradientMap: {value: null},
                 uGradientReady: {value: 0},
             },
@@ -681,6 +682,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 u.uBlockGrid.value.set(gx, gy, gz)
                 u.uBlockSize.value = minMax.blockSize
                 u.uOpenEnds.value = minMax.openEnds ? 1 : 0
+                u.uOpenExtent.value.fromArray(field.textureExtent)
                 if (minMax.ready) {
                     u.uMinMaxMap.value = minMax.texture
                     u.uMinMaxReady.value = 1
