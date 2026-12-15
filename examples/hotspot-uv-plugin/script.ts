@@ -8,6 +8,7 @@ import {
     ExtrudeGeometry,
     HotspotLayout,
     HotspotUVPlugin,
+    IGeometry,
     LatheGeometry,
     LoadingScreenPlugin,
     Mesh2,
@@ -69,7 +70,7 @@ async function init() {
 
     // Blockout geometry, with UVs of no use for the atlas
     const add = (geometry: BufferGeometry, x: number, y: number, z: number, rotation = new Vector3()) => {
-        const mesh = new Mesh2(geometry, material)
+        const mesh = new Mesh2(geometry as IGeometry, material) // Mesh2 upgrades a three.js geometry to an IGeometry
         mesh.position.set(x, y, z)
         mesh.rotation.set(rotation.x, rotation.y, rotation.z)
         mesh.castShadow = mesh.receiveShadow = true
