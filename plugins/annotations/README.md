@@ -2,7 +2,7 @@
 
 3D annotations for [threepipe](https://threepipe.org/), like Sketchfab's: numbered markers on objects with a title, a text and a saved camera view. A click on a marker flies the camera to its view and opens a card. In the editable mode, add, edit, move and delete them. They are saved in the viewer config and in the exported .glb.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/annotations) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/annotations) &mdash;
 [Example](https://threepipe.org/examples/#annotations-plugin/) &mdash;
 [API Reference](https://threepipe.org/plugins/annotations/docs/)
 

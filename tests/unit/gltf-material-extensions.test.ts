@@ -22,6 +22,8 @@ describe('legacy bump scale detection on import', () => {
         version?: string
         /** asset.generator */
         generator?: string
+        /** the file's extensionsUsed */
+        extensionsUsed?: string[]
         /** legacyBumpScale in WEBGI_material_extras */
         extFlag?: boolean
         /** WEBGI_viewer scene extension */
@@ -34,7 +36,7 @@ describe('legacy bump scale detection on import', () => {
         define?: boolean
         bumpMap?: boolean
     }
-    async function load({subversion, version: assetVersion = '2.0', generator, extFlag, viewer, bumpExt, extrasFlag, define, bumpMap = true}: Params) {
+    async function load({subversion, version: assetVersion = '2.0', generator, extensionsUsed, extFlag, viewer, bumpExt, extrasFlag, define, bumpMap = true}: Params) {
         vi.spyOn(console, 'warn').mockImplementation(() => {})
         const material = new MeshStandardMaterial()
         material.userData.gltfExtensions = {[tp.GLTFMaterialExtrasExtension.WebGiMaterialExtrasExtension]: extFlag !== undefined ? {legacyBumpScale: extFlag} : {}}
@@ -46,6 +48,7 @@ describe('legacy bump scale detection on import', () => {
         const parser = {
             json: {
                 asset: {version: assetVersion, ...generator ? {generator} : {}, ...subversion !== undefined ? {subversion} : {}},
+                ...extensionsUsed ? {extensionsUsed} : {},
                 scenes: [viewer ? {extensions: {['WEBGI_viewer']: viewer}} : {}],
                 materials: [bumpExt ? {extensions: {[tp.GLTFMaterialsBumpMapExtension.WebGiMaterialsBumpMapExtension]: bumpExt}} : {}],
             },
@@ -96,6 +99,12 @@ describe('legacy bump scale detection on import', () => {
         expect((await load({version: '2.001', generator: 'THREE.GLTFExporter'})).legacy).toBe(false)
         // written by three.js GLTFExporter before r158
         expect((await load({generator: 'THREE.GLTFExporter'})).legacy).toBe(true)
+        // three.js GLTFExporter writes EXT_materials_bump since r159: the file has the new scale
+        expect((await load({generator: 'THREE.GLTFExporter r160', extensionsUsed: ['KHR_materials_ior', 'EXT_materials_bump']})).legacy).toBe(false)
+        // another extension says nothing about the version
+        expect((await load({generator: 'THREE.GLTFExporter r160', extensionsUsed: ['KHR_materials_ior']})).legacy).toBe(true)
+        // an explicit subversion still wins
+        expect((await load({subversion: 0, extensionsUsed: ['EXT_materials_bump']})).legacy).toBe(true)
         // re-written by another tool (draco / glTF-Transform drops asset.subversion), or unknown
         expect((await load({generator: 'glTF-Transform v4.1.0'})).legacy).toBe(false)
         expect((await load({})).legacy).toBe(false)
