@@ -342,6 +342,8 @@ varying vec2 vSsrRoughnessUv;
         // only on a change: the define's setter recompiles and asks for a new frame on every assignment
         const backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
         if (this._pass && this._pass.backfaces !== backfaces) this._pass.backfaces = backfaces
+        // its own sampler, not in the unpack extension of the G-buffer (see GBufferPlugin.requestBackfaces)
+        if (this._pass) this._pass.material.uniforms.tSSRBackface.value = backfaces ? gbuffer!.backfaceTexture : null
         if(!e) return e
         const progressive = this._viewer.getPlugin(ProgressivePlugin)
         this._pass?.updateShaderProperties([progressive])
@@ -548,6 +550,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 maskFrontFactor: {value: -0.1},
                 tolerance: {value: 0},
                 ssrThickness: {value: 0.02},
+                tSSRBackface: {value: null}, // GBufferPlugin.backfaceTexture with SSR_BACKFACE_THICKNESS, set by SSReflectionPlugin
                 ssrRoughnessFactor: {value: 1},
                 sceneBoundingRadius: {value: 0}, // todo do same in SSAO
 
@@ -625,6 +628,7 @@ ${ssrUpsample}`,
                 autoRadius: this.material.uniforms.autoRadius,
                 tolerance: this.material.uniforms.tolerance,
                 ssrThickness: this.material.uniforms.ssrThickness,
+                tSSRBackface: this.material.uniforms.tSSRBackface,
                 ssrRoughnessFactor: this.material.uniforms.ssrRoughnessFactor,
                 frameCount: this.material.uniforms.frameCount,
                 currentFrameCount: this.material.uniforms.currentFrameCount,
