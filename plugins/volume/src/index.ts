@@ -14,13 +14,13 @@
  * - {@link TIFFLoadPlugin}: TIFF stacks (OME-TIFF, ImageJ hyperstacks, numbered slices) and TIFF textures.
  * - {@link FITSLoadPlugin}: FITS images and cubes (astronomy).
  * - Derived fields, computed on the GPU: {@link MinMaxBlocks}, {@link EmptySpaceMap}, {@link GradientField},
- *   {@link LightVolume} (shadows), {@link AmbientOcclusionVolume}, and
+ *   {@link LightVolume} (shadows), {@link AmbientOcclusionVolume}, {@link LightCache} (cloud light), and
  *   {@link DerivedField} / {@link VolumeKernel} for your own.
  */
 export {VolumeData, nrrdSpaceToRas, rasDirection, slicerSegments, unitInMetres} from './VolumeData'
 export type {VolumeDataOptions, VolumeGpuFormat, VolumeDataEventMap} from './VolumeData'
 export {VolumeMaterial} from './VolumeMaterial'
-export type {VolumeRenderMode, VolumeShading, VolumeDerivedContext, VolumeMaterialExtension} from './VolumeMaterial'
+export type {VolumeRenderMode, VolumeShading, VolumeLightModel, VolumeCloudDebug, VolumeDerivedContext, VolumeMaterialExtension} from './VolumeMaterial'
 export {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 export {VolumeDepthMaterial} from './VolumeDepthMaterial'
 export {VolumeObject, defaultUnitScale} from './VolumeObject'
@@ -75,12 +75,18 @@ export {EmptySpaceMap} from './derived/EmptySpaceMap'
 export type {EmptySpaceMode, EmptySpaceParams} from './derived/EmptySpaceMap'
 export {GradientField, gradientMaxLength} from './derived/GradientField'
 export {LightVolume} from './derived/LightVolume'
+export {LightCache} from './derived/LightCache'
+export type {LightCacheParams} from './derived/LightCache'
 export type {LightVolumeParams} from './derived/LightVolume'
 export {decodeLightDepth, encodeLightDepth, LIGHT_DEPTH_K, lightDepthOf} from './derived/lightDepth'
 export {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
 export type {AmbientOcclusionParams} from './derived/AmbientOcclusionVolume'
 export type {VolumeOpacityParams} from './derived/opacityParams'
 export {generateVolume, volumeNoiseGLSL} from './procedural'
+export {generateCloudVolume, applyCloudMaterial, CLOUD_OPACITY_C} from './clouds/generateCloud'
+export type {CloudVolumeOptions} from './clouds/generateCloud'
+export {cloudForms, cloudLightingRigs, cloudLabDirection, cloudLabToThree, cloudLabRandom, buildCloudScaffold, cloudNoiseTile, cloudShapeGLSL, cloudScaffoldGrid, cloudSkyTexture, CLOUD_NOISE_SIZE} from './clouds/cloudLab'
+export type {CloudForm, CloudFormName, CloudLightingRig, CloudLightingName} from './clouds/cloudLab'
 export {TransferFunctionEditor} from './ui/TransferFunctionEditor'
 export type {TransferFunctionEditorOptions, TransferFunctionEditorUndo} from './ui/TransferFunctionEditor'
 export type {ProceduralVolumeOptions} from './procedural'

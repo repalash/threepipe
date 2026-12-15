@@ -1,0 +1,507 @@
+import {DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearSRGBColorSpace, RGBAFormat} from 'threepipe'
+
+/**
+ * Clouds from Cloud Lab (lovisdotio/cloud-lab, MIT License, Copyright (c) 2026 Lovis Odin): its catalog of cloud
+ * forms and lighting rigs (engine/library.mjs), the seeded scaffold of ellipsoids for each form (engine/forms.mjs),
+ * its tileable noise tile (engine/noise.mjs) and the shaping of the scaffold into a cloud (engine/volume.glsl), ported
+ * as they are. All distances are in kilometres.
+ */
+
+/**
+ * A cloud form of the catalog: its box (`span`, km), the height of its centre, the view Cloud Lab frames it with and
+ * its extinction per km at full density.
+ */
+export interface CloudForm {
+    kind: number
+    name: string
+    span: [number, number, number]
+    center: number
+    focus: [number, number, number]
+    distance: number
+    pitch: number
+    fov: number
+    extinction: number
+}
+
+export type CloudFormName = 'cumulus' | 'cumulonimbus' | 'cirrus' | 'lenticular' | 'mammatus' | 'stratocumulus' | 'supercell' | 'sea'
+
+/**
+ * The 8 cloud forms of Cloud Lab.
+ */
+export const cloudForms: Record<CloudFormName, CloudForm> = {
+    cumulus: {kind: 0, name: 'Cumulus', span: [11.6, 7.5, 11.6], center: 2, focus: [0.17, 1.94, 0], distance: 9.27, pitch: 0.035, fov: 40.5, extinction: 36},
+    cumulonimbus: {kind: 1, name: 'Cumulonimbus', span: [21, 14, 17], center: 5, focus: [-0.35, 5.18, 0], distance: 20, pitch: 0.025, fov: 40, extinction: 24},
+    cirrus: {kind: 2, name: 'Cirrus', span: [24, 9, 17], center: 3, focus: [0, 2.86, 0], distance: 13.1, pitch: 0.25, fov: 42, extinction: 2.25},
+    lenticular: {kind: 3, name: 'Lenticular', span: [16, 8, 12], center: 2, focus: [0, 2.12, 0], distance: 11.5, pitch: 0.16, fov: 36, extinction: 19},
+    mammatus: {kind: 4, name: 'Mammatus', span: [21, 9, 21], center: 2.2, focus: [0, 2.13, -1.97], distance: 6.45, pitch: 0.48, fov: 59, extinction: 19},
+    stratocumulus: {kind: 5, name: 'Stratocumulus', span: [21, 6, 21], center: 1.1, focus: [0, 1.25, 0], distance: 7.6, pitch: -0.39, fov: 51, extinction: 20},
+    supercell: {kind: 6, name: 'Supercell', span: [23, 12, 21], center: 3.3, focus: [0, 3.85, 0], distance: 17.1, pitch: 0.079, fov: 42, extinction: 27},
+    sea: {kind: 7, name: 'Sea of clouds', span: [24, 7, 24], center: 1.3, focus: [0, 1.94, 0], distance: 6.9, pitch: -0.17, fov: 50, extinction: 21},
+}
+
+/**
+ * A lighting rig of the catalog, linear RGB: the sun's bearing (degrees from +z toward +x) and elevation, the sky
+ * at the zenith, the horizon and below, the sun's light (`direct`), the sky light on the cloud (`sky`), the light from
+ * below (`bounce`), the haze (`mist`) and the glow around the sun (`halo`).
+ */
+export interface CloudLightingRig {
+    name: string
+    bearing: number
+    elevation: number
+    zenith: [number, number, number]
+    horizon: [number, number, number]
+    below: [number, number, number]
+    direct: [number, number, number]
+    sky: [number, number, number]
+    bounce: [number, number, number]
+    mist: number
+    halo: number
+}
+
+export type CloudLightingName = 'alpine' | 'silver' | 'dawn' | 'gold' | 'ember' | 'storm' | 'moon'
+
+/**
+ * The 7 lighting rigs of Cloud Lab.
+ */
+export const cloudLightingRigs: Record<CloudLightingName, CloudLightingRig> = {
+    alpine: {name: 'High altitude', bearing: 73, elevation: 38, zenith: [0.006, 0.062, 0.215], horizon: [0.52, 0.89, 1.32], below: [0.076, 0.22, 0.47],
+        direct: [2.68, 2.53, 2.32], sky: [0.32, 0.52, 0.83], bounce: [0.13, 0.16, 0.23], mist: 0.62, halo: 0.32},
+    silver: {name: 'Silver lining', bearing: -11, elevation: 12.4, zenith: [0.008, 0.029, 0.082], horizon: [0.17, 0.26, 0.38], below: [0.042, 0.076, 0.135],
+        direct: [2.44, 2.43, 2.36], sky: [0.29, 0.4, 0.6], bounce: [0.072, 0.092, 0.14], mist: 0.77, halo: 1.06},
+    dawn: {name: 'Pastel dawn', bearing: -54, elevation: 7, zenith: [0.049, 0.135, 0.38], horizon: [1.35, 0.77, 0.62], below: [0.167, 0.137, 0.29],
+        direct: [3.45, 1.49, 0.93], sky: [0.62, 0.52, 0.91], bounce: [0.21, 0.147, 0.24], mist: 0.86, halo: 0.67},
+    gold: {name: 'Golden hour', bearing: 56, elevation: 13, zenith: [0.009, 0.061, 0.185], horizon: [0.96, 0.69, 0.49], below: [0.047, 0.121, 0.248],
+        direct: [4.84, 2.27, 0.89], sky: [0.24, 0.37, 0.65], bounce: [0.089, 0.105, 0.152], mist: 1.04, halo: 0.92},
+    ember: {name: 'Afterglow', bearing: -19, elevation: 2, zenith: [0.012, 0.015, 0.056], horizon: [1.17, 0.228, 0.071], below: [0.061, 0.024, 0.064],
+        direct: [5.85, 1.04, 0.25], sky: [0.255, 0.153, 0.34], bounce: [0.112, 0.039, 0.056], mist: 1.15, halo: 1.14},
+    storm: {name: 'Storm light', bearing: 32, elevation: 9, zenith: [0.01, 0.025, 0.041], horizon: [0.257, 0.334, 0.34], below: [0.022, 0.051, 0.077],
+        direct: [1.71, 1.64, 1.29], sky: [0.11, 0.19, 0.26], bounce: [0.056, 0.076, 0.1], mist: 1.32, halo: 0.745},
+    moon: {name: 'Moonlight', bearing: 21, elevation: 11.5, zenith: [0.002, 0.004, 0.016], horizon: [0.037, 0.08, 0.16], below: [0.003, 0.009, 0.034],
+        direct: [0.292, 0.51, 0.84], sky: [0.047, 0.093, 0.2], bounce: [0.011, 0.021, 0.041], mist: 0.78, halo: 0.52},
+}
+
+/**
+ * A point or a direction of Cloud Lab in three.js coordinates. Cloud Lab is left handed (x right, y up, z away from the
+ * viewer); three.js is right handed (z toward the viewer): z is negated. The clouds of {@link generateCloudVolume} are
+ * baked so.
+ */
+export function cloudLabToThree(v: readonly number[]): [number, number, number] {
+    return [v[0], v[1], -v[2]]
+}
+
+/**
+ * Cloud Lab's direction for a bearing and an elevation (radians), in three.js coordinates ({@link cloudLabToThree}):
+ * Cloud Lab's +z (forward) at bearing 0, toward +x as it grows, y up.
+ */
+export function cloudLabDirection(yaw: number, pitch: number): [number, number, number] {
+    return cloudLabToThree([Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)])
+}
+
+/**
+ * Cloud Lab's seeded random numbers (a mulberry32), 0 to 1.
+ */
+export function cloudLabRandom(seed: number) {
+    let n = seed >>> 0
+    return () => {
+        n = (n + 0x6D2B79F5) >>> 0
+        let v = Math.imul(n ^ (n >>> 15), 1 | n)
+        v ^= v + Math.imul(v ^ (v >>> 7), 61 | v)
+        return ((v ^ (v >>> 14)) >>> 0) / 4294967296
+    }
+}
+
+/**
+ * Voxels of the scaffold of a cloud form.
+ */
+export const cloudScaffoldGrid: [number, number, number] = [112, 80, 112]
+
+type Puff = (x: number, y: number, z: number, rx: number, ry: number, rz: number, k?: number) => void
+interface RecipeContext {
+    puff: Puff
+    rand: () => number
+    jitter: (amount: number) => number
+}
+
+// Splats ellipsoidal distance fields into a coarse scaffold once per seed; the edge width is in km so that tiny lobes
+// can break into mist. Stored as 127.5 + gain * distance (km), positive inside.
+function scaffold({span, center}: CloudForm) {
+    const [nx, ny, nz] = cloudScaffoldGrid
+    const data = new Uint8Array(nx * ny * nz), lobes: number[] = []
+    const [sx, sy, sz] = span.map((s, i) => cloudScaffoldGrid[i] / s)
+    const puff: Puff = (x, y, z, rx, ry, rz, k = 0.095) => {
+        lobes.push(x, y, z, rx, ry, rz, k)
+        const r = Math.min(rx, ry, rz)
+        const gain = 127.5 / 0.84, rel = 1 + Math.min(0.86, 0.49 / r)
+        const cx = x * sx + nx * 0.5 - 0.5, cy = (y - center) * sy + ny * 0.5 - 0.5, cz = z * sz + nz * 0.5 - 0.5
+        const ax = rx * sx, ay = ry * sy, az = rz * sz
+        const x0 = Math.max(0, Math.floor(cx - ax * rel)), x1 = Math.min(nx, Math.ceil(cx + ax * rel) + 1)
+        const y0 = Math.max(0, Math.floor(cy - ay * rel)), y1 = Math.min(ny, Math.ceil(cy + ay * rel) + 1)
+        const z0 = Math.max(0, Math.floor(cz - az * rel)), z1 = Math.min(nz, Math.ceil(cz + az * rel) + 1)
+        const width = k * gain
+        for (let l = z0; l < z1; l++) {
+            const dz = ((l - cz) / az) ** 2
+            for (let j = y0; j < y1; j++) {
+                const d = dz + ((j - cy) / ay) ** 2
+                if (d > rel * rel) continue
+                let i = (l * ny + j) * nx + x0
+                for (let m = x0; m < x1; m++, i++) {
+                    const dist = d + ((m - cx) / ax) ** 2
+                    if (dist > rel * rel) continue
+                    const v = 127.5 + gain * r * (1 - Math.sqrt(dist))
+                    const b = data[i]
+                    // a smooth maximum of the lobes (a polynomial blend of width k)
+                    const t = Math.max(0, width - Math.abs(b - v))
+                    data[i] = Math.min(255, Math.max(v, b) + 0.25 * t * t / width + 0.5)
+                }
+            }
+        }
+    }
+    return {data, puff, lobes}
+}
+
+function cumulus({puff, rand, jitter}: RecipeContext) {
+    const tilt = jitter(0.17)
+    const crown = jitter(0.42)
+    function head(x: number, y: number, z: number, r: number, h: number, d: number, n: number) {
+        puff(x, y, z, r, h, d)
+        for (let i = 0; i < n; i++) {
+            const a = rand() * Math.PI * 2, v = rand() * 1.44 - 0.52, u = Math.sqrt(1 - v * v)
+            const size = 0.19 + rand() * 0.34
+            const spread = 1 - size * 0.67 + rand() * 0.23
+            const b = r * size
+            puff(x + r * spread * u * Math.cos(a), y + h * v * spread, z + d * u * Math.sin(a) * spread,
+                b, b * (0.78 + rand() * 0.51), b * (0.84 + rand() * 0.3), 0.063)
+        }
+    }
+    // a low horizontal shelf, then a series of updrafts of unequal age
+    puff(0, 0.48, 0.05, 2.9, 0.63, 1.63)
+    for (let i = 0; i < 23; i++) {
+        const x = jitter(3.12), r = 0.38 + rand() * 0.65
+        const z = jitter(1.35) * Math.sqrt(1 - (x / 3.5) ** 2)
+        puff(x, 0.32 + rand() * 0.28, z, r * 1.33, 0.36 + r * 0.25, r * 0.96)
+    }
+    for (const [x, y, z, r, h, d, n] of [
+        [-2.47, 0.84, 0.07, 0.83, 0.68, 0.83, 13], [-1.84, 1.27, 0.35, 0.85, 0.84, 0.89, 12],
+        [-1.25, 1.18, -0.61, 0.77, 0.90, 0.83, 13], [-0.72, 1.87, 0.11, 1.16, 1.46, 1.15, 19],
+        [-0.58, 3, 0.22, 1.02, 1.12, 0.97, 18], [0.47, 1.85, 0.43, 1.27, 1.54, 1.34, 18],
+        [0.75, 2.78, 0.53, 0.86, 0.91, 0.98, 15], [0.17, 1.21, -1.03, 1.03, 1.14, 0.89, 17],
+        [1.51, 1.5, -0.44, 1.06, 1.11, 0.96, 17], [2.3, 1, 0.3, 0.88, 0.89, 0.72, 14],
+        [3.1, 0.6, 0.25, 0.62, 0.48, 0.57, 8],
+    ]) {
+        const s = 1 + jitter(0.135)
+        head(x + jitter(0.23) + tilt * y, y + jitter(0.15) + crown * Math.max(0, y - 1) * 0.5, z + jitter(0.26), r * s, h * s, d * s, n)
+    }
+    for (let i = 0; i < 26; i++) {
+        const a = rand() * Math.PI * 2
+        const b = 0.16 + 0.43 * rand()
+        puff(3.57 * Math.cos(a) + jitter(0.46), rand() * 0.76, 1.92 * Math.sin(a) + jitter(0.32), b, 0.47 * b, b * 0.7)
+    }
+}
+
+function cumulonimbus({puff, rand, jitter}: RecipeContext) {
+    // plumes overshoot the stable layer while the ice cap spreads downwind
+    const shear = 0.86 + jitter(0.58)
+    puff(-0.72, 0.91, 0, 5.08, 1.19, 3.02)
+    for (let i = 0; i < 34; i++) {
+        const x = jitter(4.6), z = jitter(1.96)
+        const h = 0.75 + rand() ** 2 * 3.57
+        puff(x, 0.61 * h, z, 0.72 + rand(), 0.63 * h, 0.67 + rand())
+    }
+    for (let i = 0; i < 17; i++) {
+        const a = i * 2.399, w = rand() * 2.37
+        const x = -1.9 + w * Math.cos(a), z = w * Math.sin(a)
+        const h = 8.69 - w * 0.84 + jitter(1.26)
+        const r = 1.03 + jitter(0.34)
+        puff(x + shear * 0.5, h * 0.51, z, r, h * 0.51, r)
+        for (let j = 0; j < 14; j++) {
+            const y = 1.06 + rand() * (h - 0.72), b = 0.46 + rand() * 0.69
+            puff(x + shear * y * 0.137 + jitter(r), y, z + jitter(r), b, b * 1.21, b, 0.17)
+        }
+    }
+    puff(0.67, 8.3, 0.49, 7.12, 1.07, 3.6, 0.2)
+    for (let i = 0; i < 26; i++) {
+        const x = jitter(5.86) + 0.78
+        const r = rand() * 0.91 + 0.53
+        puff(x, 8.26 + jitter(0.42), jitter(2.18), r * 2, r * 0.58, r, 0.14)
+    }
+    puff(-1.33, 9.03, -0.35, 2.3, 1.23, 1.74)
+}
+
+function cirrus({puff, jitter, rand}: RecipeContext) {
+    // guides drawn out into ice fibres by the shear field in the shader
+    for (let i = 0; i < 17; i++) {
+        const x = jitter(4.1), y = 3 + jitter(1.51), z = jitter(4.2)
+        const l = 2.24 + rand() * 3.7
+        puff(x, y, z, l, 0.27 + rand() * 0.24, 0.57 + rand() * 1.51)
+        puff(x - l * 0.64, y - 0.04, z, l * 0.62, 0.24, 0.6)
+    }
+}
+
+function lenticular({puff, rand, jitter}: RecipeContext) {
+    const layers = 4 + Math.floor(2 * rand())
+    const shift = jitter(0.62)
+    for (let i = 0; i < layers; i++) {
+        const t = i / (layers - 1)
+        const r = 4.2 - t * 1.17 + 0.79 * Math.sin(t * 4.64) + jitter(0.31)
+        const y = 1.02 + 2.41 * t
+        const x = shift * (i - 1) + jitter(0.28)
+        puff(x, y, jitter(0.24), r, 0.25 + (1 - t) * 0.16, r * 0.67)
+        puff(x + 0.12, y - 0.12, jitter(0.15), r * 0.84, 0.21, r * 0.56)
+    }
+}
+
+function mammatus({puff, jitter, rand}: RecipeContext) {
+    puff(0, 4.23, 1.44, 8.82, 1.10, 7.42)
+    // a suspended cellular canopy with pendant lobes of varying depth
+    for (let j = -3; j <= 6; j++) for (let i = -5; i <= 5; i++) {
+        const x = 1.57 * (i + 0.5 * (j & 1)) + jitter(0.34)
+        const z = j * 1.42 + jitter(0.39)
+        if (Math.hypot(x * 0.93, z - 1.7) > 7.95 + jitter(0.8)) continue
+        const r = 0.70 + rand() * 0.4
+        const h = 1.17 + rand() * 1.09 + 0.18 * Math.sin(i * 0.9 + j * 0.64)
+        puff(x, 3.29 + jitter(0.23), z, r, h, r * 0.96, 0.14)
+        if (rand() < 0.32) puff(x + 0.57, 3.18, z - 0.51, r * 0.58, h * 0.78, r * 0.52, 0.15)
+    }
+}
+
+function stratocumulus({puff, rand, jitter}: RecipeContext) {
+    // rows of shallow cells alternate with clear slots
+    for (let i = -5; i <= 5; i++) for (let j = -6; j <= 6; j++) {
+        if (rand() < 0.21) continue
+        const x = i * 2.12 + jitter(0.73)
+        const z = j * 1.86 + 0.48 * Math.sin(x * 0.92 + j * 0.8) + jitter(0.23)
+        const r = 0.66 + rand() * 0.84
+        puff(x, 0.83 + jitter(0.13), z, 1.36 * r, 0.54 * r, 0.75 * r, 0.14)
+        puff(x - 0.63, 0.94 + jitter(0.24), z + 0.16, r, 0.47 * r, 0.57 * r)
+    }
+}
+
+function supercell({puff, rand, jitter}: RecipeContext) {
+    // a low wall cloud, a flared mesocyclone and spiral bands of scud
+    puff(-0.53, 3.7, 0, 3.9, 3, 3.7)
+    puff(0.24, 6.3, 0.34, 8.64, 1.45, 6.23)
+    puff(-1.21, 1.23, -0.6, 2.07, 1.14, 1.86)
+    for (let i = 0; i < 90; i++) {
+        const a = i * 0.37, h = 0.5 + rand() * 5.32
+        const w = 1.19 + h * 0.9 + jitter(0.43), b = 0.51 + rand() * 1.04
+        puff(-1 + h * 0.22 + Math.cos(a) * w, h, Math.sin(a) * w * 0.83, b * 1.36, b * 0.53, b * 1.23, 0.12)
+    }
+    for (let i = 0; i < 22; i++) {
+        const a = i * 0.22
+        puff(-0.48 + 2.97 * Math.cos(a), 1.15 + jitter(0.43), 2.67 * Math.sin(a), 0.77, 0.46 + rand() * 0.51, 0.81)
+    }
+}
+
+function sea({puff, rand, jitter}: RecipeContext) {
+    // the long swell is in the shader; these towers breach its surface
+    for (let i = 0; i < 138; i++) {
+        const x = jitter(12), z = jitter(12), r = 0.34 + rand() * 1.42
+        const h = 0.52 + rand() ** 3 * 1.74
+        puff(x, 1.05, z, r, h, r, 0.21)
+        puff(x + 0.59, 1.08 + h * 0.35, z + 0.34, r * 0.61, h * 0.59, r * 0.6)
+    }
+}
+
+const recipes: Record<CloudFormName, (c: RecipeContext) => void> = {cumulus, cumulonimbus, cirrus, lenticular, mammatus, stratocumulus, supercell, sea}
+
+/**
+ * The scaffold of a cloud form for a seed: a smooth union of ellipsoids as a distance field on
+ * {@link cloudScaffoldGrid} (bytes, `127.5 + 151.8 * distance in km`, positive inside), the random offset of the
+ * noise for the seed, and the ellipsoids (centre, radii, blend width: 7 numbers each). As Cloud Lab's `buildForm`.
+ */
+export function buildCloudScaffold(form: CloudFormName, seed: number) {
+    const rand = cloudLabRandom(seed)
+    const jitter = (amount: number) => (2 * rand() - 1) * amount
+    const {data, puff, lobes} = scaffold(cloudForms[form])
+    const offset: [number, number, number] = [rand(), rand(), rand()]
+    recipes[form]({puff, rand, jitter})
+    return {data, offset, lobes: Float32Array.from(lobes)}
+}
+
+let _noiseTile: Uint8Array<ArrayBuffer> | undefined
+
+/**
+ * Side of Cloud Lab's noise tile, in voxels.
+ */
+export const CLOUD_NOISE_SIZE = 96
+
+/**
+ * Cloud Lab's seamless noise tile, 96³ RGBA bytes (made once, then cached): red a value-noise sum (periods 4, 8, 16
+ * and 32 per tile), green, blue and alpha inverted Worley noise (periods 5, 11 and 23). As `node engine/noise.mjs`
+ * writes `cells.dat`, from the same seed. Read with repeat wrapping, one tile per km at frequency 1.
+ */
+export function cloudNoiseTile(): Uint8Array<ArrayBuffer> {
+    if (_noiseTile) return _noiseTile
+    let seed = 773134
+    const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296
+    const smooth = (t: number) => t * t * (3 - 2 * t)
+    const lerp = (a: number, b: number, t: number) => a + t * (b - a)
+    const wrap = (i: number, n: number) => (i + n) % n
+    function lattice(n: number, channels: number) {
+        const a = Float32Array.from({length: n * n * n * channels}, random)
+        const index = (x: number, y: number, z: number) => channels * (wrap(x, n) + n * (wrap(y, n) + n * wrap(z, n)))
+        if (channels === 1) return (x: number, y: number, z: number) => {
+            const i = Math.floor(x *= n), j = Math.floor(y *= n), k = Math.floor(z *= n)
+            const u = smooth(x - i), v = smooth(y - j), w = smooth(z - k)
+            const l = (jj: number, kk: number) => lerp(a[index(i, jj, kk)], a[index(i + 1, jj, kk)], u)
+            return lerp(lerp(l(j, k), l(j + 1, k), v), lerp(l(j, k + 1), l(j + 1, k + 1), v), w)
+        }
+        return (x: number, y: number, z: number) => {
+            const i = Math.floor(x *= n), j = Math.floor(y *= n), k = Math.floor(z *= n)
+            let r = 1
+            for (let c = k - 1; c <= k + 1; ++c) for (let b = j - 1; b <= j + 1; ++b) for (let d = i - 1; d <= i + 1; ++d) {
+                const q = index(d, b, c)
+                const px = d - x + a[q], py = b - y + a[q + 1], pz = c - z + a[q + 2]
+                r = Math.min(r, px * px + py * py + pz * pz)
+            }
+            return 1 - Math.sqrt(r)
+        }
+    }
+    const f = [4, 8, 16, 32].map(n => lattice(n, 1))
+    const w = [5, 11, 23].map(n => lattice(n, 3))
+    const N = CLOUD_NOISE_SIZE
+    const data = new Uint8ClampedArray(N ** 3 * 4)
+    for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const q = (x + 0.5) / N, r = (y + 0.5) / N, s = (z + 0.5) / N
+        data[i++] = (0.58 * f[0](q, r, s) + 0.25 * f[1](q, r, s) + 0.12 * f[2](q, r, s) + 0.05 * f[3](q, r, s)) * 255
+        for (let j = 0; j < 3; j++) data[i++] = w[j](q, r, s) * 255
+    }
+    _noiseTile = new Uint8Array(data.buffer)
+    return _noiseTile
+}
+
+/**
+ * GLSL of Cloud Lab's cloud shapes (engine/volume.glsl): `float structure(vec3 p)`, a distance-like value in km
+ * (positive inside) at a point in km, from the scaffold (`uCloudForm`), the noise tile (`uCloudCells`) and the form's
+ * box. `float mask(float d)` turns it into density, 0 to 1.
+ */
+export const cloudShapeGLSL = /* glsl */`
+uniform highp sampler3D uCloudCells;  // the noise tile, repeat wrapping
+uniform highp sampler3D uCloudForm;   // the scaffold
+uniform vec3 uCloudSpan;              // the box, km
+uniform vec3 uCloudOrigin;            // its centre, km
+uniform vec3 uCloudOffset;            // of the noise, per seed
+uniform float uCloudErosion;          // edge breakup and porosity, 0.25 to 2.2
+uniform int uCloudKind;
+bool cloudBlanket() { return uCloudKind == 5 || uCloudKind == 7; }
+float cloudTextureStrength() {
+    if (uCloudKind == 3) return 0.132;
+    if (uCloudKind == 2) return 0.55;
+    if (uCloudKind == 4) return 0.305;
+    return 1.0;
+}
+float cloudSat(float v) { return clamp(v, 0.0, 1.0); }
+vec4 noise3(vec3 p) { return textureLod(uCloudCells, p + uCloudOffset, 0.0); }
+vec3 cloudCoord(vec3 p) { return (p - uCloudOrigin) / uCloudSpan + 0.5; }
+vec3 cloudWorld(vec3 uv) { return (uv - 0.5) * uCloudSpan + uCloudOrigin; }
+float mask(float d) { return smoothstep(-0.018, 0.181, d); }
+float cell(vec4 a) { return dot(a.gba, vec3(0.64, 0.265, 0.095)) - 0.485; }
+float macro(vec3 p) { return (textureLod(uCloudForm, cloudCoord(p), 0.0).x - 0.5) * 1.68; }
+float structure(vec3 p) {
+    float base = macro(p);
+    int kind = uCloudKind;
+    if (base < -0.61 && kind != 7 && kind != 6 && kind != 2 && kind != 3) return -0.5;
+    vec4 m = noise3(p * 0.077);
+    vec4 a = noise3(0.147 * p + 0.064 * (m.brg - 0.5));
+    vec4 b = noise3(0.359 * p + 0.046 * (a.rab - 0.5));
+    vec4 c = noise3(0.782 * p + 0.041 * (b.rga - 0.5));
+    if (kind == 2) {
+        float curve = 0.24 * sin(0.75 * p.x + 0.48 * p.z + uCloudOffset.z * 4.0) + 0.27 * sin(p.z * 0.8);
+        vec3 pos = p - vec3(0.0, curve + 0.13 * p.x - 0.019 * p.x * p.x, 0.21 * p.x);
+        vec4 tails = noise3(pos * vec3(0.052, 0.61, 0.239) + 0.069 * (m.rga - 0.5));
+        vec4 fibres = noise3(pos * vec3(0.076, 1.41, 0.61) + 0.041 * (tails.rgb - 0.5));
+        float lines = 0.48 * (tails.r - 0.5) + 0.26 * cell(tails) + 0.18 * cell(fibres) + 0.16 * (fibres.r - 0.5);
+        return 0.44 * macro(pos + 0.31 * (m.brg - 0.5)) + uCloudErosion * lines - 0.131;
+    }
+    if (kind == 3) {
+        vec3 q = p;
+        q.y += 0.019 * p.x * p.x + 0.01 * p.z * p.z + 0.032 * sin(p.x * 1.72 + uCloudOffset.y * 6.0);
+        float d = macro(q + 0.09 * (a.rgb - 0.5));
+        return d + uCloudErosion * (0.079 * (m.r - 0.5) + 0.049 * cell(b) + 0.033 * cell(c));
+    }
+    if (kind == 4) {
+        return macro(p + 0.235 * (m.gbr - 0.5) + 0.133 * (a.rgb - 0.5)) +
+               0.25 * (m.r - 0.5) + uCloudErosion * (0.106 * cell(a) + 0.06 * cell(b) + 0.053 * cell(c));
+    }
+    vec3 q = p + 0.49 * (a.rbg - 0.5) + 0.28 * (m.gbr - 0.5);
+    float d = macro(q);
+    if (kind == 6) {
+        vec2 axis = p.xz - vec2(-1.04 + p.y * 0.24, -0.23) + 0.44 * (m.gb - 0.5);
+        float radius = length(axis * vec2(0.96, 1.14));
+        float spin = atan(axis.y, axis.x) + uCloudOffset.x * 6.28;
+        float band = p.y + 0.17 * radius + 0.39 * sin(spin * 2.0 + radius * 0.61) + 0.49 * (m.r - 0.5);
+        float shelf = 0.32 - abs(fract(0.81 * band + 0.13 * sin(spin)) - 0.5);
+        float wall = 1.67 + 0.96 * p.y + 0.79 * sin(band * 4.9) + 0.63 * sin(spin * 3.0 - p.y) + 0.53 * (a.g - 0.5) - radius;
+        float lathe = min(min(wall, 0.65 * shelf), min(p.y - 1.27, 6.2 - p.y));
+        d = max(d - 0.28, lathe * 2.32);
+        return d + 0.38 * (a.r - 0.5) + uCloudErosion * (0.28 * cell(b) + 0.182 * cell(c) + 0.21 * (b.r - 0.5) - 0.018);
+    }
+    if (kind == 7) {
+        float sea = 1.26 + 1.22 * (m.r - 0.5) + 0.91 * cell(a) - p.y;
+        d = max(d, min(sea, p.y + 0.6));
+    }
+    if (kind == 1 && p.y > 7.0) {
+        vec4 ice = noise3(p * vec3(0.038, 0.58, 0.21) + 0.044 * (a.grb - 0.5));
+        d += smoothstep(7.0, 8.3, p.y) * (0.53 * (ice.r - 0.5) + 0.39 * cell(ice));
+    }
+    d += 0.58 * (m.r - 0.5) + 0.52 * cell(a) + 0.23 * (a.r - 0.5);
+    d += uCloudErosion * (0.43 * cell(b) + 0.275 * cell(c) + 0.24 * (b.r - 0.5) - 0.045);
+    if (kind != 0) return min(d, p.y + 0.08 + 0.14 * (m.g - 0.5) + 0.15 * cell(b));
+    // dry air entrained between rising columns leaves irregular, connected low-density pockets: they let sunlight
+    // well inside the formation
+    vec3 axis = vec3(0.48 + 0.27 * sin(1.8 * p.z + uCloudOffset.y * 5.0), 1.99 + 0.24 * sin(1.47 * p.z + 0.3) + 0.15 * p.x, 0.0);
+    vec2 gap = (p.xy - axis.xy) + 0.57 * (m.br - 0.5) + 0.33 * (a.rb - 0.5);
+    float ch = length(gap * vec2(0.91, 1.24)) - 0.54 - 0.18 * sin(p.z * 2.1 + uCloudOffset.x * 6.0);
+    float cleft = length(vec2(p.y - axis.y + 0.26 * (a.g - 0.5), p.z - 0.6 * p.x + 0.34 * (m.r - 0.5))) - 0.48;
+    d = min(d, min(ch, cleft) + 0.56 * (a.r - 0.5) + 0.31 * cell(b) + 0.17 * cell(c));
+    // the condensation level flattens only the underside
+    d = min(d, p.y + 0.095 + 0.18 * (m.g - 0.5) + 0.11 * cell(b));
+    return d;
+}
+// the field of a box coordinate (Cloud Lab's BUILD_FIELD bake): the shape, faded to clear air at the walls. The box
+// coordinate is Cloud Lab's, z away from the viewer: flip z for a three.js box (generateCloudVolume does)
+float cloudField(vec3 uv) {
+    float f = structure(cloudWorld(uv));
+    vec3 edge = abs(uv - 0.5);
+    float wall = cloudBlanket() ? edge.y : max(max(edge.x, edge.z), edge.y);
+    return mix(f, -0.5, smoothstep(0.456, 0.498, wall));
+}
+`
+
+/**
+ * Cloud Lab's sky for a lighting rig (engine/trace.glsl `skyLight`, without its streaks of vapour), as an
+ * equirectangular half float texture in three.js coordinates: a soft horizon over the whole lower half, the glow
+ * around the sun (`halo`). For the background of a cloud lit by the rig; the rig's `sky` and `bounce` are the light
+ * on the cloud (`VolumeMaterial.cloudSkyLight`, `cloudGroundLight`).
+ */
+export function cloudSkyTexture(rig: CloudLightingRig, width = 1024): DataTexture {
+    const w = Math.max(8, Math.round(width)), h = Math.max(4, Math.round(w / 2))
+    const data = new Uint16Array(w * h * 4)
+    const yaw = rig.bearing * Math.PI / 180, pitch = rig.elevation * Math.PI / 180
+    // in Cloud Lab's coordinates, as the sky is written
+    const sun = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
+    const mix = (a: readonly number[], b: readonly number[], t: number) => a.map((x, k) => x + (b[k] - x) * t)
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+        // three.js equirectangular: u = atan(z, x) / 2 pi + 0.5, v = asin(y) / pi + 0.5
+        const phi = ((i + 0.5) / w - 0.5) * 2 * Math.PI, lat = ((j + 0.5) / h - 0.5) * Math.PI
+        const d = [Math.cos(phi) * Math.cos(lat), Math.sin(lat), -Math.sin(phi) * Math.cos(lat)]
+        const y = d[1] + 0.047, fall = Math.sqrt(0.0009 + y * y)
+        const high = mix(rig.zenith, rig.horizon, Math.exp(-9.1 * fall))
+        const low = mix(rig.below, rig.horizon, Math.exp(-6.5 * fall))
+        const t = Math.min(1, Math.max(0, (y + 0.09) / 0.15))
+        let color = mix(low, high, t * t * (3 - 2 * t))
+        const a = Math.max(0, 1 - (d[0] * sun[0] + d[1] * sun[1] + d[2] * sun[2]))
+        const glow = 0.028 * Math.exp(-4.9 * a) + 0.152 * Math.exp(-30 * a) + 0.34 * Math.exp(-170 * a) + 1.5 * Math.exp(-1470 * a)
+        color = color.map((x, k) => x + rig.direct[k] * rig.halo * glow)
+        const o = (j * w + i) * 4
+        for (let k = 0; k < 3; k++) data[o + k] = DataUtils.toHalfFloat(color[k])
+        data[o + 3] = DataUtils.toHalfFloat(1)
+    }
+    const texture = new DataTexture(data, w, h, RGBAFormat, HalfFloatType)
+    texture.mapping = EquirectangularReflectionMapping
+    texture.minFilter = texture.magFilter = LinearFilter
+    texture.colorSpace = LinearSRGBColorSpace
+    texture.name = `cloud-sky-${rig.name}`
+    texture.needsUpdate = true
+    return texture
+}

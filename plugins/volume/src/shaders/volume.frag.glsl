@@ -72,6 +72,25 @@ uniform int uShadowLightType;      // 1 directional, 2 point, 3 spot (index in t
 uniform int uShadowLightIndex;
 #endif
 
+#ifdef VOL_CLOUD_LIGHT
+#ifndef VOL_CLOUD_DEBUG
+#define VOL_CLOUD_DEBUG 0
+#endif
+// LightCache (VolumeMaterial.lightModel 'cloud', after Cloud Lab): r the sun's optical depth (1 / (1 + 0.24 tau)), g the
+// open sky above, b the lit mass (its mips: light from the neighbours), a the open space below and to the side
+uniform highp sampler3D uCloudCache;
+uniform float uCloudReady;
+uniform vec3 uCloudSunStep;        // one cache voxel toward the sun, in texture coordinates
+uniform float uCloudSunUnits;      // its length in opacity unit distances
+uniform vec3 uCloudUpStep;         // one cache voxel up (world up)
+uniform vec4 uCloudHeight;         // height in the box along world up, 0 to 1: dot(uvw, xyz) + w
+uniform float uCloudScattering;    // light scattered more than once, from the neighbours and the sky
+uniform vec3 uCloudSkyLight;       // light from the sky and from below, added to the environment's
+uniform vec3 uCloudGroundLight;
+uniform int uCloudLightType;       // the sun: 1 directional, 2 point, 3 spot, and its index
+uniform int uCloudLightIndex;
+#endif
+
 #ifdef VOL_AO
 uniform highp sampler3D uAOMap;    // AmbientOcclusionVolume
 uniform float uAOReady;
@@ -644,6 +663,85 @@ void volAddLight(IncidentLight light, float shadow, vec3 n, vec3 v, vec3 albedo,
     volume += albedo * light.color * volScatter(dot(-light.direction, v), shadow);
 }
 
+#ifdef VOL_CLOUD_LIGHT
+bool volCloudSun(int type, int index) {
+    return uCloudReady > 0.5 && type == uCloudLightType && index == uCloudLightIndex;
+}
+
+// extinction per opacity unit distance at a point, from the voxel model as the march sees it; none outside the box
+float volSigma(vec3 q) {
+    if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0))) || volCropped(q)) return 0.0;
+    return -uDensity * log(max(1.0 - volClassify(volValue(q), q).a, 1e-6));
+}
+
+// Cloud Lab's phase function: an isotropic part and three Henyey-Greenstein lobes (forward 0.64 and 0.89, back
+// -0.28), normalized per steradian here (Cloud Lab leaves out the 1 / 4 pi)
+float volCloudPhase(float mu) {
+    return 0.22 * 0.25 * RECIPROCAL_PI + 0.335 * volPhaseG(mu, 0.64) + 0.043 * volPhaseG(mu, 0.89) + 0.13 * volPhaseG(mu, -0.28);
+}
+
+// radiance from the sky (the environment's spherical harmonics and the ambient light) toward a world direction
+vec3 volSkyRadiance(vec3 dirWorld) {
+    vec3 d = normalize(uEnvRotation * dirWorld);
+    vec3 r = uEnvSH[0] * 0.282095
+        + uEnvSH[1] * 0.488603 * d.y + uEnvSH[2] * 0.488603 * d.z + uEnvSH[3] * 0.488603 * d.x
+        + uEnvSH[4] * 1.092548 * d.x * d.y + uEnvSH[5] * 1.092548 * d.y * d.z + uEnvSH[6] * 0.315392 * (3.0 * d.z * d.z - 1.0)
+        + uEnvSH[7] * 1.092548 * d.x * d.z + uEnvSH[8] * 0.546274 * (d.x * d.x - d.y * d.y);
+    return max(r, vec3(0.0)) + ambientLightColor * RECIPROCAL_PI;
+}
+
+// the optical depth toward the sun: two short taps of the field near the sample (the detail finer than the cache),
+// then the cache from 1.78 of its voxels on (Cloud Lab: 0.035 and 0.128 km, the cache at 0.205 km)
+float volCloudSunDepth(vec3 uvw) {
+    vec3 st = uCloudSunStep;
+    float near = (volSigma(uvw + st * 0.3) * 0.67 + volSigma(uvw + st * 1.11) * 1.11) * uCloudSunUnits;
+    return near + volDecodeLightDepth(textureLod(uCloudCache, uvw + st * 1.78, 0.0).r);
+}
+
+// the light scattered toward the sky and from the ground, weighted by how open the sky is above and the space below
+vec3 volCloudFill(vec3 uvw, vec3 sunColor, vec4 aperture) {
+    float h = clamp(dot(uvw, uCloudHeight.xyz) + uCloudHeight.w, 0.0, 1.0);
+    vec3 sky = volSkyRadiance(vec3(0.0, 1.0, 0.0)) + uCloudSkyLight;
+    vec3 bounce = volSkyRadiance(vec3(0.0, -1.0, 0.0)) + uCloudGroundLight;
+    vec3 fill = sky * (0.038 + 0.095 * h + (0.16 + 0.34 * h) * aperture.g) + bounce * (0.245 + 0.19 * (1.0 - h));
+    return fill + aperture.a * 0.24 * (bounce * 0.76 + sunColor * 0.041 * 0.25 * RECIPROCAL_PI + sky * 0.092);
+}
+
+// Cloud Lab's light of the sun at a sample (engine/trace.glsl scatter): the beam through the optical depth with the
+// phase function, three scattering orders with ever weaker extinction and broader lobes, the light of the lit
+// neighbours, and the fill from the sky; darker where the light comes from behind and the sky is blocked
+void volAddCloudSun(IncidentLight light, vec3 uvw, vec3 n, vec3 v, vec3 albedo, vec3 f0, inout vec3 surface, inout vec3 volume) {
+    if (!light.visible) return;
+    float tau = volCloudSunDepth(uvw);
+    float shadow = exp(-tau);
+    float dotNL = saturate(dot(n, light.direction));
+    surface += dotNL * light.color * shadow * (BRDF_Lambert(albedo) + volSpecularGGX(light.direction, v, n, f0, uRoughness));
+    float mu = dot(-light.direction, v);
+    float beam = volCloudPhase(mu) * shadow;
+    float multiple = ((0.406 + 0.103 * mu) * exp(-0.32 * tau) + (0.221 + 0.02 * mu) * exp(-0.094 * tau) + 0.068 * exp(-0.034 * tau)) * 0.25 * RECIPROCAL_PI;
+    vec4 local = textureLod(uCloudCache, uvw, 2.0);
+    vec4 wide = textureLod(uCloudCache, uvw + uCloudUpStep * 3.0, 3.6);
+    float indirect = (local.b * 0.31 + wide.b * 0.52) * 0.25 * RECIPROCAL_PI;
+    vec4 aperture = textureLod(uCloudCache, uvw, 0.0);
+    float back = smoothstep(0.03, 0.91, -mu);
+    float relief = mix(0.42, 1.0, aperture.g);
+    float shoulder = mix(1.0, 0.49 * relief + 0.06, back);
+    #if VOL_CLOUD_DEBUG == 1
+    volume += vec3(shadow); return;
+    #elif VOL_CLOUD_DEBUG == 2
+    volume += vec3(aperture.g); return;
+    #elif VOL_CLOUD_DEBUG == 3
+    volume += vec3(local.b); return;
+    #elif VOL_CLOUD_DEBUG == 4
+    volume += vec3(aperture.a); return;
+    #elif VOL_CLOUD_DEBUG == 5
+    volume += albedo * light.color * beam * shoulder; return;
+    #endif
+    vec3 reflected = light.color * (multiple + indirect) + volCloudFill(uvw, light.color, aperture);
+    volume += albedo * (light.color * beam + uCloudScattering * reflected) * shoulder;
+}
+#endif
+
 // Lighting of a sample: model 1 surface (gradient normal, Lambert and GGX), 2 volume (phase function, no normal),
 // 3 hybrid (surface where the gradient is strong, volume where it is weak). Lights are in view space, as three.js
 // gives them; the environment and ambient lights are scaled by the ambient occlusion, the shadow light by the light
@@ -671,21 +769,31 @@ vec3 volLight(vec3 albedo, vec3 uvw, int model) {
     vec3 surface = vec3(0.0);
     vec3 volume = vec3(0.0);
     IncidentLight light;
+    bool cloudSun = false;
     #if NUM_DIR_LIGHTS > 0
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
         getDirectionalLightInfo(directionalLights[i], light);
+        #ifdef VOL_CLOUD_LIGHT
+        if (volCloudSun(1, i)) { volAddCloudSun(light, uvw, n, v, albedo, f0, surface, volume); cloudSun = true; continue; }
+        #endif
         volAddLight(light, volShadow(uvw, 1, i), n, v, albedo, f0, surface, volume);
     }
     #endif
     #if NUM_POINT_LIGHTS > 0
     for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
         getPointLightInfo(pointLights[i], posView, light);
+        #ifdef VOL_CLOUD_LIGHT
+        if (volCloudSun(2, i)) { volAddCloudSun(light, uvw, n, v, albedo, f0, surface, volume); cloudSun = true; continue; }
+        #endif
         volAddLight(light, volShadow(uvw, 2, i), n, v, albedo, f0, surface, volume);
     }
     #endif
     #if NUM_SPOT_LIGHTS > 0
     for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
         getSpotLightInfo(spotLights[i], posView, light);
+        #ifdef VOL_CLOUD_LIGHT
+        if (volCloudSun(3, i)) { volAddCloudSun(light, uvw, n, v, albedo, f0, surface, volume); cloudSun = true; continue; }
+        #endif
         volAddLight(light, volShadow(uvw, 3, i), n, v, albedo, f0, surface, volume);
     }
     #endif
@@ -703,6 +811,20 @@ vec3 volLight(vec3 albedo, vec3 uvw, int model) {
     for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
         irradiance += getHemisphereLightIrradiance(hemisphereLights[i], n);
         meanRadiance += (hemisphereLights[i].skyColor + hemisphereLights[i].groundColor) * 0.5 * RECIPROCAL_PI;
+    }
+    #endif
+    #ifdef VOL_CLOUD_LIGHT
+    if (uCloudReady > 0.5) {
+        vec4 aperture = textureLod(uCloudCache, uvw, 0.0);
+        #if VOL_CLOUD_DEBUG > 0
+        // the cache alone
+        if (cloudSun) return volume;
+        #endif
+        // the surface sees the open sky as its occlusion; the volume gets the fill, with the sun when there is one
+        ao = aperture.g;
+        surface += BRDF_Lambert(albedo) * irradiance * ao;
+        if (!cloudSun) volume += albedo * uCloudScattering * volCloudFill(uvw, vec3(0.0), aperture);
+        return mix(volume, surface, surfaceWeight);
     }
     #endif
     surface += BRDF_Lambert(albedo) * irradiance * ao;
