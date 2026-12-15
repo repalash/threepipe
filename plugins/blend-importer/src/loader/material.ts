@@ -243,7 +243,7 @@ function tgaTexture(bytes: Uint8Array, img: any, srgb: boolean, ctx: Ctx): Textu
 // the textures take it as they take an <img> (Ctx.maxTextureSize, mipmaps, flipped on upload). Like the <img> path,
 // the users get the image when it is decoded; null where there is no canvas (Node).
 function tiffTexture(bytes: Uint8Array, img: any, srgb: boolean, ctx: Ctx, entry: PackedImage): Texture | null {
-    if (!makeCanvas(1, 1) || typeof ImageData === 'undefined') return null
+    if (!makeCanvas(1, 1)?.getContext?.('2d') || typeof ImageData === 'undefined') return null // no 2D canvas: not decodable here
     const texture = new ctx.Texture()
     if (srgb) ctx.setSRGB(texture)
     texture.name = imageName(img)
