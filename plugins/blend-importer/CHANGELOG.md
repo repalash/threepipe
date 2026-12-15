@@ -51,9 +51,15 @@ All notable changes to this plugin will be documented in this file.
 - **Camera lens shift** (Shift X/Y) is applied: the camera frames what Blender renders. It was only kept in
   `userData`. Checked against Blender 5.3's camera frame in 72 cases (perspective and orthographic, each sensor fit,
   landscape, square and portrait renders).
-- **TIFF images**, packed or external, are decoded (UTIF.js, three.js's TIFFLoader's decoder, loaded only when a
-  file has a TIFF). A packed TIFF was left out ("packed in a format that can't be decoded"), an external one had no
-  importer (`.tif`) or went to the browser's image decoder, which only Safari has for TIFF (`.tiff`).
+- **TIFF images**, packed or external. An external TIFF goes to the importer registered for TIFF, the
+  `TIFFLoadPlugin` of `@threepipe/plugin-volume`, when there is one; without it, and for packed TIFFs, the plugin
+  decodes them itself (UTIF.js, three.js's TIFFLoader's decoder, loaded only when a file has a TIFF). The plugin
+  registers no TIFF importer of its own. A packed TIFF was left out ("packed in a format that can't be decoded"), an
+  external one had no importer (`.tif`) or went to the browser's image decoder, which only Safari has for TIFF
+  (`.tiff`).
+- **External EXR textures were upside down.** The plugin set `flipY` on every `DataTexture` it imported, but a
+  `DataTexture` (an EXR, a TIFF from `TIFFLoadPlugin`) comes with its rows bottom up and already samples like an image
+  texture. Checked in Chromium: the same image as PNG, EXR and TIFF on three planes now looks as in Blender.
 - **Materials built from node groups:** the groups are opened as Blender's glTF exporter reads a material, so a
   Principled BSDF inside a group, the textures reaching it through the group's inputs, and the group's input values
   are used. A colour or value from RGB, Value and Mix nodes of constants is evaluated too. The shader ball of

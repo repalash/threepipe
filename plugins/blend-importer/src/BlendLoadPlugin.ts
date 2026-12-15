@@ -102,8 +102,10 @@ class TGATextureLoader extends FileLoader implements ILoader {
 }
 
 /**
- * Reads `.tif` / `.tiff` files for the AssetImporter (browsers can't decode TIFF): as {@link TGATextureLoader}, with
- * three.js's TIFFLoader's decoder (UTIF.js, loaded on demand, see `loader/tiff.ts`).
+ * Reads a `.tif` / `.tiff` image of a `.blend` when no importer registered with the AssetImporter reads TIFF
+ * (`TIFFLoadPlugin` of `@threepipe/plugin-volume` does): as {@link TGATextureLoader}, with three.js's TIFFLoader's
+ * decoder (UTIF.js, loaded on demand, see `loader/tiff.ts`). Used for that import only (`fileHandler`), never
+ * registered: TIFF is the volume plugin's format, and a stack is a volume there.
  */
 class TIFFTextureLoader extends FileLoader implements ILoader {
     async loadAsync(url: string, onProgress?: (event: ProgressEvent) => void): Promise<any> {
@@ -141,7 +143,7 @@ function resolveExternalTexture(path: string, label: string, importer: IAssetImp
     if (typeof document === 'undefined') return null // image decoding needs the DOM
     if (!path) return null
     // No importer for the format: say so once, at the end, instead of an AssetImporter error per image. TIFF is
-    // read by this plugin's own loader (see importExternalTexture).
+    // read with this plugin's fallback when nothing registered reads it (see importExternalTexture).
     if (!isTiffPath(path) && !canImport(importer, extOf(path))) {
         issues.unsupported.push(label)
         return null
@@ -163,7 +165,7 @@ function resolveExternalTexture(path: string, label: string, importer: IAssetImp
  * missing or unreadable file (logged once per file in `issues`, no throw, so one bad path doesn't fail the
  * whole import).
  */
-async function importExternalTexture(req: ExternalTextureRequest, importer: IAssetImporter, issues: TextureIssues): Promise<Texture | null> {
+export async function importExternalTexture(req: ExternalTextureRequest, importer: IAssetImporter, issues: TextureIssues): Promise<Texture | null> {
     // A missing file would make the AssetImporter log three errors; check first with a HEAD request
     // (http(s), relative URLs resolved against the page - blob:/data: URLs of dropped files exist). If the server or CORS
     // refuses HEAD, fall through and let the import try.
@@ -187,24 +189,17 @@ async function importExternalTexture(req: ExternalTextureRequest, importer: IAss
         }
     }
     try {
-        // TIFF through the plugin's decoder, whatever is registered: threepipe's image importer claims `.tiff`, but it
-        // decodes through <img>, which only Safari can do with a TIFF
-        const imported: any = await importer.importSingle<Texture>(req.url, isTiffPath(req.path)
+        // TIFF: the registered importer (TIFFLoadPlugin), or this plugin's fallback for this import only
+        const tiffFallback = isTiffPath(req.path) && !canImport(importer, extOf(req.path))
+        const imported: any = await importer.importSingle<Texture>(req.url, tiffFallback
             ? {fileHandler: new TIFFTextureLoader(), fileExtension: extOf(req.path)} : undefined)
         if (!imported || !imported.isTexture || !imported.image) {
             issues.failed.push(req.label)
             return null
         }
-        // The importer's texture is cached and may be shared: the materials get clones (of its class, so a
-        // HalfFloat/Float DataTexture of an EXR/HDR keeps its upload path).
-        // EXR/HDR import as DataTextures with flipY false, their rows bottom-up, while image maps are flipped on
-        // upload (flipY true): a clone with flipY true samples like them on the same UVs. WebGL's UNPACK_FLIP_Y
-        // flips typed-array uploads too (checked in Chromium, 8-bit and float), so no copy of the pixels.
-        if (imported.isDataTexture && imported.flipY === false) {
-            const flipped = imported.clone() as DataTexture
-            flipped.flipY = true
-            return flipped
-        }
+        // Used as it is imported. A DataTexture (EXR, a TIFF from TIFFLoadPlugin) comes with its rows bottom up and
+        // flipY false, which samples like an image texture (rows top down, flipped on upload) on the same UVs. 0.4.0
+        // gave such textures flipY true as well, which turned them upside down (an EXR on a plane, against Blender).
         return imported
     } catch (e) {
         issues.failed.push(req.label)
@@ -305,12 +300,10 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
         super()
     }
 
-    // `.tga` and `.tif`/`.tiff` support for the AssetImporter, so external TGA and TIFF maps in .blend files load.
-    // Each is added only when no other importer already reads the format, and removed with the plugin.
+    // `.tga` support for the AssetImporter, so external TGA maps in .blend files load. Added only when no
+    // other importer already reads .tga, and removed with the plugin. (TIFF is not registered: see TIFFTextureLoader.)
     protected _tgaImporter = new Importer(TGATextureLoader, ['tga'], ['image/x-tga', 'image/x-targa', 'image/tga'], false)
-    protected _tiffImporter = new Importer(TIFFTextureLoader, ['tif', 'tiff'], ['image/tiff'], false)
     private _addedTga = false
-    private _addedTiff = false
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
@@ -319,20 +312,12 @@ export class BlendLoadPlugin extends BaseImporterPlugin {
             importer.addImporter(this._tgaImporter)
             this._addedTga = true
         }
-        if (!canImport(importer, 'tif') && !canImport(importer, 'tiff')) {
-            importer.addImporter(this._tiffImporter)
-            this._addedTiff = true
-        }
     }
 
     onRemove(viewer: ThreeViewer) {
         if (this._addedTga) {
             viewer.assetManager.importer.removeImporter(this._tgaImporter)
             this._addedTga = false
-        }
-        if (this._addedTiff) {
-            viewer.assetManager.importer.removeImporter(this._tiffImporter)
-            this._addedTiff = false
         }
         super.onRemove(viewer)
     }
