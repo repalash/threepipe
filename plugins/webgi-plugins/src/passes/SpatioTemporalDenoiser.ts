@@ -26,6 +26,7 @@ import {
 } from 'threepipe'
 import temporalAccumulate from './shaders/temporalAccumulate.glsl'
 import atrousFilter from './shaders/atrousFilter.glsl'
+import reflectionPrefilter from './shaders/reflectionPrefilter.glsl'
 import {renderableHdrType} from '../utils/renderableHdrType'
 
 const commonPars = `
@@ -72,6 +73,15 @@ export class SpatioTemporalDenoiser {
     @serialize() maxHistoryStill = 256
 
     /**
+     * History length (frames) that the motion history keeps on the first still frame, so the still image converges
+     * to its own samples instead of keeping a part of the motion history (with its lag) for hundreds of frames.
+     * 0 keeps the whole history. Default: 4 in reflection mode (reflections lag in motion), 0 otherwise.
+     */
+    @uiSlider('History kept on stop', [0, 64], 1)
+    @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
+    @serialize() historyOnStop = 0
+
+    /**
      * Shortens the history where new samples clearly disagree with it (moving lights and shadows). 0 turns it off.
      */
     @uiSlider('Anti-lag', [0, 2], 0.01)
@@ -93,6 +103,53 @@ export class SpatioTemporalDenoiser {
     @uiSlider('Gradient threshold', [0, 0.9], 0.01)
     @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
     @serialize() gradientThreshold = 0.1
+
+    /**
+     * Reflection mode only: clamps the history to the 3x3 mean +- this many standard deviations of the new samples on
+     * changing frames, so a reflection that left a pixel does not linger. 0 turns it off.
+     */
+    @uiSlider('History clamp (reflections)', [0, 4], 0.05, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
+    @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
+    @serialize() historyClamp = 1.5
+
+    /**
+     * Reflection mode only: shortens the history of glossy reflections in motion, in proportion to the parallax (in
+     * pixels per frame) between the surface and the reflected point, divided by the size of the reflection lobe on screen
+     * (both in pixels, so it does not depend on the resolution). 0 turns it off. Default: 2 in reflection mode.
+     */
+    @uiSlider('Parallax history (reflections)', [0, 32], 0.5, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
+    @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
+    @serialize() parallaxHistory = 0
+
+    /**
+     * Reflection mode only: on changing frames, the raw reflections are blurred over the size of their lobe on screen
+     * (roughness^2 x hit distance) before the temporal pass, and the history is clamped against that low-noise
+     * neighborhood (as the AMD FidelityFX reflection denoiser does). This scales the lobe size; 0 turns it off.
+     * Still frames use the raw reflections, so a still image converges without this blur. On a rough metal test floor at
+     * 960x540 in a camera orbit, 0.5 flickered least (frame-to-frame flicker of fine detail 0.71, without the
+     * prefilter 1.02) and blurred less than 1.
+     */
+    @uiSlider('Prefilter radius (reflections)', [0, 4], 0.05, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
+    @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
+    @serialize() prefilterRadius = 0.5
+
+    /**
+     * Reflection mode only: upper bound of the prefilter radius, as a fraction of the screen height.
+     */
+    @uiSlider('Prefilter max radius (reflections)', [0, 0.1], 0.001, (that: SpatioTemporalDenoiser)=>({hidden: ()=>!that.reflection}))
+    @onChange2(SpatioTemporalDenoiser.prototype._settingChanged)
+    @serialize() prefilterMaxRadius = 0.03
+
+    /**
+     * Reflection mode only: the prefilter pass (undefined otherwise).
+     */
+    readonly prefilterPass?: ExtendedShaderPass
+
+    /**
+     * Reflection mode only: r = hit distance of the reflection rays (view units, 0: no hit), g = roughness. Set before
+     * each {@link render}.
+     */
+    reflectionData?: Texture
 
     /**
      * Iterations of the spatial a-trous filter, at steps of 1, 2, 4... pixels. 0 turns it off.
@@ -153,8 +210,15 @@ export class SpatioTemporalDenoiser {
     private _views = new Map<string, DenoiserView>()
     private _scratch?: WebGLRenderTarget
     private _scratch2?: WebGLRenderTarget
+    private _prefiltered?: WebGLRenderTarget
 
-    constructor(public readonly bufferType: TextureDataType = HalfFloatType, public readonly sizeMultiplier = 1) {
+    /**
+     * @param bufferType - type of the history targets
+     * @param sizeMultiplier - size of the targets relative to the render size
+     * @param reflection - reflection mode (for SSR): glossy reflections are reprojected with the reflected point, the
+     * history is clamped to the neighborhood, and the spatial filter is limited by the roughness. Needs {@link reflectionData}.
+     */
+    constructor(public readonly bufferType: TextureDataType = HalfFloatType, public readonly sizeMultiplier = 1, public readonly reflection = false) {
         this.temporalPass = new ExtendedShaderPass({
             glslVersion: GLSL3,
             vertexShader: shaderUtils.defaultVertex,
@@ -184,13 +248,26 @@ export class SpatioTemporalDenoiser {
                 hasGradient: {value: false},
                 gradientAntiLag: {value: 1},
                 gradientThreshold: {value: 0.1},
+                tReflectionData: {value: null},
+                historyClamp: {value: 1.5},
+                parallaxHistory: {value: 0},
+                historyCap: {value: 1e9},
             },
             defines: {
                 ['PERSPECTIVE_CAMERA']: 1,
                 ['BYTE_HISTORY']: 0, // set in render
+                ...reflection ? {['REFLECTION_MODE']: 1} : {},
             },
         }, 'tRaw', 'tHistColor', 'tHistMoments')
         this.temporalPass.clear = false
+        if (reflection) {
+            // With the prefilter, the history clamp works on a low-noise neighborhood, so a 16-frame history keeps the
+            // reflections steady in motion (32 measured no better); the parallax term shortens it where a glossy
+            // reflection and its surface move apart.
+            this.maxHistory = 16
+            this.parallaxHistory = 2
+            this.historyOnStop = 4
+        }
 
         this.atrousPass = new ExtendedShaderPass({
             vertexShader: shaderUtils.defaultVertex,
@@ -206,10 +283,12 @@ export class SpatioTemporalDenoiser {
                 phiLuminance: {value: 4},
                 phiNormal: {value: 64},
                 phiDepth: {value: 1},
+                tReflectionData: {value: null},
             },
             defines: {
                 ['PERSPECTIVE_CAMERA']: 1,
                 ['ATROUS_RADIUS']: 1,
+                ...reflection ? {['REFLECTION_MODE']: 1} : {},
             },
         }, 'tColor', 'tMoments')
         this.atrousPass.clear = false
@@ -238,10 +317,33 @@ void main() {
             },
         }, 'tColor', 'tMoments')
         this.debugPass.clear = false
+
+        if (reflection) {
+            this.prefilterPass = new ExtendedShaderPass({
+                glslVersion: GLSL3,
+                vertexShader: shaderUtils.defaultVertex,
+                fragmentShader: commonPars + reflectionPrefilter,
+                uniforms: {
+                    tRaw: {value: null},
+                    tReflectionData: {value: null},
+                    screenSize: {value: new Vector2()},
+                    projection: {value: new Matrix4()},
+                    cameraNearFar: {value: new Vector2(0.1, 1000)},
+                    cameraPositionWorld: {value: new Vector3()},
+                    frameIndex: {value: 0},
+                    radiusScale: {value: 1},
+                    maxRadius: {value: 16},
+                },
+                defines: {
+                    ['PERSPECTIVE_CAMERA']: 1,
+                },
+            }, 'tRaw')
+            this.prefilterPass.clear = false
+        }
     }
 
     private get _passes() {
-        return [this.temporalPass, this.atrousPass, this.debugPass]
+        return [this.temporalPass, this.atrousPass, this.debugPass, ...this.prefilterPass ? [this.prefilterPass] : []]
     }
 
     /**
@@ -249,7 +351,7 @@ void main() {
      */
     setGBufferUnpackExtension(extension: MaterialExtension|undefined, old?: MaterialExtension) {
         // Not the debug pass: it reads no G-buffer, and the extension needs the packing include in the shader.
-        for (const pass of [this.temporalPass, this.atrousPass]) {
+        for (const pass of [this.temporalPass, this.atrousPass, ...this.prefilterPass ? [this.prefilterPass] : []]) {
             if (old) pass.material.unregisterMaterialExtensions([old])
             if (extension) pass.material.registerMaterialExtensions([extension])
         }
@@ -295,7 +397,7 @@ void main() {
         })
         prevNormalDepth.texture.name = 'ssgiPrevNormalDepth'
         return {
-            history, prevNormalDepth, current: 0, hasHistory: false, size: new Vector2(),
+            history, prevNormalDepth, current: 0, hasHistory: false, lastStatic: false, size: new Vector2(),
             prevInverseView: new Matrix4(), prevProjection: new Matrix4(), lastProjectionView: new Matrix4(), prevNearFar: new Vector2(),
         }
     }
@@ -314,6 +416,24 @@ void main() {
             colorSpace: LinearSRGBColorSpace,
         })
         this._scratch.texture.name = 'ssgiDenoiseScratch'
+    }
+
+    private _createPrefiltered(renderManager: IRenderManager) {
+        if (this._prefiltered) return this._prefiltered
+        // the prefiltered reflections and their smoothed hit distance and roughness
+        this._prefiltered = renderManager.createTarget<WebGLRenderTarget>({
+            depthBuffer: false,
+            type: this._type(renderManager),
+            sizeMultiplier: this.sizeMultiplier,
+            textureCount: 2,
+            minFilter: NearestFilter,
+            magFilter: NearestFilter,
+            generateMipmaps: false,
+            colorSpace: LinearSRGBColorSpace,
+        })
+        this._prefiltered.textures[0].name = 'reflectionPrefiltered'
+        this._prefiltered.textures[1].name = 'reflectionPrefilteredData'
+        return this._prefiltered
     }
 
     /**
@@ -394,6 +514,25 @@ void main() {
             view.size.set(w, h)
         }
 
+        // Reflection prefilter, on changing frames only: the temporal pass then accumulates and clamps against a
+        // low-noise signal. Still frames accumulate the raw reflections, so a still image converges without the blur.
+        let temporalInput = raw
+        let reflectionData = this.reflectionData
+        if (this.prefilterPass && this.prefilterRadius > 0 && !staticFrame && reflectionData) {
+            const prefiltered = this._createPrefiltered(rm)
+            const pu = this.prefilterPass.uniforms
+            camera.updateShaderProperties(this.prefilterPass.material)
+            pu.tReflectionData.value = reflectionData
+            // the rotation of the sample spiral: the same in every moving frame with stableNoise (see SSReflectionPluginPass)
+            pu.frameIndex.value = ((rm as {stableNoise?: boolean}).stableNoise ? rm.frameCount : rm.totalFrameCount) % 4096
+            pu.radiusScale.value = this.prefilterRadius
+            pu.maxRadius.value = Math.max(1, this.prefilterMaxRadius * prefiltered.height)
+            this.prefilterPass.material.uniformsNeedUpdate = true
+            this.prefilterPass.render(renderer, prefiltered, raw)
+            temporalInput = prefiltered
+            reflectionData = prefiltered.textures[1]
+        }
+
         // Temporal
         const tu = this.temporalPass.uniforms
         camera.updateShaderProperties(this.temporalPass.material)
@@ -411,13 +550,18 @@ void main() {
         const maxHistory = Math.max(1, staticFrame ? Math.max(this.maxHistory, this.maxHistoryStill) : this.maxHistory)
         // an 8-bit history counts up to 255 frames
         tu.maxHistory.value = byteHistory ? Math.min(255, maxHistory) : maxHistory
+        tu.historyCap.value = staticFrame && !view.lastStatic && this.historyOnStop > 0 ? this.historyOnStop : 1e9
+        view.lastStatic = staticFrame
         tu.antiLag.value = this.antiLag
         tu.tGradient.value = gradient ?? null
         tu.hasGradient.value = !!gradient
         tu.gradientAntiLag.value = this.gradientAntiLag
         tu.gradientThreshold.value = Math.min(0.95, Math.max(0, this.gradientThreshold))
+        tu.tReflectionData.value = reflectionData ?? null
+        tu.historyClamp.value = this.historyClamp
+        tu.parallaxHistory.value = this.parallaxHistory
         this.temporalPass.material.uniformsNeedUpdate = true
-        this.temporalPass.render(renderer, cur, raw)
+        this.temporalPass.render(renderer, cur, temporalInput)
 
         if (this.debugView > 0) {
             const du = this.debugPass.uniforms
@@ -439,6 +583,7 @@ void main() {
             au.phiLuminance.value = this.phiLuminance
             au.phiNormal.value = this.phiNormal
             au.phiDepth.value = this.phiDepth
+            au.tReflectionData.value = reflectionData ?? null
             const radius = this.spatialRadius > 1.5 ? 2 : 1
             if (this.atrousPass.material.defines.ATROUS_RADIUS !== radius) {
                 this.atrousPass.material.defines.ATROUS_RADIUS = radius
@@ -488,8 +633,10 @@ void main() {
         this._views.clear()
         if (this._scratch) renderManager?.disposeTarget(this._scratch)
         if (this._scratch2) renderManager?.disposeTarget(this._scratch2)
+        if (this._prefiltered) renderManager?.disposeTarget(this._prefiltered)
         this._scratch = undefined
         this._scratch2 = undefined
+        this._prefiltered = undefined
         this._passes.forEach(p => p.dispose())
     }
 }
@@ -500,6 +647,7 @@ interface DenoiserView {
     prevNormalDepth: WebGLRenderTarget // the camera's last G-buffer depth and normal
     current: number
     hasHistory: boolean
+    lastStatic: boolean // whether its last frame was a still frame
     size: Vector2 // size of the raw target in the last frame
     prevInverseView: Matrix4
     prevProjection: Matrix4

@@ -20,6 +20,10 @@ uniform float phiLuminance; // luminance tolerance in standard deviations
 uniform float phiNormal;    // exponent of the normal weight
 uniform float phiDepth;     // depth tolerance in pixel footprints per pixel of offset
 
+#ifdef REFLECTION_MODE
+uniform sampler2D tReflectionData; // r = hit distance (0: no hit), g = roughness (see ssreflectionMain.glsl)
+#endif
+
 float signalLuminance(const in vec4 c) {
     return dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)) + c.a;
 }
@@ -43,6 +47,27 @@ void main() {
 
     vec2 texel = 1.0 / screenSize;
 
+    float viewZ = depthToViewZ(depth);
+    vec3 viewPos = uvToView(vUv, viewZ);
+    vec3 n = normalize(normal);
+    // World size of one pixel at this depth; an orthographic pixel has the same size at every depth.
+    float pixelSize = 2.0 * (projection[3][3] > 0.5 ? 1.0 : abs(viewZ)) / (projection[1][1] * screenSize.y);
+
+    #ifdef REFLECTION_MODE
+    // A reflection is only as blurry as its lobe on screen. The lobe widens with the roughness (about roughness^2) and
+    // with the distance to the reflected surface, so reflections stay sharp near a contact (the blur of the AMD
+    // FidelityFX reflection denoiser scales the same way). An iteration whose step is wider is skipped: mirrors stay
+    // sharp, and in motion (short history, high variance) glossy reflections do not smear across the floor.
+    vec4 reflectionData = texture2D(tReflectionData, vUv);
+    float roughness = reflectionData.g;
+    float lobeDistance = reflectionData.r > 0.0 ? reflectionData.r : 0.25 * (projection[3][3] > 0.5 ? 2.414 / projection[1][1] : abs(viewZ)); // no hit: a quarter of the depth
+    float maxStep = max(1.0, roughness * roughness * lobeDistance / pixelSize);
+    if (stepSize > maxStep) {
+        gl_FragColor = center;
+        return;
+    }
+    #endif
+
     // 3x3 Gaussian of the variance at the center, as in SVGF, so a single dark sample does not stop the filter.
     float variance = 0.0;
     for (int y = -1; y <= 1; y++) {
@@ -51,12 +76,6 @@ void main() {
             variance += k * tMomentsTexelToLinear(texture2D(tMoments, vUv + vec2(float(x), float(y)) * texel)).a;
         }
     }
-
-    float viewZ = depthToViewZ(depth);
-    vec3 viewPos = uvToView(vUv, viewZ);
-    vec3 n = normalize(normal);
-    // World size of one pixel at this depth; an orthographic pixel has the same size at every depth.
-    float pixelSize = 2.0 * (projection[3][3] > 0.5 ? 1.0 : abs(viewZ)) / (projection[1][1] * screenSize.y);
 
     float centerLum = signalLuminance(center);
     float lumScale = 1.0 / (phiLuminance * sqrt(max(variance, 0.0)) + 1e-4);
@@ -92,6 +111,9 @@ void main() {
             int ax = x < 0 ? -x : x;
             int ay = y < 0 ? -y : y;
             float w = kernel[ax] * kernel[ay] / (kernel[0] * kernel[0]) * wNormal * wDepth * wLum;
+            #ifdef REFLECTION_MODE
+            w *= exp(-20.0 * abs(texture2D(tReflectionData, uv).g - roughness)); // no blur across roughness edges
+            #endif
             sum += cq * w;
             weightSum += w;
         }
