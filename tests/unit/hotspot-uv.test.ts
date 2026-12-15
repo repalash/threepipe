@@ -166,6 +166,13 @@ describe('hotspotUV', () => {
         expect(tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix: new Matrix4().makeTranslation(0, 0, -1e6)}).islands.length).toBe(6)
     })
 
+    test('angle 0 still joins coplanar faces (rounding of their normals)', () => {
+        const plane = new PlaneGeometry(1, 1, 3, 3)
+        plane.rotateX(Math.PI / 4)
+        plane.rotateY(Math.PI / 3) // normals like (0.61, 0.71, 0.35): their dot products round below 1
+        expect(tp.hotspotUV(plane, layout(), {angle: 0}).islands.length).toBe(1)
+    })
+
     test('a subdivided plane is one island', () => {
         const {islands} = tp.hotspotUV(new PlaneGeometry(1, 1, 4, 4), layout())
         expect(islands.length).toBe(1)
