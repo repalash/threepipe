@@ -767,8 +767,9 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
 
     /**
-     * Builds the GPU maps the march uses ({@link emptySpaceSkipping}, {@link gradientTexture}), spending at most
-     * `budget` texture reads; called by {@link VolumePlugin} before each frame. Returns the reads spent.
+     * Builds the GPU maps the march uses ({@link emptySpaceSkipping}, {@link gradientTexture}, and with `context.object`
+     * the shadow and occlusion volumes of that volume), spending at most `budget` texture reads; called by
+     * {@link VolumePlugin} before each frame, for each volume. Returns the reads spent.
      */
     updateDerived(renderer: WebGLRenderer, budget = Infinity, context: VolumeDerivedContext = {}): number {
         const field = this.resolveField(context.object) ?? this._lastField

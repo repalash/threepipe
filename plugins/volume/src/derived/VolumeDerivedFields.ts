@@ -39,6 +39,8 @@ export class VolumeDerivedFields {
     _aoVolumes = new Map<IObject3D, AmbientOcclusionVolume>()
     // the shadow light of each volume object (none: no shadow, as for a light at its centre); set by updateDerived
     _shadowLights = new Map<IObject3D, {type: number, index: number} | null>()
+    // the field each volume object's lighting fields are built from
+    _objectFields = new Map<IObject3D, VolumeData>()
     _lightingVersion = 0
     // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
     _fieldDisposeListeners = new Map<VolumeData, () => void>()
@@ -52,6 +54,8 @@ export class VolumeDerivedFields {
             this._fieldDisposeListeners.delete(field)
             this._emptySpace.get(field)?.dispose()
             this._emptySpace.delete(field)
+            // the light and occlusion volumes built from it
+            for (const [object, f] of this._objectFields) if (f === field) this.release(object)
             this.m._fieldDisposed(field)
         }
         field.events.addEventListener('dispose', listener)
@@ -155,7 +159,12 @@ export class VolumeDerivedFields {
         let spent = 0
         this._lightingPending = false
         const object = context.object
-        if (object) this._shadowLights.set(object, null)
+        if (object) {
+            this._shadowLights.set(object, null)
+            // the field its light and occlusion volumes are built from: they go when it is disposed
+            this._objectFields.set(object, field)
+            this._watchField(field)
+        }
         // hooks the kernels cannot follow: no shadow or occlusion volume (drawn without them)
         if (this._kernelExtensions() === null) return spent
         if (this._usesShadows() && context.scene && object) {
@@ -366,7 +375,8 @@ export class VolumeDerivedFields {
     }
 
     /**
-     * Frees what was built for a volume object that no longer uses the material.
+     * Frees what was built for a volume object: it no longer uses the material, left the scene, was disposed, or its
+     * field was disposed. Built again when it is drawn again.
      */
     release(object: Object3D) {
         this._lightVolumes.get(object as IObject3D)?.dispose()
@@ -374,6 +384,7 @@ export class VolumeDerivedFields {
         this._aoVolumes.get(object as IObject3D)?.dispose()
         this._aoVolumes.delete(object as IObject3D)
         this._shadowLights.delete(object as IObject3D)
+        this._objectFields.delete(object as IObject3D)
     }
 
     /**
@@ -401,6 +412,7 @@ export class VolumeDerivedFields {
         this._lightVolumes.clear()
         this._aoVolumes.clear()
         this._shadowLights.clear()
+        this._objectFields.clear()
         for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
         this._fieldDisposeListeners.clear()
     }
