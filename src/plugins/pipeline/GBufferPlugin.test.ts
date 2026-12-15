@@ -283,6 +283,26 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
         expect(sideOf(tp.BackSide, true)).toBe(tp.FrontSide)
     })
 
+    test('a GBufferMaterial of several objects draws the other side of each, in every back-face draw', () => {
+        const {p, pass} = plugin()
+        const shared = new tp.GBufferMaterial(true)
+        const a = mesh(opaque({side: tp.FrontSide})), b = mesh(opaque({side: tp.FrontSide}))
+        a.customGBufferMaterial = shared
+        b.customGBufferMaterial = shared
+        p._drawingBackfaces = true
+        pass.preprocessObject(a)
+        pass.preprocessObject(b)
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        const sides: number[] = []
+        for (const o of [a, b, a, b]) {
+            shared.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            sides.push(shared.side)
+            shared.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+        }
+        expect(sides).toEqual([tp.BackSide, tp.BackSide, tp.BackSide, tp.BackSide])
+        p._drawingBackfaces = false
+    })
+
     test('with the depth of the front faces, a back-face draw compiles the test against it', () => {
         const {pass} = plugin()
         const o = mesh(opaque())
