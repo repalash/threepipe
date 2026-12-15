@@ -13,11 +13,13 @@
  */
 
 import {MeshData} from './MeshData'
-import {AttrDomain, AttrName} from './constants'
+import {AttrDomain, AttrName, ElemFlag} from './constants'
 import {bmFromMesh, bmToMesh} from './bmesh/convert'
 import {joinFaceKillEdge} from './bmesh/euler'
 import {edgeIsManifold} from './bmesh/structure'
-import {BMFace} from './bmesh/types'
+import {BMEdge, BMFace} from './bmesh/types'
+import {BMesh} from './bmesh/BMesh'
+import {getComponent} from './bmesh/customdata'
 
 export interface UnbakeInput {
     /** Flat xyz triples. */
@@ -155,8 +157,11 @@ export function meshDataFromTriangles(input: UnbakeInput, options: UnbakeOptions
  * operator that already knows how to do it safely.
  *
  * Opt-in, because it guesses at intent: a deliberately triangulated surface will be quietly turned
- * into quads. Faces on different materials are never joined. It runs on a BMesh and writes back, so all the legality checks in `joinFaceKillEdge`
- * apply and an illegal merge is simply skipped.
+ * into quads. A merge never loses data: as Limited Dissolve with its Material, Seam, Sharp and UV delimits
+ * (`bmo_dissolve.cc` `bm_edge_is_delimiter`), faces on different materials, across a seam or a sharp edge, or with
+ * corner data that differs across the edge (a UV seam, for every corner attribute: `BM_edge_is_contiguous_loop_cd`)
+ * are not joined. It runs on a BMesh and writes back, so all the legality checks in `joinFaceKillEdge` apply and an
+ * illegal merge is simply skipped.
  */
 export function mergeCoplanarFaces(mesh: MeshData, angleTolerance = 1e-4): number {
     const bm = bmFromMesh(mesh)
@@ -173,6 +178,8 @@ export function mergeCoplanarFaces(mesh: MeshData, angleTolerance = 1e-4): numbe
         // Blender's material delimit (Limited Dissolve, Tris to Quads' Compare Materials): the joined face would
         // keep f1's material and lose f2's
         if (f1.matNr !== f2.matNr) continue
+        if (e.hflag & ElemFlag.Seam || !(e.hflag & ElemFlag.Smooth)) continue
+        if (!cornersContiguous(bm, e)) continue
 
         const n1 = bmFaceNormal(f1)
         const n2 = bmFaceNormal(f2)
@@ -185,17 +192,25 @@ export function mergeCoplanarFaces(mesh: MeshData, angleTolerance = 1e-4): numbe
 
     if (merged) {
         const out = bmToMesh(bm)
-        // Copy the merged topology back into the caller's mesh object.
+        // The merged mesh replaces the caller's: its topology, every attribute (a layer `bmToMesh` dropped because
+        // nothing is left set in it goes too, rather than keep values for elements that were renumbered), and the
+        // selection state, which `bmToMesh` remapped to the new indices.
         Object.assign(mesh, {faceOffsets: out.faceOffsets})
+        for (const name of mesh.attributes.names()) if (!out.attributes.has(name)) mesh.attributes.remove(name)
         mesh.attributes.resizeDomain(AttrDomain.Point, out.vertsNum)
         mesh.attributes.resizeDomain(AttrDomain.Edge, out.edgesNum)
         mesh.attributes.resizeDomain(AttrDomain.Face, out.facesNum)
         mesh.attributes.resizeDomain(AttrDomain.Corner, out.cornersNum)
         for (const layer of out.attributes.layers()) {
-            const target = mesh.attributes.get(layer.name)
-                ?? mesh.attributes.add({name: layer.name, domain: layer.domain, type: layer.type})
+            let target = mesh.attributes.get(layer.name)
+            if (target && (target.domain !== layer.domain || target.type !== layer.type)) {
+                mesh.attributes.remove(layer.name)
+                target = undefined
+            }
+            target ??= mesh.attributes.add({name: layer.name, domain: layer.domain, type: layer.type})
             target.data.set(layer.data as never)
         }
+        mesh.select = out.select
     }
     return merged
 }
@@ -224,3 +239,29 @@ export const IMPORT_ATTR_NAMES = {
     uv: 'uv',
     materialIndex: AttrName.materialIndex,
 } as const
+
+/**
+ * `BM_edge_is_contiguous_loop_cd` (`bmesh_query.cc`) for every corner layer: the two faces of `e` agree at both of
+ * its ends. Equality as `CustomData_data_equals`: a `float2` (a UV map) within a squared distance of 1e-5
+ * (`layerEqual_propfloat2`), anything else exactly.
+ */
+function cornersContiguous(bm: BMesh, e: BMEdge): boolean {
+    const layout = bm.ldata
+    if (!layout.layers.length) return true
+    const a1 = e.l!, b1 = a1.next
+    const r = a1.radialNext!
+    const a2 = r.v === a1.v ? r : r.next
+    const b2 = r.v === a1.v ? r.next : r
+    for (const layer of layout.layers) {
+        for (const [p, q] of [[a1, a2], [b1, b2]]) {
+            if (layer.type === 'float2') {
+                const dx = getComponent(p, layer, 0) - getComponent(q, layer, 0)
+                const dy = getComponent(p, layer, 1) - getComponent(q, layer, 1)
+                if (dx * dx + dy * dy >= 0.00001) return false
+            } else {
+                for (let c = 0; c < layer.components; c++) if (getComponent(p, layer, c) !== getComponent(q, layer, c)) return false
+            }
+        }
+    }
+    return true
+}
