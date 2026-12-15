@@ -3,7 +3,7 @@
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 import {BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, PlaneGeometry, Vector3} from 'three'
-import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {mergeGeometries, mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
 let tp: typeof import('threepipe')
@@ -157,6 +157,13 @@ describe('hotspotUV', () => {
             b.fromBufferAttribute(geometry.getAttribute('position'), geometry.index!.getX(i))
             expect(b.distanceTo(a)).toBe(0)
         }
+    })
+
+    test('far from the origin: the same islands (the weld tolerance follows the size, not the position)', () => {
+        const box = new BoxGeometry(1, 1, 1)
+        box.translate(1e6, 0, 0)
+        expect(tp.hotspotUV(box, layout()).islands.length).toBe(6)
+        expect(tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix: new Matrix4().makeTranslation(0, 0, -1e6)}).islands.length).toBe(6)
     })
 
     test('a subdivided plane is one island', () => {
@@ -401,6 +408,17 @@ describe('hotspotUV trims', () => {
         expect(length * sides[0].trim!.uScale).toBeCloseTo(Math.round(8.5 * 0.25)) // 2.125 repeats round to 2
     })
 
+    test('with padding, u and v advance at the same rate (the row height inside its padding)', () => {
+        const l = {...trimLayout(), padding: 1 / 64} // the 1/16 row keeps 1/32 of the texture for v
+        const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(4, 0.25), l)
+        const cs = islandUVs(geometry, islands[0])
+        const us = cs.map(c => c.u), vs = cs.map(c => c.v)
+        const uPerMetre = (Math.max(...us) - Math.min(...us)) / 4 * 4 // u units are worldSize (4 m) wide
+        const vPerMetre = (Math.max(...vs) - Math.min(...vs)) / 0.25 * 4
+        expect(uPerMetre).toBeCloseTo(vPerMetre)
+        expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(1 / 32)
+    })
+
     test('a tall thin face is laid along the row by its long side', () => {
         const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(0.25, 4), trimLayout())
         const front = islandWithNormal(islands, new Vector3(0, 0, 1))
@@ -611,6 +629,41 @@ describe('decals', () => {
         expect(mesh.children.length).toBe(0)
     })
 
+    test('DecalsPlugin: a click places a decal, a hover does not; the normal is right under a scale that is not uniform', () => {
+        const plugin = new tp.DecalsPlugin()
+        plugin.material = plugin.createMaterial(null, {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const geometry = new PlaneGeometry(1, 1)
+        geometry.rotateY(Math.PI / 4) // its normal: (0.71, 0, 0.71)
+        const mesh = new tp.Mesh2(geometry, new tp.PhysicalMaterial())
+        mesh.scale.set(20, 1, 1) // in the world the face turns toward +z: its normal is about (0.05, 0, 1)
+        mesh.updateMatrixWorld(true)
+        const hit = (kind: 'select' | 'hover') => {
+            const e = {kind, time: 0, intersects: {selectedObject: mesh, intersect: {object: mesh, point: new Vector3(0, 0, 0), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}, intersects: [], mouse: new tp.Vector2()}} as any
+            ;(plugin as any)._onHit(e)
+            return e.intersects.consumed
+        }
+        expect(hit('hover')).toBeUndefined()
+        expect(mesh.children.length).toBe(0)
+        expect(hit('select')).toBe(true)
+        expect(mesh.children.length).toBe(1)
+        expect(mesh.children[0].geometry.getAttribute('position').count).toBeGreaterThan(0)
+    })
+
+    test('edgeBandGeometry far from the origin: separate walls stay separate (each gets its own top)', () => {
+        // two boxes 0.3 m apart in one geometry, 1 m and 2 m high: a tolerance from the position (about 1 m at x = 1e6)
+        // welded them into one group, and the low box got the top of the high one (no band)
+        const low = new BoxGeometry(0.5, 1, 0.5).translate(0, 0.5, 0), high = new BoxGeometry(0.5, 2, 0.5).translate(0.8, 1, 0)
+        const both = mergeGeometries([low.toNonIndexed(), high.toNonIndexed()])
+        both.translate(1e6, 0, 0)
+        const pos = tp.edgeBandGeometry(both, {height: 0.25}).getAttribute('position')
+        const lowBand: number[] = []
+        for (let i = 0; i < pos.count; i++) if (pos.getX(i) < 1e6 + 0.4) lowBand.push(pos.getY(i))
+        expect(lowBand.length).toBeGreaterThan(0)
+        expect(Math.max(...lowBand)).toBeCloseTo(1)
+        expect(Math.min(...lowBand)).toBeCloseTo(0.75)
+    })
+
     test('DecalsPlugin: edge decals need a row as wide as the texture', () => {
         const plugin = new tp.DecalsPlugin()
         plugin.material = plugin.createMaterial(null, {rects: [{x: 0, y: 0, w: 0.5, h: 0.5}]})
@@ -653,6 +706,44 @@ describe('ProjectedDecalsPlugin', () => {
         expect(z.x).toBeCloseTo(1)
         const y = new Vector3().setFromMatrixColumn(p.matrixWorld, 1).normalize()
         expect(y.y).toBeCloseTo(1) // up stays up on a wall
+    })
+})
+
+describe('ProjectedDecalsPlugin placement', () => {
+    test('a parent with its own transform (as modelRootScale): the projector is still where it was asked, in world space', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        const root = new tp.Object3D2()
+        root.scale.setScalar(0.01)
+        root.position.set(5, 0, 0)
+        root.updateMatrixWorld(true)
+        const p = plugin.addProjector(new Vector3(1, 2, 3), new Vector3(0, 0, 1), {size: 2, parent: root, trackUndo: false})
+        expect(p.parent).toBe(root)
+        p.updateMatrixWorld(true)
+        const pos = new Vector3(), scale = new Vector3()
+        p.matrixWorld.decompose(pos, new tp.Quaternion(), scale)
+        expect(pos.toArray().map(x => +x.toFixed(6))).toEqual([1, 2, 3])
+        expect(scale.x).toBeCloseTo(2)
+        expect(new Vector3().setFromMatrixColumn(p.matrixWorld, 2).normalize().z).toBeCloseTo(1)
+    })
+
+    test('a click adds a projector, a hover does not; the normal is right under a scale that is not uniform', () => {
+        const plugin = new tp.ProjectedDecalsPlugin()
+        plugin.setAtlas(new tp.Texture(), {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const added: any[] = []
+        plugin.addProjector = ((point: Vector3, normal: Vector3) => added.push(normal.clone())) as any
+        const mesh = new tp.Mesh2(new PlaneGeometry(1, 1), new tp.PhysicalMaterial())
+        mesh.scale.set(20, 1, 1)
+        mesh.updateMatrixWorld(true)
+        const hit = (kind: 'select' | 'hover') => (plugin as any)._onHit({kind, time: 0, intersects: {selectedObject: mesh, intersect: {object: mesh, point: new Vector3(), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}, intersects: [], mouse: new tp.Vector2()}})
+        hit('hover')
+        expect(added.length).toBe(0)
+        hit('select')
+        expect(added.length).toBe(1)
+        // the world normal of a face with local normal (0.71, 0, 0.71) under scale (20, 1, 1): (0.05, 0, 1) normalized
+        expect(added[0].x).toBeCloseTo(0.05, 2)
+        expect(added[0].z).toBeCloseTo(0.9987, 3)
     })
 })
 

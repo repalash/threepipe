@@ -1,4 +1,4 @@
-import {Matrix4, Texture, Vector3, Vector4} from 'three'
+import {Matrix3, Matrix4, Texture, Vector3, Vector4} from 'three'
 import {uiButton, uiDropdown, uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
 import {JSUndoManager, onChange} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -187,6 +187,10 @@ uniform sampler2D projectedDecalAtlas;
         // the boxes of the projectors, as widgets (not saved, a click selects the projector)
         viewer.forPlugin(Object3DWidgetsPlugin, (widgets) => {
             if (!widgets.helpers.includes(DecalProjectorHelper)) widgets.helpers.push(DecalProjectorHelper)
+            // the projectors already in the scene (saved ones, or added before either plugin) get their box now
+            viewer.scene.modelRoot.traverse((o: IObject3D) => {
+                if (o.userData.projectedDecal) widgets.refreshObject(o)
+            })
         }, (widgets) => {
             const i = widgets.helpers.indexOf(DecalProjectorHelper)
             if (i >= 0) widgets.helpers.splice(i, 1)
@@ -228,7 +232,7 @@ uniform sampler2D projectedDecalAtlas;
      * Adds a projector at a world point, facing along the surface normal (+z of the box points out of the surface).
      * @returns the projector object, added to the scene's model root
      */
-    addProjector(point: Vector3, normal: Vector3, settings: ProjectedDecalSettings & {size?: number, rotation?: number, depth?: number, trackUndo?: boolean} = {}): IObject3D {
+    addProjector(point: Vector3, normal: Vector3, settings: ProjectedDecalSettings & {size?: number, rotation?: number, depth?: number, trackUndo?: boolean, parent?: IObject3D} = {}): IObject3D {
         const rectIndex = settings.rect ?? this.decalRect
         const rect = this.layout.rects[rectIndex] ?? {x: 0, y: 0, w: 1, h: 1}
         const width = settings.size ?? this.decalSize
@@ -245,15 +249,20 @@ uniform sampler2D projectedDecalAtlas;
 
         const projector = new Object3D2()
         projector.name = 'Decal projector ' + (rect.name ?? rectIndex)
-        new Matrix4().makeBasis(xr, yr, z).decompose(projector.position, projector.quaternion, projector.scale)
-        projector.position.copy(point)
-        projector.scale.set(width, height, settings.depth ?? Math.max(width, height) * 0.5)
+        // the box in world space, then in the space of its parent (the model root can have its own transform, as with modelRootScale)
+        const depth = settings.depth ?? Math.max(width, height) * 0.5
+        const world = new Matrix4().makeBasis(xr.multiplyScalar(width), yr.multiplyScalar(height), z.clone().multiplyScalar(depth)).setPosition(point)
+        const root = settings.parent ?? this._viewer?.scene.modelRoot
+        if (root) {
+            root.updateWorldMatrix(true, false)
+            world.premultiply(root.matrixWorld.clone().invert())
+        }
+        world.decompose(projector.position, projector.quaternion, projector.scale)
         projector.userData.projectedDecal = {
             rect: rectIndex, opacity: settings.opacity ?? 1, maxAngle: settings.maxAngle ?? 70, roughness: settings.roughness ?? -1,
             ...settings.screen ? {screen: true, blend: settings.blend ?? 'alpha'} : {},
         } as ProjectedDecalSettings
 
-        const root = this._viewer?.scene.modelRoot
         const command = {
             redo: () => root?.add(projector),
             undo: () => projector.removeFromParent(),
@@ -312,10 +321,11 @@ uniform sampler2D projectedDecalAtlas;
     }
 
     private _onHit = (e: PickingPluginEventMap['hitObject']) => {
-        if (!this.placing || this.isDisabled() || !this.atlas) return
+        if (!this.placing || this.isDisabled() || !this.atlas || e.kind !== 'select') return // clicks only, not hover
         const hit = e.intersects.intersect
         if (!hit?.face || !(hit.object as any).isMesh) return
-        const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+        // the face normal in world space: with the normal matrix, right under a scale that is not uniform
+        const normal = hit.face.normal.clone().applyMatrix3(new Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
         this.addProjector(hit.point, normal)
         e.intersects.consumed = true // a projector, not a selection
     }

@@ -205,12 +205,15 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     const mirrored = options.matrix ? options.matrix.determinant() < 0 : false
 
     // weld: the same point gets the same id, whatever its other attributes (normals, old UVs) are
-    let min = Infinity, max = -Infinity
-    for (const x of wp) {
-        if (x < min) min = x
-        if (x > max) max = x
+    // the size of the geometry from its extent on each axis, so moving it far from the origin changes nothing
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
+    for (let i = 0; i < wp.length; i++) {
+        const axis = i % 3
+        if (wp[i] < lo[axis]) lo[axis] = wp[i]
+        if (wp[i] > hi[axis]) hi[axis] = wp[i]
     }
-    const tolerance = options.weldTolerance ?? (Math.max(max - min, 0) * 1e-6 || 1e-9)
+    const size = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 0)
+    const tolerance = options.weldTolerance ?? (size * 1e-6 || 1e-9)
     const weld = new Int32Array(vertexCount)
     {
         const ids = new Map<string, number>()
@@ -338,8 +341,10 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     const eps = 1e-9
     const bestAspectError = (logAspect: number) => placements.reduce((m, p) => Math.min(m, Math.abs(p.logAspect - logAspect)), Infinity)
     /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
+    /** The height of a row inside its padding (v is laid over it), in UV units */
+    const rowHeight = (r: HotspotRect) => Math.max(r.h - 2 * Math.min(padding, r.h / 2), eps)
     const pickRow = (height: number, force: boolean, candidates = rows) => {
-        const errors = candidates.map(i => Math.abs(Math.log(rects[i].h * worldH) - Math.log(Math.max(height, eps))))
+        const errors = candidates.map(i => Math.abs(Math.log(rowHeight(rects[i]) * worldH) - Math.log(Math.max(height, eps))))
         const best = Math.min(...errors)
         if (!candidates.length || !force && best > trimFit + eps) return -1
         const equal = candidates.filter((_, k) => errors[k] <= best + sizeSlack + eps)
@@ -473,7 +478,7 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
             const row = pickRow(height, !placements.length)
             if (row < 0) continue
             const r = rects[row]
-            let uScale = r.h * worldH / Math.max(height, eps) / worldW // even scale: the height fills the row
+            let uScale = rowHeight(r) * worldH / Math.max(height, eps) / worldW // even scale: the height fills the row inside its padding
             if (chain.closed) uScale = Math.max(1, Math.round(length * uScale)) / length // whole repeats around a loop
             let u0 = random()
             for (const i of chain.islands) {
@@ -505,7 +510,7 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
             const row = pickRow(frame.height, !placements.length, candidates)
             if (row >= 0) {
                 const r = rects[row]
-                trimOf[i] = {row, u0: random(), uScale: r.h * worldH / Math.max(frame.height, eps) / worldW, chain: -1}
+                trimOf[i] = {row, u0: random(), uScale: rowHeight(r) * worldH / Math.max(frame.height, eps) / worldW, chain: -1}
                 continue
             }
             frame = frames[i] = islandData[i].frame // no row fits: a rectangle after all
