@@ -265,10 +265,10 @@ curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/drive/
 [ "$(code -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"visibility":"link"}' "$A/api/v1/drive/items/$LK")" = "200" ] && [ "$(code -H "$H0" "$A/api/v1/drive/items/$LK/k.txt")" = "404" ] \
   && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/files/select?where=item_id%20%3D%3D%20'$LK'")" = "[]" ] \
   && ok "a new id that stopped: its rows expire, the next visibility change deletes the objects and the rows" || bad "new id lock expiry"
-[ "$(admin files/insert "{\"values\":{\"owner_id\":\"$UID1\",\"bucket\":\"cloud\",\"prefix\":\"d\",\"path\":\"d/$U/big\",\"size\":1073741824}}")" = "200" ] || bad "fixture: big file"
+[ "$(admin files/insert "{\"values\":{\"owner_id\":\"$UID1\",\"bucket\":\"cloud\",\"prefix\":\"d\",\"path\":\"d/$U/big\",\"size\":5368709120}}")" = "200" ] || bad "fixture: big file"
 [ "$(code -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=over.txt")" = "413" ] && ok "drive quota -> 413" || bad "quota"
-[ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$UID1\",\"drive_quota\":2147483648,\"note\":\"e2e\"}}")" = "200" ] || bad "fixture: user limits"
-[ "$(code -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=over.txt")" = "201" ] && [ "$(curl -s -H "$H0" "$A/api/v1/me" | j "['drive']['quota']")" = "2147483648" ] && ok "a user's own drive quota (user_limits)" || bad "user quota"
+[ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$UID1\",\"drive_quota\":6442450944,\"note\":\"e2e\"}}")" = "200" ] || bad "fixture: user limits"
+[ "$(code -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=over.txt")" = "201" ] && [ "$(curl -s -H "$H0" "$A/api/v1/me" | j "['drive']['quota']")" = "6442450944" ] && ok "a user's own drive quota (user_limits)" || bad "user quota"
 [ "$(code -H "$H0" "$A/api/v1/table/user_limits/list")" = "403" ] && [ "$(code -X POST -H "$H0" -H 'content-type: application/json' -d "{\"values\":{\"user_id\":\"$UID1\",\"projects\":99}}" "$A/api/v1/table/user_limits/insert")" = "403" ] && ok "users cannot read or set their limits" || bad "user_limits rules"
 # parallel uploads cannot each spend the same free space: room for one of three 2 MB files
 USED=$(curl -s -H "$H0" "$A/api/v1/me" | j "['drive']['used']"); head -c 2000000 /dev/urandom > $TMP/two.bin
@@ -281,7 +281,7 @@ admin files/delete "{\"where\":\"path == 'd/$U/big'\"}" > /dev/null
 curl -sI "$A/drive" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" && [ "$(code "$A/drive/page.js")" = "200" ] && ok "drive page" || bad "drive page"
 [ "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$A/ui.css")" = "200 text/css; charset=utf-8" ] && [ "$(code "$A/ui.js")" = "200" ] && ok "the pages' look (/ui.css, /ui.js)" || bad "ui.css"
 [ "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$A/favicon.svg")" = "200 image/svg+xml" ] && [ "$(code "$A/favicon.ico")" = "301" ] && curl -s "$A/drive" | grep -q 'rel="icon" href="/favicon.svg"' && ok "favicon" || bad "favicon"
-R=$(curl -s -H "$H0" "$A/api/v1/me"); [ "$(echo "$R" | j "['username']")" = "$U" ] && [ "$(echo "$R" | j "['drive']['quota']")" = "1073741824" ] && echo "$R" | grep -q '"feedback":' && ok "me: the handle, the drive quota, the feedback project" || bad "me: $R"
+R=$(curl -s -H "$H0" "$A/api/v1/me"); [ "$(echo "$R" | j "['username']")" = "$U" ] && [ "$(echo "$R" | j "['drive']['quota']")" = "5368709120" ] && echo "$R" | grep -q '"feedback":' && ok "me: the handle, the drive quota (5 GB, a member's), the feedback project" || bad "me: $R"
 # a Google sign-up: teenybase made a username from the email and handle_set is empty (only SQL can clear it)
 GU=g$RANDOM; GT=$(curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$GU\",\"email\":\"$GU@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$GU\"}" | j "['token']")
 npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$GU'" > /dev/null 2>&1 || bad "fixture: a Google sign-up"
@@ -293,6 +293,74 @@ hset() { code -X POST -H "$HG" -H 'content-type: application/json' -d "{\"handle
 [ "$(hset "h$GU")" = "200" ] && [ "$(curl -s -H "$HG" "$A/api/v1/me" | j "['username']")" = "h$GU" ] && [ "$(code -H "$HG" "$A/api/v1/drive")" = "200" ] && [ "$(hset "x$GU")" = "409" ] && ok "handle set once, then the drive works" || bad "handle set"
 [ "$(curl -s "$A/api/v1/sign-in-options" | j "['google']")" = "False" ] && ok "sign-in options (no Google OAuth app locally)" || bad "sign-in options"
 [ "$(code -X DELETE -H "$H0" "$A/api/v1/drive/items/$ITEM")" = "200" ] && [ "$(code -H "$H0" "$A/api/v1/drive/items/$ITEM")" = "404" ] && ok "delete an item" || bad "delete item"
+
+# --- invites (src/invites.ts): staff make them, a sign-in with one raises the drive quota once per account ---
+GB=1073741824
+newuser() { local n=$1; curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$n\",\"email\":\"$n@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$n\"}"; }
+uid() { echo "$1" | j "['record']['id']"; }; tok() { echo "$1" | j "['token']"; }
+HS="Authorization: Bearer $TS"
+mkinv() { curl -s -X POST -H "$HS" -H 'content-type: application/json' -d "$1" "$A/api/v1/invites"; }
+redeem() { local h=$1 c=$2; shift 2; curl -s -w '\n%{http_code}' -X POST -H "$h" -H 'content-type: application/json' -d "{\"code\":\"$c\"}" "$@" "$A/api/v1/invites/redeem"; }
+st() { tail -1 <<< "$1"; }; bodyof() { sed '$d' <<< "$1"; }
+quota() { curl -s -H "$1" "$A/api/v1/me" | j "['drive']['quota']"; }
+[ "$(code -X POST -H "$H0" -H 'content-type: application/json' -d '{}' "$A/api/v1/invites")" = "403" ] && [ "$(code -H "$H0" "$A/api/v1/invites")" = "403" ] && [ "$(code -X DELETE -H "$H0" "$A/api/v1/invites/x")" = "403" ] \
+  && ok "invites: a member can't make, list or revoke them" || bad "invites: member allowed"
+[ "$(code -H "$H0" "$A/api/v1/table/invites/list")" = "403" ] && [ "$(code -H "$H0" "$A/api/v1/table/invite_uses/list")" = "403" ] && ok "invites: not readable through the table API" || bad "invites table rules"
+INV=$(mkinv '{"note":"e2e one"}'); IURL=$(echo "$INV" | j "['url']"); IID=$(echo "$INV" | j "['id']"); ICODE=${IURL#*/invite#}
+[ "${IURL%%#*}" = "$A/invite" ] && [ ${#ICODE} -ge 16 ] && [ "$(echo "$INV" | j "['drive_quota']")" = "$((10 * GB))" ] && [ "$(echo "$INV" | j "['uses']")" = "1" ] && [ "$(echo "$INV" | j "['expires_at']")" = "None" ] \
+  && ok "invites: staff make one: /invite#<code>, 10 GB, one sign-up, no expiry" || bad "make invite: $INV"
+[ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"uses":0}' "$A/api/v1/invites")" = "400" ] \
+  && [ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"days":0}' "$A/api/v1/invites")" = "400" ] && [ "$(code -X POST -H "$HS" -H 'content-type: application/json' -d '{"uses":"3"}' "$A/api/v1/invites")" = "400" ] \
+  && [ "$(curl -s -X POST -H "$HS" -H 'content-type: application/json' -d "{\"uses\":5000,\"days\":1000,\"drive_quota\":$((51 * GB))}" "$A/api/v1/invites" | j "['uses'], d['drive_quota']")" = "5000 $((10 * GB))" ] \
+  && ok "invites: 0 uses or days, non-numbers -> 400; no caps on uses or days; always 10 GB" || bad "invite checks"
+AD=ad$RANDOM; ADR=$(newuser $AD); [ "$(admin users/update "{\"where\":\"username == '$AD'\",\"setValues\":{\"role\":\"admin\"}}")" = "200" ] || bad "fixture: make admin"
+[ "$(code -X POST -H "Authorization: Bearer $(tok "$ADR")" -H 'content-type: application/json' -d '{"uses":2,"days":3}' "$A/api/v1/invites")" = "201" ] && ok "invites: admins make them too" || bad "admin invite"
+# a new member: 5 GB; with the invite 10 GB, in user_limits (note: the invite)
+N1=i$RANDOM$RANDOM; N1R=$(newuser $N1); HN1="Authorization: Bearer $(tok "$N1R")"; N1ID=$(uid "$N1R")
+[ "$(quota "$HN1")" = "$((5 * GB))" ] || bad "a new member's quota: $(quota "$HN1")"
+R=$(redeem "$HN1" "$ICODE"); [ "$(st "$R")" = "200" ] && [ "$(bodyof "$R" | j "['status']")" = "redeemed" ] && [ "$(bodyof "$R" | j "['drive']['quota']")" = "$((10 * GB))" ] && [ "$(quota "$HN1")" = "$((10 * GB))" ] \
+  && curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/user_limits/select?where=$(enc "user_id == '$N1ID'")" | grep -q "\"note\":\"invite $IID\"" \
+  && ok "redeem: 5 GB -> 10 GB in /api/v1/me (user_limits, note: the invite)" || bad "redeem: $R / $(quota "$HN1")"
+R=$(redeem "$HN1" "$ICODE"); [ "$(st "$R")" = "200" ] && [ "$(bodyof "$R" | j "['status']")" = "already" ] && [ "$(curl -s -H "$HS" "$A/api/v1/invites" | python3 -c "import json,sys;print([i['used'] for i in json.load(sys.stdin)['invites'] if i['id']=='$IID'][0])")" = "1" ] \
+  && ok "redeem again: 'already', no other seat used" || bad "redeem twice: $R"
+N2=i$RANDOM$RANDOM; N2R=$(newuser $N2); HN2="Authorization: Bearer $(tok "$N2R")"; N2ID=$(uid "$N2R")
+R=$(redeem "$HN2" "$ICODE"); [ "$(st "$R")" = "410" ] && bodyof "$R" | grep -q "used up" && [ "$(quota "$HN2")" = "$((5 * GB))" ] && ok "a used-up invite -> 410, the quota stays" || bad "used up: $R"
+[ "$(st "$(redeem "$HN2" "unknownUnknownUnknownUnknown0123")")" = "404" ] && [ "$(st "$(redeem "$HN2" "short")")" = "400" ] && [ "$(code -X POST -H "$HN2" "$A/api/v1/invites/redeem")" = "400" ] && ok "unknown code -> 404, no code -> 400" || bad "unknown invite code"
+# expired, revoked
+EXP=$(mkinv '{"days":1}'); EXPC=$(echo "$EXP" | j "['url']"); EXPC=${EXPC#*#}
+[ "$(admin invites/update "{\"where\":\"id == '$(echo "$EXP" | j "['id']")'\",\"setValues\":{\"expires_at\":\"2000-01-01T00:00:00.000Z\"}}")" = "200" ] || bad "fixture: an expired invite"
+R=$(redeem "$HN2" "$EXPC"); [ "$(st "$R")" = "410" ] && bodyof "$R" | grep -q "expired" && ok "an expired invite -> 410" || bad "expired: $R"
+REV=$(mkinv '{"uses":5}'); REVC=$(echo "$REV" | j "['url']"); REVC=${REVC#*#}; REVID=$(echo "$REV" | j "['id']")
+[ "$(code -X DELETE -H "$HS" "$A/api/v1/invites/$REVID")" = "200" ] && [ "$(code -X DELETE -H "$HS" "$A/api/v1/invites/$REVID")" = "404" ] || bad "revoke invite"
+R=$(redeem "$HN2" "$REVC"); [ "$(st "$R")" = "410" ] && bodyof "$R" | grep -q "revoked" && [ "$(quota "$HN2")" = "$((5 * GB))" ] && ok "a revoked invite -> 410 (revoking twice -> 404)" || bad "revoked: $R"
+# never lowers; keeps the other columns of the user's row
+MANY=$(mkinv '{"uses":20,"note":"e2e many"}'); MC=$(echo "$MANY" | j "['url']"); MC=${MC#*#}; MID=$(echo "$MANY" | j "['id']")
+[ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$N2ID\",\"drive_quota\":$((20 * GB)),\"projects\":3,\"note\":\"e2e big\"}}")" = "200" ] || bad "fixture: a 20 GB user"
+R=$(redeem "$HN2" "$MC"); [ "$(st "$R")" = "200" ] && [ "$(bodyof "$R" | j "['drive']['quota']")" = "$((20 * GB))" ] && [ "$(quota "$HN2")" = "$((20 * GB))" ] && ok "redeem never lowers a higher own quota" || bad "lowered: $R"
+N3=i$RANDOM$RANDOM; N3R=$(newuser $N3); HN3="Authorization: Bearer $(tok "$N3R")"; N3ID=$(uid "$N3R")
+[ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$N3ID\",\"projects\":2,\"note\":\"e2e projects\"}}")" = "200" ] || bad "fixture: a user's own projects limit"
+R=$(redeem "$HN3" "$MC"); L3=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/user_limits/select?where=$(enc "user_id == '$N3ID'")")
+[ "$(st "$R")" = "200" ] && [ "$(quota "$HN3")" = "$((10 * GB))" ] && [ "$(echo "$L3" | j "[0]['projects']")" = "2" ] && [ "$(echo "$L3" | j "[0]['note']")" = "e2e projects; invite $MID" ] \
+  && ok "redeem keeps the other columns of the user's row (projects, note + the invite)" || bad "user_limits columns: $R / $L3"
+STID=$(curl -s -H "$HS" "$A/api/v1/table/users/select?select=id" | j "[0]['id']")
+R=$(redeem "$HS" "$MC"); [ "$(st "$R")" = "200" ] && [ "$(quota "$HS")" = "$((50 * GB))" ] && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/user_limits/select?where=$(enc "user_id == '$STID'")")" = "[]" ] \
+  && ok "redeem never lowers the role's quota (staff keep 50 GB, no row written)" || bad "staff redeem: $R"
+# keys can't redeem; the cookie needs our Origin (CSRF)
+N4=i$RANDOM$RANDOM; N4R=$(newuser $N4); T4=$(tok "$N4R"); HN4="Authorization: Bearer $T4"
+K4URL=$(curl -s -X POST -H "$HN4" -H 'content-type: application/json' -d '{"name":"k"}' "$A/api/v1/access-links" | j "['url']"); K4=$(printf %s "${K4URL#*#}" | curl -s --data-binary @- "$A/api/v1/access/key")
+[ "$(st "$(redeem "Authorization: Bearer $K4" "$MC")")" = "403" ] && ok "an access key can't redeem" || bad "key redeem"
+[ "$(st "$(redeem "Cookie: tp_cloud_auth=$T4" "$MC")")" = "403" ] && R=$(redeem "Cookie: tp_cloud_auth=$T4" "$MC" -H "Origin: $A") && [ "$(st "$R")" = "200" ] && [ "$(quota "$HN4")" = "$((10 * GB))" ] \
+  && ok "the page's redeem: cookie with our Origin -> 200, without -> 403" || bad "cookie redeem: $R"
+# the last seats: of 4 users at once, 2 get one
+RACE=$(mkinv '{"uses":2}'); RC=$(echo "$RACE" | j "['url']"); RC=${RC#*#}; RID=$(echo "$RACE" | j "['id']")
+PIDS=""; for i in 1 2 3 4; do HR="Authorization: Bearer $(tok "$(newuser r$i$RANDOM$RANDOM)")"; { st "$(redeem "$HR" "$RC")"; } > $TMP/irace.$i & PIDS="$PIDS $!"; done; wait $PIDS
+[ "$(cat $TMP/irace.* | grep -c 200)" = "2" ] && [ "$(cat $TMP/irace.* | grep -c 410)" = "2" ] \
+  && [ "$(curl -s -H "$HS" "$A/api/v1/invites" | python3 -c "import json,sys;print([i['used'] for i in json.load(sys.stdin)['invites'] if i['id']=='$RID'][0])")" = "2" ] \
+  && ok "parallel redeems: two seats, two users" || bad "invite race: $(cat $TMP/irace.* | tr '\n' ' ')"
+L=$(curl -s -H "$HS" "$A/api/v1/invites"); echo "$L" | python3 -c "
+import json,sys; l=json.load(sys.stdin)['invites']; i=[x for x in l if x['id']=='$REVID'][0]; m=[x for x in l if x['id']=='$MID'][0]
+assert i['revoked_at'] and m['used']==4 and m['uses']==20 and m['note']=='e2e many' and m['created_by']=='$STAFF' and 'code_hash' not in m" && ok "list: used of uses, revoked, note, maker; no code hash" || bad "invite list: ${L:0:400}"
+curl -sI "$A/invite" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'" && [ "$(code "$A/invite/page.js")" = "200" ] && ok "invite page" || bad "invite page"
 
 # --- app sign-in (connect) ---
 CK="Cookie: tp_cloud_auth=$TOK"
@@ -814,6 +882,7 @@ BURST=""; for i in $(seq 1 24); do BURST="$BURST $(printf 'nope' | code --data-b
 ! echo "$BURST" | grep -q 429 && sleep 1 && grep -q '"rate_limit":"AUTH_RL","mode":"log"' "$TMP/dev.log" && ok "log mode: a burst over a limit is logged, not refused" || bad "log mode:$BURST / $(grep rate_limit "$TMP/dev.log" | tail -2)"
 # no log line, wrangler's own request lines included, holds a code sent the new way
 ! grep -qF "$CODE" "$TMP/dev.log" && ok "logs never hold the code of a new link" || bad "access code in the logs: $(grep -F "$CODE" "$TMP/dev.log" | head -2)"
+! grep -qF "$ICODE" "$TMP/dev.log" && ok "logs never hold an invite's code" || bad "invite code in the logs: $(grep -F "$ICODE" "$TMP/dev.log" | head -2)"
 grep -q "GET /api/v1/access/…/key" "$TMP/dev.log" && ! grep -F "$OLDCODE" "$TMP/dev.log" | grep -qv '\[wrangler:' && ok "logs show a code in a path as …" || bad "access code in the logs: $(grep -F "$OLDCODE" "$TMP/dev.log" | grep -v '\[wrangler:' | head -2)"
 # --- rate limits in enforce mode: the worker again with RATE_LIMITS=enforce and a limit of 5 a minute for every binding ---
 # wrangler takes a few seconds to stop (and restarts its runtime meanwhile): wait until its whole process group is gone

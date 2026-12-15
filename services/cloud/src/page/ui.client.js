@@ -171,7 +171,8 @@ const UI = (() => {
     /* ---------- the pages' API calls: same origin, the session cookie ---------- */
     /**
      * JSON, or a blob for anything else. A 401 calls `signedOut` and a pending handle shows its card; both throw
-     * 'signed out', which the pages do not show as an error. Any other refusal throws the server's message.
+     * 'signed out', which the pages do not show as an error. Any other refusal throws the server's message, with the
+     * HTTP status as `status` (a failed connection has none).
      */
     async function api(path, init, signedOut) {
         const r = await fetch(path, {...init, credentials: 'same-origin'})
@@ -183,7 +184,7 @@ const UI = (() => {
                 chooseHandle(el('login'), {next: new URLSearchParams(location.search).get('next') || ''})
                 throw new Error('signed out')
             }
-            throw new Error(j.message || j.error || ('HTTP ' + r.status))
+            throw Object.assign(new Error(j.message || j.error || ('HTTP ' + r.status)), {status: r.status})
         }
         return ct.includes('json') ? r.json() : r.blob()
     }
@@ -281,5 +282,7 @@ const UI = (() => {
         if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-report-problem]')) { e.preventDefault(); reportProblem() }
     })
 
-    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, login, chooseHandle, dialog, prompt, confirm, toast}
+    /** the signed-in user as the side bar read it (/api/v1/me), once side() is done; null before or signed out */
+    const user = () => me
+    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, user, login, chooseHandle, dialog, prompt, confirm, toast}
 })()

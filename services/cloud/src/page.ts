@@ -13,6 +13,8 @@ import FINDINGS from './page/findings.html'
 import FINDINGS_SCRIPT from './page/findings.client.js'
 import ACCOUNT from './page/account.html'
 import ACCOUNT_SCRIPT from './page/account.client.js'
+import INVITE from './page/invite.html'
+import INVITE_SCRIPT from './page/invite.client.js'
 import FAVICON from './page/favicon.svg' // the threepipe logo (website/public/logo.svg)
 
 /** The project the pages' own "Report a problem" goes to (made by staff; the button shows once it exists). */
@@ -52,7 +54,8 @@ export async function revalidated(c: Context<CloudEnv>, body: string, headers: R
 
 /**
  * The pages on the API host, with the session cookie: the drive (src/drive.ts), the reports of your projects
- * (src/projects.ts), the findings (staff, src/findings.ts) and the account (connected apps and access links, src/access.ts). One look for all of them, also the server-rendered cards (the consent page,
+ * (src/projects.ts), the findings (staff, src/findings.ts), the account (connected apps and access links, src/access.ts;
+ * staff also see the invites) and an invite's page (src/invites.ts). One look for all of them, also the server-rendered cards (the consent page,
  * src/connect.ts, and the local sign-in, src/devLogin.ts): /ui.css, the clean colour mode of @threepipe/plugin-tweakpane.
  */
 export function pageRoutes(app: Hono<CloudEnv>) {
@@ -69,6 +72,8 @@ export function pageRoutes(app: Hono<CloudEnv>) {
     app.get('/', c => c.redirect('/drive', 302))
     app.get('/account', c => c.body(ACCOUNT, 200, html))
     app.get('/account/page.js', c => c.body(ACCOUNT_SCRIPT, 200, js))
+    app.get('/invite', c => c.body(INVITE, 200, html)) // /invite#<code> (src/invites.ts)
+    app.get('/invite/page.js', c => c.body(INVITE_SCRIPT, 200, js))
 
     /** The signed-in user, for the pages' side bar: handle, name, role, the drive's use of its quota, where feedback goes. */
     app.get('/api/v1/me', async c => {

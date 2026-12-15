@@ -17,6 +17,7 @@ import {samplesRoutes} from './samples'
 import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
+import {inviteRoutes} from './invites'
 import {findingRoutes} from './findings'
 
 /**
@@ -60,6 +61,7 @@ handleRoutes(app)
 pageRoutes(app)
 samplesRoutes(app)
 catalogRoutes(app)
+inviteRoutes(app)
 findingRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>

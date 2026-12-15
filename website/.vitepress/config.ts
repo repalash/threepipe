@@ -67,6 +67,7 @@ export default defineConfig({
           {text: 'Frame Updates: last, debounce, throttle', link: 'notes/frame-updates'},
           {text: 'Shadows: Shadow Side and Bias', link: 'notes/shadows'},
           {text: 'Legacy Bump Scale', link: 'notes/legacy-bump-scale'},
+          {text: 'Miniature Worlds with a Coding Agent', link: 'notes/miniature-worlds'},
         ]
       },
       {
