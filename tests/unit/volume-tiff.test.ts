@@ -151,3 +151,53 @@ describe('review fixes (#359, sixth pass)', () => {
         expect(d[4]).toBeCloseTo(5 / 15, 6)
     })
 })
+
+describe('review fixes (#359, eighth pass)', () => {
+    const image = (desc: string, fd: any = {}) => ({getWidth: () => 4, getHeight: () => 4, getSamplesPerPixel: () => 1, getBitsPerSample: () => 8, fileDirectory: {ImageDescription: desc, ...fd}})
+    const tiffOf = (img: any, count = 2) => ({getImageCount: async() => count, getImage: async() => img}) as any
+
+    test('OME planes the TiffData does not map are not taken from other pages', async() => {
+        const desc = '<OME><Image><Pixels SizeX="4" SizeY="4" SizeZ="2" SizeC="1" SizeT="1" DimensionOrder="XYZCT"><TiffData IFD="1" FirstZ="0" PlaneCount="1"/></Pixels></Image></OME>'
+        const layout = await tiffLayout(tiffOf(image(desc)))
+        expect(layout.page(0, 0, 0)).toBe(1)
+        expect(() => layout.page(1, 0, 0)).toThrow(/maps no page to plane z 1/)
+    })
+
+    test('OME-XML attributes in single quotes', async() => {
+        const desc = "<OME><Image><Pixels SizeX='4' SizeY='4' SizeZ='2' SizeC='1' SizeT='1' DimensionOrder='XYZCT' PhysicalSizeX='0.5' PhysicalSizeZ='2'/></Image></OME>"
+        const layout = await tiffLayout(tiffOf(image(desc)))
+        expect(layout.sizeZ).toBe(2)
+        expect(layout.spacing).toEqual([0.5, 1, 2])
+        expect(isTiffStack(layout)).toBe(true)
+    })
+
+    test('plain pages with the resolution in pixels per inch get their size in millimetres', async() => {
+        const layout = await tiffLayout(tiffOf(image('', {ResolutionUnit: 2, XResolution: [100, 1], YResolution: [200, 1]})))
+        expect(layout.units).toBe('mm')
+        expect(layout.spacing[0]).toBeCloseTo(0.254, 9)
+        expect(layout.spacing[1]).toBeCloseTo(0.127, 9)
+        expect(layout.spacing[2]).toBe(1)
+    })
+
+    test('numbered slices loaded with a rootPath keep it as their file', async() => {
+        const {TIFFLoadPlugin} = await import('../../plugins/volume/src/loaders/TIFFLoadPlugin')
+        const Loader = (new TIFFLoadPlugin() as any)._importer.cls
+        const loader = new Loader()
+        const slices = [1, 2, 3, 4].map(k => buffer(`slices/slice_00${k}.tif`))
+        const d = await loader.transform({slices}, {volumeDataOnly: true, rootPath: 'https://example.com/slices.zip'})
+        expect(d.filePath).toBe('https://example.com/slices.zip')
+    })
+
+    test('a three.js loader that calls load (MTLLoader for a texture) gets a texture; the importer gets the bytes', async() => {
+        const {TIFFLoadPlugin} = await import('../../plugins/volume/src/loaders/TIFFLoadPlugin')
+        const Loader = (new TIFFLoadPlugin() as any)._importer.cls
+        const loader = new Loader()
+        const bytes = buffer('single.tif')
+        loader._loadBytes = (url: string, onLoad: (r: any) => void) => onLoad({buffer: bytes, url})
+        const tex: any = await new Promise((resolve, reject) => loader.load('textures/wood.tif', resolve, undefined, reject))
+        expect(tex.isTexture).toBe(true)
+        expect(tex.name).toBe('wood.tif')
+        const raw = await loader.loadAsync('textures/wood.tif')
+        expect(raw.buffer).toBe(bytes)
+    })
+})
