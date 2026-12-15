@@ -276,8 +276,16 @@ export class VolumeData extends Volume {
         return this._texture
     }
 
+    /**
+     * Whether the texture is filtered linearly for a material with `interpolate` (else nearest): float textures need
+     * OES_texture_float_linear.
+     */
+    linearFor(interpolate: boolean): boolean {
+        return interpolate && this.linearFilterSupported
+    }
+
     private _applyFilter(t: Data3DTexture) {
-        const linear = this._interpolate && this.linearFilterSupported
+        const linear = this.linearFor(this._interpolate)
         const f = linear ? LinearFilter : NearestFilter
         if (t.minFilter !== f || t.magFilter !== f) {
             t.minFilter = f

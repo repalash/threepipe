@@ -42,6 +42,11 @@ export interface VolumeOpacityParams {
      */
     samplingDefines?: Record<string, number>
     /**
+     * The filter of the source texture when the kernels read it (the material sets it before they run): a change of
+     * the material's interpolation builds the fields again. Default `linear`.
+     */
+    filter?: 'linear' | 'nearest'
+    /**
      * The crop box in texture coordinates ({@link VolumeMaterial.cropMin}, {@link VolumeMaterial.cropMax}): the
      * volume outside it is not drawn, so it neither shadows nor occludes. Default: the whole field.
      */
@@ -59,7 +64,7 @@ export function opacityParamsKey(p: VolumeOpacityParams) {
     // (the source by its uuid: VolumeData makes a new texture when its data changes, and its version also counts filter
     // changes, made by the materials sharing it)
     return [p.source.uuid, p.transferTexture.uuid, p.transferTexture.version, p.valueMap[0], p.valueMap[1], p.mode,
-        p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), JSON.stringify(p.samplingDefines ?? {}),
+        p.mode === 'iso' ? p.iso : '', p.density, p.unitScale.join('x'), JSON.stringify(p.samplingDefines ?? {}), p.filter ?? 'linear',
         (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
         p.clip ? (p.clip.intersection ? 'and:' : 'or:') + p.clip.planes.map(v => v.toFixed(5)).join(' ') : ''].join(',')
 }

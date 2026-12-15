@@ -766,6 +766,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             density: this.density,
             unitScale: this._unitScale(field),
             samplingDefines: this._samplingDefines(field),
+            filter: field.linearFor(this.interpolate) ? 'linear' : 'nearest',
             cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
             cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
         }

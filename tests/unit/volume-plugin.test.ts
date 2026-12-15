@@ -867,3 +867,17 @@ describe('review fixes (#243, fourth pass)', () => {
         mm.dispose()
     })
 })
+
+describe('review fixes (#244, fourth pass)', () => {
+    test('changing the interpolation builds the lighting fields again', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const p1 = (m as any)._opacityParams(d)
+        expect(p1.filter).toBe('linear')
+        m.interpolate = false
+        const p2 = (m as any)._opacityParams(d)
+        expect(p2.filter).toBe('nearest')
+        expect(opacityParamsKey(p2)).not.toBe(opacityParamsKey(p1))
+        m.dispose()
+    })
+})
