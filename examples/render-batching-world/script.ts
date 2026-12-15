@@ -1,0 +1,579 @@
+import {
+    _testFinish, _testStart,
+    BufferAttribute,
+    CascadedShadowsPlugin,
+    CatmullRomCurve3,
+    CircleGeometry,
+    Color,
+    DirectionalLight2,
+    FogExp2,
+    GBufferPlugin,
+    getUrlQueryParam,
+    IObject3D,
+    ITexture,
+    RepeatWrapping,
+    SRGBColorSpace,
+    LoadingScreenPlugin,
+    Mesh,
+    Object3D,
+    PerfPanelPlugin,
+    PhysicalMaterial,
+    PickingPlugin,
+    PlaneGeometry,
+    ProgressivePlugin,
+    RenderBatchingPlugin,
+    SSAAPlugin,
+    SSAOPlugin,
+    ThreeViewer,
+    Vector3,
+} from 'threepipe'
+import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
+import {BloomPlugin, SSReflectionPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
+import {createExampleCard} from '../examples-utils/example-card.js'
+
+// An open world assembled at runtime, as a level editor or a game spawns it: a 1.2 km valley with a lake, a village, a
+// road and a forest, every tree, rock, plant and house a separate copy of a catalog model (clone: they share its
+// geometries and materials). RenderBatchingPlugin draws the copies of each part as one instanced draw per chunk.
+// The card's Benchmark flies a fixed path four times (batching on/off × post-processing on/off) and lists the
+// CPU, GPU and frame times, draw calls and triangles of each.
+// ?size=small|medium|large|huge (default large), ?batching=0, ?post=0
+
+const sizes = {
+    small: 0.15,
+    medium: 0.4,
+    large: 1,
+    huge: 2,
+} as const
+type SizeName = keyof typeof sizes
+const sizeName: SizeName = (Object.keys(sizes) as SizeName[]).find(s => s === getUrlQueryParam('size')) ?? (window.TESTING ? 'small' : 'large')
+const density = sizes[sizeName]
+const startBatching = getUrlQueryParam('batching') !== '0'
+const startPost = getUrlQueryParam('post') !== '0' && !window.TESTING
+
+const viewer = new ThreeViewer({
+    canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
+    msaa: false,
+    rgbm: true,
+    renderScale: 'auto',
+    maxRenderScale: 1.5,
+    plugins: [LoadingScreenPlugin, GBufferPlugin, ProgressivePlugin, SSAAPlugin, PickingPlugin, CascadedShadowsPlugin],
+})
+
+// region terrain
+
+const WORLD = 1200 // m, side of the terrain
+const WATER = 4 // m, the lake's level
+const LAKE = new Vector3(-170, 0, 140) // centre, radius in y
+const LAKE_R = 190
+const VILLAGE = new Vector3(150, 0, -60)
+const VILLAGE_R = 120
+
+/** A random number from 0 to 1, the same for the same inputs */
+function hash(x: number, y: number) {
+    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
+    return s - Math.floor(s)
+}
+
+function noise(x: number, y: number) {
+    const ix = Math.floor(x), iy = Math.floor(y)
+    const fx = x - ix, fy = y - iy
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy)
+    const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1)
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy
+}
+
+function fbm(x: number, y: number, octaves = 5) {
+    let v = 0, amp = 0.5, f = 1
+    for (let i = 0; i < octaves; i++) {
+        v += amp * noise(x * f, y * f)
+        f *= 2.03
+        amp *= 0.5
+    }
+    return v
+}
+
+const smooth = (e0: number, e1: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+}
+
+// the road: from the village, past the lake, into the forest
+const road = new CatmullRomCurve3([
+    new Vector3(260, 0, -180), new Vector3(150, 0, -60), new Vector3(40, 0, 20), new Vector3(-40, 0, -20),
+    new Vector3(-120, 0, -140), new Vector3(-260, 0, -230), new Vector3(-420, 0, -200),
+])
+const roadPoints = road.getSpacedPoints(400)
+function roadDistance(x: number, z: number) {
+    let d = Infinity
+    for (let i = 0; i < roadPoints.length; i += 2) {
+        const p = roadPoints[i]
+        const dd = (p.x - x) ** 2 + (p.z - z) ** 2
+        if (dd < d) d = dd
+    }
+    return Math.sqrt(d)
+}
+
+/** Ground height in m: hills from noise, mountains at the edge, a lake basin and a flat village */
+function rawHeight(x: number, z: number) {
+    const n = fbm(x / 260 + 7, z / 260 + 3)
+    const ridge = 1 - Math.abs(fbm(x / 520 + 11, z / 520 + 5) * 2 - 1)
+    const edge = smooth(WORLD * 0.3, WORLD * 0.5, Math.max(Math.abs(x), Math.abs(z)))
+    let h = 10 + n * 38 + ridge * ridge * 45 * (0.4 + edge) + edge * 70
+    // the shore: the lake's radius changes with the direction (noise), so it is not a circle
+    const lake = Math.hypot(x - LAKE.x, z - LAKE.z) / (0.75 + 0.5 * fbm(x / 110 + 3, z / 110 + 9, 3))
+    const shore = smooth(LAKE_R * 0.5, LAKE_R * 1.3, lake)
+    h = h * shore + (WATER - 7) * (1 - shore)
+    return h
+}
+const villageLevel = rawHeight(VILLAGE.x, VILLAGE.z)
+function height(x: number, z: number) {
+    let h = rawHeight(x, z)
+    const v = 1 - smooth(VILLAGE_R * 0.7, VILLAGE_R * 1.5, Math.hypot(x - VILLAGE.x, z - VILLAGE.z))
+    h = h + (villageLevel - h) * v
+    return h
+}
+
+function makeTerrain(detail: {map: ITexture, normalMap: ITexture}) {
+    const seg = 320
+    const g = new PlaneGeometry(WORLD, WORLD, seg, seg).rotateX(-Math.PI / 2)
+    const pos = g.attributes.position
+    for (let i = 0; i < pos.count; i++) pos.setY(i, height(pos.getX(i), pos.getZ(i)))
+    g.computeVertexNormals()
+    const nor = g.attributes.normal
+    const colors = new Float32Array(pos.count * 3)
+    // colours over the detail texture (its mean is about 0.35): a factor of 2.6 brings them back to these
+    const grass = new Color('#6b8a3a'), dry = new Color('#9a944e'), forest = new Color('#46592a'), alpine = new Color('#7f8452'),
+        rock = new Color('#8a837a'), sand = new Color('#c2ae84'), dirt = new Color('#86684a')
+    const c = new Color()
+    for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+        const slope = 1 - nor.getY(i)
+        c.copy(grass).lerp(dry, smooth(0.35, 0.75, fbm(x / 60, z / 60, 3)) * 0.7)
+        c.lerp(forest, forestMask(x, z) * 0.85)
+        c.lerp(sand, 1 - smooth(WATER + 0.5, WATER + 3, y))
+        c.lerp(rock, smooth(0.18, 0.32, slope))
+        c.lerp(alpine, smooth(70, 110, y) * 0.8)
+        c.lerp(rock, smooth(120, 150, y) * 0.7)
+        c.lerp(dirt, 1 - smooth(3, 6, roadDistance(x, z)))
+        const v = (0.85 + 0.3 * fbm(x / 25, z / 25, 3)) * 2.6
+        colors[i * 3] = c.r * v
+        colors[i * 3 + 1] = c.g * v
+        colors[i * 3 + 2] = c.b * v
+    }
+    g.setAttribute('color', new BufferAttribute(colors, 3))
+    const terrain = new Mesh(g, new PhysicalMaterial({vertexColors: true, roughness: 0.95, metalness: 0, map: detail.map, normalMap: detail.normalMap}))
+    terrain.name = 'Terrain'
+    terrain.receiveShadow = true
+    terrain.castShadow = true
+    const water = new Mesh(new CircleGeometry(LAKE_R * 1.25, 96).rotateX(-Math.PI / 2), new PhysicalMaterial({color: '#2b4f5e', roughness: 0.04, metalness: 0}))
+    water.position.set(LAKE.x, WATER, LAKE.z)
+    water.name = 'Lake'
+    water.receiveShadow = true
+    return [terrain, water]
+}
+
+/** Where the forest is: 0 to 1 */
+function forestMask(x: number, z: number) {
+    const n = fbm(x / 180 + 31, z / 180 + 17, 4)
+    return smooth(0.42, 0.62, n) * smooth(VILLAGE_R * 1.1, VILLAGE_R * 1.6, Math.hypot(x - VILLAGE.x, z - VILLAGE.z))
+}
+
+// endregion
+
+// region models
+
+const PROPS = 'https://files.threepipe.org/p/ssgi-worlds/props/'
+const V1 = 'https://files.threepipe.org/p/ssgi-worlds/v1/'
+const prop = (name: string) => `${PROPS}${name}/${name}-lod0.glb`
+const models = {
+    fir: prop('fir'), spruce: prop('spruce'), larch: prop('larch'), maple: prop('sugar_maple'), cypress: prop('bald_cypress'),
+    cherry: prop('cherry'), birch: prop('birch'), oak: prop('oak'), pine: prop('pine'),
+    boulder: prop('boulder'), rubble: prop('rubble_heap'), bigBoulder: V1 + 'namaqualand_boulder_03.glb', mossRocks: V1 + 'rock_moss_set_01.glb',
+    grass: prop('grass_tuft'), fern: prop('fern'), moss: prop('moss_cushion'), cattail: prop('cattail'),
+    house: prop('house'), diner: prop('diner'), motel: prop('motel'), pizza: prop('pizza_place'), shed: prop('corrugated_shed'),
+    tower: prop('water_tower'), facade: prop('street_facade'), cart: prop('cart'), bridge: prop('plank_bridge'), car: V1 + 'covered_car.glb',
+} as const
+type ModelName = keyof typeof models
+
+const credits = [
+    ['Trees, rocks, plants, buildings and props', 'threepipe', 'https://cloud.threepipe.org/samples', 'CC BY 4.0'],
+    ['Namaqualand Boulder 03', 'Jenelle van Heerden, Dario Barresi (Poly Haven)', 'https://polyhaven.com/a/namaqualand_boulder_03', 'CC0'],
+    ['Rock Moss Set 01', 'Kless Gyzen (Poly Haven)', 'https://polyhaven.com/a/rock_moss_set_01', 'CC0'],
+    ['Covered Car', 'MP (Poly Haven)', 'https://polyhaven.com/a/covered_car', 'CC0'],
+    ['Hilly Terrain 01 (Pure Sky)', 'Poly Haven', 'https://polyhaven.com/a/hilly_terrain_01_puresky', 'CC0'],
+    ['Aerial Grass Rock', 'Poly Haven', 'https://polyhaven.com/a/aerial_grass_rock', 'CC0'],
+]
+
+const rng = (() => {
+    let s = 0x9e3779b9
+    return () => {
+        s = s + 0x6d2b79f5 | 0
+        let t = Math.imul(s ^ s >>> 15, 1 | s)
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+        return ((t ^ t >>> 14) >>> 0) / 4294967296
+    }
+})()
+
+const counts = {objects: 0, meshes: 0}
+
+/** Copies of a model at positions: a clone each (shared geometries and materials), on the ground, turned and scaled */
+function scatter(group: Object3D, proto: IObject3D, n: number, accept: (x: number, z: number) => boolean, scale: [number, number], area = WORLD * 0.48, sink = 0) {
+    let placed = 0
+    for (let tries = 0; placed < n && tries < n * 30; tries++) {
+        const x = (rng() * 2 - 1) * area, z = (rng() * 2 - 1) * area
+        if (!accept(x, z)) continue
+        const o = proto.clone()
+        const s = scale[0] + rng() * (scale[1] - scale[0])
+        o.scale.setScalar(s)
+        o.rotation.y = rng() * Math.PI * 2
+        o.position.set(x, height(x, z) - sink * s, z)
+        group.add(o)
+        placed++
+    }
+    counts.objects += placed
+    return placed
+}
+
+const dry = (x: number, z: number) => height(x, z) > WATER + 1.5 && roadDistance(x, z) > 6
+const inVillage = (x: number, z: number) => Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE_R
+const slope = (x: number, z: number) => Math.abs(height(x + 2, z) - height(x - 2, z)) + Math.abs(height(x, z + 2) - height(x, z - 2))
+
+async function buildWorld(protos: Record<ModelName, IObject3D>) {
+    const d = density
+    const forest = new Object3D(), rocks = new Object3D(), plants = new Object3D(), village = new Object3D()
+    forest.name = 'Forest'
+    rocks.name = 'Rocks'
+    plants.name = 'Plants'
+    village.name = 'Village'
+    const inForest = (x: number, z: number) => dry(x, z) && !inVillage(x, z) && rng() < forestMask(x, z) && slope(x, z) < 3.5
+    const mixed = (x: number, z: number) => dry(x, z) && !inVillage(x, z) && slope(x, z) < 2.5 && rng() < 0.25 + forestMask(x, z) * 0.3
+    scatter(forest, protos.fir, 1600 * d, inForest, [0.8, 1.5])
+    scatter(forest, protos.spruce, 1500 * d, inForest, [0.9, 1.6])
+    scatter(forest, protos.larch, 900 * d, inForest, [0.8, 1.4])
+    scatter(forest, protos.maple, 600 * d, mixed, [0.7, 1.2])
+    scatter(forest, protos.cypress, 220 * d, (x, z) => dry(x, z) && Math.hypot(x - LAKE.x, z - LAKE.z) < LAKE_R * 1.6, [0.8, 1.3])
+    scatter(forest, protos.cherry, 160 * d, mixed, [0.8, 1.2])
+    // big trees near the village and the road
+    scatter(forest, protos.oak, 50 * d, (x, z) => dry(x, z) && !inVillage(x, z) && Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE_R * 2.2, [0.8, 1.1])
+    scatter(forest, protos.birch, 50 * d, (x, z) => dry(x, z) && roadDistance(x, z) < 30, [0.7, 1.0])
+    scatter(forest, protos.pine, 40 * d, inForest, [0.8, 1.1])
+
+    scatter(rocks, protos.boulder, 1600 * d, (x, z) => dry(x, z) && slope(x, z) > 1.2, [1, 4], undefined, 0.15)
+    scatter(rocks, protos.rubble, 250 * d, (x, z) => dry(x, z) && slope(x, z) > 2, [0.8, 2])
+    scatter(rocks, protos.bigBoulder, 140 * d, (x, z) => dry(x, z) && !inVillage(x, z), [0.8, 2.2], undefined, 0.2)
+    scatter(rocks, protos.mossRocks, 40 * d, (x, z) => inForest(x, z), [0.8, 1.2], undefined, 0.2)
+
+    // ground cover, near the middle of the valley where the camera goes
+    const near = WORLD * 0.3
+    scatter(plants, protos.grass, 2500 * d, (x, z) => dry(x, z) && forestMask(x, z) < 0.5, [0.8, 1.6], near)
+    scatter(plants, protos.fern, 4000 * d, (x, z) => dry(x, z) && forestMask(x, z) > 0.3, [1, 2], near)
+    scatter(plants, protos.moss, 2000 * d, (x, z) => dry(x, z) && forestMask(x, z) > 0.4, [1, 3], near)
+    scatter(plants, protos.cattail, 600 * d, (x, z) => {
+        const r = Math.hypot(x - LAKE.x, z - LAKE.z)
+        return r > LAKE_R * 0.6 && r < LAKE_R * 1.05 && height(x, z) < WATER + 2 && height(x, z) > WATER - 1
+    }, [0.8, 1.3], WORLD * 0.45)
+
+    // the village: houses in rows along the road, shops by the square, sheds and carts around
+    const houses = Math.round(46 * Math.max(d, 0.3))
+    const lots: [IObject3D, number][] = [[protos.house, houses], [protos.diner, 3], [protos.motel, 2], [protos.pizza, 3], [protos.facade, 5], [protos.tower, 2], [protos.shed, 24]]
+    const taken: {x: number, z: number, r: number}[] = []
+    for (const [proto, n] of lots) {
+        for (let i = 0, tries = 0; i < n && tries < 4000; tries++) {
+            const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * VILLAGE_R * 0.95
+            const x = VILLAGE.x + Math.cos(a) * r, z = VILLAGE.z + Math.sin(a) * r
+            const size = proto === protos.house ? 9 : proto === protos.shed ? 6 : 14
+            if (roadDistance(x, z) < size * 0.8 + 6 || taken.some(t => Math.hypot(t.x - x, t.z - z) < t.r + size)) continue
+            taken.push({x, z, r: size})
+            const o = proto.clone()
+            o.position.set(x, height(x, z), z)
+            // face the road
+            const p = road.getPointAt(nearestRoadT(x, z))
+            o.rotation.y = Math.atan2(p.x - x, p.z - z) + (proto === protos.shed ? rng() * Math.PI : 0)
+            village.add(o)
+            i++
+            counts.objects++
+        }
+    }
+    scatter(village, protos.cart, 30 * Math.max(d, 0.3), (x, z) => roadDistance(x, z) < 12 && roadDistance(x, z) > 5, [1, 1], WORLD * 0.45)
+    scatter(village, protos.car, 24 * Math.max(d, 0.3), (x, z) => inVillage(x, z) && roadDistance(x, z) < 11 && roadDistance(x, z) > 5, [1, 1])
+    // bridges where the road crosses the lake shore
+    for (const t of [0.42, 0.46]) {
+        const p = road.getPointAt(t), q = road.getPointAt(t + 0.01)
+        const o = protos.bridge.clone()
+        o.position.set(p.x, Math.max(height(p.x, p.z), WATER + 0.6), p.z)
+        o.rotation.y = Math.atan2(q.x - p.x, q.z - p.z) + Math.PI / 2
+        village.add(o)
+        counts.objects++
+    }
+    for (const g of [forest, rocks, plants, village]) g.traverse(o => {
+        const m = o as Mesh
+        if (!m.isMesh) return
+        m.castShadow = true
+        m.receiveShadow = true
+        counts.meshes++
+    })
+    return [forest, rocks, plants, village]
+}
+
+function nearestRoadT(x: number, z: number) {
+    let best = 0, bd = Infinity
+    for (let i = 0; i < roadPoints.length; i++) {
+        const p = roadPoints[i]
+        const dd = (p.x - x) ** 2 + (p.z - z) ** 2
+        if (dd < bd) {
+            bd = dd
+            best = i / (roadPoints.length - 1)
+        }
+    }
+    return best
+}
+
+// endregion
+
+// region views and benchmark
+
+const views = {
+    'Valley': {position: [420, 190, 470], target: [-40, 20, -40]},
+    'Village': {position: [205, villageLevel + 12, 10], target: [140, villageLevel + 4, -70]},
+    'Forest': {position: [-300, 0, -120], target: [-380, 0, -240]},
+    'Lake': {position: [-30, 0, 260], target: [-200, 0, 120]},
+} as const
+type ViewName = keyof typeof views
+
+function setView(name: ViewName) {
+    const v = views[name]
+    const cam = viewer.scene.mainCamera
+    const p = new Vector3(...v.position), t = new Vector3(...v.target)
+    // views given at ground level stand on it
+    if (v.position[1] === 0) p.y = height(p.x, p.z) + 3
+    if (v.target[1] === 0) t.y = height(t.x, t.z) + 4
+    cam.position.copy(p)
+    cam.target.copy(t)
+    cam.setDirty()
+}
+
+/** The benchmark's path: over the valley, down the road through the village, along the lake, into the forest */
+function flightPath() {
+    const pts = [[420, 190, 470], [250, 60, 120], [190, 0, -10], [80, 0, 10], [-40, 0, 80], [-120, 0, 260], [-260, 0, -40], [-380, 0, -200], [-250, 140, -420]]
+    return new CatmullRomCurve3(pts.map(([x, y, z]) => new Vector3(x, y === 0 ? height(x, z) + 6 : y, z)))
+}
+
+interface BenchRow {
+    config: string
+    batches: number
+    draws: number
+    triangles: number
+    cpu: number
+    gpu?: number
+    frame: number
+    fps: number
+}
+
+async function benchmark(frames: number, onProgress: (s: string) => void): Promise<BenchRow[]> {
+    const rm = viewer.renderManager
+    const renderer = rm.renderer
+    const gl = renderer.getContext() as WebGL2RenderingContext
+    const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2') as {TIME_ELAPSED_EXT: number, GPU_DISJOINT_EXT: number} | null
+    const batching = viewer.getPlugin(RenderBatchingPlugin)!
+    const perf = viewer.getPlugin(PerfPanelPlugin)!
+    const path = flightPath()
+    const cam = viewer.scene.mainCamera
+    const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+    const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+    const rows: BenchRow[] = []
+    const before = {batching: batching.enabled, post: postEnabled}
+    for (const [b, p] of [[true, true], [false, true], [true, false], [false, false]] as const) {
+        const config = `batching ${b ? 'on' : 'off'}, post ${p ? 'on' : 'off'}`
+        onProgress(config + '…')
+        batching.enabled = b
+        setPost(p)
+        for (let i = 0; i < 6; i++) {
+            viewer.setDirty()
+            await sleep(60)
+        }
+        const cpu: number[] = [], frame: number[] = [], gpu: number[] = [], draws: number[] = [], tris: number[] = []
+        const queries: WebGLQuery[] = []
+        for (let i = -5; i < frames; i++) {
+            const t = Math.max(0, i) / frames
+            cam.position.copy(path.getPointAt(t))
+            cam.target.copy(path.getPointAt(Math.min(1, t + 0.02)))
+            cam.target.y -= 2
+            cam.setDirty()
+            rm.reset()
+            const q = timer && i >= 0 ? gl.createQuery() : null
+            if (q) gl.beginQuery(timer!.TIME_ELAPSED_EXT, q)
+            const t0 = performance.now()
+            viewer.dispatchEvent({type: 'preRender', target: viewer})
+            rm.render(viewer.scene, true)
+            viewer.dispatchEvent({type: 'postRender', target: viewer})
+            const t1 = performance.now()
+            if (q) {
+                gl.endQuery(timer!.TIME_ELAPSED_EXT)
+                queries.push(q)
+            }
+            gl.finish()
+            const t2 = performance.now()
+            if (i < 0) continue
+            cpu.push(t1 - t0)
+            frame.push(t2 - t0)
+            draws.push(perf.stats.drawCalls)
+            tris.push(perf.stats.triangles)
+            // let the page breathe every 10 frames
+            if (i % 10 === 9) await sleep(0)
+        }
+        if (timer) {
+            await sleep(100)
+            const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT)
+            for (const q of queries) {
+                if (!disjoint && gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) gpu.push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6)
+                gl.deleteQuery(q)
+            }
+        }
+        const f = median(frame)
+        rows.push({config, batches: batching.batchCount, draws: Math.round(median(draws)), triangles: Math.round(median(tris)), cpu: median(cpu), gpu: gpu.length ? median(gpu) : undefined, frame: f, fps: 1000 / f})
+    }
+    batching.enabled = before.batching
+    setPost(before.post)
+    setView('Valley')
+    return rows
+}
+
+// endregion
+
+let postEnabled = true
+/** The card's Post-processing checkbox */
+const postState = {on: true}
+const postPlugins: {enabled: boolean}[] = []
+function setPost(on: boolean) {
+    postEnabled = on
+    postState.on = on
+    for (const p of postPlugins) p.enabled = on
+    viewer.setDirty()
+}
+
+async function init() {
+    viewer.addPluginSync(new PerfPanelPlugin({position: 'bottom-left', collapsed: false,
+        // in the e2e test the card measures out of sight: its numbers change every frame
+        container: window.TESTING ? document.body.appendChild(Object.assign(document.createElement('div'), {hidden: true})) : undefined}))
+    const batching = viewer.addPluginSync(new RenderBatchingPlugin(startBatching))
+    batching.chunksPerAxis = 6
+    postPlugins.push(viewer.getPlugin(GBufferPlugin)!, viewer.addPluginSync(SSAOPlugin), viewer.addPluginSync(SSReflectionPlugin), viewer.addPluginSync(BloomPlugin), viewer.addPluginSync(TemporalAAPlugin))
+    const bloom = viewer.getPlugin(BloomPlugin)!
+    bloom.pass!.intensity = 0.15
+    setPost(startPost)
+
+    const cam = viewer.scene.mainCamera
+    cam.autoNearFar = false
+    cam.near = 0.5
+    cam.far = 3000
+    cam.fov = 50
+    cam.setDirty()
+
+    await viewer.setEnvironmentMap('https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/hilly_terrain_01_puresky_2k.hdr', {setBackground: true})
+    viewer.scene.environmentIntensity = 0.9
+    viewer.scene.fog = new FogExp2('#b9c9d8', 0.0011)
+
+    const sun = new DirectionalLight2('#fff1dc', 3.2)
+    sun.position.set(-0.55, 0.62, 0.45).multiplyScalar(500)
+    sun.lookAt(0, 0, 0)
+    sun.castShadow = true
+    sun.name = 'Sun'
+    viewer.scene.addObject(sun)
+    const csm = viewer.getPlugin(CascadedShadowsPlugin)!
+    csm.maxFar = 700
+    csm.setLightParams({cascades: 4, shadowMapSize: 2048, lightMargin: 250, lightFar: 2000})
+
+    const t0 = performance.now()
+    const names = Object.keys(models) as ModelName[]
+    const loaded = await Promise.all(names.map(n => viewer.load<IObject3D>(models[n], {autoScale: false, autoCenter: false})))
+    const protos = {} as Record<ModelName, IObject3D>
+    names.forEach((n, i) => {
+        const o = loaded[i]!
+        o.removeFromParent()
+        protos[n] = o
+    })
+    const loadMs = performance.now() - t0
+
+    const t1 = performance.now()
+    // a tiled ground texture for detail, under the colours of the terrain (Poly Haven, CC0)
+    const tex = 'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/aerial_grass_rock/aerial_grass_rock_'
+    const [map, normalMap] = await Promise.all([viewer.load<ITexture>(tex + 'diff_2k.jpg'), viewer.load<ITexture>(tex + 'nor_gl_2k.jpg')])
+    for (const t of [map!, normalMap!]) {
+        t.wrapS = t.wrapT = RepeatWrapping
+        t.repeat.set(WORLD / 8, WORLD / 8)
+        t.anisotropy = 8
+        t.needsUpdate = true
+    }
+    map!.colorSpace = SRGBColorSpace
+    for (const o of makeTerrain({map: map!, normalMap: normalMap!})) viewer.scene.addObject(o)
+    const groups = await buildWorld(protos)
+    const buildMs = performance.now() - t1
+    const t2 = performance.now()
+    for (const g of groups) viewer.scene.addObject(g, {autoScale: false, autoCenter: false})
+    const addMs = performance.now() - t2
+    setView('Valley')
+
+    const stats = {
+        objects: counts.objects, meshes: counts.meshes, load: Math.round(loadMs), build: Math.round(buildMs), add: Math.round(addMs),
+    }
+    ;(window as any).worldStats = stats
+
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    ui.setupPluginUi(RenderBatchingPlugin, {expanded: true})
+    ui.setupPluginUi(PerfPanelPlugin)
+    ui.setupPluginUi(CascadedShadowsPlugin)
+
+    // the card: settings, views, the benchmark and its results, credits
+    const results = document.createElement('div')
+    results.className = 'rbw-results'
+    const style = document.createElement('style')
+    style.textContent = `.rbw-results table{border-collapse:collapse;font:11px/1.35 system-ui,sans-serif;width:100%;margin-top:4px}
+        .rbw-results th,.rbw-results td{padding:2px 4px;text-align:right;border-bottom:1px solid #8883}.rbw-results th:first-child,.rbw-results td:first-child{text-align:left}
+        .rbw-results p,.rbw-credits{font:11px/1.4 system-ui,sans-serif;margin:4px 0;opacity:.85}.rbw-credits a{color:inherit}`
+    document.head.appendChild(style)
+    const info = document.createElement('p')
+    info.textContent = `${stats.objects.toLocaleString()} objects, ${stats.meshes.toLocaleString()} meshes (size ${sizeName}). Loaded in ${stats.load} ms, placed in ${stats.build} ms, added in ${stats.add} ms.`
+    results.appendChild(info)
+    const table = document.createElement('div')
+    results.appendChild(table)
+    const creditsEl = document.createElement('div')
+    creditsEl.className = 'rbw-credits'
+    creditsEl.innerHTML = 'Assets: ' + credits.map(([what, who, url, lic]) => `<a href="${url}" target="_blank" rel="noopener">${what}</a> by ${who}, ${lic}`).join('; ')
+    const state = {size: sizeName, frames: 60, running: false}
+    const showRows = (rows: BenchRow[]) => {
+        const f = (x: number | undefined, d = 1) => x === undefined ? '–' : x.toFixed(d)
+        table.innerHTML = `<table><tr><th></th><th>draws</th><th>tris</th><th>CPU ms</th><th>GPU ms</th><th>frame ms</th><th>fps</th></tr>${
+            rows.map(r => `<tr><td>${r.config}</td><td>${r.draws.toLocaleString()}</td><td>${(r.triangles / 1e6).toFixed(1)} M</td><td>${f(r.cpu)}</td><td>${f(r.gpu)}</td><td>${f(r.frame)}</td><td>${f(r.fps, 0)}</td></tr>`).join('')
+        }</table><p>Median of ${state.frames} frames along the same path. CPU: preRender to postRender, without waiting for the GPU. GPU: timer query (Chrome, where available). Frame: until the GPU is done (gl.finish).</p>`
+        ;(window as any).benchmarkRows = rows
+    }
+    createExampleCard(viewer, {
+        description: [
+            'An open world assembled at runtime from separate copies of catalog models, as a level editor or a game spawns it. RenderBatchingPlugin draws the copies of each part as one instanced draw per chunk.',
+            'Benchmark flies the same path four times, with batching and post-processing (SSAO, SSR, bloom, TAA) on and off.',
+        ],
+        actions: [
+            {type: 'dropdown', label: 'Size', property: [state, 'size'], children: Object.keys(sizes).map(s => ({label: s, value: s})), onChange: () => {
+                const url = new URL(location.href)
+                url.searchParams.set('size', state.size)
+                location.href = url.toString()
+            }},
+            {type: 'checkbox', label: 'Batching', property: [batching, 'enabled']},
+            {type: 'checkbox', label: 'Post-processing', property: [postState, 'on'], onChange: () => setPost(postState.on)},
+            {type: 'folder', label: 'Views', children: (Object.keys(views) as ViewName[]).map(v => ({type: 'button', label: v, value: () => setView(v)}))},
+            {type: 'button', label: 'Benchmark', value: async() => {
+                if (state.running) return
+                state.running = true
+                try {
+                    showRows(await benchmark(state.frames, s => table.textContent = 'Running: ' + s))
+                } finally {
+                    state.running = false
+                }
+            }},
+        ],
+        content: [results, creditsEl],
+    })
+}
+
+_testStart()
+init().finally(_testFinish)

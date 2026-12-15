@@ -30,8 +30,8 @@ interface Batch {
     mesh: InstancedMesh
     members: IObject3D[]
     mirrored: boolean
-    /** The world matrices the instances were set from, 16 numbers per member */
-    last: Float32Array
+    /** The world matrices the instances were set from, 16 numbers per member (float64, as Matrix4.elements) */
+    last: Float64Array
 }
 
 const mirror = new Matrix4().makeScale(-1, 1, 1)
@@ -58,6 +58,8 @@ const tempSphere = new Sphere()
  * - The key: the material, the geometry, whether the mesh is mirrored (a negative scale), `castShadow`,
  *   `receiveShadow`, `renderOrder`, the layers, `frustumCulled` and the chunk.
  * - GPU picking draws the meshes themselves (`renderer.userData.drawProxiedObjects`).
+ * - A subtree that the batches draw whole (a placed copy of a model) is marked `proxiedSubtree`: the renderer, the shadow
+ *   maps and the G-buffer pass skip it instead of walking each of its objects.
  *
  * @category Plugins
  */
@@ -156,6 +158,19 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         viewer.scene.addEventListener('materialChanged', this._onSceneChange)
         viewer.scene.addEventListener('geometryChanged', this._onSceneChange)
         viewer.addEventListener('preRender', this._onPreRender)
+        // the instances follow their meshes in the first render of a frame, after three.js updated the world matrices
+        // (scene.onBeforeRender comes right after scene.updateMatrixWorld in WebGLRenderer.render)
+        const scene = viewer.scene
+        const before = scene.onBeforeRender
+        this._sceneBeforeRender = before
+        scene.onBeforeRender = (...args) => {
+            if (this._syncPending) {
+                this._syncPending = false
+                this._sync()
+            }
+            return before.apply(scene, args)
+        }
+        this._hookedBeforeRender = scene.onBeforeRender
         viewer.forPlugin<AViewerPluginSync>('Picking', (p) => {
             p.addEventListener('selectedObjectChanged' as any, this._onSceneChange)
         }, (p) => {
@@ -169,6 +184,9 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         viewer.scene.removeEventListener('materialChanged', this._onSceneChange)
         viewer.scene.removeEventListener('geometryChanged', this._onSceneChange)
         viewer.removeEventListener('preRender', this._onPreRender)
+        if (this._sceneBeforeRender && viewer.scene.onBeforeRender === this._hookedBeforeRender) viewer.scene.onBeforeRender = this._sceneBeforeRender
+        this._sceneBeforeRender = this._hookedBeforeRender = undefined
+        this._syncPending = false
         // the selection listener: forPlugin unmounts it when this plugin is removed
         this._clear()
         this.root.removeFromParent()
@@ -180,6 +198,11 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         super.dispose()
     }
 
+    private _sceneBeforeRender?: Object3D['onBeforeRender']
+    private _hookedBeforeRender?: Object3D['onBeforeRender']
+    /** Sync the instances in the next scene.onBeforeRender */
+    private _syncPending = false
+
     private _onSceneChange = () => {
         this._needsCheck = true
     }
@@ -190,8 +213,8 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
 
     /**
      * Brings the batches up to date: after a change, the groups are compared with the batches and the batches that
-     * changed are built again; then the instances follow the world matrices of their meshes. Called before each render
-     * of the viewer.
+     * changed are built again; then, in the first render (after three.js updated the world matrices), the instances
+     * follow the world matrices of their meshes. Called before each render of the viewer.
      */
     update() {
         const viewer = this._viewer
@@ -204,12 +227,13 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             }
             return
         }
-        viewer.scene.updateMatrixWorld()
         if (this._needsCheck) {
             this._needsCheck = false
+            // the keys read the world matrices (chunk, mirror): up to date for the changes since the last render
+            viewer.scene.updateMatrixWorld()
             this._build(this._groups())
         }
-        this._sync()
+        this._syncPending = true
     }
 
     /** The meshes to batch, by key, in scene order. A key with too few meshes is left out. */
@@ -293,6 +317,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         }
         this._batches = keep
         for (const [key, members] of groups) this._batches.push(this._makeBatch(key, members))
+        this._markSubtrees()
         this.dispatchEvent({type: 'rebuild', batches: this._batches.length, objects: this.batchedCount})
         this.uiConfig?.uiRefresh?.(true, 'postFrame')
     }
@@ -313,7 +338,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         const mirrored = first.matrixWorld.determinant() < 0
         mesh.matrixAutoUpdate = false
         if (mirrored) mesh.matrix.copy(mirror)
-        const batch: Batch = {key, mesh, members, mirrored, last: new Float32Array(members.length * 16)}
+        const batch: Batch = {key, mesh, members, mirrored, last: new Float64Array(members.length * 16)}
         for (let i = 0; i < members.length; i++) {
             this._setInstance(batch, i)
             members[i].drawnBy = mesh
@@ -360,6 +385,47 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         }
     }
 
+    /** The objects marked with `proxiedSubtree` */
+    private _proxiedRoots: IObject3D[] = []
+
+    /**
+     * Marks the largest subtrees that the batches draw whole with `proxiedSubtree` (three-modded), so the renderer and
+     * the G-buffer pass skip them instead of walking every object in them: a placed copy of a model, a group of copies.
+     * Such a subtree is visible, and every object in it is a mesh drawn by a batch of this plugin or a plain object
+     * (no light, camera, LOD, sprite, line or points, and nothing hidden, which could be shown without an event).
+     */
+    protected _markSubtrees() {
+        for (const o of this._proxiedRoots) o.proxiedSubtree = false
+        this._proxiedRoots = []
+        const viewer = this._viewer
+        if (!viewer || !this._batches.length) return
+        const ours = new Set<Object3D>(this._batches.map(b => b.mesh))
+        // whether o's whole subtree is drawn by the batches; marks the children that are, when o is not
+        const whole = (o: Object3D): boolean => {
+            const m = o as IObject3D
+            let self: boolean
+            if (!o.visible) self = false
+            else if (m.isMesh) self = !!m.drawnBy && ours.has(m.drawnBy)
+            else self = !(m.isLight || (o as any).isCamera || (o as any).isLOD || m.isLine || m.isPoints || (o as any).isSprite || m.isDrawProxy)
+            let all = self
+            const full: IObject3D[] = []
+            for (const c of o.children) {
+                if (whole(c)) full.push(c as IObject3D)
+                else all = false
+            }
+            if (!all) for (const c of full) if (c.children.length) {
+                c.proxiedSubtree = true
+                this._proxiedRoots.push(c)
+            }
+            return all
+        }
+        const root = viewer.scene.modelRoot
+        if (whole(root) && root.children.length) {
+            root.proxiedSubtree = true
+            this._proxiedRoots.push(root)
+        }
+    }
+
     private _removeBatch(b: Batch) {
         for (const o of b.members) if (o.drawnBy === b.mesh) o.drawnBy = null
         b.mesh.removeFromParent()
@@ -370,6 +436,8 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     private _clear() {
         for (const b of this._batches) this._removeBatch(b)
         this._batches = []
+        for (const o of this._proxiedRoots) o.proxiedSubtree = false
+        this._proxiedRoots = []
         this._needsCheck = true
     }
 

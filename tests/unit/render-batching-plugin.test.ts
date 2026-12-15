@@ -213,6 +213,43 @@ describe('RenderBatchingPlugin', {timeout}, () => {
         expect(meshes[2].drawnBy).not.toBe(meshes[0].drawnBy)
     })
 
+    test('still meshes are not uploaded again; a move is synced in the scene\'s onBeforeRender, after three.js updates the world matrices', () => {
+        const {viewer, modelRoot} = makeViewer()
+        const g = triangleGeometry()
+        const m = new tp.PhysicalMaterial()
+        const meshes = [0, 1, 2].map(i => mesh(g, m, i))
+        // a rotation whose matrix has values that float32 cannot hold
+        meshes.forEach(o => o.rotation.set(0.1, 0.2, 0.3))
+        modelRoot.add(...meshes)
+        const p = makePlugin(viewer)
+        viewer.scene.updateMatrixWorld(true)
+        p.update = tp.RenderBatchingPlugin.prototype.update // as in a viewer
+        // the three.js here has Object3D.drawnBy (three-modded with repalash/three.js-modded#34)
+        expect(tp.RenderBatchingPlugin.supported).toBe(true)
+        {
+            const render = () => {
+                p.update() // preRender
+                viewer.scene.updateMatrixWorld() // WebGLRenderer.render
+                viewer.scene.onBeforeRender({}, viewer.scene, {}, null)
+            }
+            render()
+            const batch = meshes[0].drawnBy as any
+            const version = batch.instanceMatrix.version
+            render()
+            render()
+            expect(batch.instanceMatrix.version).toBe(version)
+            meshes[2].position.x = 7
+            render()
+            expect(batch.instanceMatrix.version).toBe(version + 1)
+            markMembers(p)
+            // the instance buffer is float32
+            expect(drawnMatrix(meshes[2]).elements.every((v, k) => Math.abs(v - meshes[2].matrixWorld.elements[k]) < 1e-5)).toBe(true)
+            p.onRemove(viewer)
+            // the scene's own onBeforeRender is back
+            expect(viewer.scene.onBeforeRender).toBe(Object3D.prototype.onBeforeRender)
+        }
+    })
+
     test('a change rebuilds only the batches whose meshes changed', () => {
         const {viewer, modelRoot} = makeViewer()
         const g1 = triangleGeometry(), g2 = triangleGeometry()
@@ -259,6 +296,54 @@ describe('RenderBatchingPlugin', {timeout}, () => {
         p.chunkMode = 'none'
         step(p, viewer)
         expect(p.batchCount).toBe(1)
+    })
+
+    test('the largest subtrees that the batches draw whole are marked proxiedSubtree; a light, an unbatched mesh or a selection unmarks them', () => {
+        const {viewer, modelRoot, selected} = makeViewer()
+        const trunk = triangleGeometry(), leaves = triangleGeometry()
+        const bark = new tp.PhysicalMaterial(), leaf = new tp.PhysicalMaterial()
+        // a placed copy of a two-mesh model, as a model root with two meshes
+        const tree = (x: number) => {
+            const o = new Object3D()
+            o.position.x = x
+            o.add(mesh(trunk, bark), mesh(leaves, leaf))
+            return o
+        }
+        const forest = new Object3D()
+        const trees = [0, 1, 2, 3].map(i => tree(i * 3))
+        forest.add(...trees)
+        const lamp = new Object3D()
+        ;(lamp as any).isLight = true
+        modelRoot.add(forest, lamp)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        // the model root has a light: the forest is the largest subtree drawn whole
+        expect(forest.proxiedSubtree).toBe(true)
+        expect(modelRoot.proxiedSubtree).toBe(false)
+        expect(trees.some(t => t.proxiedSubtree)).toBe(false)
+        // without the light, the whole model root
+        lamp.removeFromParent()
+        step(p, viewer)
+        expect(modelRoot.proxiedSubtree).toBe(true)
+        expect(forest.proxiedSubtree).toBe(false)
+        // a unique mesh in the forest is drawn by itself: the trees are marked one by one
+        const unique = mesh(triangleGeometry(), bark)
+        forest.add(unique)
+        step(p, viewer)
+        expect(modelRoot.proxiedSubtree).toBe(false)
+        expect(forest.proxiedSubtree).toBe(false)
+        expect(trees.every(t => t.proxiedSubtree)).toBe(true)
+        // a selected tree is drawn by itself (the outline): not marked
+        selected.push(trees[1])
+        step(p, viewer)
+        expect(trees[1].proxiedSubtree).toBe(false)
+        expect(trees[1].children.every(c => !c.drawnBy)).toBe(true)
+        expect(trees[0].proxiedSubtree).toBe(true)
+        // removed: no marks left
+        p.onRemove(viewer)
+        let marked = 0
+        modelRoot.traverse(o => { if (o.proxiedSubtree) marked++ })
+        expect(marked).toBe(0)
     })
 
     test('disabled, or removed: no batch, no drawnBy, the group leaves the scene', () => {

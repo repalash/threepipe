@@ -589,6 +589,11 @@ export interface IObject3D<
      * is set.
      */
     isDrawProxy?: boolean
+    /**
+     * three-modded: this object and everything under it is drawn by proxies (see {@link drawnBy}); the renderer and the
+     * G-buffer pass do not walk it, unless `renderer.userData.drawProxiedObjects` is set. Set by `RenderBatchingPlugin`.
+     */
+    proxiedSubtree?: boolean
 
     /**
      * @internal - store for the actual material. see also {@link currentMaterial}
