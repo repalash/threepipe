@@ -189,3 +189,33 @@ describe('review fixes (#367, ninth pass)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#367, tenth pass)', () => {
+    test('a saved volume keeps the frame it was turned by: a field shown later is slanted the same after loading', async() => {
+        const {VOLUME_GLTF_EXTENSION, volumeGLTFExtension} = await import('../../plugins/volume/src/gltf')
+        const mk = (name: string, i: number[], j: number[], k: number[]) => {
+            const d = new VolumeData({data: new Uint8Array(4 * 5 * 6), size: [4, 5, 6], spacing: [0.7, 1.1, 2.5], name, units: 'm'})
+            d.direction = axes(i, j, k)
+            d.filePath = `https://example.com/${name}.nii`
+            return d
+        }
+        const a = mk('a', [1, 0, 0], [0, 1, 0], [0, 0, 1])
+        const b = mk('b', [0, 1, 0], [-1, 0, 0], [0, r, r])
+        const o = new VolumeObject([a, b], {unitScale: 1}) // turned by a
+        o.activeField = 'b' // shown without turning again
+        expect(o.boxShear.equals(new Matrix3())).toBe(false)
+        const nodeDef: any = {}
+        volumeGLTFExtension.export({extensionsUsed: {}} as any).writeNode(o as any, nodeDef)
+        o.updateMatrix()
+        // loaded again: the active field's file, then the saved node's settings and transform
+        const b2 = mk('b', [0, 1, 0], [-1, 0, 0], [0, r, r])
+        const loaded = new VolumeObject(b2, {unitScale: 1})
+        const saved = new VolumeObject()
+        saved.matrix.copy(o.matrix)
+        saved.userData.__volumeSettings = JSON.parse(JSON.stringify(nodeDef.extensions[VOLUME_GLTF_EXTENSION]))
+        loaded._copyFromEmbedded(saved as any)
+        expect(loaded.boxShear.toArray().map(v => +v.toFixed(12))).toEqual(o.boxShear.toArray().map(v => +v.toFixed(12)))
+        expect(loaded.quaternion.angleTo(o.quaternion)).toBeLessThan(1e-9)
+        for (const x of [o, loaded, saved]) x.dispose()
+    })
+})

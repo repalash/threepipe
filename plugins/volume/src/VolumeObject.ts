@@ -210,6 +210,14 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     private _frameDirection?: Matrix3
 
     /**
+     * The direction ({@link VolumeData.direction}) of the field {@link applyOrientation} turned the object by: the
+     * frame a field shown later is slanted in ({@link boxShear}). Saved with the volume, with its rotation.
+     */
+    get frameDirection(): Matrix3 | undefined {
+        return this._frameDirection
+    }
+
+    /**
      * Resize the box to the physical size of the field the material shows ({@link shownField}), slanted by
      * {@link boxShear}.
      */
@@ -317,6 +325,10 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             this.unitScale = saved.unitScale || 0
             // the saved rotation is restored above; only name the orientation (the default when none was saved)
             this.orientation = saved.orientation || 'anatomical'
+            // the frame the saved rotation turned it by: the box of a field other than that one is slanted in it (an
+            // old save has none: the loaded field's)
+            const frame = saved.frameDirection
+            if (Array.isArray(frame) && frame.length === 9) this._frameDirection = new Matrix3().fromArray(frame)
             const links = (saved.fields ?? {}) as Record<string, any>
             const link = links[saved.activeField]
             const sameLink = (d: VolumeData, l: any) => d.filePath === l.filePath &&

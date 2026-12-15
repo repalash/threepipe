@@ -15,6 +15,8 @@ import type {VolumeObject} from './VolumeObject'
  *     "fields": {"density": {"filePath": "https://.../scan.nrrd", "fieldName": "", "fieldIndex": 0, "fieldDataType": "short"}},
  *     "activeField": "density",
  *     "unitScale": 0.001,
+ *     "orientation": "anatomical",
+ *     "frameDirection": [1, 0, 0, 0, 1, 0, 0, 0, 1],
  *     "material": {"type": "VolumeMaterial", "mode": "composite", "range": [...], "transferFunction": {...}, ...}
  * }}
  * ```
@@ -26,6 +28,8 @@ export interface VolumeGltfExtensionData {
     activeField: string
     unitScale?: number
     orientation?: string
+    /** {@link VolumeObject.frameDirection}, column major: the frame the saved rotation turned the object by */
+    frameDirection?: number[]
     material?: any
 }
 
@@ -74,6 +78,7 @@ const exportPlugin = (w: GLTFWriter2) => ({
             activeField: vol.activeField,
             unitScale: vol.unitScale || undefined,
             orientation: vol.orientation,
+            frameDirection: vol.frameDirection?.toArray(),
             material: vol.material.toJSON(undefined, true),
         }
         nodeDef.extensions = nodeDef.extensions || {}
