@@ -185,6 +185,7 @@ export default defineConfig({
               {text: 'Object3DGeneratorPlugin', link: 'plugin/Object3DGeneratorPlugin'},
               {text: 'GeometryGeneratorPlugin', link: 'plugin/GeometryGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
+              {text: 'HotspotUVPlugin', link: 'plugin/HotspotUVPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},

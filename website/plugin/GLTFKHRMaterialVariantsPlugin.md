@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'ShapeTubeExtrudePlugin'
-    link: './ShapeTubeExtrudePlugin'
+    text: 'HotspotUVPlugin'
+    link: './HotspotUVPlugin'
 
 next:
     text: 'SimplifyModifierPlugin'

@@ -1,0 +1,343 @@
+/**
+ * hotspotUV: maps flat islands of a geometry to the rectangles of a hotspot texture layout.
+ */
+import {beforeAll, describe, expect, test} from 'vitest'
+import {BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, PlaneGeometry, Vector3} from 'three'
+import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+// Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
+let tp: typeof import('threepipe')
+beforeAll(async() => {
+    tp = await import('threepipe')
+})
+
+// worldSize 2: A is 1 x 1 m, B is 1 x 0.5 m (2:1), C is 0.5 x 0.5 m
+const layout = (): import('threepipe').HotspotLayout => ({
+    worldSize: 2,
+    rects: [
+        {name: 'A', x: 0, y: 0, w: 0.5, h: 0.5},
+        {name: 'B', x: 0.5, y: 0, w: 0.5, h: 0.25},
+        {name: 'C', x: 0.5, y: 0.25, w: 0.25, h: 0.25},
+    ],
+})
+
+/** UV of every corner of a triangle, and its position */
+function corners(g: BufferGeometry, triangles: number[]) {
+    const uv = g.getAttribute('uv'), pos = g.getAttribute('position')
+    const res: {u: number, v: number, p: Vector3}[] = []
+    for (const t of triangles) for (let k = 0; k < 3; k++) {
+        const i = g.index ? g.index.getX(t * 3 + k) : t * 3 + k
+        res.push({u: uv.getX(i), v: uv.getY(i), p: new Vector3().fromBufferAttribute(pos, i)})
+    }
+    return res
+}
+
+/** The bounds in UV (flipY true) of a rectangle */
+function uvBounds(r: {x: number, y: number, w: number, h: number}) {
+    return {uMin: r.x, uMax: r.x + r.w, vMin: 1 - r.y - r.h, vMax: 1 - r.y}
+}
+
+function islandWithNormal(islands: import('threepipe').HotspotIsland[], n: Vector3) {
+    return islands.find(i => i.normal.distanceTo(n) < 1e-6)!
+}
+
+describe('hotspotUV', () => {
+    test('a cube: one island per face, every face on the 1 x 1 m rectangle, inside it', () => {
+        const {geometry, islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout())
+        expect(islands.length).toBe(6)
+        const b = uvBounds(layout().rects[0])
+        for (const island of islands) {
+            expect(island.rect).toBe(0)
+            expect(island.width).toBeCloseTo(1)
+            expect(island.height).toBeCloseTo(1)
+            for (const c of corners(geometry, island.triangles)) {
+                expect(c.u).toBeGreaterThanOrEqual(b.uMin - 1e-6)
+                expect(c.u).toBeLessThanOrEqual(b.uMax + 1e-6)
+                expect(c.v).toBeGreaterThanOrEqual(b.vMin - 1e-6)
+                expect(c.v).toBeLessThanOrEqual(b.vMax + 1e-6)
+            }
+        }
+    })
+
+    test('the island fills the rectangle: its corners land on the corners of the rectangle', () => {
+        const {geometry, islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout())
+        const b = uvBounds(layout().rects[0])
+        const front = islandWithNormal(islands, new Vector3(0, 0, 1))
+        const us = corners(geometry, front.triangles).map(c => c.u), vs = corners(geometry, front.triangles).map(c => c.v)
+        expect(Math.min(...us)).toBeCloseTo(b.uMin)
+        expect(Math.max(...us)).toBeCloseTo(b.uMax)
+        expect(Math.min(...vs)).toBeCloseTo(b.vMin)
+        expect(Math.max(...vs)).toBeCloseTo(b.vMax)
+    })
+
+    test('size picks the rectangle: a 0.5 m cube gets the small square', () => {
+        const {islands} = tp.hotspotUV(new BoxGeometry(0.5, 0.5, 0.5), layout())
+        expect(islands.every(i => i.rect === 2)).toBe(true)
+    })
+
+    test('aspect ratio picks the rectangle, a tall face gets the wide one turned', () => {
+        const {islands} = tp.hotspotUV(new BoxGeometry(2, 1, 0.5), layout())
+        const front = islandWithNormal(islands, new Vector3(0, 0, 1))
+        expect(front.rect).toBe(1)
+        expect(front.turns).toBe(0)
+        const side = islandWithNormal(islands, new Vector3(1, 0, 0)) // 0.5 wide, 1 tall
+        expect(side.rect).toBe(1)
+        expect(side.turns % 2).toBe(1)
+    })
+
+    test('a rectangle that cannot rotate is not turned', () => {
+        const l = layout()
+        l.rects = [{x: 0, y: 0, w: 1, h: 0.5, rotate: false}]
+        const {islands} = tp.hotspotUV(new BoxGeometry(2, 1, 0.5), l)
+        expect(islandWithNormal(islands, new Vector3(1, 0, 0)).turns).toBe(0)
+    })
+
+    test('world orientation: on walls the texture up is the world up', () => {
+        const {geometry, islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout())
+        for (const n of [new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(-1, 0, 0)]) {
+            const cs = corners(geometry, islandWithNormal(islands, n).triangles)
+            const top = cs.filter(c => c.p.y > 0), bottom = cs.filter(c => c.p.y < 0)
+            expect(Math.min(...top.map(c => c.v))).toBeGreaterThan(Math.max(...bottom.map(c => c.v)))
+        }
+    })
+
+    test('of equally good rectangles, one as it is wins over a turned one', () => {
+        const l = layout()
+        // a 2:1 rectangle, and a 1:2 one of the same size that matches a wide face as well when turned
+        l.rects = [{x: 0, y: 0, w: 0.5, h: 0.25}, {x: 0.5, y: 0, w: 0.25, h: 0.5}]
+        for (let seed = 1; seed < 20; seed++) {
+            const {islands} = tp.hotspotUV(new BoxGeometry(2, 1, 0.1), l, {seed})
+            expect(islandWithNormal(islands, new Vector3(0, 0, 1)).rect).toBe(0)
+            expect(islandWithNormal(islands, new Vector3(0, 0, 1)).turns).toBe(0)
+        }
+    })
+
+    test('floors: all get the same orientation, u along the world x', () => {
+        const {geometry, islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout())
+        const top = corners(geometry, islandWithNormal(islands, new Vector3(0, 1, 0)).triangles)
+        expect(Math.min(...top.filter(c => c.p.x > 0).map(c => c.u))).toBeGreaterThan(Math.max(...top.filter(c => c.p.x < 0).map(c => c.u)))
+    })
+
+    test('the texture is not mirrored: seen from the front, u goes right', () => {
+        const {geometry, islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout())
+        // front (+z): right is +x; back (-z): right is -x
+        const front = corners(geometry, islandWithNormal(islands, new Vector3(0, 0, 1)).triangles)
+        expect(Math.min(...front.filter(c => c.p.x > 0).map(c => c.u))).toBeGreaterThan(Math.max(...front.filter(c => c.p.x < 0).map(c => c.u)))
+        const back = corners(geometry, islandWithNormal(islands, new Vector3(0, 0, -1)).triangles)
+        expect(Math.min(...back.filter(c => c.p.x < 0).map(c => c.u))).toBeGreaterThan(Math.max(...back.filter(c => c.p.x > 0).map(c => c.u)))
+    })
+
+    test('a mirroring matrix does not mirror the texture', () => {
+        const matrix = new Matrix4().makeScale(-1, 1, 1)
+        const {geometry, islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix})
+        // the local +z face is still the world +z face, its right (world +x) is local -x
+        const front = corners(geometry, islandWithNormal(islands, new Vector3(0, 0, 1)).triangles)
+        expect(Math.min(...front.filter(c => c.p.x < 0).map(c => c.u))).toBeGreaterThan(Math.max(...front.filter(c => c.p.x > 0).map(c => c.u)))
+    })
+
+    test('the matrix scale counts for the size', () => {
+        const matrix = new Matrix4().makeScale(0.5, 0.5, 0.5)
+        const {islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix})
+        expect(islands.every(i => i.rect === 2)).toBe(true)
+    })
+
+    test('shared vertices are split at the island borders, every triangle keeps its positions', () => {
+        const input = new BoxGeometry(1, 1, 1)
+        input.deleteAttribute('normal')
+        input.deleteAttribute('uv')
+        const welded = mergeVertices(input)
+        expect(welded.getAttribute('position').count).toBe(8)
+        const {geometry, islands} = tp.hotspotUV(welded, layout())
+        expect(islands.length).toBe(6)
+        expect(geometry.getAttribute('position').count).toBe(24)
+        expect(geometry.index!.count).toBe(welded.index!.count)
+        const a = new Vector3(), b = new Vector3()
+        for (let i = 0; i < welded.index!.count; i++) {
+            a.fromBufferAttribute(welded.getAttribute('position'), welded.index!.getX(i))
+            b.fromBufferAttribute(geometry.getAttribute('position'), geometry.index!.getX(i))
+            expect(b.distanceTo(a)).toBe(0)
+        }
+    })
+
+    test('a subdivided plane is one island', () => {
+        const {islands} = tp.hotspotUV(new PlaneGeometry(1, 1, 4, 4), layout())
+        expect(islands.length).toBe(1)
+        expect(islands[0].triangles.length).toBe(32)
+    })
+
+    test('a cylinder: one island per side facet, and the caps', () => {
+        const {islands} = tp.hotspotUV(new CylinderGeometry(1, 1, 1, 16), layout())
+        expect(islands.length).toBe(16 + 2)
+        const sides = islands.filter(i => Math.abs(i.normal.y) < 0.5)
+        expect(sides.length).toBe(16)
+        for (const s of sides) expect(s.height).toBeCloseTo(1)
+    })
+
+    test('materialIndices: only those groups are mapped, the others keep their UVs', () => {
+        const input = new BoxGeometry(1, 1, 1) // groups 0..5, one per face, +x is group 0
+        const {geometry, islands} = tp.hotspotUV(input, layout(), {materialIndices: [0]})
+        expect(islands.length).toBe(1)
+        expect(islands[0].normal.x).toBeCloseTo(1)
+        const oldUv = input.getAttribute('uv'), newUv = geometry.getAttribute('uv')
+        for (let i = 6; i < input.index!.count; i++) { // the triangles of the other faces
+            const o = input.index!.getX(i), n = geometry.index!.getX(i)
+            expect(newUv.getX(n)).toBe(oldUv.getX(o))
+            expect(newUv.getY(n)).toBe(oldUv.getY(o))
+        }
+        expect(geometry.groups).toEqual(input.groups)
+    })
+
+    test('flipY false: v counts from the top of the image', () => {
+        const a = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout()).geometry.getAttribute('uv')
+        const b = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {flipY: false}).geometry.getAttribute('uv')
+        for (let i = 0; i < a.count; i++) {
+            expect(b.getX(i)).toBeCloseTo(a.getX(i))
+            expect(b.getY(i)).toBeCloseTo(1 - a.getY(i))
+        }
+    })
+
+    test('padding insets the rectangles', () => {
+        const {geometry} = tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {padding: 0.01})
+        const uv = geometry.getAttribute('uv')
+        const b = uvBounds(layout().rects[0])
+        const us = Array.from({length: uv.count}, (_, i) => uv.getX(i)), vs = Array.from({length: uv.count}, (_, i) => uv.getY(i))
+        expect(Math.min(...us)).toBeCloseTo(b.uMin + 0.01)
+        expect(Math.max(...us)).toBeCloseTo(b.uMax - 0.01)
+        expect(Math.min(...vs)).toBeCloseTo(b.vMin + 0.01)
+        expect(Math.max(...vs)).toBeCloseTo(b.vMax - 0.01)
+    })
+
+    test('equal rectangles are picked at random, the same seed gives the same UVs', () => {
+        const l = layout()
+        l.rects = [{x: 0, y: 0, w: 0.5, h: 0.5}, {x: 0.5, y: 0, w: 0.5, h: 0.5}, {x: 0, y: 0.5, w: 0.5, h: 0.5}, {x: 0.5, y: 0.5, w: 0.5, h: 0.5}]
+        const geometry = new CylinderGeometry(1, 1, 1, 32)
+        const picks = (seed: number) => tp.hotspotUV(geometry, l, {seed}).islands.map(i => i.rect)
+        expect(picks(7)).toEqual(picks(7))
+        expect(new Set(picks(7)).size).toBeGreaterThan(1)
+        expect(picks(7)).not.toEqual(picks(8))
+    })
+
+    test('a non-indexed geometry stays non-indexed, vertex for vertex', () => {
+        const input = new BoxGeometry(1, 1, 1).toNonIndexed()
+        const {geometry} = tp.hotspotUV(input, layout())
+        expect(geometry.index).toBeNull()
+        expect(geometry.getAttribute('position').count).toBe(input.getAttribute('position').count)
+        expect(Array.from(geometry.getAttribute('position').array)).toEqual(Array.from(input.getAttribute('position').array))
+    })
+
+    test('tangents are computed again for the new UVs', () => {
+        const input = new BoxGeometry(1, 1, 1)
+        input.computeTangents()
+        const {geometry} = tp.hotspotUV(input, layout())
+        const tangent = geometry.getAttribute('tangent')
+        expect(tangent.count).toBe(geometry.getAttribute('position').count)
+        // on the front face, u goes along +x, so the tangent is +x
+        const i = geometry.index!.getX(islandWithNormal(tp.hotspotUV(input, layout()).islands, new Vector3(0, 0, 1)).triangles[0] * 3)
+        expect(tangent.getX(i)).toBeCloseTo(1)
+    })
+
+    test('the input geometry is not changed', () => {
+        const input = new BoxGeometry(1, 1, 1)
+        const before = Array.from(input.getAttribute('uv').array)
+        tp.hotspotUV(input, layout())
+        expect(Array.from(input.getAttribute('uv').array)).toEqual(before)
+    })
+
+    test('an empty layout or a world size of 0 throws', () => {
+        expect(() => tp.hotspotUV(new BoxGeometry(), {rects: []})).toThrow()
+        expect(() => tp.hotspotUV(new BoxGeometry(), {...layout(), worldSize: 0})).toThrow()
+    })
+
+    test('mapping uv1 keeps the tangents of uv', () => {
+        const input = new BoxGeometry(1, 1, 1)
+        input.computeTangents()
+        input.setAttribute('uv1', input.getAttribute('uv').clone())
+        const {geometry} = tp.hotspotUV(input, layout(), {uvAttribute: 'uv1'})
+        // vertex by vertex, through the index (the new vertices are numbered in the order the index uses them)
+        for (const name of ['uv', 'tangent']) {
+            const before = input.getAttribute(name), after = geometry.getAttribute(name)
+            for (let i = 0; i < input.index!.count; i++) {
+                const o = input.index!.getX(i), n = geometry.index!.getX(i)
+                for (let c = 0; c < before.itemSize; c++) expect(after.getComponent(n, c)).toBe(before.getComponent(o, c))
+            }
+        }
+    })
+
+    test('minAreaRectAxis finds the side of a turned rectangle', () => {
+        const c = Math.cos(0.3), s = Math.sin(0.3)
+        const pts: [number, number][] = [[0, 0], [2, 0], [2, 1], [0, 1], [1, 0.5]].map(([x, y]) => [x * c - y * s, x * s + y * c])
+        const [ax, ay] = tp.minAreaRectAxis(pts)
+        // parallel to (c, s) or to (-s, c)
+        expect(Math.max(Math.abs(ax * c + ay * s), Math.abs(-ax * s + ay * c))).toBeCloseTo(1)
+    })
+})
+
+describe('HotspotUVPlugin', () => {
+    function setup() {
+        const plugin = new tp.HotspotUVPlugin()
+        const records: {undo: ()=>void, redo: ()=>void}[] = []
+        plugin.undoManager = {record: (c: any) => records.push(c)} as any
+        return {plugin, records}
+    }
+
+    test('maps the meshes whose material has a layout, in place, and undo restores the geometry', () => {
+        const {plugin, records} = setup()
+        const material = new tp.PhysicalMaterial()
+        plugin.setLayout(material, layout())
+        expect(material.userData.hotspotLayout.rects.length).toBe(3)
+        const geometry = new tp.BoxGeometry(1, 1, 1)
+        const mesh = new tp.Mesh2(geometry, material)
+        const other = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial()) // no layout
+        const root = new tp.Object3D2()
+        root.add(mesh, other)
+        const uvBefore = geometry.getAttribute('uv')
+        const otherUv = other.geometry.getAttribute('uv')
+
+        expect(plugin.apply(root)).toBe(1)
+        expect(mesh.geometry).toBe(geometry)
+        expect(geometry.getAttribute('uv')).not.toBe(uvBefore)
+        expect(other.geometry.getAttribute('uv')).toBe(otherUv)
+        const uvAfter = geometry.getAttribute('uv')
+
+        expect(records.length).toBe(1)
+        records[0].undo()
+        expect(geometry.getAttribute('uv')).toBe(uvBefore)
+        records[0].redo()
+        expect(geometry.getAttribute('uv')).toBe(uvAfter)
+    })
+
+    test('uses the world transform of the mesh for the sizes', () => {
+        const {plugin} = setup()
+        const material = new tp.PhysicalMaterial()
+        plugin.setLayout(material, layout())
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), material)
+        mesh.scale.setScalar(0.5) // 0.5 m faces: the small square C, u from 0.5 to 0.75
+        plugin.apply(mesh)
+        const uv = mesh.geometry.getAttribute('uv')
+        for (let i = 0; i < uv.count; i++) expect(uv.getX(i)).toBeGreaterThanOrEqual(0.5 - 1e-6)
+    })
+
+    test('with several materials, only the triangles of the ones with a layout', () => {
+        const {plugin} = setup()
+        const hot = new tp.PhysicalMaterial(), plain = new tp.PhysicalMaterial()
+        plugin.setLayout(hot, layout())
+        const geometry = new tp.BoxGeometry(1, 1, 1) // groups 0..5
+        const materials = [hot, plain, plain, plain, plain, plain]
+        const mesh = new tp.Mesh2(geometry, materials)
+        const before = geometry.getAttribute('uv')
+        const oldIndex = geometry.index!
+        plugin.apply(mesh)
+        const uv = geometry.getAttribute('uv')
+        for (let i = 6; i < oldIndex.count; i++) {
+            expect(uv.getX(geometry.index!.getX(i))).toBe(before.getX(oldIndex.getX(i)))
+            expect(uv.getY(geometry.index!.getX(i))).toBe(before.getY(oldIndex.getX(i)))
+        }
+    })
+
+    test('a layout in the options maps every mesh, without layouts on the materials', () => {
+        const {plugin} = setup()
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial())
+        expect(plugin.apply(mesh)).toBe(0)
+        expect(plugin.apply(mesh, {layout: layout()})).toBe(1)
+    })
+})

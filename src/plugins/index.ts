@@ -113,6 +113,8 @@ export {ArchWallGeometryGenerator, type ArchWallGeometryGeneratorParams} from '.
 export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/ShapePresets'
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
+export {HotspotUVPlugin, type HotspotUVApplyOptions} from './geometry/HotspotUVPlugin'
+export {hotspotUV, minAreaRectAxis, convexHull, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'

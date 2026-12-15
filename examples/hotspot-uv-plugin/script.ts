@@ -1,0 +1,269 @@
+import {
+    _testFinish,
+    _testStart,
+    BoxGeometry,
+    BufferGeometry,
+    DirectionalLight2,
+    CanvasTexture,
+    ExtrudeGeometry,
+    HotspotLayout,
+    HotspotUVPlugin,
+    LatheGeometry,
+    LoadingScreenPlugin,
+    Mesh2,
+    PhysicalMaterial,
+    PickingPlugin,
+    Shape,
+    SRGBColorSpace,
+    ThreeViewer,
+    UndoManagerPlugin,
+    Vector2,
+    Vector3,
+} from 'threepipe'
+import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
+import {createExampleCard} from '../examples-utils/example-card.js'
+
+// The rectangles of the atlas, in 16ths of the texture (x, y from the top left, w, h). Each one is a whole concrete
+// panel with chamfered edges. The texture covers 4 x 4 m, so the big square is a 2 x 2 m panel and the 8:1 strips are
+// for the bevels and the thin sides.
+const grid: [number, number, number, number][] = [
+    [0, 0, 8, 8], [8, 0, 8, 4], [8, 4, 4, 4], [12, 4, 4, 2], [12, 6, 4, 2],
+    [0, 8, 4, 8], [4, 8, 4, 4], [4, 12, 4, 2], [4, 14, 2, 2], [6, 14, 2, 2],
+    [8, 8, 8, 1], [8, 9, 8, 1], [8, 10, 8, 2], [8, 12, 4, 4], [12, 12, 4, 2], [12, 14, 4, 1], [12, 15, 4, 1],
+]
+const SIZE = 1024
+const layout: HotspotLayout = {
+    worldSize: 4,
+    padding: 2 / SIZE,
+    rects: grid.map(([x, y, w, h], i) => ({name: String.fromCharCode(65 + i), x: x / 16, y: y / 16, w: w / 16, h: h / 16})),
+}
+
+async function init() {
+
+    const viewer = new ThreeViewer({
+        renderScale: 'auto',
+        canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
+        msaa: true,
+        plugins: [PickingPlugin, UndoManagerPlugin, LoadingScreenPlugin],
+    })
+    const hotspot = viewer.addPluginSync(HotspotUVPlugin)
+
+    await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
+    viewer.scene.setBackgroundColor('#30343b')
+    const sun = new DirectionalLight2(0xffffff, 2.5)
+    sun.position.set(-4, 8, 6)
+    viewer.scene.addObject(sun)
+
+    // One material for every mesh: the atlas maps and the layout of the atlas
+    const maps = createConcreteAtlas()
+    const labels = createLabelAtlas()
+    const material = new PhysicalMaterial({
+        name: 'Concrete hotspot',
+        map: maps.color,
+        normalMap: maps.normal,
+        roughnessMap: maps.roughness,
+        roughness: 1,
+        metalness: 0,
+    })
+    hotspot.setLayout(material, layout)
+
+    // Blockout geometry, with UVs of no use for the atlas
+    const add = (geometry: BufferGeometry, x: number, y: number, z: number, rotation = new Vector3()) => {
+        const mesh = new Mesh2(geometry, material)
+        mesh.position.set(x, y, z)
+        mesh.rotation.set(rotation.x, rotation.y, rotation.z)
+        mesh.castShadow = mesh.receiveShadow = true
+        viewer.scene.addObject(mesh)
+        return mesh
+    }
+    // floor plates
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) add(new BoxGeometry(1.96, 0.3, 1.96), (i - 1.5) * 2, -0.15, (j - 1) * 2)
+    // a frame: two posts, a beam and a sill
+    add(new BoxGeometry(0.6, 3, 0.6), -3.2, 1.5, -1.2)
+    add(new BoxGeometry(0.6, 3, 0.6), -0.2, 1.5, -1.2)
+    add(new BoxGeometry(2.4, 1.4, 0.3), -1.7, 2.1, -1.2)
+    add(new BoxGeometry(2.4, 0.4, 0.5), -1.7, 0.2, -1.2)
+    // a leaning slab
+    add(new BoxGeometry(1.2, 3, 0.5), 1.4, 1.3, -1.4, new Vector3(0, 0.3, -0.25))
+    // steps
+    for (let k = 0; k < 3; k++) add(new BoxGeometry(2, 0.3, 1.2 - k * 0.4), 2.6, 0.15 + k * 0.3, 1.6 - k * 0.2)
+    // a chamfered ring (16 facets: each facet and bevel gets its own panel)
+    const profile = [[1.0, 0], [1.45, 0], [1.5, 0.05], [1.5, 0.35], [1.45, 0.4], [1.05, 0.4], [1.0, 0.35], [1.0, 0]].map(([x, y]) => new Vector2(x, y))
+    add(new LatheGeometry(profile, 16), -1.2, 0, 1.6)
+    // a chamfered pillar
+    const square = new Shape().moveTo(-0.3, -0.3).lineTo(0.3, -0.3).lineTo(0.3, 0.3).lineTo(-0.3, 0.3).closePath()
+    add(new ExtrudeGeometry(square, {depth: 2.2, bevelEnabled: true, bevelSegments: 1, bevelSize: 0.06, bevelThickness: 0.06}), 3.4, 0.06, -1.6, new Vector3(-Math.PI / 2, 0, 0))
+
+    hotspot.applyAll()
+
+    const camera = viewer.scene.mainCamera
+    camera.position.set(-5.5, 4.2, 8.5)
+    camera.target = new Vector3(0, 0.8, 0)
+    camera.setDirty?.()
+
+    const view = {
+        get labels() { return material.map === labels },
+        set labels(v: boolean) {
+            material.map = v ? labels : maps.color
+            material.normalMap = v ? null : maps.normal
+            material.setDirty()
+        },
+    }
+
+    createExampleCard(viewer, {
+        description: [
+            'Hotspot UV mapping: every flat face of the blockout is mapped to the panel of the atlas that matches its shape and size, so each one gets chamfered, worn edges. No unwrapping and no unique textures.',
+            'Shuffle picks other panels among equal ones. "Show rectangles" shows which panel each face got. The panel on the right has the settings, and applies to the selected object.',
+        ],
+        actions: [
+            {type: 'button', label: 'Shuffle', icon: 'refresh-cw', value: () => {
+                hotspot.seed++
+                hotspot.applyAll()
+            }},
+            {type: 'checkbox', label: 'Random rotation', icon: 'rotate-cw', property: [hotspot, 'randomRotation'], onChange: () => hotspot.applyAll()},
+            {type: 'checkbox', label: 'Show rectangles', icon: 'grid-3x3', property: [view, 'labels']},
+        ],
+    })
+
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin())
+    ui.setupPluginUi(HotspotUVPlugin)
+    ui.setupPluginUi(PickingPlugin)
+}
+
+/** Seeded random numbers, so the texture is the same every time */
+function random(seed: number) {
+    return () => {
+        seed = seed + 0x6D2B79F5 >>> 0
+        let t = Math.imul(seed ^ seed >>> 15, seed | 1)
+        t ^= t + Math.imul(t ^ t >>> 7, t | 61)
+        return ((t ^ t >>> 14) >>> 0) / 4294967296
+    }
+}
+
+/** Smooth value noise of a grid of `cells` cells over the texture */
+function valueNoise(cells: number, rand: () => number) {
+    const values = new Float32Array((cells + 1) * (cells + 1)).map(() => rand())
+    return (x: number, y: number) => {
+        const fx = x * cells, fy = y * cells
+        const ix = Math.min(Math.floor(fx), cells - 1), iy = Math.min(Math.floor(fy), cells - 1)
+        const tx = fx - ix, ty = fy - iy
+        const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty)
+        const at = (i: number, j: number) => values[j * (cells + 1) + i]
+        const top = at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx
+        const bottom = at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx
+        return top * (1 - sy) + bottom * sy
+    }
+}
+
+/**
+ * A concrete atlas drawn from a height field: every rectangle is a panel, lower towards its edges (a chamfer), with
+ * noise, chips on the edges and tie holes. Color, roughness and normal map come from the same height.
+ */
+function createConcreteAtlas() {
+    const rand = random(7)
+    const noises = [valueNoise(8, rand), valueNoise(32, rand), valueNoise(128, rand)]
+    const chips = valueNoise(64, rand)
+    const height = new Float32Array(SIZE * SIZE)
+    const tone = new Float32Array(SIZE * SIZE)
+    const bevel = 10 // pixels
+
+    for (const r of layout.rects) {
+        const x0 = Math.round(r.x * SIZE), y0 = Math.round(r.y * SIZE)
+        const x1 = Math.round((r.x + r.w) * SIZE), y1 = Math.round((r.y + r.h) * SIZE)
+        const panelTone = 0.9 + rand() * 0.2
+        // tie holes in a grid of about 0.6 m (150 px)
+        const holesX = Math.max(1, Math.round((x1 - x0) / 150)), holesY = Math.max(1, Math.round((y1 - y0) / 150))
+        const holes: [number, number][] = []
+        if (x1 - x0 > 100 && y1 - y0 > 100) {
+            for (let i = 0; i < holesX; i++) for (let j = 0; j < holesY; j++) {
+                holes.push([x0 + (i + 0.5) * (x1 - x0) / holesX, y0 + (j + 0.5) * (y1 - y0) / holesY])
+            }
+        }
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+            const u = x / SIZE, v = y / SIZE
+            const edge = Math.min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y)
+            // chips: the bevel is deeper where the noise is high
+            const chipDepth = Math.max(0, chips(u, v) - 0.55) * 2.2
+            const bevelWidth = bevel * (1 + chipDepth * 1.5)
+            let h = edge < bevelWidth ? edge / bevelWidth : 1
+            h -= chipDepth * 0.15 * (edge < bevelWidth * 1.6 ? 1 : 0)
+            const n = noises[0](u, v) * 0.5 + noises[1](u, v) * 0.3 + noises[2](u, v) * 0.2
+            h += (n - 0.5) * 0.06
+            for (const [hx, hy] of holes) {
+                const d = Math.hypot(x - hx, y - hy)
+                if (d < 7) h -= (1 - d / 7) * 0.5
+            }
+            if (edge < 1) h = 0 // the seam between panels
+            const i = y * SIZE + x
+            height[i] = h
+            tone[i] = panelTone * (0.82 + n * 0.3) * (edge < bevelWidth ? 0.9 + 0.1 * edge / bevelWidth : 1)
+        }
+    }
+
+    const canvas = (draw: (data: Uint8ClampedArray) => void) => {
+        const c = document.createElement('canvas')
+        c.width = c.height = SIZE
+        const ctx = c.getContext('2d')!
+        const image = ctx.createImageData(SIZE, SIZE)
+        draw(image.data)
+        ctx.putImageData(image, 0, 0)
+        return c
+    }
+    const at = (x: number, y: number) => height[Math.min(SIZE - 1, Math.max(0, y)) * SIZE + Math.min(SIZE - 1, Math.max(0, x))]
+
+    const color = new CanvasTexture(canvas(data => {
+        for (let i = 0; i < SIZE * SIZE; i++) {
+            const g = Math.min(1, tone[i] * (0.55 + 0.45 * Math.min(1, Math.max(0, height[i]))))
+            data[i * 4] = g * 182; data[i * 4 + 1] = g * 178; data[i * 4 + 2] = g * 170; data[i * 4 + 3] = 255
+        }
+    }))
+    color.colorSpace = SRGBColorSpace
+    // roughness in green (as three.js reads it), smoother on the worn edges
+    const roughness = new CanvasTexture(canvas(data => {
+        for (let i = 0; i < SIZE * SIZE; i++) {
+            const r = Math.min(1, 0.7 + 0.25 * Math.min(1, Math.max(0, height[i])))
+            data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = r * 255; data[i * 4 + 3] = 255
+        }
+    }))
+    // tangent space normals, +y up in the texture (image y goes down)
+    const strength = 3
+    const normal = new CanvasTexture(canvas(data => {
+        for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+            const nx = -(at(x + 1, y) - at(x - 1, y)) * strength
+            const ny = (at(x, y + 1) - at(x, y - 1)) * strength
+            const len = Math.hypot(nx, ny, 1)
+            const i = (y * SIZE + x) * 4
+            data[i] = (nx / len * 0.5 + 0.5) * 255; data[i + 1] = (ny / len * 0.5 + 0.5) * 255; data[i + 2] = (1 / len * 0.5 + 0.5) * 255; data[i + 3] = 255
+        }
+    }))
+    for (const t of [color, roughness, normal]) t.anisotropy = 8
+    return {color, roughness, normal}
+}
+
+/** The rectangles of the layout, each in its own color with its name and an arrow to its top */
+function createLabelAtlas() {
+    const c = document.createElement('canvas')
+    c.width = c.height = SIZE
+    const ctx = c.getContext('2d')!
+    layout.rects.forEach((r, i) => {
+        const x = r.x * SIZE, y = r.y * SIZE, w = r.w * SIZE, h = r.h * SIZE
+        ctx.fillStyle = `hsl(${i * 137.5 % 360}, 55%, 60%)`
+        ctx.fillRect(x, y, w, h)
+        ctx.strokeStyle = '#222'
+        ctx.lineWidth = 4
+        ctx.strokeRect(x + 2, y + 2, w - 4, h - 4)
+        ctx.fillStyle = '#111'
+        const size = Math.min(w, h) * 0.6
+        ctx.font = `bold ${size}px sans-serif`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText((r.name ?? '') + '↑', x + w / 2, y + h / 2)
+    })
+    const t = new CanvasTexture(c)
+    t.colorSpace = SRGBColorSpace
+    t.anisotropy = 8
+    return t
+}
+
+_testStart()
+init().finally(_testFinish)
