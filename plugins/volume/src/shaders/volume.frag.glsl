@@ -28,6 +28,13 @@ uniform mat3 uShearInv;
 uniform vec3 uVolumeSize;          // texel counts of the texture
 uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
+#ifdef VOL_NEAR_FADE
+uniform float uNearFade;           // distance from the camera over which the opacity fades in, view units
+#endif
+#ifdef VOL_HAZE
+uniform float uHaze;               // extinction of the air per view unit (VolumeMaterial.haze)
+uniform vec3 uHazeColor;
+#endif
 uniform vec3 uPhysicalSize;        // size of the field in its units (voxel counts times spacing)
 uniform float uOpacityUnit;        // distance in field units over which a sample has the transfer function opacity
 uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate (for its colour)
@@ -351,6 +358,9 @@ void main() {
     #ifdef VOL_SKIP_ON
     float kCheck = 0.0; // the next sample to look at the map: the maps are read once per block
     #endif
+    #if VOLUME_MODE == 0 && defined(VOL_HAZE)
+    float hazeFirst = 0.0; // the distance from the camera, weighted by what each sample adds
+    #endif
     for (int i = 0; i < VOLUME_MAX_STEPS; i++) {
         if (k >= fsteps) break;
         VOL_COUNT(nIter)
@@ -370,10 +380,24 @@ void main() {
         vec3 q = volWarp(uvw);
         vec4 s = volClassify(volValue(q), q);
         #if VOLUME_MODE == 0
+        #if defined(VOL_NEAR_FADE) || defined(VOL_HAZE)
+        // the distance of the sample from the camera, in view units
+        float dView = length(vOriginView + (bounds.x + dt * (k + offset)) * vDirectionView);
+        #endif
+        #ifdef VOL_NEAR_FADE
+        // thinner next to the camera, so a camera inside a dense medium sees through it (Cloud Lab's near fade)
+        s.a *= smoothstep(0.114 * uNearFade, uNearFade, dView);
+        #endif
         if (s.a > 0.0) {
             s.a = 1.0 - pow(max(1.0 - s.a, 0.0), opacityExp);
             s.rgb = volShade(s.rgb, q, dirN) * s.a;
+            #ifdef VOL_HAZE
+            float aBefore = acc.a;
+            #endif
             volBlend(acc, s);
+            #ifdef VOL_HAZE
+            hazeFirst += (acc.a - aBefore) * dView;
+            #endif
             if (acc.a > 0.99) break;
         }
         #else
@@ -381,6 +405,12 @@ void main() {
         #endif
         k += 1.0;
     }
+    #if VOLUME_MODE == 0 && defined(VOL_HAZE)
+    // the air between the camera and what the volume shows (Cloud Lab): the distance its light travels, the weighted
+    // depth of the samples and the far end of the ray for what passes through, fades it toward the haze colour
+    float hazeTravel = hazeFirst + (1.0 - acc.a) * length(vOriginView + bounds.y * vDirectionView);
+    acc.rgb = mix(acc.rgb, uHazeColor * acc.a, 1.0 - exp(-uHaze * hazeTravel));
+    #endif
     #if VOLUME_MODE == 5 // summed absorption, grey
     float a = 1.0 - exp(-tau * opacityExp);
     vec4 s = volClassify(1.0, uvw);

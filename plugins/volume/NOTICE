@@ -98,11 +98,12 @@ src/loaders/fits.ts
   Written after the FITS Standard 4.0 (IAU FITS Working Group, 2018), no code copied.
 
 src/clouds/cloudLab.ts, src/clouds/generateCloud.ts, src/clouds/CloudDetailExtension.ts, src/derived/LightCache.ts,
-src/derived/lightDepth.ts,
-src/shaders/volume.frag.glsl (VOL_CLOUD_LIGHT)
-  Ported from Cloud Lab (engine/library.mjs, forms.mjs, noise.mjs, volume.glsl, bake.glsl, trace.glsl):
+src/derived/lightDepth.ts, src/VolumeShaftsPlugin.ts,
+src/shaders/volume.frag.glsl (VOL_CLOUD_LIGHT, VOL_NEAR_FADE, VOL_HAZE)
+  Ported from Cloud Lab (engine/library.mjs, forms.mjs, noise.mjs, volume.glsl, bake.glsl, trace.glsl, index.mjs):
   the cloud forms and lighting rigs, the seeded scaffolds, the noise tile, the cloud shapes, the light cache, the
-  cloud light, and the render-time erosion and motion (advect, boundary).
+  cloud light, the render-time erosion and motion (advect, boundary), the haze, near fade and light shafts
+  (integrate), the beams (lightShafts) and the tone curve (film).
   https://github.com/lovisdotio/cloud-lab
   MIT License, Copyright (c) 2026 Lovis Odin.
   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated

@@ -159,6 +159,14 @@ export class LightCache extends DerivedField {
         return this._front?.texture
     }
 
+    /**
+     * The inputs last set ({@link setParams}): the voxel model of the volume, for passes that read it as the kernels do
+     * (the air of `VolumeShaftsPlugin`).
+     */
+    get params(): Readonly<LightCacheParams> | undefined {
+        return this._params
+    }
+
     get gpuBytes() {
         const [x, y, z] = this._size
         const n = x * y * z

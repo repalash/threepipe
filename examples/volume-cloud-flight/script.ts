@@ -1,8 +1,8 @@
 import {
     _testFinish,
     _testStart,
-    ACESFilmicToneMapping,
     DirectionalLight2,
+    GBufferPlugin,
     ITexture,
     LoadingScreenPlugin,
     ProgressivePlugin,
@@ -15,6 +15,7 @@ import {
     CloudDetailExtension,
     cloudForms,
     cloudLabDirection,
+    CloudLabFilmToneMapping,
     cloudLabExperiences,
     cloudLabExperienceView,
     cloudLabToThree,
@@ -23,7 +24,9 @@ import {
     generateCloudVolume,
     VolumeObject,
     VolumePlugin,
+    VolumeShaftsPlugin,
 } from '@threepipe/plugin-volume'
+import {TemporalAAPlugin} from '@threepipe/webgi-plugins'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 const viewer = new ThreeViewer({
@@ -31,7 +34,9 @@ const viewer = new ThreeViewer({
     msaa: false,
     rgbm: false,
     renderScale: window.TESTING ? 0.5 : 'auto',
-    plugins: [LoadingScreenPlugin, ProgressivePlugin, VolumePlugin],
+    // the shafts in the air round the cloud; the temporal filter averages the noise of the march and of the shafts
+    // while the cloud moves (each frame is then the first of the progressive accumulation)
+    plugins: [LoadingScreenPlugin, ProgressivePlugin, GBufferPlugin, TemporalAAPlugin, VolumePlugin, VolumeShaftsPlugin],
 })
 
 // Cloud Lab's six motion presets (lovisdotio/cloud-lab, MIT): a cloud, a light, its wind, and the camera flying round and
@@ -60,6 +65,14 @@ function load() {
     const m = applyCloudMaterial(next.material, e.form)
     m.cloudSkyLight.setRGB(rig.sky[0], rig.sky[1], rig.sky[2])
     m.cloudGroundLight.setRGB(rig.bounce[0], rig.bounce[1], rig.bounce[2])
+    // Cloud Lab's air: haze toward the horizon colour, the near fade inside the cloud, the shafts
+    m.haze = 0.0062 * rig.mist
+    m.hazeColor.setRGB(rig.horizon[0], rig.horizon[1], rig.horizon[2])
+    m.nearFade = 1.4 // km
+    const shafts = viewer.getPlugin(VolumeShaftsPlugin)!
+    shafts.rays = 1
+    shafts.haze = rig.mist
+    shafts.beams = rig.halo
     // a step of 45 m, also while moving (each frame is the first of its accumulation)
     m.samplingRate = 1.6
     m.interactiveSamplingRate = 1.6
@@ -102,7 +115,8 @@ function placeCamera() {
 }
 
 async function init() {
-    viewer.getPlugin(TonemapPlugin)!.toneMapping = ACESFilmicToneMapping
+    // Cloud Lab's own tone curve (registered by VolumePlugin)
+    viewer.getPlugin(TonemapPlugin)!.toneMapping = CloudLabFilmToneMapping
     viewer.scene.environment = null
     const camera = viewer.scene.mainCamera
     // the flight leads: the camera does not orbit; it can be inside the cloud, so it sees near and far

@@ -1,8 +1,8 @@
 import {
     _testFinish,
     _testStart,
-    ACESFilmicToneMapping,
     DirectionalLight2,
+    GBufferPlugin,
     ITexture,
     LoadingScreenPlugin,
     ProgressivePlugin,
@@ -17,6 +17,7 @@ import {
     CloudFormName,
     cloudForms,
     cloudLabDirection,
+    CloudLabFilmToneMapping,
     cloudLabToThree,
     CloudLightingName,
     cloudLightingRigs,
@@ -25,7 +26,9 @@ import {
     VolumeCloudDebug,
     VolumeObject,
     VolumePlugin,
+    VolumeShaftsPlugin,
 } from '@threepipe/plugin-volume'
+import {TemporalAAPlugin} from '@threepipe/webgi-plugins'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 const viewer = new ThreeViewer({
@@ -35,7 +38,9 @@ const viewer = new ThreeViewer({
     rgbm: false,
     // heavy for the software renderer of the screenshot tests
     renderScale: window.TESTING ? 0.5 : 'auto',
-    plugins: [LoadingScreenPlugin, ProgressivePlugin, VolumePlugin],
+    // the shafts in the air round the cloud; the temporal filter averages the noise of the march and of the shafts
+    // while the cloud moves (each frame is then the first of the progressive accumulation)
+    plugins: [LoadingScreenPlugin, ProgressivePlugin, GBufferPlugin, TemporalAAPlugin, VolumePlugin, VolumeShaftsPlugin],
 })
 
 // Cloud Lab's eight cloud forms and seven lights (lovisdotio/cloud-lab, MIT), drawn with the cloud light of the volume
@@ -59,6 +64,9 @@ const state = {
     shear: 0.36,
     lift: 0.55,
     swirl: 0.32,
+    // Cloud Lab's air
+    haze: 1,
+    rays: 1,
 }
 
 let cloud: VolumeObject | undefined
@@ -114,6 +122,14 @@ function applyLook() {
     m.cloudDebug = state.view
     m.cloudSkyLight.setRGB(rig.sky[0], rig.sky[1], rig.sky[2])
     m.cloudGroundLight.setRGB(rig.bounce[0], rig.bounce[1], rig.bounce[2])
+    // Cloud Lab's air: its haze (0.0062 per km times haze and the light's mist) toward the horizon colour, and the shafts
+    m.haze = 0.0062 * state.haze * rig.mist
+    m.hazeColor.setRGB(rig.horizon[0], rig.horizon[1], rig.horizon[2])
+    m.nearFade = 1.4 // km
+    const shafts = viewer.getPlugin(VolumeShaftsPlugin)!
+    shafts.rays = state.rays
+    shafts.haze = state.haze * rig.mist
+    shafts.beams = state.haze * rig.halo
     if (detail) {
         Object.assign(detail, {wind: state.wind, shear: state.shear, lift: state.lift, swirl: state.swirl})
         const on = (m.materialExtensions ?? []).includes(detail)
@@ -149,7 +165,8 @@ function frameCloud() {
 
 async function init() {
     const tonemap = viewer.getPlugin(TonemapPlugin)!
-    tonemap.toneMapping = ACESFilmicToneMapping
+    // Cloud Lab's own tone curve (registered by VolumePlugin)
+    tonemap.toneMapping = CloudLabFilmToneMapping
     // only the rig lights the cloud: the sky texture is the background, not the environment
     viewer.scene.environment = null
 
@@ -191,6 +208,8 @@ async function init() {
         {type: 'slider', label: 'Sun bearing', property: [state, 'bearing'], bounds: [-180, 180], stepSize: 1, onChange: applyLight},
         {type: 'slider', label: 'Sun elevation', property: [state, 'elevation'], bounds: [-10, 89], stepSize: 0.5, onChange: applyLight},
         {type: 'slider', label: 'Exposure', property: [state, 'exposure'], bounds: [-2.5, 2.5], stepSize: 0.05, onChange: applyLook},
+        {type: 'slider', label: 'Haze', property: [state, 'haze'], bounds: [0, 2.5], stepSize: 0.01, onChange: applyLook},
+        {type: 'slider', label: 'Rays', property: [state, 'rays'], bounds: [0, 3], stepSize: 0.01, onChange: applyLook},
         {type: 'checkbox', label: 'Detail', property: [state, 'detail'], onChange: applyLook},
         {type: 'checkbox', label: 'Play', icon: 'play', property: [state, 'play'], onChange: applyLook},
         {type: 'slider', label: 'Wind', property: [state, 'wind'], bounds: [0, 24], stepSize: 0.1, onChange: applyLook},

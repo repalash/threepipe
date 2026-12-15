@@ -21,7 +21,11 @@ vec4 ToneMapping(in vec4 color) {
 
     #if defined( TONE_MAPPING )
 
+    #ifdef TONEMAP_CURVE
+    outColor.rgb = TONEMAP_CURVE(outColor.rgb); // a curve of TonemapPlugin.RegisterToneMapping
+    #else
     outColor.rgb = toneMapping(outColor.rgb);
+    #endif
     outColor.rgb = TonemappingContrast(outColor.rgb);
     outColor.rgb = TonemappingSaturation(outColor.rgb);
 

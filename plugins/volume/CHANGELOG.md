@@ -33,3 +33,8 @@ All notable changes to this plugin will be documented in this file.
 - Clouds: `generateCloudVolume` (Cloud Lab's 8 forms from a seed, its scaffolds and noise byte for byte), `applyCloudMaterial`, `cloudLightingRigs`, `cloudSkyTexture`. Example: `examples/volume-cloud-forms`
 - Cloud Lab's render-time detail: `CloudDetailExtension` (erosion finer than the voxels, motion with `time`, `wind`, `shear`, `lift`, `swirl`; `generateCloudVolume` returns `data.cloudLab` for it); the `volWarp` hook of the march; `VolumeMaterialExtension.lightingKernels: 'base'` and `skipBounds` (empty space skipping with hooks, exact); `EmptySpaceParams.margin`. Example `volume-cloud-forms`: Detail, Play, Wind, Shear, Lift, Swirl
 - Cloud Lab's flights: `cloudLabFrame`, `cloudLabFlight` (its 54 s path round each form), `cloudLabExperiences` and `cloudLabExperienceView` (its six motion presets). Example `volume-cloud-flight`
+- Cloud Lab's air: `VolumeMaterial.nearFade` and `haze` (`hazeColor`); `VolumeShaftsPlugin` (light shafts and beams through the openings, from a half resolution trace of the volume as drawn and the `LightCache`); `cloudLabFilm` and `CloudLabFilmToneMapping`, Cloud Lab's tone curve, registered with `TonemapPlugin` by `VolumePlugin`; `LightCache.params`. The cloud examples use them, with `TemporalAAPlugin`
+
+### Fixed
+
+- Changing `VolumeMaterial.mode` updates the defines that depend on it (`VOL_NEAR_FADE`, `VOL_HAZE`)
