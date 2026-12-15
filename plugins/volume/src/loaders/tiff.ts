@@ -109,7 +109,8 @@ export async function tiffLayout(tiff: GeoTiff): Promise<TiffLayout> {
     const resUnit = await tag(first, 'ResolutionUnit') // 1 none, 2 inch, 3 centimetre
     const fromRes = (r: number) => Number.isFinite(r) && r > 0 ? 1 / r : 1
 
-    if (desc.includes('<OME')) {
+    // the OME root, also with a namespace prefix (`<ome:OME`)
+    if (/<(?:\w+:)?OME[\s>]/.test(desc)) {
         // the first image: its Pixels element, and the TiffData inside it (another image maps its own planes)
         const pixelsElement = desc.match(/<(?:\w+:)?Pixels\b[^>]*?(?:\/>|>([\s\S]*?)<\/(?:\w+:)?Pixels>)/)
         const pixels = desc.match(/<(?:\w+:)?Pixels\b[^>]*>/)?.[0] ?? ''
@@ -279,9 +280,10 @@ export async function readTiffTexture(tiff: GeoTiff): Promise<DataTexture> {
         bits = 8
     }
     const byte = bits === 8 && (r instanceof Uint8Array || r instanceof Uint8ClampedArray)
-    // integers over the range of their bits (12-bit samples in 16-bit arrays: 4095 is white)
-    const unsigned = r instanceof Uint16Array || r instanceof Uint32Array
-    const signed = r instanceof Int16Array || r instanceof Int32Array
+    // integers over the range of their bits (12-bit samples in 16-bit arrays: 4095 is white; 4-bit samples in bytes:
+    // 15 is white)
+    const unsigned = !byte && (r instanceof Uint8Array || r instanceof Uint8ClampedArray) || r instanceof Uint16Array || r instanceof Uint32Array
+    const signed = r instanceof Int8Array || r instanceof Int16Array || r instanceof Int32Array
     const max = unsigned ? 2 ** bits - 1 : signed ? 2 ** (bits - 1) - 1 : 1
     const out = byte ? new Uint8Array(w * h * 4) : new Float32Array(w * h * 4)
     const one = byte ? 255 : 1

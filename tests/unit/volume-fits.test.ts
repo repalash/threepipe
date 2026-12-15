@@ -73,3 +73,38 @@ describe('FITS', () => {
         expect(dataStart).toBe(2880)
     })
 })
+
+describe('review fixes (#359, sixth pass)', () => {
+    // a FITS file: header cards of 80 characters in blocks of 2880 bytes, then the data, padded to 2880
+    const fits = (hdus: {cards: string[], data?: number[]}[]) => {
+        const block = (s: string) => s.padEnd(Math.ceil(s.length / 2880) * 2880 || 2880, ' ')
+        const parts: Uint8Array[] = []
+        for (const h of hdus) {
+            parts.push(new TextEncoder().encode(block([...h.cards, 'END'].map(c => c.padEnd(80, ' ')).join(''))))
+            if (h.data) {
+                const d = new Uint8Array(Math.ceil(h.data.length / 2880) * 2880)
+                d.set(h.data)
+                parts.push(d)
+            }
+        }
+        const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+        let o = 0
+        for (const p of parts) { out.set(p, o); o += p.length }
+        return out.buffer
+    }
+    const card = (k: string, v: string | number | boolean) => k.padEnd(8, ' ') + '= ' + (typeof v === 'string' ? `'${v.padEnd(8, ' ')}'` : typeof v === 'boolean' ? (v ? 'T' : 'F') : String(v)).padStart(20, ' ')
+    const sci = (ver: number, value: number) => ({cards: [card('XTENSION', 'IMAGE'), card('BITPIX', 8), card('NAXIS', 2), card('NAXIS1', 2), card('NAXIS2', 2),
+        card('PCOUNT', 0), card('GCOUNT', 1), card('EXTNAME', 'SCI'), card('EXTVER', ver)], data: [value, value, value, value]})
+    const file = fits([{cards: [card('SIMPLE', true), card('BITPIX', 8), card('NAXIS', 0), card('EXTEND', true)]}, sci(1, 10), sci(2, 20)])
+
+    test('HDUs with the same EXTNAME are saved with their EXTVER, and read again uniquely', () => {
+        const second = readFits(file, {hdu: 2})
+        expect(second.fieldName).toBe('SCI,2')
+        expect((second.data as any)[0]).toBe(20)
+        const again = readFits(file, {fieldName: second.fieldName})
+        expect((again.data as any)[0]).toBe(20)
+        expect(readFits(file, {hdu: 1}).fieldName).toBe('SCI,1')
+        // a name saved before: the first HDU with it
+        expect((readFits(file, {fieldName: 'SCI'}).data as any)[0]).toBe(10)
+    })
+})

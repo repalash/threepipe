@@ -104,8 +104,8 @@ export interface ReadFitsOptions {
      */
     hdu?: number
     /**
-     * The HDU to read by its name ({@link VolumeData.fieldName}): its EXTNAME, or its index for one without. Used
-     * when {@link hdu} is not given.
+     * The HDU to read by its name ({@link VolumeData.fieldName}): its EXTNAME, `EXTNAME,EXTVER` when other HDUs have
+     * the same EXTNAME, or its index for one without. Used when {@link hdu} is not given.
      */
     fieldName?: string
 }
@@ -130,7 +130,26 @@ export function readFits(buffer: ArrayBuffer, options: ReadFitsOptions = {}): Vo
         const v = h.header.get('EXTNAME')
         return typeof v === 'string' ? v.trim() : ''
     }
-    const named = options.fieldName ? hdus.findIndex((h, i) => extName(h) === options.fieldName || String(i) === options.fieldName) : -1
+    // the name of an HDU saved with the volume, unique in the file: its EXTNAME, with its EXTVER when other HDUs have the
+    // same name (FITS tells them apart by both, as `SCI,2`), else its index
+    const extVer = (h: typeof hdus[number]) => {
+        const v = h.header.get('EXTVER')
+        return typeof v === 'number' ? v : 1 // the FITS default
+    }
+    const selector = (h: typeof hdus[number], i: number) => {
+        const name = extName(h)
+        if (!name) return String(i)
+        const same = hdus.filter(o => extName(o) === name)
+        if (same.length === 1) return name
+        return same.filter(o => extVer(o) === extVer(h)).length === 1 ? name + ',' + extVer(h) : String(i)
+    }
+    const want = options.fieldName
+    const named = want ? [
+        (h: typeof hdus[number], i: number) => selector(h, i) === want,
+        // a name saved before EXTVER was added to it: the first with that name
+        (h: typeof hdus[number]) => extName(h) === want,
+        (_: typeof hdus[number], i: number) => String(i) === want,
+    ].map(f => hdus.findIndex(f)).find(i => i >= 0) ?? -1 : -1
     if (options.fieldName && named < 0 && options.hdu === undefined) throw new Error('FITS: no HDU named ' + options.fieldName)
     const index = options.hdu ?? (named >= 0 ? named : hdus.findIndex(h => isImage(h) && h.axes.length >= 2 && h.axes[0] > 0))
     const hdu = hdus[index]
@@ -194,7 +213,7 @@ export function readFits(buffer: ArrayBuffer, options: ReadFitsOptions = {}): Vo
     res.fitsHeader = h
     res.fitsBlankCount = blanks
     res.fieldIndex = frame
-    // the HDU read, saved with the volume (USD fieldName): its EXTNAME, else its index
-    res.fieldName = extName(hdu) || String(index)
+    // the HDU read, saved with the volume (USD fieldName)
+    res.fieldName = selector(hdu, index)
     return res
 }
