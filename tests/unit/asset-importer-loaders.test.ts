@@ -118,6 +118,14 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('https://example.com/d.zip')).toBe(loaderA)
     })
 
+    it('a given extension wins over a two-part extension of the path', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true), new tp.Importer(LoaderB, ['special'], [], true))
+        // cold cache: no loader of either yet
+        expect(importer.registerFile('https://example.com/scan.nii.gz', undefined, 'special')).toBeInstanceOf(LoaderB)
+        expect(importer.registerFile('https://example.com/other.nii.gz')).toBeInstanceOf(LoaderA)
+    })
+
     it('a texture from a file has no rootPath of its file name, a texture from a url keeps its url', async() => {
         // like TextureLoader of the three.js fork: userData.rootPath is the path it loaded
         class TexLoader extends Loader {

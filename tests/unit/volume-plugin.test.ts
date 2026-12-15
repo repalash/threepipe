@@ -698,7 +698,7 @@ describe('review fixes (#243)', () => {
         const o = new VolumeObject(field('a'))
         const m = o.material
         m.emptySpaceSkipping = false
-        m.updateDerived(null as any, 0, {object: o})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {object: o})
         expect([m.range.x, m.range.y]).toEqual([0, 200])
         // onBeforeRender then sees the same field: the range stays synced and not set by the user
         expect(m.toJSON(undefined, true).rangeSet).toBe(false)
@@ -848,11 +848,11 @@ describe('review fixes (#244)', () => {
         m.shading = 'surface'
         m.shadows = true
         m.emptySpaceSkipping = false
-        m.updateDerived(null as any, 0, {scene, object: o})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: o})
         expect((m as any)._shadowLights.get(o)).toBe(null)
         expect((m as any)._lightVolumes.size).toBe(0)
         light.position.set(5, 0, 0)
-        m.updateDerived(null as any, 0, {scene, object: o})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: o})
         expect((m as any)._shadowLights.get(o)?.type).toBe(2)
         o.dispose()
     })
@@ -981,8 +981,8 @@ describe('review fixes (#244, second pass)', () => {
         scene.add(light, a, b)
         // b has the light at its side, a at its centre (drawn without shadows); a is updated last
         expect(m.isDerivedPending(a)).toBe(true) // not updated yet
-        m.updateDerived(null as any, 0, {scene, object: b})
-        m.updateDerived(null as any, 0, {scene, object: a})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: b})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: a})
         expect((m as any)._shadowLights.get(b)?.type).toBe(2)
         expect((m as any)._shadowLights.get(a)).toBe(null)
         // a has nothing to build; b's light volume is not built yet
@@ -1053,7 +1053,7 @@ describe('review fixes (#244, third pass)', () => {
         m.interpolate = false
         // another material drew the field with linear filtering last
         d.interpolate = true
-        m.updateDerived(null as any, 0, {object: new VolumeObject(d, {material: m})})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {object: new VolumeObject(d, {material: m})})
         expect(d.interpolate).toBe(false)
         expect(d.texture.magFilter).toBe(NearestFilter)
         // a filter change (another material drawing the field) does not invalidate the lighting fields
@@ -1167,5 +1167,78 @@ describe('review fixes (#238, fourth pass)', () => {
         draw(m, {gbufferUnpackExtension: undefined})
         expect(m.materialExtensions).toContain(a)
         m.dispose()
+    })
+})
+
+describe('review fixes (#238, fifth pass)', () => {
+    test('a node restored from a cached volume keeps only the fields it saved, from its own files', () => {
+        const mk = (name: string, filePath: string) => {
+            const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'm'})
+            d.filePath = filePath
+            return d
+        }
+        const density = mk('density', 'scan.nrrd'), temperature = mk('temperature', 'first_t.nrrd'), extra = mk('extra', 'x.nrrd')
+        const first = new VolumeObject([density, temperature, extra])
+        first.activeField = 'density'
+        const second = first.clone()
+        const saved = new VolumeObject()
+        saved.userData.__volumeSettings = {activeField: 'density', fields: {
+            density: {filePath: 'scan.nrrd'},
+            temperature: {filePath: 'second_t.nrrd'},
+        }}
+        second._copyFromEmbedded(saved as any)
+        expect(second.fields.density).toBe(density)
+        expect(second.fields.temperature).toBeUndefined()
+        expect(second.fields.extra).toBeUndefined()
+        expect(second.pendingFieldLinks).toEqual([{name: 'temperature', filePath: 'second_t.nrrd', fieldName: undefined, fieldIndex: undefined}])
+        // the first volume keeps its fields
+        expect(Object.keys(first.fields).sort()).toEqual(['density', 'extra', 'temperature'])
+
+        // a field saved from the same file is kept
+        const third = first.clone()
+        const saved3 = new VolumeObject()
+        saved3.userData.__volumeSettings = {activeField: 'density', fields: {density: {filePath: 'scan.nrrd'}, temperature: {filePath: 'first_t.nrrd'}}}
+        third._copyFromEmbedded(saved3 as any)
+        expect(third.fields.temperature).toBe(temperature)
+        expect(third.pendingFieldLinks).toEqual([])
+    })
+})
+
+describe('review fixes (#243, fifth pass)', () => {
+    test('the derived maps see the float filtering of the renderer before the first draw', () => {
+        const before = VolumeData.floatLinearFiltering
+        VolumeData.floatLinearFiltering = true
+        const d = new VolumeData({data: new Float32Array(8), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
+        const o = new VolumeObject(d)
+        o.material.emptySpaceSkipping = false // no kernels: only the filter
+        o.material.updateDerived({extensions: {has: (n: string) => n !== 'OES_texture_float_linear'}} as any, 0, {object: o})
+        expect(VolumeData.floatLinearFiltering).toBe(false)
+        expect(d.texture.minFilter).toBe(NearestFilter)
+        o.dispose()
+        VolumeData.floatLinearFiltering = before
+    })
+})
+
+describe('review fixes (#246, fifth pass)', () => {
+    test('the material tells when the field it draws changes, or its data', () => {
+        const mk = (name: string) => new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'm'})
+        const a = mk('a'), b = mk('b')
+        const o = new VolumeObject([a, b])
+        o.activeField = 'a'
+        const m = o.material
+        m.emptySpaceSkipping = false
+        const seen: any[] = []
+        ;(m as any).addEventListener('lastFieldChange', (e: any) => seen.push(e.field))
+        const renderer = {extensions: {has: () => true}} as any
+        m.updateDerived(renderer, 0, {object: o})
+        expect(seen).toEqual([a])
+        o.activeField = 'b'
+        m.updateDerived(renderer, 0, {object: o})
+        expect(seen).toEqual([a, b])
+        b.setDirty()
+        expect(seen).toEqual([a, b, b])
+        a.setDirty() // not drawn now
+        expect(seen).toEqual([a, b, b])
+        o.dispose()
     })
 })
