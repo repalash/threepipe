@@ -52,7 +52,7 @@ export class GBufferMaterial extends ShaderMaterial2 {
                 {
                     cameraNearFar: {value: new Vector2(0.1, 1000)}, // this has to be set from outside
                     flags: {value: new Vector4(255, 255, 255, 255)},
-                    tFrontDepth: {value: null}, // backfaces: the normal and depth of the front faces, see frontDepth
+                    tFrontDepth: {value: null},
                     frontDepthSize: {value: new Vector2(1, 1)},
                 },
             ]),
@@ -96,19 +96,15 @@ export class GBufferMaterial extends ShaderMaterial2 {
     stableSource = false
 
     /**
-     * Draw the other side of each material: the back faces of a front-sided or double-sided material, the front faces of
-     * a back-sided one. Set by GBufferPlugin on its materials for the back-face render ({@link GBufferPlugin.requestBackfaces}).
+     * Render the other side of the material. Set by {@link GBufferPlugin.requestBackfaces}
      */
     backfaces = false
 
     /**
-     * With {@link backfaces}: the normal and depth texture of the front faces (the first render of the G-buffer). Only the
-     * back faces behind it are drawn, so a back face in front of the surface seen at a pixel (the outside of a one-sided
-     * wall between the camera and the room) does not hide the back of the object there.
+     * Normal-depth texture of the front faces. Back faces in front of it are discarded when {@link backfaces} is set.
      */
     frontDepth?: Texture
 
-    /** The side before the back-face flip of the current draw, put back after it ({@link backfaces}). */
     private _sideBeforeBackfaces?: Side
 
     onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
@@ -203,8 +199,7 @@ export class GBufferMaterial extends ShaderMaterial2 {
             }, this)
         }
 
-        // from the side before any flip: a material set on several objects (customGBufferMaterial) is not reset between their
-        // draws, so the flip of the last draw is undone after it (onAfterRender)
+        // flip the side, restored in onAfterRender (the same material can be used for multiple objects)
         if (this.backfaces) {
             this._sideBeforeBackfaces = this.side
             this.side = this.side === BackSide ? FrontSide : BackSide

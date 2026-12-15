@@ -377,20 +377,17 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
     })
 
     test('while a user asks, the pass renders again into the back-face target with the materials flipped; freed when nobody asks', () => {
-        // the renders of the pass, with the target and the state of the materials at the time
         const renders: {target: any, shared: boolean, variant: boolean, newVariant: boolean, front: boolean, custom: boolean}[] = []
         let p: any, pass: any
         const o = mesh(opaque())
-        // an object with its own GBufferMaterial: drawn with it in both renders
+        // object with its own GBufferMaterial
         const c = mesh(opaque())
         c.customGBufferMaterial = new tp.GBufferMaterial(true)
         const spy = vi.spyOn(tp.GBufferRenderPass.prototype, 'render').mockImplementation(function(this: any) {
             const v = pass.preprocessObject(o)
             const cm = pass.preprocessObject(c)
-            // a kind of material first seen in this render gets a variant made now
             const fresh = pass.preprocessObject(mesh(opaque({normalMap: new tp.Texture(), side: renders.length ? tp.BackSide : tp.FrontSide})))
             renders.push({target: typeof this.target === 'function' ? this.target() : this.target, shared: p.material.backfaces, variant: v.backfaces, newVariant: fresh.backfaces,
-                // only the back faces behind the front ones: the materials get the depth of the first render
                 front: !!p.normalDepthTexture && v.frontDepth === p.normalDepthTexture && fresh.frontDepth === p.normalDepthTexture,
                 custom: cm === c.customGBufferMaterial && cm.backfaces && cm.frontDepth === p.normalDepthTexture})
             pass.postprocessObject(o)
@@ -410,21 +407,19 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
             expect(renders[0]).toEqual({target: p.target, shared: false, variant: false, newVariant: false, front: false, custom: false})
             expect(renders[1].target).toBe(p.backfaceTarget)
             expect(renders[1]).toMatchObject({shared: true, variant: true, newVariant: true, front: true, custom: true})
-            // the back faces have their own variants, which keep backfaces on (a stable program); the ones of the first
-            // render are never switched
+            // separate variants for back faces
             expect(p._backVariants.size).toBe(p._variants.size)
             for (const v of p._backVariants.values()) expect(v.backfaces).toBe(true)
             for (const v of p._backVariants.values()) expect([...p._variants.values()]).not.toContain(v)
             expect(p.backfaceTexture).toBe(p.backfaceTarget.texture)
-            // not in the unpack extension that every G-buffer user registers: a shader that reads it declares its own sampler
+            // not in the unpack extension
             expect(Object.keys(p.unpackExtension.extraUniforms)).toEqual(['tNormalDepth', 'tGBufferFlags', 'tGBufferDepthTexture'])
             expect(Object.keys(p.unpackExtension.extraDefines).some((k: string) => /BACKFACE/.test(k))).toBe(false)
-            // the pass and its materials are back as they were
+            // pass is restored
             expect(pass.target()).toBe(p.target)
             expect(p.material.backfaces).toBe(false)
             for (const v of p._variants.values()) expect([v.backfaces, v.frontDepth]).toEqual([false, undefined])
 
-            // one user stops: still drawn; both stop: freed, one render again
             p.requestBackfaces('a', false)
             expect(p.rendersBackfaces).toBe(true)
             p.requestBackfaces('b', false)

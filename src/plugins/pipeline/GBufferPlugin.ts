@@ -76,12 +76,10 @@ export class GBufferPlugin
         materialVariants = true
 
     private readonly _backfaceUsers = new Set<unknown>()
-    /** True during the back-face render: a variant made then draws back faces too. */
     private _drawingBackfaces = false
 
     /**
-     * The back faces of the objects (see {@link requestBackfaces}), after the first render that drew them: the nearest back
-     * face behind each pixel, with the normal and depth packing of {@link normalDepthTexture} (depth 1 where there is none).
+     * Normal and depth of the back faces, same packing as {@link normalDepthTexture}. See {@link requestBackfaces}
      */
     backfaceTarget?: GBufferPluginTarget
 
@@ -90,24 +88,15 @@ export class GBufferPlugin
         return this.backfaceTarget?.texture as ITexture|undefined
     }
 
-    /**
-     * Whether a user asked for the back faces ({@link requestBackfaces}).
-     */
     get rendersBackfaces(): boolean {
         return this._backfaceUsers.size > 0
     }
 
     /**
-     * Ask for the back faces of the objects, or stop asking (`need` false). While a user asks, the pass draws the objects of
-     * the G-buffer a second time with the other side of their materials (the back faces of a double-sided one) into
-     * {@link backfaceTarget}: the nearest back face behind each pixel. The material variants draw them, so the alpha cut,
-     * displacement and skinning are the same as in the first draw. Screen-space effects read it as the thickness of the
-     * objects, with the packing of {@link normalDepthTexture} (`unpackDepth(texture2D(backfaceTexture, uv).xy)` of the unpack
-     * snippet); SSReflectionPlugin does. It is not added to {@link unpackExtension}: a shader that reads it declares its own
-     * sampler (declared in every shader of the G-buffer, it slowed passes that do not read it on a Metal GPU). It costs a
-     * second draw of the opaque objects; it is freed when no user asks for it.
-     * @param user - any key, the same one to stop asking
-     * @param need - false to stop asking
+     * Request rendering of back faces into {@link backfaceTarget}, rendered in a second pass when any user requests it.
+     * Not part of {@link unpackExtension}, read it with a separate sampler and `unpackDepth`.
+     * @param user - any key, pass the same one with `need = false` to release
+     * @param need - false to release
      */
     requestBackfaces(user: unknown, need = true) {
         const had = this.rendersBackfaces
@@ -118,7 +107,6 @@ export class GBufferPlugin
         this.setDirty()
     }
 
-    // made on the first back-face render
     protected _getBackfaceTarget() {
         if (this.backfaceTarget || !this._viewer) return this.backfaceTarget
         this.backfaceTarget = this._viewer.renderManager.createTarget<GBufferPluginTarget>({
@@ -141,10 +129,6 @@ export class GBufferPlugin
         this.backfaceTarget = undefined
     }
 
-    /**
-     * The second draw of the pass, into {@link backfaceTarget}: the back-face variants of the materials ({@link _variantOf})
-     * and the shared material draw the other side, no flags-only objects (the target has no flags).
-     */
     protected _renderBackfaces(pass: GBufferPluginPass, render: GBufferPluginPass['render'], renderer: Parameters<GBufferPluginPass['render']>[0], deltaTime?: number, maskActive?: boolean) {
         const target = this._getBackfaceTarget()
         if (!target) return
@@ -173,11 +157,7 @@ export class GBufferPlugin
     }
 
     private readonly _variants = new Map<string, GBufferMaterial>()
-    /**
-     * The variants of the back-face render ({@link requestBackfaces}): `backfaces` stays on in them, so each keeps its
-     * program (switching a define in the variants of the first render twice a frame made three.js rebuild the program
-     * parameters of every draw).
-     */
+    // separate variants for back faces, so the programs don't switch every frame
     private readonly _backVariants = new Map<string, GBufferMaterial>()
     /** The extensions of the shared material the variants were made with (a change drops them). */
     private _variantsBase: MaterialExtension[] = []
@@ -221,7 +201,7 @@ export class GBufferPlugin
         return (m.userData.renderToDepth ?? m.userData.renderToGBuffer) !== false
     }
 
-    /** The variant for a source material, made the first time its key is seen (a back-face one in the back-face render). */
+    /** The variant for a source material, made the first time its key is seen. */
     protected _variantOf(m: IMaterial): GBufferMaterial {
         const key = this._variantKey(m)
         const variants = this._drawingBackfaces ? this._backVariants : this._variants
@@ -459,7 +439,6 @@ export class GBufferPlugin
                 if (mat instanceof GBufferMaterial && this.material) {
                     mat.flagUpdaters = this.material.flagUpdaters
                     mat.flagsOnlyMaterials = pass.flagsOnlyMaterials
-                    // in the back-face render, the other side too, behind the front faces (requestBackfaces)
                     mat.backfaces = this._drawingBackfaces
                     mat.frontDepth = this._drawingBackfaces ? this.normalDepthTexture : undefined
                 }
@@ -480,7 +459,7 @@ export class GBufferPlugin
             // postprocessObject(object)
         }
 
-        // the back faces, after the front (requestBackfaces)
+        // render back faces after the front
         const renderFront = pass.render.bind(pass)
         pass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
             renderFront(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
