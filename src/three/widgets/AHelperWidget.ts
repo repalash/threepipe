@@ -134,7 +134,8 @@ export abstract class AHelperWidget extends Group2 implements IWidget {
 
     /**
      * A material for the lines of a helper: a constant pixel width, not tone mapped, not in the GBuffer or the depth
-     * passes (see the material convention in the widgets docs).
+     * passes (see the material convention in the widgets docs). The flags (`renderToFlags`) are used only when the widget
+     * stage of the render manager is off: in the stage (the default) the widgets are drawn after tone mapping.
      */
     protected _createLineMaterial(vertexColors = false) {
         const material = new LineMaterial2({

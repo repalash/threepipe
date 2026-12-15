@@ -323,13 +323,21 @@ All widgets are parented under a root `Group2` with `userData.isWidgetRoot = tru
 ### Widget Handle Pattern
 Interactive sub-meshes of widgets set `userData.isWidgetHandle = true`. When `PickingPlugin` resolves a hit, it provides both the `selectedWidget` and `selectedHandle` to the transform controls. The handle's `userData.transformControls` configures gizmo behavior (mode, space, axes, lockProps).
 
+### Widget Stage
+By default the widgets are not drawn in the render pass: the render manager draws them in its widget stage
+(`viewer.renderManager.widgetStage`), after the scene, with MSAA, depth tested against the depth of the scene, without
+the jitter of `SSAAPlugin`, and composites them after tone mapping, over every layer composited after it (like gaussian
+splats). Every object with `isWidget` or `assetType` `'widget'` and all its children are in it; `userData.widgetStage`
+`true` adds any other object (with its children), `false` keeps one out. Their camera layer changes only during the
+render, so picking and raycasting work as before. See [Render pipeline](../guide/render-pipeline#widget-stage).
+
 ### Material Convention
 Widget subclasses typically set on their materials (not enforced by `AHelperWidget`, but followed by light/camera/selection helpers):
 - `toneMapped: false` — render at full brightness
 - `transparent: true` — blend over scene
 - `depthWrite: false` — don't occlude other widgets
 - `userData.renderToGBuffer = false`, `userData.renderToDepth = false` — excluded from deferred passes
-- `userData.renderToFlags = true` — still writes the GBuffer flags (only those), so with `toneMapped: false` the screen pass does not tone map it, see [GBufferPlugin](../plugin/GBufferPlugin#materials-in-the-gbuffer)
+- `userData.renderToFlags = true` — still writes the GBuffer flags (only those), so with `toneMapped: false` the screen pass does not tone map it, see [GBufferPlugin](../plugin/GBufferPlugin#materials-in-the-gbuffer). Needed only when the widget stage is off: in the stage the widgets are not in the GBuffer and are composited after tone mapping
 - `allowOverride: false` — resist material extension plugins
 
 Note: `LineHelper` uses a `PointsMaterial` for its dots and does not set all of these. Each subclass chooses what's appropriate.

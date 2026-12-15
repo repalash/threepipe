@@ -69,8 +69,8 @@ Render targets created with a `sizeMultiplier` are automatically resized when th
 
 ## Passes
 
-By default, the render pipeline([`ViewerRenderManager`](https://threepipe.org/docs/classes/ViewerRenderManager.html) includes 2 passes -
-[RenderPass](https://threepipe.org/docs/classes/ExtendedRenderPass.html) for rendering the scene hierarchy and [ScreenPass](https://threepipe.org/docs/classes/ScreenPass.html) for rendering the final output on the canvas.
+By default, the render pipeline([`ViewerRenderManager`](https://threepipe.org/docs/classes/ViewerRenderManager.html) includes 3 passes -
+[RenderPass](https://threepipe.org/docs/classes/ExtendedRenderPass.html) for rendering the scene hierarchy, the [widget stage](#widget-stage) for the helper widgets, and [ScreenPass](https://threepipe.org/docs/classes/ScreenPass.html) for rendering the final output on the canvas.
 
 More passes can be added and removed from the pipeline
 using the [registerPass](https://threepipe.org/docs/classes/RenderManager.html#registerpass) and [unregisterPass](https://threepipe.org/docs/classes/RenderManager.html#unregisterpass) methods.
@@ -92,6 +92,34 @@ See [PipelinePassPlugin](../plugin/PipelinePassPlugin) for an abstract plugin
 that provides the boilerplate to create a plugin that registers a custom pass in the pipeline.
 Check [NormalBufferPlugin](https://threepipe.org/docs/classes/NormalBufferPlugin.html) for an example of that.
 :::
+
+## Widget stage
+
+The helper widgets (the selection box, the transform and pivot gizmos, the light and camera helpers and their icons:
+objects with `isWidget` or `assetType` `'widget'`, with their children) are drawn in their own pass, the widget stage, on
+by default in every viewer:
+
+- The pass `'widgets'` ([WidgetStagePass](https://threepipe.org/docs/classes/WidgetStagePass.html), after the render and progressive passes, before the screen pass) draws them into a target with MSAA (4 samples), the size of the composer target.
+- They are depth tested against the depth of the scene: the GBuffer's depth when there is a GBuffer (`GBufferPlugin` or `DepthBufferPlugin`), else the depth that the render pass drew. A widget behind a mesh is hidden, a gizmo with `depthTest: false` stays on top.
+- The camera is used without the jitter of `SSAAPlugin`, and the stage is drawn again only after a change (the first frame after `viewer.setDirty()`, a change of the camera, its projection or the size), not in each progressive frame: the widgets are sharp and do not shimmer.
+- The screen pass composites them after tone mapping (screen extension priority -100.75): they are not tone mapped, and they are drawn over every layer composited after tone mapping (like gaussian splats, at -100.5), under the outlines (-101 and below). Over a clipped (transparent) background they keep their alpha.
+- They are not in the render pass, the GBuffer, the depth and normal passes and the shadow maps. Their camera layer (`WidgetStagePass.LAYER`, 31) is changed only during the render, so raycasting, picking, the UI and exports see the layers as they are.
+
+Any object can be drawn in the stage too, with its children, and a part of a widget can be kept out of it:
+
+```typescript
+overlay.userData.widgetStage = true // drawn like a widget: after tone mapping, on top of the layers composited after it
+widget.children[0].userData.widgetStage = false // drawn as other objects
+```
+
+To draw the widgets as other objects in the render pass (as before the stage), turn it off. It is saved with the render manager settings:
+
+```typescript
+viewer.renderManager.widgetStage = false
+```
+
+The stage needs WebGL2 and a screen shader with `#glMarker` (the default one); without them it stays off. A plugin that
+composites a layer after tone mapping puts its screen extension between -100 (tone mapping) and -100.75 (the widgets).
 
 ::: tip
 All effects in post-processing or material extension need not be a separate pass in the pipeline.

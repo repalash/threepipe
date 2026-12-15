@@ -253,6 +253,18 @@ export interface IObject3DUserData extends IImportResultUserData {
     userSelectable?: boolean
 
     /**
+     * Draw this object and its children in the widget stage of the viewer (`ViewerRenderManager.widgetStage`, on by
+     * default): after the scene, not tone mapped, over every layer composited after tone mapping, like the helper
+     * widgets. They are then left out of the render pass, the GBuffer, depth and normal passes and the shadow maps.
+     * - `true`: in the stage (with its children).
+     * - `false`: not in the stage (with its children), also inside a widget: drawn as other objects.
+     * - not set: the setting of the parent; widgets (`isWidget` or `assetType` `'widget'`) are in the stage.
+     *
+     * The camera layer of these objects is changed only during the render (see `WidgetStagePass`).
+     */
+    widgetStage?: boolean
+
+    /**
      * A click on any part of this object selects the object itself, not the part (PickingPlugin). The nearest such parent
      * of the clicked part is selected. RuntimeGeneratorPlugin sets it on the objects it generates.
      */

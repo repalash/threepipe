@@ -59,6 +59,14 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
      */
     transmissionHook?: TransmissionRenderHook
 
+    /**
+     * Called after the pass drew the scene (opaque, transparent and transmissive objects), with the target whose depth
+     * buffer holds the depth of this frame's scene, before the pass releases its targets (the multisampled opaque
+     * target with MSAA). Not called when the pass draws with the depth of the GBuffer (`zPrepass`): that depth is in
+     * `renderManager.gbufferTarget`. Set by {@link ViewerRenderManager} for its widget stage. Not serialized.
+     */
+    onSceneDepth?: (renderer: IWebGLRenderer, target: WebGLRenderTarget) => void
+
     preserveTransparentTarget = false
     private _transparentTarget?: IRenderTarget
     private readonly _transparentClearColor = new Color(0, 0, 0)
@@ -396,6 +404,8 @@ export class ExtendedRenderPass extends RenderPass implements IPipelinePass<'ren
             }
 
         }
+
+        if (!useGBufferDepth && readBuffer?.depthBuffer) this.onSceneDepth?.(renderer, readBuffer)
 
         // todo no need to do this if renderToScreen is true
         // resolve msaa

@@ -30,9 +30,11 @@ export interface IObject3DHelper<T extends IWidget = IWidget>{
  * Lights and cameras get a round icon that keeps its size in pixels and is drawn on top ({@link showIcons},
  * {@link iconSize}, {@link iconMode}); a click on it selects the light or the camera. Each kind of light and camera has
  * its own colour for its icon and lines ({@link widgetKinds}).
- * The widgets are not tone mapped (`toneMapped: false`): their pixels write only their GBuffer flags, so the plugin
- * depends on {@link GBufferPlugin} and adds it to the viewer. Without the GBuffer flags, the tone mapping applies to all
- * pixels.
+ * The widgets are not tone mapped: by default the render manager draws them in its widget stage
+ * (`renderManager.widgetStage`), after tone mapping, depth tested against the depth of the {@link GBufferPlugin}, which
+ * the plugin adds to the viewer. With the stage off they are drawn in the render pass with `toneMapped: false`, and their
+ * pixels write only their GBuffer flags, which keep them out of the tone mapping (without the GBuffer flags, the tone
+ * mapping applies to all pixels).
  * Custom widget types can be registered via the `helpers` array.
  * See https://threepipe.org/notes/widgets-and-helpers for the full widget system documentation.
  * @category Plugins
@@ -42,7 +44,7 @@ export class Object3DWidgetsPlugin extends AViewerPluginSync {
         enabled = true
     public static readonly PluginType = 'Object3DWidgetsPlugin'
 
-    /** The GBuffer flags keep the colours of the widgets out of the tone mapping (see the class docs) */
+    /** The depth the widget stage tests the widgets against, and the flags that keep them out of the tone mapping when the stage is off (see the class docs) */
     dependencies = [GBufferPlugin]
 
     helpers: IObject3DHelper[] = [
