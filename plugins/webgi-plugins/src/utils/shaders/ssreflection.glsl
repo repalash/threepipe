@@ -81,18 +81,16 @@ vec2 GetRandomE(float seed){
 }
 
 #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
-#define SSR_TRACED_RAYS 1 // ray reuse (SSReflectionPlugin.rayReuse): one ray per pixel, combined in ssreflectionResolve.glsl
+#define SSR_TRACED_RAYS 1
 #else
 #define SSR_TRACED_RAYS SSR_RAY_COUNT
 #endif
 
-// The direction (view space) and the density of the ray of the last calculateSSR call, for the ray reuse.
+// direction and density of the last ray, for ray reuse
 vec3 ssrRayDir = vec3(0.);
 float ssrRayDensity = 0.;
 
-// The density of the lobe ComputeReflectionL samples (a normalized Blinn-Phong lobe of half vectors with exponent
-// 2 / rough^4 - 2) for the direction L, up to a constant factor (GetRandomE keeps E.y in [0.7, 1], the same factor for
-// every roughness). The same as ssrResolveLobe in ssreflectionResolve.glsl.
+// density of the lobe sampled by ComputeReflectionL, up to a constant factor
 float ssrLobeDensity(const in vec3 N, const in vec3 V, const in vec3 L, const in float rough) {
     float r4 = max(rough * rough * rough * rough, 1e-6);
     float n = max(2. / r4 - 2., 0.);

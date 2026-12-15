@@ -114,14 +114,8 @@ export class SSReflectionPlugin
     @serialize() halfResolutionTrace = true
 
     /**
-     * Trace pass mode only: ray reuse, after Stachowiak, "Stochastic Screen-Space Reflections" (SIGGRAPH 2015). Each
-     * traced pixel shoots one ray in its lobe; a full-resolution resolve pass (ssreflectionResolve.glsl) combines the rays
-     * of 11 traced pixels around each pixel, on a spiral rotated per pixel over the footprint of the lobe on screen,
-     * weighted by its own lobe over the density of each ray. The noise drops before the temporal filter, so the denoiser
-     * runs only its temporal filter (no prefilter or spatial filter). With {@link halfResolutionTrace} the resolve also
-     * does the upsample. In moving frames only: a still image accumulates each pixel's own rays, as with the
-     * denoiser's prefilter, so it converges to the same image. Cheaper than the denoiser's prefilter and spatial filter (the SSR pass at 1080p: 3.4 ms on the
-     * watch example, 6.1 ms on Sponza, 4.9 and 9.4 ms without it), and a little noisier in motion.
+     * Trace pass mode only: reuse the rays of neighbouring pixels in moving frames, instead of the spatial denoiser.
+     * See Stachowiak, "Stochastic Screen-Space Reflections" (SIGGRAPH 2015)
      */
     @uiToggle('Ray reuse', (that: SSReflectionPlugin)=>({hidden: ()=>that.inlineShaderRayTrace}))
     @onChange(SSReflectionPlugin.prototype._halfResolutionTraceChanged)
@@ -173,13 +167,11 @@ export class SSReflectionPlugin
         }
         if (!this.target)
             this.target = this._viewer.renderManager.createTarget<SSReflectionPluginTarget>(options)
-        // 2 textures: the reflections, and their hit distance and roughness (see ssreflectionMain.glsl); with ray reuse a
-        // third: the direction and density of each ray
+        // 2 textures: the reflections, and their hit distance and roughness (see ssreflectionMain.glsl), +1 for ray reuse
         const rawOptions = {...options, type: HalfFloatType, textureCount: 2}
         if (!this.rawTarget)
             this.rawTarget = this._viewer.renderManager.createTarget<SSReflectionPluginTarget>({
                 ...rawOptions, textureCount: this.rayReuse ? 3 : 2, sizeMultiplier: this.sizeMultiplier * (this.halfResolutionTrace ? 0.5 : 1)})
-        // the full-resolution input of the denoiser: the upsample or the resolve of the ray reuse writes it
         if (!this.rawFullTarget && (this.halfResolutionTrace || this.rayReuse))
             this.rawFullTarget = this._viewer.renderManager.createTarget<SSReflectionPluginTarget>(rawOptions)
         if (this._pass) this._pass.rayReuse = this.rayReuse
@@ -409,12 +401,12 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
      */
     readonly upsamplePass?: ExtendedShaderPass
     /**
-     * Trace pass mode only: the resolve of the ray reuse (see {@link SSReflectionPlugin.rayReuse}).
+     * Trace pass mode only: see {@link SSReflectionPlugin.rayReuse}
      */
     readonly resolvePass?: ExtendedShaderPass
     private _rayReuse = false
     /**
-     * Trace pass mode: set by the plugin from {@link SSReflectionPlugin.rayReuse} (the trace writes the rays).
+     * Set by {@link SSReflectionPlugin.rayReuse}
      */
     get rayReuse() {
         return this._rayReuse
@@ -635,8 +627,8 @@ ${ssrResolve}`,
                     traceOffset: {value: new Vector2()},
                     fullSize: {value: new Vector2()},
                     halfTrace: {value: 1},
-                    roughnessFactor: {value: 1}, // the pass's ssrRoughnessFactor, set in render (the material clones its uniforms)
-                    frameIndex: {value: 0}, // the pass's ssrFrameIndex, set in render: rotates the sample spiral
+                    roughnessFactor: {value: 1}, // set in render
+                    frameIndex: {value: 0}, // set in render
                     cameraNearFar: {value: new Vector2(0.1, 1000)},
                     projection: {value: new Matrix4()},
                 },
@@ -711,11 +703,10 @@ ${ssrResolve}`,
         super.render(renderer, raw, readBuffer, deltaTime, maskActive)
 
         let input = raw
-        // Ray reuse in moving frames only: a still image accumulates each pixel's own rays, as the denoiser's prefilter
-        // does, so it converges without the small bias of the neighbors' rays.
+        // ray reuse only in moving frames, so still frames converge without its bias
         const reuse = this._rayReuse && rm.frameCount < 1 && !!rawFull && !!this.resolvePass && raw.textures.length > 2
         if (reuse) {
-            // ray reuse: combine the rays around each pixel at full resolution (also the upsample of a half-resolution trace)
+            // also upsamples the half resolution trace
             const u = this.resolvePass!.uniforms
             u.tHalfData.value = raw.textures[1]
             u.tHalfRay.value = raw.textures[2]
@@ -741,7 +732,6 @@ ${ssrResolve}`,
 
         // Denoise into the target that the materials read.
         this.denoiser.reflectionData = input.textures[1]
-        // with ray reuse (moving frames) the rays are already combined in space: the temporal filter only
         this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0, !reuse)
     }
 

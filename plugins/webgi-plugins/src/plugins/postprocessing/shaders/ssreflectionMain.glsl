@@ -8,8 +8,7 @@
 layout(location = 0) out highp vec4 outReflection;
 layout(location = 1) out highp vec4 outReflectionData;
 #if defined(SSR_RAY_REUSE) && SSR_RAY_REUSE > 0
-// Output 2 (ray reuse): xyz = the ray direction in view space (0: no ray), w = log2 of its density (the density of a
-// narrow lobe exceeds the range of half float, 65504)
+// xyz: ray direction, w: log2 of its density (log2 to fit in half float)
 layout(location = 2) out highp vec4 outRay;
 #endif
 

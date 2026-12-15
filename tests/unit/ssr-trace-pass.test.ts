@@ -167,9 +167,7 @@ test('ray reuse: the trace writes its rays (a define), a resolve pass in the tra
     expect(pass.material.defines.SSR_RAY_REUSE).toBe(1)
     expect(pass.material.version).toBeGreaterThan(version)
     expect(reset).toHaveBeenCalled()
-    // the resolve has the roughness factor of the trace (copied in render: the materials clone their uniforms)
     expect(pass.resolvePass!.material.uniforms.roughnessFactor).toBeDefined()
-    // and its noise seed, which rotates the sample spiral
     expect(pass.resolvePass!.material.uniforms.frameIndex).toBeDefined()
     pass.rayReuse = false
     expect('SSR_RAY_REUSE' in pass.material.defines).toBe(false)
@@ -189,7 +187,6 @@ test('denoiser: spatial false skips the reflection prefilter and the a-trous fil
     const raw = new tp.WebGLRenderTarget(4, 4, {count: 2}), output = new tp.WebGLRenderTarget(4, 4)
     d.render({renderManager: rm}, raw, output, new tp.Texture(), camera, false)
     expect(spies.map(s => s.mock.calls.length)).toEqual([1, 1, d.spatialIterations])
-    // ray reuse: the temporal filter only
     d.render({renderManager: rm}, raw, output, new tp.Texture(), camera, false, false)
     expect(spies.map(s => s.mock.calls.length)).toEqual([1, 2, d.spatialIterations])
 })
