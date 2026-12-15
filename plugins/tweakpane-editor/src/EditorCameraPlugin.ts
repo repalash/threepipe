@@ -1,20 +1,28 @@
 import {
     AViewerPluginEventMap,
     AViewerPluginSync,
+    Box3B,
     shortcutsOf,
     ICamera,
+    isTargetKey,
+    MathUtils,
     onChange,
     OrbitControls3,
     OrthographicCamera2,
     PerspectiveCamera2,
+    Sphere,
     ThreeViewer,
     uiButton,
+    uiDropdown,
     uiFolderContainer,
+    uiNumber,
     uiToggle,
     Quaternion,
     Vector3,
+    viewerTakesKey,
 } from 'threepipe'
-import type {UndoManagerPlugin, ViewerAction} from 'threepipe'
+import type {PickingPlugin, UndoManagerPlugin, ViewerAction} from 'threepipe'
+import {editorCameraFly, EditorCameraFlyUnit, FlyKeys, FlyMouseButton, viewHeight} from './editorCameraFly'
 
 /**
  * A pose of the start view. The rotation is kept too: a camera without controls can look away from its target. The zoom
@@ -55,6 +63,37 @@ function samePose(a: StartPose, b: StartPose) {
 /** The zoom (and the FoV) of one camera means the same for the other: both are perspective, or both orthographic */
 function sameProjection(a: ICamera, b: ICamera) {
     return !!(a as any).isOrthographicCamera === !!(b as any).isOrthographicCamera
+}
+
+/** The height of the view at the target, in world units: of a perspective camera at its distance, or of an orthographic one */
+function viewHeightAtTarget(camera: ICamera): number {
+    if ((camera as any).isOrthographicCamera) return viewHeight(camera)
+    const fov = (camera as PerspectiveCamera2).fov ?? 50
+    return 2 * camera.position.distanceTo(camera.target) * Math.tan(MathUtils.degToRad(fov) / 2) / (camera.zoom || 1)
+}
+
+/**
+ * The view of `from` on `to`, of the other projection: the same target, direction and size of the view at the target.
+ * An orthographic camera keeps the position; a perspective one goes to the distance that shows the same size.
+ */
+function copyFraming(from: ICamera, to: PerspectiveCamera2 | OrthographicCamera2) {
+    const height = viewHeightAtTarget(from)
+    ;(to.controls as OrbitControls3 | undefined)?.stopDamping?.()
+    to.target.copy(from.target)
+    if (to instanceof OrthographicCamera2) {
+        to.position.copy(from.position)
+        to.frustumSize = height
+        to.zoom = 1
+    } else {
+        const distance = height * to.zoom / (2 * Math.tan(MathUtils.degToRad(to.fov) / 2))
+        const dir = from.position.clone().sub(from.target)
+        if (dir.lengthSq() < 1e-12) dir.set(0, 0, 1)
+        to.position.copy(from.target).addScaledVector(dir.normalize(), distance)
+    }
+    to.updateProjectionMatrix()
+    // the orbit controls turn the camera only while it is the main camera
+    to.lookAt(to.target)
+    to.setDirty()
 }
 
 /** Sets the pose of a camera that is a child of the scene */
@@ -164,6 +203,54 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
     readonly camera = new PerspectiveCamera2()
 
     /**
+     * The orthographic editor camera, used when {@link projection} is `orthographic`. It is never saved.
+     * Its orbit controls are made in {@link onAdded}, on the canvas of the viewer.
+     */
+    readonly orthoCamera = new OrthographicCamera2()
+
+    /**
+     * The projection of the editor camera in Edit. A change keeps the view: the same target and direction, and the same
+     * size of the view at the target. With the view widget (`EditorViewWidgetPlugin`), an orthographic camera gives the
+     * front, top and side views.
+     */
+    @onChange(EditorCameraPlugin.prototype._projectionChanged)
+    @uiDropdown('Projection', [{label: 'Perspective', value: 'perspective'}, {label: 'Orthographic', value: 'orthographic'}])
+        projection: 'perspective' | 'orthographic' = 'perspective'
+
+    /** The editor camera of the {@link projection}: {@link camera} or {@link orthoCamera} */
+    get editorCamera(): PerspectiveCamera2 | OrthographicCamera2 {
+        return this.projection === 'orthographic' ? this.orthoCamera : this.camera
+    }
+
+    /**
+     * In Edit, keys move the editor camera (fly): W / S forward and back, A / D to the sides, Q / E down and up. Shift is 4
+     * times faster, Alt (Option) 4 times slower. With a selection, the keys fly only while the left button is held (else
+     * W, E, R, Q are the keys of the gizmo). The keys are places on the keyboard (the same keys on AZERTY). They do
+     * nothing in a text field, or with Ctrl or Cmd held.
+     */
+    @uiToggle('Fly keys (W A S D Q E)')
+        flyKeys = true
+
+    /** The speed of the fly keys, in {@link flySpeedUnit}s per second */
+    @uiNumber('Fly speed')
+        flySpeed = 1
+
+    /**
+     * What a {@link flySpeed} of 1 is: `distance`, the distance to the target each second (for the orthographic camera,
+     * the height of the view); `scene`, the radius of the model each second; `world`, 60 world units each second (1 unit
+     * per frame at 60 fps, as the blueprint editor).
+     */
+    @uiDropdown('Fly speed by', [{label: 'Distance to target', value: 'distance'}, {label: 'Size of the model', value: 'scene'}, {label: 'World units', value: 'world'}])
+        flySpeedUnit: EditorCameraFlyUnit = 'distance'
+
+    /**
+     * In a diagonal fly (W and A together), the target moves with the camera, so the view does not turn. Off: the target
+     * moves only sideways, as in the blueprint editor, and the view turns a little.
+     */
+    @uiToggle('Fly: steady view')
+        flySteady = true
+
+    /**
      * The controls of the editor camera, set each time it becomes the main camera.
      * The start view keeps the controls of the file.
      */
@@ -242,6 +329,14 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         run: () => {
             this.editing = !this.editing
         },
+    }, {
+        id: 'editorCamera.toggleProjection',
+        label: 'Perspective or orthographic',
+        group: 'Camera',
+        enabled: () => !this.isDisabled(),
+        run: () => {
+            this.projection = this.projection === 'orthographic' ? 'perspective' : 'orthographic'
+        },
     }]
 
     /** What the cameras show now: Edit, View, or nothing (not added, or disabled: the default camera is the main camera) */
@@ -275,6 +370,16 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
     private _dragging = false
     /** A user gesture moved the preview since View started, or since the last save, reset, undo or load, and the move is not saved */
     private _userMoved = false
+    /** The held fly keys (`KeyboardEvent.code`) and the left button ({@link FlyMouseButton}) */
+    private _flyHeld = new Set<string>()
+    private _flyShift = false
+    private _flyAlt = false
+    /** Alt was pressed during a fly: its release does not go to the page (the menu of the browser on Windows) */
+    private _flyAltUsed = false
+    /** The time of the last frame of a fly (`performance.now()`), 0 when no fly key is held */
+    private _flyTime = 0
+    /** The radius of the model for the `scene` speed, measured when a fly starts */
+    private _flyRadius?: number
 
     constructor() {
         super()
@@ -287,6 +392,13 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         c.userData.disableGroundLimit = true
         c.position.set(0, 0, 5)
         c.target.set(0, 0, 0)
+        const o = this.orthoCamera
+        o.name = 'Editor camera (orthographic)'
+        o.userData.disableWidgets = true
+        o.autoAspect = true
+        o.userData.disableGroundLimit = true
+        o.position.set(0, 0, 5)
+        o.target.set(0, 0, 0)
     }
 
     /** The scene's default camera: the start view, saved in the file */
@@ -327,7 +439,8 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         const main = viewer.scene.mainCamera
         // the same pose: a change that is not a move (auto rotation, a clamp of the orbit limits) is not the start view
         if (this._mode === 'view') return main === this._preview && !!this._preview && samePose(poseOf(this._preview), poseOf(start))
-        if (this._mode === 'edit') return main === this.camera && sameProjection(this.camera, start) && samePose(poseOf(this.camera), poseOf(start))
+        const c = this.editorCamera
+        if (this._mode === 'edit') return main === c && sameProjection(c, start) && samePose(poseOf(c), poseOf(start))
         return main === start
     }
 
@@ -335,18 +448,24 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         super.onAdded(viewer)
         // the orbit controls listen on the viewer canvas. A camera made with them and without a canvas makes them on
         // document.body (which then gets a tabIndex)
-        this.camera.setCanvas(viewer.canvas, false)
-        if (!this.camera.controlsMode) this.camera.controlsMode = 'orbit'
+        for (const c of [this.camera, this.orthoCamera]) {
+            c.setCanvas(viewer.canvas, false)
+            if (!c.controlsMode) c.controlsMode = 'orbit'
+        }
         const start = viewer.scene.defaultCamera
         const preview = this._makePreview(start, viewer.canvas)
         // not addObject: the cameras are not scene objects (no addSceneObject event, not in the model root, not saved)
         // eslint-disable-next-line deprecation/deprecation
         viewer.scene.add(this.camera)
         // eslint-disable-next-line deprecation/deprecation
+        viewer.scene.add(this.orthoCamera)
+        // eslint-disable-next-line deprecation/deprecation
         viewer.scene.add(preview)
         viewer.scene.addEventListener('mainCameraChange', this._onMainCameraChange)
         viewer.assetManager.addEventListener('loadAsset', this._onLoad)
         viewer.addEventListener('postFrame', this._onPostFrame)
+        viewer.addEventListener('preFrame', this._onPreFrame)
+        this._listenFlyKeys(viewer, true)
         start.addEventListener('cameraUpdate', this._onStartUpdate)
         preview.addEventListener('cameraUpdate', this._onPreviewUpdate)
         this._registerActions()
@@ -362,12 +481,15 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         // the start view is the main camera again; editing keeps its value for the next add.
         // Another main camera (made the main camera while in Edit) stays.
         const main = viewer.scene.mainCamera
-        if (main === this.camera || main === this._preview) viewer.scene.defaultCamera.activateMain()
+        if (main === this.camera || main === this.orthoCamera || main === this._preview) viewer.scene.defaultCamera.activateMain()
         const wasOn = !!this._mode
         this._mode = undefined
         viewer.scene.removeEventListener('mainCameraChange', this._onMainCameraChange)
         viewer.assetManager.removeEventListener('loadAsset', this._onLoad)
         viewer.removeEventListener('postFrame', this._onPostFrame)
+        viewer.removeEventListener('preFrame', this._onPreFrame)
+        this._listenFlyKeys(viewer, false)
+        this._flyStop()
         viewer.scene.defaultCamera.removeEventListener('cameraUpdate', this._onStartUpdate)
         this._preview?.removeEventListener('cameraUpdate', this._onPreviewUpdate)
         this._unregisterActions?.()
@@ -377,6 +499,7 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         if (wasOn) this.dispatchEvent({type: 'editingChange', editing: false})
         this._checkMoved()
         this.camera.removeFromParent()
+        this.orthoCamera.removeFromParent()
         this._preview?.removeFromParent()
         this.uiConfig?.uiRefresh?.(true)
         super.onRemove(viewer)
@@ -386,6 +509,7 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
     dispose() {
         this._stopGesture()
         this.camera.dispose()
+        this.orthoCamera.dispose()
         this._watchPreviewControls(undefined)
         this._preview?.dispose()
         this._preview = undefined
@@ -464,7 +588,7 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         this._apply(() => {
             // a load in View: the preview is the main camera already. It changes to the editor camera and back, so that
             // what plugins set on a main camera change (like a ground limit) applies over the controls of the new file
-            if (preview.isMainCamera) this.camera.activateMain()
+            if (preview.isMainCamera) this.editorCamera.activateMain()
             const copied = ready()
             if (copied) this._copyStartToPreview()
             preview.activateMain()
@@ -495,7 +619,7 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         this._userMoved = false
         this._mode = mode
         if (mode === 'edit') {
-            this.camera.activateMain()
+            this.editorCamera.activateMain()
         } else if (mode === 'view') {
             // the settings of the start camera may have changed since the last View
             this._showPreview()
@@ -701,15 +825,17 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
     }
 
     /**
-     * The editor camera takes the start view. It looks in the same direction, also when the start view looks away from
-     * its target. The editor camera stays upright: a roll of the start view is not copied. The FoV and the zoom are
-     * copied from a perspective start camera only (the editor camera is perspective).
+     * The editor camera ({@link editorCamera}) takes the start view. It looks in the same direction, also when the start
+     * view looks away from its target. The editor camera stays upright: a roll of the start view is not copied. The FoV
+     * and the zoom are copied from a start camera of the same projection. The orthographic editor camera shows the same
+     * size of the view at the target as a perspective start camera; the perspective editor camera keeps its FoV and zoom
+     * for an orthographic start camera.
      */
     @uiButton('Editor camera to start view', {sendArgs: false})
     copyStartView() {
         const start = this.startCamera
         if (!start) return
-        const c = this.camera
+        const c = this.editorCamera
         // a glide of the editor camera (smooth) would move it on from the start view
         ;(c.controls as OrbitControls3 | undefined)?.stopDamping?.()
         const position = start.getWorldPosition(new Vector3())
@@ -718,15 +844,22 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         // the orbit controls turn the camera only while it is the main camera: in View, turn it here
         c.lookAt(c.target)
         if (sameProjection(start, c)) {
-            c.fov = (start as PerspectiveCamera2).fov
+            if (c instanceof PerspectiveCamera2) c.fov = (start as PerspectiveCamera2).fov
+            else if ((start as OrthographicCamera2).frustumSize) c.frustumSize = (start as OrthographicCamera2).frustumSize
             c.zoom = start.zoom
+        } else if (c instanceof OrthographicCamera2) {
+            c.frustumSize = viewHeightAtTarget(start)
+            c.zoom = 1
         }
+        c.updateProjectionMatrix()
         c.setDirty()
+        if (c === this.orthoCamera) this._orthoOutside()
     }
 
     /**
      * The start view takes the view that is seen: one undo step when the {@link UndoManagerPlugin} is present.
-     * In Edit, the editor view (an orthographic start camera keeps its zoom: the editor camera is perspective). In View,
+     * In Edit, the editor view: from the perspective editor camera, an orthographic start camera keeps its zoom; from the
+     * orthographic editor camera, the start view shows the same size of the view at the target. In View,
      * the view of the preview camera, also a change that the user did not make (as a clamp of the orbit limits).
      */
     @uiButton('Set start view to this view', {sendArgs: false})
@@ -744,14 +877,26 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
             this._recordStartView(before, after)
             return
         }
-        const same = sameProjection(start, this.camera)
+        const c = this.editorCamera
+        const same = sameProjection(start, c)
         // the start view is a child of the scene, so the world pose of the editor camera is its local pose
         const after: StartPose = {
-            position: this.camera.getWorldPosition(new Vector3()),
-            target: this.camera.target.clone(),
-            quaternion: this.camera.getWorldQuaternion(new Quaternion()),
-            zoom: same ? this.camera.zoom : start.zoom,
-            fov: same ? this.camera.fov : undefined,
+            position: c.getWorldPosition(new Vector3()),
+            target: c.target.clone(),
+            quaternion: c.getWorldQuaternion(new Quaternion()),
+            zoom: same ? c.zoom : start.zoom,
+            fov: same && c instanceof PerspectiveCamera2 ? c.fov : undefined,
+        }
+        if (same && c instanceof OrthographicCamera2 && c.frustumSize && (start as OrthographicCamera2).frustumSize) {
+            // the same height of the view with the frustum size of the start camera
+            after.zoom = c.zoom * (start as OrthographicCamera2).frustumSize / c.frustumSize
+        } else if (!same && c instanceof OrthographicCamera2) {
+            // a perspective start view at the distance that shows the size of the orthographic view
+            const fov = (start as PerspectiveCamera2).fov ?? 50
+            const distance = viewHeight(c) * start.zoom / (2 * Math.tan(MathUtils.degToRad(fov) / 2))
+            const dir = after.position.clone().sub(after.target)
+            if (dir.lengthSq() < 1e-12) dir.set(0, 0, 1)
+            after.position.copy(after.target).addScaledVector(dir.normalize(), distance)
         }
         this._moveStartView(after)
         this._recordStartView(before, after)
@@ -792,11 +937,140 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
     private _onMainCameraChange = () => this._refreshControls()
 
     private _refreshControls() {
-        if (this._viewer?.scene.mainCamera !== this.camera) return
+        const c = this.editorCamera
+        if (this._viewer?.scene.mainCamera !== c) return
         // the controls are made when the camera becomes the main one
-        const ctrl = this.camera.controls as OrbitControls3 | undefined
+        const ctrl = c.controls as OrbitControls3 | undefined
         if (ctrl) Object.assign(ctrl, EditorCameraPlugin.ControlProps, this.smooth ? {enableDamping: true, dampingFactor: 0.25} : {})
     }
+
+    /** The new editor camera takes the view of the other one; in Edit, it becomes the main camera */
+    private _projectionChanged() {
+        const to = this.editorCamera
+        copyFraming(to === this.camera ? this.orthoCamera : this.camera, to)
+        this._orthoOutside()
+        if (this._mode === 'edit') to.activateMain()
+        this.uiConfig?.uiRefresh?.(true)
+    }
+
+    /**
+     * The orthographic editor camera goes back from its target until the model is in front of it: its distance does not
+     * change the view, and a camera inside the model would cut it at the near plane
+     */
+    private _orthoOutside() {
+        const o = this.orthoCamera
+        const root = this._viewer?.scene.modelRoot
+        if (!root) return
+        const sphere = new Box3B().expandByObject(root, false, true).getBoundingSphere(new Sphere())
+        if (!(sphere.radius > 0)) return
+        const need = sphere.center.distanceTo(o.target) + sphere.radius * 1.1
+        const dir = o.position.clone().sub(o.target)
+        if (dir.length() >= need) return
+        if (dir.lengthSq() < 1e-12) dir.set(0, 0, 1)
+        o.position.copy(o.target).addScaledVector(dir.normalize(), need)
+        o.setDirty()
+    }
+
+    // region fly keys
+
+    /** A fly key is held (not only the left button) */
+    private _flyMoving() {
+        return FlyKeys.some(k => this._flyHeld.has(k))
+    }
+
+    /** The keys can fly now: in Edit through the editor camera, with no selection or with the left button held */
+    private _canFly() {
+        const viewer = this._viewer
+        if (!this.flyKeys || this._mode !== 'edit' || !viewer || viewer.scene.mainCamera !== this.editorCamera) return false
+        const selected = viewer.getPlugin<PickingPlugin>('PickingPlugin')?.getSelectedObject()
+        return !selected || this._flyHeld.has(FlyMouseButton)
+    }
+
+    private _listenFlyKeys(viewer: ThreeViewer, on: boolean) {
+        // no page (a test, a worker): no keys
+        if (typeof window === 'undefined' || typeof document === 'undefined') return
+        const f = on ? 'addEventListener' : 'removeEventListener'
+        // before the keys of viewer.actions (on the window): a fly key that flies is not also a key of the gizmo
+        document[f]?.('keydown', this._onFlyKeyDown, true)
+        document[f]?.('keyup', this._onFlyKeyUp, true)
+        window[f]?.('blur', this._flyStop)
+        viewer.canvas[f]?.('pointerdown', this._onFlyPointerDown, true)
+        window[f]?.('pointerup', this._onFlyPointerUp, true)
+        window[f]?.('pointercancel', this._onFlyPointerUp, true)
+    }
+
+    private _onFlyKeyDown = (e: KeyboardEvent) => {
+        this._flyShift = e.shiftKey
+        this._flyAlt = e.altKey
+        if (!(FlyKeys as readonly string[]).includes(e.code)) {
+            if (e.key === 'Alt' && this._flyMoving()) {
+                e.preventDefault()
+                this._flyAltUsed = true
+            }
+            return
+        }
+        // Ctrl and Cmd keys stay for the page (Cmd+S) and the actions; a text field keeps its keys
+        if (e.ctrlKey || e.metaKey || e.defaultPrevented || isTargetKey(e) || !viewerTakesKey(this._viewer, e) || !this._canFly()) return
+        if (!this._flyMoving()) {
+            this._flyTime = 0
+            this._flyRadius = undefined
+        }
+        this._flyHeld.add(e.code)
+        // taken: viewer.actions leaves it (W, E, R, Q are the keys of the gizmo)
+        e.preventDefault()
+    }
+
+    private _onFlyKeyUp = (e: KeyboardEvent) => {
+        this._flyShift = e.shiftKey
+        this._flyAlt = e.altKey
+        if (e.key === 'Alt' && this._flyAltUsed) {
+            e.preventDefault()
+            this._flyAltUsed = false
+        }
+        this._flyHeld.delete(e.code)
+    }
+
+    private _onFlyPointerDown = (e: PointerEvent) => {
+        if (e.button === 0) this._flyHeld.add(FlyMouseButton)
+    }
+
+    private _onFlyPointerUp = (e: PointerEvent) => {
+        if (e.button === 0 || e.type === 'pointercancel') this._flyHeld.delete(FlyMouseButton)
+    }
+
+    /** The window lost the focus (its key releases never come), or the plugin is removed: no key is held */
+    private _flyStop = () => {
+        this._flyHeld.clear()
+        this._flyShift = this._flyAlt = this._flyAltUsed = false
+        this._flyTime = 0
+    }
+
+    /** Each frame: the held fly keys move the editor camera */
+    private _onPreFrame = () => {
+        const viewer = this._viewer
+        if (!viewer || !this._flyMoving() || !this._canFly()) {
+            this._flyTime = 0
+            return
+        }
+        const now = performance.now()
+        // the first frame of a fly, or after a pause (a hidden tab): one frame at 60 fps
+        const dt = this._flyTime ? Math.min((now - this._flyTime) / 1000, 0.1) : 1 / 60
+        this._flyTime = now
+        editorCameraFly({
+            viewer,
+            camera: this.editorCamera,
+            keys: this._flyHeld,
+            shift: this._flyShift,
+            alt: this._flyAlt,
+            speed: this.flySpeed,
+            speedUnit: this.flySpeedUnit,
+            steady: this.flySteady,
+            dt,
+            sceneRadius: () => this._flyRadius ??= new Box3B().expandByObject(viewer.scene.modelRoot, false, true).getBoundingSphere(new Sphere()).radius,
+        })
+    }
+
+    // endregion
 
     // a file with a viewer config (in a model, or a viewer config file) brings its start view: begin to edit from it
     private _onLoad = (e: {data?: any, options?: {importConfig?: boolean}}) => {

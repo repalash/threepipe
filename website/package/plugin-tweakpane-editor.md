@@ -193,6 +193,7 @@ The keys of the editor are actions in [`viewer.actions`](../guide/viewer-api#act
 | `editorFrame.cycleModeBar` | Ctrl+\ (Cmd+\ on a Mac) | `EditorFrame.actions` |
 | `editorFrame.shortcuts` | ? | `EditorFrame.actions` |
 | `editorCamera.toggleEditing` | C (`EditorCameraPlugin.hotkey`) | `EditorCameraPlugin.actions` |
+| `editorCamera.toggleProjection` | none | `EditorCameraPlugin.actions` |
 
 Shortcuts sheet: `?`, or the Shortcuts button of the mode bar, opens a sheet of all the keyboard shortcuts of the viewer (`EditorFrame.toggleShortcuts`). It lists the actions in `viewer.actions` that have a key, in their groups, with the keys as they are now (also the keys that the app set with `setShortcut`), and has a search field (a label, a key or a group). Escape, `?`, the close button or a click outside closes it; while it is open, the keys go to the sheet, not to the shortcuts of the viewer. An app without the frame uses the same sheet:
 
@@ -452,6 +453,24 @@ Options and state:
 - The `startViewChange` event (`{camera}`): the saved start view changed (a save, a sync, an undo, a load, a change in the camera panel).
 - `showsStartView`: the view shows the saved start view now (in View when the preview is at it, not after a move, an auto rotation or a clamp of the orbit limits; in Edit when the editor camera is at the start view and the start camera is perspective, as the editor camera). A UI can take a picture of the start view from the canvas then.
 - `EditorCameraPlugin.ControlProps`: the orbit controls of the editor camera.
+
+Fly keys (from the camera controller of the blueprint editor): in Edit, keys move the editor camera.
+- W / S move forward and back, A / D to the sides, Q / E down and up, in the frame of the camera. Shift is 4 times faster, Alt (Option) 4 times slower.
+- A move forward brings the camera to its target. At the closest distance (`minDistance` of `ControlProps`), the target moves on with the camera.
+- With a selection, the keys fly only while the left button is held. Else W, E, R and Q stay the keys of the transform gizmo. A key that flies is not also a key of the gizmo: `viewer.actions` leaves it.
+- The keys are places on the keyboard (`KeyboardEvent.code`), so they are the same keys on AZERTY. They do nothing in a text field, with Ctrl or Cmd held, in View, or while a camera view animates. When the window loses the focus, the keys stop.
+- `flyKeys`: on or off (on by default).
+- `flySpeed` and `flySpeedUnit`: a speed of 1 is the distance to the target each second (`'distance'`, the default; for the orthographic camera, the height of the view), the radius of the model each second (`'scene'`), or 60 world units each second (`'world'`, 1 unit per frame at 60 fps, as the blueprint editor). The speed does not change with the frame rate.
+- `flySteady`: in a diagonal fly (W and A together), the target moves with the camera, so the view does not turn (on by default). Off: the target moves only sideways, and the view turns a little.
+
+Projection: `projection` is `'perspective'` (the default, `camera`) or `'orthographic'` (`orthoCamera`). `editorCamera` is the editor camera of the projection. A change keeps the view: the same target and direction, and the same size of the view at the target. The orthographic camera goes back from its target until the model is in front of it, so the near plane does not cut the model. On the orthographic camera, W / S zoom. With the `EditorViewWidgetPlugin`, an orthographic camera gives the front, top and side views. The action `editorCamera.toggleProjection` switches it (no key by default). `copyStartView()` and `setStartViewFromEditor()` keep the size of the view between a perspective start view and the orthographic editor camera.
+
+```typescript
+editorCamera.projection = 'orthographic'
+editorCamera.flySpeedUnit = 'scene' // a speed of 1: the radius of the model each second
+editorCamera.flySpeed = 0.5
+viewer.actions.setShortcut('editorCamera.toggleProjection', 'Numpad5')
+```
 
 The plugin is not saved with the viewer config (`serializeWithViewer = false`).
 
