@@ -60,7 +60,8 @@ npm run deploy                   # the first one creates the D1 database: commit
   (`git push origin master:cloud`; also when only what the /samples page's scripts are built from changed). The check runs
   the repository's `npm ci`, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
   step builds the scripts again before the secrets are set, and the deploy uploads them as the Worker's static assets;
-  Discord gets the approval link, a Claude review and the commits since the last deploy; the deploy runs
+  Discord gets the approval link, a Claude review and the commits since the last deploy (the review is also a comment
+  on the PR that merged the deployed commit, and the notify job's log names its session: AGENTS.md); the deploy runs
   `npm run deploy:ci` once a reviewer approves the `cloud-deploy` environment. Setup, once: the environment
   `cloud-deploy` with Palash as required reviewer, deployments from the `cloud` branch only, and two environment
   secrets, `CLOUDFLARE_API_TOKEN` (an account token: Specified Workers `threepipe-cloud`, Editor) and
