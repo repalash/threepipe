@@ -1,11 +1,11 @@
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiSlider, uiToggle} from 'uiconfig.js'
-import {BufferAttribute, BufferGeometry, InterleavedBufferAttribute} from 'three'
+import {BufferAttribute, BufferGeometry, InterleavedBufferAttribute, RepeatWrapping, Texture, Wrapping} from 'three'
 import {JSUndoManager} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {IGeometry, IMaterial, IObject3D} from '../../core'
 import {PickingPlugin} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
-import {HotspotLayout, hotspotUV, HotspotUVOptions} from './helpers/HotspotUV'
+import {HotspotLayout, hotspotUV, HotspotUVOptions, isTilingRow} from './helpers/HotspotUV'
 import {HotspotGuideOptions, hotspotGuideSVG, hotspotLayoutPresets} from './helpers/HotspotLayouts'
 
 export interface HotspotUVApplyOptions extends Omit<HotspotUVOptions, 'matrix' | 'materialIndices' | 'flipY'> {
@@ -75,6 +75,14 @@ export class HotspotUVPlugin extends AViewerPluginSync {
     @uiSlider('Aspect tolerance', [0, 1], 0.01)
         aspectTolerance = 0.2
 
+    /** Lay long thin faces along the tiling rows of the layout (rows as wide as the texture), see {@link HotspotUVOptions.trims} */
+    @uiToggle('Trims')
+        trims = true
+
+    /** Lay faces of the same height that follow each other (a cylinder's band) along a row without a break, see {@link HotspotUVOptions.chains} */
+    @uiToggle('Chains')
+        chains = true
+
     /** The ready made layout (a key of {@link hotspotLayoutPresets}) of the guide and layout downloads */
     @uiDropdown('Layout', undefined, () => ({
         children: [() => Object.keys(hotspotLayoutPresets).map(label => ({label}))],
@@ -110,6 +118,7 @@ export class HotspotUVPlugin extends AViewerPluginSync {
         if (this.isDisabled()) return 0
         const changes: {geometry: IGeometry, before: GeometryData, after: GeometryData}[] = []
         const done = new Set<BufferGeometry>()
+        const tiledMaterials = new Map<IMaterial, HotspotLayout>() // the materials mapped, with their layout
         object.updateWorldMatrix(true, true)
         object.traverse((o: IObject3D) => {
             const geometry = o.geometry
@@ -122,6 +131,7 @@ export class HotspotUVPlugin extends AViewerPluginSync {
             const runs: {layout: HotspotLayout, materialIndices?: number[], flipY: boolean}[] = []
             if (options.layout) {
                 runs.push({layout: options.layout, flipY: materials[0]?.map?.flipY ?? true})
+                materials.forEach(m => m && tiledMaterials.set(m, options.layout!))
             } else {
                 materials.forEach((material, i) => {
                     const layout = this.getLayout(material)
@@ -130,6 +140,7 @@ export class HotspotUVPlugin extends AViewerPluginSync {
                     const run = runs.find(r => r.layout === layout && r.flipY === flipY)
                     if (run) run.materialIndices!.push(i)
                     else runs.push({layout, materialIndices: [i], flipY})
+                    if (material) tiledMaterials.set(material, layout)
                 })
                 // a single (not array) material is used for all the triangles, whatever their groups say
                 if (!Array.isArray(o.material) && runs.length) runs[0].materialIndices = undefined
@@ -144,6 +155,8 @@ export class HotspotUVPlugin extends AViewerPluginSync {
                     randomRotation: this.randomRotation,
                     seed: this.seed,
                     aspectTolerance: this.aspectTolerance,
+                    trims: this.trims,
+                    chains: this.chains,
                     ...options,
                     matrix: o.matrixWorld,
                     materialIndices: run.materialIndices,
@@ -154,9 +167,31 @@ export class HotspotUVPlugin extends AViewerPluginSync {
         })
         if (!changes.length) return 0
 
+        // rows of a trim sheet tile along u: the textures of the materials whose layout has one repeat horizontally
+        const wraps = new Map<Texture, Wrapping>()
+        if (options.trims ?? this.trims) {
+            for (const [material, layout] of tiledMaterials) {
+                if (!layout.rects.some(r => r.w > 0 && r.h > 0 && isTilingRow(r))) continue
+                for (const value of Object.values(material)) {
+                    const texture = value as Texture | undefined
+                    if (texture?.isTexture && texture.wrapS !== RepeatWrapping && !wraps.has(texture)) wraps.set(texture, texture.wrapS)
+                }
+            }
+        }
+        const setWrap = (repeat: boolean) => wraps.forEach((old, texture) => {
+            texture.wrapS = repeat ? RepeatWrapping : old
+            texture.needsUpdate = true
+        })
+
         const command = {
-            redo: () => changes.forEach(c => setGeometryData(c.geometry, c.after)),
-            undo: () => changes.forEach(c => setGeometryData(c.geometry, c.before)),
+            redo: () => {
+                changes.forEach(c => setGeometryData(c.geometry, c.after))
+                setWrap(true)
+            },
+            undo: () => {
+                changes.forEach(c => setGeometryData(c.geometry, c.before))
+                setWrap(false)
+            },
         }
         command.redo()
         if (options.trackUndo !== false) this.undoManager?.record(command)

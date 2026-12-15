@@ -87,7 +87,7 @@ describe('hotspotUV', () => {
 
     test('a rectangle that cannot rotate is not turned', () => {
         const l = layout()
-        l.rects = [{x: 0, y: 0, w: 1, h: 0.5, rotate: false}]
+        l.rects = [{x: 0, y: 0, w: 0.5, h: 0.25, rotate: false}] // not as wide as the texture: not a tiling row
         const {islands} = tp.hotspotUV(new BoxGeometry(2, 1, 0.5), l)
         expect(islandWithNormal(islands, new Vector3(1, 0, 0)).turns).toBe(0)
     })
@@ -334,11 +334,124 @@ describe('HotspotUVPlugin', () => {
         }
     })
 
+    test('a layout with a tiling row makes the textures repeat along u, undone with the UVs', () => {
+        const {plugin, records} = setup()
+        const map = new tp.Texture(), normal = new tp.Texture()
+        expect(map.wrapS).toBe(tp.ClampToEdgeWrapping)
+        const material = new tp.PhysicalMaterial({map, normalMap: normal})
+        plugin.setLayout(material, {worldSize: 4, rects: [{x: 0, y: 0.25, w: 0.5, h: 0.5}, {x: 0, y: 0, w: 1, h: 0.0625}]})
+        plugin.apply(new tp.Mesh2(new tp.BoxGeometry(4, 0.25, 0.25), material))
+        expect(map.wrapS).toBe(tp.RepeatWrapping)
+        expect(normal.wrapS).toBe(tp.RepeatWrapping)
+        expect(map.wrapT).toBe(tp.ClampToEdgeWrapping)
+        records[0].undo()
+        expect(map.wrapS).toBe(tp.ClampToEdgeWrapping)
+        records[0].redo()
+        expect(map.wrapS).toBe(tp.RepeatWrapping)
+
+        const plain = new tp.Texture() // a layout without rows leaves the textures as they are
+        const material2 = new tp.PhysicalMaterial({map: plain})
+        plugin.setLayout(material2, layout())
+        plugin.apply(new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), material2))
+        expect(plain.wrapS).toBe(tp.ClampToEdgeWrapping)
+    })
+
     test('a layout in the options maps every mesh, without layouts on the materials', () => {
         const {plugin} = setup()
         const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial())
         expect(plugin.apply(mesh)).toBe(0)
         expect(plugin.apply(mesh, {layout: layout()})).toBe(1)
+    })
+})
+
+describe('hotspotUV trims', () => {
+    // worldSize 4: a 2 x 2 m and a 2 x 1 m panel, and a full-width row 0.25 m high (a trim)
+    const trimLayout = (): import('threepipe').HotspotLayout => ({
+        worldSize: 4,
+        rects: [
+            {name: 'A', x: 0, y: 0.25, w: 0.5, h: 0.5},
+            {name: 'B', x: 0.5, y: 0.25, w: 0.5, h: 0.25},
+            {name: 'T', x: 0, y: 0, w: 1, h: 1 / 16},
+        ],
+    })
+    const islandUVs = (g: BufferGeometry, island: import('threepipe').HotspotIsland) => corners(g, island.triangles)
+
+    test('a long thin face no rectangle fits is laid along the row, tiling: u per metre keeps the texel size', () => {
+        const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(4, 0.25), trimLayout())
+        const front = islandWithNormal(islands, new Vector3(0, 0, 1))
+        expect(front.trim!.chain).toBe(-1)
+        expect(front.rect).toBe(2)
+        expect(front.trim).toBeDefined()
+        expect(front.trim!.uScale).toBeCloseTo(0.25) // 0.25 m row for a 0.25 m face: 1 m is 1/4 of the 4 m texture
+        const cs = islandUVs(geometry, front)
+        const us = cs.map(c => c.u), vs = cs.map(c => c.v)
+        expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(1) // 4 m long
+        expect(Math.min(...vs)).toBeCloseTo(1 - 1 / 16) // the row at the top of the image (flipY)
+        expect(Math.max(...vs)).toBeCloseTo(1)
+        // u along x, v up
+        expect(Math.min(...cs.filter(c => c.p.x > 0).map(c => c.u))).toBeGreaterThan(Math.max(...cs.filter(c => c.p.x < 0).map(c => c.u)))
+        expect(Math.min(...cs.filter(c => c.p.y > 0).map(c => c.v))).toBeGreaterThan(Math.max(...cs.filter(c => c.p.y < 0).map(c => c.v)))
+    })
+
+    test('the four long sides of a slab are one loop along the row, scaled to whole repeats', () => {
+        const {islands} = tp.hotspotUV(new BoxGeometry(4, 0.25, 0.25), trimLayout())
+        const sides = [new Vector3(0, 0, 1), new Vector3(1, 0, 0), new Vector3(0, 0, -1), new Vector3(-1, 0, 0)].map(n => islandWithNormal(islands, n))
+        expect(sides.every(i => i.trim && i.trim.chain === sides[0].trim!.chain && i.trim.chain >= 0)).toBe(true)
+        const length = sides.reduce((sum, i) => sum + i.width, 0) // 8.5 m
+        expect(length * sides[0].trim!.uScale).toBeCloseTo(Math.round(8.5 * 0.25)) // 2.125 repeats round to 2
+    })
+
+    test('a tall thin face is laid along the row by its long side', () => {
+        const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(0.25, 4), trimLayout())
+        const front = islandWithNormal(islands, new Vector3(0, 0, 1))
+        expect(front.trim).toBeDefined()
+        expect(front.width).toBeCloseTo(4)
+        const cs = islandUVs(geometry, front)
+        expect(Math.min(...cs.filter(c => c.p.y > 0).map(c => c.u))).toBeGreaterThan(Math.max(...cs.filter(c => c.p.y < 0).map(c => c.u)))
+    })
+
+    test('a cylinder band is one closed chain: u runs on from facet to facet, with a whole number of repeats', () => {
+        const {geometry, islands} = tp.hotspotUV(new CylinderGeometry(1, 1, 0.25, 16, 1, true), trimLayout())
+        expect(islands.length).toBe(16)
+        expect(new Set(islands.map(i => i.trim?.chain)).size).toBe(1)
+        expect(islands.every(i => i.trim && i.rect === 2)).toBe(true)
+        // the u of each point is the same in the two facets that share it, but at the closing edge (one whole repeat more)
+        const us = new Map<string, number[]>()
+        for (const island of islands) for (const c of islandUVs(geometry, island)) {
+            const key = c.p.toArray().map(x => Math.round(x * 1e4) + 0).join() // + 0: no -0
+            us.set(key, [...us.get(key) ?? [], c.u])
+        }
+        let closing = 0
+        for (const list of us.values()) {
+            const spread = Math.max(...list) - Math.min(...list)
+            if (spread < 1e-5) continue
+            closing++
+            expect(spread % 1 < 1e-4 || spread % 1 > 1 - 1e-4).toBe(true)
+        }
+        expect(closing).toBe(2) // the two points of the closing edge
+        // world up kept on every facet
+        for (const island of islands) {
+            const cs = islandUVs(geometry, island)
+            expect(Math.min(...cs.filter(c => c.p.y > 0).map(c => c.v))).toBeGreaterThan(Math.max(...cs.filter(c => c.p.y < 0).map(c => c.v)))
+        }
+    })
+
+    test('a short run that a rectangle fits stays panels', () => {
+        // the front of a 2 x 1 m box: 2:1, panel B
+        const {islands} = tp.hotspotUV(new BoxGeometry(2, 1, 1), trimLayout())
+        expect(islandWithNormal(islands, new Vector3(0, 0, 1)).trim).toBeUndefined()
+    })
+
+    test('trims false, or tile false on the row, makes the row a rectangle', () => {
+        for (const [l, o] of [[trimLayout(), {trims: false}], [{...trimLayout(), rects: trimLayout().rects.map(r => r.name === 'T' ? {...r, tile: false} : r)}, {}]] as const) {
+            const {islands} = tp.hotspotUV(new BoxGeometry(4, 0.25, 0.25), l, o)
+            expect(islands.every(i => !i.trim)).toBe(true)
+        }
+    })
+
+    test('a layout of rows only lays every island along a row', () => {
+        const {islands} = tp.hotspotUV(new BoxGeometry(1, 1, 1), {worldSize: 4, rects: [{x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.125, w: 1, h: 0.25}]})
+        expect(islands.every(i => i.trim)).toBe(true)
     })
 })
 

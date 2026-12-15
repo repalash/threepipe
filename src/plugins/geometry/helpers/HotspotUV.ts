@@ -18,6 +18,12 @@ export interface HotspotRect {
      * Default: {@link HotspotLayout.rotate}, which defaults to true.
      */
     rotate?: boolean
+    /**
+     * The rectangle is a row of a trim sheet: it tiles along u, and a long thin face is laid along it with u past 1
+     * (the texture's wrapS must be RepeatWrapping). Only a row as wide as the texture can tile (wrapping repeats the
+     * whole width): a row as wide as the texture tiles unless this is false.
+     */
+    tile?: boolean
     /** Optional name, for UIs and debugging */
     name?: string
 }
@@ -91,6 +97,19 @@ export interface HotspotUVOptions {
      * Only rectangles that can rotate. Default false.
      */
     randomRotation?: boolean
+    /**
+     * Use the tiling rows of the layout (see {@link HotspotRect.tile}) for long thin islands that no rectangle fits, and
+     * for chains of islands. False makes them rectangles like the others. Default true.
+     */
+    trims?: boolean
+    /**
+     * Islands of the same height that share their end edges (the facets of a cylinder's band, the sides around a slab,
+     * a bevel around a top) are laid one after the other along a row, so the texture runs on without a break; a closed
+     * loop gets a whole number of repeats. Only when no rectangle fits the whole chain. Default true.
+     */
+    chains?: boolean
+    /** A row is used only when its world height is within this factor of the island's height (unless the layout has only rows). Default 2. */
+    trimFit?: number
     /** Distance under which two vertices are the same point, to find the edges faces share. Default 1e-6 of the size. */
     weldTolerance?: number
 }
@@ -109,6 +128,8 @@ export interface HotspotIsland {
     rect: number
     /** Quarter turns (clockwise) of the island in the rectangle, 0–3. Odd when the rectangle is used turned. */
     turns: number
+    /** Set when the island is laid along a tiling row: its chain (-1 for an island alone) and the u per world unit */
+    trim?: {chain: number, uScale: number}
 }
 
 export interface HotspotUVResult {
@@ -132,7 +153,9 @@ export interface HotspotUVResult {
  * compared as ratios (log), with tolerances instead of rounding to whole numbers.
  */
 export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, options: HotspotUVOptions = {}): HotspotUVResult {
-    const rects = (layout.rects || []).filter(r => r.w > 0 && r.h > 0)
+    // the usable rectangles, and their indices in layout.rects
+    const rectIndex: number[] = []
+    const rects = (layout.rects || []).filter((r, i) => r.w > 0 && r.h > 0 && rectIndex.push(i))
     if (!rects.length) throw new Error('hotspotUV: the layout has no rectangles')
     const position = geometry.getAttribute('position') as BufferAttribute | InterleavedBufferAttribute | undefined
     if (!position) throw new Error('hotspotUV: the geometry has no position attribute')
@@ -164,6 +187,19 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
         v.fromBufferAttribute(position, i)
         if (options.matrix) v.applyMatrix4(options.matrix)
         wp[i * 3] = v.x; wp[i * 3 + 1] = v.y; wp[i * 3 + 2] = v.z
+    }
+    /** The extent of the world positions of the vertices `ids` along u and v */
+    const frameOf = (fu: Vector3, fv: Vector3, ids: number[]) => {
+        let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity
+        for (const id of ids) {
+            const x = wp[id * 3], y = wp[id * 3 + 1], z = wp[id * 3 + 2]
+            const pu = x * fu.x + y * fu.y + z * fu.z, pv = x * fv.x + y * fv.y + z * fv.z
+            if (pu < uMin) uMin = pu
+            if (pu > uMax) uMax = pu
+            if (pv < vMin) vMin = pv
+            if (pv > vMax) vMax = pv
+        }
+        return {u: fu, v: fv, uMin, vMin, width: uMax - uMin, height: vMax - vMin}
     }
     // a mirroring transform turns the winding, the front of a face is then the other side
     const mirrored = options.matrix ? options.matrix.determinant() < 0 : false
@@ -282,18 +318,37 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
         islandTris.push([t])
     }
 
+    // rows as wide as the texture tile along u (the rows of a trim sheet), unless their tile is false; with trims off
+    // they are rectangles like the others
+    const useTrims = options.trims ?? true
+    // (wrapping repeats the whole width, so a narrower rectangle cannot tile)
+    const isRow = (r: HotspotRect) => useTrims && isTilingRow(r)
+    const rows = rects.flatMap((r, i) => isRow(r) ? [i] : [])
+    const trimFit = Math.log(Math.max(1, options.trimFit ?? 2))
+
     // the placements a rectangle can have: as it is, and turned by 90°
     const placements: {rect: number, turned: boolean, logAspect: number, logArea: number}[] = []
     rects.forEach((r, i) => {
+        if (isRow(r)) return
         const rw = r.w * worldW, rh = r.h * worldH
         const logArea = Math.log(rw * rh)
         placements.push({rect: i, turned: false, logAspect: Math.log(rw / rh), logArea})
         if (r.rotate ?? layoutRotate) placements.push({rect: i, turned: true, logAspect: Math.log(rh / rw), logArea})
     })
+    const eps = 1e-9
+    const bestAspectError = (logAspect: number) => placements.reduce((m, p) => Math.min(m, Math.abs(p.logAspect - logAspect)), Infinity)
+    /** The row whose world height is closest to `height` (within trimFit unless forced), of equal ones one at random */
+    const pickRow = (height: number, force: boolean) => {
+        const errors = rows.map(i => Math.abs(Math.log(rects[i].h * worldH) - Math.log(Math.max(height, eps))))
+        const best = Math.min(...errors)
+        if (!rows.length || !force && best > trimFit + eps) return -1
+        const equal = rows.filter((_, k) => errors[k] <= best + sizeSlack + eps)
+        return equal[Math.min(equal.length - 1, Math.floor(random() * equal.length))]
+    }
 
-    // map every island
-    const islands: HotspotIsland[] = []
-    const frames: {u: Vector3, v: Vector3, uMin: number, vMin: number, width: number, height: number, turns: number, rect: HotspotRect}[] = []
+    // 1. a frame (the texture's u and v directions in world space) for every island
+    interface Frame {u: Vector3, v: Vector3, uMin: number, vMin: number, width: number, height: number}
+    const islandData: {tris: number[], normal: Vector3, frame: Frame, vertexIds: number[]}[] = []
     const n = new Vector3(), upInPlane = new Vector3(), bx = new Vector3(), by = new Vector3()
     for (const tris of islandTris) {
         n.set(0, 0, 0)
@@ -330,20 +385,9 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
 
         // the four ways to lay the texture on it, all with u × v = n (not mirrored)
         const frameOptions = [[a, b], [b, a.clone().negate()], [a.clone().negate(), b.clone().negate()], [b.clone().negate(), a]]
-            .map(([fu, fv]) => {
-                let uMin = Infinity, uMax = -Infinity, vMin = Infinity, vMax = -Infinity
-                for (const id of vertexIds) {
-                    v.set(wp[id * 3], wp[id * 3 + 1], wp[id * 3 + 2])
-                    const pu = v.dot(fu), pv = v.dot(fv)
-                    if (pu < uMin) uMin = pu
-                    if (pu > uMax) uMax = pu
-                    if (pv < vMin) vMin = pv
-                    if (pv > vMax) vMax = pv
-                }
-                return {u: fu, v: fv, uMin, vMin, width: uMax - uMin, height: vMax - vMin}
-            })
+            .map(([fu, fv]) => frameOf(fu, fv, vertexIds))
         let frame = frameOptions[0]
-        const wide = (f: typeof frame) => f.width >= f.height * (1 - 1e-9)
+        const wide = (f: Frame) => f.width >= f.height * (1 - 1e-9)
         if (orientation === 'world' && !horizontal) {
             for (const f of frameOptions) if (f.v.dot(up) > frame.v.dot(up) + 1e-9) frame = f
         } else {
@@ -354,17 +398,118 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
                 for (const f of frameOptions) if (wide(f) && f.u.dot(worldX) > frame.u.dot(worldX) + 1e-9) frame = f
             }
         }
+        islandData.push({tris, normal: n.clone(), frame, vertexIds})
+    }
 
-        // pick the rectangle: closest aspect ratio (with a tolerance), of those the closest size, of equal ones one at random
-        const eps = 1e-9
+    // what each island gets: a rectangle (with quarter turns), or a trim row (u0 = u at uMin, uScale = u per world unit)
+    const rectOf = new Int32Array(islandData.length).fill(-1)
+    const turnsOf = new Int8Array(islandData.length)
+    const trimOf: ({row: number, u0: number, uScale: number, chain: number} | undefined)[] = []
+    const frames: Frame[] = islandData.map(d => d.frame)
+
+    // 2. chains: islands of the same height that share the edge at the end of one (uMax) and the start of the next
+    // (uMin), with the same up, are laid one after the other along a trim row (a cylinder's band, the sides of a slab);
+    // a closed loop gets a whole number of repeats, so it has no seam
+    let chainCount = 0
+    if (rows.length && (options.chains ?? true)) {
+        const endTolerance = (f: Frame) => Math.max(f.width, f.height) * 1e-4 + tolerance * 4
+        const ends = frames.map((f, i) => {
+            const start = new Set<number>(), end = new Set<number>()
+            const tol = endTolerance(f)
+            for (const id of islandData[i].vertexIds) {
+                v.set(wp[id * 3], wp[id * 3 + 1], wp[id * 3 + 2])
+                const pu = v.dot(f.u) - f.uMin
+                if (pu <= tol) start.add(weld[id])
+                if (pu >= f.width - tol) end.add(weld[id])
+            }
+            return {start, end}
+        })
+        const byStart = new Map<number, number[]>()
+        ends.forEach((e, i) => e.start.forEach(w => {
+            const list = byStart.get(w)
+            if (list) list.push(i)
+            else byStart.set(w, [i])
+        }))
+        const next = new Int32Array(frames.length).fill(-1), prev = new Int32Array(frames.length).fill(-1)
+        const ambiguous = new Uint8Array(frames.length)
+        frames.forEach((f, i) => {
+            const counts = new Map<number, number>()
+            ends[i].end.forEach(w => byStart.get(w)?.forEach(j => j !== i && counts.set(j, (counts.get(j) ?? 0) + 1)))
+            const found = [...counts].filter(([j, c]) => {
+                const g = frames[j]
+                return c >= 2 && f.v.dot(g.v) > 0.9 && Math.abs(f.height - g.height) <= 0.02 * Math.max(f.height, g.height)
+            }).map(([j]) => j)
+            if (found.length !== 1) return
+            const j = found[0]
+            if (prev[j] >= 0) ambiguous[j] = 1
+            next[i] = j
+            prev[j] = i
+        })
+        // a join is kept only when it is the only one into and out of both islands
+        frames.forEach((_, j) => {
+            if (!ambiguous[j]) return
+            for (let i = 0; i < frames.length; i++) if (next[i] === j) next[i] = -1
+            prev[j] = -1
+        })
+        const visited = new Uint8Array(frames.length)
+        const walk = (first: number) => {
+            const chain = [first]
+            visited[first] = 1
+            for (let i = next[first]; i >= 0 && !visited[i]; i = next[i]) {
+                chain.push(i)
+                visited[i] = 1
+            }
+            return chain
+        }
+        const chains: {islands: number[], closed: boolean}[] = []
+        for (let i = 0; i < frames.length; i++) if (prev[i] < 0 && !visited[i]) chains.push({islands: walk(i), closed: false})
+        for (let i = 0; i < frames.length; i++) if (!visited[i]) chains.push({islands: walk(i), closed: true}) // loops
+        for (const chain of chains) {
+            if (chain.islands.length < 2) continue
+            const length = chain.islands.reduce((sum, i) => sum + frames[i].width, 0)
+            const height = chain.islands.reduce((sum, i) => sum + frames[i].height, 0) / chain.islands.length
+            // a rectangle that fits the whole chain wins, so short runs stay panels
+            if (placements.length && bestAspectError(Math.log(length / Math.max(height, eps))) <= aspectSlack) continue
+            const row = pickRow(height, !placements.length)
+            if (row < 0) continue
+            const r = rects[row]
+            let uScale = r.h * worldH / Math.max(height, eps) / worldW // even scale: the height fills the row
+            if (chain.closed) uScale = Math.max(1, Math.round(length * uScale)) / length // whole repeats around a loop
+            let u0 = random()
+            for (const i of chain.islands) {
+                trimOf[i] = {row, u0, uScale, chain: chainCount}
+                u0 += frames[i].width * uScale
+            }
+            chainCount++
+        }
+    }
+
+    // 3. the other islands: the rectangle of the closest aspect ratio (with a tolerance), of those the closest size, of
+    // equal ones one at random; a long thin island that no rectangle fits gets a trim row along its long side
+    for (let i = 0; i < islandData.length; i++) {
+        if (trimOf[i]) continue
+        let frame = frames[i]
         const width = Math.max(frame.width, eps), height = Math.max(frame.height, eps)
         const logAspect = Math.log(width / height), logArea = Math.log(width * height)
+        const bestAspect = bestAspectError(logAspect)
+        if (rows.length && (!placements.length || bestAspect > aspectSlack)) {
+            if (frame.height > frame.width) { // the long side along u: turn the frame by 90° (u × v stays n)
+                frame = frameOf(frame.v.clone(), frame.u.clone().negate(), islandData[i].vertexIds)
+                frames[i] = frame
+            }
+            const row = pickRow(frame.height, !placements.length)
+            if (row >= 0) {
+                const r = rects[row]
+                trimOf[i] = {row, u0: random(), uScale: r.h * worldH / Math.max(frame.height, eps) / worldW, chain: -1}
+                continue
+            }
+            frame = frames[i] = islandData[i].frame // no row fits: a rectangle after all
+        }
         const aspectError = placements.map(p => Math.abs(p.logAspect - logAspect))
-        const bestAspect = Math.min(...aspectError)
-        const byAspect = placements.filter((_, i) => aspectError[i] <= bestAspect + aspectSlack + 1e-9)
+        const byAspect = placements.filter((_, k) => aspectError[k] <= bestAspect + aspectSlack + eps)
         const sizeError = byAspect.map(p => Math.abs(p.logArea - logArea))
         const bestSize = Math.min(...sizeError)
-        const equalSize = byAspect.filter((_, i) => sizeError[i] <= bestSize + sizeSlack + 1e-9)
+        const equalSize = byAspect.filter((_, k) => sizeError[k] <= bestSize + sizeSlack + eps)
         // of equal ones, the rectangles as they are come first: turning one loses the up direction of the layout, so a
         // rectangle is turned only when no rectangle as it is matches as well (randomRotation turns them on purpose)
         const unturned = equalSize.filter(p => !p.turned)
@@ -378,10 +523,18 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
             turns += square ? Math.floor(random() * 4) : Math.floor(random() * 2) * 2
             turns %= 4
         }
-
-        frames.push({...frame, turns, rect})
-        islands.push({triangles: tris, normal: n.clone(), width: frame.width, height: frame.height, rect: pick.rect, turns})
+        rectOf[i] = pick.rect
+        turnsOf[i] = turns
     }
+
+    const islands: HotspotIsland[] = islandData.map((d, i) => {
+        const trim = trimOf[i]
+        return {
+            triangles: d.tris, normal: d.normal, width: frames[i].width, height: frames[i].height,
+            rect: rectIndex[trim ? trim.row : rectOf[i]], turns: turnsOf[i],
+            ...trim ? {trim: {chain: trim.chain, uScale: trim.uScale}} : {},
+        }
+    })
 
     // new vertices: one per (vertex, island), so islands do not share UVs
     const newSource: number[] = []
@@ -440,9 +593,20 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
         v.set(wp[source * 3], wp[source * 3 + 1], wp[source * 3 + 2])
         const s = f.width > 0 ? (v.dot(f.u) - f.uMin) / f.width : 0.5
         const t = f.height > 0 ? (v.dot(f.v) - f.vMin) / f.height : 0.5
+        const trim = trimOf[island]
+        if (trim) {
+            // along the row, tiling (u past 1 repeats the row, the texture's wrapS is RepeatWrapping)
+            const r = rects[trim.row]
+            const py = Math.min(padding, r.h / 2)
+            const imageY = r.y + r.h - py - t * (r.h - 2 * py)
+            uv[i * 2] = trim.u0 + s * f.width * trim.uScale
+            uv[i * 2 + 1] = flipY ? 1 - imageY : imageY
+            continue
+        }
         // clockwise quarter turns in the rectangle (s right, t up)
-        const [rs, rt] = f.turns === 0 ? [s, t] : f.turns === 1 ? [t, 1 - s] : f.turns === 2 ? [1 - s, 1 - t] : [1 - t, s]
-        const r = f.rect
+        const turns = turnsOf[island]
+        const [rs, rt] = turns === 0 ? [s, t] : turns === 1 ? [t, 1 - s] : turns === 2 ? [1 - s, 1 - t] : [1 - t, s]
+        const r = rects[rectOf[island]]
         const px = Math.min(padding, r.w / 2), py = Math.min(padding, r.h / 2)
         const imageX = r.x + px + rs * (r.w - 2 * px)
         const imageY = r.y + r.h - py - rt * (r.h - 2 * py) // from the top of the image
@@ -486,6 +650,11 @@ function remapAttribute(attr: BufferAttribute | InterleavedBufferAttribute, sour
         res.gpuType = (attr as BufferAttribute).gpuType
     }
     return res
+}
+
+/** A row of a trim sheet: as wide as the texture (wrapping repeats the whole width) and its tile not false */
+export function isTilingRow(rect: HotspotRect) {
+    return rect.tile !== false && rect.x <= 1e-3 && rect.x + rect.w >= 1 - 1e-3
 }
 
 /**

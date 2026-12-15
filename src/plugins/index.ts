@@ -124,7 +124,7 @@ export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
 export {PathToolPlugin, type PathToolOptions, type PathToolPluginEventMap} from './geometry/PathToolPlugin'
 export {HotspotUVPlugin, type HotspotUVApplyOptions} from './geometry/HotspotUVPlugin'
 export {generateHotspotLayout, hotspotLayoutPresets, hotspotGuideSVG, type HotspotLayoutGeneratorOptions, type HotspotGuideOptions} from './geometry/helpers/HotspotLayouts'
-export {hotspotUV, minAreaRectAxis, convexHull, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
+export {hotspotUV, isTilingRow, minAreaRectAxis, convexHull, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'

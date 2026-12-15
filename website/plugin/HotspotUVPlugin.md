@@ -68,6 +68,24 @@ maps every triangle with the given layout instead, without layouts on the materi
 
 The method is a port of the HotSpot tool of [DreamUV](https://github.com/leukbaars/DreamUV) for Blender (CC0).
 
+## Trims
+
+A row as wide as the texture is a row of a **trim sheet**: it tiles along u (its `tile` is true unless set to `false`;
+a narrower rectangle cannot tile, as wrapping repeats the whole width). Long thin faces are laid along a row instead of
+being stretched into a rectangle:
+
+- An island that no rectangle fits within `aspectTolerance` gets the row whose world height is closest to its short
+  side (within `trimFit`, 2 times by default). Its long side runs along u, scaled evenly so its short side fills the
+  row, past 1, starting at a random point (`seed`).
+- **Chains**: islands of the same height that share the edge at their ends, with the same up, are laid one after the
+  other along a row, so the texture runs on without a break: the facets of a cylinder's band, the four sides of a slab,
+  a bevel around a top. A closed loop is scaled to a whole number of repeats (at most half a repeat of stretch), so it
+  has no seam. A chain that a rectangle fits stays panels.
+- The plugin sets `wrapS` to `RepeatWrapping` on the textures of a material whose layout has a row (undone with the
+  UVs). A texture put on the material later needs it too, and a texture made for a trim sheet should repeat along x.
+
+`trims: false` uses the rows as rectangles, `chains: false` lays every island on its own (Trims and Chains in the UI).
+
 ## Ready made layouts and guide images
 
 The plugin has ready made layouts, `hotspotLayoutPresets` (the Layout dropdown of its UI):
@@ -137,5 +155,6 @@ const {geometry, islands} = hotspotUV(mesh.geometry, layout, {matrix: mesh.matri
 
 - Islands are flat: there is no unwrap of curved surfaces, each facet is its own island.
 - An island that is not a rectangle (an L shape, a ring) is mapped by its bounding rectangle, so the texture is cut by its outline.
-- Trim strips (rows that tile along their length, for long edges) and decals are not supported yet.
+- Rows tile along u only (no tiling columns), and a chain needs islands with the same up (a turned island breaks it).
+- Decals are not supported yet.
 - A geometry made by [GeometryGeneratorPlugin](./GeometryGeneratorPlugin) loses the UVs when it is generated again: apply again after.
