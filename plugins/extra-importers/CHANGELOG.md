@@ -4,6 +4,14 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.3.0-r177.2] - 2026-12-15
+
+Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, for threepipe 0.8.0-r177.2: the changes listed under [Unreleased] below, merged from `master`.
+
+## [0.3.0-r177.1] - 2026-12-05
+
+Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, for threepipe 0.8.0-r177.1: the changes listed under [Unreleased] below.
+
 ## [Unreleased]
 
 ### Removed
@@ -14,6 +22,10 @@ All notable changes to this plugin will be documented in this file.
 
 - `AmbientCGLoadPlugin` with `AmbientCGZipLoader`: an [ambientCG](https://ambientcg.com) zip with `fileExtension: 'acgzip'`. A material zip (like `Fabric087_1K-JPG.zip`) loads as a `PhysicalMaterial` with its maps (Color, NormalGL, or NormalDX with the green channel flipped, Roughness, Metalness, AmbientOcclusion, Opacity, Emission, Displacement with `displacementScale` 0), repeating, with the colour spaces set; an HDRI zip (like `NightEnvironmentHDRI011_1K.zip`) loads as its equirectangular `_HDR.exr` texture, for `viewer.setEnvironmentMap(url, {fileExtension: 'acgzip'})` or `viewer.load`, and is saved as a reference to the zip. Ported from cc0textures-threejs. `PolyhavenMaterialGLTFLoader` and `AmbientCGZipLoader` are exported, and the website guide (Loading files) documents both. Example: `examples/polyhaven-ambientcg-material-load`
 - `PolyhavenMaterialLoadPlugin` with `PolyhavenMaterialGLTFLoader` (`phmatgltf`, moved from core): a material glTF from Poly Haven's CDN loads its textures (the CDN keeps them in `Textures/<jpg|png>/<res>/<id>/`, not in the `textures/` folder the glTF names; the loader maps each url by that rule)
+
+### Fixed
+
+- `LDrawLoadPlugin` sets `LDrawConditionalLineMaterial` on the loader: since three.js r171 `LDrawLoader` throws on files with conditional lines unless the material type is set with `setConditionalLineMaterial()`
 
 ## [0.2.7] - 2026-10-23
 

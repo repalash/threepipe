@@ -20,6 +20,7 @@ beforeAll(async() => {
 const notReexported = new Set([
     'default', // the module namespace of the test runner, not a three.js export
     'WebGLMultipleRenderTargets', // deprecated since three.js r162, removed in r172; use WebGLRenderTarget with count
+    'WebXRController', // three-types-modded 0.177.10001-rc.2 declares it type-only (fixed in rc.3, @types/three #2061); re-export it with that rc
 ])
 
 describe('three.js re-exports', {timeout}, () => {

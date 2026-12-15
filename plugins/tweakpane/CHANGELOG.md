@@ -4,7 +4,21 @@ All notable changes to this plugin will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.12.0-r177.1] - 2026-12-05
+
+Was 0.11.0-r177.1 (not published), which sorts below the released 0.11.0.
+
+Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, for threepipe 0.8.0-r177.1: the changes listed under [Unreleased] below.
+
 ## [Unreleased]
+
+### Changed
+
+- `download image` on render target textures awaits `RenderManager.exportRenderTarget()`, which is async since threepipe 0.7.0 (three.js r169 made `EXRExporter.parse()` async)
+
+### Fixed
+
+- `download image` on a Float/HalfFloat `DataTexture` always threw `EXRExporter.parse: Unsupported first parameter` (the texture was passed as the second argument)
 
 ## [0.11.0] - 2026-12-01
 

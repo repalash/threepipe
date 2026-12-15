@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 [//]: # (The format is based on [Keep a Changelog]&#40;https://keepachangelog.com/en/1.1.0/&#41;, and this project adheres to [Semantic Versioning]&#40;https://semver.org/spec/v2.0.0.html&#41;.)
 
+## [0.8.0-r177.2] - 2026-12-15
+
+The second release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, with `three-modded` 0.177.10001-rc.2 and `three-types-modded` 0.177.10001-rc.2. Since 0.8.0-r177.1 it has the changes merged from `master` (listed under [Unreleased] below) and the new three-modded rc: the `ImageLoader` fix for failed downloads, `TextureSource` and the `USDLoader` UV fixes. threepipe also re-exports `RenderTarget3D`, `FrustumArray` and `VideoFrameTexture` (three.js r177); `WebXRController` follows in a later rc, with three-types-modded 0.177.10001-rc.3, which types it as a value. The r177.2 of `@threepipe/plugins-extra-importers`, `@threepipe/webgi-plugins` and `@threepipe/plugin-svg-renderer` go with it; the other lane plugins (`annotations`, `cloud`, `tweakpane`) keep their rc, which accepts this core.
+
+```json
+"dependencies": {
+    "threepipe": "0.8.0-r177.2",
+    "three": "npm:three-modded@0.177.10001-rc.2",
+    "@types/three": "npm:three-types-modded@0.177.10001-rc.2"
+},
+"overrides": {
+    "three": "$three",
+    "@types/three": "$@types/three"
+}
+```
+
+## [0.8.0-r177.1] - 2026-12-05
+
+Replaces 0.7.0-r177.1 (published 2026-11-07), whose version sorts below the released 0.7.0.
+
+Release candidate of the three.js r177 upgrade lane, under the npm dist-tag `three-r177`, with `three-modded` and `three-types-modded` 0.177.10001-rc.1: the changes listed under [Unreleased] below, the r172 upgrade among them.
+
+An app that installs the release candidate pins `three` and `@types/three` to the same versions with `overrides`, since other packages' ranges (such as `uiconfig-tweakpane`'s peer `@types/three`) do not match prerelease versions:
+
+```json
+"dependencies": {
+    "threepipe": "0.8.0-r177.1",
+    "three": "npm:three-modded@0.177.10001-rc.1",
+    "@types/three": "npm:three-types-modded@0.177.10001-rc.1"
+},
+"overrides": {
+    "three": "$three",
+    "@types/three": "$@types/three"
+}
+```
+
 ## [Unreleased]
 
 ### Added
@@ -37,9 +73,30 @@ All notable changes to this project will be documented in this file.
 - **Breaking:** a component's array state is a value. The default of an array state property, an array assigned to one and an array of a loaded state (`setState`, a saved scene) are frozen (an assigned or loaded array is kept as a frozen copy, so the caller's array can still change): an edit in place, such as `this.items.push(x)` or `this.size[0] = 1`, throws a `TypeError` instead of changing the default of every instance, or the state, without a change handler or a save. Assign a new array instead (`this.items = [...this.items, x]`)
 - glTF export no longer writes `asset.subversion` (not a glTF property: glTF validators reported `UNEXPECTED_PROPERTY /asset/subversion`). The legacy bump scale is known per material from the `legacyBumpScale` flag in `WEBGI_material_extras`; files that have `asset.subversion` are still read. `GLTFWriter2.TPAssetVersion` is deprecated
 - `LineHelper` only draws: the points of a line are dots of a constant size on the screen (`Points` with `sizeAttenuation: false`). A click on a dot (also on a Bezier handle off the line) picks the line, within `pickRadius` of it on the screen (a part of the view height, default 0.01). The cube handles at the control points of a curve, with their `isWidgetHandle`, `transformControls` gizmo and write back to the curve, are removed, so there is one way to edit a curve. `showPoints` hides the points. The properties `handleSize`, `editableHandleSize`, `handleColor` and `editableHandleColor` are now `pointSize`, `curvePointSize` (in pixels), `pointColor` and `curvePointColor`. Migration: to edit the points of a curve, add `PathToolPlugin` (double-click the line, or `pathTool.edit(line)`)
+- Upgrade `three` from v0.168.10010 to v0.177.10001 (three.js r177, through r172)
+  - **Breaking** `RenderManager.exportRenderTarget()` is async and returns `Promise<BlobExt>` (three.js r169 made `EXRExporter.parse()` async); `RenderTargetPreviewPlugin.downloadTarget()` returns a promise too
+  - **Breaking** glTF export is async (three.js r170): `GLTFWriter2.processObjects/processMaterial/processTexture` are now `processObjectsAsync/processMaterialAsync/processTextureAsync`, and glTF exporter plugins must implement `writeMaterialAsync` instead of `writeMaterial` — the old hook is silently ignored by three, so material extensions would be dropped from exports. All built-in extensions are updated. The `writeMesh`, `writeNode`, `beforeParse` and `afterParse` hooks may return a promise (three-modded awaits them)
+  - `DisplayP3ColorSpace` moved out of three.js core (r170). threepipe registers Display P3 from `three/examples/jsm/math/ColorSpaces.js`, so the `ColorSpace` ui mapping keeps working
+  - `colorSpace` in `CreateRenderTargetOptions`, `getTexelDecoding` and `textureDataToImageData` accepts any registered color space (`string`), like `Texture.colorSpace` in three.js
+  - `LineMaterial2` ui properties are accessor overrides, as three.js types `LineMaterial`'s properties as accessors
+  - `TiltLoadPlugin` removed from `@threepipe/plugins-extra-importers` (three.js r169 removed `TiltLoader`)
+  - glTF export of non-PBR materials (e.g. OBJ/MTL Phong materials) writes `roughnessFactor: 1, metallicFactor: 0` instead of `0.5, 0.5` (three.js r170, #29692); such materials look less glossy after an export/import round trip
+  - glTF export of a compressed texture that cannot be written as is (a KTX2 texture without its source, `KTX2LoadPlugin.SAVE_SOURCE_BLOBS` off) decompresses it as before: three.js r170 does that only with texture utils, which `GLTFExporter2` now sets (`setTextureUtils({decompress})`); without them the export threw
+  - Fork patches that three.js now has upstream are dropped from `three-modded` (`Material.allowOverride`, `LightShadow.copy` of `normalBias`, `textureIndex` in `readRenderTargetPixels`, `KTX2Loader` `crossOrigin`), no change in threepipe's API
+  - `ImageUtils.getDataURL(image, type = 'image/png')` always returns a PNG (three.js r177), the fork's `forcePng` second argument is removed. `GLTFViewerConfigExtension` no longer passes it
+  - glTF export writes parent nodes before their children (three.js r177, #31125), so node indices in exported files change and exported glb/gltf files differ byte-wise from earlier versions for the same scene
+  - Material JSON `metadata.version` is `4.7` (three.js r177) instead of the fork's `4.6001`. Files saved by earlier versions load as before (the legacy bump scale is only applied for `<= 4.6`)
+  - **Breaking** `CreateRenderTargetOptions.format` is a `PixelFormat` instead of a `number` (three.js r177 types `RenderTargetOptions.format` as `PixelFormat`), callers passing a plain `number` have to pass a `PixelFormat` constant. Added the `isPixelFormat()` type guard to check a `Texture.format`
+  - `LineMaterial2` places the `beforeAccumulation` shader marker before `#include <logdepthbuf_fragment>`, as three.js r177 (#31144) moved `vec4 diffuseColor = ` to the start of `main()`. The marker stays after the discards and the final alpha, like before
+  - `ExtendedShaderPass.dispose()` disposes the full-screen quad through `super.dispose()`: three.js r175 renamed `ShaderPass.fsQuad` to `_fsQuad`, so the quad was no longer disposed
+- The ranges of `ts-browser-helpers` (`^0.24.0`), `uiconfig.js` (`^0.5.2`) and the optional peer `three-mesh-bvh` (`^0.9.5`) are `^` (were `>=`, which allowed any later, breaking, 0.x version)
+- `GBufferPlugin` draws each kind of opaque material with its own `GBufferMaterial` variant (`materialVariants`, default `true`): the shared G-buffer material reconfigured itself and set `needsUpdate` on every draw, so three.js rebuilt every draw's program parameters and cache key (the top source of garbage in a scene with ~400 G-buffer draws a frame). A variant (`GBufferMaterial.stableSource`) is forced on its objects for the pass, draws the object's own material and keeps its program. Transparent, transmissive, hidden (`visible: false`), `pluginsDisabled` and `renderToGBuffer: false` materials, `customGBufferMaterial` and `forcedOverrideMaterial` objects keep the shared material. `updateMaterialDefines` no longer makes an array per call
+- `RootScene` recomputes the scene bounds and the camera's near/far once per frame, before rendering, instead of on every `refreshScene`: each object added or removed called it (twice for an add), and each call walked the whole scene twice, so spawning N objects in a frame cost 4N scene walks (measured: 9-42 ms in a frame that adds 6-19 debris meshes). `sceneUpdate` still fires for every change as before. `flushSceneBounds()` recomputes on demand: call it to read fresh near/far right after changing the scene outside the render loop (`updateShaderProperties`, `GPUPickingPlugin.pick` and `BasicSVGRendererPlugin.render` call it). `FrameFadePlugin` no longer stops a transition for the scene's automatic near/far refit (it follows a scene change, which fades on its own)
 
 ### Fixed
 
+- `CascadedShadowsPlugin` marks the materials dirty only when its defines change (the cascade count, on/off, `fade`), not on every camera move: three.js rebuilt every draw's program parameters and cache key each frame (about 2.6 MB of garbage a frame with ~1200 draws). The new cascade breaks reach the shaders as uniforms, as before
+- The npm package no longer has the unit tests (`*.test.ts` in `src` and their `.d.ts` in `dist`)
 - `TransmissionPlugin`: frosted glass moving past other glass no longer flips between its denoised and its prefiltered blur. The real-time denoiser stays on in the frames where glass overlaps glass (sorted): glass reads it unless it is over a part of the scene refreshed for glass behind it (`readsDenoised`). The sorter's screen rectangle of an object is of the convex hull of its vertices (`transmissionHullPoints`), not of its bounding box, so glass next to glass is no longer counted as overlapping
 - `SSAAPlugin` keeps a camera's view offset (`setViewOffset`: a lens shift, a tile of a larger render): the jitter replaced the view with its own and then cleared it, so every jittered frame showed the whole view instead. It now moves the view's offsets by the sample, in the view's own units (as `GPUPickingPlugin` does with a pixel), in place, so the camera's aspect is not set (an autoAspect camera with a view of another shape would otherwise be marked dirty every frame, as in #205), and puts them back after the render
 - `GBufferMaterial` draws materials with `alphaHash`: their program did not compile (`vPosition`, which three's `begin_vertex` sets for the hash, was not declared), so they were missing from the G-buffer; the hash now cuts the same pixels as the render
@@ -58,6 +115,7 @@ All notable changes to this project will be documented in this file.
 - `MaterialManager`: a material that comes back into the scene loses the extensions the manager gave it that were unregistered meanwhile (a plugin removed while the material was out of the scene, where `unregisterMaterialExtension` does not reach it). Before, it kept the old extension next to the new instance's, and its shader failed to compile (`'ssgiIntensity' : redefinition`), for example when a world that adds SSGI was loaded a second time.
 - sRGB video textures in `ExtendedShaderMaterial` (shader passes, `ExtendedCopyPass`) are decoded in the shader, as three.js does for a `map` (`DECODE_VIDEO_TEXTURE`): three.js uploads videos linear, so they looked too light
 - `getGBufferFlags` (GLSL) rounds the flags read from the G-buffer instead of truncating them: on some GPUs `n / 255 * 255` lands just below `n`, and a flag value came back as `n - 1`
+- `tweakpane` image input: downloading a Float/HalfFloat `DataTexture` as EXR threw `EXRExporter.parse: Unsupported first parameter`
 - `maxShadowMaps` counts only the lights the render camera sees, as three.js renders them: a light outside the camera's layers took a shadow slot, so `AdvancedGroundPlugin`'s baked-shadow light (layer 5, casting only into its bake) could take the shadow of a real light at the texture limit, and the warning could name it. Each layers mask of a render camera gets its own budget, kept until the scene changes, so a camera switch, a change of its layers or cameras rendered in turn (`VirtualCamerasPlugin`) use the right one. After changing the layers of a light, call `renderManager.shadowBudgetNeedsUpdate()`
 - `Box3B.expandByObject` measures every instance of an `InstancedMesh` also when precise (`autoCenter`, `autoScale`): the precise path read the vertices of one instance, as three.js avoids, so a model of instances (a 3D Tiles `.i3dm` or `.cmpt` of trees) was scaled to the size of one and the camera then fitted to all of them, far away
 - `Box3B.expandByObject` measures a `SkinnedMesh` in its pose before its first render: its bone matrices are set by the renderer, so they were zeros and the mesh measured as one point (`autoCenter`, `autoScale`, and the bounding box `fitToView` keeps)
@@ -153,8 +211,6 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- `RootScene` recomputes the scene bounds and the camera's near/far once per frame, before rendering, instead of on every `refreshScene`: each object added or removed called it (twice for an add), and each call walked the whole scene twice, so spawning N objects in a frame cost 4N scene walks (measured: 9-42 ms in a frame that adds 6-19 debris meshes). `sceneUpdate` still fires for every change as before. `flushSceneBounds()` recomputes on demand: call it to read fresh near/far right after changing the scene outside the render loop (`updateShaderProperties`, `GPUPickingPlugin.pick` and `BasicSVGRendererPlugin.render` call it). `FrameFadePlugin` no longer stops a transition for the scene's automatic near/far refit (it follows a scene change, which fades on its own)
-- `GBufferPlugin` draws each kind of opaque material with its own `GBufferMaterial` variant (`materialVariants`, default `true`): the shared G-buffer material reconfigured itself and set `needsUpdate` on every draw, so three.js rebuilt every draw's program parameters and cache key (the top source of garbage in a scene with ~400 G-buffer draws a frame). A variant (`GBufferMaterial.stableSource`) is forced on its objects for the pass, draws the object's own material and keeps its program. Transparent, transmissive, hidden (`visible: false`), `pluginsDisabled` and `renderToGBuffer: false` materials, `customGBufferMaterial` and `forcedOverrideMaterial` objects keep the shared material. `updateMaterialDefines` no longer makes an array per call
 - `TransformControls2` and `PivotControls` do not listen to keys themselves now: their plugins register the keys (`actions`) in `viewer.actions`. An app that makes a gizmo without its plugin registers them: `viewer.actions.register(controls.actions)`
 - Uses ts-browser-helpers 0.23.0 (was 0.20.0). The dialogs of `viewer.dialog` with a UI plugin (`htmlDialogWrapper`: alert, confirm, prompt, choose) are modal `<dialog>` elements: the page behind an open dialog takes no click and no focus, and a close by the browser (Escape, the Android back gesture) resolves the dialog as its Escape does. They have the look of a Figma-like UI, a dark mode and CSS variables (`--dialog-*`) for an app's theme.
 - `ObjectPicker.setSelected` of a list switches the selection mode as its first item does (a list of objects after a material: object mode again), as a single item does
