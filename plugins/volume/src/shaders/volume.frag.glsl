@@ -297,6 +297,10 @@ void main() {
     // texture space ray: sample k is at base + stepTex * k, for k from 0 to steps - 1 (up to kEnd, the end of the ray)
     vec3 dirTex = vDirection / uBoxSize;
     float voxelsPerUnit = length(dirTex * uVolumeSize); // voxels crossed per unit of t'
+    #ifdef VOL_LABELS_ON
+    // a label map finer than the scan sets the step too, so thin labelled structures are not stepped over
+    if (uLabelReady > 0.5) voxelsPerUnit = max(voxelsPerUnit, length((mat3(uLabelTransform) * dirTex) * vec3(textureSize(uLabelMap, 0))));
+    #endif
     float dtRate = 1.0 / (max(uSamplingRate, 1e-3) * voxelsPerUnit);
     // a ray longer than VOLUME_MAX_STEPS samples takes longer steps, so it still reaches the end
     float dt = max(dtRate, (bounds.y - bounds.x) / float(VOLUME_MAX_STEPS));
@@ -416,13 +420,14 @@ void main() {
         uvw = base + stepTex * k;
         if (!VOL_CLIPPED(k)) {
             VOL_COUNT(nSamples)
-            sum += volValue(uvw);
+            sum += volRawValue(uvw);
             count += 1.0;
         }
         k += 1.0;
     }
     if (count == 0.0) discard;
-    vec4 s = volClassify(sum / count, uvw);
+    // the mean of the values, then the value scale (the scale of the mean, not the mean of the scaled values)
+    vec4 s = volClassify(volScale(sum / count), uvw);
     acc = vec4(s.rgb * s.a, s.a);
 
     #elif VOLUME_MODE == 4 // isosurface: the first crossing between a sample and the next one (or the end of the ray)
