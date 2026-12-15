@@ -22,10 +22,11 @@ the scripts that made them under `bpy/`:
 ```sh
 mkdir -p tmp/blend-fixtures && cd tmp/blend-fixtures
 for f in collection-instances default-cube-blender external-images hidden instanced-lights light-children \
-         modifier-stacks scenes-lights shared-collections solidify-topology subsurf-boundary texture-nodes \
+         modifier-stacks node-groups scenes-lights shared-collections solidify-topology subsurf-boundary texture-nodes \
          viewport-camera viewport-ortho viewport-persp; do
     curl -fsSLO "https://files.threepipe.org/p/blend-importer-fixtures/$f-5.3.blend"
 done
+mkdir -p tex && curl -fsSL -o tex/check.png "https://files.threepipe.org/p/blend-importer-fixtures/tex/check.png"  # node-groups' image
 ```
 
 The others are Blender's demo files and older saves; their rows say where they come from.
@@ -57,6 +58,7 @@ The files currently used, all of them ordinary Blender saves:
 | `viewport-{persp,ortho,camera}-5.3.blend` | 5.3 | `attribute_storage` | the factory startup with its 3D viewport set to a known view: perspective, orthographic, and through the camera (`bpy`, described in `viewport.test.ts`) |
 | `test.400.blend` | 4.0 | `CustomData` | an orthographic 3D viewport saved from Blender's interface ([js.blend](https://github.com/acweathersby/js.blend) `dev` branch, `test/test.400.blend`; described in `viewport.test.ts`) |
 | `instanced-lights-5.3.blend` | 5.3 | `attribute_storage` | an area light with Normalize unticked in a collection, instanced at scale 1 and 2 (`bpy`, described in `scene-objects.test.ts`) |
+| `node-groups-5.3.blend` | 5.3 | `attribute_storage` | materials whose surface comes out of a node group: a Principled BSDF in a group, an external image (`tex/check.png`, beside the file) reaching it through the group's input, a Reroute and a Mix; one group in two materials with different inputs; a group in a group; a stray Principled outside. Blender's glTF exporter's reading of each is in `blender/node-groups-5.3.json`, from `blender/gen-node-groups.py` (described in `node-groups.test.ts`) |
 | `mr_elephant.blend` | 2.93 | `MPoly`/`MLoop` | Blender's Mr Elephant demo: lights before 4.0, CMYK packed JPEGs |
 | `classroom-2.79.blend` | 2.79 | `MPoly`/`MLoop` | Blender's Classroom demo (`download.blender.org/demo/test/classroom.zip`): Cycles lights with emission nodes, from before 2.80 |
 
@@ -85,5 +87,11 @@ triangulation - *does* produce at least one inverted triangle on that fixture, s
 `tests/blender/` holds small JSON files that Blender wrote, with the `bpy` scripts that made them. The tests compare the
 importer against these without downloading anything:
 - `mirror-cases-5.3.json`, from `gen-mirror-cases.py`: Mirror on polygon meshes (`mirror-mesh.test.ts`).
+- `camera-cases-5.3.json`, from `gen-camera-cases.py`: the frame Blender renders (`Camera.view_frame`) for perspective
+  and orthographic cameras with each sensor fit, render shape and lens shift (`camera.test.ts`).
+- `node-groups-5.3.json`, from `gen-node-groups.py`: Blender's glTF exporter's base colour, roughness and metallic for
+  each material of `node-groups-5.3.blend` (`node-groups.test.ts`).
+
+`tests/fixtures-tiff/` holds small TIFF files with known pixels, written by Pillow (`gen.py`), for `tiff.test.ts`.
 - `modifier-stacks-5.3.json`, from `gen-modifier-stacks.py`: Blender's evaluated meshes of the objects of
   `modifier-stacks-5.3.blend`. The script writes that file too.

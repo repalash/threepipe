@@ -40,11 +40,28 @@ All notable changes to this plugin will be documented in this file.
   - Solidify: Complex mode and a vertex group.
 - **Objects that share a mesh and an identical modifier stack share its result,** as they share the mesh's own
   geometry: it is computed once and held once.
-- **Load time:** files with many Solidify modifiers load more slowly. On Mr Elephant, about 3.1 s instead of 2.3 s,
-  in Node: Solidify runs on the kernel's BMesh, which is slower than 0.4.0's code on triangles.
+- **Load time:** files with modifier stacks load a little more slowly: Mr Elephant in 2.45-2.67 s instead of
+  2.33-2.52 s, in Node on the same machine. Solidify takes as long as in 0.4.0.
 - **Known limitation, unchanged from 0.4.0:** Subdivision doesn't project to the limit surface. Blender's "Use
   Limit Surface", on by default, moves the vertices onto it, so subdivided vertices away from the mesh's corners and
   boundaries sit slightly off Blender's.
+
+### Fixed
+
+- **Camera lens shift** (Shift X/Y) is applied: the camera frames what Blender renders. It was only kept in
+  `userData`. Checked against Blender 5.3's camera frame in 72 cases (perspective and orthographic, each sensor fit,
+  landscape, square and portrait renders).
+- **TIFF images**, packed or external, are decoded (UTIF.js, three.js's TIFFLoader's decoder, loaded only when a
+  file has a TIFF). A packed TIFF was left out ("packed in a format that can't be decoded"), an external one had no
+  importer (`.tif`) or went to the browser's image decoder, which only Safari has for TIFF (`.tiff`).
+- **Materials built from node groups:** the groups are opened as Blender's glTF exporter reads a material, so a
+  Principled BSDF inside a group, the textures reaching it through the group's inputs, and the group's input values
+  are used. A colour or value from RGB, Value and Mix nodes of constants is evaluated too. The shader ball of
+  threepipe's asset catalog had a grey plane where Blender shows a checker texture.
+- **Images saved with an absolute path** on the author's disk (`/Users/...`, `C:\...`, `\\server\...`) are looked
+  for by their file name next to the `.blend`, as Blender's Find Missing Files does. They were requested from the
+  site root (`https://<site>/Users/...`, a 404) or read as a URL scheme (`C:`). The warning about a missing image
+  names the path as saved.
 
 ## [0.4.0] - 2026-12-14
 
