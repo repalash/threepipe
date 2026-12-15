@@ -49,7 +49,7 @@ const importPlugin = (_: GLTFParser): GLTFLoaderPlugin => ({
                 o.userData.rootPathRefresh = true
                 // the grid of the file to read again (the frame of a 4D NIfTI, the channel of a MetaImage); always set, so
                 // an index saved by an earlier load of the node does not stay
-                o.userData.rootPathOptions = {...o.userData.rootPathOptions, fieldIndex: field.fieldIndex ?? 0}
+                o.userData.rootPathOptions = {...o.userData.rootPathOptions, fieldIndex: field.fieldIndex ?? 0, fieldName: field.fieldName ?? '', asVolume: true}
                 o.userData.__volumeSettings = ext
             })
         }

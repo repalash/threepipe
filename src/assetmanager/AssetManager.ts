@@ -329,8 +329,10 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
 
             new Importer(SVGTextureLoader, ['svg', 'data:image/svg'], ['image/svg+xml'], false), // todo: use ImageBitmapLoader if supported (better performance)
 
-            new Importer(TextureLoader, ['webp', 'png', 'jpeg', 'jpg', 'ico', 'data:image', 'avif', 'bmp', 'gif', 'tiff'], [
-                'image/webp', 'image/png', 'image/jpeg', 'image/gif', 'image/bmp', 'image/tiff', 'image/x-icon', 'image/avif',
+            // TIFF is not here: browsers other than Safari cannot decode it, and a TIFF can be a stack (a volume). The
+            // TIFFLoadPlugin of @threepipe/plugin-volume loads it: a texture for a single page, a volume for a stack.
+            new Importer(TextureLoader, ['webp', 'png', 'jpeg', 'jpg', 'ico', 'data:image', 'avif', 'bmp', 'gif'], [
+                'image/webp', 'image/png', 'image/jpeg', 'image/gif', 'image/bmp', 'image/x-icon', 'image/avif',
             ], false), // todo: use ImageBitmapLoader if supported (better performance)
 
             new Importer<JSONMaterialLoader>(JSONMaterialLoader,

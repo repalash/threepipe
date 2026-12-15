@@ -20,6 +20,16 @@ export interface VolumeLoadOptions {
      * The grid to read from a file with several (the frame of a 4D NIfTI). Default 0.
      */
     fieldIndex?: number
+    /**
+     * The named grid to read from a file with several ({@link VolumeData.fieldName}, as USD `fieldName`): the HDU
+     * of a FITS file. A saved volume reloads its fields with it. Default: the file's first.
+     */
+    fieldName?: string
+    /**
+     * Read the file as a volume also when it could be an image (a single-page TIFF). A saved volume reloads its
+     * fields with it. Default false.
+     */
+    asVolume?: boolean
 }
 
 /**

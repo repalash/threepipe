@@ -11,6 +11,8 @@
  * - {@link NIfTILoadPlugin}: NIfTI files (`.nii`, `.nii.gz`).
  * - {@link MetaImageLoadPlugin}: MetaImage files (`.mha`, `.mhd`).
  * - {@link DICOMLoadPlugin}: DICOM series and multi-frame files.
+ * - {@link TIFFLoadPlugin}: TIFF stacks (OME-TIFF, ImageJ hyperstacks, numbered slices) and TIFF textures.
+ * - {@link FITSLoadPlugin}: FITS images and cubes (astronomy).
  * - Derived fields, computed on the GPU: {@link MinMaxBlocks}, {@link EmptySpaceMap}, {@link GradientField},
  *   {@link LightVolume} (shadows), {@link AmbientOcclusionVolume}, and
  *   {@link DerivedField} / {@link VolumeKernel} for your own.
@@ -42,6 +44,14 @@ export {MetaImageLoadPlugin} from './loaders/MetaImageLoadPlugin'
 export type {MetaImageLoadOptions} from './loaders/MetaImageLoadPlugin'
 export type {VolumeLoadOptions} from './loaders/common'
 export {DICOMLoadPlugin} from './loaders/DICOMLoadPlugin'
+export {TIFFLoadPlugin} from './loaders/TIFFLoadPlugin'
+export {FITSLoadPlugin} from './loaders/FITSLoadPlugin'
+export type {FITSLoadOptions} from './loaders/FITSLoadPlugin'
+export {readFits, parseFitsHeader, fitsHdus} from './loaders/fits'
+export type {FitsHeader, FitsHdu, ReadFitsOptions} from './loaders/fits'
+export type {TIFFLoadOptions} from './loaders/TIFFLoadPlugin'
+export {tiffLibrary, loadGeoTiff, tiffLayout, readTiffVolume, readTiffTexture, stackPages, isTiffStack} from './loaders/tiff'
+export type {GeoTiffModule, GeoTiff, GeoTiffImage, TiffLayout, ReadTiffOptions} from './loaders/tiff'
 export type {DICOMLoadOptions} from './loaders/DICOMLoadPlugin'
 export {parseDicomImage, buildDicomSeries, readDicomSeries, registerDicomDecoder, getDicomDecoder, isDicom, DICOM_NATIVE_SYNTAXES, DICOM_RLE_SYNTAX} from './loaders/dicom/dicom'
 export type {DicomImage, DicomFrame, DicomSeries, DicomSeriesInfo, DicomDecoder, DicomFrameInfo} from './loaders/dicom/dicom'

@@ -69,6 +69,8 @@ viewer.scene.addObject(new VolumeObject(clouds))
 | `NIfTILoadPlugin` | NIfTI-1 and NIfTI-2 (`.nii`, `.nii.gz`): brain MRI and most research scans; scaled by the file's slope and intercept, the frame of a 4D file with `fieldIndex`, label maps as segmentations |
 | `MetaImageLoadPlugin` | MetaImage (`.mha`, `.mhd` with its data file next to it), the format of ITK and 3D Slicer; compressed data, multi channel images (`fieldIndex`) |
 | `DICOMLoadPlugin` | DICOM series (a dropped folder, a zip, `loadSeries(urls)`) and multi-frame files (`.dcm`, enhanced CT and MR): slices sorted by position, spacing from positions, patient space, rescale to real units; uncompressed, deflated and RLE files read as they are, JPEG, JPEG lossless, JPEG-LS, JPEG 2000 and HTJ2K decoded by the Cornerstone codecs, fetched on first use |
+| `TIFFLoadPlugin` | TIFF: stacks (several pages, OME-TIFF, ImageJ hyperstacks; `fieldIndex` for the channel and time point; voxel size from the file) as volumes, numbered single-page slices loaded together as one stack (`fieldIndex` for the sample of RGB slices), and single images as textures in every browser. geotiff.js, fetched on first use |
+| `FITSLoadPlugin` | FITS images and cubes (`.fits`, `.fits.gz`), the format of astronomy: BSCALE and BZERO, undefined values made empty, more axes with `fieldIndex`, the header in `data.fitsHeader` |
 | `generateVolume`, `volumeNoiseGLSL` | A volume made on the GPU from `float density(vec3 p)`, one layer per draw, read back into a `VolumeData` (so it is processed and saved like loaded data); value, fractal and cellular noise and domain warping in GLSL |
 
 ### Notes
@@ -99,7 +101,7 @@ viewer.scene.addObject(new VolumeObject(clouds))
 
 ### Not yet
 
-More file formats (TIFF, FITS), crop and clip handles in the view, slice views, shadows between volumes and meshes. Planned in the next phases.
+More file formats (Zarr, OpenVDB, tile-compressed FITS), crop and clip handles in the view, slice views, shadows between volumes and meshes. Planned in the next phases.
 
 ## License
 

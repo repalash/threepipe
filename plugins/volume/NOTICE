@@ -89,3 +89,10 @@ src/loaders/dicom/codecs.ts (fetched at run time, not bundled)
   https://github.com/cornerstonejs/codecs, MIT License (libjpeg-turbo: ISC and BSD-style licences of its parts), and
   jpeg-lossless-decoder-js, https://github.com/rii-mango/JPEGLosslessDecoderJS, Copyright (c) 2015 RII-UTHSCSA,
   MIT License.
+
+src/loaders/tiff.ts (geotiff.js fetched at run time, not bundled)
+  geotiff.js, https://github.com/geotiffjs/geotiff.js, MIT License. The stack layouts follow the OME-TIFF specification
+  (Open Microscopy Environment) and the ImageJ hyperstack description (no code copied).
+
+src/loaders/fits.ts
+  Written after the FITS Standard 4.0 (IAU FITS Working Group, 2018), no code copied.
