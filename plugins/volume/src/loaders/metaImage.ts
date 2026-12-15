@@ -119,12 +119,13 @@ export function readMetaImage(buffer: ArrayBuffer, data?: ArrayBuffer, options: 
     // to the element type, and compresses only binary data)
     const binary = h.BinaryData === undefined || isTrue(h.BinaryData)
     const compressed = binary && isTrue(h.CompressedData)
-    if (external) {
-        // HeaderSize: bytes to skip at the start of the data file, also before compressed data; -1: the (uncompressed)
-        // data is at the end of the file (MetaIO M_ReadElements)
-        const skip = parseInt(h.HeaderSize ?? '0') || 0
-        if (skip < 0 && (!binary || compressed)) throw new Error('MetaImage: HeaderSize -1 needs uncompressed binary data')
-        if (skip) raw = raw.slice(skip < 0 ? raw.byteLength - total : skip)
+    // HeaderSize (MetaIO M_ReadElements): where the data starts in the file that holds it, also before compressed data;
+    // -1: the (uncompressed) data is at the end of the file. For LOCAL data that file is this one, from its start.
+    const skip = parseInt(h.HeaderSize ?? '0') || 0
+    if (skip < 0 && (!binary || compressed)) throw new Error('MetaImage: HeaderSize -1 needs uncompressed binary data')
+    if (skip) {
+        const file = external ? data! : buffer
+        raw = file.slice(skip < 0 ? file.byteLength - total : skip)
     }
     if (compressed) {
         // CompressedDataSize, when given, ends the compressed stream

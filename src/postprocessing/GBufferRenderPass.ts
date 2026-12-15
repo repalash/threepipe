@@ -117,6 +117,8 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
                 mat.userData.pluginsDisabled = current0.userData.pluginsDisabled
                 // todo other plugin userData
                 mat.side = current0.side
+                // a hidden material draws nothing in this pass either (as the customGBufferMaterial of GBufferPlugin)
+                mat.visible = current0.visible
             }
             return mat as IMaterial
         }
