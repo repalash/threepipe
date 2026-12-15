@@ -44,7 +44,7 @@ void main() {
     vec3 P = rayUvToView(vUv, depthToViewZ(depth), projection);
     vec3 nSurface = normalize(normal);
     float alpha = exit.w;
-    // no lobe (a smooth or straight path, 'traced', 'peeled'): the pixel's own light
+    // no lobe (smooth glass, or a straight path): the pixel's own light
     if (alpha <= 0.0) {
         outRadiance = vec4(raw.rgb, 0.0);
         outHit = vec4(P.z, 1.0, 0.0, 0.0);
@@ -54,6 +54,10 @@ void main() {
     vec3 V = transmissionOctDecode(lobe.xy);
     vec3 N = transmissionOctDecode(lobe.zw);
     float eta = raw.a;
+    // a lobe but no ray to reuse ('traced' and 'peeled', whose ray crosses many interfaces; dispersion, a path per
+    // colour; beyond the critical angle): the pixel's own light, with the variance of the light of the same rough glass
+    // around it, so the bilateral pass still filters it where it is noisy
+    bool reuse = texelFetch(tRawRay, px, 0).w > -100.0;
 
     // the size of the kernel from the perceived roughness (EEVEE): 1 to 16 rays, up to 8 pixels (maxRadius)
     float roughness = sqrt(alpha / exitAlphaScale);
@@ -96,7 +100,7 @@ void main() {
         ivec2 q = px + ivec2(off);
         if (q.x < 0 || q.y < 0 || q.x >= int(screenSize.x) || q.y >= int(screenSize.y)) continue;
         vec4 ray = texelFetch(tRawRay, q, 0);
-        if (ray.w < -100.0) continue; // no ray there
+        if (reuse ? ray.w < -100.0 : texelFetch(tRawExit, q, 0).w <= 0.0) continue; // no ray there; not rough glass
         // only rays of the same glass surface: EEVEE's bilateral weights (its spatial pass has none, its neighbours are
         // assumed on this pixel's plane; here neighbouring glass objects are not)
         vec2 qUv = (vec2(q) + 0.5) / screenSize;
@@ -106,6 +110,15 @@ void main() {
         if (qDepth > 0.999) continue;
         vec3 Pq = rayUvToView(qUv, depthToViewZ(qDepth), projection);
         float surface = rayPlaneWeight(nSurface, P, Pq, planeScale) * rayAngleWeight(nSurface, normalize(qNormal));
+        if (!reuse) {
+            float w = max(surface, i == 0 ? 1.0 : 0.0);
+            if (!(w > 0.0)) continue;
+            vec3 l = rayLogFromLinear(texelFetch(tRaw, q, 0).rgb);
+            sumL += l * w;
+            sumL2 += l * l * w;
+            sumW += w;
+            continue;
+        }
         // the neighbour's hit seen from this pixel's exit point: its surface point (on the plane), its exit offset, its
         // ray; the direction is a direction of this pixel's lobe
         vec3 hit = dPdx * off.x + dPdy * off.y + texelFetch(tRawExit, q, 0).xyz + transmissionOctDecode(ray.xy) * ray.z - exit.xyz;
@@ -128,6 +141,11 @@ void main() {
     }
     vec3 mean = sumL / sumW;
     vec3 variance = abs(sumL2 / sumW - mean * mean) / max(mean, vec3(1e-6));
+    if (!reuse) {
+        outRadiance = vec4(raw.rgb, max(variance.r, max(variance.g, variance.b)));
+        outHit = vec4(P.z, 1.0, 0.0, 0.0);
+        return;
+    }
     outRadiance = vec4(rayLinearFromLog(mean), max(variance.r, max(variance.g, variance.b)));
     outHit = vec4(P.z - min(nearest, 1e4), 1.0, 0.0, 0.0);
 }

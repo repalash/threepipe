@@ -93,7 +93,8 @@ uniform float transmissionExitAlphaScale;
 
 // The sampled ray of this pixel, for the ray reuse of TransmissionRayDenoiser (the raw pass writes it): view space.
 // transmissionRayPdf 0: no ray to share (a smooth or straight path, an opaque object inside, the surface behind
-// rejected, 'traced' and 'peeled'); the pixel keeps its own light.
+// rejected, 'traced' and 'peeled', dispersion); the pixel keeps its own light. The lobe (transmissionRayLobeAlpha and
+// Eta) is written without a ray too: the denoiser filters rough glass by it.
 float transmissionRayPdf = 0.;
 vec3 transmissionRayDirection = vec3(0., 0., -1.); // the direction the ray leaves the glass in
 float transmissionRayDistance = 0.; // from the exit point to the surface it meets (1e4: none)
@@ -151,7 +152,7 @@ vec3 transmissionRefractOut(const in vec3 t1, const in vec3 nIn0, const in float
 void transmissionWriteRawRay(const in mat4 viewMatrix) {
     bool ray = transmissionRayPdf > 0.;
     transmissionRawRay = vec4(transmissionOctEncode(transmissionRayDirection), transmissionRayDistance, ray ? log2(transmissionRayPdf) : -1000.);
-    transmissionRawExit = vec4(transmissionRayExitOffset, ray ? transmissionRayLobeAlpha : 0.);
+    transmissionRawExit = vec4(transmissionRayExitOffset, transmissionRayLobeAlpha);
     transmissionRawLobe = vec4(transmissionOctEncode(normalize((viewMatrix * vec4(transmissionRayLobeV, 0.)).xyz)),
         transmissionOctEncode(normalize((viewMatrix * vec4(transmissionRayLobeN, 0.)).xyz)));
 }
@@ -834,6 +835,10 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     vec3 nEntry = n;
 #if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
     transmissionSampleAlpha = sampled ? rIor * rIor : 0.;
+    // no ray to share (the ray crosses many interfaces), but the lobe of the glass, for the bilateral pass of the
+    // denoiser; in the units of the sampled exit of the other models (see transmissionExitAlphaScale)
+    transmissionRayLobeAlpha = transmissionSampleAlpha * transmissionExitAlphaScale;
+    transmissionRayLobeEta = ior;
     // the entry refraction, through a sampled microfacet when sampling (kept facing the camera); each interface the
     // trace crosses after it samples its own
     if (sampled) {
@@ -1114,5 +1119,7 @@ vec4 getTransmissionSampleRefractionChannel(const in int channel, const in vec2 
     transmissionTraceChannel = -1;
     raw[channel] = transmissionRawSample[channel];
     transmissionRawSample = raw;
+    // each channel took its own path, the ray written is the last one's: not a ray of the whole sample, no reuse
+    transmissionRayPdf = 0.;
     return c;
 }
