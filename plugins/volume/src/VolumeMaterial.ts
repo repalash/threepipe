@@ -1338,11 +1338,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.transferMap.value = this.transferFunction.texture
         u.uLabelReady.value = 0
         const labels = this.resolveLabelField(object)
+        // per object (a shared material draws volumes with and without labels); a label map shown alone shows nothing
+        // until its colours are built
+        u.uLabelsOnly.value = labels && labels === field ? 1 : 0
         const lcv = labels ? this._labelVolumes.get(labels) : undefined
         if (labels && lcv?.texture) {
             u.uLabelMap.value = lcv.texture
             u.uLabelReady.value = 1
-            u.uLabelsOnly.value = labels === field ? 1 : 0
             u.uLabelOpacity.value = this.labelOpacity
             if (field) this.labelTransform(field, labels, u.uLabelTransform.value)
         }
