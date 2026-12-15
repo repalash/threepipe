@@ -25,8 +25,8 @@ export const UPLOAD_BATCH_FILES = 500
 export const ASSET_FOLDER_FILES = 5000
 export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
 /**
- * a/ folders a member declares in 24 hours (staff: no limit). Each is a D1 row of up to ASSET_FOLDER_MANIFEST_BYTES that
- * stays, and its files are permanent: a member's folders also count against their drive quota (scopes.quota_bytes).
+ * New a/ folders a member declares in 24 hours (staff: no limit): each is a D1 row of up to ASSET_FOLDER_MANIFEST_BYTES
+ * that stays (only staff remove a folder).
  */
 export const ASSET_FOLDER_DECLARES_DAILY = 50
 /**

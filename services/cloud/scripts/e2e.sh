@@ -774,27 +774,14 @@ R=$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scen
 [ "$(echo "$R" | j "['path']")" = "a/$FID/scene.bin" ] && ok "a/ folder: a file with PUT" || bad "a/ folder PUT: $R"
 R=$(curl -s -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo "$R" | j "['existed']")" = "True" ] && [ "$(echo "$R" | j "['missing']")" = "[]" ] && [ "$(echo "$R" | j "['id']")" = "$FID" ] && ok "a/ folder: the same folder again (another user) -> existed, nothing missing" || bad "a/ folder existed: $R"
-# a member's folder counts against their drive quota (its declared bytes) and their 50 declares a day; staff's neither
-FSIZE=$(python3 -c "import json,sys;print(sum(f['size'] for f in json.loads(sys.argv[1])['files']))" "$FBODY")
-DUSED=$(curl -s -H "$FH" "$A/api/v1/me" | j "['drive']['used']")
-[ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/scopes/select?select=quota_bytes&where=$(enc "scope == 'a/$FID'")" | j "[0]['quota_bytes']")" = "$FSIZE" ] \
-  && ok "a/ folder: a member's folder keeps its bytes for their drive quota (scopes.quota_bytes)" || bad "a/ folder quota_bytes: $(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/scopes/select?select=quota_bytes&where=$(enc "scope == 'a/$FID'")")"
+# a member declares up to 50 new folders a day (each a manifest row that stays); a folder that exists still answers
 fake() { python3 -c "import json,sys,hashlib;print(json.dumps({'files':[{'path':sys.argv[1],'sha256':hashlib.sha256(sys.argv[1].encode()).hexdigest(),'size':int(sys.argv[2])}]}))" "$1" "$2"; }
-[ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$UID1\",\"drive_quota\":$((DUSED + 100)),\"note\":\"e2e a/ quota\"}}")" = "200" ] || bad "fixture: a/ quota"
-C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$(fake over-$RANDOM.bin 101)" "$A/api/v1/uploads/a/")
-C2=$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$(fake fits-$RANDOM.bin 100)" "$A/api/v1/uploads/a/")
-C3=$(code -X PUT -H "$FH" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=after-folder.txt")
-admin user_limits/delete "{\"where\":\"user_id == '$UID1'\"}" > /dev/null
-[ "$C1 $C2 $C3" = "413 200 413" ] && ok "a/ folder: over the member's drive quota -> 413; one that fits -> 200, and the drive is then full" || bad "a/ folder quota: $C1 $C2 $C3"
 HM="Authorization: Bearer $T2"; C=""
 for i in $(seq 1 50); do C="$C$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$i-$RANDOM.bin 1)" "$A/api/v1/uploads/a/") "; done
 C51=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-51-$RANDOM.bin 1)" "$A/api/v1/uploads/a/")
 CAGAIN=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo $C | tr ' ' '\n' | grep -c 200)" = "50" ] && [ "$C51" = "429" ] && [ "$CAGAIN" = "200" ] \
   && ok "a/ folder: 50 new folders a day for a member, the 51st -> 429; a folder that exists still answers" || bad "a/ folder daily cap: $(echo $C | tr ' ' '\n' | sort | uniq -c | tr '\n' ' ') 51st $C51, again $CAGAIN"
-SUSED=$(curl -s -H "$HS" "$A/api/v1/me" | j "['drive']['used']")
-C1=$(code -X POST -H "$HS" -H 'content-type: application/json' -d "$(fake staff-$RANDOM.bin 5000)" "$A/api/v1/uploads/a/")
-[ "$C1" = "200" ] && [ "$(curl -s -H "$HS" "$A/api/v1/me" | j "['drive']['used']")" = "$SUSED" ] && ok "a/ folder: staff's folders are not in their drive use" || bad "a/ folder staff: $C1"
 FBAD=""; for f in scene.gltf scene.bin textures/wood.png; do
   HF=$(hdr "$A/_files/a/$FID/$f")
   { echo "$HF" | head -1 | grep -q 200 && [ "$(echo "$HF" | hv cache-control)" = "public, max-age=31536000, immutable" ] && [ -z "$(echo "$HF" | hv cloudflare-cdn-cache-control)" ] && [ "$(echo "$HF" | hv cache-tag)" = "a/$FID" ] \

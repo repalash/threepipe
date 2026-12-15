@@ -109,7 +109,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
 | `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 (a file of an `a/` folder goes only with its folder) |
-| `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410. A member declares up to 50 new folders a day (429), and a folder's bytes count against their drive quota (413); staff neither |
+| `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410. A member declares up to 50 new folders a day (429); staff any |
 | `POST /api/v1/uploads/a/<id>/` (multipart), `PUT /api/v1/uploads/a/<id>/<path>` + `x-content-sha256` | signed in / key | the files of a declared folder: only the paths of its manifest, each with the manifest's size and sha256 (else 400); a file that is there answers `existed` and is never written over |
 | `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason → `{files, removed_now, remaining}`; 2000 files per request, so DELETE again while `remaining` > 0, or to finish a removal that was cut short (it writes the tombstones still missing and purges again) |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
@@ -218,10 +218,10 @@ can't both get the last seat. Only the code's hash is stored. The quota is then 
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
-| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file; a member: 50 new folders a day, their bytes in the drive quota |
+| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file; a member: 50 new folders a day |
 | `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
-| Drive quota | 5 GB members, 10 GB invited, 50 GB staff and admins: drive files, and a member's `a/` folders |
+| Drive quota | 5 GB members, 10 GB invited, 50 GB staff and admins |
 | Signed drive URL | 1 hour by default, up to 7 days |
 | Listing a folder | 1000 folders and 1000 items |
 | Access key / app key | 30 days / 24 hours |
@@ -321,8 +321,8 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   n²/2^65, 3e-8 at a million folders), an `a/` file's short hash 8, so a file and a folder never share a prefix. The id
   names the folder; it is no integrity check: someone can make two manifests with the same id in about 2^32 steps (the
   second is refused, 409). What is checked is each file against its manifest's sha256; the catalog pins a module by its own
-  sha256 (`metadata.generator`), which the page checks. A member's folder counts against their drive quota (its bytes in
-  `scopes.quota_bytes`, summed with their drive files) and their 50 declares a day (`ASSET_FOLDER_DECLARES_DAILY`). A
+  sha256 (`metadata.generator`), which the page checks. A member declares up to 50 new folders a day
+  (`ASSET_FOLDER_DECLARES_DAILY`): each is a manifest row that stays. A
   staff removal writes a tombstone at every path of the manifest (uploaded or not), 2000 per request
   (`ASSET_FOLDER_REMOVE_BATCH`; `remaining` says how many are left: DELETE again), and purges the tag `a/<id>` each time.
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.

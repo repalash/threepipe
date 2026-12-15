@@ -126,10 +126,8 @@ export default {
             {name: 'expires_at', type: 'text', sqlType: 'text'},
             // an a/ folder `a/<id>` (src/assetFolders.ts): its manifest, the sorted lines `<path>\t<sha256>\t<size>\n`
             {name: 'manifest', type: 'text', sqlType: 'text'},
-            // an a/ folder of a member: its bytes, counted against their drive quota (src/drive.ts driveUsage); 0 for staff
-            {name: 'quota_bytes', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
         ],
-        // a member's a/ folders: the daily count and the bytes of their quota (src/assetFolders.ts, src/drive.ts)
+        // a member's new a/ folders of the last day (src/assetFolders.ts, ASSET_FOLDER_DECLARES_DAILY)
         indexes: [{fields: ['owner_id', 'created']}],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
