@@ -212,3 +212,20 @@ describe('Codex review: join and separate keep what has no face', () => {
         expect(remaining.validate()).toEqual([])
     })
 })
+
+describe('extractSubset keeps the edge each corner used', () => {
+    it('a face keeps its own edge when a parallel wire edge comes after it', () => {
+        const mesh = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], faces: [[0, 1, 2]]})
+        const c0 = mesh.faceOffsets[0]
+        const used = mesh.cornerEdges[c0]
+        const sharp = mesh.attributes.ensure(AttrName.sharpEdge, AttrDomain.Edge, 'bool')
+        sharp.data[used] = 1
+        const e = mesh.edgesNum
+        mesh.resize({edges: e + 1})
+        mesh.edgeVerts[e * 2] = mesh.edgeVerts[used * 2]
+        mesh.edgeVerts[e * 2 + 1] = mesh.edgeVerts[used * 2 + 1]
+        const out = extractSubset(mesh, [0, 1, 2], [0])
+        expect(out.edgesNum).toBe(4)
+        expect(out.attributes.get(AttrName.sharpEdge)!.data[out.cornerEdges[out.faceOffsets[0]]]).toBe(1)
+    })
+})

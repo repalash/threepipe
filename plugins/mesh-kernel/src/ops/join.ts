@@ -345,8 +345,14 @@ export function extractSubset(mesh: MeshData, verts: number[], faces: number[], 
     copyLayers(mesh, out, AttrDomain.Face, faces)
     copyLayers(mesh, out, AttrDomain.Corner, cornerMap)
 
+    // Each corner keeps the edge its face used: with parallel edges, finding it again from the vertex pair would
+    // pick whichever of them came last.
+    const edgeIndex = new Map<number, number>()
+    edges.forEach((e, i) => edgeIndex.set(e, i))
+    const dstCornerEdges = out.cornerEdges
+    for (let i = 0; i < cornerMap.length; i++) dstCornerEdges[i] = edgeIndex.get(srcCornerEdges[cornerMap[i]])!
+
     out.materials = [...mesh.materials]
-    out.calculateCornerEdges()
     return out
 }
 

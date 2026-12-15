@@ -280,13 +280,24 @@ export function copyElemHeader(
  */
 export function copyElemAttrs(src: BMElem, dst: BMElem, layout: BMCustomDataLayout): void {
     if (src === dst) return
-    if (src.fdata && layout.floatSize > 0) {
+    // Blender copies every layer, and its source always has a block. Here a missing or short source block reads as
+    // the layers' defaults, so that is what lands in the destination's slots it does not cover.
+    if (layout.floatSize > 0 && (src.fdata || dst.fdata)) {
         ensureBlocks(dst, layout)
-        dst.fdata!.set(src.fdata.subarray(0, Math.min(src.fdata.length, dst.fdata!.length)))
+        copyBlock(src.fdata, dst.fdata!, layout, 'float')
     }
-    if (src.idata && layout.intSize > 0) {
+    if (layout.intSize > 0 && (src.idata || dst.idata)) {
         ensureBlocks(dst, layout)
-        dst.idata!.set(src.idata.subarray(0, Math.min(src.idata.length, dst.idata!.length)))
+        copyBlock(src.idata, dst.idata!, layout, 'int')
+    }
+}
+
+function copyBlock<T extends Float32Array | Int32Array>(src: T | null | undefined, dst: T, layout: BMCustomDataLayout, storage: 'float' | 'int'): void {
+    const n = src ? Math.min(src.length, dst.length) : 0
+    if (src) dst.set(src.subarray(0, n))
+    if (n < dst.length) {
+        dst.fill(0, n)
+        fillDefaults(dst, n, layout, storage)
     }
 }
 
