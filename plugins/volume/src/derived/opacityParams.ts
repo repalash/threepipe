@@ -1,5 +1,5 @@
 import {setValueScaleUniforms, valueScaleGLSL, valueScaleUniforms, VolumeValueScale} from '../scaling'
-import {type DataTexture, type Data3DTexture, Matrix4, Vector4} from 'threepipe'
+import {type DataTexture, type Data3DTexture, type IUniform, Matrix4, Vector4} from 'threepipe'
 import samplingGLSL from '../shaders/sampling.glsl'
 
 /**
@@ -43,6 +43,11 @@ export interface VolumeOpacityParams {
      */
     samplingDefines?: Record<string, number>
     /**
+     * The `volSample` and `volClassify` of material extensions that replace them (`VOL_CUSTOM_SAMPLE`,
+     * `VOL_CUSTOM_CLASSIFY`), so the kernels read the opacity the march draws. Default: none.
+     */
+    hooks?: VolumeKernelHooks
+    /**
      * The filter of the source texture when the kernels read it (the material sets it before they run): a change of
      * the material's interpolation builds the fields again. Default `linear`.
      */
@@ -74,11 +79,11 @@ export interface VolumeOpacityParams {
      */
     labelTransform?: Matrix4
     /**
-     * The clip planes of the material in texture coordinates (`nx, ny, nz, constant` each, a point is cut where
-     * `n . p + constant < 0`, as three.js), and whether a point is cut by any of them (union) or only by all
-     * (`intersection`, the material's `clipIntersection`). Default: none.
+     * The clip planes in texture coordinates (`nx, ny, nz, constant` each, a point is cut where `n . p + constant < 0`,
+     * as three.js): the first `unionCount` cut on their own (the renderer's global planes, and the material's without
+     * `clipIntersection`), the others only all together (the material's with `clipIntersection`). Default: none.
      */
-    clip?: {planes: number[], intersection: boolean}
+    clip?: {planes: number[], intersection: boolean, unionCount?: number}
 }
 
 export function opacityParamsKey(p: VolumeOpacityParams) {
@@ -89,13 +94,29 @@ export function opacityParamsKey(p: VolumeOpacityParams) {
         (p.cropMin ?? [0, 0, 0]).join('x'), (p.cropMax ?? [1, 1, 1]).join('x'),
         p.valueScale ?? 'linear', p.valueScale === 'log' ? p.logExponent ?? 1000 : '',
         p.labelMode ?? 'none', p.labelMode && p.labelMode !== 'none' ? [p.labelTexture?.uuid, p.labelVersion, p.labelOpacity ?? 1, p.labelTransform?.elements.map(x => x.toFixed(6)).join(' ')].join('/') : '',
-        p.clip ? (p.clip.intersection ? 'and:' : 'or:') + p.clip.planes.map(v => v.toFixed(5)).join(' ') : ''].join(',')
+        p.hooks?.key ?? '',
+        p.clip ? (p.clip.intersection ? 'and:' : 'or:') + (p.clip.unionCount ?? '') + ':' + p.clip.planes.map(v => v.toFixed(5)).join(' ') : ''].join(',')
 }
 
 /**
  * GLSL for the kernels: `volOpacity(uvw)`, the opacity at a texture coordinate (per opacity unit distance), and
  * `volTransmittance(alpha, units)`, what passes through a segment `units` opacity unit distances long with it.
  */
+const KERNEL_HOOKS_MARKER = '// VOL_KERNEL_HOOKS'
+
+/**
+ * The `volSample` and `volClassify` replacements of material extensions, for the lighting kernels
+ * ({@link VolumeOpacityParams.hooks}): GLSL with the same functions as in the march (`volumeMap` and `transferMap`
+ * stand for the kernel's textures), the uniforms it reads, the `VOL_CUSTOM_*` defines, and a key that changes with the
+ * code and the uniform values, so the lighting fields are built again.
+ */
+export interface VolumeKernelHooks {
+    snippet: string
+    uniforms: Record<string, IUniform>
+    defines: Record<string, number>
+    key: string
+}
+
 export const opacityKernelGLSL = `
 ${samplingGLSL}
 uniform sampler3D uSource;
@@ -108,16 +129,16 @@ uniform vec3 uCropMin;
 uniform vec3 uCropMax;
 #ifdef VOL_CLIP_PLANES
 uniform vec4 uClipPlanes[VOL_CLIP_PLANES];
-uniform int uClipIntersection;
-// cut by the clip planes of the material, as three.js: by any of them, or with clipIntersection by all
+uniform int uClipUnion;      // the first uClipUnion planes cut on their own, the others only all together
+// cut as three.js does: by any of the first uClipUnion planes, or by all the others
 bool volClipped(vec3 uvw) {
-    bool cutByAll = true, cutByAny = false;
+    bool cutByAll = true;
     for (int i = 0; i < VOL_CLIP_PLANES; i++) {
         bool c = dot(uClipPlanes[i].xyz, uvw) + uClipPlanes[i].w < 0.0;
-        cutByAll = cutByAll && c;
-        cutByAny = cutByAny || c;
+        if (i < uClipUnion) { if (c) return true; }
+        else cutByAll = cutByAll && c;
     }
-    return uClipIntersection == 1 ? cutByAll : cutByAny;
+    return uClipUnion < VOL_CLIP_PLANES && cutByAll;
 }
 #endif
 ${valueScaleGLSL}
@@ -126,23 +147,47 @@ uniform sampler3D uLabelColor;
 uniform float uLabelOpacity;
 uniform mat4 uLabelTransform;
 float volTransferOpacity(vec3 uvw);
+float volRawValue(vec3 uvw);
+// the hooks of material extensions (VolumeKernelHooks): their code is written for the march, so the names of its
+// textures stand for the kernel's
+#define volumeMap uSource
+#define transferMap uTransfer
+#ifndef VOL_TF_WIDTH
+#define VOL_TF_WIDTH float(textureSize(uTransfer, 0).x)
+#endif
+${KERNEL_HOOKS_MARKER}
 float volOpacity(vec3 uvw) {
     if (any(lessThan(uvw, uCropMin)) || any(greaterThan(uvw, uCropMax))) return 0.0;
     #ifdef VOL_CLIP_PLANES
     if (volClipped(uvw)) return 0.0;
     #endif
+    #ifdef VOL_CUSTOM_CLASSIFY
+    // the extension's classification, on the value as the march gives it (labels are its business then)
+    float raw = volRawValue(uvw);
+    if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, raw);
+    return volClassify(volScale(raw), uvw).a;
+    #else
     if (uLabelMode == 0) return volTransferOpacity(uvw);
     vec3 lu = (uLabelTransform * vec4(uvw, 1.0)).xyz;
     float l = any(lessThan(lu, vec3(0.0))) || any(greaterThan(lu, vec3(1.0))) ? 0.0 : texture(uLabelColor, lu).a * uLabelOpacity;
     return uLabelMode == 2 ? l : max(l, volTransferOpacity(uvw));
+    #endif
+}
+// the value on the transfer function before the scale
+float volRawValue(vec3 uvw) {
+    #ifdef VOL_CUSTOM_SAMPLE
+    return volSample(uvw) * uValueMap.x + uValueMap.y;
+    #else
+    return volReconstruct(uSource, uvw) * uValueMap.x + uValueMap.y;
+    #endif
 }
 float volTransferOpacity(vec3 uvw) {
-    float raw = volReconstruct(uSource, uvw) * uValueMap.x + uValueMap.y;
+    float raw = volRawValue(uvw);
     // iso: on the value before the scale (uIso is too: the scale clamps to the range)
     if (uOpacityMode == 1) return smoothstep(uIso - 0.005, uIso + 0.005, raw);
     float v = volScale(raw);
     // at the texel positions the material uses (TransferFunction.bake)
-    float w = float(textureSize(uTransfer, 0).x);
+    float w = VOL_TF_WIDTH;
     return texture(uTransfer, vec2((clamp(v, 0.0, 1.0) * (w - 1.0) + 0.5) / w, 0.5)).a;
 }
 float volTransmittance(float alpha, float units) {
@@ -166,7 +211,7 @@ export function opacityUniforms() {
         uLabelOpacity: {value: 1},
         uLabelTransform: {value: new Matrix4()},
         uClipPlanes: {value: [] as Vector4[]},
-        uClipIntersection: {value: 0},
+        uClipUnion: {value: 0},
     }
 }
 
@@ -188,7 +233,7 @@ export function setOpacityUniforms(uniforms: Record<string, {value: any}>, p: Vo
     else uniforms.uLabelTransform.value.identity()
     const planes = p.clip?.planes ?? []
     uniforms.uClipPlanes.value = Array.from({length: planes.length / 4}, (_, i) => new Vector4(planes[i * 4], planes[i * 4 + 1], planes[i * 4 + 2], planes[i * 4 + 3]))
-    uniforms.uClipIntersection.value = p.clip?.intersection ? 1 : 0
+    uniforms.uClipUnion.value = p.clip ? p.clip.unionCount ?? (p.clip.intersection ? 0 : planes.length / 4) : 0
 }
 
 /**
@@ -202,19 +247,37 @@ export function opacityReadCost(p: VolumeOpacityParams) {
 /**
  * Sets the sampling defines of {@link VolumeOpacityParams.samplingDefines} on the kernels that read the opacity.
  */
-export function setOpacityDefines(kernels: ({material: {defines: Record<string, any>, needsUpdate: boolean}} | undefined)[], p: VolumeOpacityParams) {
-    const want: Record<string, number> = {...p.samplingDefines}
+interface OpacityKernel {material: {defines: Record<string, any>, needsUpdate: boolean, fragmentShader: string, uniforms: Record<string, IUniform>}}
+// the fragment shader of each kernel before the hooks were put in
+const _baseFragments = new WeakMap<object, string>()
+
+/**
+ * Sets the sampling defines of {@link VolumeOpacityParams.samplingDefines}, the clip planes and the hooks
+ * ({@link VolumeOpacityParams.hooks}: their code, defines and uniforms) on the kernels that read the opacity.
+ */
+export function setOpacityDefines(kernels: (OpacityKernel | undefined)[], p: VolumeOpacityParams) {
+    const want: Record<string, number> = {...p.samplingDefines, ...p.hooks?.defines}
     if (p.clip?.planes.length) want.VOL_CLIP_PLANES = p.clip.planes.length / 4
     for (const k of kernels) {
         if (!k) continue
-        const d = k.material.defines
+        const m = k.material
+        const d = m.defines
         let changed = false
-        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR', 'VOL_CLIP_PLANES']) {
+        for (const name of ['VOL_CUBIC', 'VOL_FETCH_LINEAR', 'VOL_CLIP_PLANES', 'VOL_CUSTOM_SAMPLE', 'VOL_CUSTOM_CLASSIFY']) {
             if ((d[name] ?? 0) === (want[name] ?? 0)) continue
             if (want[name]) d[name] = want[name]
             else delete d[name]
             changed = true
         }
-        if (changed) k.material.needsUpdate = true
+        let base = _baseFragments.get(m)
+        if (base === undefined) _baseFragments.set(m, base = m.fragmentShader)
+        const fragment = p.hooks ? base.replace(KERNEL_HOOKS_MARKER, p.hooks.snippet) : base
+        if (m.fragmentShader !== fragment) {
+            m.fragmentShader = fragment
+            changed = true
+        }
+        // shared with the extension, so its values are those the march draws with
+        for (const [name, u] of Object.entries(p.hooks?.uniforms ?? {})) m.uniforms[name] = u
+        if (changed) m.needsUpdate = true
     }
 }
