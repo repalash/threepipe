@@ -262,3 +262,21 @@ test('TransmissionDenoisePass.withOtherGroupsShown shows the groups hidden for t
     expect(smooth.visible).toBe(false)
     expect(rough.visible).toBe(true)
 })
+
+test('TransmissionDenoisePass: the raw render draws the denoised materials without blending, then gives theirs back', () => {
+    const pass = Object.create(tp.TransmissionDenoisePass.prototype) as any
+    const transparent = new tp.PhysicalMaterial({transmission: 1, roughness: 0.5, transparent: true})
+    const additive = new tp.PhysicalMaterial({transmission: 1, roughness: 0.5, blending: tp.AdditiveBlending})
+    const smooth = new tp.PhysicalMaterial({transmission: 1, roughness: 0, transparent: true})
+    pass.isDenoisedMaterial = (m: any) => m.roughness > 0
+    // the same material on two objects, and a material array with a glass that is not denoised
+    pass._objects = [new tp.Mesh(new tp.BoxGeometry(), transparent), new tp.Mesh(new tp.BoxGeometry(), [transparent, additive, smooth])]
+    const blended = pass._withoutBlending()
+    expect(transparent.blending).toBe(tp.NoBlending)
+    expect(additive.blending).toBe(tp.NoBlending)
+    expect(smooth.blending).toBe(tp.NormalBlending) // not drawn by the raw render
+    expect(blended.length).toBe(2)
+    for (const [m, blending] of blended) m.blending = blending
+    expect(transparent.blending).toBe(tp.NormalBlending)
+    expect(additive.blending).toBe(tp.AdditiveBlending)
+})

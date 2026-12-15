@@ -1,4 +1,5 @@
 import {
+    Blending,
     BufferGeometry,
     Camera,
     FrontSide,
@@ -7,6 +8,7 @@ import {
     LinearSRGBColorSpace,
     Material,
     NearestFilter,
+    NoBlending,
     NoColorSpace,
     Object3D,
     RGBAFormat,
@@ -132,9 +134,17 @@ export class TransmissionDenoisePass {
             const lastTransmissionTarget = ud.transmissionRenderTarget
             ud.transmissionRenderTarget = chain
             this.rawActive = true
-            renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
-            this.rawActive = false
-            ud.transmissionRenderTarget = lastTransmissionTarget
+            // the raw render writes data, not colour: the alpha of each target is a value (the index ratio, the
+            // density, the alpha of the lobe, a normal), so no blending, whatever the material's (transparent glass
+            // blends with its alpha, which would scale each target by that value)
+            const blended = this._withoutBlending()
+            try {
+                renderTransmissiveObjects(renderer, scene, camera, this._objects, this._raw!, null, 0)
+            } finally {
+                for (const [m, blending] of blended) m.blending = blending
+                this.rawActive = false
+                ud.transmissionRenderTarget = lastTransmissionTarget
+            }
         } finally {
             for (const m of hidden) m.visible = true
             this._hidden = []
@@ -187,6 +197,20 @@ export class TransmissionDenoisePass {
             }
         }
         return hidden
+    }
+
+    // Sets NoBlending on the denoised materials of the collected objects; returns them with their blending.
+    private _withoutBlending(): [Material, Blending][] {
+        const blended: [Material, Blending][] = []
+        for (const o of this._objects) {
+            const material = (o as any).material as Material | Material[]
+            for (const m of Array.isArray(material) ? material : [material]) {
+                if (!m || !this._denoises(m) || m.blending === NoBlending || blended.some(b => b[0] === m)) continue
+                blended.push([m, m.blending])
+                m.blending = NoBlending
+            }
+        }
+        return blended
     }
 
     private _denoises(material: Material) {

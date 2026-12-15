@@ -194,20 +194,17 @@ bool transmissionBackfaceAt(const in vec2 uv, out vec4 data) {
         uv.x >= 0. && uv.x <= 1. && uv.y >= 0. && uv.y <= 1.;
 }
 
-// Where and in which direction the ray leaves the glass, for the model of TRANSMISSION_MODEL (1-4).
-// position, n: entry point and outward normal (world); v: towards the camera along the view ray; t1 = refract(-v, n,
-// 1 / ior); thickness: the material's thickness in world units, along the normal (> 0); thinLength: three's path.
-TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
-        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix) {
-    transmissionDebugBackface = 0.;
-#if TRANSMISSION_MODEL == 3
-    return transmissionExitSlab(position, n, v, t1, ior, thickness);
-#else
 #if TRANSMISSION_MODEL == 4
+// The length of the path inside the glass along t1 for 'backface', from the back faces at the pixel (false: none of
+// this object there, the sphere proxy instead). transmissionExit and the trace to an object inside the glass use it.
+bool transmissionBackfaceInside(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
+        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix, out float inside) {
+    inside = 0.;
     // Chris Wyman 2005, "An Approximate Image-Space Approach for Interactive Refraction" (SIGGRAPH), 3.1-3.3.
     vec3 entryView = (viewMatrix * vec4(position, 1.)).xyz;
     vec4 back0;
-    if (transmissionBackfaceAt(transmissionViewToScreen(entryView, projMatrix), back0) && back0.b < entryView.z - 1e-5 * abs(entryView.z)) {
+    if (!(transmissionBackfaceAt(transmissionViewToScreen(entryView, projMatrix), back0) && back0.b < entryView.z - 1e-5 * abs(entryView.z))) return false;
+    {
         // dV: the distance from the entry point to the back face along the view ray of the pixel (3.1, "the
         // non-refracted distance between front and back facing geometry", from the depths of the two surfaces)
         vec3 backView = isPerspectiveMatrix(projMatrix) ? entryView * (back0.b / entryView.z) : vec3(entryView.xy, back0.b);
@@ -218,8 +215,7 @@ TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const
         float thetaI = acos(clamp(dot(n, v), 0., 1.));
         float thetaT = acos(clamp(dot(-n, t1), 0., 1.));
         float ratio = thetaI > 1e-3 ? thetaT / thetaI : 1. / ior; // the limit at normal incidence (Snell, small angles)
-        TransmissionExit e;
-        e.inside = ratio * dV + (1. - ratio) * dN; // 3.1: d = (theta_t / theta_i) dV + (1 - theta_t / theta_i) dN
+        inside = ratio * dV + (1. - ratio) * dN; // 3.1: d = (theta_t / theta_i) dV + (1 - theta_t / theta_i) dN
         // Davis and Wyman 2007, "Interactive Refractions with Total Internal Reflection" (GI), 3.1: the distance
         // along t1 itself to the back faces, by a search against their depth, instead of the blend above. Near the
         // silhouette of a thin wall the view ray runs along the wall (a long dV) while t1 crosses it: the blend put the
@@ -247,8 +243,44 @@ TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const
                 if (!transmissionBackfaceAt(transmissionViewToScreen(p, projMatrix), backS) || p.z <= backS.b) tFar = t;
                 else tNear = t;
             }
-            e.inside = tFar;
+            inside = tFar;
         }
+        return true;
+    }
+}
+#endif
+
+// The length of the path inside the glass along t1 for the model of TRANSMISSION_MODEL (1-4), the e.inside of
+// transmissionExit without its refraction at the exit: for a ray into the glass other than its t1 (a sampled entry).
+float transmissionInsideLength(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
+        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix) {
+#if TRANSMISSION_MODEL == 3
+    return thickness / max(-dot(n, t1), 0.001);
+#else
+#if TRANSMISSION_MODEL == 4
+    float inside;
+    if (transmissionBackfaceInside(position, n, v, t1, ior, thickness, viewMatrix, projMatrix, inside)) return inside;
+#endif
+    return thickness * -dot(n, t1);
+#endif
+}
+
+// Where and in which direction the ray leaves the glass, for the model of TRANSMISSION_MODEL (1-4).
+// position, n: entry point and outward normal (world); v: towards the camera along the view ray; t1 = refract(-v, n,
+// 1 / ior); thickness: the material's thickness in world units, along the normal (> 0); thinLength: three's path.
+TransmissionExit transmissionExit(const in vec3 position, const in vec3 n, const in vec3 v, const in vec3 t1, const in float ior,
+        const in float thickness, const in mat4 viewMatrix, const in mat4 projMatrix) {
+    transmissionDebugBackface = 0.;
+#if TRANSMISSION_MODEL == 3
+    return transmissionExitSlab(position, n, v, t1, ior, thickness);
+#else
+#if TRANSMISSION_MODEL == 4
+    // Chris Wyman 2005, "An Approximate Image-Space Approach for Interactive Refraction" (SIGGRAPH), 3.1-3.3, with the
+    // length inside from transmissionBackfaceInside
+    float inside;
+    if (transmissionBackfaceInside(position, n, v, t1, ior, thickness, viewMatrix, projMatrix, inside)) {
+        TransmissionExit e;
+        e.inside = inside;
         e.position = position + t1 * e.inside;
         // 3.2: the normal of the back face at the projection of the exit point
         vec4 back2;
@@ -922,14 +954,20 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         // the object, as 'traced' and 'peeled' sample theirs), not the fixed dominant direction: the frames then move
         // the hit and its silhouette, and add up to the blur of the entry
         vec3 t1In = t1;
+        bool sampledIn = false;
         if (sampled) {
             vec3 m = transmissionSampleGgx(n, rIor * rIor, vec2(transmissionNoise(transmissionSampleFrame * 3.17), transmissionNoise(transmissionSampleFrame * 5.31 + 1.)));
             vec3 t = refract(-v, m, 1. / ior);
-            if (dot(m, v) > 0. && dot(t, t) > 1e-8) t1In = t;
+            if (dot(m, v) > 0. && dot(t, t) > 1e-8) {
+                t1In = t;
+                sampledIn = true;
+            }
         }
+        // the path inside along that ray: an oblique one leaves the glass sooner (or later) than t1
+        float insideIn = sampledIn ? transmissionInsideLength(position, n, v, t1In, ior, worldThickness, viewMatrix, projMatrix) : e.inside;
         vec3 t1View = normalize((viewMatrix * vec4(t1In, 0.)).xyz);
         float tIn;
-        hitIn = transmissionTraceRay(entryView, t1View * e.inside, transmissionRayThickness * e.inside / 16., traceJitter, 16, tIn);
+        hitIn = transmissionTraceRay(entryView, t1View * insideIn, transmissionRayThickness * insideIn / 16., traceJitter, 16, tIn);
         if (tIn <= 1.) {
             hitsInside = true;
             transmissionRayPdf = 0.;
