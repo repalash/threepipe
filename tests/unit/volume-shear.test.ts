@@ -126,3 +126,39 @@ describe('review fixes (#367)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#367, eighth pass)', () => {
+    test('a field shown after the orientation is drawn where its file says, in the frame the object was turned by', () => {
+        const rasToScene = new Matrix3().set(-1, 0, 0, 0, 0, 1, 0, 1, 0)
+        const mk = (name: string, i: number[], j: number[], k: number[]) => {
+            const d = new VolumeData({data: new Uint8Array(4 * 5 * 6), size: [4, 5, 6], spacing: [0.7, 1.1, 2.5], name, units: 'm'})
+            d.direction = axes(i, j, k)
+            d.origin = [1, 2, 3]
+            return d
+        }
+        const a = mk('a', [1, 0, 0], [0, 1, 0], [0, 0, 1])
+        const b = mk('b', [0, 1, 0], [-1, 0, 0], [0, r, r]) // turned, and tilted
+        const o = new VolumeObject([a, b], {unitScale: 1}) // turned by a
+        o.material.sourceField = 'b'
+        o.refreshBox() // as the viewer does for the volumes using the material
+        o.updateMatrixWorld(true)
+        const world = (uvw: Vector3) => {
+            const p = (o.geometry as any).parameters
+            return uvw.clone().subScalar(0.5).multiply(new Vector3(p.width, p.height, p.depth)).applyMatrix3(o.boxShear).applyMatrix4(o.matrixWorld)
+        }
+        const patient = b.patientMatrix!
+        const base = new Vector3(0.1, 0.2, 0.3)
+        const check = () => {
+            o.updateMatrixWorld(true)
+            for (const uvw of [new Vector3(0.9, 0.2, 0.3), new Vector3(0.1, 0.8, 0.3), new Vector3(0.1, 0.2, 0.95)]) {
+                const expected = uvw.clone().applyMatrix4(patient).sub(base.clone().applyMatrix4(patient)).applyMatrix3(rasToScene)
+                expect(world(uvw).sub(world(base)).distanceTo(expected)).toBeLessThan(1e-9)
+            }
+        }
+        check()
+        // turned again while b is shown: by b now (its frame), still where its file says
+        o.applyOrientation()
+        check()
+        o.dispose()
+    })
+})

@@ -114,6 +114,8 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
      */
     applyOrientation(setDirty = true) {
         const d = this.shownField?.direction
+        // the frame the object is turned by: the box of a field shown later is slanted in it (boxShear)
+        this._frameDirection = d?.clone()
         const sx = Math.abs(this.scale.x)
         if (this.orientation !== 'anatomical' || !d) {
             this.quaternion.identity()
@@ -123,6 +125,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             this.quaternion.setFromRotationMatrix(new Matrix4().setFromMatrix3(basis))
             this.scale.x = mirror ? -sx : sx
         }
+        this.refreshBox()
         if (setDirty) (this as unknown as IObject3D).setDirty?.({change: 'orientation'})
     }
 
@@ -198,10 +201,13 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
      * The shape of the box, beyond its size: object position = `boxShear * ((uvw - 0.5) * size)` for a texture
      * coordinate `uvw`. The identity for a square grid. A grid whose slices are not square to its rows and columns (a CT
      * scan with a tilted gantry, a NIfTI or NRRD with a sheared affine) is a slanted box: its columns are the grid axes
-     * of the field shown ({@link shownField}) in the frame {@link applyOrientation} turns the object by (that of the
-     * active field), so every voxel is where its file says. Set by {@link refreshBox}; read by the material.
+     * of the field shown ({@link shownField}) in the frame {@link applyOrientation} turned the object by (the field
+     * shown then; another field shown later is drawn in that frame), so every voxel is where its file says. Set by
+     * {@link refreshBox}; read by the material.
      */
     readonly boxShear = new Matrix3()
+    // the direction of the field applyOrientation turned the object by
+    private _frameDirection?: Matrix3
 
     /**
      * Resize the box to the physical size of the field the material shows ({@link shownField}), slanted by
@@ -212,7 +218,7 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         if (!d) return
         const scale = this.unitScale || defaultUnitScale(d.units)
         const [sx, sy, sz] = d.physicalSize.map(s => s * scale)
-        const shear = gridShear(this.data?.direction, d.direction, _shear)
+        const shear = gridShear(this._frameDirection ?? d.direction, d.direction, _shear)
         const p = (this.geometry as unknown as BoxGeometry).parameters
         if (p && p.width === sx && p.height === sy && p.depth === sz && shear.equals(this.boxShear)) return
         this.boxShear.copy(shear)
@@ -423,10 +429,10 @@ function gridFrame(axes: Matrix3) {
 }
 
 /**
- * {@link VolumeObject.boxShear}: the axes of the shown grid in the object frame of the active grid,
- * `diag(m, 1, 1) * frameᵀ * shown` (m = -1 for a mirrored frame). It does not depend on the orientation
- * (`anatomical` turns both grids by the same RAS to scene matrix), and it is the identity when the shown grid is the
- * active one and square. Without a direction on either: the identity.
+ * {@link VolumeObject.boxShear}: the axes of the shown grid in the object frame of a grid (the one the object was turned
+ * by), `diag(m, 1, 1) * frameᵀ * shown` (m = -1 for a mirrored frame). It does not depend on the orientation
+ * (`anatomical` turns both grids by the same RAS to scene matrix), and it is the identity when the shown grid is that
+ * one and square. Without a direction on either: the identity.
  */
 export function gridShear(active: Matrix3 | undefined, shown: Matrix3 | undefined, out = new Matrix3()) {
     out.identity()
