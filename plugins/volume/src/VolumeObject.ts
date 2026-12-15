@@ -213,32 +213,42 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         this.userData = {...obj.userData, ...this.userData}
         const saved = obj.userData.__volumeSettings
         if (saved) {
-            if (saved.unitScale) this.unitScale = saved.unitScale
-            // the file loaded again is the saved active field: give it its saved name and place in the file
-            const loaded = this.data
-            const link = saved.fields?.[saved.activeField]
-            // (under that name in this volume: the data can be shared with another node of the same file)
-            if (loaded && saved.activeField && this._activeField !== saved.activeField) {
-                delete this.fields[this._activeField]
-                this.fields[saved.activeField] = loaded
+            // the automatic scale when the node saved none (a clone of a volume loaded before keeps that one's)
+            this.unitScale = saved.unitScale || 0
+            const links = (saved.fields ?? {}) as Record<string, any>
+            const link = links[saved.activeField]
+            const sameLink = (d: VolumeData, l: any) => d.filePath === l.filePath &&
+                (d.fieldName || '') === (l.fieldName || '') && (d.fieldIndex || 0) === (l.fieldIndex || 0)
+            const before = new Set(Object.values(this.fields))
+            // the file loaded again is the saved active field. A clone of a volume loaded before (the asset manager
+            // caches the file) has that volume's fields and can show another one: the field of the saved link is taken
+            // wherever it is, else it is loaded with the other fields. A field with no file (an old save) or the only
+            // field of a fresh load is the one loaded
+            let loaded = this.data
+            if (link?.filePath) {
+                const fromLink = Object.values(this.fields).find(d => sameLink(d, link))
+                loaded = fromLink ?? (loaded && (!loaded.filePath || loaded.filePath === link.filePath && before.size === 1) ? loaded : undefined)
+            }
+            if (saved.activeField) {
+                // under the saved name in this volume (the data can be shared with another node of the same file)
+                for (const [name, d] of Object.entries(this.fields)) if (d === loaded || name === saved.activeField) delete this.fields[name]
+                if (loaded) this.fields[saved.activeField] = loaded
                 this._activeField = saved.activeField
             }
             if (loaded && link) {
                 loaded.fieldName = link.fieldName ?? ''
                 loaded.fieldIndex = link.fieldIndex ?? 0
             }
-            // the other fields are loaded by VolumePlugin. A clone of a volume loaded before (the asset manager caches
-            // the file) has that volume's fields: one this node did not save, or saved from another file, is dropped
-            const links = (saved.fields ?? {}) as Record<string, any>
-            const sameLink = (d: VolumeData, l: any) => d.filePath === l.filePath &&
-                (d.fieldName || '') === (l.fieldName || '') && (d.fieldIndex || 0) === (l.fieldIndex || 0)
+            // the other fields are loaded by VolumePlugin. One of the clone that this node did not save, or saved from
+            // another file, is dropped
             for (const [name, d] of Object.entries(this.fields)) {
                 if (d === loaded) continue
                 const l = links[name]
                 if (l?.filePath && sameLink(d, l)) continue
-                d.events.removeEventListener('update', this._onFieldUpdate)
                 delete this.fields[name]
             }
+            const kept = new Set(Object.values(this.fields))
+            for (const d of before) if (!kept.has(d)) d.events.removeEventListener('update', this._onFieldUpdate)
             this.pendingFieldLinks = Object.entries(links)
                 .filter(([name, l]) => !this.fields[name] && l?.filePath)
                 .map(([name, l]) => ({name, filePath: l.filePath, fieldName: l.fieldName, fieldIndex: l.fieldIndex}))
