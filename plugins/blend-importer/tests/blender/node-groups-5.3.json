@@ -12,6 +12,17 @@
    "roughnessFactor": 0.6000000238418579,
    "metallicFactor": 0
   },
+  "GroupPassthrough": {
+   "baseColorTexture": null,
+   "baseColorFactor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1
+   ],
+   "roughnessFactor": 0.20000000298023224,
+   "metallicFactor": 0.4000000059604645
+  },
   "GroupPlain": {
    "baseColorTexture": null,
    "baseColorFactor": [

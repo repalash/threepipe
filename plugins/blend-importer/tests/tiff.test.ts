@@ -7,6 +7,7 @@ import {dirname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
 import {decodeTIFF, isTIFF} from '../src/loader/tiff'
+import {rgbaDecoderFor} from '../src/loader/rgbaDecoder'
 
 const dir = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures-tiff')
 const want = JSON.parse(readFileSync(resolve(dir, 'pixels.json'), 'utf8')) as {width: number, height: number, rgba: number[][]}
@@ -31,5 +32,22 @@ describe('decodeTIFF', () => {
 
     it('rejects bytes that are not a TIFF image', async() => {
         await expect(decodeTIFF(new Uint8Array([0x49, 0x49, 0x2a, 0, 8, 0, 0, 0, 0, 0]).buffer)).rejects.toThrow()
+    })
+})
+
+describe('rgbaDecoderFor (the plain three.js entry\'s TGA and TIFF decoding)', () => {
+    it('rejects on bytes it cannot decode, instead of throwing before the promise (Codex)', async() => {
+        for (const name of ['bad.tga', 'bad.tif']) {
+            const decode = rgbaDecoderFor(name)!
+            let result: Promise<unknown> | undefined
+            expect(() => { result = decode(new Uint8Array([1, 2, 3]).buffer) }).not.toThrow()
+            await expect(result).rejects.toBeDefined()
+        }
+    })
+
+    it('decodes a TIFF and picks no decoder for other formats', async() => {
+        const px = await rgbaDecoderFor('a/b.TIFF?x=1')!(bytes('rgb-lzw.tif').slice().buffer)
+        expect([px.width, px.height]).toEqual([want.width, want.height])
+        expect(rgbaDecoderFor('x.png')).toBeNull()
     })
 })

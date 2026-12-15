@@ -10,6 +10,8 @@ material name). Checked by tests/node-groups.test.ts.
   Principled added to a Translucent BSDF into the Group Output. (The shader ball's "Basic Material_New" in small.)
 - GroupPlain: the same group, no image: Color red, Roughness 0.3 on the Group node.
 - GroupNested: a group whose Group Output is fed by another group (the first one), the image through both.
+- GroupPassthrough: a group whose Roughness input goes straight to its Roughness output, and an unlinked Metallic
+  output (default 0.4), both into a Principled BSDF outside the group; the Group node's Roughness is 0.2.
 - GroupStray: as GroupTex, with a Principled BSDF (green) in the material that feeds nothing: the shader is the one
   reaching the output through the group, not the first Principled in the tree.
 """
@@ -49,6 +51,26 @@ inner = outer.nodes.new('ShaderNodeGroup'); inner.node_tree = g; inner.inputs['R
 outer.links.new(ogi.outputs['Color'], inner.inputs['Color']); outer.links.new(inner.outputs['Shader'], ogo.inputs['Shader'])
 
 
+# a group that passes a value straight through, and has an output linked to nothing inside
+passg = bpy.data.node_groups.new('PassThrough', 'ShaderNodeTree')
+passg.interface.new_socket('Roughness', in_out='INPUT', socket_type='NodeSocketFloat')
+passg.interface.new_socket('Roughness', in_out='OUTPUT', socket_type='NodeSocketFloat')
+mo = passg.interface.new_socket('Metallic', in_out='OUTPUT', socket_type='NodeSocketFloat'); mo.default_value = 0.4
+pgi = passg.nodes.new('NodeGroupInput'); pgo = passg.nodes.new('NodeGroupOutput')
+passg.links.new(pgi.outputs[0], pgo.inputs[0])
+pgo.inputs[1].default_value = 0.4
+
+
+def passthrough_material():
+    m = bpy.data.materials.new('GroupPassthrough'); m.use_nodes = True
+    nt = m.node_tree
+    p = nt.nodes['Principled BSDF']; p.inputs['Roughness'].default_value = 0.9; p.inputs['Metallic'].default_value = 0.0
+    gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = passg; gn.inputs[0].default_value = 0.2
+    nt.links.new(gn.outputs[0], p.inputs['Roughness']); nt.links.new(gn.outputs[1], p.inputs['Metallic'])
+    bpy.ops.mesh.primitive_plane_add(location=(len(bpy.data.materials) * 3, 0, 0))
+    ob = bpy.context.object; ob.name = 'GroupPassthrough'; ob.data.materials.append(m)
+
+
 def material(name, group, color=None, rough=None, image=False, stray=False):
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree
@@ -75,6 +97,7 @@ material('GroupTex', g, rough=0.75, image=True)
 material('GroupPlain', g, color=(0.8, 0.05, 0.05, 1), rough=0.3)
 material('GroupNested', outer, image=True)
 material('GroupStray', g, rough=0.75, image=True, stray=True)
+passthrough_material()
 for im in bpy.data.images:
     if im.filepath and not im.filepath.startswith('//'): im.filepath = bpy.path.relpath(im.filepath)
 bpy.ops.wm.save_as_mainfile(filepath=blend_path)

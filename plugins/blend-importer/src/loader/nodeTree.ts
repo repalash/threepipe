@@ -84,7 +84,7 @@ function openGroup(group: any, nodes: any[], links: Link[], depth: number): Flat
         }
         const src = outerInput(l.fromsock)
         if ('fromnode' in src) resolved.push({...l, fromnode: src.fromnode, fromsock: src.fromsock})
-        else if (src.value !== undefined) setValue(l.tosock, src.value)
+        else if (src.value !== undefined) setValue(l.tosock, src.value) // a Group Output socket too: read below
     }
     // links from the Group node's outputs come from what feeds the Group Output
     const next: Link[] = []
@@ -96,6 +96,13 @@ function openGroup(group: any, nodes: any[], links: Link[], depth: number): Flat
         }
         const feed = groupOutput && resolved.find(r => r.tonode === groupOutput && sameSocket(r.tosock, l.fromsock))
         if (feed) next.push({...l, fromnode: feed.fromnode, fromsock: feed.fromsock})
+        else if (groupOutput) {
+            // nothing linked into that Group Output socket: its value, a group input's passed straight through (set
+            // above) or the socket's own default, goes to the socket outside
+            const gout = inputsOf(groupOutput).find(s => sameSocket(s, l.fromsock))
+            const value = gout ? socketConst(gout) : undefined
+            if (value !== undefined) setValue(l.tosock, value)
+        }
     }
     for (const r of resolved) if (r.tonode !== groupOutput && !groupInputs.has(r.tonode) && idnameOf(r.tonode) !== 'NodeGroupOutput') next.push(r)
     return {

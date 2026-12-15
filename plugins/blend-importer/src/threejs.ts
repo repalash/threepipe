@@ -23,8 +23,7 @@ import {rebuildExternalMaterials} from './loader/mesh'
 import {BlendEvaluationMode, createCtx, srgbSetter} from './loader/ctx'
 import type {BlendLightUnits} from './loader/light'
 import {decompressBlend} from './decompress'
-import {decodeTGA} from './loader/tga.js'
-import {decodeTIFF} from './loader/tiff'
+import {rgbaDecoderFor} from './loader/rgbaDecoder'
 import {blenderImageLabel, blenderImagePath} from './loader/imagePath'
 import type {BlendFileData} from './blendFile'
 
@@ -205,9 +204,8 @@ export class BlendLoader extends (three.Loader as typeof THREE.Loader) {
         const label = blenderImageLabel(blenderPath, path)
         const custom = this._textureLoader
         // TGA and TIFF: browsers can't decode them, so the bytes are fetched and decoded here
-        const file = path.split(/[?#]/)[0]
-        const decode = /\.tga$/i.test(file) ? (b: ArrayBuffer) => Promise.resolve(rgbaTexture(decodeTGA(b)))
-            : /\.tiff?$/i.test(file) ? async(b: ArrayBuffer) => rgbaTexture(await decodeTIFF(b)) : null
+        const pixels = rgbaDecoderFor(path)
+        const decode = pixels ? async(b: ArrayBuffer) => rgbaTexture(await pixels(b)) : null
         if (!custom && (typeof document === 'undefined' || /\.(exr|hdr|rgbe|ktx2|dds|psd)$/i.test(path))) {
             if (typeof document !== 'undefined') issues.unsupported.push(label)
             return null
