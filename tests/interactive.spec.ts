@@ -2748,3 +2748,63 @@ test('transmission-plugin', async({page}, testInfo) => {
     await screenshotMatch(page, testInfo, 'scene-balls')
     expect(shaderErrors(), 'no shader errors').toEqual([])
 })
+
+test('render-batching', async({page}, testInfo) => {
+    await expect(page).toHaveTitle('Render Batching')
+    // the copies scene: one mesh and 999 copies, drawn as a few batches (needs three-modded with Object3D.drawnBy)
+    const state = () => page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const p = v.getPlugin('RenderBatchingPlugin')
+        let drawnBy = 0
+        v.scene.modelRoot.traverse((o: any) => { if (o.drawnBy) drawnBy++ })
+        return {supported: p.constructor.supported, batches: p.batchCount, batched: p.batchedCount, drawnBy}
+    })
+    const frame = () => page.evaluate(() => new Promise<void>(resolve => {
+        const v = (window as any).threeViewers[0]
+        const done = () => {
+            v.removeEventListener('postRender', done)
+            resolve()
+        }
+        v.addEventListener('postRender', done)
+        v.setDirty()
+    }))
+    const start = await state()
+    expect(start.supported, 'three-modded 0.168.10011 or newer (Object3D.drawnBy)').toBe(true)
+    expect(start.batched).toBe(1000)
+    expect(start.drawnBy).toBe(1000)
+    expect(start.batches).toBeGreaterThan(0)
+    expect(start.batches).toBeLessThan(20)
+
+    // the G-buffer and the main render draw the batches, not the 1000 meshes
+    await frame()
+    const passes = await page.evaluate(() => (window as any).threeViewers[0].getPlugin('PerfPanelPlugin').stats.passes)
+    const draws = (id: string) => passes.find((p: any) => p.id === id)?.drawCalls ?? 0
+    expect(draws('gbuffer')).toBeLessThan(30)
+    expect(draws('render')).toBeLessThan(30)
+
+    // GPU picking finds the mesh, not its batch
+    const hit = await page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        const h = v.getPlugin('GPUPickingPlugin').pick(v.canvas.clientWidth / 2, v.canvas.clientHeight / 2)
+        return h ? {name: h.object.name, proxy: !!h.object.isDrawProxy} : null
+    })
+    expect(hit?.proxy).toBe(false)
+    expect(hit?.name).toMatch(/^Knot \d+$/)
+
+    // the selected mesh is drawn on its own, and back in its batch when deselected
+    await page.evaluate(() => {
+        const v = (window as any).threeViewers[0]
+        v.getPlugin('Picking').setSelectedObject(v.scene.modelRoot.getObjectByName('Knot 5'))
+    })
+    await frame()
+    expect((await state()).batched).toBe(999)
+    await page.evaluate(() => (window as any).threeViewers[0].getPlugin('Picking').setSelectedObject(undefined))
+    await frame()
+    expect((await state()).batched).toBe(1000)
+    await screenshotMatch(page, testInfo, 'batched')
+
+    // off: every mesh is drawn by itself again
+    await page.evaluate(() => { (window as any).threeViewers[0].getPlugin('RenderBatchingPlugin').enabled = false })
+    await frame()
+    expect(await state()).toMatchObject({batches: 0, batched: 0, drawnBy: 0})
+})

@@ -5,14 +5,17 @@ import {
     DirectionalLight2,
     GBufferPlugin,
     getUrlQueryParam,
+    GPUPickingPlugin,
     IObject3D,
     LoadingScreenPlugin,
     Mesh,
     Object3D,
     PerfPanelPlugin,
+    PickingPlugin,
     PhysicalMaterial,
     PlaneGeometry,
     ProgressivePlugin,
+    RenderBatchingPlugin,
     SSAAPlugin,
     SSAOPlugin,
     ThreeViewer,
@@ -26,10 +29,13 @@ import {SSGIPlugin, SSReflectionPlugin, TemporalAAPlugin} from '@threepipe/webgi
 // ?scene=city: 400 buildings, each its own box geometry, in 3 materials, with 24 transparent glass panels.
 // ?scene=sponza: the Sponza model.
 // ?effects=0 turns SSAO, SSR and SSGI off (they do not change the draw count of the scene passes).
+// ?batching=0 starts with RenderBatchingPlugin off (the Enabled checkbox in its panel turns it on and off).
 const scenes = ['copies', 'city', 'sponza'] as const
 type SceneName = typeof scenes[number]
 const sceneName: SceneName = scenes.find(s => s === getUrlQueryParam('scene')) ?? 'copies'
-const effects = getUrlQueryParam('effects') !== '0'
+// in the e2e test (window.TESTING) the effects are off: they take minutes to converge with software WebGL
+const effects = getUrlQueryParam('effects') !== '0' && !window.TESTING
+const batching = getUrlQueryParam('batching') !== '0'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -37,7 +43,7 @@ const viewer = new ThreeViewer({
     rgbm: true,
     renderScale: 'auto',
     maxRenderScale: 1.5,
-    plugins: [LoadingScreenPlugin, GBufferPlugin, ProgressivePlugin, SSAAPlugin, TemporalAAPlugin],
+    plugins: [LoadingScreenPlugin, GBufferPlugin, ProgressivePlugin, SSAAPlugin, TemporalAAPlugin, PickingPlugin, GPUPickingPlugin],
 })
 
 /** A number from 0 to 1 for i, the same on every load (the scenes are deterministic) */
@@ -96,7 +102,13 @@ function cityScene() {
 }
 
 async function init() {
-    viewer.addPluginSync(new PerfPanelPlugin({position: 'bottom-left', collapsed: false}))
+    // in the e2e test the card measures out of sight: its numbers change every frame, the screenshots would not settle
+    const hidden = window.TESTING ? document.body.appendChild(Object.assign(document.createElement('div'), {hidden: true})) : undefined
+    viewer.addPluginSync(new PerfPanelPlugin({position: 'bottom-left', collapsed: false, container: hidden}))
+    // Meshes with the same geometry and material are drawn as one InstancedMesh per chunk of the scene. The scene keeps
+    // its meshes (picking, editing, saving); the batches are drawn in their place. Click a mesh: the selected one is
+    // drawn on its own (for the outline), and Batched meshes counts one less.
+    viewer.addPluginSync(new RenderBatchingPlugin(batching))
     if (effects) {
         viewer.addPluginSync(SSAOPlugin)
         viewer.addPluginSync(SSReflectionPlugin)
@@ -134,6 +146,7 @@ async function init() {
             location.href = url.toString()
         },
     })
+    ui.setupPluginUi(RenderBatchingPlugin, {expanded: true})
     ui.setupPluginUi(PerfPanelPlugin, {expanded: true})
 }
 

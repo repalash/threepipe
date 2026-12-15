@@ -537,6 +537,8 @@ export class PerfPanelPlugin extends AViewerPluginSync<PerfPanelPluginEventMap> 
         setText(r.renders, renders)
         setText(r.draws, s.drawCalls ? `${s.drawCalls} · ${formatCount(s.triangles)}` : '–')
         setText(r.passes, s.passes.length ? s.passes.map(p => `${p.id} ${p.drawCalls}`).join(' · ') : '–')
+        // the row is cut at the card's width: the whole list on hover
+        r.passes.title = s.passes.map(p => `${p.id}: ${p.drawCalls} draws, ${formatCount(p.triangles)} tris`).join('\n')
         const v = this._viewer
         if (v) {
             const c = v.canvas

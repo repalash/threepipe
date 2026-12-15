@@ -6,7 +6,12 @@ import {EffectComposer2, IPassID, IPipelinePass} from '../postprocessing'
 import {IScene} from './IScene'
 import {BlobExt} from '../assetmanager'
 
-export type TThreeRendererMode = 'shadowMapRender' | 'backgroundRender' | 'sceneRender' | 'opaqueRender' | 'transparentRender' | 'transmissionRender' | 'mainRenderPass' | 'screenSpaceRendering'
+/**
+ * Switches of `renderer.userData` for one render (see {@link IWebGLRenderer.renderWithModes}). `drawProxiedObjects`
+ * (three-modded): draw the objects that a proxy draws (`Object3D.drawnBy`, see `RenderBatchingPlugin`) and leave out
+ * the proxies, for a pass that needs the objects themselves, such as GPU picking.
+ */
+export type TThreeRendererMode = 'shadowMapRender' | 'backgroundRender' | 'sceneRender' | 'opaqueRender' | 'transparentRender' | 'transmissionRender' | 'mainRenderPass' | 'screenSpaceRendering' | 'drawProxiedObjects'
 export type TThreeRendererModeUserData = PartialRecord<TThreeRendererMode, boolean>
 
 export interface IAnimationLoopEvent {
@@ -151,7 +156,7 @@ export function upgradeWebGLRenderer<TManager extends IRenderManager=IRenderMana
 
 function renderWithModes(this: IWebGLRenderer, ud: TThreeRendererModeUserData, render: ()=>void) {
     const rud = this.userData
-    const {backgroundRender, transparentRender, shadowMapRender, mainRenderPass, opaqueRender, transmissionRender, sceneRender, screenSpaceRendering} = rud
+    const {backgroundRender, transparentRender, shadowMapRender, mainRenderPass, opaqueRender, transmissionRender, sceneRender, screenSpaceRendering, drawProxiedObjects} = rud
 
     if (ud.backgroundRender !== undefined) rud.backgroundRender = ud.backgroundRender
     if (ud.transparentRender !== undefined) rud.transparentRender = ud.transparentRender
@@ -161,6 +166,7 @@ function renderWithModes(this: IWebGLRenderer, ud: TThreeRendererModeUserData, r
     if (ud.sceneRender !== undefined) rud.sceneRender = ud.sceneRender
     if (ud.transmissionRender !== undefined) rud.transmissionRender = ud.transmissionRender
     if (ud.screenSpaceRendering !== undefined) rud.screenSpaceRendering = ud.screenSpaceRendering
+    if (ud.drawProxiedObjects !== undefined) rud.drawProxiedObjects = ud.drawProxiedObjects
 
     try {
         render()
@@ -174,6 +180,7 @@ function renderWithModes(this: IWebGLRenderer, ud: TThreeRendererModeUserData, r
         rud.sceneRender = sceneRender
         rud.transmissionRender = transmissionRender
         rud.screenSpaceRendering = screenSpaceRendering
+        rud.drawProxiedObjects = drawProxiedObjects
     }
 
 }

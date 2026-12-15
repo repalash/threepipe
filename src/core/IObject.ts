@@ -576,6 +576,19 @@ export interface IObject3D<
     isRectAreaLight?: boolean
     isSkinnedMesh?: boolean
     isInstancedMesh?: boolean
+    isBatchedMesh?: boolean
+
+    /**
+     * three-modded: the object that draws this one (a batch of `RenderBatchingPlugin`). The renderer leaves this object
+     * out of its render lists and shadow maps (not its children), unless `renderer.userData.drawProxiedObjects` is set.
+     * Not copied, not saved. Needs three-modded 0.168.10011 or newer.
+     */
+    drawnBy?: Object3D | null
+    /**
+     * three-modded: this object draws others (see {@link drawnBy}): left out when `renderer.userData.drawProxiedObjects`
+     * is set.
+     */
+    isDrawProxy?: boolean
 
     /**
      * @internal - store for the actual material. see also {@link currentMaterial}
