@@ -380,7 +380,30 @@ export function solidifyMeshData(mesh: MeshData, opts: SolidifyOptions = {}): Me
     copyDomain(AttrDomain.Edge, edgeSrc)
     copyDomain(AttrDomain.Face, faceSrc)
     copyDomain(AttrDomain.Corner, cornerSrc)
-    out.calculateCornerEdges()
+
+    // Each corner's edge as MOD_solidify_extrude sets it, never found again by vertex pair, which would take the
+    // last of two parallel edges: the copied faces keep theirs; a shell face, reversed about corner 0, takes the
+    // edge before it (Blender copies them with the corners, then rotates by one); a rim quad runs along its edge,
+    // up the rim edge at its far end, along the shell (or new) edge and down the rim edge at its near end.
+    const oce = out.cornerEdges
+    for (let c = 0; c < C; c++) oce[c] = ce[c]
+    if (doShell) {
+        for (let f = 0; f < F; f++) {
+            const s = fo[f], n = fo[f + 1] - s
+            for (let p = 0; p < n; p++) oce[s + p + C] = ce[s + n - 1 - p] + E
+        }
+    }
+    const rimEdge = (v: number) => E * stride + oldVertArr[v] + newEdges
+    for (let k = 0; k < newPolys; k++) {
+        const e = newEdgeArr[k]
+        const flip = edgeUsers[e] >= F
+        const c = C * stride + k * 4
+        const e0 = ev[e * 2], e1 = ev[e * 2 + 1]
+        oce[c] = e
+        oce[c + 1] = rimEdge(flip ? e0 : e1)
+        oce[c + 2] = (doShell ? e : k) + E
+        oce[c + 3] = rimEdge(flip ? e1 : e0)
+    }
 
     if (matOfs || matOfsRim) {
         const mat = out.attributes.ensure(AttrName.materialIndex, AttrDomain.Face, 'int32').data

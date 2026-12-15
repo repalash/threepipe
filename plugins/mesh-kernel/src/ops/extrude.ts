@@ -19,7 +19,7 @@ import {diskEdgeExists, diskEdges, edgeIsBoundary, radialLoops} from '../bmesh/s
 import {copyElemAttrs, copyElemHeader} from '../bmesh/customdata'
 import {faceNormalFlip} from '../bmesh/flip'
 import {ElemFlag} from '../constants'
-import {faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
+import {edgeSelectSet, faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
 
 export interface ExtrudeResult {
     /**
@@ -365,9 +365,12 @@ export function extrudeEdgeOnly(
         }
     }
 
+    // The vertices and edges of the output, as EDBM_extrude_edges_indiv selects them from geom.out: the rim stays
+    // selected in edge mode, so the next extrusion continues from it.
     if (options.selectResult !== false) {
         selectNone(bm)
         for (const v of vertMap.values()) vertSelectSet(bm, v, true)
+        for (const rim of edgeMap.values()) edgeSelectSet(bm, rim, true)
     }
 
     return {faces: [], sideFaces, verts: [...vertMap.values()], vertMap, edgeMap}

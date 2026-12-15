@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {BMesh} from '../bmesh/BMesh'
 import {BMFace, BMVert} from '../bmesh/types'
 import {edgeIsManifold, radialLength} from '../bmesh/structure'
-import {faceSelectSet} from '../bmesh/marking'
+import {edgeSelectSet, faceSelectSet, selectModeSet} from '../bmesh/marking'
 import {ElemFlag, SelectMode} from '../constants'
 import {getValue, setValue} from '../bmesh/customdata'
 import {signedVolume6, windingProblems} from '../generate/topology.testutil'
@@ -367,5 +367,20 @@ describe('extrudeEdgeOnly rims are copies of their edges (the duplicate step of 
         expect(rim.hflag & ElemFlag.Seam).toBeTruthy()
         expect(rim.hflag & ElemFlag.Smooth).toBe(0)
         expect(getValue(rim, crease)[0]).toBeCloseTo(0.75)
+    })
+})
+
+describe('extruding an edge selection keeps the rim selected (EDBM_extrude_edges_indiv selects geom.out verts and edges)', () => {
+    it('a second extrusion in edge mode continues the ribbon', () => {
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const e = bm.edgeCreate(a, b)
+        selectModeSet(bm, SelectMode.Edge)
+        edgeSelectSet(bm, e, true)
+        const first = extrudeSelection(bm)!
+        expect(bm.totedgesel).toBe(1)
+        expect(first.edgeMap.get(e)!.hflag & ElemFlag.Select).toBeTruthy()
+        expect(extrudeSelection(bm)).not.toBeNull()
+        expect(bm.faces.size).toBe(2)
     })
 })
