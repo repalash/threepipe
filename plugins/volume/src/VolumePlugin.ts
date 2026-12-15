@@ -144,7 +144,10 @@ export class VolumePlugin extends AViewerPluginSync {
 
     private _objectRemove = (e: {object?: IObject3D}) => {
         const o = e.object as unknown as VolumeObject
-        if (o?.isVolumeObject) this.volumes.delete(o)
+        if (!o?.isVolumeObject) return
+        this.volumes.delete(o)
+        // its light and occlusion volumes (built again if it comes back)
+        o.material?._derived?.release(o)
     }
 
     private _preRender = () => {
