@@ -216,7 +216,20 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         if (p && p.width === sx && p.height === sy && p.depth === sz && shear.equals(this.boxShear)) return
         this.boxShear.copy(shear)
         const geom = new BoxGeometry(sx, sy, sz) as unknown as IGeometry
-        if (!isIdentity(shear)) geom.applyMatrix4(new Matrix4().setFromMatrix3(shear))
+        if (!isIdentity(shear)) {
+            geom.applyMatrix4(new Matrix4().setFromMatrix3(shear))
+            // a mirrored shown grid (the other handedness than the active one): the reflection turns the triangles
+            // inside out, so their order is reversed to keep the faces outward (the material draws the back faces)
+            if (shear.determinant() < 0) {
+                const index = geom.index!
+                for (let i = 0; i < index.count; i += 3) {
+                    const b = index.getX(i + 1)
+                    index.setX(i + 1, index.getX(i + 2))
+                    index.setX(i + 2, b)
+                }
+                index.needsUpdate = true
+            }
+        }
         const old = this.geometry
         this.geometry = geom
         old.dispose()

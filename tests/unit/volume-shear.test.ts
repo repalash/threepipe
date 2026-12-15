@@ -104,3 +104,25 @@ describe('slanted boxes in the scene', () => {
         })
     }
 })
+
+describe('review fixes (#367)', () => {
+    test('a box slanted by a reflection keeps its faces outward', () => {
+        const a = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'a', units: 'm'})
+        a.direction = new Matrix3()
+        const b = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'b', units: 'm'})
+        b.direction = axes([-1, 0, 0], [0, 1, 0], [0, 0.3, 1].map(v => v / Math.hypot(0.3, 1)))
+        const o = new VolumeObject([a, b])
+        o.material.sourceField = 'b'
+        o.refreshBox() // as the viewer does for the volumes using the material (appliedMeshes)
+        expect(o.boxShear.determinant()).toBeLessThan(0)
+        const pos = o.geometry.getAttribute('position'), index = o.geometry.index!
+        const v = (i: number) => new Vector3().fromBufferAttribute(pos, index.getX(i))
+        for (let i = 0; i < index.count; i += 3) {
+            const p0 = v(i), p1 = v(i + 1), p2 = v(i + 2)
+            const n = p1.clone().sub(p0).cross(p2.clone().sub(p0))
+            const centroid = p0.clone().add(p1).add(p2).divideScalar(3)
+            expect(n.dot(centroid)).toBeGreaterThan(0) // the box is centred on the origin
+        }
+        o.dispose()
+    })
+})
