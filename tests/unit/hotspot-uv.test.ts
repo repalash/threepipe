@@ -363,6 +363,49 @@ describe('HotspotUVPlugin', () => {
         expect(plain.wrapS).toBe(tp.ClampToEdgeWrapping)
     })
 
+    test('a geometry shared with a mesh without a layout is still mapped for the mesh with one', () => {
+        const {plugin} = setup()
+        const geometry = new tp.BoxGeometry(1, 1, 1)
+        const plain = new tp.Mesh2(geometry, new tp.PhysicalMaterial()) // first in the traversal, no layout
+        const hot = new tp.PhysicalMaterial()
+        plugin.setLayout(hot, layout())
+        const mesh = new tp.Mesh2(geometry, hot)
+        const root = new tp.Object3D2()
+        root.add(plain, mesh)
+        expect(plugin.apply(root)).toBe(1)
+    })
+
+    test('flipY from the atlas the material has, also without a color map; the options can set it', () => {
+        const {plugin} = setup()
+        const normal = new tp.Texture()
+        normal.flipY = false // a glTF texture
+        const material = new tp.PhysicalMaterial({normalMap: normal})
+        plugin.setLayout(material, layout())
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), material)
+        plugin.apply(mesh)
+        const expected = tp.hotspotUV(new tp.BoxGeometry(1, 1, 1), layout(), {flipY: false, matrix: mesh.matrixWorld}).geometry.getAttribute('uv')
+        expect(Array.from(mesh.geometry.getAttribute('uv').array)).toEqual(Array.from(expected.array))
+        const mesh2 = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), material)
+        plugin.apply(mesh2, {flipY: true})
+        const expected2 = tp.hotspotUV(new tp.BoxGeometry(1, 1, 1), layout(), {flipY: true, matrix: mesh2.matrixWorld}).geometry.getAttribute('uv')
+        expect(Array.from(mesh2.geometry.getAttribute('uv').array)).toEqual(Array.from(expected2.array))
+    })
+
+    test('a geometry shared by two meshes with different materials: both materials repeat along u', () => {
+        const {plugin} = setup()
+        const l = {worldSize: 4, rects: [{x: 0, y: 0.25, w: 0.5, h: 0.5}, {x: 0, y: 0, w: 1, h: 0.0625}]}
+        const mapA = new tp.Texture(), mapB = new tp.Texture()
+        const a = new tp.PhysicalMaterial({map: mapA}), b = new tp.PhysicalMaterial({map: mapB})
+        plugin.setLayout(a, l)
+        plugin.setLayout(b, l)
+        const geometry = new tp.BoxGeometry(4, 0.25, 0.25)
+        const root = new tp.Object3D2()
+        root.add(new tp.Mesh2(geometry, a), new tp.Mesh2(geometry, b))
+        expect(plugin.apply(root)).toBe(1) // the geometry once
+        expect(mapA.wrapS).toBe(tp.RepeatWrapping)
+        expect(mapB.wrapS).toBe(tp.RepeatWrapping)
+    })
+
     test('a layout in the options maps every mesh, without layouts on the materials', () => {
         const {plugin} = setup()
         const mesh = new tp.Mesh2(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial())
