@@ -121,6 +121,21 @@ describe('VolumeShaftsPlugin', () => {
         // Cloud Lab's limit: the distance to the centre and 0.54 of the box's diagonal
         expect(u.uLimit.value).toBeCloseTo(new Vector3(0, 0, 40).distanceTo(new Vector3(1, 2, 3)) + 0.54 * new Vector3(20, 12, 16).length(), 5)
         expect(pass.airTarget).toBeDefined()
+        // no near fade on the stand-in material
+        expect(u.uNearFade.value).toBe(0)
+    })
+
+    test('the air thins the volume next to the camera as the march does (near fade, composite only)', () => {
+        const pass = new VolumeShaftsPass()
+        expect(pass.air.material.fragmentShader).toContain('a *= smoothstep(0.114 * uNearFade, uNearFade, t)')
+        const {p, object} = setup(new Vector3(0, 1, 0))
+        object.material.mode = 'composite'
+        object.material.nearFade = 1.4
+        ;(p as any)._beforeRender(object.parent, Object.assign(new PerspectiveCamera(), {}), {createTarget: () => new WebGLRenderTarget(2, 2)})
+        expect((p as any)._pass.air.uniforms.uNearFade.value).toBe(1.4)
+        object.material.mode = 'mip'
+        ;(p as any)._beforeRender(object.parent, new PerspectiveCamera(), {createTarget: () => new WebGLRenderTarget(2, 2)})
+        expect((p as any)._pass.air.uniforms.uNearFade.value).toBe(0)
     })
 
     test('the beams come from where the sun is on the screen, and not when it is behind the camera', () => {

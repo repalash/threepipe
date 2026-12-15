@@ -48,6 +48,7 @@ uniform vec3 uSunTex;         // one world unit toward the sun, in texture coord
 uniform float uKm;            // km per world unit
 uniform float uLimit;         // the air behind the cloud, world units (Cloud Lab's limit)
 uniform float uMaxLength;     // the longest air path, world units (Cloud Lab's 23 km)
+uniform float uNearFade;      // VolumeMaterial.nearFade, world units: the march thins the volume next to the camera
 uniform float uFrame;
 // interleaved gradient noise, a new offset each frame (averaged by ProgressivePlugin or TemporalAAPlugin)
 float airNoise(vec2 p) {
@@ -75,7 +76,10 @@ vec4 kernel(ivec3 p) {
         float units = length(uToUnits * d) * dt;
         for (int i = 0; i < AIR_STEPS; i++) {
             float t = hit.x + (float(i) + jitter) * dt;
-            float w = T * (1.0 - exp(-volOpticalDepth(volOpacity(volWarp(o + d * t)), units)));
+            float a = volOpacity(volWarp(o + d * t));
+            // the near fade of the march (Cloud Lab computes its T and first from the faded extinction too)
+            if (uNearFade > 0.0) a *= smoothstep(0.114 * uNearFade, uNearFade, t);
+            float w = T * (1.0 - exp(-volOpticalDepth(a, units)));
             first += w * t;
             T -= w;
             if (T < 0.004) break;
@@ -220,6 +224,7 @@ export class VolumeShaftsPass extends ExtendedShaderPass implements IPipelinePas
                 uKm: {value: 1},
                 uLimit: {value: 1},
                 uMaxLength: {value: 23},
+                uNearFade: {value: 0},
                 uFrame: {value: 0},
             },
         })
@@ -437,6 +442,8 @@ export class VolumeShaftsPlugin extends PipelinePassPlugin<VolumeShaftsPass, 'vo
         const span = box.clone().multiply(new Vector3().setFromMatrixScale(o.matrixWorld)).length()
         u.uLimit.value = Math.max(eye.distanceTo(centre) + 0.54 * span, 1 / km)
         u.uFrame.value = renderManager.totalFrameCount ?? 0
+        // as the march draws it: composite mode only
+        u.uNearFade.value = m.mode === 'composite' ? m.nearFade ?? 0 : 0
 
         const s = pass.material.uniforms
         s.uSunWorld.value.copy(sun)
