@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, Plane, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
@@ -16,6 +16,8 @@ import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
 import {opacityParamsKey, opacityReadCost, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
 import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
+import {generateVolume} from '../../plugins/volume/src/procedural'
+import {VolumeKernel} from '../../plugins/volume/src/derived/VolumeKernel'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -412,6 +414,54 @@ describe('fields on the object', () => {
     })
 })
 
+describe('field lifetime', () => {
+    test('the caches of a field in the material are freed when the field is disposed', () => {
+        const d = new VolumeData({data: new Uint8Array(16 ** 3), size: [16, 16, 16]})
+        const m = new VolumeMaterial({field: d})
+        const caches = (m as any)._derived as {_blocks(f: VolumeData): unknown, _emptySpace: Map<VolumeData, unknown>, _fieldDisposeListeners: Map<VolumeData, unknown>}
+        caches._blocks(d)
+        expect(caches._emptySpace.size).toBe(1)
+        d.dispose()
+        expect(caches._emptySpace.size).toBe(0)
+        expect(caches._fieldDisposeListeners.size).toBe(0)
+        m.dispose()
+    })
+})
+
+describe('material settings', () => {
+    test('clone copies the lighting and the new colour settings', () => {
+        const m = new VolumeMaterial()
+        m.shading = 'hybrid'
+        m.anisotropy = 0.4
+        m.multipleScattering = 0.5
+        m.intensity = 3
+        m.shadows = true
+        m.ambientOcclusion = true
+        m.aoRadius = 12
+        m.sampling = 'cubic'
+        m.roughness = 0.2
+        const c = m.clone()
+        expect([c.shading, c.anisotropy, c.multipleScattering, c.intensity, c.shadows, c.ambientOcclusion, c.aoRadius, c.sampling, c.roughness])
+            .toEqual(['hybrid', 0.4, 0.5, 3, true, true, 12, 'cubic', 0.2])
+        m.dispose()
+        c.dispose()
+    })
+})
+
+describe('multiple scattering', () => {
+    test('the octaves are compiled in only when used with lighting', () => {
+        const m = new VolumeMaterial()
+        expect(m.defines.VOL_MULTIPLE_SCATTERING).toBeUndefined()
+        m.multipleScattering = 0.5
+        expect(m.defines.VOL_MULTIPLE_SCATTERING).toBeUndefined() // unlit
+        m.shading = 'volume'
+        expect(m.defines.VOL_MULTIPLE_SCATTERING).toBe(1)
+        m.multipleScattering = 0
+        expect(m.defines.VOL_MULTIPLE_SCATTERING).toBeUndefined()
+        m.dispose()
+    })
+})
+
 describe('review fixes (#238)', () => {
     const field = (name: string, size: [number, number, number], spacing: [number, number, number] = [1, 1, 1]) =>
         new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing, name, units: 'm'})
@@ -677,6 +727,32 @@ describe('review fixes (#244)', () => {
         expect(d.defines.VOL_LIGHTING).toBeUndefined()
         expect(o.clone().customDepthMaterial).toBeDefined()
         o.dispose()
+    })
+})
+
+describe('review fixes (#245)', () => {
+    test('float volumes are in 0..1 also when the GPU renders them as bytes', () => {
+        const run = vi.spyOn(VolumeKernel.prototype, 'run').mockImplementation(() => undefined)
+        try {
+            for (const floatTargets of [true, false]) {
+                const renderer = {
+                    extensions: {has: (n: string) => n === 'EXT_color_buffer_float' ? floatTargets : true},
+                    // every voxel at density 0.5
+                    readRenderTargetPixels: (_t: any, _x: number, _y: number, w: number, h: number, px: Float32Array | Uint8Array) => px.fill(px instanceof Uint8Array ? 255 : 1, 0, w * h * 4).fill(px instanceof Uint8Array ? 127.5 : 0.5),
+                } as any
+                const v = generateVolume(renderer, {size: [2, 2, 2], glsl: 'float density(vec3 p) { return 0.5; }', precision: 'float'})
+                expect(v.data).toBeInstanceOf(Float32Array)
+                expect(v.valueRange).toEqual([0, 1])
+                expect(v.data[0]).toBeCloseTo(0.5, 2)
+            }
+            // bytes when asked: 0..255
+            const bytes = generateVolume({extensions: {has: () => true}, readRenderTargetPixels: (_t: any, _x: any, _y: any, _w: any, _h: any, px: Uint8Array) => px.fill(128)} as any,
+                {size: [2, 2, 2], glsl: 'float density(vec3 p) { return 0.5; }'})
+            expect(bytes.data).toBeInstanceOf(Uint8Array)
+            expect(bytes.valueRange).toEqual([0, 255])
+        } finally {
+            run.mockRestore()
+        }
     })
 })
 

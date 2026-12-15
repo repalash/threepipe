@@ -74,6 +74,8 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
      * Add (or replace) a field under `name`, by default its {@link VolumeData.name}. The first field becomes the
      * {@link activeField}. The name is the volume's own: a field shared with another volume (a clone, two saved nodes
      * of the same file) can have another name there, and its data is not renamed.
+     * A replaced field is not disposed (it may be used elsewhere): call its `dispose()` when nothing else uses it, which
+     * also frees what the materials built for it.
      */
     addField(data: VolumeData, name = data.name) {
         const old = this.fields[name]

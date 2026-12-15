@@ -41,3 +41,5 @@ export {decodeLightDepth, encodeLightDepth, LIGHT_DEPTH_K, lightDepthOf} from '.
 export {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
 export type {AmbientOcclusionParams} from './derived/AmbientOcclusionVolume'
 export type {VolumeOpacityParams} from './derived/opacityParams'
+export {generateVolume, volumeNoiseGLSL} from './procedural'
+export type {ProceduralVolumeOptions} from './procedural'
