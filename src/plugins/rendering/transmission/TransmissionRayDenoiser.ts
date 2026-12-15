@@ -124,6 +124,7 @@ export class TransmissionRayDenoiser {
                 exitAlphaScale: {value: 1},
                 maxRadius: {value: 7},
                 planeScale: {value: 10000},
+                rayLog: {value: true},
             },
             defines: {['PERSPECTIVE_CAMERA']: 1},
             depthTest: false,
@@ -161,6 +162,7 @@ export class TransmissionRayDenoiser {
                 frameIndex: {value: 0},
                 exitAlphaScale: {value: 1},
                 planeScale: {value: 10000},
+                rayLog: {value: true},
             },
             defines: {['PERSPECTIVE_CAMERA']: 1},
             depthTest: false,
@@ -249,6 +251,8 @@ export class TransmissionRayDenoiser {
         su.exitAlphaScale.value = exitAlphaScale
         su.maxRadius.value = this.spatialEnabled ? this.maxRadius : 0
         su.planeScale.value = this.planeScale
+        // log space in motion (EEVEE), the light itself in a still frame (it converges to the lobe's light)
+        su.rayLog.value = !staticFrame
         this._draw(renderer, sm, spatial)
 
         // 2. temporal
@@ -276,6 +280,7 @@ export class TransmissionRayDenoiser {
             bu.frameIndex.value = frame
             bu.exitAlphaScale.value = exitAlphaScale
             bu.planeScale.value = this.planeScale
+            bu.rayLog.value = !staticFrame
             this._draw(renderer, bm, output)
         } else this._renderer.blit(output, {source: cur.textures[0]})
 

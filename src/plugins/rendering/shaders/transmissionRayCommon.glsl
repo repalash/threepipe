@@ -37,14 +37,17 @@ float rayRadicalInverse(const in int i) {
     return r;
 }
 
-// Light in log space, as EEVEE's denoiser averages it: a few bright rays do not dominate the mean (less noise, a little
-// darker than the mean of the light)
+// Light in log space, as EEVEE's denoiser averages it in motion: a few bright rays do not dominate the mean (less noise,
+// darker than the mean of the light: much darker for a small bright light, EEVEE clamps the light it traces to 10). In a
+// still frame the mean of the light itself (rayLog false), so the accumulated frames converge to the lobe's light.
+uniform bool rayLog;
+
 vec3 rayLogFromLinear(const in vec3 c) {
-    return log2(1.0 + max(c, vec3(0.0)));
+    return rayLog ? log2(1.0 + max(c, vec3(0.0))) : max(c, vec3(0.0));
 }
 
 vec3 rayLinearFromLog(const in vec3 l) {
-    return exp2(l) - 1.0;
+    return rayLog ? exp2(l) - 1.0 : l;
 }
 
 vec3 rayYCoCgFromLinear(const in vec3 c) {
