@@ -189,6 +189,7 @@ export default defineConfig({
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
               {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
               {text: 'HotspotUVPlugin', link: 'plugin/HotspotUVPlugin'},
+              {text: 'DecalsPlugin', link: 'plugin/DecalsPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},

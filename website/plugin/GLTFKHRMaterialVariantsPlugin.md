@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'HotspotUVPlugin'
-    link: './HotspotUVPlugin'
+    text: 'DecalsPlugin'
+    link: './DecalsPlugin'
 
 next:
     text: 'SimplifyModifierPlugin'

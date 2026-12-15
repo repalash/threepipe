@@ -3,7 +3,7 @@
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 import {BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, PlaneGeometry, Vector3} from 'three'
-import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {mergeGeometries, mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
 let tp: typeof import('threepipe')
@@ -583,5 +583,179 @@ describe('hotspot layouts', () => {
         const labelled = tp.hotspotGuideSVG(l, {labels: true, fill: () => '<red>'})
         expect(labelled.match(/<text /g)!.length).toBe(l.rects.length)
         expect(labelled).toContain('&lt;red&gt;')
+    })
+})
+
+describe('decals', () => {
+    test('projectDecalGeometry: the faces under the box, clipped to it, UVs in the rectangle, back faces left out', () => {
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(2, 2, 0.1), new tp.PhysicalMaterial()) // a thin wall facing +z
+        mesh.updateMatrixWorld(true)
+        const projector = new Matrix4().setPosition(0.5, 0.25, 0.05) // looking at the front face, +z out of it
+        const size = new Vector3(0.5, 0.5, 0.5)
+        const rect = {x: 0.5, y: 0, w: 0.25, h: 0.25}
+        const g = tp.projectDecalGeometry(mesh, projector, size, {rect})
+        const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), nor = g.getAttribute('normal')
+        expect(pos.count).toBeGreaterThan(0)
+        for (let i = 0; i < pos.count; i++) {
+            expect(pos.getZ(i)).toBeCloseTo(0.05) // only the front face, not the back of the thin wall
+            expect(pos.getX(i)).toBeGreaterThanOrEqual(0.25 - 1e-6)
+            expect(pos.getX(i)).toBeLessThanOrEqual(0.75 + 1e-6)
+            expect(uv.getX(i)).toBeGreaterThanOrEqual(0.5 - 1e-6)
+            expect(uv.getX(i)).toBeLessThanOrEqual(0.75 + 1e-6)
+            expect(uv.getY(i)).toBeGreaterThanOrEqual(0.75 - 1e-6) // flipY: the top quarter of the image
+            expect(nor.getZ(i)).toBeCloseTo(1)
+        }
+        // the corners of the box land on the corners of the rectangle: x 0.25 → u 0.5, y 0.5 → top of the rect
+        let maxU = -Infinity, minU = Infinity
+        for (let i = 0; i < pos.count; i++) { maxU = Math.max(maxU, uv.getX(i)); minU = Math.min(minU, uv.getX(i)) }
+        expect(minU).toBeCloseTo(0.5)
+        expect(maxU).toBeCloseTo(0.75)
+    })
+
+    test('edgeBandGeometry: the band under the top of the walls, around the whole box, moved out', () => {
+        const box = new BoxGeometry(2, 3, 2)
+        const band = tp.edgeBandGeometry(box, {height: 0.5, offset: 0.01})
+        const pos = band.getAttribute('position')
+        expect(pos.count).toBeGreaterThan(0)
+        let minY = Infinity, maxY = -Infinity
+        for (let i = 0; i < pos.count; i++) {
+            minY = Math.min(minY, pos.getY(i))
+            maxY = Math.max(maxY, pos.getY(i))
+            // out of the wall: 0.01 on a face, along the average normal (0.01 / √2 on each side) at a corner
+            const out = Math.max(Math.abs(pos.getX(i)), Math.abs(pos.getZ(i)))
+            expect(out).toBeGreaterThan(1 + 0.01 / Math.SQRT2 - 1e-5)
+            expect(out).toBeLessThan(1.01 + 1e-5)
+        }
+        expect(maxY).toBeCloseTo(1.5)
+        expect(minY).toBeCloseTo(1)
+        const bottom = tp.edgeBandGeometry(box, {height: 0.5, edge: 'bottom'}).getAttribute('position')
+        for (let i = 0; i < bottom.count; i++) expect(bottom.getY(i)).toBeLessThanOrEqual(-1 + 1e-6)
+    })
+
+    test('the band around a post is one loop along the row, upright (a decal row does not turn)', () => {
+        const band = tp.edgeBandGeometry(new BoxGeometry(0.6, 3, 0.6), {height: 0.9})
+        const {geometry, islands} = tp.hotspotUV(band, {worldSize: 4, rotate: false, rects: [{x: 0, y: 0, w: 1, h: 0.125}]})
+        expect(islands.length).toBe(4)
+        expect(islands.every(i => i.trim && i.trim.chain === islands[0].trim!.chain && i.trim.chain >= 0)).toBe(true)
+        for (const island of islands) { // v up on every side
+            const cs = corners(geometry, island.triangles)
+            const ys = cs.map(c => c.p.y)
+            const mid = (Math.max(...ys) + Math.min(...ys)) / 2
+            expect(Math.min(...cs.filter(c => c.p.y > mid).map(c => c.v))).toBeGreaterThan(Math.max(...cs.filter(c => c.p.y < mid).map(c => c.v)))
+        }
+        // one side alone (tall: 0.6 x 0.9) is not turned onto a row that cannot rotate
+        const side = tp.hotspotUV(new PlaneGeometry(0.6, 0.9), {worldSize: 4, rotate: false, rects: [{x: 0, y: 0, w: 1, h: 0.125}]}).islands[0]
+        expect(side.width).toBeCloseTo(0.6)
+    })
+
+    test('DecalsPlugin: edge decals and placed decals are children of the mesh, with undo', () => {
+        const plugin = new tp.DecalsPlugin()
+        const records: {undo: () => void, redo: () => void}[] = []
+        plugin.undoManager = {record: (c: any) => records.push(c)} as any
+        plugin.material = plugin.createMaterial(null, {worldSize: 4, rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {name: 'stamp', x: 0, y: 0.5, w: 0.25, h: 0.25}]})
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(2, 3, 2), new tp.PhysicalMaterial())
+        const root = new tp.Object3D2()
+        root.add(mesh)
+
+        const added = plugin.addEdgeDecals(root, {height: 0.5})
+        expect(added.length).toBe(1)
+        expect(added[0].parent).toBe(mesh)
+        expect(added[0].userData.decal).toBe('edge')
+        const uv = added[0].geometry.getAttribute('uv')
+        for (let i = 0; i < uv.count; i++) expect(uv.getY(i)).toBeGreaterThanOrEqual(1 - 0.125 - 1e-6) // on the row
+        // a second call does not decal the decals
+        expect(plugin.addEdgeDecals(root, {height: 0.5}).length).toBe(1)
+
+        const placed = plugin.placeDecal(mesh, new Vector3(0, 0, 1), new Vector3(0, 0, 1), {rect: 1, size: 0.5})!
+        expect(placed.parent).toBe(mesh)
+        expect(placed.geometry.getAttribute('position').count).toBeGreaterThan(0)
+        expect(records.length).toBe(3)
+        records[2].undo()
+        expect(placed.parent).toBeNull()
+        records[2].redo()
+        expect(placed.parent).toBe(mesh)
+
+        expect(plugin.removeDecals(root, false)).toBe(3)
+        expect(mesh.children.length).toBe(0)
+    })
+
+    test('DecalsPlugin: a click places a decal, a hover does not; the normal is right under a scale that is not uniform', () => {
+        const plugin = new tp.DecalsPlugin()
+        plugin.material = plugin.createMaterial(null, {rects: [{x: 0, y: 0, w: 1, h: 1}]})
+        plugin.placing = true
+        const geometry = new PlaneGeometry(1, 1)
+        geometry.rotateY(Math.PI / 4) // its normal: (0.71, 0, 0.71)
+        const mesh = new tp.Mesh2(geometry, new tp.PhysicalMaterial())
+        mesh.scale.set(20, 1, 1) // in the world the face turns toward +z: its normal is about (0.05, 0, 1)
+        mesh.updateMatrixWorld(true)
+        // the frontmost hit under the pointer (a raycast in the viewer, here the face of the mesh)
+        ;(plugin as any)._frontHit = () => ({object: mesh, point: new Vector3(0, 0, 0), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}})
+        const hit = (kind: 'select' | 'hover') => {
+            const e = {kind, time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}} as any // the picker's hit is not used
+            ;(plugin as any)._onHit(e)
+            return e.intersects.consumed
+        }
+        expect(hit('hover')).toBeUndefined()
+        expect(mesh.children.length).toBe(0)
+        expect(hit('select')).toBe(true)
+        expect(mesh.children.length).toBe(1)
+        expect(mesh.children[0].geometry.getAttribute('position').count).toBeGreaterThan(0)
+    })
+
+    test('edgeBandGeometry far from the origin: separate walls stay separate (each gets its own top)', () => {
+        // two boxes 0.3 m apart in one geometry, 1 m and 2 m high: a tolerance from the position (about 1 m at x = 1e6)
+        // welded them into one group, and the low box got the top of the high one (no band)
+        const low = new BoxGeometry(0.5, 1, 0.5).translate(0, 0.5, 0), high = new BoxGeometry(0.5, 2, 0.5).translate(0.8, 1, 0)
+        const both = mergeGeometries([low.toNonIndexed(), high.toNonIndexed()])
+        both.translate(1e6, 0, 0)
+        const pos = tp.edgeBandGeometry(both, {height: 0.25}).getAttribute('position')
+        const lowBand: number[] = []
+        for (let i = 0; i < pos.count; i++) if (pos.getX(i) < 1e6 + 0.4) lowBand.push(pos.getY(i))
+        expect(lowBand.length).toBeGreaterThan(0)
+        expect(Math.max(...lowBand)).toBeCloseTo(1)
+        expect(Math.min(...lowBand)).toBeCloseTo(0.75)
+    })
+
+    test('edgeBandGeometry without normals: the face normals back in geometry space, right under a scale that is not uniform', () => {
+        const wall = new PlaneGeometry(1, 2)
+        wall.rotateY(Math.PI / 4) // local normal (0.71, 0, 0.71)
+        wall.deleteAttribute('normal')
+        const band = tp.edgeBandGeometry(wall, {height: 0.5, matrix: new Matrix4().makeScale(2, 1, 1)})
+        const n = band.getAttribute('normal')
+        expect(n.count).toBeGreaterThan(0)
+        for (let i = 0; i < n.count; i++) {
+            expect(n.getX(i)).toBeCloseTo(Math.SQRT1_2)
+            expect(n.getZ(i)).toBeCloseTo(Math.SQRT1_2)
+        }
+    })
+
+    test('DecalsPlugin on an InstancedMesh: a decal on the instance clicked, its normal; no edge decals', () => {
+        const plugin = new tp.DecalsPlugin()
+        plugin.material = plugin.createMaterial(null, {rects: [{name: 'leaks', x: 0, y: 0, w: 1, h: 0.125}, {x: 0, y: 0.5, w: 0.5, h: 0.5}]})
+        const instanced = new tp.InstancedMesh(new tp.BoxGeometry(1, 1, 1), new tp.PhysicalMaterial(), 2)
+        instanced.setMatrixAt(0, new Matrix4())
+        instanced.setMatrixAt(1, new Matrix4().makeRotationY(Math.PI / 2).setPosition(5, 0, 0)) // turned: its local +z faces world +x
+        instanced.updateMatrixWorld(true)
+        // a decal on the front of instance 1 (world x = 5.5, facing +x)
+        const decal = plugin.placeDecal(instanced as any, new Vector3(5.5, 0, 0), new Vector3(1, 0, 0), {rect: 1, size: 0.5, instanceId: 1, trackUndo: false})!
+        expect(decal).toBeDefined()
+        const pos = decal.geometry.getAttribute('position')
+        for (let i = 0; i < pos.count; i++) expect(pos.getX(i)).toBeCloseTo(5.5 + plugin.offset, 4)
+        expect(decal.userData.decalInstanceId).toBe(1)
+        // a click on that face: the normal of the instance (local +z, world +x)
+        const calls: Vector3[] = []
+        plugin.placeDecal = ((_t: any, _p: Vector3, n: Vector3) => calls.push(n)) as any
+        plugin.placing = true
+        ;(plugin as any)._frontHit = () => ({object: instanced, instanceId: 1, point: new Vector3(5.5, 0, 0), face: {normal: new Vector3(0, 0, 1)}})
+        ;(plugin as any)._onHit({kind: 'select', time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}})
+        expect(calls[0].x).toBeCloseTo(1)
+        // edge decals: none on an InstancedMesh (one band cannot fit instances turned differently)
+        expect(plugin.addEdgeDecals(instanced as any).length).toBe(0)
+    })
+
+    test('DecalsPlugin: edge decals need a row as wide as the texture', () => {
+        const plugin = new tp.DecalsPlugin()
+        plugin.material = plugin.createMaterial(null, {rects: [{x: 0, y: 0, w: 0.5, h: 0.5}]})
+        expect(() => plugin.addEdgeDecals(new tp.Mesh2(new tp.BoxGeometry(), new tp.PhysicalMaterial()))).toThrow(/row/)
     })
 })

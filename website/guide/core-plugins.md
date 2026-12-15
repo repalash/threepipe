@@ -138,6 +138,7 @@ Plugins to configure export options and methods for different file formats.
 - [ShapeTubeExtrudePlugin](../plugin/ShapeTubeExtrudePlugin) - Interactive extrusion of flat geometry along a curve path, with configurable cross-sections and multi-material splits.
 - [PathToolPlugin](../plugin/PathToolPlugin) - Draw and edit 3D paths on the screen, like the vector edit of Figma: drag, add and remove points, and a pen that draws Bezier paths (an editable GeometryGenerator line), with undo.
 - [HotspotUVPlugin](../plugin/HotspotUVPlugin) - Automatic UV mapping of every flat face to the best fitting rectangle of a hotspot texture atlas, for edge detail on blockout geometry without unwrapping.
+- [DecalsPlugin](../plugin/DecalsPlugin) - Mesh decals: edge decals (leaks under top edges, dirt at the bottom) laid along a tiling row of a decal atlas around an object, and decals placed with a click, projected on the faces under them.
 - [GLTFKHRMaterialVariantsPlugin](../plugin/GLTFKHRMaterialVariantsPlugin) - Support using for variants from KHR_materials_variants extension in gltf models.
 - [SimplifyModifierPlugin](../plugin/SimplifyModifierPlugin) - Boilerplate for plugin to simplify geometries
 - [MeshOptSimplifyModifierPlugin](../plugin/MeshOptSimplifyModifierPlugin) - Simplify geometries using meshoptimizer library
