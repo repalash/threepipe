@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {meshDataFromTriangles, mergeCoplanarFaces} from './unbake'
 import {bakeGeometry} from './bake'
 import {MeshData} from './MeshData'
-import {AttrDomain} from './constants'
+import {AttrDomain, AttrName} from './constants'
 
 /** A cube as a raw triangle soup with split corners, the way a glTF import arrives. */
 function cubeTriangleSoup() {
@@ -130,6 +130,60 @@ describe('mergeCoplanarFaces', () => {
         expect(mergeCoplanarFaces(mesh)).toBe(0)
         expect(mesh.facesNum).toBe(2)
         expect([...mesh.attributes.get('material_index')!.data]).toEqual([0, 1])
+    })
+
+    // two triangles of a unit quad, split along the 0-2 diagonal, with a UV map that is the same on both sides of it
+    // unless `seamAt` moves the second triangle's UVs
+    const quadPair = (shift = 0) => {
+        const mesh = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], faces: [[0, 1, 2], [0, 2, 3]]})
+        const uv = mesh.attributes.add({name: 'UVMap', domain: AttrDomain.Corner, type: 'float2'})
+        uv.data.set([0, 0, 1, 0, 1, 1, shift, 0, 1 + shift, 1, shift, 1])
+        return mesh
+    }
+    const edgeOf = (mesh: MeshData, a: number, b: number) => {
+        for (let e = 0; e < mesh.edgesNum; e++) {
+            const [p, q] = [mesh.edgeVerts[2 * e], mesh.edgeVerts[2 * e + 1]]
+            if ((p === a && q === b) || (p === b && q === a)) return e
+        }
+        return -1
+    }
+
+    it('merges across an edge where the UVs agree', () => {
+        const mesh = quadPair()
+        expect(mergeCoplanarFaces(mesh)).toBe(1)
+        expect(mesh.validate()).toEqual([])
+    })
+
+    it('leaves the faces apart across a UV seam, as Blender\'s UV delimit does', () => {
+        const mesh = quadPair(0.5)
+        expect(mergeCoplanarFaces(mesh)).toBe(0)
+        expect(mesh.facesNum).toBe(2)
+        expect([...mesh.attributes.get('UVMap')!.data]).toEqual([0, 0, 1, 0, 1, 1, 0.5, 0, 1.5, 1, 0.5, 1])
+    })
+
+    it('leaves the faces apart across a seam or a sharp edge, whose flag would go with the edge', () => {
+        for (const name of [AttrName.uvSeam, AttrName.sharpEdge]) {
+            const mesh = quadPair()
+            mesh.attributes.add({name, domain: AttrDomain.Edge, type: 'bool'}).data[edgeOf(mesh, 0, 2)] = 1
+            expect(mergeCoplanarFaces(mesh)).toBe(0)
+        }
+    })
+
+    it('remaps the selection state to the merged faces', () => {
+        const mesh = quadPair()
+        mesh.select.activeFace = 1
+        mesh.select.history = [{type: 'face', index: 1}]
+        expect(mergeCoplanarFaces(mesh)).toBe(1)
+        expect(mesh.validate()).toEqual([])
+        expect(mesh.select.activeFace).toBeLessThan(mesh.facesNum)
+    })
+
+    it('drops a layer the merge leaves empty instead of keeping it on renumbered edges', () => {
+        const mesh = quadPair()
+        mesh.attributes.add({name: AttrName.selectEdge, domain: AttrDomain.Edge, type: 'bool'}).data[edgeOf(mesh, 0, 2)] = 1
+        expect(mergeCoplanarFaces(mesh)).toBe(1)
+        const sel = mesh.attributes.get(AttrName.selectEdge)
+        expect(sel ? [...sel.data].some(Boolean) : false).toBe(false)
     })
 
     it('leaves a folded pair alone', () => {

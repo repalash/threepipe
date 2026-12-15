@@ -13,10 +13,10 @@
  * consistently with the cap. `(b, a, a', b')` looks equally plausible and produces inward normals.
  */
 
-import {BMEdge, BMFace, BMVert} from '../bmesh/types'
+import {BMEdge, BMFace, BMLoop, BMVert} from '../bmesh/types'
 import {BMesh} from '../bmesh/BMesh'
-import {diskEdgeExists, diskEdges, radialLoops} from '../bmesh/structure'
-import {copyElemAttrs} from '../bmesh/customdata'
+import {diskEdgeExists, diskEdges, edgeIsBoundary, radialLoops} from '../bmesh/structure'
+import {copyElemAttrs, copyElemHeader} from '../bmesh/customdata'
 import {faceNormalFlip} from '../bmesh/flip'
 import {ElemFlag} from '../constants'
 import {faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
@@ -206,9 +206,19 @@ export function extrudeFaceRegion(
         for (let i = 0; i < srcLoops.length; i++) copyElemAttrs(srcLoops[i], dstLoops[i], bm.ldata)
         newFaces.push(nf)
     }
+    // The cap's edges are copies of the region's: Blender's `duplicate` (`bmo_edge_copy`, `bmo_dupe.cc`) copies each
+    // edge's flags and attributes (a seam, a sharp edge, a crease), where `faceCreate` made them plain.
+    for (const e of inputEdges) {
+        const copy = diskEdgeExists(vertMap.get(e.v1)!, vertMap.get(e.v2)!)
+        if (!copy) continue
+        copyElemHeader(e, copy, 'edge')
+        copy.hflag &= ~ElemFlag.Select
+        copyElemAttrs(e, copy, bm.edata)
+    }
 
-    // Stitch the sides. Winding: the region face walks a -> b along this edge, so the side runs
-    // a -> b along the bottom rim and b' -> a' back along the top, which faces it outward.
+    // The side faces' winding, read from the region before it is deleted or flipped: the region face walks
+    // a -> b along this edge, so the side runs a -> b along the bottom rim and b' -> a' back along the top, which
+    // faces it outward.
     //
     // Blender decides the same thing from the *duplicate* edge, `edge_normal_flip =
     // !(e_new->l->v == e_new->v1)` (`bmo_extrude.cc:519`), and the two reduce to each other. The
@@ -217,32 +227,18 @@ export function extrudeFaceRegion(
     // walking a -> b: if a is `e->v1` Blender's test passes and the quad is
     // `(v1, v2, v2', v1') = (a, b, b', a')`; if a is `e->v2` the test fails and the quad is
     // `(v2, v1, v1', v2')`, which is `(a, b, b', a')` again. One expression either way.
-    //
-    // It also means the side face traverses this edge in the *same* direction as the region face, so
-    // a surviving original has the opposite orientation to the solid until it is flipped below.
-    const sideFaces: BMFace[] = []
+    const sides: {a: BMVert, b: BMVert}[] = []
     for (const e of boundaryEdges) {
-        let loopInRegion = null as null | {v: BMVert, nextV: BMVert}
         for (const l of radialLoops(e)) {
             if (region.has(l.f)) {
-                loopInRegion = {v: l.v, nextV: l.next.v}
+                if (vertMap.get(l.v) !== vertMap.get(l.next.v)) sides.push({a: l.v, b: l.next.v})
                 break
             }
         }
-        if (!loopInRegion) continue
-        const a = loopInRegion.v
-        const b = loopInRegion.nextV
-        const a2 = vertMap.get(a)!
-        const b2 = vertMap.get(b)!
-        if (a2 === b2) continue
-        // `use_normal_flip` reverses the strip; the reversal of (a, b, b', a') written from b.
-        const side = options.useNormalFlip
-            ? bm.faceCreate([b, a, a2, b2])
-            : bm.faceCreate([a, b, b2, a2])
-        side.hflag &= ~ElemFlag.Select
-        sideFaces.push(side)
     }
 
+    // Blender deletes the originals (`delorig`) or flips them, then builds the side faces (`bmo_extrude.cc:428`), so
+    // a side face copies its data from the face left across its base edge.
     if (delorig) {
         // `delete geom=%fvef context=DEL_ONLYTAGGED`, which is `BMO_mesh_delete_oflag_tagged`:
         // tagged faces, then tagged edges, then tagged vertices (`bmesh_delete.cc:73`). Every input
@@ -254,12 +250,34 @@ export function extrudeFaceRegion(
         // "Flip input faces only when originals are kept (!delorig) and the caller didn't request to
         // skip flipping" (`bmo_extrude.cc:435`). The kept original is now the far side of the new
         // solid, so it has to face the other way.
-        //
-        // Blender flips here, *before* building the side faces, and gets away with it because it
-        // takes each side face's winding from the duplicate edge `e_new`. This takes it from the
-        // region face instead - the two are algebraically the same, see the note at the side-face
-        // loop - so the flip has to come after. Same result either way.
         for (const f of region) faceNormalFlip(f)
+    }
+
+    // Stitch the sides (`USE_EDGE_REGION_FLAGS`, `bmo_extrude.cc:528`): the edges up the sides take the seam and
+    // sharp flags of the edges around their top vertex (`bm_extrude_region_edge_flag`), and each side face its
+    // attributes, material and corners from the face across its base edge (`bm_extrude_copy_face_loop_attributes`).
+    const sideFaces: BMFace[] = []
+    for (const {a, b} of sides) {
+        const a2 = vertMap.get(a)!
+        const b2 = vertMap.get(b)!
+        // `use_normal_flip` reverses the strip; the reversal of (a, b, b', a') written from b.
+        const verts = options.useNormalFlip ? [b, a, a2, b2] : [a, b, b2, a2]
+        const edges: BMEdge[] = []
+        for (let i = 0; i < 4; i++) {
+            const v = verts[i], w = verts[(i + 1) % 4]
+            let e = diskEdgeExists(v, w)
+            if (!e) {
+                e = bm.edgeCreate(v, w)
+                // the sides' edges are verts[1] -> verts[2] and verts[3] -> verts[0]: Blender reads the flags at the
+                // duplicate's end (`f_verts[2]`, `f_verts[3]`)
+                regionEdgeFlags(e, i === 1 ? w : v)
+            }
+            edges.push(e)
+        }
+        const side = bm.faceCreateWithEdges(verts, edges)
+        side.hflag &= ~ElemFlag.Select
+        copySideFaceData(bm, side)
+        sideFaces.push(side)
     }
 
     if (options.selectResult !== false) {
@@ -383,4 +401,47 @@ export function averageFaceNormal(faces: BMFace[]): [number, number, number] | n
     const len = Math.hypot(nx, ny, nz)
     if (len < 1e-12) return null
     return [nx / len, ny / len, nz / len]
+}
+
+/**
+ * `bm_extrude_region_edge_flag` (`bmo_extrude.cc`): a new edge up the side of an extrusion is a seam when any
+ * non-boundary edge with faces at `v` is, and sharp when any of them is.
+ */
+function regionEdgeFlags(e: BMEdge, v: BMVert): void {
+    let any = 0, all = ~0, ok = false
+    for (const de of diskEdges(v)) {
+        if (de === e || !de.l || edgeIsBoundary(de)) continue // no faces, or a boundary (`BM_edge_is_boundary`)
+        any |= de.hflag
+        all &= de.hflag
+        ok = true
+    }
+    if (!ok) return
+    e.hflag |= any & ElemFlag.Seam
+    e.hflag &= ~(ElemFlag.Smooth & ~all)
+}
+
+/**
+ * `bm_extrude_copy_face_loop_attributes` (`bmo_extrude.cc`): the side face `f`, whose first edge is the edge it was
+ * extruded from, copies the face across that edge (attributes, material, flags but hidden) and its corners: the two
+ * bottom corners from that face's corners at the same vertices, the two top ones from the corner below them.
+ */
+function copySideFaceData(bm: BMesh, f: BMFace): void {
+    const l0 = f.lFirst, l1 = l0.next, l2 = l1.next, l3 = l2.next
+    if (l0.radialNext === l0) return
+    const o0 = edgeOtherLoop(l0.e!, l0), o1 = edgeOtherLoop(l0.e!, l1)
+    const src = o0.f
+    copyElemHeader(src, f, 'face')
+    f.hflag &= ~ElemFlag.Hidden // "possibly we copy from a hidden face"
+    f.matNr = src.matNr
+    copyElemAttrs(src, f, bm.pdata)
+    copyElemAttrs(o0, l0, bm.ldata)
+    copyElemAttrs(o0, l3, bm.ldata)
+    copyElemAttrs(o1, l1, bm.ldata)
+    copyElemAttrs(o1, l2, bm.ldata)
+}
+
+/** `BM_edge_other_loop` (`bmesh_query.cc`): the next face's loop on `e`, at the vertex of `l` (which is on `e`). */
+function edgeOtherLoop(e: BMEdge, l: BMLoop): BMLoop {
+    const r = (l.e === e ? l : l.prev).radialNext!
+    return r.v === l.v ? r : r.next
 }

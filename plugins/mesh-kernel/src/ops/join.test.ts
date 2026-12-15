@@ -189,6 +189,19 @@ describe('Codex review: join and separate keep what has no face', () => {
         expect(parts.map(sharpCount)).toEqual([1, 1, 0])
     })
 
+    it('separating faces leaves loose vertices and wire edges behind, as DEL_FACES does', () => {
+        const mesh = wires()
+        const none = separateFaces(mesh, [])
+        expect([none.remaining.vertsNum, none.remaining.edgesNum, none.remaining.facesNum]).toEqual([9, 7, 1])
+        const {separated, remaining} = separateFaces(mesh, [0])
+        // the quad alone, without the wire hanging off its corner
+        expect([separated.vertsNum, separated.edgesNum, separated.facesNum]).toEqual([4, 4, 1])
+        // the hanging wire keeps its corner vertex; both loose wires stay
+        expect([remaining.vertsNum, remaining.edgesNum, remaining.facesNum]).toEqual([6, 3, 0])
+        expect(separated.validate()).toEqual([])
+        expect(remaining.validate()).toEqual([])
+    })
+
     it('separates faces without copying an edge only the remaining faces use', () => {
         // two quads side by side, sharing the edge 1-4
         const grid = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0], faces: [[0, 1, 4, 3], [1, 2, 5, 4]]})

@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {BMesh} from '../bmesh/BMesh'
 import {edgeIsManifold} from '../bmesh/structure'
-import {faceSelectSet, selectAll, selectNone, vertSelectSet} from '../bmesh/marking'
+import {edgeSelectSet, faceSelectSet, selectAll, selectNone, vertSelectSet} from '../bmesh/marking'
 import {SelectMode} from '../constants'
 import {deleteSelection, duplicateGeometry, duplicateSelection, mergeSelectedVerts, splitSelection} from './duplicate'
 import {translateVerts} from './extrude'
@@ -103,6 +103,23 @@ describe('splitSelection', () => {
         const res = splitSelection(bm)!
         expect(res.faces.length).toBe(1)
         expect(bm.totface).toBe(6) // one removed, one added
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('splits off a selected wire edge, as bmesh.ops.split does', () => {
+        // a wire chain 0-1-2; select the edge 0-1. Blender 5.3: 4 vertices, the copy 0'-1' and the original 1-2
+        const bm = new BMesh()
+        const v = [0, 1, 2].map(x => bm.vertCreate(x, 0, 0))
+        const e01 = bm.edgeCreate(v[0], v[1])
+        bm.edgeCreate(v[1], v[2])
+        bm.selectMode = SelectMode.Edge
+        edgeSelectSet(bm, e01, true)
+        const res = splitSelection(bm)!
+        expect(res.edges.length).toBe(1)
+        expect([bm.totvert, bm.totedge]).toEqual([4, 2])
+        expect(bm.edges.has(e01)).toBe(false)
+        expect(bm.verts.has(v[0])).toBe(false)
+        expect(bm.verts.has(v[1])).toBe(true)
         expect(bm.validate()).toEqual([])
     })
 })
