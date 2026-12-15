@@ -56,6 +56,18 @@ float transmissionNoise(const in float seed) {
     return fract(magic.z * fract(dot(gl_FragCoord.xy + seed * vec2(2.083, 4.867), magic.xy)));
 }
 
+// Two independent uniform numbers per pixel and frame (pcg3d, Jarzynski and Olano, "Hash Functions for GPU Rendering",
+// JCGT 2020): for a 2D sample, where two calls of transmissionNoise would be functions of one number (a curve, not the
+// square), which biases what the neighbours' samples cover together (the ray reuse of the denoiser).
+vec2 transmissionNoise2(const in float seed) {
+    uvec3 v = uvec3(uvec2(gl_FragCoord.xy), uint(seed));
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return vec2(v.xy) * (1. / 4294967296.);
+}
+
 // A GGX microfacet normal around n (Walter et al. 2007, "Microfacet Models for Refraction", eq. 35-36: importance
 // sampling of D), for the GGX alpha `a` and the random numbers xi.
 vec3 transmissionSampleGgx(const in vec3 n, const in float a, const in vec2 xi) {
@@ -118,7 +130,7 @@ vec3 transmissionRefractOut(const in vec3 t1, const in vec3 nIn0, const in float
     bool sampled = transmissionSampleAlpha > 0.;
     if (sampled) {
         // the sampled exit, as EEVEE: a visible GGX normal for the inside direction back along t1 (on the side of nIn0)
-        nIn = transmissionSampleVndf(-t1, nIn0, transmissionSampleAlpha, vec2(transmissionNoise(transmissionSampleFrame * 7.13 + 3.), transmissionNoise(transmissionSampleFrame * 11.7 + 5.)));
+        nIn = transmissionSampleVndf(-t1, nIn0, transmissionSampleAlpha, transmissionNoise2(transmissionSampleFrame));
         transmissionRayLobeV = -t1;
         transmissionRayLobeN = nIn0;
         transmissionRayLobeAlpha = transmissionSampleAlpha;

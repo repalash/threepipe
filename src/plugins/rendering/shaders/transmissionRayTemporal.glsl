@@ -87,12 +87,14 @@ void main() {
         vec3 hitPos = rayUvToView(vUv, texelFetch(tHit, px, 0).r, projection);
         vec3 sum = vec3(0.0);
         for (int k = 0; k < 2; k++) {
+            // a still frame: the same pixel, once (nothing moved, the history is this pixel's)
+            if (staticFrame && k == 1) break;
             vec2 prevUv = rayReproject(k == 0 ? P : hitPos);
             vec4 h = rayHistoryAt(prevUv);
             if (h.a <= 0.0) continue;
             // how close it is to the new light: 1 at the mean, half per deviation and channel
             vec3 dev = abs(rayYCoCgFromLinear(h.rgb / h.a) - m1) / deviation;
-            float agree = exp2(-4.0 * (dev.x + dev.y + dev.z));
+            float agree = staticFrame ? 1.0 : exp2(-4.0 * (dev.x + dev.y + dev.z));
             sum += h.rgb * agree;
             historyWeight += h.a * agree;
         }
@@ -107,10 +109,14 @@ void main() {
 
     float blend = 0.0;
     if (historyWeight > 1e-3) {
-        // clamped to the new light's range: the mean +- one deviation
-        history = rayLinearFromYCoCg(clamp(rayYCoCgFromLinear(history), m1 - deviation, m1 + deviation));
-        // more history where the new light is noisy
-        blend = historyMax * mix(0.75, 1.0, clamp(20.0 * current.a, 0.0, 1.0));
+        // clamped to the new light's range (the mean +- one deviation), against stale history in motion. Not in a still
+        // frame: where few rays reach a light (the tails of a blur), the range of the new light around the pixel is
+        // near 0 and the clamp would cut what the history gathered (the blur gets narrower than the lobe)
+        if (!staticFrame) history = rayLinearFromYCoCg(clamp(rayYCoCgFromLinear(history), m1 - deviation, m1 + deviation));
+        // more history where the new light is noisy, in motion; the same share in a still frame: a share that follows the
+        // noise of each frame weighs the frames unevenly (a frame with a rare bright ray in the tail of a blur is noisier
+        // and counts less), which narrows the blur
+        blend = staticFrame ? historyMax : historyMax * mix(0.75, 1.0, clamp(20.0 * current.a, 0.0, 1.0));
     }
     vec3 light = mix(clamp(current.rgb, 0.0, 1e20), clamp(history, 0.0, 1e20), blend);
     float variance = sqrt(mix(current.a * current.a, historyVariance * historyVariance, varianceValid ? 0.85 : 0.0));
