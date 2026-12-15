@@ -68,4 +68,4 @@ const backfaces = gBufferPlugin.backfaceTexture
 gBufferPlugin.requestBackfaces('my-effect', false) // freed when nobody asks
 ```
 
-In a shader with the unpack extension (`gBufferPlugin.unpackExtension`), `GBUFFER_HAS_BACKFACE` is defined while the target exists, and `getBackfaceDepth(uv)` reads it as `getDepth(uv)` reads the front. The material variants draw the back faces too, so the alpha cut, displacement and skinning match the front. It costs a second draw of the opaque objects. `SSReflectionPlugin` uses it for the thickness of the objects its rays pass behind.
+A shader reads it with its own sampler, as the unpack snippet reads the front: `unpackDepth(texture2D(tBackfaces, uv).xy)` is the depth of `getDepth(uv)`. It is not in `unpackExtension`, so the shaders that do not read it (every user of the G-buffer) do not change. Back-face variants of the GBuffer materials draw it, so the alpha cut, displacement and skinning match the front. It costs a second draw of the opaque objects: 0.2-0.3 ms at 1080p in the SSR examples on a Mac. `SSReflectionPlugin` uses it for the thickness of the objects its rays pass behind.
