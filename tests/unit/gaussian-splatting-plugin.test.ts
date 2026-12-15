@@ -262,7 +262,8 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(s.userData.userSelectable).toBe(false)
         expect(s.userData.bboxVisible).toBe(false)
         expect(s.userData.autoRegisterInManager).toBe(false)
-        expect(s.material.userData).toMatchObject({renderToGBuffer: false, renderToDepth: false, pluginsDisabled: true, autoRegisterInManager: false})
+        expect(s.material.userData).toMatchObject({renderToGBuffer: false, renderToDepth: false, renderToFlags: true, autoRegisterInManager: false})
+        expect(s.material.userData.pluginsDisabled).toBeFalsy()
         expect(s.castShadow).toBe(false)
         // Spark updates in onBeforeRender when something changed, and asks for a render when a sort ends
         expect(s.autoUpdate).toBe(true)
@@ -274,6 +275,58 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         // the importer is the first for its extensions: no warning without PLYLoadPlugin
         expect(v.console.warn).not.toHaveBeenCalled()
         p.onRemove(v)
+    })
+    test('tone mapping: splats write their GBuffer flags with the splat GBuffer material, not tone mapped by default', () => {
+        expect(new gs.GaussianSplattingPlugin().dependencies).toContain(tp.GBufferPlugin)
+        const v = fakeViewer()
+        const p = new gs.GaussianSplattingPlugin()
+        p.onAdded(v)
+        const s = p.spark! as any
+        const m = s.customGBufferMaterial
+        expect(m).toBeInstanceOf(gs.SplatGBufferMaterial)
+        expect(m).toBeInstanceOf(tp.GBufferMaterial)
+        expect(m.spark).toBe(s)
+        // Spark's own material: while the GBuffer pass draws the renderer with this one, `material` returns it
+        expect(m.sparkMaterial).toBe(s.material)
+        expect(m.alphaThreshold).toBe(0.5)
+        // no depth and no normal, only the flags; SSAO leaves the splats out
+        expect(s.material.userData).toMatchObject({renderToGBuffer: false, renderToDepth: false, renderToFlags: true, ssaoCastDisabled: true})
+        // the tone mapping bit that TonemapPlugin writes for the splats
+        expect(p.toneMapped).toBe(false)
+        expect(tp.TonemapPlugin.MaterialTonemapEnabled(s.material)).toBe(false)
+        p.toneMapped = true
+        expect(tp.TonemapPlugin.MaterialTonemapEnabled(s.material)).toBe(true)
+        expect(s.material.userData.renderToFlags).toBe(true)
+        p.toneMapped = false
+        expect(tp.TonemapPlugin.MaterialTonemapEnabled(s.material)).toBe(false)
+        expect(p.toJSON().toneMapped).toBe(false)
+
+        // the uniforms of Spark's material are shared (the same objects), Spark's vertex stage is used
+        const shader: any = {uniforms: {...m.uniforms}, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: {...m.defines}}
+        m.onBeforeCompile(shader, {} as any)
+        for (const k of ['minAlpha', 'falloff', 'maxStdDev', 'renderSize', 'ordering', 'extSplats', 'renderToViewQuat'])
+            expect(shader.uniforms[k]).toBe(s.material.uniforms[k])
+        expect(shader.uniforms.splatAlphaThreshold).toBe(m.uniforms.splatAlphaThreshold)
+        expect(shader.vertexShader).toContain('vViewPosition = -viewCenter;')
+        expect(shader.vertexShader).toContain(s.material.vertexShader.split('void main() {')[1].slice(0, 200))
+        expect(shader.fragmentShader).toContain('if (splatAlpha < max(minAlpha, splatAlphaThreshold)) discard;')
+        expect(shader.fragmentShader).toContain('gFlags')
+        expect(shader.fragmentShader).not.toContain('#glMarker')
+        expect(shader.vertexShader).not.toContain('#glMarker')
+        // its own program, not the one of the other GBuffer materials
+        expect(m.customProgramCacheKey()).not.toBe(new tp.GBufferMaterial().customProgramCacheKey())
+
+        const dispose = vi.spyOn(m, 'dispose')
+        p.onRemove(v)
+        expect(dispose).toHaveBeenCalledTimes(1)
+        expect(s.customGBufferMaterial).toBeUndefined()
+    })
+    test('the splat GBuffer shaders need these lines of Spark (its version is pinned): a new Spark fails here', () => {
+        const vertex = gs.splatVertexShader(new spark.SparkRenderer({renderer: fakeViewer().renderManager.webglRenderer} as any).material.vertexShader)
+        expect(vertex).toContain('out vec3 vViewPosition;')
+        expect(() => gs.splatVertexShader('void main() {\n}')).toThrow(/viewCenter not found/)
+        const fragment = gs.splatFragmentShader(new tp.GBufferMaterial().fragmentShader)
+        expect(fragment).toContain('flat in float adjustedStdDev;')
     })
     test('warns when PLYLoadPlugin is already added', () => {
         const v = fakeViewer()

@@ -2,6 +2,7 @@ import {
     AViewerPluginEventMap,
     AViewerPluginSync,
     AssetExporterEventMap,
+    GBufferPlugin,
     GLTFParser,
     GLTFWriter2,
     Importer,
@@ -19,6 +20,7 @@ import {
 import {SparkRenderer} from '@sparkjsdev/spark'
 import {GaussianSplatLoader} from './GaussianSplatLoader'
 import {isSplatMesh} from './splatObject'
+import {SplatGBufferMaterial} from './SplatGBufferMaterial'
 import {
     canReadSplats,
     GLTFGaussianSplattingExport,
@@ -34,11 +36,15 @@ import {
  * files streamed with level of detail (see {@link GaussianSplatLoader}). Splats are sorted with the meshes of the scene (depth test on, no depth write).
  *
  * The plugin adds one Spark `SparkRenderer` to the viewer's scene (in the root, not saved, not pickable, not in the
- * bounds, the GBuffer or the depth buffer). Spark updates the splats when the viewer renders, and generates and sorts
+ * bounds, the depth or the normals of the GBuffer). Spark updates the splats when the viewer renders, and generates and sorts
  * them again only when the camera or a splat object changed; a sort (in a worker) renders the viewer again when it ends.
  * So the viewer stops rendering when nothing changes, and `ProgressivePlugin` converges after the last sort.
  *
  * The settings of the renderer are the plugin's properties, saved with the plugin and shown in its UI.
+ *
+ * Tone mapping: splats are not tone mapped by default ({@link toneMapped}), as `KHR_gaussian_splatting` says, since their
+ * colours are the display colours of the capture. The plugin depends on `GBufferPlugin` (added with it), whose flags tell
+ * `TonemapPlugin` which pixels to leave out: the splats write their flags with a {@link SplatGBufferMaterial}.
  *
  * Add it before `PLYLoadPlugin` to load splat `.ply` files with it: the first importer of an extension loads the file.
  * Its loader also loads the other `.ply` files, as `PLYLoadPlugin` does.
@@ -66,7 +72,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     @onChange(GaussianSplattingPlugin.prototype._refreshEnabled)
         enabled = true
 
-    dependencies = []
+    dependencies = [GBufferPlugin]
 
     /**
      * File extensions loaded by the plugin. `.rad` (Spark's paged level of detail format) is streamed from its URL: Spark
@@ -156,6 +162,18 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     // endregion
 
     /**
+     * Tone map the splats like the rest of the scene. Off by default: `KHR_gaussian_splatting` defines splat colours as
+     * display colours (`srgb_rec709_display`, `lin_rec709_display`), which tone mapping would change (about 12 levels
+     * darker with the viewer's default tone mapping). The pixels where a splat has an alpha of at least
+     * `SplatGBufferMaterial.alphaThreshold` (0.5) are left out of tone mapping, through the GBuffer flags of `GBufferPlugin`;
+     * the soft edges of the splats are tone mapped with what is behind them.
+     */
+    @uiToggle('Tone mapped')
+    @serialize()
+    @onChange(GaussianSplattingPlugin.prototype._applyToneMapping)
+        toneMapped = false
+
+    /**
      * How splat objects are written to glTF and glb files (scenes saved by the editor too):
      * - `'auto'` (default): a splat object loaded from a URL is written as that URL (`userData.rootPath`) and loaded again
      *   from it; the others (loaded from a file, a blob or a data URL, or made in code) are written with their splats,
@@ -173,6 +191,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         gltfExport: SplatGltfExportMode = 'auto'
 
     protected _spark?: SparkRenderer
+    protected _gBufferMaterial?: SplatGBufferMaterial
 
     /**
      * The Spark renderer of the viewer, while the plugin is added. Use it for Spark settings that the plugin does not
@@ -226,15 +245,23 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         spark.castShadow = false
         spark.receiveShadow = false
         const mat = spark.material
-        // Spark's raw ShaderMaterial (allowOverride false) would draw its colors into the depth and normal targets
+        // Spark's ShaderMaterial (allowOverride false) would draw its colors into the depth and normal targets: no depth and
+        // normals (no single depth for a blended splat; SSAO, SSR and depth of field do not see the splats), only the
+        // flags, which the GBuffer pass draws with the splat GBuffer material (customGBufferMaterial) where splats are
+        // opaque enough. The material is not registered in the material manager: no material extensions of plugins
         mat.userData.renderToGBuffer = false
         mat.userData.renderToDepth = false
-        mat.userData.pluginsDisabled = true
+        mat.userData.renderToFlags = true
+        mat.userData.ssaoCastDisabled = true
+        mat.userData.ssaoDisabled = true
         mat.userData.autoRegisterInManager = false
         this._spark = spark
         this._copySettings()
+        this._applyToneMapping()
         this._refreshEnabled()
         viewer.scene.addObject(spark, {addToRoot: true})
+        this._gBufferMaterial = new SplatGBufferMaterial(spark)
+        ;(spark as Object3D as IObject3D).customGBufferMaterial = this._gBufferMaterial
 
         viewer.assetManager.importer.addImporter(this._importer)
         viewer.assetManager.exporter.addEventListener('exportFile', this._onExportFile)
@@ -260,9 +287,12 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
                 }
             })
             spark.removeFromParent()
+            ;(spark as Object3D as IObject3D).customGBufferMaterial = undefined
             // Spark's dispose frees its geometry, material, textures, targets and workers
             spark.dispose()
         }
+        this._gBufferMaterial?.dispose()
+        this._gBufferMaterial = undefined
         super.onRemove(viewer)
     }
 
@@ -285,6 +315,16 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
 
     protected _applySettings() {
         this._copySettings()
+        this._viewer?.setDirty(this)
+        this._refreshUi()
+    }
+
+    /**
+     * {@link toneMapped} on Spark's material, read by `TonemapPlugin` for the GBuffer flags of the splats
+     */
+    protected _applyToneMapping() {
+        const mat = this._spark?.material
+        if (mat) mat.userData.gBufferData = {...mat.userData.gBufferData, tonemapEnabled: this.toneMapped}
         this._viewer?.setDirty(this)
         this._refreshUi()
     }

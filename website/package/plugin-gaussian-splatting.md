@@ -93,7 +93,13 @@ The options are saved with the object (`userData.rootPathOptions`).
 
 ## Rendering
 
-The plugin adds one Spark `SparkRenderer` to the root of the scene. It is not saved, not pickable, not in the scene bounds and not drawn into the GBuffer or the depth buffer (so SSAO, SSR and depth of field do not see the splats). The splats draw with a depth test and without depth write.
+The plugin adds one Spark `SparkRenderer` to the root of the scene. It is not saved, not pickable, not in the scene bounds, and it writes no depth and no normals to the GBuffer or the depth buffer (so SSAO, SSR and depth of field do not see the splats). The splats draw with a depth test and without depth write.
+
+### Tone mapping
+
+Splats are not tone mapped by default: [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) defines their colours as display colours, and the viewer's tone mapping made them about 12 levels darker. Set `toneMapped: true` to tone map them with the rest of the scene.
+
+The plugin depends on `GBufferPlugin`, which is added with it. The splats write only their GBuffer flags (`userData.renderToFlags` on Spark's material), drawn with a `SplatGBufferMaterial`: Spark's own vertex shader and uniforms, and the GBuffer fragment after the Gaussian alpha of each splat. `TonemapPlugin` leaves out the pixels whose flags say so. Pixels where a splat's alpha is under `SplatGBufferMaterial.alphaThreshold` (0.5), the soft edges, are tone mapped with what is behind them.
 
 Spark updates the splats when the viewer renders, and generates and sorts them again only when the camera or a splat object changed. A sort runs in a worker and renders the viewer again when it ends. So the viewer stops rendering when nothing changes, and `ProgressivePlugin` converges after the last sort.
 
@@ -102,6 +108,7 @@ The settings of the plugin are Spark's renderer options, with Spark's defaults. 
 | Setting | Default | |
 |---|---|---|
 | `enabled` | `true` | `false` hides the splats |
+| `toneMapped` | `false` | Tone map the splats like the rest of the scene (see Tone mapping) |
 | `maxStdDev` | `sqrt(8)` | Largest distance from its center at which a splat is drawn, in standard deviations |
 | `minAlpha` | `0.5 / 255` | Splats with a lower alpha are not drawn |
 | `sortRadial` | `true` | Sort by the distance to the camera, or by the depth along the view direction |
