@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, InterleavedBufferAttribute, Matrix4, Vector3} from 'three'
+import {BufferAttribute, BufferGeometry, Float16BufferAttribute, InterleavedBufferAttribute, Matrix4, Vector3} from 'three'
 
 /**
  * One rectangle of a hotspot texture: a panel with finished edges on all four sides that is used whole, not tiled.
@@ -641,7 +641,11 @@ export function hotspotUV(geometry: BufferGeometry, layout: HotspotLayout, optio
     return {geometry: result, islands}
 }
 
-/** A copy of an attribute with the vertices of `source`, of the same type (interleaved ones become plain) */
+/**
+ * A copy of an attribute with the vertices of `source`, of the same type (interleaved ones become plain). The values
+ * are copied as stored, so a half float attribute stays a `Float16BufferAttribute` (its `Uint16Array` holds encoded
+ * half floats, a plain `BufferAttribute` would read them as integers).
+ */
 function remapAttribute(attr: BufferAttribute | InterleavedBufferAttribute, source: number[]): BufferAttribute {
     const itemSize = attr.itemSize
     const interleaved = (attr as InterleavedBufferAttribute).isInterleavedBufferAttribute
@@ -654,7 +658,7 @@ function remapAttribute(attr: BufferAttribute | InterleavedBufferAttribute, sour
         const from = source[i] * stride + offset
         for (let c = 0; c < itemSize; c++) array[i * itemSize + c] = data[from + c]
     }
-    const res = new BufferAttribute(array, itemSize, attr.normalized)
+    const res = (attr as any).isFloat16BufferAttribute ? new Float16BufferAttribute(array, itemSize, attr.normalized) : new BufferAttribute(array, itemSize, attr.normalized)
     res.name = attr.name
     if (!interleaved) {
         res.usage = (attr as BufferAttribute).usage
