@@ -3,7 +3,9 @@ import type {CameraViewPlugin, PickingPlugin, ThreeViewer} from 'threepipe'
 
 /**
  * What a fly speed of 1 means ({@link EditorCameraFlyState.speedUnit}):
- * - `scene`: the radius of the bounds of the model, each second
+ * - `scene`: the distance from the camera to its target each second, kept between {@link EditorCameraFlyState.speedBounds}
+ *   of the radius of the model (by default 2% and 100%): it slows near the target but does not stop, and it is never
+ *   faster than the size of the model
  * - `distance`: the distance from the camera to its target, each second (for an orthographic camera, the height of the view)
  * - `world`: 60 world units each second (1 unit per frame at 60 fps, as in the blueprint editor)
  */
@@ -33,6 +35,8 @@ export interface EditorCameraFlyState {
     dt: number
     /** The radius of the bounds of the model, for the `scene` unit */
     sceneRadius?: () => number
+    /** For the `scene` unit: the lowest and the highest speed, as parts of the radius of the model (default `[0.02, 1]`) */
+    speedBounds?: readonly [number, number]
 }
 
 /**
@@ -66,9 +70,15 @@ export function editorCameraFly(s: EditorCameraFlyState): boolean {
     if (s.shift) movementSpeed *= 4
     if (s.alt) movementSpeed *= 0.25
     if (s.speedUnit === 'world') movementSpeed *= 60
-    // an empty scene (an empty box has a radius of -1): 1
-    else if (s.speedUnit === 'scene') movementSpeed *= Math.max(s.sceneRadius?.() ?? 0, 0) || 1
-    else movementSpeed *= Math.max(ortho ? viewHeight(camera) : camera.position.distanceTo(camera.target), controls.minDistance || 0)
+    else {
+        const distance = ortho ? viewHeight(camera) : camera.position.distanceTo(camera.target)
+        if (s.speedUnit === 'scene') {
+            // an empty scene (an empty box has a radius of -1): 1
+            const radius = Math.max(s.sceneRadius?.() ?? 0, 0) || 1
+            const [low, high] = s.speedBounds ?? [0.02, 1]
+            movementSpeed *= Math.min(Math.max(distance, low * radius), high * radius)
+        } else movementSpeed *= Math.max(distance, controls.minDistance || 0)
+    }
     if (!(movementSpeed > 0)) return false
 
     // the camera's local coordinate system. `right` is the camera's left (up × forward): A moves along it, D against it

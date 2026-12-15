@@ -1497,6 +1497,22 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         expect(c.position.x).toBeCloseTo(-0.1)
     })
 
+    test('scene: the distance to the target, kept between 2% and 100% of the radius of the model (or the bounds given)', () => {
+        let c = flyCamera() // 10 from the target
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100})
+        expect(c.position.x).toBeCloseTo(1) // the distance: 10 * 0.1 s
+        c = flyCamera()
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 4})
+        expect(c.position.x).toBeCloseTo(0.4) // at most the radius
+        c = flyCamera()
+        c.position.set(0, 0, 0.01)
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100})
+        expect(c.position.x).toBeCloseTo(0.2) // at least 2% of the radius, near the target
+        c = flyCamera()
+        fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100, speedBounds: [0.5, 1]})
+        expect(c.position.x).toBeCloseTo(5)
+    })
+
     test('at the closest distance W pushes the target on', () => {
         const c = flyCamera()
         c.position.set(0, 0, 0.06)
