@@ -254,3 +254,21 @@ describe('Helper widgets write their flags', {timeout}, () => {
         }
     })
 })
+
+describe('GBufferRenderPass.preprocessObject', {timeout}, () => {
+    test('a custom depth material is hidden with the material of its object', () => {
+        const pass = new tp.GBufferRenderPass('depth', () => undefined, new tp.MeshDepthMaterial())
+        const mat = new tp.PhysicalMaterial()
+        const mesh = new tp.Mesh2(new tp.BoxGeometry(), mat)
+        const depth = new tp.MeshDepthMaterial()
+        mesh.customDepthMaterial = depth
+        mat.visible = false
+        expect(pass.preprocessObject(mesh)).toBe(depth)
+        expect(depth.visible).toBe(false)
+        pass.postprocessObject(mesh)
+        mat.visible = true
+        pass.preprocessObject(mesh)
+        expect(depth.visible).toBe(true)
+        pass.postprocessObject(mesh)
+    })
+})

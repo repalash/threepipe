@@ -140,6 +140,7 @@ export class VolumeData extends Volume {
     private _texture?: Data3DTexture
     private _textureSize?: [number, number, number]
     private _textureOutside = false
+    private _textureExtent: [number, number] = [0, 1]
     private _derived = new Map<string, DerivedField>()
     /**
      * Value range the texture values span: a texture value t in 0..1 is the data value
@@ -275,8 +276,16 @@ export class VolumeData extends Volume {
         return this._texture
     }
 
+    /**
+     * Whether the texture is filtered linearly for a material with `interpolate` (else nearest): float textures need
+     * OES_texture_float_linear.
+     */
+    linearFor(interpolate: boolean): boolean {
+        return interpolate && this.linearFilterSupported
+    }
+
     private _applyFilter(t: Data3DTexture) {
-        const linear = this._interpolate && this.linearFilterSupported
+        const linear = this.linearFor(this._interpolate)
         const f = linear ? LinearFilter : NearestFilter
         if (t.minFilter !== f || t.magFilter !== f) {
             t.minFilter = f
@@ -300,6 +309,14 @@ export class VolumeData extends Volume {
     get textureOutsideUnitRange(): boolean {
         this.texture // computed with the texture
         return this._textureOutside
+    }
+
+    /**
+     * The smallest and largest value stored in the texture (0..1 unless {@link textureOutsideUnitRange}).
+     */
+    get textureExtent(): [number, number] {
+        this.texture // computed with the texture
+        return this._textureExtent
     }
 
     /**
@@ -430,6 +447,7 @@ export class VolumeData extends Volume {
         const format = this.resolvedGpuFormat
         const isU8 = src instanceof Uint8Array || src instanceof Uint8ClampedArray
         this._textureOutside = false
+        this._textureExtent = [0, 1]
         let data: TypedArray
         let type: typeof UnsignedByteType | typeof HalfFloatType | typeof FloatType
         if (format === 'r8' && isU8) {
@@ -452,13 +470,15 @@ export class VolumeData extends Volume {
                 type = HalfFloatType
             } else {
                 const out = new Float32Array(n)
-                let outside = false
+                let vMin = Infinity, vMax = -Infinity
                 for (let i = 0; i < n; i++) {
                     const v = (src[i] - lo) * scale
                     out[i] = v
-                    if (v < 0 || v > 1) outside = true
+                    if (v < vMin) vMin = v
+                    if (v > vMax) vMax = v
                 }
-                this._textureOutside = outside
+                this._textureOutside = vMin < 0 || vMax > 1
+                if (this._textureOutside) this._textureExtent = [vMin, vMax]
                 data = out
                 type = FloatType
             }
