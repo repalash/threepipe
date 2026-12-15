@@ -444,10 +444,19 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
         const camera = scene.mainCamera as PerspectiveCamera
         // a path in and out, past each distance both ways, and a zoom
         const path: [number, number, number, number][] = []
+        // from far away (every copy at the empty level: the batch is skipped while its chunk stays past 50 m), in
+        for (let k = 0; k <= 40; k++) path.push([-260 + k * 5, 4, 30, 1])
         for (let k = 0; k <= 60; k++) path.push([-60 + k * 3, 4, 30, 1])
         for (let k = 0; k <= 60; k++) path.push([120 - k * 3, 4, 30 + Math.sin(k / 5) * 40, k > 40 ? 2 : 1])
-        let moves = 0
+        let moves = 0, skipped = 0
+        const pick = p._pickLevel.bind(p)
+        let picks = 0
+        p._pickLevel = (...a: any[]) => {
+            picks++
+            return pick(...a)
+        }
         for (const [x, y, z, zoom] of path) {
+            picks = 0
             camera.position.set(x, y, z)
             camera.zoom = zoom
             camera.updateMatrixWorld(true)
@@ -461,6 +470,7 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
                 expect(t.levels.map(l => l.object.visible)).toEqual(refs[i].levels.map(l => l.object.visible))
             })
             moves += before.filter((l, i) => l !== b.level[i]).length
+            if (picks === 0) skipped++
             // the instances of each level part: the world matrices of that part of the copies at the level
             b.levels.forEach((lv: any, l: number) => lv.parts.forEach((part: any, k: number) => {
                 const at = trees.filter((_, i) => b.level[i] === l)
@@ -471,6 +481,59 @@ describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
             }))
         }
         expect(moves).toBeGreaterThan(36) // the path changed levels many times
+        expect(skipped).toBeGreaterThan(10) // and the far frames picked no level
+
+        // a copy that moves while the batch is skipped picks its level in the same sync
+        camera.position.set(-400, 4, 30)
+        camera.zoom = 1
+        camera.updateMatrixWorld(true)
+        p._sync()
+        expect(Array.from(b.level).every(l => l === 2)).toBe(true)
+        trees[7].position.set(-395, 0, 30)
+        refs[7].position.copy(trees[7].position)
+        viewer.scene.updateMatrixWorld(true)
+        refs[7].updateMatrixWorld(true)
+        p._sync()
+        refs[7].update(camera)
+        expect(b.level[7]).toBe(0)
+        expect(refs[7].getCurrentLevel()).toBe(0)
+        expect(b.levels[0].parts[0].count).toBe(1)
+        expect(instances(b.levels[0].parts[1])).toEqual([trees[7].levels[0].object.children[1].matrixWorld.elements.map(v => v.toFixed(3)).join(',')])
+        // and the bounds follow it
+        expect(b.levels[0].parts[0].boundingBox.min.x).toBeLessThan(-390)
+    })
+
+    test('a batch skips the level picks only while no copy can change level', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = geo(), m = mat()
+        // five copies 1 m apart on x; levels at 0, 20 and 50 m (hysteresis 0.2)
+        const trees = [0, 1, 2, 3, 4].map(i => lodTree(i, 0, g, m, 0.2))
+        modelRoot.add(...trees)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        const b = p._lodBatches[0]
+        const camera = scene.mainCamera as PerspectiveCamera
+        const pick = p._pickLevel.bind(p)
+        let picks = 0
+        p._pickLevel = (...a: any[]) => {
+            picks++
+            return pick(...a)
+        }
+        const at = (x: number) => {
+            camera.position.set(x, 0, 0)
+            camera.updateMatrixWorld(true)
+            picks = 0
+            p._sync()
+            return Array.from(b.level)
+        }
+        expect(at(-30)).toEqual([1, 1, 1, 1, 1]) // 30 to 34 m
+        // 17.5 to 21.5 m: inside the hysteresis of level 1 (down at 16 m): all stay, no pick
+        expect(at(-17.5)).toEqual([1, 1, 1, 1, 1])
+        expect(picks).toBe(0)
+        expect(at(-10)).toEqual([0, 0, 0, 0, 0]) // 10 to 14 m
+        // 17 to 21 m: the nearest still before 20 m, the farthest past it: picked one by one
+        expect(at(-17)).toEqual([0, 0, 0, 1, 1])
+        expect(picks).toBe(5)
     })
 
     test('a level change uploads only the instances that changed', () => {

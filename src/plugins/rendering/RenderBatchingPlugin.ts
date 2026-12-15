@@ -59,11 +59,19 @@ interface LodBatch {
     level: Int32Array
     /** The instance of each copy in its level */
     slot: Int32Array
-    /** The world matrices of the parts of each copy at its level, {@link maxParts} × 16 numbers per copy */
+    /**
+     * The world matrices of each copy when its instances were written: the LOD's (a copy at an empty level moves too),
+     * then the parts at its level; ({@link maxParts} + 1) × 16 numbers per copy
+     */
     last: Float64Array
     maxParts: number
     /** The bounds of the levels need to be computed again (a copy moved) */
     boundsDirty: boolean
+    /** The distances and hysteresis of the levels (the same in all the copies: in the key) */
+    distances: number[]
+    hysteresis: number[]
+    /** The bounds of the positions of the copies */
+    positions: Box3
 }
 
 export interface RenderBatchingGroups {
@@ -371,9 +379,12 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         return levels
     }
 
-    /** The key of a LOD copy: the meshes of each level (as {@link _key}, without the chunk), and the chunk of the LOD */
+    /**
+     * The key of a LOD copy: the distance, hysteresis and meshes of each level (as {@link _key}, without the chunk), and
+     * the chunk of the LOD
+     */
     protected _lodKey(lod: LOD, parts: IObject3D[][], grid?: ChunkGrid): string {
-        const levels = parts.map(level => level.map(o => this._key(o)).join(';'))
+        const levels = parts.map((level, l) => lod.levels[l].distance + ':' + lod.levels[l].hysteresis + '=' + level.map(o => this._key(o)).join(';'))
         return ['lod', grid ? this._cell(tempVec.setFromMatrixPosition(lod.matrixWorld), grid) : '', ...levels].join('/')
     }
 
@@ -549,8 +560,11 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
             key, lods, parts, levels, maxParts,
             level: new Int32Array(n).fill(-1),
             slot: new Int32Array(n),
-            last: new Float64Array(n * maxParts * 16),
+            last: new Float64Array(n * (maxParts + 1) * 16),
             boundsDirty: false,
+            distances: lods[0].levels.map(l => l.distance),
+            hysteresis: lods[0].levels.map(l => l.hysteresis),
+            positions: new Box3(),
         }
         for (let i = 0; i < n; i++) for (let l = 0; l < levels.length; l++) {
             const p = parts[i][l]
@@ -583,7 +597,14 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         camera.getWorldPosition(cameraPos)
         const zoom = (camera as any).zoom || 1
         for (const b of this._lodBatches) {
-            for (let i = 0; i < b.lods.length; i++) {
+            // all the copies at one level, and the chunk inside that level's distances: no copy changes level
+            const n = b.lods.length
+            let still = false
+            for (let l = 0; l < b.levels.length; l++) if (b.levels[l].slots.length === n) {
+                still = this._staysAt(b, l, zoom)
+                break
+            }
+            for (let i = 0; i < n; i++) {
                 const lod = b.lods[i]
                 // levels the user shows and hides: the LOD is a plain group, its meshes are batched one by one
                 if (!lod.autoUpdate || lod.levels.length !== b.levels.length) {
@@ -591,7 +612,17 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                     continue
                 }
                 const current = b.level[i]
-                const level = this._pickLevel(lod, tempVec.setFromMatrixPosition(lod.matrixWorld).distanceTo(cameraPos) / zoom, current)
+                const moved = current >= 0 && this._moved(b, i)
+                const level = still && !moved ? current :
+                    this._pickLevel(lod, tempVec.setFromMatrixPosition(lod.matrixWorld).distanceTo(cameraPos) / zoom, current)
+                if (moved) {
+                    b.boundsDirty = true
+                    const lv = b.levels[level]
+                    if (b.parts[i][level].some((o, k) => (o.matrixWorld.determinant() < 0) !== lv.mirrored[k])) {
+                        this.refresh()
+                        continue
+                    }
+                }
                 if (level !== current) {
                     if (current >= 0) this._removeSlot(b, current, i)
                     this._addSlot(b, level, i)
@@ -599,16 +630,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                     const levels = lod.levels
                     for (let j = 0; j < levels.length; j++) levels[j].object.visible = j === level
                     ;(lod as any)._currentLevel = level
-                } else if (this._moved(b, i)) {
-                    const lv = b.levels[level]
-                    const parts = b.parts[i][level]
-                    if (parts.some((o, k) => (o.matrixWorld.determinant() < 0) !== lv.mirrored[k])) {
-                        this.refresh()
-                        continue
-                    }
-                    this._writeSlot(b, level, b.slot[i], i)
-                    b.boundsDirty = true
-                }
+                } else if (moved) this._writeSlot(b, level, b.slot[i], i)
             }
             for (const lv of b.levels) {
                 if (lv.dirtyMax >= lv.dirtyMin) for (const p of lv.parts) {
@@ -630,13 +652,32 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         }
     }
 
-    /** Whether a meshes of a LOD copy, at its level, moved since their instances were written */
+    /**
+     * Whether every copy of a batch, all at level l, stays at l wherever it is in the batch's bounds: the nearest and the
+     * farthest point of the bounds are past the distances of the levels up to l and before the next one (with the
+     * hysteresis of level l, as {@link _pickLevel})
+     */
+    private _staysAt(b: LodBatch, l: number, zoom: number) {
+        const box = b.positions
+        if (box.isEmpty()) return false
+        const near = box.distanceToPoint(cameraPos) / zoom
+        const dx = Math.max(Math.abs(cameraPos.x - box.min.x), Math.abs(cameraPos.x - box.max.x))
+        const dy = Math.max(Math.abs(cameraPos.y - box.min.y), Math.abs(cameraPos.y - box.max.y))
+        const dz = Math.max(Math.abs(cameraPos.z - box.min.z), Math.abs(cameraPos.z - box.max.z))
+        const far = Math.sqrt(dx * dx + dy * dy + dz * dz) / zoom
+        const at = (i: number) => b.distances[i] * (i === l ? 1 - b.hysteresis[i] : 1)
+        for (let i = 1; i <= l; i++) if (near < at(i)) return false
+        return l + 1 >= b.distances.length || far < at(l + 1)
+    }
+
+    /** Whether a LOD copy or its meshes at its level moved since its instances were written */
     private _moved(b: LodBatch, i: number) {
         const parts = b.parts[i][b.level[i]]
         const last = b.last
-        for (let k = 0; k < parts.length; k++) {
-            const e = parts[k].matrixWorld.elements
-            const o = (i * b.maxParts + k) * 16
+        const base = i * (b.maxParts + 1) * 16
+        for (let k = -1; k < parts.length; k++) {
+            const e = (k < 0 ? b.lods[i] : parts[k]).matrixWorld.elements
+            const o = base + (k + 1) * 16
             for (let j = 0; j < 16; j++) if (e[j] !== last[o + j]) return true
         }
         return false
@@ -646,9 +687,11 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     private _writeSlot(b: LodBatch, l: number, s: number, i: number) {
         const lv = b.levels[l]
         const parts = b.parts[i][l]
+        const base = i * (b.maxParts + 1) * 16
+        b.last.set(b.lods[i].matrixWorld.elements, base)
         for (let k = 0; k < parts.length; k++) {
             const world = parts[k].matrixWorld
-            b.last.set(world.elements, (i * b.maxParts + k) * 16)
+            b.last.set(world.elements, base + (k + 1) * 16)
             tempMatrix.copy(world)
             if (lv.mirrored[k]) tempMatrix.premultiply(mirror)
             lv.parts[k].setMatrixAt(s, tempMatrix)
@@ -689,6 +732,8 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
      * when a copy moves (in the space of the batch: mirrored for a mirrored mesh)
      */
     private _lodBounds(b: LodBatch) {
+        b.positions.makeEmpty()
+        for (const lod of b.lods) b.positions.expandByPoint(tempVec.setFromMatrixPosition(lod.matrixWorld))
         b.levels.forEach((lv, l) => lv.parts.forEach((mesh, k) => {
             const g = mesh.geometry
             if (!g.boundingSphere) g.computeBoundingSphere()
