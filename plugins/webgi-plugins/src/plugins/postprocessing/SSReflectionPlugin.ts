@@ -425,6 +425,15 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @uiSlider('Tolerance', [0.1, 5])
     @serialize() @uniform() tolerance = 0.5
 
+    /**
+     * The thickness ascribed to the surfaces, as a fraction of their view depth. The depth buffer holds only the front
+     * faces: a ray that ends up farther behind a surface than this passed behind the object (a thin rod, the edge of a
+     * hole) and goes on. Lower: thin objects and holes reflect with their shape, but a ray can slip through a thick
+     * object; higher: fewer misses, and thin objects smear into streaks.
+     */
+    @uiSlider('Thickness', [0, 0.2], 0.001)
+    @serialize() @uniform({propKey: 'ssrThickness'}) thickness = 0.02
+
     @uiSlider('Roughness Factor', [0.1, 1.25])
     @serialize() @uniform({propKey: 'ssrRoughnessFactor'}) roughnessFactor = 1
 
@@ -512,6 +521,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 power: {value: 0},
                 maskFrontFactor: {value: -0.1},
                 tolerance: {value: 0},
+                ssrThickness: {value: 0.02},
                 ssrRoughnessFactor: {value: 1},
                 sceneBoundingRadius: {value: 0}, // todo do same in SSAO
 
@@ -588,6 +598,7 @@ ${ssrUpsample}`,
                 objectRadius: this.material.uniforms.objectRadius,
                 autoRadius: this.material.uniforms.autoRadius,
                 tolerance: this.material.uniforms.tolerance,
+                ssrThickness: this.material.uniforms.ssrThickness,
                 ssrRoughnessFactor: this.material.uniforms.ssrRoughnessFactor,
                 frameCount: this.material.uniforms.frameCount,
                 currentFrameCount: this.material.uniforms.currentFrameCount,
