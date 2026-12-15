@@ -94,9 +94,9 @@ void main() {
         super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
     }
 
-    beforeRender(_: IScene, camera: ICamera, renderManager: IRenderManager) {
+    beforeRender(_: IScene, camera: ICamera, _1: IRenderManager) {
         if (!this.enabled) return
-        this.updateShaderProperties([camera, renderManager])
+        this.updateShaderProperties(camera) // projection, near and far, position (the render manager's frame count and size are not used)
         this.material.uniforms.cameraMatrixWorld.value.copy(camera.matrixWorld)
     }
 }
