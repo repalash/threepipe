@@ -23,6 +23,8 @@ declare module 'dicom-parser' {
         intString(tag: string, index?: number): number | undefined
         uint16(tag: string, index?: number): number | undefined
         int16(tag: string, index?: number): number | undefined
+        uint32(tag: string, index?: number): number | undefined
+        int32(tag: string, index?: number): number | undefined
         numStringValues(tag: string): number | undefined
     }
     export interface ParseDicomOptions {
