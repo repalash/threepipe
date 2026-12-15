@@ -12,10 +12,22 @@ next:
 # RenderBatchingPlugin
 
 [Example](https://threepipe.org/examples/#render-batching/) &mdash;
+[Open world example](https://threepipe.org/examples/#render-batching-world/) &mdash;
 [Source Code](https://github.com/repalash/threepipe/blob/master/src/plugins/rendering/RenderBatchingPlugin.ts) &mdash;
 [API Reference](https://threepipe.org/docs/classes/RenderBatchingPlugin.html)
 
 RenderBatchingPlugin draws the meshes that share a geometry and a material as one `InstancedMesh` per chunk of the scene. Each scene pass (the G-buffer, the main render, the shadow maps, the velocity buffer) then makes one draw call for them instead of one per mesh. In the `render-batching` example, 1,000 copies of a mesh go from 1,721 to 31 draw calls per frame (G-buffer 854 to 9, main render 856 to 11), and their shadow map from 1,001 to 9.
+
+It is for scenes assembled at runtime: a level editor, procedural placement, objects spawned or duplicated by a game, many copies of the same downloaded model. A glTF exported with `EXT_mesh_gpu_instancing` (as the catalog's worlds are) is already instanced and gains nothing.
+
+In the `render-batching-world` example, an open world of separate copies of catalog models, on an Apple M4 Pro (Chrome), with SSAO, SSR, bloom, TAA and cascaded shadows, a moving camera, median of 60 frames:
+
+| Size | Objects | Meshes | Batching off | Batching on |
+| --- | --- | --- | --- | --- |
+| large | 21,959 | 44,191 | 44,949 draws, 379 ms (2.6 fps) | 2,053 draws, 50 ms (20 fps) |
+| huge | 43,858 | 87,525 | 88,864 draws, 582 ms (1.7 fps) | 1,455 draws, 60 ms (17 fps) |
+
+At this many objects, walking the scene graph costs more than the draws. The plugin marks each subtree that the batches draw whole (a placed copy of a model) with `proxiedSubtree`, and the renderer, the shadow maps and the G-buffer pass skip it; `RenderManager.updateMatricesOncePerFrame` updates the world matrices once per frame, not in every pass.
 
 The scene does not change. The meshes stay where they are, with their geometry, material, name and data, so picking, the editor, undo, saving and export work on them as before. The plugin keeps the batches in its own group, which is not saved or exported, and marks each batched mesh with `drawnBy`: the renderer leaves it out and draws the batch in its place.
 
