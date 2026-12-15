@@ -60,6 +60,20 @@ describe('threepipe helpers', () => {
         expect(new Quaternion().copy(camera.quaternion).angleTo(q1)).toBeLessThan(1e-6)
     })
 
+    test('the camera step of the plugin\'s agent is the agent\'s, in the undo step of the script that moved it', async() => {
+        const plugin = new AgentSocketPlugin({codeMode: true})
+        const camera = new PerspectiveCamera2()
+        camera.position.set(0, 0, 5)
+        camera.target = new Vector3(0, 0, 0)
+        const light = {intensity: 1}
+        plugin.agent.appendChild({type: 'number', label: 'Intensity', property: [light, 'intensity']})
+        ;(plugin as any)._viewer = {scene: {mainCamera: camera}, getPlugin: () => undefined}
+        await plugin.agent.run(`await h.set('intensity', 2); await h.camera({position: [1, 2, 3]})`, 'look')
+        expect(plugin.agent.history()).toBe('#0 script: look (2 changes) (by agent)')
+        await plugin.agent.undo()
+        expect([light.intensity, ...camera.position.toArray()]).toEqual([1, 0, 0, 5])
+    })
+
     test('cameraState: plain, rounded values', () => {
         const camera = new PerspectiveCamera2()
         camera.position.set(1.234567, 2, 3)

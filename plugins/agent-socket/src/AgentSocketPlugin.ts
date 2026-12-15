@@ -116,7 +116,8 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
         this.agent = new UiConfigRendererAgent()
         this.agent.codeMode = !!options.codeMode
         if (options.approveScript) this.agent.approveScript = options.approveScript
-        for (const h of threepipeHelpers(() => this._viewer)) this.agent.addHelper(h.doc, h.fn)
+        // the camera's undo step is the agent's: in its history, and in the step of the script that moved it
+        for (const h of threepipeHelpers(() => this._viewer, step => this.agent.recordStep(step))) this.agent.addHelper(h.doc, h.fn)
     }
 
     get relay() {

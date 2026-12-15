@@ -66,11 +66,16 @@ export function cameraState(camera: ICamera): Record<string, unknown> {
     }
 }
 
+/** Records an undo step as the agent's (the agent renderer's `recordStep`) */
+export type RecordAgentStep = (step: {label: string, undo: () => unknown, redo: () => unknown}) => void
+
 /**
  * The threepipe helpers: render, scene, select, load and camera. `viewer` is read on each call, so the helpers can be
- * added before the plugin is added to a viewer.
+ * added before the plugin is added to a viewer. `recordStep` records their undo steps (the camera's) as the agent's, so
+ * they are the agent's in its history and in the undo step of the script that called them; without it they go to the
+ * viewer's undo manager as they are.
  */
-export function threepipeHelpers(getViewer: () => ThreeViewer | undefined): ThreepipeAgentHelper[] {
+export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recordStep?: RecordAgentStep): ThreepipeAgentHelper[] {
     const need = () => {
         const v = getViewer()
         if (!v) throw new Error('the viewer is not ready yet')
@@ -143,13 +148,13 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined): Thre
         fn: (set?: {position?: unknown, target?: unknown, fov?: unknown, zoom?: unknown, fit?: boolean}) => {
             const viewer = need()
             if (!set || typeof set !== 'object') return cameraState(viewer.scene.mainCamera)
-            return setCamera(viewer, set)
+            return setCamera(viewer, set, recordStep)
         },
     }]
 }
 
-/** Sets the main camera's values as one undo step, and answers with its state */
-export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, target?: unknown, fov?: unknown, zoom?: unknown, fit?: boolean}) {
+/** Sets the main camera's values as one undo step (`recordStep`, else the viewer's undo manager), and answers with its state */
+export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, target?: unknown, fov?: unknown, zoom?: unknown, fit?: boolean}, recordStep?: RecordAgentStep) {
     const camera = viewer.scene.mainCamera
     // every value is checked before anything changes
     const position = set.position !== undefined ? toVec(set.position, 'position') : undefined
@@ -176,7 +181,9 @@ export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, t
         if (camera.isPerspectiveCamera && s.fov !== undefined) (camera as any).fov = s.fov
         camera.setView(s.view) // sets position, target, rotation and zoom, then setDirty
     }
-    viewer.getPlugin<any>('UndoManagerPlugin')?.undoManager?.record({label: 'camera', undo: () => apply(before), redo: () => apply(after)})
+    const step = {label: 'camera', undo: () => apply(before), redo: () => apply(after)}
+    if (recordStep) recordStep(step)
+    else viewer.getPlugin<any>('UndoManagerPlugin')?.undoManager?.record(step)
     return cameraState(camera)
 }
 

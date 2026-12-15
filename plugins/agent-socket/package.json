@@ -5,7 +5,7 @@
     "devDependencies": {},
     "dependencies": {
         "threepipe": "file:./../../src/",
-        "uiconfig.js-agent": "https://files.threepipe.org/p/uiconfig-agent/e301d59/uiconfig.js-e301d59.tgz"
+        "uiconfig.js-agent": "https://files.threepipe.org/p/uiconfig-agent/b23687e/uiconfig.js-b23687e.tgz"
     },
     "//": "uiconfig.js-agent: a build of uiconfig.js with its agent entry (repalash/uiconfig.js PRs 38 and 39), until uiconfig.js is published with it; then the plugin imports it from threepipe's uiconfig.js",
     "peerDependencies": {
