@@ -48,6 +48,24 @@ describe('SSAAPlugin jitter keeps a view offset', () => {
         })
     }
 
+    test('an autoAspect camera with a view of another shape is not marked dirty by the jitter (Codex)', () => {
+        const canvas = {clientWidth: 1000, clientHeight: 639} as HTMLCanvasElement
+        const camera = new tp.PerspectiveCamera2('', canvas)
+        camera.setViewOffset(500, 500, 100, 0, 500, 500) // a square tile of a wider image
+        camera.updateProjectionMatrix()
+        const before = camera.projectionMatrix.clone()
+        const aspect = camera.aspect
+        let dirty = 0
+        camera.addEventListener('cameraUpdate' as any, () => dirty++)
+        const setDirty = camera.setDirty.bind(camera)
+        camera.setDirty = (...a: any[]) => { dirty++; return setDirty(...a) }
+        for (let frame = 1; frame < 5; frame++) jitter(camera, frame)()
+        expect(dirty).toBe(0)
+        expect(camera.aspect).toBe(aspect)
+        expect(camera.view!.offsetX).toBe(100)
+        expect(camera.projectionMatrix.elements).toEqual(before.elements)
+    })
+
     test('a camera without a view offset has none after the jitter, as before', () => {
         const camera = new tp.PerspectiveCamera(40, 2, 0.1, 100)
         const before = camera.projectionMatrix.clone()
