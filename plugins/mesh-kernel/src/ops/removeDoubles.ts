@@ -21,6 +21,7 @@ import {BMesh} from '../bmesh/BMesh'
 import {diskEdges, radialLoops} from '../bmesh/structure'
 import {ElemFlag} from '../constants'
 import {weldVerts, WeldResult} from './weld'
+import {vertSelectSet} from '../bmesh/marking'
 
 export interface RemoveDoublesOptions {
     /** Merge distance. Blender's `dist`, default 0.0001 as in the operator. */
@@ -90,28 +91,39 @@ export function findDoublesByDistance(
     for (let i = 0; i < n; i++) duplicates[i] = keepVerts?.has(verts[i]) ? i : -1
     const distSq = dist * dist
 
+    // First pass (`has_self_index`): each kept vertex takes every vertex within range of itself; one in range of
+    // several goes to the closest, the lower index on a tie. A kept vertex is never taken, itself included.
+    if (keepVerts) {
+        const bestSq = new Float64Array(n)
+        for (let i = 0; i < n; i++) {
+            if (duplicates[i] !== i) continue
+            const a = verts[i]
+            for (let j = 0; j < n; j++) {
+                const t = duplicates[j]
+                if (t === j) continue
+                const d = distSquared(a, verts[j])
+                if (d > distSq) continue
+                if (t === -1 || d < bestSq[j] || (d === bestSq[j] && i < t)) {
+                    duplicates[j] = i
+                    bestSq[j] = d
+                }
+            }
+        }
+    }
+
+    // Second pass: clusters among the vertices still unassigned, the survivor by Blender's rule.
     for (let i = 0; i < n; i++) {
-        if (duplicates[i] !== -1 && duplicates[i] !== i) continue
+        if (duplicates[i] !== -1) continue
         const a = verts[i]
         const cluster: number[] = []
         for (let j = 0; j < n; j++) {
-            if (j === i) continue
-            // Unassigned, or already a survivor in its own right. A kept vertex is pre-assigned to
-            // itself and can still absorb its neighbours - Blender's `has_self_index`, which tells
-            // `kdtree_calc_duplicates_cb` that those entries are targets rather than candidates.
-            if (duplicates[j] !== -1 && duplicates[j] !== j) continue
+            if (j === i || duplicates[j] !== -1) continue
             if (distSquared(a, verts[j]) <= distSq) cluster.push(j)
         }
         if (!cluster.length) continue
         cluster.push(i)
-
-        // A vertex that must be kept wins outright; otherwise Blender's centroid rule decides.
-        const kept = cluster.find(ci => duplicates[ci] === ci)
-        const target = kept ?? cluster[clusterTarget(verts, cluster)]
-        for (const ci of cluster) {
-            if (duplicates[ci] === ci) continue
-            duplicates[ci] = target
-        }
+        const target = cluster[clusterTarget(verts, cluster)]
+        for (const ci of cluster) duplicates[ci] = target
     }
 
     return toTargetMap(verts, duplicates)
@@ -212,7 +224,7 @@ export function removeDoubles(
     const result = weldVerts(bm, targetMap)
     if (options.selectResult) {
         for (const v of new Set(targetMap.values())) {
-            if (bm.verts.has(v)) v.hflag |= ElemFlag.Select
+            if (bm.verts.has(v)) vertSelectSet(bm, v, true)
         }
     }
     return {...result, merged: targetMap.size}

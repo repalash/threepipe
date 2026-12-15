@@ -6,6 +6,8 @@ import {bmFromMesh, bmToMesh} from '../bmesh/convert'
 import {BMesh} from '../bmesh/BMesh'
 import {mat4Translation} from '../math'
 import {MeshData} from '../MeshData'
+import {ElemFlag} from '../constants'
+import {selectNone} from '../bmesh/marking'
 
 /** Loose vertices at given positions, which is enough for the finding half. */
 function looseVerts(bm: BMesh, points: [number, number, number][]) {
@@ -140,5 +142,49 @@ describe('removeDoubles', () => {
         const connected = findDoublesByDistanceConnected([...bm.verts], 0.001)
         expect(connected.size).toBe(0)
         expect(findDoublesByDistance([...bm.verts], 0.001).size).toBe(4)
+    })
+})
+
+describe('findDoublesByDistance with kept vertices (the first pass of kdtree_calc_duplicates_cb)', () => {
+    const row = (...xs: number[]) => {
+        const bm = new BMesh()
+        return {bm, v: xs.map(x => bm.vertCreate(x, 0, 0))}
+    }
+
+    it('a kept vertex takes only what is within range of itself', () => {
+        // x = 0, -0.9, 0.9, distance 1, only -0.9 kept: 0 merges into it, 0.9 (1.8 away) stays.
+        const {v} = row(0, -0.9, 0.9)
+        const map = findDoublesByDistance(v, 1, new Set([v[1]]))
+        expect(map.get(v[0])).toBe(v[1])
+        expect(map.has(v[2])).toBe(false)
+        expect(map.has(v[1])).toBe(false)
+    })
+
+    it('a vertex in range of two kept vertices goes to the closer one, the lower index on a tie', () => {
+        const {v} = row(0, 1, 0.4, 0.5)
+        const map = findDoublesByDistance(v, 0.6, new Set([v[0], v[1]]))
+        expect(map.get(v[2])).toBe(v[0])
+        expect(map.get(v[3])).toBe(v[0])
+        expect(map.has(v[0]) || map.has(v[1])).toBe(false)
+    })
+
+    it('vertices no kept vertex reaches still cluster among themselves', () => {
+        const {v} = row(0, 5, 5.05)
+        const map = findDoublesByDistance(v, 0.1, new Set([v[0]]))
+        expect(map.get(v[2])).toBe(v[1])
+        expect(map.size).toBe(1)
+    })
+})
+
+describe('removeDoubles selectResult', () => {
+    it('selects the survivors and counts them', () => {
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(0, 0, 0)
+        removeDoubles(bm, [a, b], {selectResult: true})
+        expect(bm.verts.size).toBe(1)
+        expect([...bm.verts][0].hflag & ElemFlag.Select).toBeTruthy()
+        expect(bm.totvertsel).toBe(1)
+        selectNone(bm)
+        expect(bm.totvertsel).toBe(0)
     })
 })
