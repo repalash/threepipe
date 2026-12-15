@@ -23,6 +23,7 @@ import {BMesh} from './BMesh'
 import {BMEdge, BMFace, BMVert} from './types'
 import {BMCustomDataLayout, getComponent, setValue} from './customdata'
 import {diskEdgeExists} from './structure'
+import {edgeSelectSet, faceSelectSet, vertSelectSet} from './marking'
 
 /**
  * Attributes represented by BMesh header flags or dedicated fields rather than by a layer.
@@ -104,7 +105,7 @@ export function bmFromMesh(mesh: MeshData): BMesh {
         const v = bm.vertCreate(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
         v.index = i
         if (vertHidden(i)) v.hflag |= ElemFlag.Hidden
-        else if (vertSelected(i)) v.hflag |= ElemFlag.Select
+        else if (vertSelected(i)) vertSelectSet(bm, v, true) // BM_vert_select_set: keeps totvertsel
         copyGeneric(AttrDomain.Point, bm.vdata, i, v)
         verts[i] = v
     }
@@ -124,7 +125,7 @@ export function bmFromMesh(mesh: MeshData): BMesh {
         else e.hflag |= ElemFlag.Smooth
         if (edgeSeam(i)) e.hflag |= ElemFlag.Seam
         if (edgeHidden(i)) e.hflag |= ElemFlag.Hidden
-        else if (edgeSelected(i)) e.hflag |= ElemFlag.Select
+        else if (edgeSelected(i)) edgeSelectSet(bm, e, true) // BM_edge_select_set
         copyGeneric(AttrDomain.Edge, bm.edata, i, e)
         edges[i] = e
     }
@@ -153,7 +154,7 @@ export function bmFromMesh(mesh: MeshData): BMesh {
         if (faceSharp(fi)) f.hflag &= ~ElemFlag.Smooth
         else f.hflag |= ElemFlag.Smooth
         if (faceHidden(fi)) f.hflag |= ElemFlag.Hidden
-        else if (faceSelected(fi)) f.hflag |= ElemFlag.Select
+        else if (faceSelected(fi)) faceSelectSet(bm, f, true) // BM_face_select_set (its edges and vertices too)
         if (materialLayer) f.matNr = materialLayer.data[fi]
         copyGeneric(AttrDomain.Face, bm.pdata, fi, f)
 

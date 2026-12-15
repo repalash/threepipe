@@ -96,6 +96,15 @@ describe('bakeGeometry', () => {
         expect(bakeGeometry(MeshData.fromFaces({positions, faces, materialIndices: [0, 0]})).data.groups).toEqual([])
     })
 
+    it('gives several slots a slot-0 group when material_index is absent, as bmToMesh leaves it out (Codex)', () => {
+        const positions = [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 2, 0, 0, 2, 1, 0]
+        const mesh = MeshData.fromFaces({positions, faces: [[0, 1, 2, 3], [1, 4, 5, 2]]})
+        mesh.materials = ['a', 'b']
+        expect(mesh.attributes.get(AttrName.materialIndex)).toBeUndefined()
+        // a material array needs a group to draw anything
+        expect(bakeGeometry(mesh).data.groups).toEqual([{start: 0, count: 12, materialIndex: 0}])
+    })
+
     it('refuses to bake an invalid mesh', () => {
         const mesh = cube()
         mesh.cornerVerts[0] = 99
