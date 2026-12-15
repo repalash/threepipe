@@ -745,9 +745,13 @@ vec4 volClassify(float v, vec3 uvw) {
     #ifdef VOL_LABELS_ON
     if (uLabelsOnly > 0.5) return volLabel(uvw);
     vec4 s = volClassifyTransfer(v);
-    // the labels over the scan: their colour where they are, the larger opacity
+    // the labels over the scan: the larger opacity, the colours weighted by their opacities as the label is laid over
+    // the scan (premultiplied over), so a transparent scan adds no colour to a label, nor a transparent label to the scan
     vec4 l = volLabel(uvw);
-    return vec4(mix(s.rgb, l.rgb, l.a), max(s.a, l.a));
+    float sw = s.a * (1.0 - l.a);
+    float w = l.a + sw;
+    vec3 rgb = w > 0.0 ? (l.rgb * l.a + s.rgb * sw) / w : s.rgb;
+    return vec4(rgb, max(s.a, l.a));
     #else
     return volClassifyTransfer(v);
     #endif

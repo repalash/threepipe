@@ -97,6 +97,14 @@ export interface VolumeDerivedContext {
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
 
 /**
+ * Linear filtering of float textures needs `OES_texture_float_linear`: without it a float texture filtered linearly is
+ * incomplete and reads as 0. Sets {@link VolumeData.floatLinearFiltering} from the renderer.
+ */
+function detectFloatFiltering(renderer: WebGLRenderer) {
+    VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+}
+
+/**
  * The material of a {@link VolumeObject}: a ray march through a 3D texture, drawn on the back faces of the object's box.
  *
  * The march is built from four hook functions (`volSample`, `volClassify`, `volShade`, `volBlend`, see
@@ -350,9 +358,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     // the drawn field changed (in updateDerived or onBeforeRender, whichever runs first): the range shown in the
     // UI follows the field until it is set
     private _recordField(field: VolumeData) {
+        this._lastField?.events.removeEventListener('update', this._lastFieldChanged)
         this._lastField = field
+        field.events.addEventListener('update', this._lastFieldChanged)
         if (!this._rangeSet && this.effectiveRange(field) === field.valueRange) this._setAutoRange(field.valueRange)
+        this._lastFieldChanged()
     }
+    // tells a UI that shows the drawn field ({@link lastField}: its histogram in the transfer function editor) that
+    // it changed: another field is drawn, or its data changed. Not a material change: nothing is compiled or saved
+    private _lastFieldChanged = () => this.dispatchEvent({type: 'lastFieldChange', field: this._lastField} as any)
     // set at the end of the constructor: the @onChange callbacks also run for the initial values of the fields
     private declare _constructed?: boolean
     private _fieldUpdate = () => this.setDirty({change: 'field'})
@@ -602,7 +616,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this._aoVolumes.delete(field)
             this._labelVolumes.get(field)?.dispose()
             this._labelVolumes.delete(field)
-            if (this._lastField === field) this._lastField = undefined
+            if (this._lastField === field) {
+                field.events.removeEventListener('update', this._lastFieldChanged)
+                this._lastField = undefined
+            }
         }
         field.events.addEventListener('dispose', listener)
         this._fieldDisposeListeners.set(field, listener)
@@ -918,7 +935,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (field !== this._lastField) this._recordField(field)
         // the kernels below read the texture as the march does (_samplingDefines): with this material's filter, set here
         // as the march sets it before drawing (another material sharing the field may draw it with another filter)
-        if (renderer) VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+        detectFloatFiltering(renderer)
         field.interpolate = this.interpolate
         let spent = 0
         this._labelsPending = false
@@ -1271,8 +1288,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         }
         if (field) {
             if (field !== this._lastField) this._recordField(field)
-            // linear filtering of float textures needs OES_texture_float_linear, else they read as 0
-            VolumeData.floatLinearFiltering = renderer.extensions.has('OES_texture_float_linear')
+            detectFloatFiltering(renderer)
             field.interpolate = this.interpolate
             const fetch = !!this._samplingDefines(field).VOL_FETCH_LINEAR
             if (!!this.defines.VOL_FETCH_LINEAR !== fetch) {
@@ -1322,11 +1338,13 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.transferMap.value = this.transferFunction.texture
         u.uLabelReady.value = 0
         const labels = this.resolveLabelField(object)
+        // per object (a shared material draws volumes with and without labels); a label map shown alone shows nothing
+        // until its colours are built
+        u.uLabelsOnly.value = labels && labels === field ? 1 : 0
         const lcv = labels ? this._labelVolumes.get(labels) : undefined
         if (labels && lcv?.texture) {
             u.uLabelMap.value = lcv.texture
             u.uLabelReady.value = 1
-            u.uLabelsOnly.value = labels === field ? 1 : 0
             u.uLabelOpacity.value = this.labelOpacity
             if (field) this.labelTransform(field, labels, u.uLabelTransform.value)
         }
