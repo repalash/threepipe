@@ -1,0 +1,7 @@
+{
+  "name": "threepipe-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The version of threepipe.org (the guide, the articles and the examples). A new version deploys the site: CONTRIBUTING.md, Publishing."
+}
