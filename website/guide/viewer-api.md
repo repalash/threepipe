@@ -579,6 +579,9 @@ console.log(renderManager.totalFrameCount)
 // Get the current frame count in progressive rendering
 console.log(renderManager.frameCount)
 
+// A tile of blue noise for shaders (the blueNoiseTexture uniform, set by renderManager.updateShaderProperties)
+const blueNoise = renderManager.blueNoiseTexture
+
 // Force reset shadows when some object is moved
 renderManager.resetShadows()
 
@@ -674,6 +677,8 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 [`renderManager.totalFrameCount`](https://threepipe.org/docs/classes/RenderManager.html#totalframecount) - The total frames rendered since the render manager was created.
 
 [`renderManager.frameCount`](https://threepipe.org/docs/classes/RenderManager.html#framecount) - The current frame count in progressive rendering. This is useful for progressive rendering effects like progressive shadows, gi, denoising, baking, antialiasing, and many other effects.
+
+[`renderManager.blueNoiseTexture`](https://threepipe.org/docs/classes/RenderManager.html#bluenoisetexture) - A 64x64 tile of blue noise (four independent channels, by Christoph Peters, CC0) for per-pixel random numbers in shaders. Its error is fine-grained, so a blur or temporal accumulation removes it faster than white noise. Add a `blueNoiseTexture` uniform and `#include <blueNoiseHelpers>` to a pass's shader. `updateShaderProperties` of the render manager sets the uniform. `blueNoise2(gl_FragCoord.xy, frameCount)` (also `blueNoise1`, `blueNoise4`) shifts the tile each frame by a low-discrepancy sequence, so the frames of a pixel still converge.
 
 ### Render Targets management
 

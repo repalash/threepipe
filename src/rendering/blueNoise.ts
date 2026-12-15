@@ -2,7 +2,7 @@ import {DataTexture, NearestFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Un
 import {BLUE_NOISE_RGBA_BASE64, BLUE_NOISE_SIZE} from './blueNoiseData'
 
 /**
- * The tile of blue noise of {@link RenderManager.blueNoiseTexture}: 64x64 RGBA8, four independent channels of blue
+ * The tile of blue noise of `RenderManager.blueNoiseTexture`: 64x64 RGBA8, four independent channels of blue
  * noise, nearest filter, repeat wrap.
  */
 export function makeBlueNoiseTexture(): DataTexture {
