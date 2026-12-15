@@ -385,14 +385,20 @@ export class TransferFunctionEditor {
         m.setDirty({change: 'range', needsUpdate: false, refreshUi: last})
     }
 
-    // `edited`: a change made by hand to the points or the window, which are then no longer the preset: its name is
-    // cleared, so picking the preset again applies it (undo brings the name back)
+    // `edited`: a change made by hand. When the points are then no longer the preset (or the window, for a preset with
+    // an absolute range: a relative one has no window of its own), its name is cleared, so picking the preset again
+    // applies it (undo brings the name back)
     private _record(before: Snapshot, edited = true) {
         let after = this._snapshot()
         if (JSON.stringify(before) === JSON.stringify(after)) return
-        if (edited && this.material.preset) {
-            this.material.setPresetName('')
-            after = this._snapshot()
+        const name = this.material.preset
+        if (edited && name) {
+            const pointsChanged = JSON.stringify([before.colors, before.opacities]) !== JSON.stringify([after.colors, after.opacities])
+            const windowChanged = before.range[0] !== after.range[0] || before.range[1] !== after.range[1] || before.rangeFollowsData !== after.rangeFollowsData
+            if (pointsChanged || windowChanged && volumePresets[name]?.absolute !== false) {
+                this.material.setPresetName('')
+                after = this._snapshot()
+            }
         }
         const um = this.options.undoManager ?? this.material.undoManager
         um?.record({undo: () => this._apply(before), redo: () => this._apply(after)})
