@@ -143,6 +143,9 @@ function spinExtrudeStep(bm: BMesh, geom: StepGeom, options: {
     const faces: BMFace[] = []
     const created: BMFace[] = []
 
+    // the input faces' edges, before the extrusion deletes those faces (from the second step on they have neighbours)
+    const faceEdges = new Set<BMEdge>()
+    for (const f of geom.faces) for (const l of f.eachLoop()) if (l.e) faceEdges.add(l.e)
     if (geom.faces.length) {
         const res = extrudeFaceRegion(bm, geom.faces, {
             keepOriginal: options.keepOriginal,
@@ -166,19 +169,29 @@ function spinExtrudeStep(bm: BMesh, geom: StepGeom, options: {
             }
             edges.push(...seen)
         }
-    } else if (geom.edges.length) {
-        const res = extrudeEdgeOnly(bm, geom.edges, {
+    }
+    // Input edges no input face uses (a wire beside the faces, or all of them without faces): Blender's one
+    // extrude_face_region sweeps them too (`boundary_map.out` holds every edge with fewer than two input faces), as a
+    // ribbon. The faces' duplicates are shared, so a wire touching the faces stays joined to them.
+    const wire = geom.edges.filter(e => !faceEdges.has(e))
+    if (wire.length) {
+        const shared = new Map(vertMap)
+        const res = extrudeEdgeOnly(bm, wire, {
             useNormalFlip: options.useNormalFlip,
             useNormalFromAdjacent: options.useNormalFromAdjacent,
             selectResult: false,
+            vertMap: shared,
         })
         if (res) {
-            for (const [src, dst] of res.vertMap) vertMap.set(src, dst)
-            verts.push(...res.verts)
+            for (const [src, dst] of res.vertMap) {
+                if (vertMap.has(src)) continue
+                vertMap.set(src, dst)
+                verts.push(dst)
+            }
             // The side faces are not part of `geom.out`; only the duplicated wire is.
             created.push(...res.sideFaces)
             // The duplicate of each input edge, in input order, which is what the next step sweeps.
-            for (const e of geom.edges) {
+            for (const e of wire) {
                 const ne = res.edgeMap.get(e)
                 if (ne) edges.push(ne)
             }
