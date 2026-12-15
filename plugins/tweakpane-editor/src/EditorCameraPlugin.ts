@@ -72,6 +72,11 @@ function viewHeightAtTarget(camera: ICamera): number {
     return 2 * camera.position.distanceTo(camera.target) * Math.tan(MathUtils.degToRad(fov) / 2) / (camera.zoom || 1)
 }
 
+/** The height of the frustum of an orthographic camera at zoom 1: its `frustumSize`, or its top and bottom set by hand */
+function orthoHeight(camera: ICamera): number {
+    return viewHeight(camera) * (camera.zoom || 1)
+}
+
 /**
  * The view of `from` on `to`, of the other projection: the same target, direction and size of the view at the target.
  * An orthographic camera keeps the position; a perspective one goes to the distance that shows the same size.
@@ -853,7 +858,8 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         c.lookAt(c.target)
         if (sameProjection(start, c)) {
             if (c instanceof PerspectiveCamera2) c.fov = (start as PerspectiveCamera2).fov
-            else if ((start as OrthographicCamera2).frustumSize) c.frustumSize = (start as OrthographicCamera2).frustumSize
+            // the height of its frustum, also of one with bounds set by hand (frustumSize 0)
+            else c.frustumSize = orthoHeight(start)
             c.zoom = start.zoom
         } else if (c instanceof OrthographicCamera2) {
             c.frustumSize = viewHeightAtTarget(start)
@@ -895,9 +901,9 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
             zoom: same ? c.zoom : start.zoom,
             fov: same && c instanceof PerspectiveCamera2 ? c.fov : undefined,
         }
-        if (same && c instanceof OrthographicCamera2 && c.frustumSize && (start as OrthographicCamera2).frustumSize) {
-            // the same height of the view with the frustum size of the start camera
-            after.zoom = c.zoom * (start as OrthographicCamera2).frustumSize / c.frustumSize
+        if (same && c instanceof OrthographicCamera2) {
+            // the same height of the view with the frustum of the start camera (its size, or bounds set by hand)
+            after.zoom = c.zoom * orthoHeight(start) / orthoHeight(c)
         } else if (!same && c instanceof OrthographicCamera2) {
             // a perspective start view at the distance that shows the size of the orthographic view
             const fov = (start as PerspectiveCamera2).fov ?? 50
@@ -986,10 +992,14 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         return FlyKeys.some(k => this._flyHeld.has(k))
     }
 
-    /** The keys can fly now: in Edit through the editor camera, with no selection or with the left button held */
+    /**
+     * The keys can fly now: in Edit through the editor camera, with no selection or with the left button held, and not
+     * while the keys of the viewer are suspended (`viewer.actions.suspended`: a modal dialog, as the shortcuts sheet)
+     */
     private _canFly() {
         const viewer = this._viewer
         if (!this.flyKeys || this._mode !== 'edit' || !viewer || viewer.scene.mainCamera !== this.editorCamera) return false
+        if (viewer.actions?.suspended) return false
         const selected = viewer.getPlugin<PickingPlugin>('PickingPlugin')?.getSelectedObject()
         return !selected || this._flyHeld.has(FlyMouseButton)
     }

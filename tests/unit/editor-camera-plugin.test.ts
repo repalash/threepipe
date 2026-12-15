@@ -1619,6 +1619,37 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         expect(10 - plugin.camera.position.z).toBeCloseTo(Math.sqrt(3) / 60)
     })
 
+    test('no fly while the keys of the viewer are suspended (a modal dialog, as the shortcuts sheet)', () => {
+        const {plugin, viewer} = flySetup()
+        const p = plugin as any
+        p._onFlyKeyDown(flyKey('keydown', 'KeyW')) // held before the dialog opens
+        viewer.actions.suspend()
+        const down = flyKey('keydown', 'KeyD')
+        p._onFlyKeyDown(down)
+        expect(down.defaultPrevented).toBe(false)
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.toArray()).toEqual([0, 0, 10])
+        viewer.actions.resume()
+        viewer.dispatchEvent({type: 'preFrame'})
+        expect(plugin.camera.position.z).toBeLessThan(10)
+    })
+
+    test('the orthographic editor camera takes an orthographic start view with bounds set by hand (frustumSize 0), both ways', () => {
+        const {plugin, start} = flySetup()
+        const o = plugin.orthoCamera
+        plugin.projection = 'orthographic'
+        const s = new OrthographicCamera2('', undefined, false, 0)
+        Object.assign(s, {top: 3, bottom: -3, left: -4, right: 4, zoom: 2})
+        s.position.copy(start.position)
+        s.target.copy(start.target)
+        ;(plugin as any)._viewer.scene.defaultCamera = s
+        plugin.copyStartView()
+        expect(o.frustumSize / o.zoom).toBeCloseTo(3) // the height of the start view: 6 at zoom 2
+        o.zoom = 3 // a height of 2
+        plugin.setStartViewFromEditor()
+        expect((s.top - s.bottom) / s.zoom).toBeCloseTo(2)
+    })
+
     test('with a selection a fly key is the gizmo\'s, but taken while the left button is held', () => {
         const {plugin, viewer} = flySetup()
         const p = plugin as any
