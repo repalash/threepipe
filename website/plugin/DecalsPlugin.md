@@ -69,6 +69,10 @@ faces of `target` inside a box `size` wide (its height follows the rectangle's a
 `placing` on (Place decals in the UI), a click on a mesh places the decal picked in Decal, with the Decal size and
 Decal rotation, instead of selecting.
 
+On an `InstancedMesh`, pass `{instanceId}` to place the decal on that instance (a click does this): the decal is
+a child of the InstancedMesh and is made with the instance's matrix (`surfaceMatrix(object, instanceId)`). It does
+not follow a later change of the instance's matrix.
+
 The geometry is made by `projectDecalGeometry(mesh, projector, size, {rect, maxAngle})`, a port of three.js'
 [DecalGeometry](https://threejs.org/docs/#examples/en/geometries/DecalGeometry) (MIT) with the facing limit and the
 UVs in a rectangle of an atlas. Like DecalGeometry, it is made once: a decal does not follow a change of the mesh.
@@ -87,3 +91,4 @@ HotspotUVPlugin. `removeDecals(object)` (Remove decals of selected) removes the 
 - Decals are geometry: many of them on dense meshes cost triangles and draw calls; they do not follow a deformation
   (skinning, morph targets) or a later change of the mesh.
 - Edge bands follow world up: walls with an overhang or a slope above `maxSlope` get none.
+- `addEdgeDecals` skips an `InstancedMesh`: its instances can be turned differently, so one band does not fit them all.
