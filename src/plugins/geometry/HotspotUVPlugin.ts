@@ -122,8 +122,8 @@ export class HotspotUVPlugin extends AViewerPluginSync {
         object.updateWorldMatrix(true, true)
         object.traverse((o: IObject3D) => {
             const geometry = o.geometry
-            // instanced geometries (like the ones of fat lines) have positions of another kind
-            if (!geometry || !(o as any).isMesh || (geometry as any).isInstancedBufferGeometry || done.has(geometry) || !geometry.getAttribute('position')) return
+            // instanced geometries (like the ones of fat lines) have positions of another kind; decals have their own UVs
+            if (!geometry || !(o as any).isMesh || (geometry as any).isInstancedBufferGeometry || o.userData.decal || done.has(geometry) || !geometry.getAttribute('position')) return
             done.add(geometry)
             const materials: (IMaterial | undefined)[] = Array.isArray(o.material) ? o.material : [o.material]
 
