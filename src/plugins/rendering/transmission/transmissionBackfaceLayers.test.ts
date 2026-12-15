@@ -242,3 +242,19 @@ test('the back-face material is flat shaded for a flat-shaded material, and reco
     pass.render(renderer, scene, camera, 64, 64)
     expect(pass.material.version).toBe(version)
 })
+
+test('a render nested in another (back faces from inside the raw render) restores the clear colour of each caller', () => {
+    const scene = new tp.Scene()
+    const camera = new tp.PerspectiveCamera()
+    const clear = new tp.Color(0x123456)
+    let nested = false
+    const renderer: any = fakeRenderer(() => {
+        if (nested) return
+        nested = true
+        tp.renderTransmissiveObjects(renderer, scene, camera, [new tp.Mesh()], {}, null, 0, 0x00ff00)
+    })
+    renderer.getClearColor = (c: any) => c.copy(clear)
+    renderer.setClearColor = (c: any) => clear.set(c)
+    tp.renderTransmissiveObjects(renderer, scene, camera, [new tp.Mesh()], {}, null, 0)
+    expect(clear.getHex()).toBe(0x123456)
+})

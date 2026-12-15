@@ -1,4 +1,5 @@
-import {Box2, Box3, BufferGeometry, Camera, Frustum, Material, Matrix4, Object3D, Plane, Ray, SkinnedMesh, Sphere, Vector2, Vector3, Vector4} from 'three'
+import {Box2, Box3, BufferAttribute, BufferGeometry, Camera, Frustum, InterleavedBufferAttribute, Material, Matrix4, Object3D, Plane, Ray, SkinnedMesh, Sphere, Vector2, Vector3, Vector4} from 'three'
+import {ConvexHull} from 'three/examples/jsm/math/ConvexHull.js'
 import {transmissionGeometryKey} from './TransmissionGeometryKey'
 import {displacementReach} from './TransmissionDisplacement'
 import {transmissionDisplaces, type TransmissionTracerClipping} from './TransmissionGlassTracer'
@@ -268,9 +269,11 @@ export class TransmissionSorter {
     }
 
     /**
-     * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the bounding box of its geometry (of
-     * all its instances for an instanced or batched mesh, grown by the reach of its displacement), the whole screen when the box crosses the camera plane, or with skinning
-     * or morph targets.
+     * The rectangle of `object` on the screen, in NDC (-1 to 1): the projection of the convex hull of its vertices
+     * ({@link transmissionHullPoints}: as tight as the mesh's own outline, so glass next to glass does not count as
+     * overlapping), else of its bounding box (an instanced or batched mesh: of all its instances; a displaced one: grown
+     * by the reach of its displacement); the whole screen when it crosses the camera plane, or with skinning or morph
+     * targets.
      */
     rectOf(object: Object3D): Box2 {
         let rect = this._rects.get(object)
@@ -283,16 +286,30 @@ export class TransmissionSorter {
             // skinning and morph targets move the vertices out of the box of the geometry: the whole screen
             if (!ownBox || o.isSkinnedMesh || o.morphTargetInfluences?.length) rect.set(fullMin, fullMax)
             else {
-                const box = tempBox.copy(ownBox).expandByScalar(displacementReach(object))
                 tempMatrix.multiplyMatrices(this._projScreen, object.matrixWorld)
-                for (let i = 0; i < 8; i++) {
-                    tempVec4.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1)
-                        .applyMatrix4(tempMatrix)
-                    if (tempVec4.w <= 0) {
-                        rect.set(fullMin, fullMax)
-                        break
+                const reach = displacementReach(object)
+                // the hull is of the vertices of the geometry: not of all the instances, nor of the displaced surface
+                const hull = !hasOwnBounds(o) && reach === 0 && geometry ? transmissionHullPoints(geometry) : undefined
+                if (hull) {
+                    for (let i = 0; i < hull.length; i += 3) {
+                        tempVec4.set(hull[i], hull[i + 1], hull[i + 2], 1).applyMatrix4(tempMatrix)
+                        if (tempVec4.w <= 0) {
+                            rect.set(fullMin, fullMax)
+                            break
+                        }
+                        rect.expandByPoint(tempVec2.set(tempVec4.x / tempVec4.w, tempVec4.y / tempVec4.w))
                     }
-                    rect.expandByPoint(tempVec2.set(tempVec4.x / tempVec4.w, tempVec4.y / tempVec4.w))
+                } else {
+                    const box = tempBox.copy(ownBox).expandByScalar(reach)
+                    for (let i = 0; i < 8; i++) {
+                        tempVec4.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z, 1)
+                            .applyMatrix4(tempMatrix)
+                        if (tempVec4.w <= 0) {
+                            rect.set(fullMin, fullMax)
+                            break
+                        }
+                        rect.expandByPoint(tempVec2.set(tempVec4.x / tempVec4.w, tempVec4.y / tempVec4.w))
+                    }
                 }
             }
             this._rects.set(object, rect)
@@ -336,6 +353,80 @@ function posedSphere(mesh: SkinnedMesh, target: Sphere): Sphere {
 function hasOwnBounds(object: Object3D): boolean {
     const o = object as Object3D & {isInstancedMesh?: boolean, isBatchedMesh?: boolean}
     return !!o.isInstancedMesh || !!o.isBatchedMesh
+}
+
+// some point is off the line through the first point and the one farthest from it, by more than a millionth of their distance
+function offOneLine(vertices: Vector3[]): boolean {
+    const a = vertices[0]
+    let b = a, far = 0
+    for (const v of vertices) {
+        const d = v.distanceToSquared(a)
+        if (d > far) {
+            far = d
+            b = v
+        }
+    }
+    if (!(far > 0)) return false
+    const ab = new Vector3().subVectors(b, a)
+    const ap = new Vector3()
+    let off = 0 // |ab|² times the squared distance to the line
+    for (const v of vertices) off = Math.max(off, ap.subVectors(v, a).cross(ab).lengthSq())
+    return off > 1e-12 * far * far
+}
+
+const hulls = new WeakMap<BufferGeometry, {attribute: BufferAttribute | InterleavedBufferAttribute, version: number, points: Float32Array | undefined}>()
+
+/**
+ * The vertices of the convex hull of the positions of `geometry` (x, y, z, in the geometry's space; three's
+ * ConvexHull), for the screen rectangle of an object in the sorted transmission render (TransmissionSorter.rectOf):
+ * its projection is as tight as the outline of the mesh, where the box of a round object reaches out at its corners.
+ * Kept per geometry until its positions change. Undefined when there is no hull: fewer than four points, all in one
+ * plane, or positions only on the GPU (GLBufferAttribute); the rectangle of the box is used then.
+ */
+export function transmissionHullPoints(geometry: BufferGeometry): Float32Array | undefined {
+    const attribute = geometry.getAttribute('position') as BufferAttribute | InterleavedBufferAttribute | undefined
+    // positions only on the GPU (GLBufferAttribute) have no values to read: no hull, the box is used
+    if (!attribute || (attribute as {isGLBufferAttribute?: boolean}).isGLBufferAttribute) return undefined
+    const version = (attribute as InterleavedBufferAttribute).isInterleavedBufferAttribute ? (attribute as InterleavedBufferAttribute).data.version : (attribute as BufferAttribute).version
+    const cached = hulls.get(geometry)
+    if (cached && cached.attribute === attribute && cached.version === version) return cached.points
+    const vertices: Vector3[] = []
+    for (let i = 0; i < attribute.count; i++) vertices.push(new Vector3().fromBufferAttribute(attribute, i))
+    // points on one line, or all at one point: three's QuickHull throws (no point is off its first line), no hull
+    if (vertices.length < 4 || !offOneLine(vertices)) {
+        hulls.set(geometry, {attribute, version, points: undefined})
+        return undefined
+    }
+    const hull = new ConvexHull().setFromPoints(vertices)
+    // points in one plane: QuickHull starts from a flat tetrahedron whose faces have an area, and adds no point to it,
+    // so its vertices can miss a corner. No hull when its volume (divergence theorem: the sum of area * the signed
+    // distance of each face to the origin, / 3) is none for its area: thinner than a millionth of its size.
+    let volume = 0, area = 0
+    for (const face of hull.faces) {
+        volume += face.area * face.constant / 3
+        area += face.area
+    }
+    const unique = new Set<Vector3>()
+    for (const face of hull.faces) {
+        if (!(3 * volume > 1e-6 * area * Math.sqrt(area))) break
+        let edge = face.edge
+        do {
+            unique.add(edge.head().point)
+            edge = edge.next
+        } while (edge !== face.edge)
+    }
+    let points: Float32Array | undefined
+    if (unique.size >= 4) {
+        points = new Float32Array(unique.size * 3)
+        let i = 0
+        for (const p of unique) {
+            points[i++] = p.x
+            points[i++] = p.y
+            points[i++] = p.z
+        }
+    }
+    hulls.set(geometry, {attribute, version, points})
+    return points
 }
 
 // the bounds of the instances of a batched mesh in the key of the containers: they change with the instances

@@ -15,7 +15,13 @@ npm run dev            # http://localhost:8787 (Swagger /api/v1/doc/ui, admin /a
 npm test               # end-to-end: starts the dev server, runs every flow, stops it
 npm run test:unit      # unit tests (test/), no server
 npm run typecheck
+npm run build:samples  # the /samples page's scripts (threepipe and two plugins built from this checkout): `npm ci` at the root first
 ```
+
+`npm run dev` and `npm test` run `build:samples` first when `samples-lib/` has not been built; run it again after changing
+threepipe, `plugins/extra-importers`, `plugins/webgi-plugins` or `examples/_render-model/studio.ts`. `npm run migrate`
+(`teeny deploy --local`) sends the migrations to whatever answers on `localhost:8787`, another worktree's dev server too:
+stop that one first, or set `TEENY_DEV_PORT`.
 
 Files are served under `/_files/` locally; set `FILES_HOST` (wrangler vars) for `files.threepipe.org`.
 Without a GitHub OAuth app, sign in at `/login` with any username and password (`DEV_LOGIN=true` in `.dev.vars`, local
@@ -51,7 +57,9 @@ npm run deploy                   # the first one creates the D1 database: commit
 - After the first deploy, migrations go through the Worker (`teeny deploy` calls its admin API with
   `ADMIN_SERVICE_TOKEN`), so later deploys need a token for this Worker only, no D1 access.
 - CI (`.github/workflows/deploy-cloud.yml`, release-tools' `deploy.yml`): prod deploys when the `cloud` branch moves
-  (`git push origin master:cloud`). The check runs the typecheck, the unit tests and the e2e suite with no secrets;
+  (`git push origin master:cloud`; also when only what the /samples page's scripts are built from changed). The check runs
+  the repository's `npm ci`, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
+  step builds the scripts again before the secrets are set, and the deploy uploads them as the Worker's static assets;
   Discord gets the approval link, a Claude review and the commits since the last deploy; the deploy runs
   `npm run deploy:ci` once a reviewer approves the `cloud-deploy` environment. Setup, once: the environment
   `cloud-deploy` with Palash as required reviewer, deployments from the `cloud` branch only, and two environment
@@ -65,7 +73,14 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
   (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
-- Sample assets: the catalog tables `threepipe_assets` and `threepipe_asset_links` are public to read with teenybase's table API (`GET /api/v1/table/threepipe_assets/select?where=…`) and written only with the admin token, by `scripts/sample-assets` (its README has the steps). Reads are cached at the edge for a day: a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`).
+- The /samples page's scripts: threepipe, `@threepipe/plugins-extra-importers`, `@threepipe/webgi-plugins`, the material
+  studio (`examples/_render-model/studio.ts`) and the Draco, Basis and meshopt decoders (from the lockfile's `three`) are
+  built from the deployed commit by `npm run build:samples` (`scripts/build-samples.mjs`, into `samples-lib/`) and uploaded
+  with the Worker as its static assets (`assets` in `wrangler.jsonc`, binding `ASSETS`, `run_worker_first`: only the Worker
+  serves them, at `/samples/lib/<name>-<hash>` on the API host). `npm run deploy` builds them first; CI builds them in its
+  check and install steps (the repository's `npm ci` too), and `deploy:ci` stops when `samples-lib/` is not from the commit
+  it deploys. So the page, on the origin with the session cookie, runs no code from a CDN or an upload.
+- Sample assets: browse them at `/samples` (public). Anyone reads the catalog through `/api/v1/catalog/…` (below, `src/catalog.ts`). An asset is a kind (the viewer that shows it: `model`, `material`, `environment`, `texture`, `page`, `animation`; an `animation` is a skeletal clip: it has its skeleton's `rig:` tag, as the models it plays on do, and one `preview_on` link to the model its preview uses), a source (who made it: `threepipe`, `poly-haven`, ...), a status, tags (facets `prefix:value`), files, links to other assets, and a licence with its credit; it is named `<source>/<name>`. The vocabulary (kinds, statuses, link relations, sources, the facets of `scripts/sample-assets/facets.mjs` and `rig:`) and the rules of a write are in `src/catalogRules.ts`: every URL an absolute http(s) URL, the licence an SPDX expression, authors `{name, role, kind, url?, credit?}`, tags trimmed and lower case, a file's `format` the extension of its loader (`variant`: draco, ktx2, ...), exactly one default file (the asset's `url`). Its tables (`threepipe_assets`, one row per asset; `threepipe_asset_files`; `threepipe_asset_tags`; `threepipe_asset_parts`, the textures inside a model's file; `threepipe_asset_links`) are written only with the admin token, by `scripts/sample-assets` (its README has the steps) through `POST /api/v1/catalog/assets` (and removed with `DELETE`); their teenybase table API is admin-only. A stable link to an asset's file, `GET /api/v1/assets/<source>/<name>[?format=&variant=&res=&lod=&version=]`, redirects (302) to wherever the file is, so links keep working when a file moves (for example when threepipe starts hosting a file it links to); each request, a miss too, is counted in Workers Analytics Engine (dataset `threepipe_asset_hits`, binding `ASSET_HITS`; blobs: key, format, res, lod, country, variant, version, result `ok`, `no-asset` or `no-file`) and is not stored at the edge. Anonymous reads are cached at the edge for a day (tag `catalog`): a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). Deploying the catalog schema of 2026-12-10 over the table of before (`set_name`, kinds `hdri`, `scene`, `texture`), from the repository root: (1) right before the deploy, `npm run assets -- migrate-schema --export tmp/catalog-prod-<date> --token-file <.prod.vars>` saves every row and link (read-only; with the admin token its reads are neither edge-cached nor rate-limited), and nothing may write the catalog until (3); (2) `npm run deploy` renames `set_name` to `source` keeping its values (`lastName` in teenybase.ts) and adds the columns and tables; (3) `npm run assets -- migrate-schema --from tmp/catalog-prod-<date> --apply --purge --token-file <.prod.vars>` writes the assets in the new shape (kinds, sources, the embedded textures as parts of their models, the links by the new keys), removes the rows it replaced and reads every asset back. Between (2) and (3) the page shows the old kinds and a list's next pages fail (rows without a `key` have no cursor). The key has no CHECK against source and name: teenybase 0.1.1 adds a column before it renames another in the same migration, so such a check fails the deploy (`no such column: source`). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`). Where the files go: the samples bucket keeps only the open-source samples threepipe's examples use and the models already there (Palash, 2026-12-10); every other copy (the catalog's third-party copies, the 3D Viewer's samples, Blender demos) goes to `a/` on the files host, one file as an `a/` file, a model of many files as an `a/` folder (`npm run cloud:upload -- <folder> a/ --folder`, How files are stored and served, below).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
   `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
   logs still record the full URL.
@@ -93,28 +108,72 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `GET /api/v1/access-links`, `DELETE /api/v1/access-links/<id>` | signed in (not with a key) | your agents' links and connected apps; revoke one (its keys stop at once). teenybase's `/api/v1/table/access_links/…` works too |
 | `PUT /api/v1/uploads/<prefix>/<path>` | signed in / key | upload one file (body), max 90 MB → `{url, path, size, sha256, etag, expires_at}` (`expires_at` is always null). `s b p`: `If-Match: <etag>` writes only over that version of the file, `If-Match: *` only over a file that is there, `If-None-Match: *` only where there is none (a removed file counts as none); else 412 |
 | `POST /api/v1/uploads/<s\|b\|p>/<name>/` | signed in / key | many files in one multipart request (each part named by its path), max 40 MB and 500 files → `{files: [...]}` |
-| `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 |
+| `DELETE /api/v1/uploads/<prefix>/<path>` | owner (`s b p`), staff (all) | the path then answers 410 (a file of an `a/` folder goes only with its folder) |
+| `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410 |
+| `POST /api/v1/uploads/a/<id>/` (multipart), `PUT /api/v1/uploads/a/<id>/<path>` + `x-content-sha256` | signed in / key | the files of a declared folder: only the paths of its manifest, each with the manifest's size and sha256 (else 400); a file that is there answers `existed` and is never written over |
+| `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason → `{files, removed_now, remaining}`; 2000 files per request, so DELETE again while `remaining` > 0, or to finish a removal that was cut short (it writes the tombstones still missing and purges again) |
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
 | `POST/PATCH/DELETE /api/v1/drive/folders[/<id>]` | owner / app key | folders (labels with fixed ids) |
 | `PUT /api/v1/drive/files?folder=&name=` | owner / app key | save a file: a new item |
 | `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file |
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
-| `/drive`, `/reports`, `/account` | browser | the drive, reports (with project settings) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
+| `POST /api/v1/invites` `{uses?, days?, note?}` | staff | → `{id, url, …}`; the url is `/invite#<code>` (the code in the fragment, as for access links). Every invite gives a 10 GB drive; `uses`: sign-ups (default 1), `days` until it expires (none: never); no caps |
+| `GET /api/v1/invites`, `DELETE /api/v1/invites/<id>` | staff | every invite with its `used` of `uses`; revoke one (no more sign-ups; the space it gave stays) |
+| `POST /api/v1/invites/redeem` `{code}` | signed in (not with a key) | → `{status: "redeemed" \| "already", drive: {quota}}`; 404 unknown, 410 revoked, expired or used up. The `/invite` page sends it |
+| `/invite#<code>` | browser | an invite: sign in (the code waits in the tab's sessionStorage during the sign-in), then it is redeemed and the new space shown |
+| `GET /api/v1/findings[?deleted=1]`, `GET /api/v1/findings/text/<path>` | staff (session or key) | the files under `s/report/` (bug write-ups, plans, notes: `src/findings.ts`), newest first; one as text (text files up to 2 MB, with its ETag) |
+| `/drive`, `/reports`, `/findings`, `/account` | browser | the drive, reports (with project settings), findings (staff: search the `s/report/` files) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
+| `/samples` | anyone | the sample asset catalog to browse, search and filter, with a live 3D view of an asset (`src/samples.ts`; its scripts from `/samples/lib/`, built with the Worker, so its own content-security policy) |
+| `GET /api/v1/catalog/assets?kind&source&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count` | anyone | catalog cards (no metadata) → `{items, next, total?}`: `kind` model, material, environment, texture, page or animation, `source` who made it, `status` ok by default (or wip, broken; hidden, pending and all for admins), `tag` repeats (all of them), `not_tag` (none of them), `key` (`<source>/<name>`, up to 100), `q` in the label or name, or a whole tag or facet value (`q=gothic` finds `style:gothic`), `order` name, created, size, triangles (`-` for descending), `limit` up to 100 (50), `cursor` the `next` of the last page, `count=1` adds the number of matches |
+| `GET /api/v1/catalog/assets/<source>/<name>`, `…/files` | anyone | one asset with its metadata, files (the default first), tags, parts (the textures in its file) and links (`uses`, `used_by`); or only its files |
+| `GET /api/v1/catalog/parts?kind&role&asset&q&status&cursor&limit&count` | anyone | what is inside the assets' files, across assets → `{items, next, total?}`: `kind` texture (the default), `role` a material slot (baseColor, normal, metallicRoughness, occlusion, emissive, extension), `asset` one asset's key, `q` in the part's name, of `ok` assets by default; each with its asset's label, kind, licence and terms; by asset, in the order written; paged like the list |
+| `GET /api/v1/catalog/tags?prefix&kind&source&status&order&limit` | anyone | the tags in use → `{items: [{tag, n}], facets}`: `n` the number of assets (`ok` by default) with it, the most used first (`order=tag`: by tag), `prefix` (`style:` gives a facet's values), `limit` up to 1000 (100); `facets` each facet's values (`null`: any slug, like `rig:`) |
+| `GET /api/v1/catalog/summary` | anyone | counts of the `ok` assets per kind and source, of all per status, and the sources' labels (the `/samples` tabs) |
+| `POST /api/v1/catalog/assets` `{assets: [...]}` | admin token | up to 100 assets with their files, tags and parts (up to 500), in one D1 batch: a new asset (with the `id` sent, if any), or its row updated (id and created stay) and its files, tags and parts replaced; `links: [{relation, asset}]` replaces its outgoing links (left as they are without it; the asset must exist or be in the request); derives `key`, `files_main` and the tag rows. Checked as `src/catalogRules.ts` says; a 400 names the field |
+| `DELETE /api/v1/catalog/assets/<source>/<name>` | admin token | removes the asset with its files, tags, parts and its links both ways, in one batch |
+| `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
 | `PUT /api/v1/buckets/<samples\|e2e>/<path>` + `x-content-sha256` | staff | write-once upload to the samples / e2e snapshot bucket (R2 serves them on `SAMPLES_URL` / `E2E_URL`); e2e paths are `blobs/<sha256><ext>` |
 | `POST /api/v1/buckets/<samples\|e2e>/missing` `{paths}` | staff | which of up to 500 paths are not there yet |
 
+Errors, everywhere in the API: `{code, message, data}` with the HTTP status as `code` (teenybase's shape; our routes throw
+an `HTTPException` or, for a catalog 404 that may be cached, build the same body).
+
 | Prefix | Lifetime | Overwrite | Path |
 |---|---|---|---|
 | `s` | until deleted | owner | `s/<slug>/…` |
-| `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>` |
+| `a` | permanent | never (`x-content-sha256` required) | `a/<hash8>/<name>`; a folder `a/<id>/<path>` (below) |
 | `b` | until cleaned up | owner | `b/<repo>/<pr or sha>/…` |
 | `p` | permanent | owner | `p/<name>/…` |
 
 The first segment (`b`: `<repo>/<ref>`) belongs to whoever uploads there first; `d/<handle>` belongs to the user with
 that username (it can't be changed). Roles (`member`, `staff`, `admin`) are set by an admin on `users.role`.
+
+## The catalog's queries
+
+Each endpoint query reads an index of `threepipe_assets` (teenybase.ts), checked with `EXPLAIN QUERY PLAN` in local D1 on a copy
+of the production catalog (5,897 assets, 2026-12-07; the parts and source queries on its migration to 4,717 assets and
+1,319 parts, 2026-12-10):
+
+| Query | Index |
+|---|---|
+| a list by name, with `kind` / `source` / neither (and each next page) | (`kind`, `status`, `name`, `key`) / (`source`, `status`, `name`, `key`) / (`status`, `name`, `key`), in order: a page stops after `limit` rows |
+| a list by created, with `kind` | (`kind`, `status`, `created`, `key`), in order |
+| by created with `source`, or by size or triangles | the index of the filters, then the matching rows sorted |
+| `tag`, `not_tag` | the list's index, each row checked against the tag's assets from (`tag`, `asset`) of `threepipe_asset_tags` |
+| `key` | the unique index on `key` |
+| `q` | the list's index; label and name compared on the rows it gives (no text index until teenybase has FTS); its tags from (`tag`, `asset`), one lookup per facet |
+| the tags | (`tag`, `asset`) of `threepipe_asset_tags`, a range of it with `prefix`, each tag's assets by `key` for the status; the whole index without a prefix (edge-cached, purged on write) |
+| `count=1` | the same filters, a covering index for `kind` / `source` / `status` alone |
+| `status=all` | no index: the whole table, sorted (admin use) |
+| an asset, its files, tags, parts, links | (`source`, `name`); files (`asset`) and parts (`asset`, `kind`) in the order written; tags (`asset`, `tag`); links both ways |
+| the parts with `role` / without / with `asset` (and each next page) | (`kind`, `role`, `asset`) / (`kind`, `asset`) / (`kind`, `asset`), in order (rowid ends each index: a page continues after (`asset`, rowid)); each part's asset by `key` |
+| the summary | covering indexes read once each: (`kind`, `status`, …), (`source`, `status`, …), (`status`, …) |
+
+Responses are built by `catalogJson()` (`src/catalog.ts`): `public, max-age=60` and any origin. The edge cache (the `catalog`
+cache tag, purged after a write) and the anonymous read rate limit attach there.
 
 ## Projects and reports
 
@@ -146,14 +205,23 @@ with the admin token) with `user_id` and any of `drive_quota` (bytes), `projects
 empty keeps the role's limit, and `note` says why. Users can't read or change the table (it is not in `users`, whose
 rows they can edit).
 
+Invites (`src/invites.ts`) set `drive_quota` the same way: staff and admins make one on `/account` (or
+`POST /api/v1/invites`) and send its link, `/invite#<code>`. Whoever signs in with it, a new account or one made before,
+gets the invite's quota (10 GB unless set otherwise) in their `user_limits` row; the other columns stay, and `note` gets
+`invite <id>`. It only raises: a user whose role or own row gives more keeps that. Each account takes one of the invite's
+`uses`, however often it opens the link (`invite_uses`); the seat and the quota are taken in one D1 batch, so two people
+can't both get the last seat. Only the code's hash is stored. The quota is then the user's own: a later change of
+`DRIVE_QUOTA` does not change it.
+
 | What | Limit |
 |---|---|
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
 | Many files in one upload (`POST`, s/ b/ p/) | 40 MB and 500 files per request |
 | Files in one drive item | 500 |
+| An `a/` folder | 5000 files, a manifest of 1 MB; 90 MB per file |
 | `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
-| Drive quota | 1 GB members, 50 GB staff and admins |
+| Drive quota | 5 GB members, 10 GB invited, 50 GB staff and admins |
 | Signed drive URL | 1 hour by default, up to 7 days |
 | Listing a folder | 1000 folders and 1000 items |
 | Access key / app key | 30 days / 24 hours |
@@ -173,17 +241,20 @@ through. `enforce` answers it with `429`, `Retry-After: 60` and `no-store`.
 
 | Binding | Counts | Per | Limit / minute |
 |---|---|---|---|
-| `FILES_RL` | the files host | IP (an IPv6 /64) | 600 |
+| `FILES_RL` | the files host, and asset links (`/api/v1/assets/...`) | IP (an IPv6 /64) | 600 |
 | `PUBLIC_DB_RL` | anonymous requests to `/api/` (the table API, the catalog) | IP | 120 |
 | `USER_RL` | signed-in requests to `/api/` (cookie or key) | user | 600 |
 | `STAFF_RL` | staff and admins, after their `USER_RL` | user | 5400 (6000 in all) |
-| `AUTH_RL` | sign-in (`/auth/oauth/*`), `POST /api/v1/access/key` (as well as the above) | IP | 20 |
+| `AUTH_RL` | sign-in (`/auth/oauth/*`), `POST /api/v1/access/key`, `POST /api/v1/invites/redeem` (as well as the above) | IP | 20 |
 | `REPORT_RL` | `POST /api/v1/projects/<slug>/reports` (as well as the above) | user, or IP | 10 |
 
 ## Uploading from the repository
 
 - `npm run cloud:upload -- <file or folder> <remote path>`: any file or folder (skips dotfiles, `node_modules` and what
   `.gitignore` excludes). `drive:/<folder>/` as the remote path makes it one private item in that folder of your drive.
+- `npm run cloud:upload -- <folder> a/ --folder`: the folder as one permanent `a/` folder (declares its manifest, uploads
+  the files the cloud does not have yet, many per request) and prints its URL, `https://files.threepipe.org/a/<id>/`.
+  Run again, it uploads only what is missing: nothing once the folder is complete.
 - `npm run cloud:upload-preview -- pr-<n>`: uploads an already built tree (run `npm run build:all` first; that one only
   builds) to `b/threepipe/pr-<n>/` and prints the link.
 
@@ -218,7 +289,15 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 - R2 key = the URL path. Owner, deletion and visibility are in the object's custom metadata, so serving is one
   R2 read and never touches D1 (`src/files.ts`). HTML and SVG get a `sandbox` CSP.
   A `.md` file opened in a browser renders to a page that runs no script (`src/markdown.js`, from ij-share; up to
-  2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw.
+  2 MB); curl and agents get the file as it is, and `?raw=1` shows it raw. A video in it plays: `![caption](clip.mp4)`
+  or a raw `<video>`. A video (`.mp4 .m4v .webm .mov`) opened in a browser gets a player page the same way
+  (`src/video.js`, from ij-share); its `<video>`, curl and `?raw=1` get the file.
+- One byte range per request (a video seeking, a resumed download): checked against the size before R2 is read
+  (`src/range.ts`), `206` with `content-range`, `416` with `bytes */<size>` for a range past the end, several ranges or
+  a malformed one (R2 would answer those with the whole object). The read is pinned to the version the size is of
+  (`If-Match` its ETag), and evaluated again when an upload replaced the file in between. An `If-Range` that is not the
+  current ETag gets the whole file. Deployed, the edge cache answers ranges of public files itself, from the whole file
+  it stores (below).
 - Drive (`src/drive.ts`): each upload is an item, R2 keys `d/<handle>/<item id>/<name at upload | relative path>`
   that never change; folders and names are D1 labels (rename/move = one row; a path is one recursive query). A private
   item is read through `files…/t/<exp>.<hmac>/d/<handle>/<item>/…` (covers the whole item, so relative files load; no
@@ -229,6 +308,19 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   and deletion are on the R2 object. Folders go many files per request (`POST`, multipart), like ij-share. A link's
   `last_used` is written at most once a day. Nothing expires: `s/`, `b/` and `p/` stay until deleted (until
   2026-12-04 shares expired after 7 days, and an R2 rule removed `s/` after 30; both are gone).
+- `a/` folders (`src/assetFolders.ts`): a sealed, content-addressed folder of files that belong together (a glTF with its
+  textures, an OBJ with its MTL, a 3D tileset). Its manifest is the sorted lines `<path>\t<sha256>\t<size>\n` (sorted by
+  the UTF-8 bytes of the path; paths NFC, checked like every upload path); its id the first 16 hex of the manifest's
+  sha256; its files `a/<id>/<path>`, the source's layout. The client declares the manifest (`POST /api/v1/uploads/a/`),
+  then uploads the files it lists. The manifest is the folder's row in `scopes` (scope `a/<id>`, owner who declared it,
+  column `manifest`), so every folder request reads it with the user in the one D1 query, and a new folder is one
+  insert; no row per file. Sealed: a path outside the manifest is refused, every file must have the manifest's size and
+  sha256, nothing is written over (R2 `If-None-Match: *`). Anyone signed in may upload a missing file of a declared
+  folder (only the manifest's bytes go in). Declaring the same manifest again lists what is missing (an R2 list per 1000
+  files). An id has 16 hex characters (`ASSET_FOLDER_ID_HEX`, 64 bits: two folders share one with a chance of about
+  n²/2^65, 3e-8 at a million folders), an `a/` file's short hash 8, so a file and a folder never share a prefix. A
+  staff removal writes a tombstone at every path of the manifest (uploaded or not), 2000 per request
+  (`ASSET_FOLDER_REMOVE_BATCH`; `remaining` says how many are left: DELETE again), and purges the tag `a/<id>` each time.
 - `files` (D1) lists the files of drive items (quota, item listing) and the staff buckets.
 - Deleting writes a tombstone object at the path (410). Drive items are deleted for real.
 - Edge cache (Workers Cache, `cache` in `wrangler.jsonc`, deployed only: `teeny dev` has none): Cloudflare serves a stored
@@ -238,17 +330,19 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
 
   | What | Browser (`Cache-Control`) | Edge (`Cloudflare-CDN-Cache-Control`) | `Cache-Tag` |
   |---|---|---|---|
-  | `a/` files | a year, immutable | the same | `a/<hash>/<name>` |
+  | `a/` files | a year, immutable | the same | `a/<hash>/<name>`; a folder's files `a/<id>` |
   | `s/ b/ p/` files | `public, max-age=60` | `max-age=60` | the scope: `s/<slug>`, `p/<name>`, `b/<repo>/<ref>` |
   | a 404 or 410 there | `no-store` | `max-age=60` | the scope |
   | `d/`, `t/` (drive) | `private` | not stored | |
-  | `.md` files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page) | | |
+  | `.md` and video files | + `Vary: Accept, Sec-Fetch-Dest` (a browser gets the rendered page or the player), drive files too | `no-store` for an answer decided by the User-Agent (an HTML `Accept`, no `Sec-Fetch-Dest`) | |
+  | the rendered `.md` page, the video player page | `private, no-cache`, `Vary: Accept, Sec-Fetch-Dest, User-Agent` | not stored | |
+  | a `Range` (`206`, `416`) | the file's; a `416` `private` | never stored: the edge asks the Worker for the whole file without the `Range`, stores that and slices it | |
   | catalog reads (`/api/v1/table/threepipe_asset*`, anonymous) | `public, max-age=60` | `max-age=86400, stale-while-revalidate=3600` | `catalog` |
   | everything else without its own `Cache-Control` | `private` | not stored | |
 
   A catalog write purges `catalog`, except writes with the admin token: the importer writes in batches, and calls
   `POST /api/v1/catalog/purge` (the admin token, or a signed-in admin) once at the end. Cloudflare allows 5 purges a minute
   (a burst of 25) per account for Workers Cache, so uploads and deletes don't purge: a changed file shows within a
-  minute. Only a staff removal of an `a/` file (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
+  minute. Only a staff removal of an `a/` file or folder (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
 - Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).
   Access and app keys are checked against their link on our routes and can't use teenybase's; app keys only the drive.
