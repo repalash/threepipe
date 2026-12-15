@@ -170,7 +170,9 @@ void main() {
     // the end of the ray in sample index; samples past it (outside the crop, a clip plane or an opaque mesh) are not read
     float kEnd = (bounds.y - bounds.x) / dt - offset;
     int steps = int(clamp(floor(kEnd) + 1.0, 0.0, float(VOLUME_MAX_STEPS)));
-    if (steps == 0) discard; // shorter than half a step: no sample
+    #if VOLUME_MODE != 4
+    if (steps == 0) discard; // shorter than half a step: no sample (an isosurface searches from the entry, below)
+    #endif
     vec3 dirN = normalize(dirTex);
     // the ray parameter of sample k, for the intersection clip planes
     #define VOL_T(k) (bounds.x + (offset + (k)) * dt)
@@ -229,19 +231,24 @@ void main() {
 
     #elif VOLUME_MODE == 4 // isosurface: the first crossing between a sample and the next one (or the end of the ray)
     vec3 base = uvw;
-    float prevV = volValue(uvw);
+    // the pairs: from the entry of the ray (k = -offset) to the first sample, then from each sample to the next, the
+    // last one to the end of the ray: a crossing before the first sample is found too
+    float prevV = volValue(startTex);
     bool hit = false;
-    for (int i = 0; i < VOLUME_MAX_STEPS; i++) {
-        if (i >= steps) break;
-        float kNext = min(float(i) + 1.0, kEnd);
-        if (kNext <= float(i)) break;
+    for (int i = 0; i < VOLUME_MAX_STEPS + 1; i++) {
+        if (i > steps) break;
+        float ka = i == 0 ? -offset : float(i - 1);
+        float kNext = min(float(i), kEnd);
+        if (kNext <= ka) {
+            if (i == 0) continue; // the entry is the first sample
+            break;
+        }
         vec3 next = base + stepTex * kNext;
         float v = volValue(next);
         // the parts of the pair outside the clipped interval of the intersection planes (empty without them), in
         // order: [i, min(kNext, c0)] and [max(i, c1), kNext]. Only those are searched for the crossing.
         float c0 = (clipped.x - bounds.x) / dt - offset;
         float c1 = (clipped.y - bounds.x) / dt - offset;
-        float ka = float(i);
         for (int part = 0; part < 2; part++) {
             float pa = ka, pb = kNext;
             if (c0 < c1) {
