@@ -9,14 +9,11 @@ import {
     ICamera,
     IMaterialEventMap,
     IObject3D,
-    getOrCall,
     IUniform,
     Material,
-    Matrix4,
     Matrix3,
     NormalBlending,
     Object3D,
-    Plane,
     onChange,
     Scene,
     iMaterialCommons,
@@ -48,18 +45,14 @@ import {
 import {TransferFunction} from './TransferFunction'
 import {VolumeData} from './VolumeData'
 import {defaultVolumePresetName, volumePresets} from './library'
-import {MinMaxBlocks} from './derived/MinMaxBlocks'
-import {EmptySpaceMap} from './derived/EmptySpaceMap'
-import {GradientField, gradientMaxLength} from './derived/GradientField'
-import {LightVolume} from './derived/LightVolume'
-import {AmbientOcclusionVolume} from './derived/AmbientOcclusionVolume'
-import type {VolumeKernelHooks, VolumeOpacityParams} from './derived/opacityParams'
+import {gradientMaxLength} from './derived/GradientField'
+import {VolumeDerivedFields} from './derived/VolumeDerivedFields'
 import {VolumeDepthMaterial} from './VolumeDepthMaterial'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
-import {findShadowLight, lightDirectionInTexture} from './lighting'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
 import samplingGLSL from './shaders/sampling.glsl'
+import classifyGLSL from './shaders/classify.glsl'
 
 /**
  * How samples along a ray become a pixel.
@@ -94,30 +87,16 @@ export interface VolumeDerivedContext {
 
 /**
  * A material extension of a {@link VolumeMaterial}. One that replaces `volSample` or `volClassify` (it defines
- * `VOL_CUSTOM_SAMPLE` or `VOL_CUSTOM_CLASSIFY` and the function in its `parsFragmentSnippet`) gives the same functions
- * in `volumeKernelSnippet`, so the shadow and ambient occlusion volumes see the opacity the march draws: the code is
- * the same (`volumeMap` and `transferMap` are the field and the transfer function there too), and it reads the
- * extension's `extraUniforms`, which the kernels share. Without it, shadows and ambient occlusion are not drawn for the
- * material. The volumes are built again when the snippet or a uniform value changes.
+ * `VOL_CUSTOM_SAMPLE` or `VOL_CUSTOM_CLASSIFY` and the function in its `parsFragmentSnippet`, see
+ * `shaders/classify.glsl`) sets `lightingKernels` when that code also works in the kernels that build the shadow and
+ * ambient occlusion volumes: it uses only the names of classify.glsl and sampling.glsl (`volumeMap`, `transferMap`,
+ * `uValueMap`, `volReconstruct`, `volClassifyTransfer`...) and its own uniforms. The kernels then get its snippet,
+ * `extraUniforms` and `extraDefines` (through the core `MaterialExtender`, without `isCompatible`), and are built again
+ * when a value of its uniforms changes. Without it, shadows and ambient occlusion are not drawn for the material: they
+ * would not match the volume drawn.
  */
 export interface VolumeMaterialExtension extends MaterialExtension {
-    volumeKernelSnippet?: string | (() => string)
-}
-
-// a key of uniform values, for the cache of the lighting fields
-function uniformsKey(uniforms: Record<string, IUniform>) {
-    const v = (x: any): string => x === null || x === undefined ? '' :
-        typeof x === 'number' || typeof x === 'boolean' || typeof x === 'string' ? String(x) :
-            x.isTexture ? x.uuid + '@' + x.version :
-                typeof x.toArray === 'function' ? x.toArray().join(' ') :
-                    Array.isArray(x) ? x.map(v).join(' ') : JSON.stringify(x)
-    return Object.keys(uniforms).sort().map(k => k + '=' + v(uniforms[k]?.value)).join(';')
-}
-
-function hashCode(s: string) {
-    let h = 0
-    for (let i = 0; i < s.length; i++) h = Math.imul(31, h) + s.charCodeAt(i) | 0
-    return h
+    lightingKernels?: boolean
 }
 
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
@@ -178,23 +157,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      */
     dispose(force = true): this {
         if (!force && this.userData.disposeOnIdle === false) return this
-        // the maps are made again when drawn. (the @onChange callbacks also run while the fields are initialized)
-        if (this._emptySpace) {
-            for (const m of this._emptySpace.values()) m.dispose()
-            this._emptySpace.clear()
-        }
-        for (const v of this._lightVolumes.values()) v.dispose()
-        for (const v of this._aoVolumes.values()) v.dispose()
-        this._lightVolumes.clear()
-        this._aoVolumes.clear()
+        // the fields are made again when drawn
+        this._derived.dispose()
         this._gbufferMaterial?.dispose()
         this._gbufferMaterial = undefined
         this._depthMaterial?.dispose()
         this._depthMaterial = undefined
-        if (this._fieldDisposeListeners) {
-            for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
-            this._fieldDisposeListeners.clear()
-        }
         // the drawn field is recorded again (and listened to) when the material is drawn again
         if (this._lastField) {
             this._lastField.events.removeEventListener('update', this._lastFieldChanged)
@@ -266,6 +234,22 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     private _unpackExtension?: MaterialExtension
     // the field last drawn, for the range defaults and resetRange
     private _lastField?: VolumeData
+    /**
+     * The fields built for this material (skip maps, light and occlusion volumes). Made before the settings, whose
+     * change callbacks run while they are initialized.
+     * @internal
+     */
+    readonly _derived = new VolumeDerivedFields(this)
+
+    /**
+     * A field was disposed: it is no longer the one last drawn.
+     * @internal
+     */
+    _fieldDisposed(field: VolumeData) {
+        if (this._lastField !== field) return
+        field.events.removeEventListener('update', this._lastFieldChanged)
+        this._lastField = undefined
+    }
 
     /**
      * Name of the field of the volume this material shows, a key of {@link VolumeObject.fields} (as a USD field
@@ -532,43 +516,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      */
     interactive = false
 
-    // one map per field (a shared material can draw several)
-    private _emptySpace = new Map<VolumeData, EmptySpaceMap>()
-    // the shadow volume of each volume object (it depends on the object's transform), the occlusion volume of each field
-    private _lightVolumes = new Map<IObject3D, LightVolume>()
-    private _aoVolumes = new Map<VolumeData | IObject3D, AmbientOcclusionVolume>()
-    // the shadow light of each volume object (none: no shadow, as for a light at its centre); set by updateDerived
-    private _shadowLights = new Map<IObject3D, {type: number, index: number} | null>()
-    // the occlusion entry each object was last built with (_aoKey)
-    private _aoActiveKeys = new WeakMap<IObject3D, VolumeData | IObject3D>()
-    // the per-field caches are freed when their field is disposed (a field replaced on an object, a new generated volume)
-    private _fieldDisposeListeners = new Map<VolumeData, () => void>()
 
-    private _watchField(field: VolumeData) {
-        if (this._fieldDisposeListeners.has(field)) return
-        const listener = () => {
-            field.events.removeEventListener('dispose', listener)
-            this._fieldDisposeListeners.delete(field)
-            this._emptySpace.get(field)?.dispose()
-            this._emptySpace.delete(field)
-            this._aoVolumes.get(field)?.dispose()
-            this._aoVolumes.delete(field)
-            if (this._lastField === field) {
-                field.events.removeEventListener('update', this._lastFieldChanged)
-                this._lastField = undefined
-            }
-        }
-        field.events.addEventListener('dispose', listener)
-        this._fieldDisposeListeners.set(field, listener)
-    }
-    private _lightingVersion = 0
 
     constructor(parameters?: {field?: VolumeData, mode?: VolumeRenderMode, preset?: string}) {
         super()
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader: samplingGLSL + '\n' + fragmentShader,
+            fragmentShader: samplingGLSL + '\n' + classifyGLSL + '\n' + fragmentShader,
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
@@ -636,6 +591,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (parameters?.field) this.field = parameters.field
         // an explicit preset also sets its range (the CT presets are in HU); the default one stretches over the field
         this.setPreset(parameters?.preset ?? defaultVolumePresetName, !!parameters?.preset)
+        // a volume that no longer uses this material: its light and occlusion volumes go
+        this.addEventListener('removeFromMesh' as any, (e: any) => e.object && this._derived.release(e.object))
         this._constructed = true
         this._definesChanged()
     }
@@ -781,17 +738,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
 
     private _blockSizeChanged() {
         // (the @onChange callbacks also run while the fields are initialized)
-        if (this._emptySpace) {
-            for (const m of this._emptySpace.values()) m.dispose()
-            this._emptySpace.clear()
-        }
+        this._derived?.resetBlocks()
         this.setDirty({change: 'skipBlockSize'})
     }
 
     /**
      * Texture value to transfer function coordinate (`t * x + y`) for the field and {@link range}.
      */
-    private _valueMap(field: VolumeData): [number, number] {
+    /** @internal */
+    _valueMap(field: VolumeData): [number, number] {
         const [t0, t1] = field.textureRange
         const [r0, r1] = this.effectiveRange(field)
         const span = r1 - r0 || 1
@@ -801,43 +756,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     /**
      * {@link isoValue} on the transfer function coordinate.
      */
-    private _isoCoordinate(field: VolumeData) {
+    /** @internal */
+    _isoCoordinate(field: VolumeData) {
         const [r0, r1] = this.effectiveRange(field)
         return (this.isoValue - r0) / (r1 - r0 || 1)
     }
 
-    private _usesEmptySpaceMap() {
-        return this.mode === 'composite' || this.mode === 'xray' || this.mode === 'iso'
-    }
 
-    private _usesMinMax() {
-        return this.emptySpaceSkipping && this.mode !== 'average'
-    }
 
-    private _blocks(field: VolumeData) {
-        const minMax = MinMaxBlocks.of(field, this.skipBlockSize, this._cubic() ? 2 : 1)
-        let emptySpace = this._emptySpace.get(field)
-        if (emptySpace && emptySpace.minMax !== minMax) {
-            emptySpace.dispose()
-            emptySpace = undefined
-        }
-        if (!emptySpace) {
-            emptySpace = new EmptySpaceMap(minMax)
-            this._emptySpace.set(field, emptySpace)
-            this._watchField(field)
-        }
-        return {minMax, emptySpace}
-    }
 
-    // what counts as empty for the current settings; the map is invalidated when it changes
-    private _setEmptySpaceParams(field: VolumeData, emptySpace: EmptySpaceMap) {
-        emptySpace.setParams({
-            mode: this.mode === 'iso' ? 'iso' : 'transfer',
-            valueMap: this._valueMap(field),
-            iso: this._isoCoordinate(field),
-            transferTexture: this.transferFunction.texture,
-        })
-    }
 
     /**
      * Builds the GPU maps the march uses ({@link emptySpaceSkipping}, {@link gradientTexture}), spending at most
@@ -851,227 +778,60 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         // as the march sets it before drawing (another material sharing the field may draw it with another filter)
         detectFloatFiltering(renderer)
         field.interpolate = this.interpolate
-        let spent = 0
-        spent += this._updateLighting(renderer, budget, field, context)
-        if (this._usesMinMax()) {
-            const {minMax, emptySpace} = this._blocks(field)
-            spent += minMax.update(renderer, budget - spent)
-            if (this._usesEmptySpaceMap() && minMax.ready) {
-                this._setEmptySpaceParams(field, emptySpace)
-                if (budget - spent > 0) spent += emptySpace.update(renderer, budget - spent)
-            }
-        }
-        if (this.gradientTexture && budget - spent > 0) spent += GradientField.of(field).update(renderer, budget - spent)
-        return spent
+        return this._derived.update(renderer, budget, field, context)
     }
 
     /**
      * Rebuild the maps of {@link updateDerived}, including those cached on the field.
      */
     invalidateDerived() {
-        for (const [field, map] of this._emptySpace) {
-            map.invalidate()
-            field.invalidateDerived()
-        }
-        for (const v of this._lightVolumes.values()) v.invalidate()
-        for (const v of this._aoVolumes.values()) v.invalidate()
+        this._derived.invalidate()
         this._field?.invalidateDerived()
     }
 
-    /**
-     * The `volSample` and `volClassify` hooks of the material's extensions for the lighting kernels: undefined when no
-     * extension replaces them, null when one does without a {@link VolumeMaterialExtension.volumeKernelSnippet} (the
-     * shadow and occlusion volumes are then not built: they would not match what is drawn).
-     */
-    private _kernelHooks(): VolumeKernelHooks | null | undefined {
-        const hookNames = ['VOL_CUSTOM_SAMPLE', 'VOL_CUSTOM_CLASSIFY'] as const
-        const defines: Record<string, number> = {}
-        const exts = (this.materialExtensions ?? []).filter(e => {
-            let any = false
-            for (const k of hookNames) if (getOrCall(e.extraDefines?.[k])) {
-                defines[k] = 1
-                any = true
-            }
-            return any
-        }) as VolumeMaterialExtension[]
-        if (!exts.length) return undefined
-        if (exts.some(e => !getOrCall(e.volumeKernelSnippet))) {
-            if (!this._hooksWarned) console.warn('VolumeMaterial: an extension replaces volSample or volClassify without a volumeKernelSnippet: shadows and ambient occlusion are not drawn', this.name)
-            this._hooksWarned = true
-            return null
-        }
-        const uniforms: Record<string, IUniform> = {}
-        for (const e of exts) for (const [name, u] of Object.entries(e.extraUniforms ?? {})) uniforms[name] = getOrCall(u) as IUniform
-        const snippet = exts.map(e => getOrCall(e.volumeKernelSnippet)!).join('\n')
-        return {snippet, uniforms, defines, key: snippet.length + ':' + hashCode(snippet) + ':' + uniformsKey(uniforms)}
-    }
-    private _hooksWarned = false
 
-    private _opacityParams(field: VolumeData, object?: IObject3D, renderer?: WebGLRenderer): VolumeOpacityParams {
-        return {
-            clip: object && renderer ? this._textureClipPlanes(object, renderer) : undefined,
-            source: field.texture,
-            transferTexture: this.transferFunction.texture,
-            valueMap: this._valueMap(field),
-            mode: this.mode === 'iso' ? 'iso' : 'transfer',
-            iso: this._isoCoordinate(field),
-            density: this.density,
-            unitScale: this._unitScale(field),
-            samplingDefines: this._samplingDefines(field),
-            filter: field.linearFor(this.interpolate) ? 'linear' : 'nearest',
-            cropMin: [this.cropMin.x, this.cropMin.y, this.cropMin.z],
-            cropMax: [this.cropMax.x, this.cropMax.y, this.cropMax.z],
-            hooks: this._kernelHooks() ?? undefined,
+    /**
+     * The values of the uniforms of classify.glsl for a field: those the march draws with ({@link onBeforeRender}) and
+     * the lighting kernels read ({@link _opacityParams}), from one place.
+     */
+    /** @internal */
+    _classifyValues(field: VolumeData | undefined): Record<string, any> {
+        const values: Record<string, any> = {
+            transferMap: this.transferFunction.texture,
+            uCropMin: this.cropMin.clone(),
+            uCropMax: this.cropMax.clone(),
         }
+        if (field) {
+            values.volumeMap = field.texture
+            values.uValueMap = new Vector2(...this._valueMap(field))
+        }
+        return values
     }
+
 
     /**
      * The distance over which the transfer function opacity applies, in field units ({@link opacityUnitDistance}).
      */
-    private _opacityUnit(field: VolumeData) {
+    /** @internal */
+    _opacityUnit(field: VolumeData) {
         return this.opacityUnitDistance > 0 ? this.opacityUnitDistance : Math.min(...field.spacing)
     }
 
-    /**
-     * Length of one texel of the field's texture along each axis, in opacity unit distances.
-     */
-    private _unitScale(field: VolumeData): [number, number, number] {
-        const unit = this._opacityUnit(field)
-        const p = field.physicalSize
-        const t = field.textureSize
-        return [p[0] / t[0] / unit, p[1] / t[1] / unit, p[2] / t[2] / unit]
-    }
 
-    private _usesShadows() {
-        return this.shading !== 'none' && this.shadows
-    }
 
-    private _usesAO() {
-        return this.shading !== 'none' && this.ambientOcclusion
-    }
 
-    /**
-     * Picks the shadow light and builds the light and ambient occlusion volumes.
-     */
-    private _updateLighting(renderer: WebGLRenderer, budget: number, field: VolumeData, context: VolumeDerivedContext): number {
-        let spent = 0
-        this._lightingPending = false
-        const object = context.object
-        if (object) this._shadowLights.set(object, null)
-        // hooks the kernels cannot follow: no shadow or occlusion volume (drawn without them)
-        if (this._kernelHooks() === null) return spent
-        if (this._usesShadows() && context.scene && object) {
-            const found = findShadowLight(context.scene, context.camera)
-            const dir = found && lightDirectionInTexture(found.light, object, this._boxSize(object))
-            // a light at the centre of the volume has no direction to sweep along: it is drawn without shadows
-            if (found && dir && dir.lengthSq() > 1e-12) {
-                this._shadowLights.set(object, {type: found.type, index: found.index})
-                let lv = this._lightVolumes.get(object)
-                if (!lv) this._lightVolumes.set(object, lv = new LightVolume())
-                lv.setParams({
-                    ...this._opacityParams(field, object, renderer),
-                    lightDirection: dir,
-                    sourceSize: field.textureSize,
-                    scale: this.lightingResolution,
-                })
-                const v = lv.version
-                if (budget - spent > 0) spent += lv.update(renderer, budget - spent)
-                if (lv.version !== v) this._lightingVersion++
-                if (!lv.ready) this._lightingPending = true
-            }
-        }
-        if (this._usesAO()) {
-            const key = this._aoKey(object, field, renderer)
-            // the entry built (and drawn) for the object now, for _lightingPendingFor (which has no renderer)
-            if (object) this._aoActiveKeys.set(object, key)
-            let ao = this._aoVolumes.get(key)
-            if (!ao) {
-                this._aoVolumes.set(key, ao = new AmbientOcclusionVolume())
-                this._watchField(field)
-            }
-            ao.setParams({
-                ...this._opacityParams(field, object, renderer),
-                sourceSize: field.textureSize,
-                dataSize: [field.xLength, field.yLength, field.zLength],
-                scale: this.lightingResolution,
-                radius: this.aoRadius,
-            })
-            const v = ao.version
-            if (budget - spent > 0) spent += ao.update(renderer, budget - spent)
-            if (ao.version !== v) this._lightingVersion++
-            if (!ao.ready) this._lightingPending = true
-        }
-        return spent
-    }
 
-    private _lightingPending = false
 
-    // the lighting fields of one volume object are still being built (one not updated yet is too)
-    private _lightingPendingFor(object: IObject3D, field: VolumeData) {
-        if (this._kernelHooks() === null) return false // not built
-        if (this._usesShadows()) {
-            if (!this._shadowLights.has(object)) return true
-            if (this._shadowLights.get(object) && !this._lightVolumes.get(object)?.ready) return true
-        }
-        if (this._usesAO()) {
-            // the entry of the last build for the object: a per object entry left from clipping is not the one drawn
-            const key = this._aoActiveKeys.get(object)
-            const ao = this._aoVolumes.get(key === object || key === field ? key : field)
-            if (!ao?.ready) return true
-        }
-        return false
-    }
 
-    // local clipping is on for this material: the clip planes cut the volume (three.js applies them per object)
-    private _clipActive(renderer?: WebGLRenderer) {
-        if (!renderer || !this.clipping) return false
-        // the global planes of the renderer, and the planes of the material with local clipping
-        return !!renderer.clippingPlanes?.length || renderer.localClippingEnabled && !!this.clippingPlanes?.length
-    }
 
-    /**
-     * The clip planes of the material in the texture coordinates of the volume (0..1 over the box), so the lighting
-     * fields leave out what the march leaves out. Undefined without local clipping.
-     */
-    private _textureClipPlanes(object: IObject3D, renderer: WebGLRenderer): VolumeOpacityParams['clip'] {
-        if (!this._clipActive(renderer)) return undefined
-        object.updateWorldMatrix(true, false)
-        const size = this._boxSize(object)
-        // texture coordinate -> world: the box is centred on the object, size `size`
-        const toWorld = new Matrix4().copy(object.matrixWorld).multiply(new Matrix4().makeScale(size.x, size.y, size.z))
-            .multiply(new Matrix4().makeTranslation(-0.5, -0.5, -0.5))
-        const toTexture = toWorld.clone().invert()
-        const planes: number[] = []
-        const add = (list: Plane[]) => {
-            for (const p of list) {
-                const q = p.clone().applyMatrix4(toTexture)
-                planes.push(q.normal.x, q.normal.y, q.normal.z, q.constant)
-            }
-        }
-        // as three.js: the global planes each cut on their own, then the material's, all of them with clipIntersection
-        const global = renderer.clippingPlanes ?? []
-        add(global)
-        const local = renderer.localClippingEnabled ? this.clippingPlanes ?? [] : []
-        add(local)
-        return {planes, intersection: this.clipIntersection, unionCount: this.clipIntersection ? global.length : global.length + local.length}
-    }
 
-    // the occlusion volume is kept per field, or per object when clip planes cut it (they depend on its transform)
-    private _aoKey(object: IObject3D | undefined, field: VolumeData, renderer?: WebGLRenderer): VolumeData | IObject3D {
-        return object && this._clipActive(renderer) ? object : field
-    }
-
-    private _boxSize(object: IObject3D): Vector3 {
-        const p = (object as any).geometry?.parameters
-        return p && p.width !== undefined ? new Vector3(p.width, p.height, p.depth) : new Vector3(1, 1, 1)
-    }
 
     /**
      * Increments when a lighting field finished building and the image changes ({@link VolumePlugin} then starts
      * the progressive frames again).
      */
     get lightingVersion() {
-        return this._lightingVersion
+        return this._derived.lightingVersion
     }
 
     /**
@@ -1102,19 +862,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      */
     isDerivedPending(object?: Object3D | null): boolean {
         const field = (object ? this.resolveField(object) : undefined) ?? this._lastField ?? this._field
-        if (!field) return false
-        if (this._usesMinMax()) {
-            const {minMax, emptySpace} = this._blocks(field)
-            if (!minMax.ready) return true
-            if (this._usesEmptySpaceMap()) {
-                // the current settings first: a map built for others is not ready (the volume may have had no budget
-                // this frame, so updateDerived did not set them)
-                this._setEmptySpaceParams(field, emptySpace)
-                if (!emptySpace.ready) return true
-            }
-        }
-        if (object ? this._lightingPendingFor(object as IObject3D, field) : this._lightingPending) return true
-        return this.gradientTexture && !GradientField.of(field).ready
+        return !!field && this._derived.isPending(object, field)
     }
 
     /**
@@ -1122,11 +870,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
      * ({@link MinMaxBlocks}, {@link GradientField}) are counted by the field.
      */
     get derivedGpuBytes(): number {
-        let b = 0
-        for (const m of this._emptySpace.values()) b += m.gpuBytes
-        for (const v of this._lightVolumes.values()) b += v.gpuBytes
-        for (const v of this._aoVolumes.values()) b += v.gpuBytes
-        return b
+        return this._derived.gpuBytes
     }
 
     private _rangeChanged() {
@@ -1141,14 +885,16 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
 
     // the B-spline is made from linear lookups: with interpolate off the field is sampled nearest
-    private _cubic() {
+    /** @internal */
+    _cubic() {
         return this.sampling === 'cubic' && this.interpolate
     }
 
     /**
      * The reconstruction of the field the march and the lighting fields use, see shaders/sampling.glsl.
      */
-    private _samplingDefines(field: VolumeData): Record<string, number> {
+    /** @internal */
+    _samplingDefines(field: VolumeData): Record<string, number> {
         const d: Record<string, number> = {}
         if (this._cubic()) {
             d.VOL_CUBIC = 1
@@ -1188,35 +934,12 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.onBeforeRender.call(this, renderer, scene, camera, geometry, object, group)
         const u = this.uniforms as Record<string, IUniform>
         const field = this.resolveField(object)
-        u.uSkipReady.value = 0
-        u.uMinMaxReady.value = 0
-        u.uGradientReady.value = 0
-        u.uLightReady.value = 0
-        u.uAOReady.value = 0
         u.uGradientFactor.value = this.gradientFactor
         u.uAnisotropy.value = this.anisotropy
         u.uRoughness.value = this.roughness
         u.uMultipleScattering.value = this.multipleScattering
         u.uIntensity.value = this.intensity
         u.uSpecular.value = this.specular
-        const lv = this._lightVolumes.get(object as IObject3D)
-        const shadowLight = this._shadowLights.get(object as IObject3D)
-        if (this._usesShadows() && shadowLight && lv?.texture) {
-            u.uLightMap.value = lv.texture
-            u.uLightPerm.value.copy(lv.texturePermutation)
-            u.uLightOffset.value.copy(lv.textureOffset)
-            u.uShadowLightType.value = shadowLight.type
-            u.uShadowLightIndex.value = shadowLight.index
-            u.uLightReady.value = 1
-        }
-        // (none built when the kernels cannot follow the material's hooks; an occlusion built before is not drawn)
-        const ao = field && this._kernelHooks() !== null ? this._aoVolumes.get(this._aoKey(object as IObject3D, field, renderer)) : undefined
-        if (this._usesAO() && ao?.texture) {
-            u.uAOMap.value = ao.texture
-            // about 1.5 voxels of the occlusion volume
-            u.uAOBias.value = 1.5 / Math.max(0.05, this.lightingResolution)
-            u.uAOReady.value = 1
-        }
         if (field) {
             if (field !== this._lastField) this._recordField(field)
             detectFloatFiltering(renderer)
@@ -1227,52 +950,25 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 else delete this.defines.VOL_FETCH_LINEAR
                 this.needsUpdate = true
             }
-            const tex = field.texture
-            u.volumeMap.value = tex
             const [sx, sy, sz] = field.textureSize
             u.uVolumeSize.value.set(sx, sy, sz)
             const [px, py, pz] = field.physicalSize
             u.uPhysicalSize.value.set(px, py, pz)
             u.uOpacityUnit.value = this._opacityUnit(field)
-            // texture value t -> data value d -> transfer function coordinate
-            const [vx, vy] = this._valueMap(field)
-            u.uValueMap.value.set(vx, vy)
             u.uIsoValue.value = this._isoCoordinate(field)
-            if (this._usesMinMax()) {
-                const {minMax, emptySpace} = this._blocks(field)
-                const [gx, gy, gz] = minMax.size
-                u.uBlockGrid.value.set(gx, gy, gz)
-                u.uBlockSize.value = minMax.blockSize
-                u.uOpenEnds.value = minMax.openEnds ? 1 : 0
-                u.uOpenExtent.value.fromArray(field.textureExtent)
-                if (minMax.ready) {
-                    u.uMinMaxMap.value = minMax.texture
-                    u.uMinMaxReady.value = 1
-                }
-                // the settings may have changed since the plugin last built the map (its budget may have run out
-                // before this material): check them here, so a stale map is never used
-                if (this._usesEmptySpaceMap()) this._setEmptySpaceParams(field, emptySpace)
-                if (this._usesEmptySpaceMap() && emptySpace.ready) {
-                    u.uSkipMap.value = emptySpace.texture
-                    u.uSkipReady.value = 1
-                }
-            }
-            if (this.gradientTexture) {
-                const g = GradientField.of(field)
-                if (g.ready) {
-                    u.uGradientMap.value = g.texture
-                    u.uGradientReady.value = 1
-                }
-            }
         }
-        u.transferMap.value = this.transferFunction.texture
+        // the skip maps, gradients, light and occlusion volumes that are ready
+        this._derived.bind(u, object, field)
+        // volumeMap, transferMap, uValueMap, crop: the values the lighting kernels read too
+        for (const [name, value] of Object.entries(this._classifyValues(field))) {
+            if (value?.isVector2 || value?.isVector3) u[name].value.copy(value)
+            else u[name].value = value
+        }
         const box = (geometry as any)?.parameters
         if (box && box.width !== undefined) u.uBoxSize.value.set(box.width, box.height, box.depth)
         const rate = Math.max(0.01, this.interactive ? this.interactiveSamplingRate : this.samplingRate)
         u.uSamplingRate.value = rate
         u.uDensity.value = this.density
-        u.uCropMin.value.copy(this.cropMin)
-        u.uCropMax.value.copy(this.cropMax)
         u.uJitter.value = this.jitter ? 1 : 0
         u.uNormalMatrix.value.copy(object.normalMatrix)
         // the uniforms change per object (field, box, matrices): three.js uploads the uniforms of a material only when
