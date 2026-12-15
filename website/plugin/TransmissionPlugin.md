@@ -50,7 +50,7 @@ Add the plugin before the materials are created (like other plugins with a mater
 | `depth-aware` (default) | the same chain | the cone of the rough surface (GGX) times the distance from the glass to the surface behind it (G-buffer depth) |
 
 - `sigma` (default 1): the standard deviation of the Gaussian of each level, in texels of the level it reads. In `depth-aware` it is a quality setting only: the level is chosen from the exact blur of the chain, so the size of the blur does not depend on it. In `gaussian` it also sets the blur of each level.
-- `thicknessWeight` (default 0, `depth-aware`): adds the path inside the glass to the distance behind it. 0 matched path-traced references best for solid glass; a thick flat slab lying on a surface needs about 0.5.
+- `thicknessWeight` (default 0.5, `depth-aware`): adds this share of the path inside the glass to the distance behind it. 0.5 matched Blender Cycles (GGX glass) best for solid glass and thick slabs.
 
 ## Refraction model
 
@@ -89,7 +89,7 @@ Without options the plugin loads `three-mesh-bvh` with a native dynamic import, 
 
 ## Glass through glass
 
-`sortedTransmission` (default on) draws the transmissive objects one at a time, the farthest first, each over the scene with the glass drawn before it, so a liquid in a glass and a glass behind another are seen through the glass in front, with every refraction model. The plugin finds the objects that overlap on the screen and puts them in layers: the blur chain is made again only before an object that overlaps glass drawn since the last refresh, and only in the rectangle that changed. When no glass overlaps another, the frame is drawn as without it, at no cost. An object inside another one (ice in water) refracts by the ratio of the two indices of refraction.
+`sortedTransmission` (default on) draws the transmissive objects one at a time, the farthest first, each over the scene with the glass drawn before it, so a liquid in a glass and a glass behind another are seen through the glass in front, with every refraction model. The plugin finds the objects that overlap on the screen (the rectangles of their outlines: the convex hull of the vertices) and puts them in layers: the blur chain is made again only before an object that overlaps glass drawn since the last refresh, and only in the rectangle that changed. When no glass overlaps another, the frame is drawn as without it, at no cost. An object inside another one (ice in water) refracts by the ratio of the two indices of refraction.
 
 - `sortedGlassDepth` (`off`, `layers` or `refresh`, default `refresh`): how the exit ray of a glass meets the glass drawn before it, so a liquid fills its glass up to the walls. `refresh` adds the front faces of the glass drawn at each refresh of the chain; `layers` renders them once, a channel per layer (up to 4); `off` traces to the opaque scene only. Not for `traced` and `peeled`, which meet the glass along the ray themselves.
 
@@ -104,7 +104,7 @@ Known limit: `traced` (or `peeled`) glass behind glass of another model, with mo
 The blur chain is a good estimate of rough glass, but a single blur level per pixel. Two options sample the rough surface instead (refraction models other than `fixed`):
 
 - `sampled` (default on): while [`ProgressivePlugin`](./ProgressivePlugin) accumulates frames with jitter ([`SSAAPlugin`](./SSAAPlugin)), each frame refracts through one GGX microfacet sampled at the entry and at the exit (Walter et al. 2007) and keeps only part of the blur, so the accumulated frames converge to the rough lobe. While the camera moves, the blur is used.
-- `denoise` (default on): every frame, moving or not, rough glass (roughness above 0) is sampled with one microfacet ray per pixel in a separate render, then denoised over time and space ([`SpatioTemporalDenoiser`](https://threepipe.org/docs/classes/SpatioTemporalDenoiser.html), after SVGF), and the glass reads the result. Two more renders of the glass objects and the denoiser's full-screen passes, only with rough glass in view. Off on the frames where glass overlaps glass in the sorted render. A still view keeps refining only while frames render, so add `ProgressivePlugin`.
+- `denoise` (default on): every frame, moving or not, rough glass (roughness above 0) is sampled with one microfacet ray per pixel in a separate render, then denoised over time and space ([`SpatioTemporalDenoiser`](https://threepipe.org/docs/classes/SpatioTemporalDenoiser.html), after SVGF), and the glass reads the result. Two more renders of the glass objects and the denoiser's full-screen passes, only with rough glass in view. In the sorted render, glass over a part of the scene refreshed for glass behind it takes the prefiltered blur; the rest stays denoised. A still view keeps refining only while frames render, so add `ProgressivePlugin`.
 
 ## Cost
 

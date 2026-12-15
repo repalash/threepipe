@@ -3,8 +3,8 @@
  * transmission render (TransmissionPlugin.sortedTransmission).
  */
 import {expect, test} from 'vitest'
-import {BatchedMesh, Bone, BoxGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
-import {TransmissionSorter} from './TransmissionSorter'
+import {BatchedMesh, Bone, BoxGeometry, BufferGeometry, GLBufferAttribute, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, InstancedMesh, Matrix4, Mesh, MeshPhysicalMaterial, OrthographicCamera, PerspectiveCamera, Plane, Scene, Skeleton, SkinnedMesh, Sphere, SphereGeometry, Texture, Uint16BufferAttribute, Vector3} from 'three'
+import {TransmissionSorter, transmissionHullPoints} from './TransmissionSorter'
 import {displacementReach} from './TransmissionDisplacement'
 
 function glass(ior: number, thickness = 1) {
@@ -468,3 +468,72 @@ test('a volume with a displacement map contains nothing: its position buffer is 
     sorter.begin(camera, scene, isVolume)
     expect(sorter.outerIorOf(liquid)).toBeCloseTo(1.5)
 })
+
+test('the rectangle of a round glass is of its outline (convex hull), not of its box: glass beside glass is one layer', () => {
+    // two cups (tapered cylinders) side by side, nearly touching, seen from above and the side: the projected corners of
+    // their boxes overlap, their outlines do not
+    const scene = new Scene()
+    const a = new Mesh(new CylinderGeometry(0.5, 0.4, 1.2, 48), glass(1.5))
+    const b = new Mesh(new CylinderGeometry(0.5, 0.4, 1.2, 48), glass(1.5))
+    a.position.set(-0.53, 0, 0)
+    b.position.set(0.53, 0, 0)
+    scene.add(a, b)
+    scene.updateMatrixWorld()
+    const camera = new PerspectiveCamera(45, 1.5, 0.1, 100)
+    camera.position.set(0.6, 1.2, 3)
+    camera.lookAt(0, 0, 0)
+    camera.updateMatrixWorld()
+    const sorter = new TransmissionSorter()
+    sorter.begin(camera, scene, isVolume)
+    expect(sorter.rectOf(a).intersectsBox(sorter.rectOf(b))).toBe(false)
+    expect(sorter.layerCount).toBe(1)
+    // the box of each, projected, reaches the other: as before
+    const boxRect = (m: Mesh) => {
+        m.geometry.computeBoundingBox()
+        const r = {minX: Infinity, maxX: -Infinity}
+        const box = m.geometry.boundingBox!
+        const pm = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(m.matrixWorld)
+        for (let i = 0; i < 8; i++) {
+            const v = new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).applyMatrix4(pm)
+            r.minX = Math.min(r.minX, v.x)
+            r.maxX = Math.max(r.maxX, v.x)
+        }
+        return r
+    }
+    expect(boxRect(a).maxX).toBeGreaterThan(boxRect(b).minX)
+    // the hull holds every vertex: the rectangle is still conservative
+    const pos = a.geometry.getAttribute('position')
+    const pm = new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(a.matrixWorld)
+    const rect = sorter.rectOf(a)
+    for (let i = 0; i < pos.count; i++) {
+        const v = new Vector3().fromBufferAttribute(pos, i).applyMatrix4(pm)
+        expect(v.x).toBeGreaterThanOrEqual(rect.min.x - 1e-6)
+        expect(v.x).toBeLessThanOrEqual(rect.max.x + 1e-6)
+        expect(v.y).toBeGreaterThanOrEqual(rect.min.y - 1e-6)
+        expect(v.y).toBeLessThanOrEqual(rect.max.y + 1e-6)
+    }
+})
+
+test('transmissionHullPoints: kept until the positions change; none for points in one plane', () => {
+    const geometry = new CylinderGeometry(0.5, 0.5, 1, 16)
+    const hull = transmissionHullPoints(geometry)!
+    expect(hull.length / 3).toBeGreaterThanOrEqual(4)
+    expect(hull.length / 3).toBeLessThanOrEqual(geometry.getAttribute('position').count)
+    expect(transmissionHullPoints(geometry)).toBe(hull)
+    geometry.translate(1, 0, 0) // needsUpdate on the positions: a new hull, moved
+    const moved = transmissionHullPoints(geometry)!
+    expect(moved).not.toBe(hull)
+    expect(Math.min(...moved.filter((_, i) => i % 3 === 0))).toBeCloseTo(0.5)
+    expect(transmissionHullPoints(new PlaneGeometry(1, 1, 4, 4))).toBeUndefined()
+    // points in one plane whose first four make QuickHull's initial (flat) tetrahedron, its faces of positive area:
+    // the last point is never added, so the hull would miss a corner of the pane
+    const pane = new Float32Array([0, 0, 0, 2, 0, 0, 0, 2, 0, 0.5, 0.5, 0, 2, 2, 0])
+    expect(transmissionHullPoints(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(pane, 3)))).toBeUndefined()
+    // points on one line, or all at one point: three's QuickHull throws on these, so they get no hull (not an error)
+    expect(transmissionHullPoints(new BoxGeometry(0, 1, 0))).toBeUndefined()
+    expect(transmissionHullPoints(new BoxGeometry(0, 0, 0))).toBeUndefined()
+    // positions only on the GPU (GLBufferAttribute): nothing to read, so no hull (not an error)
+    const gpu = new BufferGeometry().setAttribute('position', new GLBufferAttribute(null as any, 0x1406, 3, 4, 24) as any)
+    expect(transmissionHullPoints(gpu)).toBeUndefined()
+})
+
