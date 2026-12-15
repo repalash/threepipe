@@ -1,4 +1,4 @@
-import {getOrCall, type MaterialExtension, Vector4} from 'threepipe'
+import {getOrCall, MaterialExtender, type MaterialExtension, Vector4} from 'threepipe'
 import {voxelModelGLSL} from '../shaders/voxelModel'
 
 /**
@@ -134,6 +134,8 @@ interface OpacityKernel {
     material: {defines: Record<string, any>, needsUpdate: boolean}
     extensions: MaterialExtension[]
     readonly baseDefines: Record<string, any>
+    // the extensions' program keys and versions the kernel was last compiled with
+    extensionsKey?: string
 }
 
 /**
@@ -155,12 +157,16 @@ export function setOpacityProgram(kernels: (OpacityKernel | undefined)[], p: Vol
         // all from the kernel's own and these: a define of a removed extension goes too
         const defines = {...k.baseDefines, ...want}
         const d = k.material.defines
+        // an extension whose code changed (its program key, or its version after setDirty) compiles the kernel again,
+        // as it does the material: three.js reads the program key only after needsUpdate
+        const extensionsKey = exts.map(e => MaterialExtender.CacheKeyForExtension(k.material as any, e) + ':' + (e.updateVersion ?? 0)).join('|')
         const same = Object.keys(d).length === Object.keys(defines).length && Object.entries(defines).every(([n, v]) => d[n] === v) &&
-            exts.length === k.extensions.length && exts.every((e, i) => k.extensions[i] === e)
+            exts.length === k.extensions.length && exts.every((e, i) => k.extensions[i] === e) && k.extensionsKey === extensionsKey
         if (same) continue
         for (const n of Object.keys(d)) delete d[n]
         Object.assign(d, defines)
         k.extensions = exts
+        k.extensionsKey = extensionsKey
         k.material.needsUpdate = true
     }
 }
