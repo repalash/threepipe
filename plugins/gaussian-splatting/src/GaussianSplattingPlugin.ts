@@ -7,10 +7,12 @@ import {
     GLTFWriter2,
     Importer,
     IObject3D,
+    MaterialExtension,
     Object3D,
     onChange,
     serialize,
     ThreeViewer,
+    Texture,
     Timer,
     uiDropdown,
     uiFolderContainer,
@@ -20,7 +22,7 @@ import {
 import {SparkRenderer} from '@sparkjsdev/spark'
 import {GaussianSplatLoader} from './GaussianSplatLoader'
 import {isSplatMesh} from './splatObject'
-import {SplatGBufferMaterial} from './SplatGBufferMaterial'
+import {GaussianSplatOverlayPass, makeSplatOverlayScreenExtension} from './SplatOverlay'
 import {
     canReadSplats,
     GLTFGaussianSplattingExport,
@@ -43,8 +45,10 @@ import {
  * The settings of the renderer are the plugin's properties, saved with the plugin and shown in its UI.
  *
  * Tone mapping: splats are not tone mapped by default ({@link toneMapped}), as `KHR_gaussian_splatting` says, since their
- * colours are the display colours of the capture. The plugin depends on `GBufferPlugin` (added with it), whose flags tell
- * `TonemapPlugin` which pixels to leave out: the splats write their flags with a {@link SplatGBufferMaterial}.
+ * colours are the display colours of the capture. They are then drawn in their own target by a pipeline pass of the
+ * plugin ({@link GaussianSplatOverlayPass}, hidden by the meshes in front of them with the depth of `GBufferPlugin`, which
+ * is added with the plugin), and composited over the tone mapped image in sRGB by the screen pass. What is behind them is
+ * tone mapped, the splats are not, as in PlayCanvas with `useTonemap: false`.
  *
  * Add it before `PLYLoadPlugin` to load splat `.ply` files with it: the first importer of an extension loads the file.
  * Its loader also loads the other `.ply` files, as `PLYLoadPlugin` does.
@@ -164,9 +168,16 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
     /**
      * Tone map the splats like the rest of the scene. Off by default: `KHR_gaussian_splatting` defines splat colours as
      * display colours (`srgb_rec709_display`, `lin_rec709_display`), which tone mapping would change (about 12 levels
-     * darker with the viewer's default tone mapping). The pixels where a splat has an alpha of at least
-     * `SplatGBufferMaterial.alphaThreshold` (0.5) are left out of tone mapping, through the GBuffer flags of `GBufferPlugin`;
-     * the soft edges of the splats are tone mapped with what is behind them.
+     * darker with the viewer's default tone mapping).
+     *
+     * Off, the splats are drawn by the plugin's pipeline pass ({@link GaussianSplatOverlayPass}) into their own target, in
+     * display sRGB and blended in sRGB as they were trained, without the meshes, and hidden where a mesh is in front of
+     * them (the GBuffer depth of `GBufferPlugin`). The screen pass composites them after tone mapping: the pixels behind
+     * a splat are tone mapped, the splat is not. The splats then also skip the effects that run on the image before tone
+     * mapping: bloom, depth of field, SSR, SSAO, vignette, film grain and chromatic aberration. Transparent meshes
+     * (not in the GBuffer depth) do not hide them.
+     *
+     * On, the splats are drawn in the render pass with the meshes, and tone mapped with the scene.
      */
     @uiToggle('Tone mapped')
     @serialize()
@@ -191,7 +202,29 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         gltfExport: SplatGltfExportMode = 'auto'
 
     protected _spark?: SparkRenderer
-    protected _gBufferMaterial?: SplatGBufferMaterial
+    protected _overlayPass?: GaussianSplatOverlayPass
+    /** The layers of the `SparkRenderer` when it is drawn in the render pass */
+    protected _sparkLayers = 1
+    /** The uniform of the screen pass with the texture of the splats, set by {@link overlayPass} */
+    protected readonly _splatTexture: {value: Texture | null} = {value: null}
+    /** The screen pass extension that composites the splats when {@link overlayActive} */
+    protected readonly _screenExtension: MaterialExtension = makeSplatOverlayScreenExtension(this._splatTexture, () => this.overlayActive)
+
+    /**
+     * The pipeline pass that draws the splats when they are not tone mapped ({@link toneMapped}), while the plugin is
+     * added.
+     */
+    get overlayPass(): GaussianSplatOverlayPass | undefined {
+        return this._overlayPass
+    }
+
+    /**
+     * Whether the splats are drawn by {@link overlayPass} and composited after tone mapping: the plugin is added and
+     * enabled, and {@link toneMapped} is `false`.
+     */
+    get overlayActive(): boolean {
+        return !!this._spark && !this.toneMapped && !this.isDisabled()
+    }
 
     /**
      * The Spark renderer of the viewer, while the plugin is added. Use it for Spark settings that the plugin does not
@@ -245,23 +278,28 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         spark.castShadow = false
         spark.receiveShadow = false
         const mat = spark.material
-        // Spark's ShaderMaterial (allowOverride false) would draw its colors into the depth and normal targets: no depth and
-        // normals (no single depth for a blended splat; SSAO, SSR and depth of field do not see the splats), only the
-        // flags, which the GBuffer pass draws with the splat GBuffer material (customGBufferMaterial) where splats are
-        // opaque enough. The material is not registered in the material manager: no material extensions of plugins
+        // Spark's raw ShaderMaterial (allowOverride false) would draw its colors into the depth and normal targets: not
+        // in the GBuffer (no single depth for a blended splat; SSAO, SSR and depth of field do not see the splats), and
+        // left out by the plugins (no SSAO). The material is not registered in the material manager: no material
+        // extensions of plugins
         mat.userData.renderToGBuffer = false
         mat.userData.renderToDepth = false
-        mat.userData.renderToFlags = true
+        mat.userData.pluginsDisabled = true
         mat.userData.ssaoCastDisabled = true
         mat.userData.ssaoDisabled = true
         mat.userData.autoRegisterInManager = false
         this._spark = spark
+        this._sparkLayers = spark.layers.mask
         this._copySettings()
-        this._applyToneMapping()
-        this._refreshEnabled()
         viewer.scene.addObject(spark, {addToRoot: true})
-        this._gBufferMaterial = new SplatGBufferMaterial(spark)
-        ;(spark as Object3D as IObject3D).customGBufferMaterial = this._gBufferMaterial
+
+        // splats that are not tone mapped: drawn by a pass of the plugin, composited by the screen pass
+        const pass = new GaussianSplatOverlayPass(spark, viewer.renderManager, this._splatTexture)
+        pass.onDirty.push(viewer.setDirty)
+        this._overlayPass = pass
+        viewer.renderManager.registerPass(pass)
+        viewer.renderManager.screenPass.material.registerMaterialExtensions([this._screenExtension])
+        this._refreshEnabled()
 
         viewer.assetManager.importer.addImporter(this._importer)
         viewer.assetManager.exporter.addEventListener('exportFile', this._onExportFile)
@@ -287,12 +325,20 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
                 }
             })
             spark.removeFromParent()
-            ;(spark as Object3D as IObject3D).customGBufferMaterial = undefined
+            spark.layers.mask = this._sparkLayers
             // Spark's dispose frees its geometry, material, textures, targets and workers
             spark.dispose()
         }
-        this._gBufferMaterial?.dispose()
-        this._gBufferMaterial = undefined
+        viewer.renderManager.screenPass.material.unregisterMaterialExtensions([this._screenExtension])
+        viewer.renderManager.screenPass.setDirty()
+        const pass = this._overlayPass
+        if (pass) {
+            this._overlayPass = undefined
+            viewer.renderManager.unregisterPass(pass)
+            // its target and material, and Spark's own onBeforeRender again
+            pass.dispose()
+        }
+        this._overlayWasActive = undefined
         super.onRemove(viewer)
     }
 
@@ -309,6 +355,7 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
 
     protected _refreshEnabled() {
         if (this._spark) this._spark.visible = !this.isDisabled()
+        this._refreshOverlay()
         this._viewer?.setDirty(this)
         this._refreshUi()
     }
@@ -319,14 +366,32 @@ export class GaussianSplattingPlugin extends AViewerPluginSync<AViewerPluginEven
         this._refreshUi()
     }
 
-    /**
-     * {@link toneMapped} on Spark's material, read by `TonemapPlugin` for the GBuffer flags of the splats
-     */
     protected _applyToneMapping() {
-        const mat = this._spark?.material
-        if (mat) mat.userData.gBufferData = {...mat.userData.gBufferData, tonemapEnabled: this.toneMapped}
+        this._refreshOverlay()
         this._viewer?.setDirty(this)
         this._refreshUi()
+    }
+
+    private _overlayWasActive?: boolean
+
+    /**
+     * Where the splats are drawn, after {@link toneMapped} or the enabled state changed: on the layer of the overlay pass
+     * (which the other passes do not draw) and composited by the screen pass, or in the render pass (Spark's layers)
+     */
+    protected _refreshOverlay() {
+        const spark = this._spark
+        const pass = this._overlayPass
+        if (!spark || !pass) return
+        const active = this.overlayActive
+        if (!this.toneMapped) spark.layers.set(GaussianSplatOverlayPass.Layer)
+        else spark.layers.mask = this._sparkLayers
+        pass.enabled = active
+        pass.needsRedraw = true
+        if (active === this._overlayWasActive) return
+        this._overlayWasActive = active
+        // the screen pass compiles with or without the composite
+        this._screenExtension.setDirty?.()
+        this._viewer?.renderManager.screenPass.setDirty()
     }
 
     /**

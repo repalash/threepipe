@@ -4,7 +4,14 @@
 export {GaussianSplattingPlugin} from './GaussianSplattingPlugin'
 export {GaussianSplatLoader, type SplatImportOptions} from './GaussianSplatLoader'
 export {setupSplatObject, isSplatMesh, type ISplatObject} from './splatObject'
-export {SplatGBufferMaterial, splatVertexShader, splatFragmentShader} from './SplatGBufferMaterial'
+export {
+    GaussianSplatOverlayPass,
+    SplatOverlayMaterial,
+    splatOverlayFragmentShader,
+    splatOverlayScreenPatch,
+    makeSplatOverlayScreenExtension,
+    SPLAT_OVERLAY_TEXTURE,
+} from './SplatOverlay'
 export {readPlyHeader, isGaussianSplatPly, type PlyHeader} from './splatPly'
 export {
     GLTFGaussianSplattingImport,

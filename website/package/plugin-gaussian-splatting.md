@@ -93,13 +93,18 @@ The options are saved with the object (`userData.rootPathOptions`).
 
 ## Rendering
 
-The plugin adds one Spark `SparkRenderer` to the root of the scene. It is not saved, not pickable, not in the scene bounds, and it writes no depth and no normals to the GBuffer or the depth buffer (so SSAO, SSR and depth of field do not see the splats). The splats draw with a depth test and without depth write.
+The plugin adds one Spark `SparkRenderer` to the root of the scene. It is not saved, not pickable, not in the scene bounds, and it writes no depth and no normals to the GBuffer or the depth buffer (so SSAO, SSR and depth of field do not see the splats).
 
 ### Tone mapping
 
-Splats are not tone mapped by default: [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) defines their colours as display colours, and the viewer's tone mapping made them about 12 levels darker. Set `toneMapped: true` to tone map them with the rest of the scene.
+Splats are not tone mapped by default: [`KHR_gaussian_splatting`](https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_gaussian_splatting) defines their colours as display colours, and the viewer's tone mapping made them about 12 levels darker. The opt-out is exact, as PlayCanvas's `useTonemap: false`: what is behind a splat is tone mapped, the splat is not, also at its soft edges.
 
-The plugin depends on `GBufferPlugin`, which is added with it. The splats write only their GBuffer flags (`userData.renderToFlags` on Spark's material), drawn with a `SplatGBufferMaterial`: Spark's own vertex shader and uniforms, and the GBuffer fragment after the Gaussian alpha of each splat. `TonemapPlugin` leaves out the pixels whose flags say so. Pixels where a splat's alpha is under `SplatGBufferMaterial.alphaThreshold` (0.5), the soft edges, are tone mapped with what is behind them.
+- `toneMapped: false` (default): the `SparkRenderer` is on its own layer (`GaussianSplatOverlayPass.Layer`, 28), which the render pass and the GBuffer pass do not draw. A pipeline pass of the plugin, `GaussianSplatOverlayPass` (`'gsplat'`, after the render and progressive passes, before the screen pass), draws the scene with only that layer into a target of its own (RGBA8, the size of the render), with a `SplatOverlayMaterial`: Spark's shaders and uniforms, the colours in display sRGB, blended in sRGB as they were trained. A splat behind a mesh is not drawn: its depth (at its center) is compared with the depth of `GBufferPlugin` at its pixel, which is why the plugin depends on `GBufferPlugin` (added with it). The screen pass composites the splats over the tone mapped image, in sRGB (an extension with priority -100.5: after `TonemapPlugin`, before outlines), with their alpha on a transparent canvas.
+- `toneMapped: true`: the splats are drawn in the render pass with the meshes (depth test, no depth write), and tone mapped with the scene.
+
+Not tone mapped, the splats also skip the effects that run on the image before tone mapping: bloom, depth of field, SSR, SSAO, vignette, film grain and chromatic aberration. Transparent meshes are not in the GBuffer depth: they do not hide the splats behind them. Helper widgets (the selection box, the transform gizmo, light and camera helpers) are drawn in the render pass and are not in the GBuffer depth either, so the splats are drawn over them; a core stage for widgets after tone mapping is planned (threepipe bug log T131). Set `toneMapped: true` while editing to see the widgets over the splats.
+
+The pass draws without the jitter of `SSAAPlugin`, so the splats do not shimmer while `ProgressivePlugin` accumulates, and draws again only in the first frame after a change (the camera, a sort of Spark, a setting, the size), not in the other frames of progressive rendering. `plugin.overlayPass` is the pass, `plugin.overlayActive` says whether it draws the splats.
 
 Spark updates the splats when the viewer renders, and generates and sorts them again only when the camera or a splat object changed. A sort runs in a worker and renders the viewer again when it ends. So the viewer stops rendering when nothing changes, and `ProgressivePlugin` converges after the last sort.
 
@@ -108,7 +113,7 @@ The settings of the plugin are Spark's renderer options, with Spark's defaults. 
 | Setting | Default | |
 |---|---|---|
 | `enabled` | `true` | `false` hides the splats |
-| `toneMapped` | `false` | Tone map the splats like the rest of the scene (see Tone mapping) |
+| `toneMapped` | `false` | Tone map the splats like the rest of the scene. Off, they are composited after tone mapping and skip the effects before it (see Tone mapping) |
 | `maxStdDev` | `sqrt(8)` | Largest distance from its center at which a splat is drawn, in standard deviations |
 | `minAlpha` | `0.5 / 255` | Splats with a lower alpha are not drawn |
 | `sortRadial` | `true` | Sort by the distance to the camera, or by the depth along the view direction |

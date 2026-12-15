@@ -211,6 +211,8 @@ describe('splat object: picking, bounds, saving', {timeout}, () => {
 /** The parts of a viewer that the plugin uses */
 function fakeViewer() {
     const fakeRenderer = {getContext: () => ({getExtension: () => null})}
+    const passes: any[] = []
+    const targets: any[] = []
     const scene: any = new tp.Object3D()
     scene.addObject = vi.fn((o: any, opts: any) => {
         scene.add(o)
@@ -222,7 +224,23 @@ function fakeViewer() {
     const gltfExtensions: any[] = []
     const viewer: any = {
         scene,
-        renderManager: {webglRenderer: fakeRenderer},
+        renderManager: {
+            webglRenderer: fakeRenderer,
+            passes,
+            registerPass: vi.fn((pass: any) => passes.push(pass)),
+            unregisterPass: vi.fn((pass: any) => passes.splice(passes.indexOf(pass), 1)),
+            // the screen pass of the viewer (its material, without WebGL)
+            screenPass: Object.assign(new tp.ScreenPass(), {setDirty: vi.fn()}),
+            frameCount: 0,
+            gbufferUnpackExtension: undefined as any,
+            targets,
+            createTarget: vi.fn(() => {
+                const t = {width: 4, height: 3, texture: {name: ''}}
+                targets.push(t)
+                return t
+            }),
+            disposeTarget: vi.fn((t: any) => targets.splice(targets.indexOf(t), 1)),
+        },
         assetManager: {
             importer: {
                 importers,
@@ -262,8 +280,10 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(s.userData.userSelectable).toBe(false)
         expect(s.userData.bboxVisible).toBe(false)
         expect(s.userData.autoRegisterInManager).toBe(false)
-        expect(s.material.userData).toMatchObject({renderToGBuffer: false, renderToDepth: false, renderToFlags: true, autoRegisterInManager: false})
-        expect(s.material.userData.pluginsDisabled).toBeFalsy()
+        // not in the GBuffer, left out by the plugins (as before the GBuffer flags of f16bee1)
+        expect(s.material.userData).toMatchObject({renderToGBuffer: false, renderToDepth: false, pluginsDisabled: true, ssaoCastDisabled: true, autoRegisterInManager: false})
+        expect(s.material.userData.renderToFlags).toBeUndefined()
+        expect(s.material.userData.gBufferData).toBeUndefined()
         expect(s.castShadow).toBe(false)
         // Spark updates in onBeforeRender when something changed, and asks for a render when a sort ends
         expect(s.autoUpdate).toBe(true)
@@ -276,57 +296,285 @@ describe('GaussianSplattingPlugin', {timeout}, () => {
         expect(v.console.warn).not.toHaveBeenCalled()
         p.onRemove(v)
     })
-    test('tone mapping: splats write their GBuffer flags with the splat GBuffer material, not tone mapped by default', () => {
+    test('tone mapping: off by default, the splats are drawn by the overlay pass on their own layer and composited after tone mapping', () => {
         expect(new gs.GaussianSplattingPlugin().dependencies).toContain(tp.GBufferPlugin)
+        const v = fakeViewer()
+        const rm = v.renderManager
+        const p = new gs.GaussianSplattingPlugin()
+        expect(p.toneMapped).toBe(false)
+        expect(p.overlayActive).toBe(false) // not added
+        p.onAdded(v)
+        const s = p.spark! as any
+        const pass = p.overlayPass!
+        const L = gs.GaussianSplatOverlayPass.Layer
+        // a layer that threepipe and its plugins do not use (5, 6, 7, 29)
+        expect([5, 6, 7, 29]).not.toContain(L)
+        // the pass: between the render (and progressive) passes and the screen pass
+        expect(pass).toBeInstanceOf(gs.GaussianSplatOverlayPass)
+        expect(rm.passes).toEqual([pass])
+        expect(pass.passId).toBe('gsplat')
+        expect(pass.after).toEqual(['render', 'progressive'])
+        expect(pass.before).toEqual(['screen'])
+        expect(pass.needsSwap).toBe(false)
+        expect(tp.sortPasses([{passId: 'screen', after: ['render'], required: ['render']} as any, pass, {passId: 'render'} as any,
+            {passId: 'progressive', after: ['render'], before: ['screen']} as any])).toEqual(['render', 'progressive', 'gsplat', 'screen'])
+        expect(pass.spark).toBe(s)
+        expect(pass.material.sparkMaterial).toBe(s.material)
+        // the screen extension, after TonemapPlugin (-100), before the outlines (-101, -110)
+        const screenMat = rm.screenPass.material
+        const ext = screenMat.materialExtensions.find((e: any) => e.priority === -100.5)
+        expect(ext).toBeDefined()
+        // the splats on their layer: the render pass and the GBuffer pass draw the camera's layers (0)
+        expect(p.overlayActive).toBe(true)
+        expect(pass.enabled).toBe(true)
+        expect(s.layers.mask).toBe(1 << L)
+        expect(s.layers.test(new tp.Layers())).toBe(false)
+        expect(ext.computeCacheKey()).toBe('gsplat1')
+
+        // toneMapped true: drawn in the render pass, with the scene
+        rm.screenPass.setDirty.mockClear()
+        v.setDirty.mockClear()
+        p.toneMapped = true
+        expect(p.overlayActive).toBe(false)
+        expect(pass.enabled).toBe(false)
+        expect(s.layers.mask).toBe(1)
+        expect(ext.computeCacheKey()).toBe('gsplat0')
+        expect(rm.screenPass.setDirty).toHaveBeenCalledTimes(1)
+        expect(v.setDirty).toHaveBeenCalled()
+        expect(p.toJSON().toneMapped).toBe(true)
+        // and back
+        p.toneMapped = false
+        expect([p.overlayActive, pass.enabled, s.layers.mask, ext.computeCacheKey()]).toEqual([true, true, 1 << L, 'gsplat1'])
+        expect(rm.screenPass.setDirty).toHaveBeenCalledTimes(2)
+        expect(pass.needsRedraw).toBe(true)
+        // disabled: hidden, no pass, no composite
+        p.enabled = false
+        expect([s.visible, p.overlayActive, pass.enabled, ext.computeCacheKey()]).toEqual([false, false, false, 'gsplat0'])
+        p.enabled = true
+        expect([s.visible, p.overlayActive, pass.enabled]).toEqual([true, true, true])
+        // loaded from a config
+        expect(new gs.GaussianSplattingPlugin().fromJSON({...p.toJSON(), toneMapped: true})!.toneMapped).toBe(true)
+
+        // removed: the pass unregistered and disposed, the extension unregistered, Spark's own onBeforeRender
+        const target = (pass as any)._getTarget()
+        expect(rm.createTarget).toHaveBeenCalledTimes(1)
+        expect(rm.createTarget.mock.calls[0][0]).toMatchObject({sizeMultiplier: 1, type: tp.UnsignedByteType, format: tp.RGBAFormat, colorSpace: tp.NoColorSpace, depthBuffer: false})
+        expect(pass.textureUniform.value).toBe(target.texture)
+        expect(Object.prototype.hasOwnProperty.call(s, 'onBeforeRender')).toBe(true)
+        const materialDispose = vi.spyOn(pass.material, 'dispose')
+        p.onRemove(v)
+        expect(rm.passes).toEqual([])
+        expect(rm.disposeTarget).toHaveBeenCalledWith(target)
+        expect(materialDispose).toHaveBeenCalledTimes(1)
+        expect(pass.textureUniform.value).toBe(null)
+        expect(screenMat.materialExtensions).not.toContain(ext)
+        expect(Object.prototype.hasOwnProperty.call(s, 'onBeforeRender')).toBe(false)
+        expect(p.overlayPass).toBeUndefined()
+        expect(p.overlayActive).toBe(false)
+
+        // added again: a new pass, the same screen extension (its uniform object)
+        p.onAdded(v)
+        expect(rm.passes).toEqual([p.overlayPass])
+        expect(p.overlayPass).not.toBe(pass)
+        expect(screenMat.materialExtensions.filter((e: any) => e === ext)).toHaveLength(1)
+        expect(p.overlayPass!.textureUniform).toBe(pass.textureUniform)
+        expect(p.spark!.layers.mask).toBe(1 << L)
+        p.onRemove(v)
+    })
+    test('screen extension: composites the splat target in sRGB after tone mapping, before outlines; nothing when inactive', () => {
+        const v = fakeViewer()
+        const screenMat = v.renderManager.screenPass.material
+        const mark = (name: string, priority: number) => ({
+            priority, isCompatible: () => true, computeCacheKey: name,
+            shaderExtender: (sh: any) => sh.fragmentShader = tp.shaderReplaceString(sh.fragmentShader, '#glMarker', `\n// ${name}\n`, {prepend: true}),
+        })
+        screenMat.registerMaterialExtensions([mark('TONEMAP', -100), mark('VIGNETTE', -50), mark('OUTLINE', -101)])
+        const p = new gs.GaussianSplattingPlugin()
+        p.onAdded(v)
+        const compile = () => {
+            const shader: any = {uniforms: screenMat.uniforms, vertexShader: screenMat.vertexShader, fragmentShader: screenMat.fragmentShader, defines: {...screenMat.defines}}
+            screenMat.onBeforeCompile(shader, {} as any)
+            return shader
+        }
+        let sh = compile()
+        const f = sh.fragmentShader as string
+        expect(f).toContain('uniform sampler2D tGaussianSplats;')
+        expect(f).toContain(gs.splatOverlayScreenPatch)
+        // the order of the code at #glMarker: vignette, tone mapping, the splats, outlines
+        const at = (x: string) => f.indexOf(x)
+        expect(at('// VIGNETTE')).toBeLessThan(at('// TONEMAP'))
+        expect(at('// TONEMAP')).toBeLessThan(at(gs.splatOverlayScreenPatch))
+        expect(at(gs.splatOverlayScreenPatch)).toBeLessThan(at('// OUTLINE'))
+        // before the clip of the background and the output encoding of the screen pass
+        const clip = f.search(/if\s*\(isBackground\)\s*diffuseColor\.a\s*=\s*0\.0;/)
+        expect(clip).toBeGreaterThan(0)
+        expect(at(gs.splatOverlayScreenPatch)).toBeLessThan(clip)
+        expect(at(gs.splatOverlayScreenPatch)).toBeLessThan(f.search(/#include\s*<colorspace_fragment>/))
+        expect(sh.uniforms.tGaussianSplats).toBe(p.overlayPass!.textureUniform)
+        // the uniform is put back before each draw (a program compiled before keeps the uniforms of that time)
+        screenMat.uniforms.tGaussianSplats = {value: null}
+        screenMat.dispatchEvent({type: 'beforeRender', renderer: {}, object: new tp.Object3D()} as any)
+        expect(screenMat.uniforms.tGaussianSplats).toBe(p.overlayPass!.textureUniform)
+        // inactive: nothing in the shader
+        p.toneMapped = true
+        sh = compile()
+        expect(sh.fragmentShader).not.toContain('tGaussianSplats')
+        expect(sh.fragmentShader).toContain('// TONEMAP')
+        p.onRemove(v)
+    })
+    test('overlay material: Spark\'s shaders and uniforms, display sRGB colours, hidden behind the GBuffer depth', () => {
         const v = fakeViewer()
         const p = new gs.GaussianSplattingPlugin()
         p.onAdded(v)
         const s = p.spark! as any
-        const m = s.customGBufferMaterial
-        expect(m).toBeInstanceOf(gs.SplatGBufferMaterial)
-        expect(m).toBeInstanceOf(tp.GBufferMaterial)
+        const m = p.overlayPass!.material
+        expect(m).toBeInstanceOf(gs.SplatOverlayMaterial)
+        expect(m).toBeInstanceOf(tp.ShaderMaterial2)
         expect(m.spark).toBe(s)
-        // Spark's own material: while the GBuffer pass draws the renderer with this one, `material` returns it
-        expect(m.sparkMaterial).toBe(s.material)
-        expect(m.alphaThreshold).toBe(0.5)
-        // no depth and no normal, only the flags; SSAO leaves the splats out
-        expect(s.material.userData).toMatchObject({renderToGBuffer: false, renderToDepth: false, renderToFlags: true, ssaoCastDisabled: true})
-        // the tone mapping bit that TonemapPlugin writes for the splats
-        expect(p.toneMapped).toBe(false)
-        expect(tp.TonemapPlugin.MaterialTonemapEnabled(s.material)).toBe(false)
-        p.toneMapped = true
-        expect(tp.TonemapPlugin.MaterialTonemapEnabled(s.material)).toBe(true)
-        expect(s.material.userData.renderToFlags).toBe(true)
-        p.toneMapped = false
-        expect(tp.TonemapPlugin.MaterialTonemapEnabled(s.material)).toBe(false)
-        expect(p.toJSON().toneMapped).toBe(false)
-
-        // the uniforms of Spark's material are shared (the same objects), Spark's vertex stage is used
+        expect(m.vertexShader).toBe(s.material.vertexShader)
+        expect(m.glslVersion).toBe(tp.GLSL3)
+        expect([m.transparent, m.blending, m.premultipliedAlpha, m.depthTest, m.depthWrite, m.side, m.allowOverride])
+            .toEqual([true, s.material.blending, s.material.premultipliedAlpha, false, false, tp.DoubleSide, false])
+        expect(m.premultipliedAlpha).toBe(true)
+        expect(m.depthBias).toBe(2 / 65025) // two steps of the GBuffer depth
+        // a GBuffer (the unpack extension of GBufferPlugin)
+        const gbuffer = new tp.GBufferPlugin()
+        gbuffer.unpackExtension.extraDefines = {...gbuffer.unpackExtension.extraDefines, HAS_GBUFFER: 1}
+        m.registerMaterialExtensions([gbuffer.unpackExtension])
         const shader: any = {uniforms: {...m.uniforms}, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: {...m.defines}}
         m.onBeforeCompile(shader, {} as any)
-        for (const k of ['minAlpha', 'falloff', 'maxStdDev', 'renderSize', 'ordering', 'extSplats', 'renderToViewQuat'])
-            expect(shader.uniforms[k]).toBe(s.material.uniforms[k])
-        expect(shader.uniforms.splatAlphaThreshold).toBe(m.uniforms.splatAlphaThreshold)
-        expect(shader.vertexShader).toContain('vViewPosition = -viewCenter;')
-        expect(shader.vertexShader).toContain(s.material.vertexShader.split('void main() {')[1].slice(0, 200))
-        expect(shader.fragmentShader).toContain('if (splatAlpha < max(minAlpha, splatAlphaThreshold)) discard;')
-        expect(shader.fragmentShader).toContain('gFlags')
-        expect(shader.fragmentShader).not.toContain('#glMarker')
-        expect(shader.vertexShader).not.toContain('#glMarker')
-        // its own program, not the one of the other GBuffer materials
-        expect(m.customProgramCacheKey()).not.toBe(new tp.GBufferMaterial().customProgramCacheKey())
-
-        const dispose = vi.spyOn(m, 'dispose')
+        // the uniform objects of Spark's material: Spark sets their values before each draw
+        for (const k of Object.keys(s.material.uniforms)) expect(shader.uniforms[k]).toBe(s.material.uniforms[k])
+        expect(shader.uniforms.splatDepthBias).toBe(m.uniforms.splatDepthBias)
+        expect(shader.uniforms.tNormalDepth).toBeDefined()
+        const f = shader.fragmentShader as string
+        expect(f).not.toContain('if (encodeLinear)')
+        expect(f).toContain('if (false) { // encodeLinear')
+        expect(f).toContain('#define getDepth(uv)') // the GBuffer unpack snippet, after <packing>
+        expect(f.indexOf('#include <packing>')).toBeLessThan(f.indexOf('#define getDepth(uv)'))
+        expect(f).toContain('sqrt(splatLinearDepth(vNdc.z)) > sqrt(sceneDepth) + splatDepthBias) discard;')
+        expect(f).not.toContain('#glMarker')
+        // its own programs
+        expect(m.customProgramCacheKey()).toContain('splatOverlay')
         p.onRemove(v)
-        expect(dispose).toHaveBeenCalledTimes(1)
-        expect(s.customGBufferMaterial).toBeUndefined()
     })
-    test('the splat GBuffer shaders need these lines of Spark (its version is pinned): a new Spark fails here', () => {
-        const vertex = gs.splatVertexShader(new spark.SparkRenderer({renderer: fakeViewer().renderManager.webglRenderer} as any).material.vertexShader)
-        expect(vertex).toContain('out vec3 vViewPosition;')
-        expect(() => gs.splatVertexShader('void main() {\n}')).toThrow(/viewCenter not found/)
-        const fragment = gs.splatFragmentShader(new tp.GBufferMaterial().fragmentShader)
-        expect(fragment).toContain('flat in float adjustedStdDev;')
+    test('the overlay shaders need these lines of Spark (its version is pinned): a new Spark fails here', () => {
+        const sparkMaterial = new spark.SparkRenderer({renderer: fakeViewer().renderManager.webglRenderer} as any).material
+        const f = gs.splatOverlayFragmentShader(sparkMaterial.fragmentShader)
+        expect(f).toContain('in vec3 vNdc;')
+        expect(f).toContain('uniform float near;')
+        // Spark's fragment with the change of the colour space and the depth test only
+        expect(f.split('void main() {')[1]).toContain(sparkMaterial.fragmentShader.split('void main() {')[1].replace('if (encodeLinear) {', 'if (false) { // encodeLinear: the overlay keeps the display sRGB colours (blended in sRGB, as trained)'))
+        expect(sparkMaterial.vertexShader).toContain('out vec3 vNdc;')
+        expect(() => gs.splatOverlayFragmentShader('void main() {\n}')).toThrow(/not found in Spark's fragment shader/)
+    })
+    test('overlay pass: draws the splat layer with the overlay material, without jitter, again only when something changed', () => {
+        const v = fakeViewer()
+        const rm = v.renderManager
+        // Spark's onBeforeRender (three.js calls it in the draw): it must see the camera's own layers. Spied before the
+        // pass wraps it
+        const sparkSeen: number[] = []
+        const sparkOnBeforeRender = vi.spyOn(spark.SparkRenderer.prototype, 'onBeforeRender').mockImplementation((_r: any, _s: any, cam: any) => { sparkSeen.push(cam.layers.mask) })
+        const p = new gs.GaussianSplattingPlugin()
+        p.onAdded(v)
+        const s2 = p.spark! as any
+        const pass2 = p.overlayPass!
+        const L = gs.GaussianSplatOverlayPass.Layer
+        const camera = new tp.PerspectiveCamera2('', undefined, false, 45, 1) as any
+        camera.position.set(0, 0, 5)
+        camera.updateMatrixWorld()
+        camera.layers.enable(3)
+        const cameraMask = camera.layers.mask
+        const scene = v.scene
+        const drawn: any[] = []
+        const renderer: any = {
+            autoClear: true,
+            target: null,
+            getRenderTarget: () => renderer.target,
+            setRenderTarget: vi.fn((t: any) => renderer.target = t),
+            getActiveCubeFace: () => 0,
+            getActiveMipmapLevel: () => 0,
+            getClearColor: (c: any) => c.set(0x112233),
+            getClearAlpha: () => 1,
+            setClearColor: vi.fn(),
+            clear: vi.fn(),
+            renderWithModes: vi.fn((modes: any, f: () => void) => f()),
+            render: vi.fn((sc: any, cam: any) => {
+                drawn.push({scene: sc, mask: cam.layers.mask, material: s2.forcedOverrideMaterial, target: renderer.target, autoClear: renderer.autoClear, projection: cam.projectionMatrix.clone()})
+                // as three.js: Spark's onBeforeRender with the scene and the camera
+                s2.onBeforeRender(renderer, sc, cam)
+            }),
+        }
+        const frame = (frameCount: number) => {
+            rm.frameCount = frameCount
+            pass2.beforeRender(scene, camera, rm)
+            pass2.render(renderer)
+        }
+        frame(0)
+        expect(drawn).toHaveLength(1)
+        const d = drawn[0]
+        expect(d.scene).toBe(scene) // viewer.scene: Spark finds all the splat objects
+        expect(d.mask).toBe(1 << L)
+        expect(d.material).toBe(pass2.material) // forcedOverrideMaterial for the draw
+        expect(d.target).toBe(pass2.target)
+        expect(d.autoClear).toBe(false)
+        expect(renderer.setClearColor).toHaveBeenCalledWith(0x000000, 0)
+        expect(renderer.clear).toHaveBeenCalledWith(true, false, false)
+        expect(renderer.renderWithModes.mock.calls[0][0]).toMatchObject({shadowMapRender: false, backgroundRender: false, transparentRender: true, mainRenderPass: false})
+        // Spark's update saw the camera's layers
+        expect(sparkSeen).toEqual([cameraMask])
+        expect(sparkOnBeforeRender).toHaveBeenCalledTimes(1)
+        // all back
+        expect(camera.layers.mask).toBe(cameraMask)
+        expect(s2.material).toBe(s2.currentMaterial ?? s2.material)
+        expect(Object.prototype.hasOwnProperty.call(s2, 'forcedOverrideMaterial')).toBe(false)
+        expect(renderer.target).toBe(null)
+        expect(renderer.autoClear).toBe(true)
+        expect(pass2.drawCount).toBe(1)
+        // progressive frames: not again
+        frame(1)
+        frame(2)
+        expect(drawn).toHaveLength(1)
+        // jitter of SSAAPlugin: drawn without it, the camera keeps it
+        const projection = camera.projectionMatrix.clone()
+        camera.setViewOffset(100, 100, 0.5, 0.25, 100, 100)
+        const jittered = camera.projectionMatrix.clone()
+        frame(3)
+        expect(drawn).toHaveLength(1) // the same projection without the jitter
+        expect(camera.view.enabled).toBe(true)
+        expect(camera.projectionMatrix.equals(jittered)).toBe(true)
+        // the camera moved (in the same frame count, as another render would)
+        camera.position.x += 0.1
+        camera.updateMatrixWorld()
+        frame(4)
+        expect(drawn).toHaveLength(2)
+        expect(drawn[1].projection.equals(projection)).toBe(true)
+        expect(camera.projectionMatrix.equals(jittered)).toBe(true)
+        camera.clearViewOffset()
+        // a new frame after setDirty, a setting, another size, another camera
+        frame(0)
+        expect(drawn).toHaveLength(3)
+        frame(5)
+        p.maxStdDev = 2.5
+        frame(6)
+        expect(drawn).toHaveLength(3) // the viewer resets the frame count (setDirty)
+        pass2.needsRedraw = true
+        frame(6)
+        expect(drawn).toHaveLength(4)
+        pass2.target!.width = 8
+        frame(7)
+        expect(drawn).toHaveLength(5)
+        const camera2 = camera.clone()
+        rm.frameCount = 8
+        pass2.beforeRender(scene, camera2, rm)
+        pass2.render(renderer)
+        expect(drawn).toHaveLength(6)
+        // disabled: nothing
+        p.toneMapped = true
+        frame(0)
+        expect(drawn).toHaveLength(6)
+        sparkOnBeforeRender.mockRestore()
+        p.onRemove(v)
     })
     test('warns when PLYLoadPlugin is already added', () => {
         const v = fakeViewer()
