@@ -124,6 +124,10 @@ export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
 export {PathToolPlugin, type PathToolOptions, type PathToolPluginEventMap} from './geometry/PathToolPlugin'
 export {HotspotUVPlugin, type HotspotUVApplyOptions} from './geometry/HotspotUVPlugin'
 export {generateHotspotLayout, hotspotLayoutPresets, hotspotGuideSVG, type HotspotLayoutGeneratorOptions, type HotspotGuideOptions} from './geometry/helpers/HotspotLayouts'
+export {DecalsPlugin, type EdgeDecalOptions, type PlaceDecalOptions} from './geometry/DecalsPlugin'
+export {projectDecalGeometry, edgeBandGeometry, frontSurfaceHit, surfaceMatrix, type ProjectDecalOptions, type EdgeBandOptions} from './geometry/helpers/Decals'
+export {ScreenSpaceDecalsPlugin, ScreenSpaceDecalsPass} from './pipeline/ScreenSpaceDecalsPlugin'
+export {ProjectedDecalsPlugin, packProjectedDecal, MAX_PROJECTED_DECALS, type ProjectedDecalSettings} from './material/ProjectedDecalsPlugin'
 export {hotspotUV, isTilingRow, minAreaRectAxis, convexHull, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
 
 // extras

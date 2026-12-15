@@ -522,6 +522,7 @@ Many features will be added but the core API will not change significantly in fu
   - [NormalBufferPlugin](https://threepipe.org/plugin/NormalBufferPlugin.html) - Pre-rendering of normal buffer ([deferred shading](https://en.wikipedia.org/wiki/Deferred_shading))
   - [GBufferPlugin](https://threepipe.org/plugin/GBufferPlugin.html) - Pre-rendering of depth-normal and flags buffers in a single pass ([deferred shading](https://en.wikipedia.org/wiki/Deferred_shading))
   - [SSAOPlugin](https://threepipe.org/plugin/SSAOPlugin.html) - Add [SSAO(Screen Space Ambient Occlusion)](https://en.wikipedia.org/wiki/Screen_space_ambient_occlusion) for physical materials.
+  - [ScreenSpaceDecalsPlugin](https://threepipe.org/plugin/ScreenSpaceDecalsPlugin.html) - Decals drawn over the lit image from the G-buffer depth and normals, on any opaque surface whatever its material (alpha or multiply blend, not lit)
   - [TransmissionPlugin](https://threepipe.org/plugin/TransmissionPlugin.html) - Rough and thick glass: a Gaussian or depth-aware blur instead of mipmaps, and refraction through the back surface of the object.
   - [CanvasSnapshotPlugin](https://threepipe.org/plugin/CanvasSnapshotPlugin.html) - Add support for taking snapshots of the canvas with anti-aliasing and other options
   - [CanvasRecorderPlugin](https://threepipe.org/plugin/CanvasRecorderPlugin.html) - Record the canvas to an MP4 or WebM video or an image sequence, in real time or frame by frame after the progressive render converges
@@ -554,6 +555,7 @@ Many features will be added but the core API will not change significantly in fu
   - [CustomBumpMapPlugin](https://threepipe.org/plugin/CustomBumpMapPlugin.html) - Adds multiple bump map support and bicubic filtering material extension for PhysicalMaterial
   - [ClearcoatTintPlugin](https://threepipe.org/plugin/ClearcoatTintPlugin.html) - Clearcoat Tint material extension for PhysicalMaterial
   - [FragmentClippingExtensionPlugin](https://threepipe.org/plugin/FragmentClippingExtensionPlugin.html) - Fragment/SDF Clipping material extension for PhysicalMaterial
+  - [ProjectedDecalsPlugin](https://threepipe.org/plugin/ProjectedDecalsPlugin.html) - Decals projected in the material by box projectors from a decal atlas, lit like the surface, moved for free, no decal geometry
   - [ParallaxMappingPlugin](https://threepipe.org/plugin/ParallaxMappingPlugin.html) - Relief Parallax Bump Mapping extension for PhysicalMaterial
   - [HDRiGroundPlugin](https://threepipe.org/plugin/HDRiGroundPlugin.html) - Add support for ground projected hdri/skybox to the webgl background shader.
   - [VirtualCamerasPlugin](https://threepipe.org/plugin/VirtualCamerasPlugin.html) - Add support for rendering virtual cameras before the main one every frame.
@@ -565,6 +567,7 @@ Many features will be added but the core API will not change significantly in fu
   - [ShapeTubeExtrudePlugin](https://threepipe.org/plugin/ShapeTubeExtrudePlugin.html) - Interactive extrusion of flat geometry along a curve path, with configurable cross-sections and multi-material splits.
   - [PathToolPlugin](https://threepipe.org/plugin/PathToolPlugin.html) - Draw and edit 3D paths on the screen, like the vector edit of Figma: drag, add and remove points, and a pen that draws Bezier paths (an editable GeometryGenerator line), with undo.
   - [HotspotUVPlugin](https://threepipe.org/plugin/HotspotUVPlugin.html) - Automatic UV mapping of every flat face to the best fitting rectangle of a hotspot texture atlas, for edge detail on blockout geometry without unwrapping.
+  - [DecalsPlugin](https://threepipe.org/plugin/DecalsPlugin.html) - Mesh decals: edge decals (leaks under top edges, dirt at the bottom) laid along a tiling row of a decal atlas around an object, and decals placed with a click, projected on the faces under them.
   - [DeviceOrientationControlsPlugin](https://threepipe.org/plugin/DeviceOrientationControlsPlugin.html) - Adds a `controlsMode` to the `mainCamera` for device orientation controls(gyroscope rotation control).
   - [PointerLockControlsPlugin](https://threepipe.org/plugin/PointerLockControlsPlugin.html) - Adds a `controlsMode` to the `mainCamera` for pointer lock controls.
   - [ThreeFirstPersonControlsPlugin](https://threepipe.org/plugin/ThreeFirstPersonControlsPlugin.html) - Adds a `controlsMode` to the `mainCamera` for first person controls from threejs.
