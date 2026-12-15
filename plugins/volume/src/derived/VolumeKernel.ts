@@ -1,4 +1,4 @@
-import {FullScreenQuad, IUniform, ShaderMaterial, WebGL3DRenderTarget, WebGLRenderer, WebGLRenderTarget} from 'threepipe'
+import {FullScreenQuad, IMaterial, IUniform, MaterialExtender, MaterialExtension, ShaderMaterial, WebGL3DRenderTarget, WebGLRenderer, WebGLRenderTarget} from 'threepipe'
 
 export interface VolumeKernelOptions {
     /**
@@ -27,7 +27,21 @@ export class VolumeKernel {
     readonly material: ShaderMaterial
     private _quad: FullScreenQuad
 
+    /**
+     * The defines the kernel was made with (others are set and removed by its users, see `setOpacityProgram`).
+     */
+    readonly baseDefines: Record<string, any>
+
+    /**
+     * Material extensions applied to the kernel's shader when it compiles, by the core `MaterialExtender` (their
+     * `parsFragmentSnippet` before `main`, `extraUniforms`, `extraDefines`, `shaderExtender`), and in its program
+     * cache key; they are not registered (no `isCompatible`, no render events: a kernel draws no object). Set
+     * `material.needsUpdate` after changing the list.
+     */
+    extensions: MaterialExtension[] = []
+
     constructor(options: VolumeKernelOptions) {
+        this.baseDefines = {...options.defines}
         this.material = new ShaderMaterial({
             name: options.name,
             uniforms: {
@@ -52,6 +66,9 @@ void main() {
             depthTest: false,
             depthWrite: false,
         })
+        const material = this.material as ShaderMaterial & IMaterial
+        material.onBeforeCompile = (shader, renderer) => MaterialExtender.ApplyMaterialExtensions(material, shader as any, this.extensions, renderer)
+        material.customProgramCacheKey = () => MaterialExtender.CacheKeyForExtensions(material, this.extensions)
         this._quad = new FullScreenQuad(this.material)
     }
 

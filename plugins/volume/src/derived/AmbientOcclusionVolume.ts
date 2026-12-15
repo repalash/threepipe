@@ -1,7 +1,7 @@
 import {Data3DTexture, RedFormat, UnsignedByteType, WebGL3DRenderTarget} from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
-import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityProgram, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
 
 export interface AmbientOcclusionParams extends VolumeOpacityParams {
     /**
@@ -122,7 +122,7 @@ export class AmbientOcclusionVolume extends DerivedField {
             fragment: aoKernel,
             uniforms: {...opacityUniforms(), uSourceSize: {value: [1, 1, 1]}, uUnitScale: {value: [1, 1, 1]}, uRadius: {value: [8, 8, 8]}},
         })
-        setOpacityDefines([this._kernel], p)
+        setOpacityProgram([this._kernel], p)
         // the radius is in data voxels: a downsampled texture has fewer texels over the same reach
         const data = p.dataSize ?? p.sourceSize
         const radius = p.sourceSize.map((s, i) => p.radius * s / data[i])
