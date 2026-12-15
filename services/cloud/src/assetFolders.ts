@@ -4,7 +4,8 @@ import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex, sha256Hex} from './env'
 import {assertScope, isStaff, requireUserAndScope} from './auth'
 import {contentTypeFor, formFiles, inParallel, putStreamed, uploadSize} from './uploads'
-import {ASSET_FOLDER_FILES, ASSET_FOLDER_ID_HEX, ASSET_FOLDER_MANIFEST_BYTES, ASSET_FOLDER_REMOVE_BATCH, UPLOAD_MAX_BYTES, sizeText} from './limits'
+import {ASSET_FOLDER_DECLARES_DAILY, ASSET_FOLDER_FILES, ASSET_FOLDER_ID_HEX, ASSET_FOLDER_MANIFEST_BYTES, ASSET_FOLDER_REMOVE_BATCH, driveQuota, UPLOAD_MAX_BYTES, sizeText} from './limits'
+import {DRIVE_USED_SQL} from './drive'
 import {purgeCache, scopeTag} from './cache'
 
 /**
@@ -62,6 +63,15 @@ function manifestOf(files: unknown): {text: string, entries: Entry[]} {
     const text = entries.map(e => `${e.path}\t${e.sha256}\t${e.size}\n`).join('')
     if (enc.encode(text).length > ASSET_FOLDER_MANIFEST_BYTES) throw new HTTPException(413, {message: `the manifest is over ${sizeText(ASSET_FOLDER_MANIFEST_BYTES)}: fewer files or shorter paths`})
     return {text, entries: entries.map(({path, sha256, size}) => ({path, sha256, size}))}
+}
+
+/** Why a member's declare inserted nothing: their declares of the last 24 hours (429), or their drive quota (413). */
+async function declareRefused(c: Context<CloudEnv>, owner: string, size: number, quota: number): Promise<HTTPException> {
+    const r = await c.env.PRIMARY_DB.prepare(`SELECT (SELECT COUNT(*) FROM scopes WHERE owner_id = ?1 AND created > datetime('now', '-1 day') AND scope LIKE 'a/%') AS today,
+            ${DRIVE_USED_SQL('?1')} AS used`).bind(owner).first<{today: number, used: number}>()
+    if ((r?.today ?? 0) >= ASSET_FOLDER_DECLARES_DAILY)
+        return new HTTPException(429, {message: `${ASSET_FOLDER_DECLARES_DAILY} a/ folders a day; try again tomorrow`})
+    return new HTTPException(413, {message: `drive quota: ${sizeText(quota)} (${sizeText(r?.used ?? 0)} used); this folder is ${sizeText(size)} (a member's a/ folders count in it)`})
 }
 
 /** A stored manifest, by path. */
@@ -136,11 +146,21 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
             if (removed) throw new HTTPException(410, {message: `removed: ${removed.deleted}`})
             missing = entries.filter(e => !present.has(e.path))
         } else {
-            // of two declares at the same time one inserts; the other reads its manifest
-            const won = await c.env.PRIMARY_DB.prepare(`INSERT INTO scopes (id, scope, owner_id, manifest) VALUES (?1, ?2, ?3, ?4)
+            // a member's folder counts against their drive quota and their declares of the day; staff's against neither.
+            // Both are checked in the insert itself, so declares at the same time cannot each spend the same room. Of two
+            // declares of one folder at the same time one inserts; the other reads its manifest.
+            const staff = isStaff(user)
+            const size = entries.reduce((n, e) => n + e.size, 0)
+            const quota = driveQuota(user)
+            const won = await c.env.PRIMARY_DB.prepare(`INSERT INTO scopes (id, scope, owner_id, manifest, quota_bytes)
+                    SELECT ?1, ?2, ?3, ?4, ?5
+                    WHERE ?6 OR ((SELECT COUNT(*) FROM scopes WHERE owner_id = ?3 AND created > datetime('now', '-1 day') AND scope LIKE 'a/%') < ?7
+                        AND ${DRIVE_USED_SQL('?3')} + ?5 <= ?8)
                     ON CONFLICT (scope) DO UPDATE SET owner_id = scopes.owner_id RETURNING manifest`)
-                .bind(crypto.randomUUID(), scope, user.id, text).first<{manifest: string | null}>()
-            if (won?.manifest !== text) throw differs()
+                .bind(crypto.randomUUID(), scope, user.id, text, staff ? 0 : size, staff ? 1 : 0, ASSET_FOLDER_DECLARES_DAILY, quota)
+                .first<{manifest: string | null}>()
+            if (!won) throw await declareRefused(c, user.id, size, quota)
+            if (won.manifest !== text) throw differs()
             missing = entries
         }
         return c.json({id, url: fileUrl(c, `${scope}/`), path: `${scope}/`, files: entries.length, size: entries.reduce((n, e) => n + e.size, 0),
@@ -158,13 +178,13 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
             const body = await file.arrayBuffer()
             if (body.byteLength !== want.size) throw new HTTPException(400, {message: `${want.path}: ${body.byteLength} bytes, the manifest says ${want.size}`})
             if (hex(await crypto.subtle.digest('SHA-256', body)) !== want.sha256) throw new HTTPException(400, {message: `${want.path}: the bytes do not match the manifest's sha256`})
-            return {want, body, type: file.type}
+            return {want, body}
         }))
         // 6 at a time: a worker request has at most 6 R2 calls waiting for an answer (more only queue)
-        const stored = await inParallel(checked, 6, async({want, body, type}) => {
+        const stored = await inParallel(checked, 6, async({want, body}) => {
             const key = `a/${id}/${want.path}`
             const put = await c.env.CLOUD_BUCKET.put(key, body, {
-                httpMetadata: {contentType: contentTypeFor(key, type)},
+                httpMetadata: {contentType: contentTypeFor(key)},
                 customMetadata: {owner: user.id, sha256: want.sha256, folder: '1'},
                 onlyIf: new Headers({'if-none-match': '*'}),
             })
@@ -192,7 +212,7 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         if (head) return c.json(await existingFile(c, key, want, head))
         // R2 checks the bytes against the manifest's sha256 as it stores them: other bytes are never at the public key
         const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, key, body, size, {
-            httpMetadata: {contentType: contentTypeFor(key, c.req.header('content-type'))},
+            httpMetadata: {contentType: contentTypeFor(key)},
             customMetadata: {owner: user.id, sha256: want.sha256, folder: '1'},
             sha256: want.sha256,
             onlyIf: new Headers({'if-none-match': '*'}),

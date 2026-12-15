@@ -182,8 +182,14 @@ export async function createFolder(c: Context<CloudEnv>, ownerId: string, parent
 // ---- files ----
 
 /** The bytes of the user's drive files (the account page). */
+/** The bytes of a member's a/ folders (scopes.quota_bytes; staff's are 0), counted in their drive quota with their drive files. */
+export const FOLDERS_USED_SQL = (owner: string) => `(SELECT COALESCE(SUM(quota_bytes), 0) FROM scopes WHERE owner_id = ${owner})`
+/** A user's bytes against their drive quota, as an SQL expression of the parameter `owner`: drive files and a/ folders. */
+export const DRIVE_USED_SQL = (owner: string) =>
+    `((SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = ${owner} AND prefix = 'd' AND deleted_at IS NULL) + ${FOLDERS_USED_SQL(owner)})`
+
 export async function driveUsage(c: Context<CloudEnv>, userId: string): Promise<{used: number}> {
-    const r = await c.env.PRIMARY_DB.prepare('SELECT COALESCE(SUM(size), 0) AS used FROM files WHERE owner_id = ? AND prefix = \'d\' AND deleted_at IS NULL')
+    const r = await c.env.PRIMARY_DB.prepare(`SELECT ${DRIVE_USED_SQL('?1')} AS used`)
         .bind(userId).first<{used: number}>()
     return {used: r?.used ?? 0}
 }
@@ -202,7 +208,7 @@ async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel:
     const size = uploadSize(c)
     const quota = driveQuota(user)
     const db = c.env.PRIMARY_DB
-    const pre = await db.prepare(`SELECT COALESCE(SUM(size), 0) AS used, COALESCE(SUM(CASE WHEN path = ?1 THEN size END), 0) AS old,
+    const pre = await db.prepare(`SELECT COALESCE(SUM(size), 0) + ${FOLDERS_USED_SQL('?2')} AS used, COALESCE(SUM(CASE WHEN path = ?1 THEN size END), 0) AS old,
                 COUNT(CASE WHEN path = ?1 THEN 1 END) AS here, COUNT(CASE WHEN item_id = ?3 THEN 1 END) AS files
             FROM files WHERE owner_id = ?2 AND prefix = 'd' AND deleted_at IS NULL`).bind(key, user.id, item.id)
         .first<{used: number, old: number, here: number, files: number}>()
@@ -225,7 +231,7 @@ async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel:
     const [reg, row, itemNow] = await db.batch([
         db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, sha256, content_type, item_id, version)
                 SELECT ?1, ?2, ?3, 'd', ?4, ?5, ?6, ?7, ?8, ?9
-                WHERE (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = ?2 AND prefix = 'd' AND deleted_at IS NULL AND path != ?4) + ?5 <= ?10
+                WHERE (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner_id = ?2 AND prefix = 'd' AND deleted_at IS NULL AND path != ?4) + ${FOLDERS_USED_SQL('?2')} + ?5 <= ?10
                     AND (EXISTS (SELECT 1 FROM files WHERE bucket = ?3 AND path = ?4 AND deleted_at IS NULL)
                         OR (SELECT COUNT(*) FROM files WHERE item_id = ?8 AND deleted_at IS NULL) < ?11)
             ON CONFLICT (bucket, path) DO UPDATE SET size = excluded.size, sha256 = excluded.sha256, content_type = excluded.content_type,

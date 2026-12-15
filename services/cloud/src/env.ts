@@ -28,6 +28,7 @@ export function randomCode(bytes = 24): string {
  *   (not `::` or `::1`: an address in 0.0.0.0/8 is no client);
  * - NAT64 `64:ff9b::a.b.c.d` (RFC 6052 well-known prefix);
  * - Teredo `2001:0::/32` (RFC 4380): the client's public IPv4, inverted, in the last 32 bits (the /64 is the Teredo server's).
+ * - 6to4 `2002::/16` (RFC 3056): the site's IPv4 in bits 16-47; that IPv4 has the whole /48 (65,536 /64s).
  * Local-use NAT64 `64:ff9b:1::/48` (RFC 8215): the operator picks the prefix length (/48 to /96), so where the IPv4
  * address sits is not known; the whole address is the key (one per IPv4 client of the translator).
  * Upper case and a zone id (`%eth0`) don't change the key. Anything that does not parse is its own key, as it is.
@@ -44,6 +45,7 @@ export function ipSender(ip: string): string {
     if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return v4(g[6], g[7])
     if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return g.map(x => x.toString(16)).join(':')
     if (g[0] === 0x2001 && g[1] === 0) return v4(g[6] ^ 0xffff, g[7] ^ 0xffff)
+    if (g[0] === 0x2002) return v4(g[1], g[2])
     return g.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64'
 }
 

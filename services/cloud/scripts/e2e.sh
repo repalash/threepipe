@@ -58,12 +58,15 @@ R=$(curl -s -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-uni
 [ "$(curl -s "$UURL")" = "hello share" ] && [ "$(curl -s "$A/_files/s/$U-uni/$(python3 -c "import urllib.parse;print(urllib.parse.quote('caf\u00e9 モデル.txt'))")")" = "hello share" ] && ok "unicode file names (NFC)" || bad "unicode: $R"
 [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-uni/$(python3 -c "import urllib.parse;print(urllib.parse.quote('x\u202egnp.exe'))")")" = "400" ] && [ "$(code -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-uni/a%23b.txt")" = "400" ] && ok "control/format characters and # are refused" || bad "bad names"
 [ "$(code "$SURL")" = "200" ] && [ "$(code -H 'Range: bytes=0-4' "$SURL")" = "206" ] && [ "$(curl -s -H 'Range: bytes=0-4' "$SURL")" = "hello" ] && ok "200, and 206 for a Range request" || bad "status / range"
-# the edges of Range: open-ended and suffix slices, 416 (with the size) for a range past the end or several ranges
+# the edges of Range: open-ended and suffix slices, 416 (with the size) for a range past the end; several ranges or a
+# malformed one are ignored (RFC 9110 14.2): the whole file
 SZ=$(wc -c < $TMP/a.txt | tr -d ' ')
 RH=$(curl -s -D - -o /dev/null -H 'Range: bytes=6-' "$SURL" | tr -d '\r')
 echo "$RH" | grep -qi "^content-range: bytes 6-$((SZ-1))/$SZ" && [ "$(curl -s -H 'Range: bytes=-6' "$SURL")" = "share" ] && ok "open-ended and suffix ranges" || bad "open/suffix range: $RH"
 [ "$(code -H "Range: bytes=$SZ-" "$SURL")" = "416" ] && curl -s -D - -o /dev/null -H "Range: bytes=$SZ-" "$SURL" | tr -d '\r' | grep -qi "^content-range: bytes \*/$SZ" && ok "416 with content-range for a range past the end" || bad "range past the end: $(code -H "Range: bytes=$SZ-" "$SURL")"
-[ "$(code -H 'Range: bytes=0-1,3-4' "$SURL")" = "416" ] && [ "$(code -H 'Range: bytes=x-y' "$SURL")" = "416" ] && ok "416 for several ranges or a malformed one" || bad "multi/malformed range: $(code -H 'Range: bytes=0-1,3-4' "$SURL") $(code -H 'Range: bytes=x-y' "$SURL")"
+[ "$(code -H 'Range: bytes=0-1,3-4' "$SURL")" = "200" ] && [ "$(code -H 'Range: bytes=x-y' "$SURL")" = "200" ] && [ "$(code -H 'Range: bytes=5-4' "$SURL")" = "200" ] \
+  && [ "$(curl -s -H 'Range: bytes=0-1,3-4' "$SURL" | wc -c | tr -d ' ')" = "$SZ" ] && ok "several ranges or a malformed one: the whole file (200)" \
+  || bad "multi/malformed range: $(code -H 'Range: bytes=0-1,3-4' "$SURL") $(code -H 'Range: bytes=x-y' "$SURL") $(code -H 'Range: bytes=5-4' "$SURL")"
 # a failed precondition decides before an unanswerable range (RFC 9110 13.2.2): 304 for a matching If-None-Match, 412 for a stale If-Match
 ETAG=$(curl -s -o /dev/null -D - "$SURL" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
 [ "$(code -H "Range: bytes=$SZ-" -H "If-None-Match: $ETAG" "$SURL")" = "304" ] && [ "$(code -H "Range: bytes=$SZ-" -H 'If-Match: "stale"' "$SURL")" = "412" ] \
@@ -535,6 +538,16 @@ curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v
 python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a.update({'name':'norm','url':'https://example.com/a.glb',$D1F,'parts':[],'status':'hidden','tags':['  Wood   Floor ','WOOD floor','Style:Cycladic','rig:rocketbox-female']});print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/norm.json"
 [ "$(cat_post "$TMP/norm.json")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$S/norm" | j "['tags']")" = "['rig:rocketbox-female', 'style:cycladic', 'wood floor']" ] \
   && [ "$(curl -s "$A/api/v1/catalog/assets/$S/norm" | j "['status']")" = "hidden" ] && ok "tags normalised (trim, case, each once), an open facet (rig:), status hidden" || bad "catalog: tag normalisation: $(cat "$TMP/cat.out") $(curl -s "$A/api/v1/catalog/assets/$S/norm" | head -c 300)"
+# a pending asset (sent, not reviewed) is an admin's: anyone else gets no such asset (detail, files, its link), and an
+# asset that links it does not list it
+python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a.update({'name':'pend','url':'https://example.com/a.glb',$D1F,'parts':[],'status':'pending'});print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/pend.json"
+python3 -c "import json,sys;a=json.load(open(sys.argv[1]))['assets'][0];a.update({'name':'pendlink','url':'https://example.com/a.glb',$D1F,'parts':[],'links':[{'relation':'uses','asset':sys.argv[2]+'/pend'}]});print(json.dumps({'assets':[a]}))" "$TMP/assets.json" "$S" > "$TMP/pendlink.json"
+[ "$(cat_post "$TMP/pend.json")" = "200" ] && [ "$(cat_post "$TMP/pendlink.json")" = "200" ] \
+  && [ "$(code "$A/api/v1/catalog/assets/$S/pend")" = "404" ] && [ "$(code "$A/api/v1/catalog/assets/$S/pend/files")" = "404" ] && [ "$(code "$A/api/v1/assets/$S/pend")" = "404" ] \
+  && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/pend" | j "['status']")" = "pending" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/assets/$S/pendlink" | j "['links']['uses']")" = "[]" ] \
+  && ok "a pending asset: 404 but to an admin (detail, files, asset link), left out of links" || bad "catalog: pending asset: $(code "$A/api/v1/catalog/assets/$S/pend") $(code "$A/api/v1/assets/$S/pend") $(curl -s "$A/api/v1/catalog/assets/$S/pendlink" | head -c 300)"
+for n in pend pendlink; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/$n"; done
 ID1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/small'")&select=id,created" | j "[0]['id']")
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));a=d['assets'][0];a['label']='Small again';a['files']=a['files'][:1];a['tags']=['e2e','low'];a['parts']=a['parts'][:1];a['id']='AAAAAAAAAAAAAAAAAAAAAA';print(json.dumps({'assets':[a]}))" "$TMP/assets.json" > "$TMP/again.json"
 [ "$(cat_post "$TMP/again.json")" = "200" ] && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/threepipe_assets/select?where=$(enc "key == '$S/small'")&select=id" | j "[0]['id']")" = "$ID1" ] \
@@ -705,10 +718,11 @@ check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in 
 # the summary (the page's counts): ok assets per kind and set, and every status
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
-# the public page of the catalog (src/samples.ts): every script it runs is this Worker's (no CDN, no upload), the import map
+# the public page of the catalog (src/samples.ts): every script it runs is this Worker's (no CDN, no upload; locally no
+# generator folder; and Cloudflare's analytics beacon, which Cloudflare injects), the import map
 # allowed by its hash; the scripts built with it (samples-lib/, npm run build:samples) under /samples/lib/, kept a year
 HDR=$(curl -sI "$A/samples" | tr -d '\r'); PAGE=$(curl -s "$A/samples")
-echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && echo "$PAGE" | grep -q '<meta name="files-a" content="/_files/a/">' && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
+echo "$HDR" | grep -qi "^content-security-policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com 'wasm-unsafe-eval' 'sha256-[^ ]*'; worker-src 'self' blob:;" && echo "$PAGE" | grep -q '<meta name="files-a" content="/_files/a/">' && ! echo "$HDR" | grep -qi "unsafe-inline\|unpkg\|jsdelivr\|files.threepipe.org" \
   && [ "$(code "$A/samples/page.js")" = "200" ] && [ "$(code "$A/samples/page.css")" = "200" ] && ok "samples page: scripts from this origin only, no inline script" || bad "samples page: $HDR"
 LIBS=$(echo "$PAGE" | python3 -c "import sys,re,json;m=json.loads(re.search(r'<script type=\"importmap\">(.*?)</script>',sys.stdin.read(),re.S).group(1));print(' '.join(m['imports'].values()));assert set(m['imports'])>={'threepipe','@threepipe/plugins-extra-importers','@threepipe/webgi-plugins','material-studio','@samples/draco/','@samples/basis/','@samples/meshopt-decoder','three-mesh-bvh'} and all(u.startswith('/samples/lib/') for u in m['imports'].values()) and len(m['integrity'])==6")
 LIBOK=1; for u in $LIBS; do
@@ -760,6 +774,27 @@ R=$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scen
 [ "$(echo "$R" | j "['path']")" = "a/$FID/scene.bin" ] && ok "a/ folder: a file with PUT" || bad "a/ folder PUT: $R"
 R=$(curl -s -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo "$R" | j "['existed']")" = "True" ] && [ "$(echo "$R" | j "['missing']")" = "[]" ] && [ "$(echo "$R" | j "['id']")" = "$FID" ] && ok "a/ folder: the same folder again (another user) -> existed, nothing missing" || bad "a/ folder existed: $R"
+# a member's folder counts against their drive quota (its declared bytes) and their 50 declares a day; staff's neither
+FSIZE=$(python3 -c "import json,sys;print(sum(f['size'] for f in json.loads(sys.argv[1])['files']))" "$FBODY")
+DUSED=$(curl -s -H "$FH" "$A/api/v1/me" | j "['drive']['used']")
+[ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/scopes/select?select=quota_bytes&where=$(enc "scope == 'a/$FID'")" | j "[0]['quota_bytes']")" = "$FSIZE" ] \
+  && ok "a/ folder: a member's folder keeps its bytes for their drive quota (scopes.quota_bytes)" || bad "a/ folder quota_bytes: $(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/scopes/select?select=quota_bytes&where=$(enc "scope == 'a/$FID'")")"
+fake() { python3 -c "import json,sys,hashlib;print(json.dumps({'files':[{'path':sys.argv[1],'sha256':hashlib.sha256(sys.argv[1].encode()).hexdigest(),'size':int(sys.argv[2])}]}))" "$1" "$2"; }
+[ "$(admin user_limits/insert "{\"values\":{\"user_id\":\"$UID1\",\"drive_quota\":$((DUSED + 100)),\"note\":\"e2e a/ quota\"}}")" = "200" ] || bad "fixture: a/ quota"
+C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$(fake over-$RANDOM.bin 101)" "$A/api/v1/uploads/a/")
+C2=$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$(fake fits-$RANDOM.bin 100)" "$A/api/v1/uploads/a/")
+C3=$(code -X PUT -H "$FH" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=after-folder.txt")
+admin user_limits/delete "{\"where\":\"user_id == '$UID1'\"}" > /dev/null
+[ "$C1 $C2 $C3" = "413 200 413" ] && ok "a/ folder: over the member's drive quota -> 413; one that fits -> 200, and the drive is then full" || bad "a/ folder quota: $C1 $C2 $C3"
+HM="Authorization: Bearer $T2"; C=""
+for i in $(seq 1 50); do C="$C$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$i-$RANDOM.bin 1)" "$A/api/v1/uploads/a/") "; done
+C51=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-51-$RANDOM.bin 1)" "$A/api/v1/uploads/a/")
+CAGAIN=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
+[ "$(echo $C | tr ' ' '\n' | grep -c 200)" = "50" ] && [ "$C51" = "429" ] && [ "$CAGAIN" = "200" ] \
+  && ok "a/ folder: 50 new folders a day for a member, the 51st -> 429; a folder that exists still answers" || bad "a/ folder daily cap: $(echo $C | tr ' ' '\n' | sort | uniq -c | tr '\n' ' ') 51st $C51, again $CAGAIN"
+SUSED=$(curl -s -H "$HS" "$A/api/v1/me" | j "['drive']['used']")
+C1=$(code -X POST -H "$HS" -H 'content-type: application/json' -d "$(fake staff-$RANDOM.bin 5000)" "$A/api/v1/uploads/a/")
+[ "$C1" = "200" ] && [ "$(curl -s -H "$HS" "$A/api/v1/me" | j "['drive']['used']")" = "$SUSED" ] && ok "a/ folder: staff's folders are not in their drive use" || bad "a/ folder staff: $C1"
 FBAD=""; for f in scene.gltf scene.bin textures/wood.png; do
   HF=$(hdr "$A/_files/a/$FID/$f")
   { echo "$HF" | head -1 | grep -q 200 && [ "$(echo "$HF" | hv cache-control)" = "public, max-age=31536000, immutable" ] && [ -z "$(echo "$HF" | hv cloudflare-cdn-cache-control)" ] && [ "$(echo "$HF" | hv cache-tag)" = "a/$FID" ] \
