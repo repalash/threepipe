@@ -205,3 +205,11 @@ describe('mergeCoplanarFaces', () => {
         expect(merged.mesh.validate()).toEqual([])
     })
 })
+
+describe('meshDataFromTriangles welds on the tolerance it is given', () => {
+    it('tolerance 0.04 keeps vertices 0.049 apart, so the triangle survives', () => {
+        const r = meshDataFromTriangles({position: new Float32Array([0, 0, 0, 0.049, 0, 0, 0, 1, 0])}, {tolerance: 0.04})
+        expect(r.mesh.vertsNum).toBe(3)
+        expect(r.mesh.facesNum).toBe(1)
+    })
+})

@@ -155,12 +155,16 @@ function remapMaterials(out: MeshData, inputs: JoinInput[]): void {
         }
     }
     out.materials = slots
-    if (slots.length < 2) return
 
     // An absent `material_index` is every face on slot 0, which is still a slot to remap: two meshes on one slot
-    // each, of different materials, need the layer to keep them apart.
-    const layer = out.attributes.get(AttrName.materialIndex)
-        ?? out.attributes.add({name: AttrName.materialIndex, domain: AttrDomain.Face, type: 'int32'})
+    // each, of different materials, need the layer to keep them apart. With one slot left and no layer, every face
+    // is already on it; a layer that is there is remapped even then, since deduplicated slots can leave a face on
+    // an index past the one slot that remains.
+    let layer = out.attributes.get(AttrName.materialIndex)
+    if (!layer) {
+        if (slots.length < 2) return
+        layer = out.attributes.add({name: AttrName.materialIndex, domain: AttrDomain.Face, type: 'int32'})
+    }
     const data = layer.data as Int32Array
     let faceOffset = 0
     for (let i = 0; i < inputs.length; i++) {

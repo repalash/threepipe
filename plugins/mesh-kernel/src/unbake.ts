@@ -76,8 +76,9 @@ export function meshDataFromTriangles(input: UnbakeInput, options: UnbakeOptions
     // --- weld by quantised position ---
     // Quantising is O(n) and deterministic; a spatial hash would also work but buys nothing here
     // because the tolerance is fixed rather than adaptive.
-    const decimals = Math.max(0, Math.round(Math.log10(1 / tolerance)))
-    const factor = Math.pow(10, decimals)
+    // Cells of the tolerance itself: rounding it to a power of ten made 0.04 weld on a 0.1 grid. Zero or less welds
+    // only exact duplicates.
+    const factor = tolerance > 0 ? 1 / tolerance : 1
     const keyToVert = new Map<string, number>()
     const oldToNew = new Int32Array(inputVerts)
     const newPositions: number[] = []
@@ -85,7 +86,7 @@ export function meshDataFromTriangles(input: UnbakeInput, options: UnbakeOptions
 
     for (let i = 0; i < inputVerts; i++) {
         const x = position[i * 3], y = position[i * 3 + 1], z = position[i * 3 + 2]
-        const key = `${Math.round(x * factor)},${Math.round(y * factor)},${Math.round(z * factor)}`
+        const key = tolerance > 0 ? `${Math.round(x * factor)},${Math.round(y * factor)},${Math.round(z * factor)}` : `${x},${y},${z}`
         let v = keyToVert.get(key)
         if (v === undefined) {
             v = newPositions.length / 3

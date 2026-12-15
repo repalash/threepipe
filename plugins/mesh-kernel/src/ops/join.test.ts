@@ -229,3 +229,16 @@ describe('extractSubset keeps the edge each corner used', () => {
         expect(out.attributes.get(AttrName.sharpEdge)!.data[out.cornerEdges[out.faceOffsets[0]]]).toBe(1)
     })
 })
+
+describe('joinMeshes remaps faces when deduplicated slots leave one', () => {
+    it('a face on slot 1 of [red, red] joined with [red] lands on slot 0', () => {
+        const a = MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 0, 1, 0], faces: [[0, 1, 2]], materialIndices: [1]})
+        a.materials = ['red', 'red']
+        const b = MeshData.fromFaces({positions: [2, 0, 0, 3, 0, 0, 2, 1, 0], faces: [[0, 1, 2]]})
+        b.materials = ['red']
+        const out = joinMeshes([{mesh: a}, {mesh: b}])
+        expect(out.materials).toEqual(['red'])
+        const idx = out.attributes.get(AttrName.materialIndex)
+        expect(idx ? [...idx.data] : [0, 0]).toEqual([0, 0])
+    })
+})
