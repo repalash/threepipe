@@ -1158,3 +1158,27 @@ describe('review fixes (#243, fifth pass)', () => {
         VolumeData.floatLinearFiltering = before
     })
 })
+
+describe('review fixes (#246, fifth pass)', () => {
+    test('the material tells when the field it draws changes, or its data', () => {
+        const mk = (name: string) => new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'm'})
+        const a = mk('a'), b = mk('b')
+        const o = new VolumeObject([a, b])
+        o.activeField = 'a'
+        const m = o.material
+        m.emptySpaceSkipping = false
+        const seen: any[] = []
+        ;(m as any).addEventListener('lastFieldChange', (e: any) => seen.push(e.field))
+        const renderer = {extensions: {has: () => true}} as any
+        m.updateDerived(renderer, 0, {object: o})
+        expect(seen).toEqual([a])
+        o.activeField = 'b'
+        m.updateDerived(renderer, 0, {object: o})
+        expect(seen).toEqual([a, b])
+        b.setDirty()
+        expect(seen).toEqual([a, b, b])
+        a.setDirty() // not drawn now
+        expect(seen).toEqual([a, b, b])
+        o.dispose()
+    })
+})

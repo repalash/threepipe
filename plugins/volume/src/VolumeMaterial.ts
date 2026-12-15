@@ -274,9 +274,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     // the drawn field changed (in updateDerived or onBeforeRender, whichever runs first): the range shown in the
     // UI follows the field until it is set
     private _recordField(field: VolumeData) {
+        this._lastField?.events.removeEventListener('update', this._lastFieldChanged)
         this._lastField = field
+        field.events.addEventListener('update', this._lastFieldChanged)
         if (!this._rangeSet && this.effectiveRange(field) === field.valueRange) this._setAutoRange(field.valueRange)
+        this._lastFieldChanged()
     }
+    // tells a UI that shows the drawn field ({@link lastField}: its histogram in the transfer function editor) that
+    // it changed: another field is drawn, or its data changed. Not a material change: nothing is compiled or saved
+    private _lastFieldChanged = () => this.dispatchEvent({type: 'lastFieldChange', field: this._lastField} as any)
     // set at the end of the constructor: the @onChange callbacks also run for the initial values of the fields
     private declare _constructed?: boolean
     private _fieldUpdate = () => this.setDirty({change: 'field'})
@@ -506,7 +512,10 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             this._emptySpace.delete(field)
             this._aoVolumes.get(field)?.dispose()
             this._aoVolumes.delete(field)
-            if (this._lastField === field) this._lastField = undefined
+            if (this._lastField === field) {
+                field.events.removeEventListener('update', this._lastFieldChanged)
+                this._lastField = undefined
+            }
         }
         field.events.addEventListener('dispose', listener)
         this._fieldDisposeListeners.set(field, listener)
