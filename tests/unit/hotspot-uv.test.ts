@@ -2,7 +2,7 @@
  * hotspotUV: maps flat islands of a geometry to the rectangles of a hotspot texture layout.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import {BoxGeometry, BufferGeometry, CylinderGeometry, Matrix4, PlaneGeometry, Vector3} from 'three'
+import {BoxGeometry, BufferGeometry, CylinderGeometry, Float16BufferAttribute, Matrix4, PlaneGeometry, Vector3} from 'three'
 import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // Deferred import — threepipe core has circular static-init dependencies that only resolve once the graph is fully loaded.
@@ -283,6 +283,25 @@ describe('hotspotUV', () => {
         const [ax, ay] = tp.minAreaRectAxis(pts)
         // parallel to (c, s) or to (-s, c)
         expect(Math.max(Math.abs(ax * c + ay * s), Math.abs(-ax * s + ay * c))).toBeCloseTo(1)
+    })
+    test('half float attributes stay half floats (the shape is kept)', () => {
+        const box = new BoxGeometry(1, 2, 3)
+        const toHalf = (name: string) => {
+            const attr = box.getAttribute(name)
+            const half = new Float16BufferAttribute(new Uint16Array(attr.array.length), attr.itemSize)
+            for (let i = 0; i < attr.count; i++) half.setXYZ(i, attr.getX(i), attr.getY(i), attr.getZ(i))
+            box.setAttribute(name, half)
+        }
+        toHalf('position')
+        toHalf('normal')
+        const {geometry} = tp.hotspotUV(box, layout())
+        const position = geometry.getAttribute('position') as any
+        expect(position.isFloat16BufferAttribute).toBe(true)
+        expect((geometry.getAttribute('normal') as any).isFloat16BufferAttribute).toBe(true)
+        geometry.computeBoundingBox()
+        expect(geometry.boundingBox!.max.x).toBeCloseTo(0.5)
+        expect(geometry.boundingBox!.max.y).toBeCloseTo(1)
+        expect(geometry.boundingBox!.max.z).toBeCloseTo(1.5)
     })
 })
 
