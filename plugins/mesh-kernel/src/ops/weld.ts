@@ -123,13 +123,29 @@ function loopIsAdjacent(lA: BMLoop, lB: BMLoop): boolean {
 /**
  * `BM_elem_flag_merge_ex`: union the two headers' flags, except that `hflagAnd` bits survive only if
  * both elements had them. Used so a weld does not randomly select or unhide the result.
+ *
+ * Blender leaves the selection counts to a recount after the operator; the kernel keeps them (see the kills in
+ * `BMesh`), so an element of the mesh whose select bit the merge changes moves its count here.
  */
-function elemFlagMergeEx(a: {hflag: number}, b: {hflag: number}, hflagAnd: number): void {
+function elemFlagMergeEx<T extends BMVert | BMEdge | BMFace>(bm: BMesh, a: T, b: T, hflagAnd: number): void {
+    const before = [a.hflag & ElemFlag.Select, b.hflag & ElemFlag.Select]
     if (((a.hflag & b.hflag) & hflagAnd) === 0) {
         a.hflag &= ~hflagAnd
         b.hflag &= ~hflagAnd
     }
     a.hflag = b.hflag = a.hflag | b.hflag
+    const after = a.hflag & ElemFlag.Select
+    for (const [i, el] of [a, b].entries()) {
+        if (!after === !before[i]) continue
+        const d = after ? 1 : -1
+        if (el instanceof BMVert) {
+            if (bm.verts.has(el)) bm.totvertsel += d
+        } else if (el instanceof BMEdge) {
+            if (bm.edges.has(el)) bm.totedgesel += d
+        } else if (bm.faces.has(el as BMFace)) {
+            bm.totfacesel += d
+        }
+    }
 }
 
 /**
@@ -264,7 +280,7 @@ export function weldVerts(
         if (v === vDst) continue
         if (!bm.verts.has(v) || !bm.verts.has(vDst)) continue
         doomedVerts.add(v)
-        if (mergeFlags) elemFlagMergeEx(v, vDst, ElemFlag.Hidden)
+        if (mergeFlags) elemFlagMergeEx(bm, v, vDst, ElemFlag.Hidden)
         if (averageVertData) {
             const group = clusters.get(vDst)
             if (group) group.push(v)
@@ -323,7 +339,7 @@ export function weldVerts(
                 result.edgeReuse.set(e, eNew)
             }
             // "Always merge flags, even for edges we already created."
-            if (mergeFlags) elemFlagMergeEx(eNew, e, ElemFlag.Hidden)
+            if (mergeFlags) elemFlagMergeEx(bm, eNew, e, ElemFlag.Hidden)
         }
         doomedEdges.add(e)
     }
@@ -352,7 +368,7 @@ export function weldVerts(
             result.newFaces.push(fNew)
             result.faceReplace.set(f, fNew)
         } else {
-            if (mergeFlags) elemFlagMergeEx(fNew, f, ElemFlag.Hidden)
+            if (mergeFlags) elemFlagMergeEx(bm, fNew, f, ElemFlag.Hidden)
             result.faceReuse.set(f, fNew)
         }
         if (bm.actFace === f) bm.actFace = fNew

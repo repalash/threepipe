@@ -274,11 +274,7 @@ export class BMesh {
                 this.loops.delete(l)
             }
         }
-        if (this.actFace === f) this.actFace = null
-        if (f.hflag & ElemFlag.Select) this.totfacesel--
-        this.faces.delete(f)
-        this._removeFromHistory(f)
-        this._invalidateTables()
+        this.killOnlyFace(f)
     }
 
     /** Port of `BM_edge_kill`. Kills every face using the edge first. */
@@ -287,18 +283,41 @@ export class BMesh {
         for (const l of [...radialLoops(e)]) this.faceKill(l.f)
         diskEdgeRemove(e, e.v1)
         diskEdgeRemove(e, e.v2)
-        if (e.hflag & ElemFlag.Select) this.totedgesel--
-        this.edges.delete(e)
-        this._removeFromHistory(e)
-        this._invalidateTables()
+        this.killOnlyEdge(e)
     }
 
     /** Port of `BM_vert_kill`. Kills every edge (and so every face) using the vertex. */
     vertKill(v: BMVert): void {
         if (!this.verts.has(v)) return
         for (const e of [...diskEdges(v)]) this.edgeKill(e)
+        this.killOnlyVert(v)
+    }
+
+    /**
+     * Removes a face that is already unlinked from its loops' cycles, and nothing else: the active face, the
+     * selection count and the selection history let go of it. Port of `bm_kill_only_face` (`bmesh_core.cc`), plus
+     * the count the kills keep. For the Euler operators, which rewire the topology themselves.
+     */
+    killOnlyFace(f: BMFace): void {
+        if (!this.faces.delete(f)) return
+        if (this.actFace === f) this.actFace = null
+        if (f.hflag & ElemFlag.Select) this.totfacesel--
+        this._removeFromHistory(f)
+        this._invalidateTables()
+    }
+
+    /** Removes an edge already out of its vertices' disk cycles. Port of `bm_kill_only_edge`; see {@link killOnlyFace}. */
+    killOnlyEdge(e: BMEdge): void {
+        if (!this.edges.delete(e)) return
+        if (e.hflag & ElemFlag.Select) this.totedgesel--
+        this._removeFromHistory(e)
+        this._invalidateTables()
+    }
+
+    /** Removes a vertex no edge uses any more. Port of `bm_kill_only_vert`; see {@link killOnlyFace}. */
+    killOnlyVert(v: BMVert): void {
+        if (!this.verts.delete(v)) return
         if (v.hflag & ElemFlag.Select) this.totvertsel--
-        this.verts.delete(v)
         this._removeFromHistory(v)
         this._invalidateTables()
     }

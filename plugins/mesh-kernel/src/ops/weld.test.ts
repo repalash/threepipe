@@ -3,6 +3,8 @@ import {BMesh} from '../bmesh/BMesh'
 import {BMVert} from '../bmesh/types'
 import {radialLoops} from '../bmesh/structure'
 import {faceExists, weldVerts} from './weld'
+import {edgeSelectSet, faceSelectSet, selectNone, vertSelectSet} from '../bmesh/marking'
+import {ElemFlag} from '../constants'
 
 /** Two quads side by side in the XY plane, sharing nothing. */
 function twoQuads(bm: BMesh) {
@@ -138,5 +140,64 @@ describe('weldVerts', () => {
         weldVerts(bm, new Map([[gone, keep]]), {useCentroid: true})
         expect(keep.x).toBeCloseTo(1, 9)
         expect(keep.fdata![layer.offset]).toBeCloseTo(2, 6)
+    })
+})
+
+describe('weldVerts keeps the selection counts', () => {
+    const real = (bm: BMesh) => [bm.verts, bm.edges, bm.faces].map(xs => [...xs].filter(x => x.hflag & ElemFlag.Select).length)
+    const kept = (bm: BMesh) => [bm.totvertsel, bm.totedgesel, bm.totfacesel]
+
+    it('a selected vertex welded onto an unselected one leaves one selected, counted', () => {
+        const bm = new BMesh()
+        const keep = bm.vertCreate(0, 0, 0)
+        const dup = bm.vertCreate(0, 0, 0)
+        vertSelectSet(bm, dup, true)
+        weldVerts(bm, new Map([[dup, keep]]))
+        expect(keep.hflag & ElemFlag.Select).toBeTruthy()
+        expect(kept(bm)).toEqual(real(bm))
+        expect(kept(bm)).toEqual([1, 0, 0])
+        selectNone(bm)
+        expect(kept(bm)).toEqual([0, 0, 0])
+    })
+
+    it('a selected edge merged onto an unselected one is counted once', () => {
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const a2 = bm.vertCreate(0, 0, 0), b2 = bm.vertCreate(1, 0, 0)
+        bm.edgeCreate(a, b)
+        const e2 = bm.edgeCreate(a2, b2)
+        edgeSelectSet(bm, e2, true)
+        weldVerts(bm, new Map([[a2, a], [b2, b]]))
+        expect(bm.edges.size).toBe(1)
+        expect(kept(bm)).toEqual(real(bm))
+        expect(kept(bm)).toEqual([2, 1, 0])
+    })
+
+    it('a face rebuilt onto the welded vertices comes out unselected, as in Blender, and the counts agree', () => {
+        // bmo_weld_verts_exec swaps the new face's data into the old one (bmesh_face_swap_data swaps the whole
+        // header, then only custom data and index back), and the new face was made with BM_elem_attrs_copy, which
+        // never copies BM_ELEM_SELECT: Blender's surviving face is unselected too. Its verts and edges stay selected.
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0), c = bm.vertCreate(0, 1, 0)
+        const c2 = bm.vertCreate(0, 1, 0), d = bm.vertCreate(1, 1, 0)
+        bm.faceCreate([a, b, c])
+        const f2 = bm.faceCreate([b, d, c2])
+        faceSelectSet(bm, f2, true)
+        weldVerts(bm, new Map([[c2, c]]))
+        expect(kept(bm)).toEqual(real(bm))
+        expect(real(bm)).toEqual([3, 3, 0])
+    })
+
+    it('two coincident faces, one selected, weld into one selected face, counted', () => {
+        const bm = new BMesh()
+        const [a, b, c] = [[0, 0, 0], [1, 0, 0], [0, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+        const [a2, b2, c2] = [[0, 0, 0], [1, 0, 0], [0, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+        bm.faceCreate([a, b, c])
+        const f2 = bm.faceCreate([a2, b2, c2])
+        faceSelectSet(bm, f2, true)
+        weldVerts(bm, new Map([[a2, a], [b2, b], [c2, c]]))
+        expect(bm.faces.size).toBe(1)
+        expect(kept(bm)).toEqual(real(bm))
+        expect(real(bm)).toEqual([3, 3, 1])
     })
 })

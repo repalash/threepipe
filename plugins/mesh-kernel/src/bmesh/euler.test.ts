@@ -1,9 +1,11 @@
 import {describe, expect, it} from 'vitest'
 import {BMesh} from './BMesh'
 import {BMVert} from './types'
+import {ElemFlag} from '../constants'
 import {joinEdgeKillVert, joinFaceKillEdge, splitEdgeMakeVert, splitFaceMakeEdge} from './euler'
 import {diskCount, diskEdgeExists, edgeIsManifold, radialLength, radialLoops} from './structure'
 import {getComponent, setValue} from './customdata'
+import {selectAll, selectHistoryActive, selectHistoryStore} from './marking'
 
 function quad() {
     const bm = new BMesh()
@@ -456,5 +458,52 @@ describe('Codex review: index lookups after Euler operators', () => {
         expect(bm.vertAt(1)).toBe(b) // builds the table
         joinEdgeKillVert(bm, diskEdgeExists(a, b)!, b)
         expect(bm.vertAt(1)).toBe(c)
+    })
+})
+
+describe('Euler operators keep the selection bookkeeping', () => {
+    // The counts the kernel keeps (fed6eeb: the kills keep them) against the selected elements that are there.
+    function counted(bm: BMesh) {
+        const sel = (xs: Iterable<{hflag: number}>) => [...xs].filter(x => x.hflag & ElemFlag.Select).length
+        return {
+            kept: [bm.totvertsel, bm.totedgesel, bm.totfacesel],
+            real: [sel(bm.verts), sel(bm.edges), sel(bm.faces)],
+        }
+    }
+
+    it('joinFaceKillEdge takes the killed edge and face out of the counts and the history', () => {
+        const {bm, f1, f2, shared} = twoQuads()
+        selectAll(bm)
+        selectHistoryStore(bm, shared)
+        selectHistoryStore(bm, f2)
+        expect(joinFaceKillEdge(bm, f1, f2, shared)).toBe(f1)
+        const {kept, real} = counted(bm)
+        expect(kept).toEqual(real)
+        expect(real).toEqual([6, 6, 1])
+        expect(selectHistoryActive(bm)).toBeNull()
+        expect(bm.selectHistory.some(h => h.elem === f2 || h.elem === shared)).toBe(false)
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('joinFaceKillEdge hands the active face on to the survivor, as before', () => {
+        const {bm, f1, f2, shared} = twoQuads()
+        bm.actFace = f2
+        joinFaceKillEdge(bm, f1, f2, shared)
+        expect(bm.actFace).toBe(f1)
+    })
+
+    it('joinEdgeKillVert takes the killed edge and vertex out of the counts and the history', () => {
+        const {bm, a, b} = quad()
+        const ab = diskEdgeExists(a, b)!
+        const {vNew: mid, eNew: half} = splitEdgeMakeVert(bm, ab, a, 0.5)
+        selectAll(bm)
+        selectHistoryStore(bm, half)
+        selectHistoryStore(bm, mid)
+        expect(joinEdgeKillVert(bm, half, mid)).not.toBeNull()
+        const {kept, real} = counted(bm)
+        expect(kept).toEqual(real)
+        expect(real).toEqual([4, 4, 1])
+        expect(bm.selectHistory.length).toBe(0)
+        expect(bm.validate()).toEqual([])
     })
 })

@@ -167,6 +167,42 @@ describe('facesJoin', () => {
     })
 })
 
+describe('facesJoin onto a face that already exists', () => {
+    // Triangles ABC and ACD over quad ABCD: the join is ABCD, which is there already (Blender reuses it).
+    function overQuad() {
+        const bm = new BMesh()
+        const [a, b, c, d] = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+        const quad = bm.faceCreate([a, b, c, d])
+        const t1 = bm.faceCreate([a, b, c])
+        const t2 = bm.faceCreate([a, c, d])
+        return {bm, a, c, quad, t1, t2}
+    }
+
+    it('reuses it and still deletes the joined faces and the diagonal with doDel', () => {
+        const {bm, a, c, quad, t1, t2} = overQuad()
+        expect(facesJoin(bm, [t1, t2], true)).toBe(quad)
+        expect(bm.faces.has(t1) || bm.faces.has(t2)).toBe(false)
+        expect(diskEdgeExists(a, c)).toBeNull()
+        expect([bm.verts.size, bm.edges.size, bm.faces.size]).toEqual([4, 4, 1])
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('reuses it and deletes only the joined faces without doDel', () => {
+        const {bm, a, c, quad, t1, t2} = overQuad()
+        expect(facesJoin(bm, [t1, t2], false)).toBe(quad)
+        expect(bm.faces.has(t1) || bm.faces.has(t2)).toBe(false)
+        expect(edgeIsWire(diskEdgeExists(a, c)!)).toBe(true)
+        expect([bm.verts.size, bm.edges.size, bm.faces.size]).toEqual([4, 5, 1])
+    })
+
+    it('makes the reused face active when the active face was joined away', () => {
+        const {bm, quad, t1, t2} = overQuad()
+        bm.actFace = t1
+        facesJoin(bm, [t1, t2], true)
+        expect(bm.actFace).toBe(quad)
+    })
+})
+
 describe('dissolveFaces', () => {
     it('joins each connected group separately', () => {
         const bm = new BMesh()

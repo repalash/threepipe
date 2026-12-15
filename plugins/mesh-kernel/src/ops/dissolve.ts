@@ -61,6 +61,7 @@ export function facesJoin(bm: BMesh, faces: readonly BMFace[], doDel: boolean): 
     if (!faces.length) return null
     if (faces.length === 1) return faces[0]
 
+    const hadActiveFace = bm.actFace !== null
     const region = new Set(faces)
     const edges: BMEdge[] = []
     const delEdges: BMEdge[] = []
@@ -106,26 +107,30 @@ export function facesJoin(bm: BMesh, faces: readonly BMFace[], doDel: boolean): 
         }
     }
 
-    const fNew = edges.length ? faceCreateNgon(bm, v1!, v2!, edges, faces[0]) : null
+    let fNew = edges.length ? faceCreateNgon(bm, v1!, v2!, edges, faces[0]) : null
     if (!fNew) return null
 
+    // When the joined face is already there, reuse it: it keeps its own corners, and the joined faces (or with
+    // doDel their interior) are still deleted below, as BM_faces_join does without r_double.
     const existing = faceFindDouble(fNew)
     if (existing) {
         bm.faceKill(fNew)
-        return existing
+        fNew = existing
     }
 
-    // Take each new corner's attributes from the corner of the joined face that sat at the same vertex.
-    for (const l of fNew.eachLoop()) {
-        let l2 = l.radialNext!
-        while (l2 !== l) {
-            if (region.has(l2.f)) break
-            l2 = l2.radialNext!
-        }
-        if (l2 !== l) {
-            // The loops share an edge; which end they start from depends on the winding.
-            if (l2.v !== l.v) l2 = l2.next
-            copyElemAttrs(l2, l, bm.ldata)
+    if (!existing) {
+        // Take each new corner's attributes from the corner of the joined face that sat at the same vertex.
+        for (const l of fNew.eachLoop()) {
+            let l2 = l.radialNext!
+            while (l2 !== l) {
+                if (region.has(l2.f)) break
+                l2 = l2.radialNext!
+            }
+            if (l2 !== l) {
+                // The loops share an edge; which end they start from depends on the winding.
+                if (l2.v !== l.v) l2 = l2.next
+                copyElemAttrs(l2, l, bm.ldata)
+            }
         }
     }
 
@@ -135,6 +140,9 @@ export function facesJoin(bm: BMesh, faces: readonly BMFace[], doDel: boolean): 
     } else {
         for (const f of faces) if (bm.faces.has(f)) bm.faceKill(f)
     }
+
+    // An active face that was joined away hands on to the result.
+    if (hadActiveFace && bm.actFace === null) bm.actFace = fNew
 
     return fNew
 }

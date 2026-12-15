@@ -235,11 +235,10 @@ export function joinEdgeKillVert(bm: BMesh, eKill: BMEdge, vKill: BMVert): BMEdg
     // Detach eKill entirely, then move eOther onto the target vertex.
     diskEdgeRemove(eKill, eKill.v1)
     diskEdgeRemove(eKill, eKill.v2)
-    bm.edges.delete(eKill)
+    bm.killOnlyEdge(eKill)
 
     diskVertReplace(eOther, vTarget, vKill)
-    bm.verts.delete(vKill)
-    bm.invalidateTables()
+    bm.killOnlyVert(vKill)
 
     return eOther
 }
@@ -410,12 +409,13 @@ export function joinFaceKillEdge(bm: BMesh, f1: BMFace, f2: BMFace, e: BMEdge): 
     radialLoopUnlink(lF2)
     diskEdgeRemove(e, e.v1)
     diskEdgeRemove(e, e.v2)
-    bm.edges.delete(e)
+    bm.killOnlyEdge(e)
     bm.loops.delete(lF1)
     bm.loops.delete(lF2)
-    if (bm.actFace === f2) bm.actFace = f1
-    bm.faces.delete(f2)
-    bm.invalidateTables()
+    // Blender leaves the active face to the caller (BM_faces_join sets it after); the kernel hands it on here.
+    const wasActive = bm.actFace === f2
+    bm.killOnlyFace(f2)
+    if (wasActive) bm.actFace = f1
 
     return f1
 }
