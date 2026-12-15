@@ -1,11 +1,11 @@
 ---
 prev:
-    text: 'GeometryGeneratorPlugin'
-    link: './GeometryGeneratorPlugin'
+    text: 'RuntimeGeneratorPlugin'
+    link: './RuntimeGeneratorPlugin'
 
 next:
-    text: 'HotspotUVPlugin'
-    link: './HotspotUVPlugin'
+    text: 'PathToolPlugin'
+    link: './PathToolPlugin'
 
 ---
 

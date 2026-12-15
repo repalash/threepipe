@@ -8,6 +8,10 @@
 // With skipLibCheck: false, diagnostics in other packages (@types/three, @webgpu/types, ...) are
 // counted and printed but do not fail the case: threepipe does not emit them.
 //
+// Plugin entries for plain three.js projects (THREE_ONLY, e.g. @threepipe/plugin-blend-importer/three) are also
+// checked without threepipe: no threepipe import in the declarations they reach, and a project with only `three`
+// and `@types/three` compiles. They run when the plugin is built.
+//
 // Build first: `npm run build` and `npm run build` in plugins/tweakpane.
 // Usage: npm run test:types [-- --keep]    (--keep leaves the temporary project on disk)
 // Env:   TS_VERSIONS=5.0.4,7.0.2 to override the TypeScript versions.
@@ -157,6 +161,73 @@ for (const c of CASES) {
 }
 
 for (const k of KNOWN) console.log(seen.has(k) ? `\nknown: ${k.why}` : `\nKNOWN entry no longer occurs, remove it: ${k.why}`)
+
+// Entries for plain three.js projects, which install no threepipe. Their declarations must not import threepipe
+// (the static check above allows it, as threepipe is every plugin's peer), and must compile with only `three` and
+// `@types/three` installed: the oldest and a current version the entry supports, skipLibCheck off, the newest
+// TypeScript. A plugin that isn't built is skipped (the release builds the packages it publishes).
+const THREE_ONLY = [
+    {dir: 'plugins/blend-importer', entry: './three', consumer: 'tests/consumer-types/blend-importer-three.ts', threeTypes: ['0.126.0', '0.187.0']},
+]
+let threeCases = 0
+for (const t of THREE_ONLY) {
+    const dir = path.join(root, t.dir)
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+    const typesFile = path.join(dir, pkg.exports[t.entry].types)
+    if (!fs.existsSync(typesFile)) {
+        console.log(`skip  ${pkg.name}/${t.entry.slice(2)}: not built`)
+        continue
+    }
+    // every declaration file the entry reaches, by relative import
+    const reached = new Set(), threepipeImports = []
+    const walk = file => {
+        if (reached.has(file) || !fs.existsSync(file)) return
+        reached.add(file)
+        const text = fs.readFileSync(file, 'utf8')
+        for (const re of [relativeSpecRE, bareSpecRE]) for (const m of text.matchAll(re)) {
+            const line = text.slice(text.lastIndexOf('\n', m.index) + 1, m.index)
+            if (/^\s*(\/\*|\*|\/\/)/.test(line)) continue
+            if (re === relativeSpecRE) walk(path.resolve(path.dirname(file), m[3].replace(/\.js$/, '.d.ts')))
+            else if (m[3] === 'threepipe' || m[3].startsWith('@threepipe/')) threepipeImports.push(`${path.relative(root, file)}: '${m[3]}'`)
+        }
+    }
+    walk(typesFile)
+    threeCases++
+    const label = `${pkg.name}/${t.entry.slice(2)}`
+    if (threepipeImports.length) {
+        console.log(`FAIL  ${label}: its declarations import threepipe, which a plain three.js project doesn't have\n` + threepipeImports.map(e => '      ' + e).join('\n'))
+        failed++
+        continue
+    }
+    const ts = tsVersions[tsVersions.length - 1]
+    const tarball = pack(dir)
+    for (const v of t.threeTypes) {
+        threeCases++
+        const proj = fs.mkdtempSync(path.join(work, 'three-only-'))
+        fs.writeFileSync(path.join(proj, 'package.json'), JSON.stringify({
+            name: 'three-only-consumer', private: true, type: 'module',
+            dependencies: {[pkg.name]: 'file:' + tarball, three: v, '@types/three': v, [tsAlias(ts)]: `npm:typescript@${ts}`},
+        }, null, 2))
+        fs.copyFileSync(path.join(root, t.consumer), path.join(proj, 'consumer.ts'))
+        fs.writeFileSync(path.join(proj, 'tsconfig.json'), JSON.stringify({compilerOptions: {
+            strict: true, noEmit: true, target: 'ES2022', lib: ['ES2022', 'DOM'], module: 'esnext', moduleResolution: 'bundler', skipLibCheck: false,
+        }, files: ['consumer.ts']}))
+        execSync('npm install --silent --no-audit --no-fund --ignore-scripts', {cwd: proj, stdio: 'inherit'})
+        let out = ''
+        try {
+            execFileSync(process.execPath, [path.join(proj, 'node_modules', tsAlias(ts), 'bin/tsc'), '-p', 'tsconfig.json', '--pretty', 'false'], {cwd: proj, encoding: 'utf8'})
+        } catch (e) {
+            out = (e.stdout || '') + (e.stderr || '')
+        }
+        // errors in the consumer or the plugin's declarations; those inside @types/three are its own
+        const own = out.split('\n').filter(l => / error TS\d+/.test(l) && (ours.test(l) || !/^node_modules\//.test(l)))
+        console.log(`${own.length ? 'FAIL' : 'pass'}  ${label} with only three ${v} (ts ${ts}, skipLibCheck:false)`)
+        for (const l of own.slice(0, 10)) console.log('      ' + l)
+        if (own.length) failed++
+    }
+}
+
 if (!keep) fs.rmSync(work, {recursive: true, force: true})
-console.log(`\n${CASES.length - failed}/${CASES.length} cases pass, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
+const total = CASES.length + threeCases
+console.log(`\n${total - failed}/${total} cases pass, ${((Date.now() - t0) / 1000).toFixed(0)}s`)
 process.exit(failed ? 1 : 0)

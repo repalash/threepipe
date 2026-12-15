@@ -187,54 +187,59 @@ describe('SelectionOutlinePlugin', () => {
     })
 
     test('the outline replaces the selection widget of the PickingPlugin while it outlines the selection', () => {
+        // as PickingPlugin.setWidgetHidden: the box shows while no owner hides it
+        const hiders = new Set<object>()
         const picking = Object.assign(new EventDispatcher<any>(), {selected: [] as any[], widgetEnabled: true, getSelectedObjects() {
             return this.selected
+        }, setWidgetHidden(owner: object, hidden: boolean) {
+            if (hidden) hiders.add(owner)
+            else hiders.delete(owner)
         }})
+        const shown = () => !hiders.size
         const {plugin} = setup(picking)
         ;(plugin as any)._refreshPicking()
         // nothing selected: nothing to outline
-        expect(picking.widgetEnabled).toBe(true)
+        expect(shown()).toBe(true)
         // a light, a camera or a group without meshes gets no outline, and keeps the widget
         for (const o of [new Group(), Object.assign(new Group(), {type: 'PointLight2'})]) {
             picking.selected = [o]
             picking.dispatchEvent({type: 'selectedObjectChanged'})
-            expect(picking.widgetEnabled, o.type).toBe(true)
+            expect(shown(), o.type).toBe(true)
         }
         const g = new Group()
         g.add(mesh('child'))
         picking.selected = [g]
         picking.dispatchEvent({type: 'selectedObjectChanged'})
-        expect(picking.widgetEnabled).toBe(false)
+        expect(shown()).toBe(false)
         // a fat line with a line material gets the outline, not the widget
         const lineMaterial = Object.assign(new ShaderMaterial(), {isLineMaterial: true})
         picking.selected = [Object.assign(mesh('line'), {type: 'LineSegments2', isLineSegments2: true, material: lineMaterial})]
         picking.dispatchEvent({type: 'selectedObjectChanged'})
-        expect(picking.widgetEnabled).toBe(false)
+        expect(shown()).toBe(false)
         // a thin line (not a mesh) and a fat line with another material get no outline: they keep the widget
         for (const line of [new Line(new BufferGeometry()), Object.assign(mesh('fat'), {type: 'LineSegments2', isLineSegments2: true})]) {
             picking.selected = [line]
             picking.dispatchEvent({type: 'selectedObjectChanged'})
-            expect(picking.widgetEnabled, line.type).toBe(true)
+            expect(shown(), line.type).toBe(true)
         }
         picking.selected = [mesh('a')]
         picking.dispatchEvent({type: 'selectedObjectChanged'})
-        expect(picking.widgetEnabled).toBe(false)
+        expect(shown()).toBe(false)
         // back on when the plugin stops outlining the selection, off again when it starts
         plugin.outlineSelected = false
-        expect(picking.widgetEnabled).toBe(true)
+        expect(shown()).toBe(true)
         plugin.outlineSelected = true
-        expect(picking.widgetEnabled).toBe(false)
+        expect(shown()).toBe(false)
         plugin.enabled = false
-        expect(picking.widgetEnabled).toBe(true)
+        expect(shown()).toBe(true)
         plugin.enabled = true
-        expect(picking.widgetEnabled).toBe(false)
-        // a widget that was off before stays off; the plugin turns on only what it turned off
+        expect(shown()).toBe(false)
+        // another PickingPlugin (followPicking off): it stops hiding the box of this one; the setting of the app stays
         plugin.followPicking = false
-        expect(picking.widgetEnabled).toBe(true)
-        picking.widgetEnabled = false
+        expect(shown()).toBe(true)
         plugin.followPicking = true
-        plugin.enabled = false
-        expect(picking.widgetEnabled).toBe(false)
+        expect(shown()).toBe(false)
+        expect(picking.widgetEnabled).toBe(true)
     })
     test('the mask pass gives each object its own layer mask back', () => {
         const pass = new SelectionMaskPass(() => ({}) as any, new ShaderMaterial({uniforms: {itemData: {value: new Vector3()}}}))

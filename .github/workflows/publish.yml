@@ -94,7 +94,7 @@ jobs:
     permissions:
       contents: write # tags
       id-token: write # npm trusted publishing
-    uses: repalash/release-tools/.github/workflows/npm-release.yml@v1
+    uses: repalash/release-tools/.github/workflows/npm-release.yml@31a561ea1892990f5128d62fde65406afb2ae3ed # main after repalash/release-tools#12
     with:
       packages: . plugins/* !plugins/plugin-template-*
       build: npm ci

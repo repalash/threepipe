@@ -32,8 +32,8 @@ export const sentCredentials = (req: Request) => !!(req.headers.get('authorizati
 
 /** The tag of the catalog responses: purged on every catalog write but those with the admin token (POST /api/v1/catalog/purge). */
 export const CATALOG_TAG = 'catalog'
-/** The catalog tables (teenybase.ts): their table API reads are cached at the edge. */
-export const CATALOG_TABLE = /^\/api\/v1\/table\/threepipe_asset(s|_links)(\/|$)/
+/** The catalog tables (teenybase.ts): admin-only through the table API; a write there purges the catalog responses. */
+export const CATALOG_TABLE = /^\/api\/v1\/table\/threepipe_asset(s|_links|_files|_tags|_parts)(\/|$)/
 /**
  * teenybase's write routes of a table. Only these purge: `POST /select` and `POST /list` are reads, and anyone may send
  * them (a purge each would let anyone use up the account's purges).
@@ -86,7 +86,7 @@ export async function purgeCache(c: Context<CloudEnv>, tags: string[]): Promise<
 }
 
 /**
- * The cache tag of an upload scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, `a/<hash>/<name>`): on the files host's
+ * The cache tag of an upload scope (`s/<slug>`, `p/<name>`, `b/<repo>/<ref>`, `a/<hash>/<name>`, an a/ folder's `a/<id>`): on the files host's
  * responses, for a purge of one scope (an a/ removal, src/uploads.ts; src/limits.ts says why no other). Tags are printable ASCII
  * of at most 1024 characters (others are dropped without an error): the scope percent-encoded, or its sha256 when longer.
  */

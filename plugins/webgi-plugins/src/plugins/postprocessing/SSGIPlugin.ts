@@ -49,6 +49,7 @@ import ssgiPatch from './shaders/giPatch.glsl'
 import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
 import {VelocityBufferPlugin} from '../buffer/VelocityBufferPlugin'
 import {renderableHdrType} from '../../utils/renderableHdrType'
+import {writesGBuffer} from '../../utils/writesGBuffer'
 
 export type SSGIPluginTarget = WebGLRenderTarget
 
@@ -261,20 +262,6 @@ export class SSGIPlugin
         return this.target
     }
 
-}
-
-/**
- * Whether the G-buffer holds the surface of this material (the rules of GBufferRenderPass.preprocessMaterial). The
- * SSGI buffer at a pixel belongs to the surface in the G-buffer; applied to a surface in front of it, such as glass
- * (transmission) or alpha-blended materials, it would show the occlusion of what is behind that surface.
- */
-function writesGBuffer(material: IMaterial) {
-    const ud = material.userData
-    if (ud.pluginsDisabled) return false
-    const render = ud.renderToDepth ?? ud.renderToGBuffer
-    if (material.transparent) return !!render || material.opacity > 0.99 && !material.map && !material.alphaMap
-    if (Math.abs((material as PhysicalMaterial).transmission || 0) > 0) return !!render
-    return render !== false
 }
 
 @uiFolderContainer('SSGI Pass')
@@ -679,6 +666,7 @@ ${ssgiTrace}
             const tex = getOrCall(this.target)?.texture
             return (this.enabled ? '1' : '0') + tex?.colorSpace + tex?.uuid + Object.values(this.material.defines).map(v=>v + '').join(',')
         },
+        ownedDefines: ['SSRTAO_ENABLED'], // set in onObjectRender
         uuid: SSGIPlugin.PluginType,
         ...uiConfigMaterialExtension(this._getUiConfig.bind(this), SSGIPlugin.PluginType),
         isCompatible: material => {
