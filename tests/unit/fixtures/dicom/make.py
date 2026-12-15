@@ -138,9 +138,11 @@ assert pydicom.dcmread('enhanced_time.dcm').PerFrameFunctionalGroupsSequence[0].
 
 # RT Dose multi-frame: the plane positions from the GridFrameOffsetVector (PS3.3 C.8.8.3.2), the standard's example:
 # origin (4, 5, 6), planes at z 6, 8, 10, given relative ([0, 2, 4], option a) and as patient z ([6, 8, 10], option b,
-# only with the orientation (1, 0, 0, 0, 1, 0)). Each frame holds its plane number.
+# only with the orientation (1, 0, 0, 0, 1, 0)). Each frame holds its plane number. rtdose_scaled.dcm: the dose is the
+# stored value times DoseGridScaling (C.8.8.3), 10000 * (plane + 1) stored with 0.001 is 10, 20, 30 Gy.
 from pydicom.uid import RTDoseStorage
-for name, offsets in [('rtdose_rel.dcm', [0.0, 2.0, 4.0]), ('rtdose_abs.dcm', [6.0, 8.0, 10.0])]:
+for name, offsets, scaling, stored in [('rtdose_rel.dcm', [0.0, 2.0, 4.0], None, [0, 1, 2]), ('rtdose_abs.dcm', [6.0, 8.0, 10.0], None, [0, 1, 2]),
+                                       ('rtdose_scaled.dcm', [0.0, 2.0, 4.0], 0.001, [10000, 20000, 30000])]:
     ds = base(RTDoseStorage, generate_uid(), ExplicitVRLittleEndian)
     ds.Modality = 'RTDOSE'
     ds.NumberOfFrames = 3
@@ -150,7 +152,9 @@ for name, offsets in [('rtdose_rel.dcm', [0.0, 2.0, 4.0]), ('rtdose_abs.dcm', [6
     ds.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
     ds.PixelSpacing = [1, 1]
     ds.GridFrameOffsetVector = offsets
-    ds.PixelData = np.stack([np.full((NY, NX), z) for z in range(3)]).astype(np.uint16).tobytes()
+    if scaling is not None:
+        ds.DoseUnits, ds.DoseType, ds.DoseSummationType, ds.DoseGridScaling = 'GY', 'PHYSICAL', 'PLAN', scaling
+    ds.PixelData = np.stack([np.full((NY, NX), v) for v in stored]).astype(np.uint16).tobytes()
     ds.save_as(name, enforce_file_format=True)
 
 # the same CT series in the compressed lossless transfer syntaxes, written by GDCM (pip install python-gdcm): the

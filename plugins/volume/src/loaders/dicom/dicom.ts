@@ -176,6 +176,9 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
         dataSet: ds,
     }
     const instanceNumber = ds.intString('x00200013') ?? 0
+    // RT Dose: the dose is the stored value times DoseGridScaling (PS3.3 C.8.8.3)
+    const doseScaling = ds.floatString('x3004000e')
+    const doseScale = doseScaling !== undefined && Number.isFinite(doseScaling) && doseScaling > 0 ? doseScaling : 1
     const echo = ds.intString('x00180086')
     const temporal = ds.intString('x00200100')
     for (let i = 0; i < nFrames; i++) {
@@ -191,7 +194,7 @@ export function parseDicomImage(buffer: ArrayBuffer, path = ''): DicomImage | un
         img.frames.push({
             path, index: i, instanceNumber: instanceNumber * 100000 + i, stackKey,
             position: perFrame || offsets ? pos : position,
-            slope: Number.isFinite(slope) && slope !== 0 ? slope : 1,
+            slope: (Number.isFinite(slope) && slope !== 0 ? slope : 1) * doseScale,
             intercept: Number.isFinite(intercept) ? intercept : 0,
             read: () => readFrame(img, pixel, i),
         })
