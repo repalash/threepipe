@@ -85,8 +85,9 @@ function redactUrl(u: string): string {
 function redactTokens(s: string): string {
     return s
         .replace(/\beyJ[\w-]{6,}\.[\w-]{6,}\.[\w-]{6,}/g, '<token>')
-        // credentials in a URL: an access link (/api/v1/access/agents.md#<code>, before: /api/v1/access/<code>/…) and a signed drive URL (/t/<exp>.<signature>/…)
+        // credentials in a URL: an access link (/api/v1/access/agents.md#<code>, before: /api/v1/access/<code>/…), an invite (/invite#<code>) and a signed drive URL (/t/<exp>.<signature>/…)
         .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1<token>')
+        .replace(/(\/invite#)[\w-]{16,}/g, '$1<token>')
         .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1<token>')
         .replace(/\b(bearer|basic)\s+[\w.~+/-]{8,}=*/gi, (_m, scheme) => `${scheme} <token>`)
         // key = value and "key": "value", where the key ends in a secret word: access_token, refreshToken, client_secret, x-api-key, …

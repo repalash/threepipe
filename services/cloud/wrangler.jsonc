@@ -61,7 +61,7 @@
         { "name": "USER_RL", "namespace_id": "1103", "simple": { "limit": 600, "period": 60 } },
         // staff and admins, after their USER_RL: 600 + 5400, 10x a member's
         { "name": "STAFF_RL", "namespace_id": "1104", "simple": { "limit": 5400, "period": 60 } },
-        // sign-in (/auth/oauth/*) and POST /api/v1/access/key, per IP
+        // sign-in (/auth/oauth/*), POST /api/v1/access/key and POST /api/v1/invites/redeem, per IP
         { "name": "AUTH_RL", "namespace_id": "1105", "simple": { "limit": 20, "period": 60 } },
         // POST /api/v1/projects/<slug>/reports, per user or IP (the daily caps are in src/limits.ts)
         { "name": "REPORT_RL", "namespace_id": "1106", "simple": { "limit": 10, "period": 60 } }

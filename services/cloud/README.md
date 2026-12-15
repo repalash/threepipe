@@ -115,6 +115,10 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file |
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
+| `POST /api/v1/invites` `{uses?, days?, note?}` | staff | → `{id, url, …}`; the url is `/invite#<code>` (the code in the fragment, as for access links). Every invite gives a 10 GB drive; `uses`: sign-ups (default 1), `days` until it expires (none: never); no caps |
+| `GET /api/v1/invites`, `DELETE /api/v1/invites/<id>` | staff | every invite with its `used` of `uses`; revoke one (no more sign-ups; the space it gave stays) |
+| `POST /api/v1/invites/redeem` `{code}` | signed in (not with a key) | → `{status: "redeemed" \| "already", drive: {quota}}`; 404 unknown, 410 revoked, expired or used up. The `/invite` page sends it |
+| `/invite#<code>` | browser | an invite: sign in (the code waits in the tab's sessionStorage during the sign-in), then it is redeemed and the new space shown |
 | `GET /api/v1/findings[?deleted=1]`, `GET /api/v1/findings/text/<path>` | staff (session or key) | the files under `s/report/` (bug write-ups, plans, notes: `src/findings.ts`), newest first; one as text (text files up to 2 MB, with its ETag) |
 | `/drive`, `/reports`, `/findings`, `/account` | browser | the drive, reports (with project settings), findings (staff: search the `s/report/` files) and Apps & keys pages (one look, `src/page/ui.css`: the clean mode of the tweakpane plugin, light and dark) |
 | `/samples` | anyone | the sample asset catalog to browse, search and filter, with a live 3D view of an asset (`src/samples.ts`; its scripts from `/samples/lib/`, built with the Worker, so its own content-security policy) |
@@ -198,6 +202,14 @@ with the admin token) with `user_id` and any of `drive_quota` (bytes), `projects
 empty keeps the role's limit, and `note` says why. Users can't read or change the table (it is not in `users`, whose
 rows they can edit).
 
+Invites (`src/invites.ts`) set `drive_quota` the same way: staff and admins make one on `/account` (or
+`POST /api/v1/invites`) and send its link, `/invite#<code>`. Whoever signs in with it, a new account or one made before,
+gets the invite's quota (10 GB unless set otherwise) in their `user_limits` row; the other columns stay, and `note` gets
+`invite <id>`. It only raises: a user whose role or own row gives more keeps that. Each account takes one of the invite's
+`uses`, however often it opens the link (`invite_uses`); the seat and the quota are taken in one D1 batch, so two people
+can't both get the last seat. Only the code's hash is stored. The quota is then the user's own: a later change of
+`DRIVE_QUOTA` does not change it.
+
 | What | Limit |
 |---|---|
 | A file upload (uploads, drive, staff buckets) | 90 MB per request |
@@ -205,7 +217,7 @@ rows they can edit).
 | Files in one drive item | 500 |
 | `s/` share | until deleted (shares expired after 7 days until 2026-12-04; `?ttl=` is ignored) |
 | `b/` build | kept until cleaned up |
-| Drive quota | 1 GB members, 50 GB staff and admins |
+| Drive quota | 5 GB members, 10 GB invited, 50 GB staff and admins |
 | Signed drive URL | 1 hour by default, up to 7 days |
 | Listing a folder | 1000 folders and 1000 items |
 | Access key / app key | 30 days / 24 hours |
@@ -229,7 +241,7 @@ through. `enforce` answers it with `429`, `Retry-After: 60` and `no-store`.
 | `PUBLIC_DB_RL` | anonymous requests to `/api/` (the table API, the catalog) | IP | 120 |
 | `USER_RL` | signed-in requests to `/api/` (cookie or key) | user | 600 |
 | `STAFF_RL` | staff and admins, after their `USER_RL` | user | 5400 (6000 in all) |
-| `AUTH_RL` | sign-in (`/auth/oauth/*`), `POST /api/v1/access/key` (as well as the above) | IP | 20 |
+| `AUTH_RL` | sign-in (`/auth/oauth/*`), `POST /api/v1/access/key`, `POST /api/v1/invites/redeem` (as well as the above) | IP | 20 |
 | `REPORT_RL` | `POST /api/v1/projects/<slug>/reports` (as well as the above) | user, or IP | 10 |
 
 ## Uploading from the repository
