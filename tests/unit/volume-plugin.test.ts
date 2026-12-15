@@ -1412,3 +1412,53 @@ describe('the derived fields of a material', () => {
         o.dispose()
     })
 })
+
+describe('review of the voxel model refactor', () => {
+    test('a kernel compiles again when a hook extension changes its code (setDirty), with the same defines', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        const ext = {uuid: 'cut', isCompatible: () => true, lightingKernels: true, extraDefines: {VOL_CUSTOM_CLASSIFY: 1},
+            parsFragmentSnippet: 'vec4 volClassify(float v, vec3 uvw) { return volClassifyTransfer(v); }'} as any
+        m.registerMaterialExtensions([ext])
+        const ao = new AmbientOcclusionVolume()
+        const set = () => {
+            ao.setParams({...m._derived._opacityParams(d, o), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+            return (ao as any)._createPasses()[0].kernel.material
+        }
+        const kernel = set()
+        const v0 = kernel.version
+        set()
+        expect(kernel.version).toBe(v0) // nothing changed: no recompile
+        ext.parsFragmentSnippet = 'vec4 volClassify(float v, vec3 uvw) { return vec4(0.0); }'
+        ext.setDirty() // as an extension does after changing its code
+        set()
+        expect(kernel.version).toBeGreaterThan(v0)
+        ao.dispose()
+        o.dispose()
+    })
+
+    test('the light and occlusion volumes of a volume go when its field is disposed, it is disposed, or it leaves the scene', () => {
+        const make = () => {
+            const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+            const o = new VolumeObject(d)
+            const m = o.material as any
+            Object.assign(m, {shading: 'hybrid', ambientOcclusion: true})
+            m._derived._updateLighting({extensions: {has: () => true}}, 0, d, {object: o})
+            expect(m._derived._aoVolumes.has(o)).toBe(true)
+            return {d, o, m}
+        }
+        const a = make()
+        a.d.dispose()
+        expect(a.m._derived._aoVolumes.has(a.o)).toBe(false)
+        const b = make()
+        const material = b.m
+        b.o.dispose()
+        expect(material._derived._aoVolumes.has(b.o)).toBe(false)
+        const c = make()
+        const plugin = new VolumePlugin() as any
+        plugin.volumes.add(c.o)
+        plugin._objectRemove({object: c.o})
+        expect(c.m._derived._aoVolumes.has(c.o)).toBe(false)
+    })
+})
