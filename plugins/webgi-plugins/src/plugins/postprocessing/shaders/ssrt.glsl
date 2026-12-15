@@ -84,41 +84,32 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 }
 
 
-// The ray march of SSReflectionPlugin, with a thickness test. The depth buffer holds only the front faces, so a ray
-// point behind a surface can be inside the object or behind it; traceRay takes any point up to `tolerance` behind as a
-// hit, so thin objects reflect as streaks and holes fill. Here a hit needs the ray to cross from in front of the depth
-// buffer to behind it within a step. The crossing is refined by binary search (no stair steps between the samples), and
-// taken only if the ray there is at most `thickness` behind the surface (McGuire and Mara 2014, "Efficient GPU
-// Screen-Space Ray Tracing", JCGT 3(4): each depth sample is a voxel of that thickness); else the ray passed behind an
-// object, and the march goes on.
+// Ray march with thickness test and binary search refinement.
+// See McGuire and Mara 2014, "Efficient GPU Screen-Space Ray Tracing"
 
 #ifndef SSRT_REFINE_STEPS
 #define SSRT_REFINE_STEPS 5
 #endif
-// with the back faces (SSR_BACKFACE_THICKNESS): the slack behind them, a fraction of the view depth (the precision of the
-// packed depth, and the planes drawn from both sides, which are their own back face)
+// slack behind the back faces, fraction of view depth
 #ifndef SSRT_BACKFACE_EPSILON
 #define SSRT_BACKFACE_EPSILON 0.002
 #endif
 #if defined(SSR_BACKFACE_THICKNESS) && SSR_BACKFACE_THICKNESS > 0
-// GBufferPlugin.backfaceTexture: the nearest back face behind each pixel, packed as tNormalDepth (depth 1: none)
 uniform sampler2D tSSRBackface;
 #endif
 
 
-// The state of traceRayThick
 struct SsrtMarch {
-    float t;                            // t of the next step of the march
-    float lastD, lastZ;                 // ray minus scene view z (> 0: in front) and ray view z at the last step
-    float lo, hi, hiSceneZ, hiRayZ;     // the binary search: last t in front, first t behind (and its depths)
-    float crossD, crossZ, crossT;       // the step of the crossing, to go on from when it is rejected
-    float hitT;                         // t of the hit (> 1: none)
-    int search;                         // binary search steps left (0: marching)
-    bool validate;                      // a search is done: the end of the chunk checks the thickness
+    float t;
+    float lastD, lastZ;                 // ray - scene z, ray z at the last step
+    float lo, hi, hiSceneZ, hiRayZ;     // binary search
+    float crossD, crossZ, crossT;       // step of the crossing, to continue from if rejected
+    float hitT;                         // > 1: no hit
+    int search;                         // binary search steps left
+    bool validate;
     bool done;
 };
 
-// One iteration of traceRayThick, with one depth fetch: a step of the march, or of the binary search after a crossing.
 void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float tolerance, const in float iStepCount) {
     if (m.done || m.validate) return;
     if (m.search == 0 && m.t >= 1.) {
@@ -140,7 +131,7 @@ void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 r
         if (m.search == 0) m.validate = true;
         return;
     }
-    // in front at the last step and behind now, by at most the depth the ray moved in this step and the tolerance
+    // crossed the depth buffer in this step
     if (m.lastD > 0. && d <= 0. && -d <= abs(rayZ - m.lastZ) + tolerance) {
         m.lo = max(m.t - iStepCount, 0.);
         m.hi = m.t;
@@ -157,14 +148,11 @@ void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 r
     m.t += iStepCount;
 }
 
-// The end of a binary search: a hit if the ray is at most the thickness of the object behind its surface, else on
-// from the step of the crossing (behind an object).
 void _ssrtValidate(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float thickness, const in float iStepCount) {
     if (!m.validate) return;
     m.validate = false;
     float maxBehind = thickness * abs(m.hiSceneZ);
     #if defined(SSR_BACKFACE_THICKNESS) && SSR_BACKFACE_THICKNESS > 0
-    // the thickness of the object at this pixel: its nearest back face behind it (GBufferPlugin.requestBackfaces)
     float backDepth = unpackDepth(texture2D(tSSRBackface, (ray_origin + ray_dir * m.hi).xy).xy);
     if (backDepth < 0.999) maxBehind = m.hiSceneZ - depthToViewZ(backDepth) + SSRT_BACKFACE_EPSILON * abs(m.hiSceneZ);
     #endif
@@ -173,15 +161,13 @@ void _ssrtValidate(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ra
         m.done = true;
         return;
     }
-    // behind an object: on from the step of the crossing, which is behind the depth buffer (no crossing until in front
-    // again)
+    // behind the object, continue
     m.lastD = m.crossD;
     m.lastZ = m.crossZ;
     m.t = m.crossT + iStepCount;
 }
 
-// 4 iterations, then the thickness check of a search that ended in them (once per chunk: in each iteration, it made the
-// material shaders that trace inline slow)
+// validate once per chunk, not every iteration (faster in inline)
 void _ssrtChunk(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float tolerance, const in float thickness, const in float iStepCount) {
     #pragma unroll_loop_start
     for (int i = 0; i < 4; i++){
@@ -191,9 +177,7 @@ void _ssrtChunk(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_d
     _ssrtValidate(m, ray_origin, ray_dir, thickness, iStepCount);
 }
 
-// thickness: the thickness ascribed to each depth sample, as a fraction of its view depth. The iterations are unrolled,
-// in chunks of 8 as traceRay: a loop that ends at a different iteration in each pixel was 5-8 ms slower at 1080p in
-// the material shaders that trace inline (Mac, ANGLE Metal).
+// unrolled chunks instead of a loop with break, which is much slower in inline (ANGLE Metal)
 vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance, in float thickness, inout vec3 state, in int _STEP_COUNT){
     vec4 ray_origin = viewToScreen3(ray_origin_view);
 
@@ -213,8 +197,6 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
     tolerance *= 0.125;
 
     SsrtMarch m = SsrtMarch(state.y, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
-    // the steps and the binary search of up to two crossings (with the iterations a chunk leaves after a search): 8 chunks
-    // of 4 for 16 steps, 4 more for each 8 steps more
     _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);

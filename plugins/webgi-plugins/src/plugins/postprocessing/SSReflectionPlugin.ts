@@ -113,11 +113,8 @@ export class SSReflectionPlugin
     @serialize() halfResolutionTrace = true
 
     /**
-     * The thickness of the objects from their back faces ({@link GBufferPlugin.requestBackfaces}): a ray that passes behind
-     * a thin object (a rod, a prong, the rim of a hole) goes on, and one that hits a face the camera cannot see (the
-     * underside of a ring) is still a hit. Where an object has no back face (a one-sided plane), and with this off, the
-     * surfaces are {@link SSReflectionPluginPass.thickness} thick. Costs a second draw of the opaque objects into the
-     * G-buffer while the plugin is enabled.
+     * Use the back faces from {@link GBufferPlugin.requestBackfaces} for the thickness of objects.
+     * {@link SSReflectionPluginPass.thickness} is used when this is off and where there are no back faces.
      */
     @uiToggle('Back-face thickness')
     @onChange(SSReflectionPlugin.prototype.setDirty)
@@ -335,9 +332,7 @@ varying vec2 vSsrRoughnessUv;
         return super.onRemove(viewer)
     }
 
-    // The back faces while they are read, for the thickness of the objects, asked before each frame: the render calls
-    // beforeRender only for an enabled pass, so a disabled plugin lets them go here (a request that does not change is a
-    // no-op)
+    // in preRender, since beforeRender is not called when the pass is disabled
     private _requestBackfaces = () => {
         this._viewer?.getPlugin(GBufferPlugin)?.requestBackfaces?.(this, !this.isDisabled() && this.backfaceThickness)
     }
@@ -346,10 +341,9 @@ varying vec2 vSsrRoughnessUv;
         if (!this._viewer) return false
         const e = super._beforeRender(_, _1, _2)
         const gbuffer = this._viewer.getPlugin(GBufferPlugin)
-        // only on a change: the define's setter recompiles and asks for a new frame on every assignment
+        // only set on change, the setter calls setDirty
         const backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
         if (this._pass && this._pass.backfaces !== backfaces) this._pass.backfaces = backfaces
-        // its own sampler, not in the unpack extension of the G-buffer (see GBufferPlugin.requestBackfaces)
         if (this._pass) this._pass.material.uniforms.tSSRBackface.value = backfaces ? gbuffer!.backfaceTexture : null
         if(!e) return e
         const progressive = this._viewer.getPlugin(ProgressivePlugin)
@@ -453,10 +447,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @serialize() @uniform() tolerance = 0.5
 
     /**
-     * The thickness ascribed to the surfaces, as a fraction of their view depth. The depth buffer holds only the front
-     * faces: a ray that ends up farther behind a surface than this passed behind the object (a thin rod, the edge of a
-     * hole) and goes on. Lower: thin objects and holes reflect with their shape, but a ray can slip through a thick
-     * object; higher: fewer misses, and thin objects smear into streaks.
+     * Thickness of the surfaces as a fraction of the view depth. Rays farther behind a surface continue.
      */
     @uiSlider('Thickness', [0, 0.2], 0.001)
     @serialize() @uniform({propKey: 'ssrThickness'}) thickness = 0.02
@@ -495,8 +486,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
         maskFrontRays = true
 
     /**
-     * Set by SSReflectionPlugin ({@link SSReflectionPlugin.backfaceThickness}): the back faces of the objects are in the
-     * G-buffer, and the trace takes the thickness of each object from them.
+     * Set by {@link SSReflectionPlugin.backfaceThickness}
      */
     @matDefineBool('SSR_BACKFACE_THICKNESS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
         backfaces = false
@@ -557,7 +547,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 maskFrontFactor: {value: -0.1},
                 tolerance: {value: 0},
                 ssrThickness: {value: 0.02},
-                tSSRBackface: {value: null}, // GBufferPlugin.backfaceTexture with SSR_BACKFACE_THICKNESS, set by SSReflectionPlugin
+                tSSRBackface: {value: null},
                 ssrRoughnessFactor: {value: 1},
                 sceneBoundingRadius: {value: 0}, // todo do same in SSAO
 

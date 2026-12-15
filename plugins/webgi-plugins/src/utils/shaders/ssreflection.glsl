@@ -16,7 +16,7 @@ uniform float radius;
 //uniform float bias;
 //uniform float falloff;
 uniform float tolerance;
-uniform float ssrThickness; // SSReflectionPluginPass.thickness: of each depth sample, a fraction of its view depth
+uniform float ssrThickness;
 uniform float ssrRoughnessFactor;
 uniform bool autoRadius;
 //uniform bool giEnabled;
