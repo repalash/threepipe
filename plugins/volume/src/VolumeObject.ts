@@ -1,4 +1,4 @@
-import {BoxGeometry, IGeometry, IObject3D, Intersection, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
+import {BoxGeometry, IGeometry, IObject3D, Intersection, Material, Matrix4, Mesh2, Ray, Raycaster, Vector3} from 'threepipe'
 import {VolumeData} from './VolumeData'
 import {VolumeMaterial, VolumeRenderMode} from './VolumeMaterial'
 
@@ -54,6 +54,20 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
         this.addEventListener('dispose', this._onDispose)
         // another material can show another field: size the box for it
         this.addEventListener('materialChanged' as any, this._materialChanged)
+        // in iso mode, the surface instead of the box in depth passes like that of DepthBufferPlugin
+        // (VolumeMaterial.depthMaterial); three.js declares it as a property, so it is defined here, as threepipe does
+        // for fat lines
+        Object.defineProperty(this, 'customDepthMaterial', {
+            configurable: true,
+            enumerable: true,
+            get: (): Material | undefined => {
+                const m = this.material
+                return m?.isVolumeMaterial && m.mode === 'iso' ? m.depthMaterial : undefined
+            },
+            set: () => {
+                // follows the mode of the material
+            },
+        })
     }
 
     /**
@@ -73,6 +87,19 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             ;(this as unknown as IObject3D).setDirty?.({change: 'field'})
         }
     }
+
+    /**
+     * In iso mode, the material that draws the surface into the G-buffer ({@link VolumeMaterial.gbufferMaterial});
+     * else none (the volume is not in the G-buffer).
+     */
+    get customGBufferMaterial(): Material | undefined {
+        const m = this.material
+        return m?.isVolumeMaterial && m.mode === 'iso' ? m.gbufferMaterial : undefined
+    }
+    set customGBufferMaterial(_v: Material | undefined) {
+        // follows the mode of the material
+    }
+
 
     /**
      * Name of the field the material shows.
@@ -242,6 +269,8 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
     }
 
     private _onDispose = () => {
+        // what the material built for this volume (its light and occlusion volumes)
+        ;(this.material as VolumeMaterial | undefined)?._derived?.release(this as unknown as IObject3D)
         for (const d of Object.values(this.fields)) {
             d.events.removeEventListener('update', this._onFieldUpdate)
             // free the GPU memory; a field still used elsewhere builds its texture and derived maps again when drawn

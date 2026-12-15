@@ -1,4 +1,4 @@
-import {Color, Material, WebGLRenderTarget} from 'three'
+import {Color, Material, MeshBasicMaterial, WebGLRenderTarget} from 'three'
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js'
 import {IPassID, IPipelinePass} from './Pass'
 import {ICamera, IMaterial, IObject3D, IRenderManager, IScene, IWebGLRenderer, PhysicalMaterial} from '../core'
@@ -118,8 +118,15 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
             const mat = object.customDepthMaterial
             mat.allowOverride = false
             const current = object.material
-            this.forceObjectMaterial(object, mat)
             const current0 = Array.isArray(current) ? current[0] : current
+            // a hidden material draws nothing in this pass either: the object gets a hidden material for it (the custom
+            // material can be shared by objects that are not hidden)
+            if (current0 && !current0.visible) {
+                const hidden = hiddenMaterial()
+                this.forceObjectMaterial(object, hidden)
+                return hidden as Material as IMaterial
+            }
+            this.forceObjectMaterial(object, mat)
             if (current0) {
                 mat.userData.renderToGBuffer = current0.userData.renderToGBuffer
                 mat.userData.renderToDepth = current0.userData.renderToDepth
@@ -211,4 +218,14 @@ export class GBufferRenderPass<TP extends IPassID=IPassID, T extends WebGLRender
         this.camera = camera
     }
 
+}
+
+let _hidden: MeshBasicMaterial | undefined
+// a material that is not drawn, set on an object for a pass that leaves it out
+function hiddenMaterial() {
+    if (!_hidden) {
+        _hidden = new MeshBasicMaterial({visible: false})
+        _hidden.name = 'GBufferRenderPass hidden'
+    }
+    return _hidden
 }

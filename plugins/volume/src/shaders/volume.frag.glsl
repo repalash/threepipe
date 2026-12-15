@@ -1,12 +1,17 @@
 // Volume ray march: fragment shader.
 //
 // The march calls four hook functions. A material extension can replace any of them: define the matching
-// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). Default versions are
-// at the end of this file.
+// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). volSample and
+// volClassify, and their defaults, are in classify.glsl (shared with the lighting kernels); the other defaults are at
+// the end of this file.
 //   float volSample(vec3 uvw)                       raw texture value at a texture coordinate (0..1 per axis)
 //   vec4  volClassify(float v, vec3 uvw)            value on the transfer function (0..1) to colour and opacity per voxel
 //   vec3  volShade(vec3 color, vec3 uvw, vec3 dir)  lighting of a sample; dir is the ray direction in texture space
 //   void  volBlend(inout vec4 acc, vec4 s)          adds a sample (premultiplied colour) to the ray, front to back
+//
+// Lighting (VOL_LIGHTING, VolumeMaterial.shading) uses the three.js lights of the scene (material.lights) and the
+// environment as spherical harmonics; the surface, volume and hybrid models follow vtk.js (vtkVolumeFS.glsl, BSD-3)
+// and Exposure Render (Kroes et al. 2012).
 
 precision highp sampler3D;
 
@@ -15,18 +20,13 @@ varying vec3 vDirection;
 varying vec3 vOriginView;
 varying vec3 vDirectionView;
 
-uniform sampler3D volumeMap;       // the field
-uniform sampler2D transferMap;     // RGBA lookup over 0..1
 uniform vec3 uBoxSize;             // size of the box in object units
 uniform vec3 uVolumeSize;          // texel counts of the texture
-uniform vec2 uValueMap;            // transfer function coordinate = texture value * x + y
 uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
 uniform vec3 uPhysicalSize;        // size of the field in its units (voxel counts times spacing)
 uniform float uOpacityUnit;        // distance in field units over which a sample has the transfer function opacity
 uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate
-uniform vec3 uCropMin;             // crop box in texture coordinates
-uniform vec3 uCropMax;
 uniform vec2 uResolution;          // size of the target, for the depth lookup
 uniform vec2 cameraNearFar;
 uniform float frameCount;
@@ -45,12 +45,43 @@ uniform float uOpenEnds;           // 1: 0 and 1 in uMinMaxMap also stand for va
 uniform vec2 uOpenExtent;          // the smallest and largest texture value of the field: what an open end stands for
 #endif
 
+#ifdef VOL_LIGHTING
+// VOL_LIGHTING: 1 surface, 2 volume, 3 hybrid (VolumeMaterial.shading)
+uniform vec3 uEnvSH[9];            // environment radiance as spherical harmonics, world space (VolumePlugin)
+uniform mat3 uEnvRotation;         // world direction to environment direction
+uniform float uGradientFactor;     // hybrid: surface probability 1 - exp(-factor * |gradient per voxel|)
+uniform float uAnisotropy;         // Henyey-Greenstein g of the volume scattering, -1 back to 1 forward
+uniform float uRoughness;          // of the surface shading
+uniform float uSpecular;           // specular reflectance, F0 = 0.04 * specular
+#endif
+
+uniform mat4 modelViewMatrix;
+uniform mat4 projectionMatrix;
+
+#ifdef VOL_SHADOWS
+uniform highp sampler3D uLightMap; // LightVolume: transmittance and optical depth toward the shadow light (lightDepth.ts)
+uniform float uLightReady;
+uniform mat3 uLightPerm;           // texture coordinate to light volume coordinate (its axes are permuted)
+uniform vec3 uLightOffset;         // shadow bias toward the light, in texture coordinates
+uniform int uShadowLightType;      // 1 directional, 2 point, 3 spot (index in the three.js light arrays below)
+uniform int uShadowLightIndex;
+#endif
+
+#ifdef VOL_AO
+uniform highp sampler3D uAOMap;    // AmbientOcclusionVolume
+uniform float uAOReady;
+uniform float uAOBias;             // lookup offset out of the surface, in voxels of the field
+#endif
+
 #ifdef VOL_GRADIENT_MAP
 uniform highp sampler3D uGradientMap; // GradientField: direction * 0.5 + 0.5, length / VOL_GRADIENT_MAX
 uniform float uGradientReady;
 #endif
 
 #include <common>
+#ifdef VOL_LIGHTING
+#include <lights_pars_begin>
+#endif
 #include <packing>
 #include <logdepthbuf_pars_fragment>
 #include <clipping_planes_pars_fragment>
@@ -66,8 +97,6 @@ uniform float uGradientReady;
 #define VOL_COUNT(x)
 #endif
 
-float volSample(vec3 uvw);
-vec4 volClassify(float v, vec3 uvw);
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir);
 void volBlend(inout vec4 acc, vec4 s);
 
@@ -86,12 +115,8 @@ vec2 volIntersectBox(vec3 o, vec3 d, vec3 bmin, vec3 bmax) {
     return vec2(max(max(tmin.x, tmin.y), tmin.z), min(min(tmax.x, tmax.y), tmax.z));
 }
 
-// value on the transfer function at a texture coordinate
-float volValue(vec3 uvw) {
-    return volSample(uvw) * uValueMap.x + uValueMap.y;
-}
-
 vec3 volGradient(vec3 uvw);
+vec3 volLight(vec3 albedo, vec3 uvw, int model);
 
 #ifdef VOL_SKIP
 // the block of a texture coordinate: blocks of uBlockSize voxels, with voxel centres at integer coordinates. Block 0
@@ -182,8 +207,9 @@ void main() {
     }
     #endif
 
-    // opaque scene geometry, from the G-buffer depth (GBufferPlugin)
-    #if defined(HAS_NORMAL_DEPTH_BUFFER) && HAS_NORMAL_DEPTH_BUFFER == 1
+    // opaque scene geometry, from the G-buffer depth (GBufferPlugin) or the depth buffer (DepthBufferPlugin)
+    // (not when the surface writes its depth, iso mode: the depth test does it, and the G-buffer may hold this surface)
+    #if defined(HAS_NORMAL_DEPTH_BUFFER) && HAS_NORMAL_DEPTH_BUFFER == 1 && !defined(VOL_WRITE_DEPTH)
     {
         // GBufferPlugin: linear depth between the near and far planes
         float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
@@ -192,7 +218,7 @@ void main() {
             bounds.y = min(bounds.y, (sceneViewZ - vOriginView.z) / vDirectionView.z);
         }
     }
-    #elif defined(HAS_DEPTH_BUFFER) && HAS_DEPTH_BUFFER == 1
+    #elif defined(HAS_DEPTH_BUFFER) && HAS_DEPTH_BUFFER == 1 && !defined(VOL_WRITE_DEPTH)
     {
         // DepthBufferPlugin: the depth of the depth buffer (window depth), unpacked
         float sceneDepth = getDepth(gl_FragCoord.xy / uResolution);
@@ -404,6 +430,9 @@ void main() {
     if (!hit) discard;
     #endif
     vec4 s = volClassify(uIsoValue, uvw);
+    #ifdef VOL_LIGHTING
+    acc = vec4(volLight(s.rgb, uvw, 1), 1.0);
+    #else
     vec3 n = volGradient(uvw) / uBoxSize; // object space normal direction, unnormalized
     vec3 nView = normalize(uNormalMatrix * n);
     if (dot(nView, vDirectionView) > 0.0) nView = -nView;
@@ -413,17 +442,53 @@ void main() {
     float spec = pow(max(dot(reflect(-l, nView), l), 0.0), 32.0) * 0.25;
     acc = vec4(s.rgb * (0.25 + 0.75 * diffuse) + spec, 1.0);
     #endif
+    #endif
 
     #ifndef VOL_DEBUG_STEPS
     if (acc.a <= 0.0) discard;
     #endif
 
     // premultiplied colour
+    #ifdef VOL_GBUFFER
+    // G-buffer of an isosurface (VolumeGBufferMaterial): view space position and normal of the hit
+    vec3 normal = normalize(uNormalMatrix * (volGradient(uvw) / uBoxSize));
+    if (dot(normal, vDirectionView) > 0.0) normal = -normal;
+    vec3 gbViewPosition = (modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0)).xyz;
+    // defined by VolumeGBufferMaterial; vViewPosition is -mvPosition, as in three.js
+    volGBufferOutput(normal, -gbViewPosition);
+    #elif defined(VOL_DEPTH_OUTPUT)
+    // depth pass of an isosurface (VolumeDepthMaterial, DepthBufferPlugin): the depth of the hit, packed as
+    // MeshDepthMaterial does (DEPTH_PACKING)
+    vec4 depthClip = projectionMatrix * modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0);
+    float fragCoordZ = 0.5 * depthClip.z / depthClip.w + 0.5;
+    #if DEPTH_PACKING == 3200
+    gl_FragColor = vec4(vec3(1.0 - fragCoordZ), 1.0);
+    #elif DEPTH_PACKING == 3201
+    gl_FragColor = packDepthToRGBA(fragCoordZ);
+    #elif DEPTH_PACKING == 3202
+    gl_FragColor = vec4(packDepthToRGB(fragCoordZ), 1.0);
+    #elif DEPTH_PACKING == 3203
+    gl_FragColor = vec4(packDepthToRG(fragCoordZ), 0.0, 1.0);
+    #endif
+    #else
     gl_FragColor = acc;
+    #endif
 
     #include <logdepthbuf_fragment>
+
+    #ifdef VOL_WRITE_DEPTH
+    // depth of the surface instead of the back face of the box, so it is depth tested with the scene
+    vec4 hitClip = projectionMatrix * modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0);
+    #ifdef USE_LOGDEPTHBUF
+    gl_FragDepth = isOrthographic ? (hitClip.z / hitClip.w) * 0.5 + 0.5 : log2(1.0 + hitClip.w) * logDepthBufFC * 0.5;
+    #else
+    gl_FragDepth = (hitClip.z / hitClip.w) * 0.5 + 0.5;
+    #endif
+    #endif
+    #if !defined(VOL_GBUFFER) && !defined(VOL_DEPTH_OUTPUT)
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    #endif
 
     #ifdef VOL_DEBUG_STEPS
     // red: samples read, green: loop iterations, blue: samples without skipping; 1 is 512
@@ -447,24 +512,132 @@ vec3 volGradient(vec3 uvw) {
     ) * (0.5 * uVolumeSize * uValueMap.x);
 }
 
+#ifdef VOL_LIGHTING
+
+float volShadow(vec3 uvw, int type, int index) {
+    #ifdef VOL_SHADOWS
+    if (uLightReady > 0.5 && type == uShadowLightType && index == uShadowLightIndex) return exp(-volLightDepth(texture(uLightMap, uLightPerm * (uvw + uLightOffset)).rg));
+    #endif
+    return 1.0;
+}
+
+float volAmbientOcclusion(vec3 uvw) {
+    #ifdef VOL_AO
+    if (uAOReady > 0.5) return texture(uAOMap, uvw).r;
+    #endif
+    return 1.0;
+}
+
+// Henyey-Greenstein phase function, per steradian
+float volPhase(float cosTheta) {
+    float g = uAnisotropy;
+    float g2 = g * g;
+    return RECIPROCAL_PI * 0.25 * (1.0 - g2) / pow(max(1.0 + g2 - 2.0 * g * cosTheta, 1e-4), 1.5);
+}
+
+// GGX specular as three.js BRDF_GGX (lights_physical_pars_fragment)
+vec3 volSpecularGGX(vec3 l, vec3 v, vec3 n, vec3 f0, float roughness) {
+    float alpha = pow2(max(roughness, 0.03));
+    vec3 h = normalize(l + v);
+    float dotNL = saturate(dot(n, l));
+    float dotNV = saturate(dot(n, v));
+    float dotNH = saturate(dot(n, h));
+    float dotVH = saturate(dot(v, h));
+    vec3 F = F_Schlick(f0, 1.0, dotVH);
+    float a2 = pow2(alpha);
+    float gv = dotNL * sqrt(a2 + (1.0 - a2) * pow2(dotNV));
+    float gl = dotNV * sqrt(a2 + (1.0 - a2) * pow2(dotNL));
+    float V = 0.5 / max(gv + gl, EPSILON);
+    float D = RECIPROCAL_PI * a2 / pow2(pow2(dotNH) * (a2 - 1.0) + 1.0);
+    return F * (V * D);
+}
+
+void volAddLight(IncidentLight light, float shadow, vec3 n, vec3 v, vec3 albedo, vec3 f0, inout vec3 surface, inout vec3 volume) {
+    if (!light.visible) return;
+    vec3 c = light.color * shadow;
+    float dotNL = saturate(dot(n, light.direction));
+    surface += dotNL * c * (BRDF_Lambert(albedo) + volSpecularGGX(light.direction, v, n, f0, uRoughness));
+    // light travels along -direction and is scattered toward the eye
+    volume += albedo * c * volPhase(dot(-light.direction, v));
+}
+
+// Lighting of a sample: model 1 surface (gradient normal, Lambert and GGX), 2 volume (phase function, no normal),
+// 3 hybrid (surface where the gradient is strong, volume where it is weak). Lights are in view space, as three.js
+// gives them; the environment and ambient lights are scaled by the ambient occlusion, the shadow light by the light
+// volume.
+vec3 volLight(vec3 albedo, vec3 uvw, int model) {
+    vec3 posView = (modelViewMatrix * vec4((uvw - 0.5) * uBoxSize, 1.0)).xyz;
+    vec3 v = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-posView);
+    float surfaceWeight = model == 1 ? 1.0 : 0.0;
+    vec3 n = v;
+    vec3 aoUvw = uvw;
+    if (model != 2) {
+        vec3 g = volGradient(uvw); // per texture unit
+        if (dot(g, g) > 0.0) {
+            n = normalize(uNormalMatrix * (g / uBoxSize));
+            float side = 1.0;
+            if (dot(n, v) < 0.0) { n = -n; side = -1.0; }
+            #ifdef VOL_AO
+            // the occlusion just outside the surface (on the side of the eye), not inside the dense part
+            aoUvw += side * normalize(g / uVolumeSize) * uAOBias / uVolumeSize;
+            #endif
+        }
+        if (model == 3) surfaceWeight = 1.0 - exp(-uGradientFactor * length(g / uVolumeSize));
+    }
+    vec3 f0 = vec3(0.04 * uSpecular);
+    vec3 surface = vec3(0.0);
+    vec3 volume = vec3(0.0);
+    IncidentLight light;
+    #if NUM_DIR_LIGHTS > 0
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+        getDirectionalLightInfo(directionalLights[i], light);
+        volAddLight(light, volShadow(uvw, 1, i), n, v, albedo, f0, surface, volume);
+    }
+    #endif
+    #if NUM_POINT_LIGHTS > 0
+    for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+        getPointLightInfo(pointLights[i], posView, light);
+        volAddLight(light, volShadow(uvw, 2, i), n, v, albedo, f0, surface, volume);
+    }
+    #endif
+    #if NUM_SPOT_LIGHTS > 0
+    for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+        getSpotLightInfo(spotLights[i], posView, light);
+        volAddLight(light, volShadow(uvw, 3, i), n, v, albedo, f0, surface, volume);
+    }
+    #endif
+
+    // ambient: irradiance on the surface; the mean radiance over all directions for the volume
+    float ao = volAmbientOcclusion(aoUvw);
+    vec3 nWorld = inverseTransformDirection(n, viewMatrix);
+    vec3 irradiance = getAmbientLightIrradiance(ambientLightColor) + shGetIrradianceAt(normalize(uEnvRotation * nWorld), uEnvSH);
+    vec3 meanRadiance = ambientLightColor * RECIPROCAL_PI + uEnvSH[0] * 0.282095;
+    #if defined(USE_LIGHT_PROBES)
+    irradiance += getLightProbeIrradiance(lightProbe, n);
+    meanRadiance += lightProbe[0] * 0.282095;
+    #endif
+    #if NUM_HEMI_LIGHTS > 0
+    for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
+        irradiance += getHemisphereLightIrradiance(hemisphereLights[i], n);
+        meanRadiance += (hemisphereLights[i].skyColor + hemisphereLights[i].groundColor) * 0.5 * RECIPROCAL_PI;
+    }
+    #endif
+    surface += BRDF_Lambert(albedo) * irradiance * ao;
+    volume += albedo * meanRadiance * ao;
+    return mix(volume, surface, surfaceWeight);
+}
+
+#endif
+
 // region default hooks
-
-#ifndef VOL_CUSTOM_SAMPLE
-float volSample(vec3 uvw) {
-    return texture(volumeMap, uvw).r;
-}
-#endif
-
-#ifndef VOL_CUSTOM_CLASSIFY
-vec4 volClassify(float v, vec3 uvw) {
-    // texel i holds the value at i / (width - 1) (TransferFunction.bake); its centre is at (i + 0.5) / width
-    return texture2D(transferMap, vec2((clamp(v, 0.0, 1.0) * (VOL_TF_WIDTH - 1.0) + 0.5) / VOL_TF_WIDTH, 0.5));
-}
-#endif
 
 #ifndef VOL_CUSTOM_SHADE
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir) {
+    #ifdef VOL_LIGHTING
+    return volLight(color, uvw, VOL_LIGHTING);
+    #else
     return color;
+    #endif
 }
 #endif
 

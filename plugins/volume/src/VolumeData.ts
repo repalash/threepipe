@@ -243,6 +243,14 @@ export class VolumeData extends Volume {
     }
 
     /**
+     * Whether the GPU can filter the texture of this field linearly: a float (`r32f`) texture needs
+     * OES_texture_float_linear ({@link VolumeData.floatLinearFiltering}).
+     */
+    get linearFilterSupported(): boolean {
+        return this.resolvedGpuFormat !== 'r32f' || VolumeData.floatLinearFiltering
+    }
+
+    /**
      * The GPU format used for the texture, after resolving `auto`.
      */
     get resolvedGpuFormat(): Exclude<VolumeGpuFormat, 'auto'> {
@@ -268,8 +276,16 @@ export class VolumeData extends Volume {
         return this._texture
     }
 
+    /**
+     * Whether the texture is filtered linearly for a material with `interpolate` (else nearest): float textures need
+     * OES_texture_float_linear.
+     */
+    linearFor(interpolate: boolean): boolean {
+        return interpolate && this.linearFilterSupported
+    }
+
     private _applyFilter(t: Data3DTexture) {
-        const linear = this._interpolate && (t.type !== FloatType || VolumeData.floatLinearFiltering)
+        const linear = this.linearFor(this._interpolate)
         const f = linear ? LinearFilter : NearestFilter
         if (t.minFilter !== f || t.magFilter !== f) {
             t.minFilter = f

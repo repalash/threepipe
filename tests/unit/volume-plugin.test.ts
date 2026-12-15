@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, UnsignedByteType} from 'three'
+import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, Plane, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
@@ -7,10 +7,15 @@ import {VolumeMaterial} from '../../plugins/volume/src/VolumeMaterial'
 import {VolumeObject} from '../../plugins/volume/src/VolumeObject'
 import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src/library'
 import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
+import {LightVolume} from '../../plugins/volume/src/derived/LightVolume'
+import {findShadowLight} from '../../plugins/volume/src/lighting'
 import {GradientField} from '../../plugins/volume/src/derived/GradientField'
 import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
 import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
 import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
+import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
+import {opacityParamsKey, opacityReadCost, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
+import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
 
 describe('TransferFunction', () => {
     test('interpolates between points and clamps outside them', () => {
@@ -285,6 +290,54 @@ describe('VolumeMaterial', () => {
     })
 })
 
+describe('lighting', () => {
+    test('the shadow light and its index follow the three.js light order', () => {
+        const scene = new Scene()
+        const dirA = new DirectionalLight()
+        const point = new PointLight()
+        const dirB = new DirectionalLight()
+        scene.add(dirA, point, dirB)
+        // no light casts shadows: the first directional light
+        expect(findShadowLight(scene)).toEqual({light: dirA, type: 1, index: 0})
+        // three.js lists the shadow casters first, so dirB is directional light 0
+        dirB.castShadow = true
+        expect(findShadowLight(scene)).toEqual({light: dirB, type: 1, index: 0})
+        // the first shadow caster in scene order
+        point.castShadow = true
+        expect(findShadowLight(scene)).toEqual({light: point, type: 2, index: 0})
+        point.visible = false
+        expect(findShadowLight(scene)).toEqual({light: dirB, type: 1, index: 0})
+    })
+
+    test('the light volume sweeps along the axis closest to the light, from the side of the light', () => {
+        const renderer = {extensions: {has: () => true}} as any
+        const make = (dir: Vector3) => {
+            const lv = new LightVolume()
+            lv.setParams({
+                classify: {}, defines: {}, key: 'k', mode: 'transfer', iso: 0.5, density: 1, unitScale: [1, 1, 1],
+                lightDirection: dir, sourceSize: [64, 32, 16], scale: 0.5,
+            })
+            ;(lv as any)._createPasses(renderer)
+            return lv
+        }
+        // grid 32 x 16 x 8; in grid voxels the direction is (3.2, 16, 1.6): along y
+        const up = make(new Vector3(0.1, 1, 0.2))
+        expect(up.size).toEqual([32, 8, 16])
+        expect(new Vector3(1, 2, 3).applyMatrix3(up.permutation).toArray()).toEqual([1, 3, 2])
+        expect((up as any)._propagation.flip).toBe(true)
+        // the shadow bias points toward the light
+        expect((up as any)._offset.y).toBeGreaterThan(0)
+        const down = make(new Vector3(0.1, -1, 0.2))
+        expect((down as any)._propagation.flip).toBe(false)
+        // along z when that is the largest in grid voxels: (1.6, 1.6, 8)
+        const z = make(new Vector3(0.05, 0.1, 1))
+        expect(z.size).toEqual([32, 16, 8])
+        up.dispose()
+        down.dispose()
+        z.dispose()
+    })
+})
+
 describe('VolumeObject', () => {
     test('clone keeps the fields, the active field and the unit scale', () => {
         const a = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'density'})
@@ -514,6 +567,119 @@ describe('review fixes (#243)', () => {
     })
 })
 
+describe('review fixes (#244)', () => {
+    const field = (name: string, gpuFormat?: 'r32f') =>
+        new VolumeData({data: new Float32Array(8).map((_, i) => i), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm', gpuFormat})
+    const params = (): VolumeOpacityParams => ({
+        classify: {volumeMap: new Data3DTexture(), transferMap: new DataTexture(), uValueMap: new Vector2(1, 0), uCropMin: new Vector3(), uCropMax: new Vector3(1, 1, 1)},
+        defines: {VOL_TF_WIDTH: '256.0'}, key: 'k', mode: 'transfer', iso: 0.5, density: 1, unitScale: [1, 1, 1],
+    })
+
+    test('a clone keeps the lighting and sampling settings', () => {
+        const m = new VolumeMaterial()
+        Object.assign(m, {sampling: 'cubic', shading: 'surface', gradientFactor: 3, anisotropy: 0.4, roughness: 0.2, specular: 0.7,
+            shadows: true, ambientOcclusion: true, aoRadius: 12, lightingResolution: 0.25})
+        const c = m.clone()
+        for (const k of ['sampling', 'shading', 'gradientFactor', 'anisotropy', 'roughness', 'specular', 'shadows', 'ambientOcclusion', 'aoRadius', 'lightingResolution'])
+            expect((c as any)[k]).toBe((m as any)[k])
+    })
+
+    test('cubic sampling needs interpolation, and fetches texels when float filtering is missing', () => {
+        const m = new VolumeMaterial()
+        m.sampling = 'cubic'
+        expect(m.defines.VOL_CUBIC).toBe(1)
+        const f = field('a', 'r32f')
+        const saved = VolumeData.floatLinearFiltering
+        try {
+            VolumeData.floatLinearFiltering = true
+            expect((m as any)._samplingDefines(f)).toEqual({VOL_CUBIC: 1})
+            VolumeData.floatLinearFiltering = false
+            expect((m as any)._samplingDefines(f)).toEqual({VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1})
+            // the cubic lookups are linear: none with interpolate off
+            m.interpolate = false
+            expect(m.defines.VOL_CUBIC).toBeUndefined()
+            expect((m as any)._samplingDefines(f)).toEqual({})
+        } finally {
+            VolumeData.floatLinearFiltering = saved
+        }
+    })
+
+    test('the lighting fields follow the sampling and the crop of the material', () => {
+        const m = new VolumeMaterial()
+        const f = field('a')
+        const key = opacityParamsKey((m as any)._derived._opacityParams(f))
+        m.sampling = 'cubic'
+        m.cropMin.set(0.25, 0, 0)
+        const o = (m as any)._derived._opacityParams(f) as VolumeOpacityParams
+        expect(opacityParamsKey(o)).not.toBe(key)
+        expect(o.defines.VOL_CUBIC).toBe(1)
+        expect(o.defines.VOL_TF_WIDTH).toBe(m.defines.VOL_TF_WIDTH)
+        expect(o.classify.uCropMin.toArray()).toEqual([0.25, 0, 0])
+        // the kernels get the defines and the crop, under the names of classify.glsl
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...o, sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CUBIC).toBe(1)
+        expect(pass.kernel.uniforms.uCropMin.value.toArray()).toEqual([0.25, 0, 0])
+        expect(pass.kernel.uniforms.volumeMap.value).toBe(f.texture)
+        expect(pass.kernel.uniforms.transferMap.value).toBe(m.transferFunction.texture)
+        ao.dispose()
+    })
+
+    test('the occlusion radius is in data voxels when the texture is downsampled', () => {
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params(), sourceSize: [32, 64, 64], dataSize: [64, 64, 64], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.uniforms.uRadius.value).toEqual([4, 8, 8])
+        ao.dispose()
+    })
+
+    test('a light at the centre of the volume draws it without shadows', () => {
+        const lv = new LightVolume()
+        lv.setParams({...params(), lightDirection: new Vector3(), sourceSize: [8, 8, 8], scale: 1})
+        expect(lv.update({extensions: {has: () => true}} as any)).toBe(0)
+        expect(lv.ready).toBe(false)
+        lv.dispose()
+
+        const scene = new Scene()
+        const light = new PointLight()
+        light.castShadow = true
+        const o = new VolumeObject(field('a'))
+        scene.add(light, o)
+        const m = o.material
+        m.shading = 'surface'
+        m.shadows = true
+        m.emptySpaceSkipping = false
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: o})
+        expect((m as any)._derived._shadowLights.get(o)).toBe(null)
+        expect((m as any)._derived._lightVolumes.size).toBe(0)
+        light.position.set(5, 0, 0)
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: o})
+        expect((m as any)._derived._shadowLights.get(o)?.type).toBe(2)
+        o.dispose()
+    })
+
+    test('an isosurface draws its surface into depth passes', () => {
+        const o = new VolumeObject(field('a'))
+        expect(o.customDepthMaterial).toBeUndefined()
+        o.material.mode = 'iso'
+        o.material.shading = 'surface'
+        const d = o.customDepthMaterial as VolumeDepthMaterial
+        expect(d.isVolumeDepthMaterial).toBe(true)
+        expect(d.defines.VOL_DEPTH_OUTPUT).toBe(1)
+        expect(d.defines.VOL_WRITE_DEPTH).toBe(1)
+        expect(d.defines.DEPTH_PACKING).toBe(3201)
+        expect(d.uniforms).toBe(o.material.uniforms)
+        ;(d as any)._syncDefines(3200)
+        expect(d.defines.DEPTH_PACKING).toBe(3200)
+        expect(d.defines.VOL_LIGHTING).toBeUndefined()
+        expect(o.clone().customDepthMaterial).toBeDefined()
+        o.dispose()
+    })
+})
+
 describe('review fixes (#238, second pass)', () => {
     const field = (name: string, size: [number, number, number]) =>
         new VolumeData({data: new Uint8Array(size[0] * size[1] * size[2]), size, spacing: [1, 1, 1], name, units: 'm'})
@@ -570,11 +736,59 @@ describe('review fixes (#243, second pass)', () => {
     })
 })
 
+describe('review fixes (#244, second pass)', () => {
+    const field = (name: string) => new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], spacing: [1, 1, 1], name, units: 'm'})
+
+    test('the shadow light is kept for each volume sharing the material', () => {
+        const scene = new Scene()
+        const light = new PointLight()
+        light.castShadow = true
+        const m = new VolumeMaterial()
+        Object.assign(m, {shading: 'surface', shadows: true, emptySpaceSkipping: false})
+        const a = new VolumeObject(field('a'), {material: m}), b = new VolumeObject(field('b'), {material: m})
+        b.position.set(5, 0, 0)
+        scene.add(light, a, b)
+        // b has the light at its side, a at its centre (drawn without shadows); a is updated last
+        expect(m.isDerivedPending(a)).toBe(true) // not updated yet
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: b})
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {scene, object: a})
+        expect((m as any)._derived._shadowLights.get(b)?.type).toBe(2)
+        expect((m as any)._derived._shadowLights.get(a)).toBe(null)
+        // a has nothing to build; b's light volume is not built yet
+        expect(m.isDerivedPending(a)).toBe(false)
+        expect(m.isDerivedPending(b)).toBe(true)
+    })
+
+    test('the clip planes reach the lighting fields, in texture coordinates', () => {
+        const renderer = {localClippingEnabled: true, extensions: {has: () => true}} as any
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(field('a'), {material: m})
+        o.position.set(3, 0, 0)
+        // keep x > 3 in the world: the right half of the box
+        m.clippingPlanes = [new Plane(new Vector3(1, 0, 0), -3)]
+        const clip = (m as any)._derived._textureClipPlanes(o, renderer)
+        const plane = new Plane(new Vector3(clip.planes[0], clip.planes[1], clip.planes[2]), clip.planes[3])
+        expect(plane.distanceToPoint(new Vector3(0.75, 0.5, 0.5))).toBeGreaterThan(0)
+        expect(plane.distanceToPoint(new Vector3(0.25, 0.5, 0.5))).toBeLessThan(0)
+        expect(plane.distanceToPoint(new Vector3(0.5, 0.2, 0.9))).toBeCloseTo(0, 6)
+        const params = (m as any)._derived._opacityParams(o.data, o, renderer) as VolumeOpacityParams
+        expect(opacityParamsKey(params)).not.toBe(opacityParamsKey({...params, clip: undefined}))
+        // the kernels get the planes, and the occlusion volume is the object's own
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params, source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CLIP_PLANES).toBe(1)
+        expect(pass.kernel.uniforms.uClipPlanes.value.length).toBe(1)
+        ao.dispose()
+    })
+})
+
 describe('review fixes (#243, third pass)', () => {
     test('a disposed field frees the skip map the material built for it', () => {
         const d = new VolumeData({data: new Uint8Array(16 ** 3), size: [16, 16, 16]})
         const m = new VolumeMaterial({field: d})
-        const caches = m as unknown as {_blocks(f: VolumeData): unknown, _emptySpace: Map<VolumeData, unknown>}
+        const caches = (m as any)._derived as {_blocks(f: VolumeData): unknown, _emptySpace: Map<VolumeData, unknown>}
         caches._blocks(d)
         expect(caches._emptySpace.size).toBe(1)
         d.dispose()
@@ -586,15 +800,50 @@ describe('review fixes (#243, third pass)', () => {
         const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
         const m = new VolumeMaterial()
         const o = new VolumeObject(d, {material: m})
-        const {minMax, emptySpace} = (m as any)._blocks(d)
+        const {minMax, emptySpace} = (m as any)._derived._blocks(d)
         ;(minMax as any)._built = true
-        ;(m as any)._setEmptySpaceParams(d, emptySpace)
+        ;(m as any)._derived._setEmptySpaceParams(d, emptySpace)
         ;(emptySpace as any)._built = true
         ;(emptySpace as any)._minMaxVersion = minMax.version
         expect(m.isDerivedPending(o)).toBe(false)
         m.transferFunction.opacityPoints = [[0, 0], [0.5, 0], [1, 1]]
         m.transferFunction.setDirty()
         expect(m.isDerivedPending(o)).toBe(true)
+    })
+})
+
+describe('review fixes (#244, third pass)', () => {
+    test('the lighting kernels read the field with the filter of this material, set before they run', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        m.emptySpaceSkipping = false
+        m.interpolate = false
+        // another material drew the field with linear filtering last
+        d.interpolate = true
+        m.updateDerived({extensions: {has: () => true}} as any, 0, {object: new VolumeObject(d, {material: m})})
+        expect(d.interpolate).toBe(false)
+        expect(d.texture.magFilter).toBe(NearestFilter)
+        // a filter change (another material drawing the field) does not invalidate the lighting fields
+        const p = (m as any)._derived._opacityParams(d)
+        const key = opacityParamsKey(p)
+        d.interpolate = !d.interpolate
+        void d.texture
+        expect(opacityParamsKey((m as any)._derived._opacityParams(d))).toBe(key)
+        // the reads of a lookup are counted in the budget
+        expect(opacityReadCost({...p, defines: {VOL_CUBIC: 1}})).toBe(8)
+        expect(opacityReadCost({...p, defines: {VOL_CUBIC: 1, VOL_FETCH_LINEAR: 1}})).toBe(64)
+        m.dispose()
+    })
+
+    test('the depth material uploads the shared uniforms for each draw', () => {
+        const o = new VolumeObject(new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]}))
+        o.material.mode = 'iso'
+        const dm = o.customDepthMaterial as VolumeDepthMaterial
+        ;(o.material as any).onBeforeRender = () => undefined
+        dm.uniformsNeedUpdate = false
+        dm.onBeforeRender({} as any, new Scene(), {} as any, o.geometry as any, o, null as any)
+        expect(dm.uniformsNeedUpdate).toBe(true)
+        o.dispose()
     })
 })
 
@@ -620,6 +869,20 @@ describe('review fixes (#243, fourth pass)', () => {
             expect((mm as any)._type).toBe(HalfFloatType)
             mm.dispose()
         }
+    })
+})
+
+describe('review fixes (#244, fourth pass)', () => {
+    test('changing the interpolation builds the lighting fields again', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const p1 = (m as any)._derived._opacityParams(d)
+        expect(p1.key).toContain('linear')
+        m.interpolate = false
+        const p2 = (m as any)._derived._opacityParams(d)
+        expect(p2.key).toContain('nearest')
+        expect(opacityParamsKey(p2)).not.toBe(opacityParamsKey(p1))
+        m.dispose()
     })
 })
 
@@ -768,5 +1031,184 @@ describe('review fixes (#238, sixth pass)', () => {
         expect(o.unitScale).toBe(0)
         expect((o.geometry as any).parameters.width).toBeCloseTo(0.002, 9) // 2 voxels of 1 mm
         expect((first.geometry as any).parameters.width).toBe(2)
+    })
+})
+
+describe('review fixes (#244, sixth pass)', () => {
+    test('the occlusion volume is per volume object, and pending is that of the object', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const a = new VolumeObject(d)
+        const m = a.material as any
+        const b = new VolumeObject(d, {material: a.material})
+        Object.assign(m, {shading: 'hybrid', ambientOcclusion: true, shadows: false})
+        const renderer = {extensions: {has: () => true}}
+        m._derived._updateLighting(renderer, 0, d, {object: a})
+        m._derived._updateLighting(renderer, 0, d, {object: b})
+        expect(m._derived._aoVolumes.get(a)).toBeDefined()
+        expect(m._derived._aoVolumes.get(b)).toBeDefined()
+        expect(m._derived._aoVolumes.get(a)).not.toBe(m._derived._aoVolumes.get(b))
+        expect(m._derived._lightingPendingFor(a)).toBe(true)
+        a.dispose()
+        b.dispose()
+    })
+})
+
+describe('review fixes (#244, seventh pass)', () => {
+    test('the global clip planes of the renderer reach the lighting fields, each cutting on its own', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const m = new VolumeMaterial()
+        const o = new VolumeObject(d, {material: m})
+        const globalPlane = new Plane(new Vector3(0, 1, 0), 0)
+        // global planes only (no local clipping)
+        let clip = (m as any)._derived._textureClipPlanes(o, {clippingPlanes: [globalPlane], localClippingEnabled: false})
+        expect(clip.planes.length).toBe(4)
+        expect(clip.unionCount).toBe(1)
+        // with the material's planes in intersection: the global one on its own, the material's together
+        m.clippingPlanes = [new Plane(new Vector3(1, 0, 0), 0), new Plane(new Vector3(0, 0, 1), 0)]
+        m.clipIntersection = true
+        clip = (m as any)._derived._textureClipPlanes(o, {clippingPlanes: [globalPlane], localClippingEnabled: true})
+        expect(clip.planes.length).toBe(12)
+        expect(clip.unionCount).toBe(1)
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...(m as any)._derived._opacityParams(d, o, {clippingPlanes: [globalPlane], localClippingEnabled: true}), source: new Data3DTexture(), transferTexture: new DataTexture(), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        pass.before()
+        expect(pass.kernel.material.defines.VOL_CLIP_PLANES).toBe(3)
+        expect(pass.kernel.uniforms.uClipUnion.value).toBe(1)
+        ao.dispose()
+        // a material that does not clip: none
+        m.clipping = false
+        expect((m as any)._derived._textureClipPlanes(o, {clippingPlanes: [globalPlane]})).toBeUndefined()
+    })
+})
+
+describe('review fixes (#244, seventh pass): extension hooks in the lighting kernels', () => {
+    // hides the top half: in the march and, with lightingKernels, in the shadow and occlusion volumes
+    const hideTop = (lightingKernels?: boolean) => ({
+        uuid: 'hide-top', isCompatible: () => true, lightingKernels,
+        extraDefines: {VOL_CUSTOM_CLASSIFY: 1},
+        extraUniforms: {uCut: {value: 0.5}},
+        parsFragmentSnippet: 'uniform float uCut;\nvec4 volClassify(float v, vec3 uvw) { vec4 c = volClassifyTransfer(v); return uvw.y > uCut ? vec4(c.rgb, 0.0) : c; }',
+    }) as any
+
+    test('an extension whose hooks are not for the kernels turns the lighting fields off', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        Object.assign(m, {shading: 'hybrid', ambientOcclusion: true, shadows: true})
+        m.registerMaterialExtensions([hideTop()])
+        expect(m._derived._kernelExtensions()).toBeNull()
+        expect(m._derived._lightingPendingFor(o)).toBe(false)
+        m._derived._shadowLights.set(o, {type: 0, index: 0})
+        m._derived._updateLighting({extensions: {has: () => true}}, 100, d, {object: o, scene: {}})
+        expect(m._derived._shadowLights.get(o)).toBeNull()
+        expect(m._derived._aoVolumes.size).toBe(0)
+        o.dispose()
+    })
+
+    test('the kernels get the extension as the material does, and are built again when its uniform changes', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        const ext = hideTop(true)
+        m.registerMaterialExtensions([ext])
+        expect(m._derived._kernelExtensions()).toEqual([ext])
+        const params = m._derived._opacityParams(d, o) as VolumeOpacityParams
+        expect(params.extensions).toEqual([ext])
+        expect(params.defines.VOL_CUSTOM_CLASSIFY).toBe(1)
+        const ao = new AmbientOcclusionVolume()
+        ao.setParams({...params, sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        const [pass] = (ao as any)._createPasses()
+        const kernel = pass.kernel
+        expect(kernel.extensions).toEqual([ext])
+        expect(kernel.material.defines.VOL_CUSTOM_CLASSIFY).toBe(1)
+        // compiled by the core extender: its snippet before main, its uniform shared, in the program key
+        const shader = {fragmentShader: kernel.material.fragmentShader, vertexShader: kernel.material.vertexShader, uniforms: {...kernel.material.uniforms}}
+        kernel.material.onBeforeCompile(shader, {} as any)
+        expect(shader.fragmentShader).toContain('uvw.y > uCut')
+        expect(shader.fragmentShader.indexOf('uvw.y > uCut')).toBeLessThan(shader.fragmentShader.indexOf('void main()'))
+        expect((shader.uniforms as any).uCut).toBe(ext.extraUniforms.uCut)
+        expect(kernel.material.customProgramCacheKey()).toContain('hide-top')
+        const key = opacityParamsKey(params)
+        ext.extraUniforms.uCut.value = 0.25
+        expect(opacityParamsKey(m._derived._opacityParams(d, o))).not.toBe(key)
+        // the extension removed: the kernel goes back to its own program
+        m.unregisterMaterialExtensions([ext])
+        expect(m._derived._kernelExtensions()).toBeUndefined()
+        ao.setParams({...m._derived._opacityParams(d, o), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+        ;(ao as any)._createPasses()
+        expect(kernel.extensions).toEqual([])
+        expect(kernel.material.defines.VOL_CUSTOM_CLASSIFY).toBeUndefined()
+        ao.dispose()
+        o.dispose()
+    })
+})
+
+describe('the derived fields of a material', () => {
+    test('a volume that no longer uses the material frees its light and occlusion volumes', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        Object.assign(m, {shading: 'hybrid', ambientOcclusion: true})
+        m._derived._updateLighting({extensions: {has: () => true}}, 0, d, {object: o})
+        const ao = m._derived._aoVolumes.get(o)
+        expect(ao).toBeDefined()
+        let disposed = false
+        ao.dispose = () => { disposed = true }
+        m.dispatchEvent({type: 'removeFromMesh', object: o})
+        expect(disposed).toBe(true)
+        expect(m._derived._aoVolumes.has(o)).toBe(false)
+        expect(m._derived._shadowLights.has(o)).toBe(false)
+        o.dispose()
+    })
+})
+
+describe('review of the voxel model refactor', () => {
+    test('a kernel compiles again when a hook extension changes its code (setDirty), with the same defines', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material as any
+        const ext = {uuid: 'cut', isCompatible: () => true, lightingKernels: true, extraDefines: {VOL_CUSTOM_CLASSIFY: 1},
+            parsFragmentSnippet: 'vec4 volClassify(float v, vec3 uvw) { return volClassifyTransfer(v); }'} as any
+        m.registerMaterialExtensions([ext])
+        const ao = new AmbientOcclusionVolume()
+        const set = () => {
+            ao.setParams({...m._derived._opacityParams(d, o), sourceSize: [8, 8, 8], scale: 1, radius: 8})
+            return (ao as any)._createPasses()[0].kernel.material
+        }
+        const kernel = set()
+        const v0 = kernel.version
+        set()
+        expect(kernel.version).toBe(v0) // nothing changed: no recompile
+        ext.parsFragmentSnippet = 'vec4 volClassify(float v, vec3 uvw) { return vec4(0.0); }'
+        ext.setDirty() // as an extension does after changing its code
+        set()
+        expect(kernel.version).toBeGreaterThan(v0)
+        ao.dispose()
+        o.dispose()
+    })
+
+    test('the light and occlusion volumes of a volume go when its field is disposed, it is disposed, or it leaves the scene', () => {
+        const make = () => {
+            const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+            const o = new VolumeObject(d)
+            const m = o.material as any
+            Object.assign(m, {shading: 'hybrid', ambientOcclusion: true})
+            m._derived._updateLighting({extensions: {has: () => true}}, 0, d, {object: o})
+            expect(m._derived._aoVolumes.has(o)).toBe(true)
+            return {d, o, m}
+        }
+        const a = make()
+        a.d.dispose()
+        expect(a.m._derived._aoVolumes.has(a.o)).toBe(false)
+        const b = make()
+        const material = b.m
+        b.o.dispose()
+        expect(material._derived._aoVolumes.has(b.o)).toBe(false)
+        const c = make()
+        const plugin = new VolumePlugin() as any
+        plugin.volumes.add(c.o)
+        plugin._objectRemove({object: c.o})
+        expect(c.m._derived._aoVolumes.has(c.o)).toBe(false)
     })
 })
