@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 Was 0.7.0-r182.1 (not published), which sorts below the released 0.7.0.
 
-Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `three-r182`, with `three-modded` and `three-types-modded` 0.182.10001-rc.2: the changes listed under [Unreleased] below, `master`'s and the r172, r177, r180 and r181 upgrades among them. threepipe also re-exports three.js r182's `ExternalTexture`, `Timer` and console functions (`log`, `warn`, `error`, `warnOnce`, `setConsoleFunction`, `getConsoleFunction`); `CubeDepthTexture` and `WebXRController` follow with three-types-modded rc.3, which types them as exports.
+Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `three-r182`, with `three-modded` and `three-types-modded` 0.182.10001-rc.2: the changes listed under [Unreleased] below, `master`'s and the r172, r177, r180 and r181 upgrades among them. threepipe also re-exports three.js r182's `ExternalTexture`, `Timer` and console functions (`log`, `warn`, `error`, `warnOnce`, `setConsoleFunction`, `getConsoleFunction`); `CubeDepthTexture` and `WebXRController` follow in a later rc, with three-types-modded 0.182.10001-rc.3, which types them as exports.
 
 An app that installs the release candidate pins `three` and `@types/three` to the same versions with `overrides`, since other packages' ranges (such as `uiconfig-tweakpane`'s peer `@types/three`) do not match prerelease versions:
 

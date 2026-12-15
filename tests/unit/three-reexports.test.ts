@@ -22,7 +22,6 @@ const notReexported = new Set([
     'WebGLMultipleRenderTargets', // deprecated since three.js r162, removed in r172; use WebGLRenderTarget with count
     'WebXRController', // three-types-modded 0.182.10001-rc.2 declares it type-only (fixed in rc.3, @types/three #2061); re-export it with that rc
     'CubeDepthTexture', // three-types-modded 0.182.10001-rc.2 does not export it (fixed in rc.3, @types/three #2052); re-export it with that rc
-    'WebXRController', // three-types-modded 0.177.10001-rc.2 declares it type-only (fixed in rc.3, @types/three #2061); re-export it with that rc
 ])
 
 describe('three.js re-exports', {timeout}, () => {

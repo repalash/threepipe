@@ -12,6 +12,10 @@ Release candidate of the three.js r182 upgrade lane, under the npm dist-tag `thr
 
 ## [Unreleased]
 
+### Fixed
+
+- `BasicSVGRendererPlugin.render()` updates the scene bounds and the camera's near/far first (`RootScene.flushSceneBounds()`, #214), so a render right after a change of the scene, between frames, uses the new near/far. With a core older than #214, which refits them on every change, it skips that
+
 ### Changed
 
 - `license` in `package.json` is the SPDX id `GPL-3.0-only` (was `GPLV3`, not an SPDX id), as the bundled `three-svg-renderer` is GPLv3 with no "or any later version" notice (the bundled CGAL build is GPL-3.0-or-later, which allows it); the same in the README and the docs
