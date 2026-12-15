@@ -292,3 +292,28 @@ describe('Codex review: split and merge keep the right edges', () => {
         expect(bm.validate()).toEqual([])
     })
 })
+
+describe('duplicateGeometry copies each source edge (bmo_dupe)', () => {
+    it('two parallel wire edges give two distinct copies', () => {
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const e1 = bm.edgeCreate(a, b)
+        const e2 = bm.edgeCreate(a, b)
+        expect(e1).not.toBe(e2)
+        const r = duplicateGeometry(bm, {edges: [e1, e2]})
+        expect(r.edgeMap.get(e1)).not.toBe(r.edgeMap.get(e2))
+        expect(bm.edges.size).toBe(4)
+        expect(bm.validate()).toEqual([])
+    })
+
+    it('a copied face runs along the copies of its own edges', () => {
+        const bm = new BMesh()
+        const v = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]].map(p => bm.vertCreate(p[0], p[1], p[2]))
+        const f = bm.faceCreate(v)
+        const r = duplicateGeometry(bm, {faces: [f]})
+        const nf = r.faceMap.get(f)!
+        const src = [...f.eachLoop()].map(l => r.edgeMap.get(l.e!))
+        expect([...nf.eachLoop()].map(l => l.e)).toEqual(src)
+        expect(bm.validate()).toEqual([])
+    })
+})

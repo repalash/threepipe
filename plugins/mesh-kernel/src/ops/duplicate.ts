@@ -67,16 +67,18 @@ export function duplicateGeometry(
         vertMap.set(v, nv)
     }
 
+    // One copy per source edge, parallel edges included (bmo_edge_copy has no BM_CREATE_NO_DOUBLE), and each copied
+    // face built on the copies of its own edges (bmo_face_copy), not on whatever edge joins two vertices.
     const edgeMap = new Map<BMEdge, BMEdge>()
     for (const e of srcEdges) {
-        const ne = bm.edgeCreate(vertMap.get(e.v1)!, vertMap.get(e.v2)!, e, {noDouble: true})
+        const ne = bm.edgeCreate(vertMap.get(e.v1)!, vertMap.get(e.v2)!, e)
         edgeMap.set(e, ne)
     }
 
     const faceMap = new Map<BMFace, BMFace>()
     for (const f of srcFaces) {
         const loops = [...f.eachLoop()]
-        const nf = bm.faceCreate(loops.map(l => vertMap.get(l.v)!), f)
+        const nf = bm.faceCreateWithEdges(loops.map(l => vertMap.get(l.v)!), loops.map(l => edgeMap.get(l.e!)!), f)
         const dstLoops = [...nf.eachLoop()]
         for (let i = 0; i < loops.length; i++) copyElemAttrs(loops[i], dstLoops[i], bm.ldata)
         faceMap.set(f, nf)

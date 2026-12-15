@@ -353,7 +353,16 @@ export function extrudeEdgeOnly(
         // endpoint afterwards is not equivalent: `faceCreate` stores it in whichever direction the
         // quad happened to walk it.
         const rim = diskEdgeExists(a2, b2)
-        if (rim) edgeMap.set(e, rim)
+        if (rim) {
+            // Blender's extrude_edge_only duplicates the edges first, so the rim is a copy of `e`: its seam, sharp
+            // flag and custom data (creases, bevel weights) carry on. Only a rim made here; one that was already
+            // there keeps its own.
+            if (!eNew) {
+                copyElemHeader(e, rim, 'edge')
+                copyElemAttrs(e, rim, bm.edata)
+            }
+            edgeMap.set(e, rim)
+        }
     }
 
     if (options.selectResult !== false) {

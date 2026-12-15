@@ -3,7 +3,8 @@ import {BMesh} from '../bmesh/BMesh'
 import {BMFace, BMVert} from '../bmesh/types'
 import {edgeIsManifold, radialLength} from '../bmesh/structure'
 import {faceSelectSet} from '../bmesh/marking'
-import {SelectMode} from '../constants'
+import {ElemFlag, SelectMode} from '../constants'
+import {getValue, setValue} from '../bmesh/customdata'
 import {signedVolume6, windingProblems} from '../generate/topology.testutil'
 import {averageFaceNormal, extrudeEdgeOnly, extrudeFaceRegion, extrudeSelection, translateVerts} from './extrude'
 
@@ -349,5 +350,22 @@ describe('chained extrudeEdgeOnly', () => {
             const rim = res.edgeMap.get(e)!
             expect(rim.joins(res.vertMap.get(e.v1)!, res.vertMap.get(e.v2)!)).toBe(true)
         }
+    })
+})
+
+describe('extrudeEdgeOnly rims are copies of their edges (the duplicate step of extrude_edge_only)', () => {
+    it('a seam, a sharp flag and a crease carry onto the rim', () => {
+        const bm = new BMesh()
+        const crease = bm.edata.add('crease_edge', 'float')
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0)
+        const e = bm.edgeCreate(a, b)
+        e.hflag = (e.hflag | ElemFlag.Seam) & ~ElemFlag.Smooth
+        setValue(e, bm.edata, crease, [0.75])
+        const r = extrudeEdgeOnly(bm, [e])!
+        const rim = r.edgeMap.get(e)!
+        expect(rim).not.toBe(e)
+        expect(rim.hflag & ElemFlag.Seam).toBeTruthy()
+        expect(rim.hflag & ElemFlag.Smooth).toBe(0)
+        expect(getValue(rim, crease)[0]).toBeCloseTo(0.75)
     })
 })
