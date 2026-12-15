@@ -29,6 +29,7 @@ import {glsl, IDisposable} from 'ts-browser-helpers'
 import {Box3B} from '../math/Box3B'
 import {IWebGLRenderer} from '../../core'
 import TonemapShader from '../../plugins/postprocessing/shaders/TonemapPlugin.pars.glsl'
+import {registeredToneMappings} from '../../plugins/postprocessing/tonemapCurves'
 
 /**
  * Tone mapping applied by {@link snapObjectPixels} (and {@link snapObject} with `size`) to the offscreen render.
@@ -36,10 +37,11 @@ import TonemapShader from '../../plugins/postprocessing/shaders/TonemapPlugin.pa
  */
 export interface SnapObjectToneMapping {
     /**
-     * A three.js tone mapping constant, like {@link TonemapPlugin.toneMapping}.
+     * A three.js tone mapping constant, like {@link TonemapPlugin.toneMapping}, or the id of a curve registered with
+     * {@link TonemapPlugin.RegisterToneMapping} (Linear when it is not registered).
      * `NoToneMapping` applies only the output colour space.
      */
-    toneMapping: ToneMapping
+    toneMapping: ToneMapping | number
     /** Exposure, as {@link TonemapPlugin.exposure}. Default 1 */
     exposure?: number
     /** Contrast, as {@link TonemapPlugin.contrast}. Default 1 */
@@ -125,6 +127,34 @@ const toneMappingFunctions: Partial<Record<ToneMapping, string>> = {
     [CustomToneMapping]: 'CustomToneMapping', // Uncharted2 when TonemapPlugin is loaded
 }
 
+// the copy to the LDR target: un-premultiplies, tone maps (curveGlsl: a registered curve), encodes, flips
+function snapFragment(curveGlsl: string) {
+    return glsl`
+            #include <tonemapping_pars_fragment>
+            ${curveGlsl}
+            uniform sampler2D tDiffuse;
+            uniform float toneMappingContrast;
+            uniform float toneMappingSaturation;
+            varying vec2 vUv;
+            #ifdef SNAP_TONE_MAPPING
+            #define TONE_MAPPING
+            vec3 toneMapping( vec3 color ) { return SNAP_TONE_MAPPING( color ); }
+            #endif
+            ${TonemapShader}
+            void main() {
+                // flip, so that readPixels returns the rows from top to bottom
+                vec4 color = texture2D( tDiffuse, vec2( vUv.x, 1.0 - vUv.y ) );
+                // the target is cleared to transparent black: anti-aliased edges and transparent materials are blended with it
+                if ( color.a > 0.0 ) color.rgb /= color.a;
+                color = ToneMapping( color );
+                #ifdef SNAP_SRGB_OUTPUT
+                color = sRGBTransferOETF( color );
+                #endif
+                gl_FragColor = color;
+            }
+        `
+}
+
 /**
  * Render targets and the tone mapping material used by the offscreen snapshots ({@link snapObjectPixels}).
  * Keep one and pass it in {@link SnapObjectOptions.resources} to snap repeatedly without allocating, then dispose it.
@@ -151,33 +181,14 @@ export class SnapObjectResources implements IDisposable {
             toneMappingSaturation: {value: 1},
         },
         vertexShader: CopyShader.vertexShader,
-        fragmentShader: glsl`
-            #include <tonemapping_pars_fragment>
-            uniform sampler2D tDiffuse;
-            uniform float toneMappingContrast;
-            uniform float toneMappingSaturation;
-            varying vec2 vUv;
-            #ifdef SNAP_TONE_MAPPING
-            #define TONE_MAPPING
-            vec3 toneMapping( vec3 color ) { return SNAP_TONE_MAPPING( color ); }
-            #endif
-            ${TonemapShader}
-            void main() {
-                // flip, so that readPixels returns the rows from top to bottom
-                vec4 color = texture2D( tDiffuse, vec2( vUv.x, 1.0 - vUv.y ) );
-                // the target is cleared to transparent black: anti-aliased edges and transparent materials are blended with it
-                if ( color.a > 0.0 ) color.rgb /= color.a;
-                color = ToneMapping( color );
-                #ifdef SNAP_SRGB_OUTPUT
-                color = sRGBTransferOETF( color );
-                #endif
-                gl_FragColor = color;
-            }
-        `,
+        fragmentShader: snapFragment(''),
         depthTest: false,
         depthWrite: false,
         blending: NoBlending,
     })
+
+    // the GLSL of the registered curve in the fragment shader
+    private _curveGlsl = ''
 
     private _quad?: FullScreenQuad
 
@@ -211,7 +222,16 @@ export class SnapObjectResources implements IDisposable {
      */
     setOutput(toneMapping?: SnapObjectToneMapping | null, outputColorSpace: ColorSpace = SRGBColorSpace) {
         const material = this.material
-        const fn = toneMapping ? toneMappingFunctions[toneMapping.toneMapping] : undefined
+        const id = toneMapping?.toneMapping
+        const curve = id !== undefined && id >= 1000 ? registeredToneMappings.get(id) : undefined
+        // a curve not registered is drawn as Linear, as the screen pass does
+        const fn = id === undefined ? undefined : id >= 1000 ? curve?.functionName ?? 'LinearToneMapping' : toneMappingFunctions[id as ToneMapping]
+        const curveGlsl = curve?.glsl ?? ''
+        if (curveGlsl !== this._curveGlsl) {
+            this._curveGlsl = curveGlsl
+            material.fragmentShader = snapFragment(curveGlsl)
+            material.needsUpdate = true
+        }
         // todo: Display-P3 (and any other non-sRGB space) is written as linear; convert it like the screen pass does
         const srgb = outputColorSpace === SRGBColorSpace ? '1' : undefined
         if (material.defines.SNAP_TONE_MAPPING !== fn || material.defines.SNAP_SRGB_OUTPUT !== srgb) {
