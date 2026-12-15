@@ -1,6 +1,7 @@
 /**
  * SSReflectionPlugin trace pass mode: the reflection denoiser and its defaults, which materials trace inline, the size
- * multiplier check, and denoiser settings that ask for a new frame without recompiling.
+ * multiplier check, denoiser settings that ask for a new frame without recompiling, and the reflection-only settings
+ * shown only in the UI of the reflection denoiser.
  */
 import {beforeAll, expect, test, vi} from 'vitest'
 
@@ -27,6 +28,26 @@ test('the trace pass mode has a reflection denoiser and an upsample pass', () =>
     const inline = new SSReflectionPluginPass('ssrefl', () => undefined, true)
     expect(inline.denoiser).toBeDefined()
     expect(inline.upsamplePass).toBeUndefined()
+})
+
+test('the reflection-only denoiser settings show in the UI of the reflection denoiser only', async() => {
+    const {SpatioTemporalDenoiser} = await import('../../plugins/webgi-plugins/src/passes/SpatioTemporalDenoiser')
+    const labels = ['History clamp (reflections)', 'Parallax history (reflections)', 'Prefilter radius (reflections)', 'Prefilter max radius (reflections)']
+    const hiddenOf = (denoiser: any) => {
+        const configs = tp.UiConfigMethods.GetChildren(denoiser.uiConfig)
+        return labels.map(l => {
+            const c = configs.find((x: any) => tp.UiConfigMethods.GetLabel(x) === l)
+            expect(c, l).toBeDefined()
+            return tp.UiConfigMethods.GetBaseProps(c).hidden
+        })
+    }
+    const reflection = new SSReflectionPluginPass('ssrefl', () => undefined, false).denoiser
+    expect(hiddenOf(reflection)).toEqual([false, false, false, false])
+    // the SSGI denoiser: these settings do nothing there (REFLECTION_MODE code, no prefilter pass)
+    expect(hiddenOf(new SpatioTemporalDenoiser())).toEqual([true, true, true, true])
+    // History kept on stop works in both modes
+    const onStop = tp.UiConfigMethods.GetChildren(new SpatioTemporalDenoiser().uiConfig).find((x: any) => tp.UiConfigMethods.GetLabel(x) === 'History kept on stop')
+    expect(tp.UiConfigMethods.GetBaseProps(onStop).hidden).toBe(false)
 })
 
 test('in the trace pass mode, mirrors and materials that do not write the G-buffer trace inline', () => {
