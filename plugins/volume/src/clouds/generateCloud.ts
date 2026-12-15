@@ -1,8 +1,9 @@
-import {Data3DTexture, LinearFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderer} from 'threepipe'
+import {Data3DTexture, LinearFilter, RedFormat, UnsignedByteType, WebGLRenderer} from 'threepipe'
 import {generateVolume} from '../procedural'
 import type {VolumeData} from '../VolumeData'
 import type {VolumeMaterial} from '../VolumeMaterial'
-import {buildCloudScaffold, CLOUD_NOISE_SIZE, cloudForms, CloudFormName, cloudNoiseTile, cloudScaffoldGrid, cloudShapeGLSL} from './cloudLab'
+import {buildCloudScaffold, cloudForms, CloudFormName, cloudScaffoldGrid, cloudShapeGLSL} from './cloudLab'
+import {CloudLabInfo, cloudNoiseTexture} from './CloudDetailExtension'
 
 export interface CloudVolumeOptions {
     /**
@@ -31,7 +32,8 @@ export interface CloudVolumeOptions {
  * 0.5 km inside, as Cloud Lab stores it. The density is a smooth step of it ({@link applyCloudMaterial} puts it in the
  * transfer function), applied after the field is filtered between voxels, so the edges are smooth at any scale; a
  * baked density would show the voxels. Cloud Lab's z is three.js -z ({@link cloudLabToThree}):
- * place the box centre at `cloudLabToThree([0, form.center, 0])`.
+ * place the box centre at `cloudLabToThree([0, form.center, 0])`. `data.cloudLab` holds the form, seed, erosion and noise
+ * offset, for {@link CloudDetailExtension}.
  *
  * ```ts
  * const data = generateCloudVolume(viewer.renderManager.webglRenderer, {form: 'cumulus', seed: 18})
@@ -41,7 +43,7 @@ export interface CloudVolumeOptions {
  *
  * @category Procedural
  */
-export function generateCloudVolume(renderer: WebGLRenderer, options: CloudVolumeOptions = {}): VolumeData {
+export function generateCloudVolume(renderer: WebGLRenderer, options: CloudVolumeOptions = {}): VolumeData & {cloudLab: CloudLabInfo} {
     const name = options.form ?? 'cumulus'
     const form = cloudForms[name]
     const seed = options.seed ?? 18
@@ -53,33 +55,30 @@ export function generateCloudVolume(renderer: WebGLRenderer, options: CloudVolum
     formTex.minFilter = formTex.magFilter = LinearFilter
     formTex.unpackAlignment = 1
     formTex.needsUpdate = true
-    const cells = new Data3DTexture(cloudNoiseTile(), CLOUD_NOISE_SIZE, CLOUD_NOISE_SIZE, CLOUD_NOISE_SIZE)
-    cells.format = RGBAFormat
-    cells.type = UnsignedByteType
-    cells.minFilter = cells.magFilter = LinearFilter
-    cells.wrapS = cells.wrapT = cells.wrapR = RepeatWrapping
-    cells.needsUpdate = true
+    const erosion = options.erosion ?? 1.38
     try {
-        return generateVolume(renderer, {
+        const data = generateVolume(renderer, {
             size,
             glsl: `${cloudShapeGLSL}
 float density(vec3 p) { return cloudSat(cloudField(vec3(p.xy, 1.0 - p.z)) + 0.5); }`,
             uniforms: {
-                uCloudCells: {value: cells},
+                uCloudCells: {value: cloudNoiseTexture()},
                 uCloudForm: {value: formTex},
                 uCloudSpan: {value: form.span},
                 uCloudOrigin: {value: [0, form.center, 0]},
                 uCloudOffset: {value: scaffold.offset},
-                uCloudErosion: {value: options.erosion ?? 1.38},
+                uCloudErosion: {value: erosion},
                 uCloudKind: {value: form.kind},
             },
             spacing: form.span.map((s, i) => s / size[i]) as [number, number, number],
             units: 'km',
             name: `${name}-${seed}`,
-        })
+        }) as VolumeData & {cloudLab: CloudLabInfo}
+        // what the cloud was made from, for its render-time detail (CloudDetailExtension)
+        data.cloudLab = {form: name, seed, erosion, offset: scaffold.offset}
+        return data
     } finally {
         formTex.dispose()
-        cells.dispose()
     }
 }
 

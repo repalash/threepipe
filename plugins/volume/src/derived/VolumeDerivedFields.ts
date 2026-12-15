@@ -122,17 +122,52 @@ export class VolumeDerivedFields {
             transferTexture: this.m.transferFunction.texture,
             valueScale: this.m.valueScale,
             logExponent: this.m.logExponent,
+            margin: this._skipBounds()?.value ?? 0,
         })
     }
 
     /**
+     * How far the hooks of the material's extensions can change what the stored field shows
+     * ({@link VolumeMaterialExtension.skipBounds}): `hooks` false without any; null when skipping must be off (a hook
+     * with no bound, or a `volClassify` hook).
+     */
+    _skipBounds(): {hooks: boolean, value: number, offset: [number, number, number]} | null {
+        const exts = (this.m.materialExtensions ?? []).filter(e => ['VOL_CUSTOM_SAMPLE', 'VOL_CUSTOM_WARP', 'VOL_CUSTOM_CLASSIFY']
+            .some(n => getOrCall(e.extraDefines?.[n]))) as VolumeMaterialExtension[]
+        if (!exts.length) return {hooks: false, value: 0, offset: [0, 0, 0]}
+        let value = 0
+        const offset: [number, number, number] = [0, 0, 0]
+        for (const e of exts) {
+            if (getOrCall(e.extraDefines?.VOL_CUSTOM_CLASSIFY)) return null
+            const b = e.skipBounds?.()
+            if (!b) return null
+            value += b.value
+            for (let i = 0; i < 3; i++) offset[i] += Math.abs(b.offset[i])
+        }
+        return {hooks: true, value, offset}
+    }
+
+    // the march skips with hooks only when they are bounded (VOL_SKIP_BOUNDED, read with the hooks' defines)
+    _syncSkipDefine() {
+        const b = this._skipBounds()
+        const d = this.m.defines as Record<string, any>
+        const want = !!b?.hooks
+        if (!!d.VOL_SKIP_BOUNDED === want) return
+        if (want) d.VOL_SKIP_BOUNDED = 1
+        else delete d.VOL_SKIP_BOUNDED
+        this.m.needsUpdate = true
+    }
+
+    /**
      * The extensions that replace `volSample` or `volClassify`, for the lighting kernels: none (undefined) when no
-     * extension does, null when one does without {@link VolumeMaterialExtension.lightingKernels} (the shadow and
+     * extension does (or each that does has `lightingKernels: 'base'`), null when one does without
+     * {@link VolumeMaterialExtension.lightingKernels} (the shadow and
      * occlusion volumes are then not built: they would not match what is drawn).
      */
     _kernelExtensions(): VolumeMaterialExtension[] | null | undefined {
-        const exts = (this.m.materialExtensions ?? []).filter(e =>
-            getOrCall(e.extraDefines?.VOL_CUSTOM_SAMPLE) || getOrCall(e.extraDefines?.VOL_CUSTOM_CLASSIFY)) as VolumeMaterialExtension[]
+        // an extension with lightingKernels 'base' leaves the kernels to the stored field
+        const exts = (this.m.materialExtensions ?? []).filter(e => (e as VolumeMaterialExtension).lightingKernels !== 'base' &&
+            (getOrCall(e.extraDefines?.VOL_CUSTOM_SAMPLE) || getOrCall(e.extraDefines?.VOL_CUSTOM_CLASSIFY))) as VolumeMaterialExtension[]
         if (!exts.length) return undefined
         if (exts.some(e => !e.lightingKernels)) {
             if (!this._hooksWarned) console.warn('VolumeMaterial: an extension replaces volSample or volClassify without lightingKernels: shadows and ambient occlusion are not drawn', this.m.name)
@@ -368,6 +403,7 @@ export class VolumeDerivedFields {
      */
     update(renderer: WebGLRenderer, budget: number, field: VolumeData, context: VolumeDerivedContext): number {
         let spent = 0
+        this._syncSkipDefine()
         this._labelsPending = false
         const labels = this.m.resolveLabelField(context.object)
         if (labels) {
@@ -437,6 +473,10 @@ export class VolumeDerivedFields {
             const [gx, gy, gz] = minMax.size
             u.uBlockGrid.value.set(gx, gy, gz)
             u.uBlockSize.value = minMax.blockSize
+            // the blocks the hooks can move content across: the skip distance is that much shorter
+            const bounds = this._skipBounds()
+            const t = field.textureSize
+            u.uSkipDilation.value = bounds ? Math.ceil(Math.max(...bounds.offset.map((o, i) => o * t[i])) / minMax.blockSize) : 0
             u.uOpenEnds.value = minMax.openEnds ? 1 : 0
             u.uOpenExtent.value.fromArray(field.textureExtent)
             if (minMax.ready) {

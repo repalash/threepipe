@@ -371,13 +371,12 @@ export function cloudNoiseTile(): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * GLSL of Cloud Lab's cloud shapes (engine/volume.glsl): `float structure(vec3 p)`, a distance-like value in km
- * (positive inside) at a point in km, from the scaffold (`uCloudForm`), the noise tile (`uCloudCells`) and the form's
- * box. `float mask(float d)` turns it into density, 0 to 1.
+ * GLSL shared by Cloud Lab's shapes and its render-time detail (engine/volume.glsl): the uniforms of a cloud's box and
+ * noise (`uCloudCells`, `uCloudSpan`, `uCloudOrigin`, `uCloudOffset`, `uCloudErosion`, `uCloudKind`), and
+ * `cloudNoise3`, `cloudCell`, `cloudMask`, `cloudCoord` (km to Cloud Lab's box coordinate), `cloudWorld`.
  */
-export const cloudShapeGLSL = /* glsl */`
+export const cloudCommonGLSL = /* glsl */`
 uniform highp sampler3D uCloudCells;  // the noise tile, repeat wrapping
-uniform highp sampler3D uCloudForm;   // the scaffold
 uniform vec3 uCloudSpan;              // the box, km
 uniform vec3 uCloudOrigin;            // its centre, km
 uniform vec3 uCloudOffset;            // of the noise, per seed
@@ -391,40 +390,50 @@ float cloudTextureStrength() {
     return 1.0;
 }
 float cloudSat(float v) { return clamp(v, 0.0, 1.0); }
-vec4 noise3(vec3 p) { return textureLod(uCloudCells, p + uCloudOffset, 0.0); }
+vec4 cloudNoise3(vec3 p) { return textureLod(uCloudCells, p + uCloudOffset, 0.0); }
 vec3 cloudCoord(vec3 p) { return (p - uCloudOrigin) / uCloudSpan + 0.5; }
 vec3 cloudWorld(vec3 uv) { return (uv - 0.5) * uCloudSpan + uCloudOrigin; }
-float mask(float d) { return smoothstep(-0.018, 0.181, d); }
-float cell(vec4 a) { return dot(a.gba, vec3(0.64, 0.265, 0.095)) - 0.485; }
-float macro(vec3 p) { return (textureLod(uCloudForm, cloudCoord(p), 0.0).x - 0.5) * 1.68; }
+float cloudMask(float d) { return smoothstep(-0.018, 0.181, d); }
+float cloudCell(vec4 a) { return dot(a.gba, vec3(0.64, 0.265, 0.095)) - 0.485; }
+`
+
+/**
+ * GLSL of Cloud Lab's cloud shapes (engine/volume.glsl): `float structure(vec3 p)`, a distance-like value in km
+ * (positive inside) at a point in km, from the scaffold (`uCloudForm`), the noise tile (`uCloudCells`) and the form's
+ * box. `float cloudMask(float d)` turns it into density, 0 to 1. Includes {@link cloudCommonGLSL}.
+ */
+export const cloudShapeGLSL = /* glsl */`
+${cloudCommonGLSL}
+uniform highp sampler3D uCloudForm;   // the scaffold
+float cloudMacro(vec3 p) { return (textureLod(uCloudForm, cloudCoord(p), 0.0).x - 0.5) * 1.68; }
 float structure(vec3 p) {
-    float base = macro(p);
+    float base = cloudMacro(p);
     int kind = uCloudKind;
     if (base < -0.61 && kind != 7 && kind != 6 && kind != 2 && kind != 3) return -0.5;
-    vec4 m = noise3(p * 0.077);
-    vec4 a = noise3(0.147 * p + 0.064 * (m.brg - 0.5));
-    vec4 b = noise3(0.359 * p + 0.046 * (a.rab - 0.5));
-    vec4 c = noise3(0.782 * p + 0.041 * (b.rga - 0.5));
+    vec4 m = cloudNoise3(p * 0.077);
+    vec4 a = cloudNoise3(0.147 * p + 0.064 * (m.brg - 0.5));
+    vec4 b = cloudNoise3(0.359 * p + 0.046 * (a.rab - 0.5));
+    vec4 c = cloudNoise3(0.782 * p + 0.041 * (b.rga - 0.5));
     if (kind == 2) {
         float curve = 0.24 * sin(0.75 * p.x + 0.48 * p.z + uCloudOffset.z * 4.0) + 0.27 * sin(p.z * 0.8);
         vec3 pos = p - vec3(0.0, curve + 0.13 * p.x - 0.019 * p.x * p.x, 0.21 * p.x);
-        vec4 tails = noise3(pos * vec3(0.052, 0.61, 0.239) + 0.069 * (m.rga - 0.5));
-        vec4 fibres = noise3(pos * vec3(0.076, 1.41, 0.61) + 0.041 * (tails.rgb - 0.5));
-        float lines = 0.48 * (tails.r - 0.5) + 0.26 * cell(tails) + 0.18 * cell(fibres) + 0.16 * (fibres.r - 0.5);
-        return 0.44 * macro(pos + 0.31 * (m.brg - 0.5)) + uCloudErosion * lines - 0.131;
+        vec4 tails = cloudNoise3(pos * vec3(0.052, 0.61, 0.239) + 0.069 * (m.rga - 0.5));
+        vec4 fibres = cloudNoise3(pos * vec3(0.076, 1.41, 0.61) + 0.041 * (tails.rgb - 0.5));
+        float lines = 0.48 * (tails.r - 0.5) + 0.26 * cloudCell(tails) + 0.18 * cloudCell(fibres) + 0.16 * (fibres.r - 0.5);
+        return 0.44 * cloudMacro(pos + 0.31 * (m.brg - 0.5)) + uCloudErosion * lines - 0.131;
     }
     if (kind == 3) {
         vec3 q = p;
         q.y += 0.019 * p.x * p.x + 0.01 * p.z * p.z + 0.032 * sin(p.x * 1.72 + uCloudOffset.y * 6.0);
-        float d = macro(q + 0.09 * (a.rgb - 0.5));
-        return d + uCloudErosion * (0.079 * (m.r - 0.5) + 0.049 * cell(b) + 0.033 * cell(c));
+        float d = cloudMacro(q + 0.09 * (a.rgb - 0.5));
+        return d + uCloudErosion * (0.079 * (m.r - 0.5) + 0.049 * cloudCell(b) + 0.033 * cloudCell(c));
     }
     if (kind == 4) {
-        return macro(p + 0.235 * (m.gbr - 0.5) + 0.133 * (a.rgb - 0.5)) +
-               0.25 * (m.r - 0.5) + uCloudErosion * (0.106 * cell(a) + 0.06 * cell(b) + 0.053 * cell(c));
+        return cloudMacro(p + 0.235 * (m.gbr - 0.5) + 0.133 * (a.rgb - 0.5)) +
+               0.25 * (m.r - 0.5) + uCloudErosion * (0.106 * cloudCell(a) + 0.06 * cloudCell(b) + 0.053 * cloudCell(c));
     }
     vec3 q = p + 0.49 * (a.rbg - 0.5) + 0.28 * (m.gbr - 0.5);
-    float d = macro(q);
+    float d = cloudMacro(q);
     if (kind == 6) {
         vec2 axis = p.xz - vec2(-1.04 + p.y * 0.24, -0.23) + 0.44 * (m.gb - 0.5);
         float radius = length(axis * vec2(0.96, 1.14));
@@ -434,28 +443,28 @@ float structure(vec3 p) {
         float wall = 1.67 + 0.96 * p.y + 0.79 * sin(band * 4.9) + 0.63 * sin(spin * 3.0 - p.y) + 0.53 * (a.g - 0.5) - radius;
         float lathe = min(min(wall, 0.65 * shelf), min(p.y - 1.27, 6.2 - p.y));
         d = max(d - 0.28, lathe * 2.32);
-        return d + 0.38 * (a.r - 0.5) + uCloudErosion * (0.28 * cell(b) + 0.182 * cell(c) + 0.21 * (b.r - 0.5) - 0.018);
+        return d + 0.38 * (a.r - 0.5) + uCloudErosion * (0.28 * cloudCell(b) + 0.182 * cloudCell(c) + 0.21 * (b.r - 0.5) - 0.018);
     }
     if (kind == 7) {
-        float sea = 1.26 + 1.22 * (m.r - 0.5) + 0.91 * cell(a) - p.y;
+        float sea = 1.26 + 1.22 * (m.r - 0.5) + 0.91 * cloudCell(a) - p.y;
         d = max(d, min(sea, p.y + 0.6));
     }
     if (kind == 1 && p.y > 7.0) {
-        vec4 ice = noise3(p * vec3(0.038, 0.58, 0.21) + 0.044 * (a.grb - 0.5));
-        d += smoothstep(7.0, 8.3, p.y) * (0.53 * (ice.r - 0.5) + 0.39 * cell(ice));
+        vec4 ice = cloudNoise3(p * vec3(0.038, 0.58, 0.21) + 0.044 * (a.grb - 0.5));
+        d += smoothstep(7.0, 8.3, p.y) * (0.53 * (ice.r - 0.5) + 0.39 * cloudCell(ice));
     }
-    d += 0.58 * (m.r - 0.5) + 0.52 * cell(a) + 0.23 * (a.r - 0.5);
-    d += uCloudErosion * (0.43 * cell(b) + 0.275 * cell(c) + 0.24 * (b.r - 0.5) - 0.045);
-    if (kind != 0) return min(d, p.y + 0.08 + 0.14 * (m.g - 0.5) + 0.15 * cell(b));
+    d += 0.58 * (m.r - 0.5) + 0.52 * cloudCell(a) + 0.23 * (a.r - 0.5);
+    d += uCloudErosion * (0.43 * cloudCell(b) + 0.275 * cloudCell(c) + 0.24 * (b.r - 0.5) - 0.045);
+    if (kind != 0) return min(d, p.y + 0.08 + 0.14 * (m.g - 0.5) + 0.15 * cloudCell(b));
     // dry air entrained between rising columns leaves irregular, connected low-density pockets: they let sunlight
     // well inside the formation
     vec3 axis = vec3(0.48 + 0.27 * sin(1.8 * p.z + uCloudOffset.y * 5.0), 1.99 + 0.24 * sin(1.47 * p.z + 0.3) + 0.15 * p.x, 0.0);
     vec2 gap = (p.xy - axis.xy) + 0.57 * (m.br - 0.5) + 0.33 * (a.rb - 0.5);
     float ch = length(gap * vec2(0.91, 1.24)) - 0.54 - 0.18 * sin(p.z * 2.1 + uCloudOffset.x * 6.0);
     float cleft = length(vec2(p.y - axis.y + 0.26 * (a.g - 0.5), p.z - 0.6 * p.x + 0.34 * (m.r - 0.5))) - 0.48;
-    d = min(d, min(ch, cleft) + 0.56 * (a.r - 0.5) + 0.31 * cell(b) + 0.17 * cell(c));
+    d = min(d, min(ch, cleft) + 0.56 * (a.r - 0.5) + 0.31 * cloudCell(b) + 0.17 * cloudCell(c));
     // the condensation level flattens only the underside
-    d = min(d, p.y + 0.095 + 0.18 * (m.g - 0.5) + 0.11 * cell(b));
+    d = min(d, p.y + 0.095 + 0.18 * (m.g - 0.5) + 0.11 * cloudCell(b));
     return d;
 }
 // the field of a box coordinate (Cloud Lab's BUILD_FIELD bake): the shape, faded to clear air at the walls. The box
@@ -504,4 +513,128 @@ export function cloudSkyTexture(rig: CloudLightingRig, width = 1024): DataTextur
     texture.name = `cloud-sky-${rig.name}`
     texture.needsUpdate = true
     return texture
+}
+
+/**
+ * A view of Cloud Lab: a position (km, Cloud Lab's coordinates), a yaw and a pitch (radians; the camera looks along
+ * `cloudLabDirection(yaw, pitch)` once turned to three.js), and a vertical field of view (degrees).
+ */
+export interface CloudLabView {
+    position: [number, number, number]
+    yaw: number
+    pitch: number
+    fov: number
+}
+
+function orbitView(target: readonly number[], distance: number, yaw: number, pitch: number, fov: number): CloudLabView {
+    const f = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)]
+    return {position: target.map((x, i) => x - distance * f[i]) as [number, number, number], yaw, pitch, fov}
+}
+
+/**
+ * Cloud Lab's view of a cloud form (engine/library.mjs `frame`): from its focus, back along its z, widened for a narrow
+ * canvas.
+ */
+export function cloudLabFrame(form: CloudFormName, aspect = 16 / 9): CloudLabView {
+    const {focus, distance, pitch, fov} = cloudForms[form]
+    return orbitView(focus, distance * Math.pow(Math.max(1, 1.53 / aspect), 0.68), 0, pitch, fov)
+}
+
+/**
+ * Seconds of one of Cloud Lab's flights round a cloud ({@link cloudLabFlight}).
+ */
+export const CLOUD_FLIGHT_DURATION = 54
+
+/**
+ * Cloud Lab's flight round a cloud form at a time (examples/camera.mjs `flight`): a Catmull-Rom path through 12 keys
+ * that grazes the lit edge, enters a gap and circles home, with its own corridors for the towers, the shelf and the
+ * decks. Loops every {@link CLOUD_FLIGHT_DURATION} seconds.
+ */
+export function cloudLabFlight(form: CloudFormName, time: number, aspect = 16 / 9): CloudLabView {
+    const {focus: [x, y, z], distance, pitch, fov} = cloudForms[form]
+    const home = cloudLabFrame(form, aspect)
+    const s = distance / 9.27
+    const low = form === 'mammatus', layer = form === 'sea' || form === 'stratocumulus'
+    const lift = low ? -0.82 : layer ? 0.77 : 1
+    const under = low ? -0.87 : layer ? 0.4 : 0
+    const tilt = low ? 0.3 : layer ? -0.24 : 0.08
+    // position, unwrapped yaw, elevation and vertical field of view
+    const keys: number[][] = [
+        [...home.position, 0, pitch, fov],
+        [x - 0.42 * s, y - 0.42 * s * lift, z - 5.76 * s, 0.14, pitch * 0.63, 48],
+        [x - 0.28 * s, y + 0.51 * s * lift, z - 3.45 * s, 0.38, tilt * 0.22, 56],
+        [x + 0.19 * s, y + 0.03 * s + under, z - 1.26 * s, 0.53, tilt, 65],
+        [x + 0.58 * s, y + 0.31 * s * lift, z + 0.34 * s, -0.48, tilt + 0.075, 66],
+        [x + 2.05 * s, y + 0.67 * s * lift, z + 1.67 * s, -2.04, -0.095 * lift, 61],
+        [x + 3.54 * s, y + 1.1 * s * lift, z + 4.7 * s, -2.47, -0.16 * lift, 54],
+        [x + 0.81 * s, y + 1.8 * s * lift, z + 7.3 * s, -3.01, -0.29 * lift, 49],
+        [x - 4.8 * s, y + 2.84 * s * lift, z + 5.84 * s, -3.83, -0.39 * lift, 51],
+        [x - 7.94 * s, y + 2.55 * s * lift, z + 0.07 * s, -4.71, -0.31 * lift, 47],
+        [x - 6.78 * s, y + 1.14 * s * lift, z - 4.85 * s, -5.32, -0.13 * lift, 45],
+        [x - 3.74 * s, y - 0.3 * s * lift, z - 8 * s, -5.84, pitch * 0.81, 43],
+    ]
+    // the clear corridors of some forms: across a tower at its outer wall, under a shelf, over the decks
+    const routes: Partial<Record<CloudFormName, number[][]>> = {
+        cumulonimbus: [[0.8, 5, -11, 0.12, 0.035], [1.72, 5.38, -6, 0.19, 0.17], [2.34, 5.1, -2.8, 0.48, 0.21], [2.66, 5.6, 0.19, -0.79, 0.18], [3.88, 6.03, 3.1, -2.13, 0.11]],
+        supercell: [[0.2, 1.06, -11.4, 0.06, 0.19], [1.5, 0.38, -7.36, 0.16, 0.24], [2.13, 0.58, -3.91, 0.37, 0.26], [2.82, 1.1, -1.59, -0.72, 0.22], [3.81, 1.68, 2.29, -2.16, 0.21]],
+        mammatus: [[-0.55, -0.75, -6.86, 0.2, 0.47], [-0.12, 0.11, -4.61, 0.48, 0.38], [0.4, 0.77, -2.94, 0.51, 0.32], [0.68, 0.51, -1.16, -0.29, 0.29], [1.85, 0.14, 1.34, -1.92, 0.34], [2.59, -0.12, 3.5, -2.51, 0.38]],
+        lenticular: [[-0.34, 2.61, -7.6, 0.17, 0.04], [0.32, 2.08, -4.6, 0.24, 0.08], [0.76, 2.18, -1.95, 0.33, 0.045], [1.19, 2.2, -0.03, -0.57, 0.015], [2.95, 2.55, 1.97, -2.08, 0.1]],
+        stratocumulus: [[0.09, 3.17, -5.35, 0.14, -0.31], [0.4, 2.24, -3.76, 0.38, -0.17]],
+        sea: [[0.19, 3.22, -5.02, 0.17, -0.17], [0.29, 2.69, -3.26, 0.21, -0.11]],
+    }
+    routes[form]?.forEach((v, i) => {
+        keys[i + 1] = [...v, keys[i + 1][5]]
+    })
+    const d = CLOUD_FLIGHT_DURATION
+    const k = ((time % d + d) % d) * keys.length / d
+    const i = Math.floor(k), t = k - i
+    const at = (j: number, l: number) => keys[(j + keys.length) % keys.length][l] - (l === 3 ? 2 * Math.PI * Math.floor(j / keys.length) : 0)
+    const values = keys[i].map((b, l) => {
+        const a = at(i - 1, l), c = at(i + 1, l), e = at(i + 2, l)
+        return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - e + t * (3 * (b - c) + e - a)))
+    })
+    return {position: values.slice(0, 3) as [number, number, number], yaw: values[3], pitch: values[4], fov: values[5]}
+}
+
+/**
+ * One of Cloud Lab's six motion presets (examples/experiences.mjs): a form, a light, the motion, and the camera: a
+ * flight ahead by `lead` seconds, or a slow pan round the form (`pan`, radians of swing).
+ */
+export interface CloudLabExperience {
+    name: string
+    form: CloudFormName
+    lighting: CloudLightingName
+    wind: number
+    lift?: number
+    shear?: number
+    swirl?: number
+    bearing?: number
+    elevation?: number
+    exposure?: number
+    lead?: number
+    pan?: number
+}
+
+/**
+ * Cloud Lab's six motion presets.
+ */
+export const cloudLabExperiences: Record<string, CloudLabExperience> = {
+    passage: {name: 'Sun gate', form: 'cumulus', lighting: 'gold', wind: 1.6, lift: 0.6, lead: 7.4},
+    thermal: {name: 'Updraft', form: 'cumulonimbus', lighting: 'dawn', wind: 18, lift: 1.85, shear: 1.6, swirl: 0.75, pan: 0.31},
+    vortex: {name: 'Mesocyclone', form: 'supercell', lighting: 'storm', bearing: -55, elevation: 15, exposure: 0.52, wind: 10, lift: 0.42, swirl: 1.85, shear: 0.7, pan: -0.45},
+    tide: {name: 'Solar tide', form: 'sea', lighting: 'ember', wind: 4.6, lift: 1.36, shear: 1.78, swirl: 0.19, lead: 1.8},
+    wave: {name: 'Standing wave', form: 'lenticular', lighting: 'moon', wind: 8, lift: 1.7, swirl: 0.7, shear: 0.6, lead: 2},
+    vault: {name: 'Cathedral', form: 'mammatus', lighting: 'gold', wind: 2.5, lift: 0.85, swirl: 1.3, shear: 0.5, lead: 3.7},
+}
+
+/**
+ * The camera of a Cloud Lab experience at a time: its pan round the form, or its flight `lead` seconds ahead.
+ */
+export function cloudLabExperienceView(id: string, time: number, aspect = 16 / 9): CloudLabView {
+    const e = cloudLabExperiences[id]
+    if (e.pan === undefined) return cloudLabFlight(e.form, time + (e.lead ?? 0), aspect)
+    const home = cloudLabFrame(e.form, aspect), f = cloudForms[e.form]
+    const phase = time * Math.PI / 27
+    const dist = Math.hypot(...home.position.map((x, i) => x - f.focus[i]))
+    return orbitView(f.focus, dist * (0.97 + 0.048 * Math.cos(phase)), e.pan * Math.sin(phase), home.pitch + 0.063 * Math.sin(phase), home.fov)
 }
