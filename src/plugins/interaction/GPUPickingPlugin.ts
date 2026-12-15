@@ -229,6 +229,10 @@ void main() {
         const canvas = viewer.canvas
         const w = canvas.clientWidth, h = canvas.clientHeight
         const scene = viewer.scene
+        // the camera's automatic near/far follow the scene once per frame (RootScene.flushSceneBounds): a pick between
+        // frames, right after a change, would copy the planes from before it (an object added past the old far plane
+        // would not be drawn)
+        scene.flushSceneBounds()
         const cam = scene.mainCamera as unknown as PerspectiveCamera & OrthographicCamera
         const layer = GPUPickingPlugin.Layer
 

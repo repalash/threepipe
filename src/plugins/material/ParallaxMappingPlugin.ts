@@ -87,6 +87,7 @@ export class ParallaxMappingPlugin extends AViewerPluginSync {
                 .replaceAll('PARALLAX_MAP_STEPS', this.stepCount.toString()) // replacing here to unroll for loop.
                 .replaceAll('PARALLAX_MAP_B_STEPS', this.binaryStepCount.toString())
         },
+        ownedDefines: () => Object.keys(this._defines), // set in onObjectRender
         isCompatible: (material: PhysicalMaterial) => {
             return material.isPhysicalMaterial
         },
