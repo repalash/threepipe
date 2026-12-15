@@ -462,13 +462,8 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
         maskFrontRays = true
 
     /**
-     * Rough reflections from a blurred copy of the last frame, without noise: one mirror ray per pixel, and the colour
-     * at its hit read from a Gaussian mip chain of the last frame ({@link TransmissionBlurPass}) at the size of the
-     * reflection lobe on screen (roughness^2 x hit distance, see {@link prefilteredBlurScale}). The rays do not change
-     * from frame to frame, so the inline trace does not sparkle in motion, and the trace pass runs only the temporal
-     * filter of its denoiser (it smooths the hits that change with the march offset). The blur is an approximation of
-     * the lobe (round, and it can mix colours across depth edges); off, rays are sampled in the lobe ({@link rayCount})
-     * and averaged over frames. Costs the mip chain of the last frame.
+     * Trace one mirror ray and read the hit from a blurred mip chain of the last frame, based on roughness.
+     * No noise, so the trace pass only runs the temporal denoiser.
      */
     @uiToggle('Prefiltered roughness')
     @serialize()
@@ -476,20 +471,15 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
         prefilteredRoughness = false
 
     /**
-     * {@link prefilteredRoughness}: standard deviation of the blur, in sizes of the reflection lobe on screen.
+     * Blur size relative to the reflection lobe on screen, for {@link prefilteredRoughness}
      */
     @uiSlider('Prefiltered blur scale', [0, 2], 0.01)
     @serialize() @uniform({propKey: 'ssrBlurScale'}) prefilteredBlurScale = 0.5
 
-    /**
-     * {@link prefilteredRoughness}: the Gaussian mip chain of the last frame (created when first needed).
-     */
     readonly blurPass?: TransmissionBlurPass
     lastFrameTarget?: ValOrFunc<WebGLRenderTarget|undefined>
 
-    // Writes the mip chain of the last frame for the prefiltered roughness, before the render reads it. Without one (no
-    // last frame yet, or a device that cannot render half float) ssrBlurMaxLod is -1 and the shader reads the last frame
-    // unblurred: sharp, but without noise.
+    // ssrBlurMaxLod is -1 when there is no chain, the shader reads the last frame directly then
     private _updateBlur(renderer: IWebGLRenderer) {
         const source = getOrCall(this.lastFrameTarget)
         if (!this.blurPass) (this as {blurPass?: TransmissionBlurPass}).blurPass = new TransmissionBlurPass(renderer.renderManager)
@@ -537,8 +527,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
             },
             uniforms: {
                 tLastFrame: {value: null}, // set in progressive plugin
-                // prefilteredRoughness: the Gaussian mip chain of the last frame, set in render
-                tLastFrameBlur: {value: null},
+                tLastFrameBlur: {value: null}, // set in render
                 ssrBlurStepVariance: {value: 1},
                 ssrBlurMaxLod: {value: 0},
                 ssrBlurScale: {value: 0.5},
@@ -664,7 +653,6 @@ ${ssrUpsample}`,
     render(renderer: IWebGLRenderer, _writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
         this.needsSwap = false
         if (!this.enabled) return
-        // before the render (the pass runs before it), for the inline trace too
         if (this.prefilteredRoughness) this._updateBlur(renderer)
         if (this._traceInline) return
         const rm = renderer.renderManager
@@ -709,8 +697,7 @@ ${ssrUpsample}`,
             input = rawFull
         }
 
-        // Denoise into the target that the materials read. With prefiltered roughness the trace has no ray noise: only
-        // the temporal filter, which smooths the hits and misses that change with the march offset from frame to frame.
+        // Denoise into the target that the materials read. Only temporal with prefiltered roughness
         this.denoiser.reflectionData = input.textures[1]
         this.denoiser.render(renderer, input, target, normalDepth, camera, rm.frameCount > 0, !this.prefilteredRoughness)
     }

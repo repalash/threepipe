@@ -81,14 +81,12 @@ vec2 GetRandomE(float seed){
 }
 
 #if defined(SSR_PREFILTERED) && SSR_PREFILTERED > 0
-// Prefiltered roughness (SSReflectionPluginPass.prefilteredRoughness): one mirror ray, and the colour at its hit read
-// from a Gaussian mip chain of the last frame (TransmissionBlurPass) at the size of the reflection lobe on screen.
 uniform sampler2D tLastFrameBlur;
-uniform float ssrBlurStepVariance; // variance one level of the chain adds, in texels of the level it reads
-uniform float ssrBlurMaxLod; // -1 without a chain: the last frame is read unblurred
-uniform float ssrBlurScale; // standard deviation of the blur, in lobe sizes
+uniform float ssrBlurStepVariance;
+uniform float ssrBlurMaxLod;
+uniform float ssrBlurScale;
 #define SSR_TRACED_RAYS 1
-// The lod with the blur variance (texels^2 of level 0): transmissionBlurLod of TransmissionBlurPass.ts.
+// same as transmissionBlurLod in TransmissionBlurPass
 float ssrBlurLod(const in float variance) {
     float a = (ssrBlurStepVariance + 1.) / 3.;
     float b = -ssrBlurStepVariance / 3.;
@@ -115,7 +113,7 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     // here and not with viewDirectionToCamera (cameraHelpers) so the plugin works with the threepipe of its peer range
     vec3 V = projection[2][3] == 0. ? vec3(0., 0., 1.) : -normalize(viewPos);
     #if defined(SSR_PREFILTERED) && SSR_PREFILTERED > 0
-    vec3 L = reflect(-V, normal); // the mirror ray: the roughness is in the blur at the hit
+    vec3 L = reflect(-V, normal);
     #else
     vec2 E = GetRandomE(seed);
     vec3 L = ComputeReflectionL(normal, E, V, roughness * ssrRoughnessFactor);
@@ -169,14 +167,13 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
         }
 
         #if defined(SSR_PREFILTERED) && SSR_PREFILTERED > 0
-        // The reflection lobe on screen: its width at the hit (roughness^2 x hit distance, as the denoiser's
-        // footprint), seen at the distance of the reflected image (the surface's depth plus the hit distance).
+        // lobe size on screen: roughness^2 * hit distance
         float ssrRough = roughness * ssrRoughnessFactor;
         float ssrImageDepth = abs(viewPos.z) + ssrHitDistance;
         float ssrPixel = 2. * (projection[3][3] > 0.5 ? 1. : ssrImageDepth) / (projection[1][1] * float(textureSize(tLastFrameBlur, 0).y));
         float ssrSigma = ssrBlurScale * ssrRough * ssrRough * ssrHitDistance / ssrPixel;
         vec3 hitColor = ssrBlurMaxLod < 0. ? tLastFrameTexelToLinear(texture2D(tLastFrame, screenHitP.xy)).rgb :
-            textureLod(tLastFrameBlur, screenHitP.xy, ssrBlurLod(ssrSigma * ssrSigma)).rgb; // linear (the chain decodes)
+            textureLod(tLastFrameBlur, screenHitP.xy, ssrBlurLod(ssrSigma * ssrSigma)).rgb;
         #else
         vec3 hitColor = (tLastFrameTexelToLinear(texture2D( tLastFrame , screenHitP.xy))).rgb;
         #endif
