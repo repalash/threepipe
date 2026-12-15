@@ -2,7 +2,7 @@
 
 Plugins for [threepipe](https://threepipe.org/) to create interactive 3D configurators UI.
 
-[Github](https://github.com/repalash/threepipe/tree/dev/plugins/configurator) &mdash;
+[Github](https://github.com/repalash/threepipe/tree/master/plugins/configurator) &mdash;
 [Examples](https://threepipe.org/examples/?q=configurator#configurator) &mdash;
 [API Reference](https://threepipe.org/docs/)
 
