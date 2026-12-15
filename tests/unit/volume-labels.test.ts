@@ -124,7 +124,9 @@ describe('label maps', () => {
         expect(m.labels.get(2).name).toBe('two')
         expect(m.defines.VOL_LABELS).toBe(1)
         expect(m.fragmentShader).toContain('vec4 volLabel(vec3 uvw)')
-        expect(opacityKernelGLSL).toContain('uLabelMode == 2')
+        // the lighting kernels classify with the same code (classify.glsl): labels over the scan, or alone
+        expect(opacityKernelGLSL).toContain('vec4 volLabel(vec3 uvw)')
+        expect(opacityKernelGLSL).toMatch(/if\s*\(uLabelsOnly\s*>\s*0\.5\)\s*return volLabel\(uvw\);/)
         expect(m.resolveLabelField(o)).toBe(d)
         const json = m.toJSON(undefined, true)
         expect(json.labels.labels[0][0]).toBe(2)
@@ -133,17 +135,17 @@ describe('label maps', () => {
         expect(m2.labelField).toBe('seg')
         expect(m.clone().labels.get(2).name).toBe('two')
         // skipping is off with labels (the maps do not know them)
-        expect((m as any)._usesMinMax()).toBe(false)
-        const key = opacityParamsKey((m as any)._opacityParams(d, o))
+        expect((m as any)._derived._usesMinMax()).toBe(false)
+        const key = opacityParamsKey((m as any)._derived._opacityParams(d, o))
         m.labelOpacity = 0.5
-        ;(m as any)._labelVolumes.set(d, {texture: {uuid: 'x'}, version: 1})
-        expect(opacityParamsKey((m as any)._opacityParams(d, o))).not.toBe(key)
-        ;(m as any)._labelVolumes.delete(d)
+        ;(m as any)._derived._labelVolumes.set(d, {texture: {isTexture: true, uuid: 'x', version: 0}, version: 1})
+        expect(opacityParamsKey((m as any)._derived._opacityParams(d, o))).not.toBe(key)
+        ;(m as any)._derived._labelVolumes.delete(d)
         // smoothing builds the colour volume again
-        const lcv = (m as any)._labelVolume(d)
+        const lcv = (m as any)._derived._labelVolume(d)
         const k1 = lcv._key
         m.labelSmoothing = false
-        ;(m as any)._labelVolume(d)
+        ;(m as any)._derived._labelVolume(d)
         expect(lcv._key).not.toBe(k1)
         expect(m.clone().labelSmoothing).toBe(false)
         o.dispose()
@@ -205,7 +207,7 @@ describe('review fixes (#250)', () => {
         const m = new VolumeMaterial()
         const d = new VolumeData({data: new Uint16Array([0, 5000, 1, 2, 3, 4, 5, 6]), size: [2, 2, 2], valueRange: [0, 100]})
         d.labelMap = true
-        const lcv = (m as any)._labelVolume(d)
+        const lcv = (m as any)._derived._labelVolume(d)
         const table = lcv._params.table
         expect(table.image.width * table.image.height).toBeGreaterThan(5000)
         m.dispose()
@@ -222,7 +224,7 @@ describe('review fixes (#250)', () => {
         const m = new VolumeMaterial()
         const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
         d.labelMap = true
-        const lcv = (m as any)._labelVolume(d)
+        const lcv = (m as any)._derived._labelVolume(d)
         ;(lcv as any)._built = true
         m.invalidateDerived()
         expect(lcv.ready).toBe(false)
@@ -253,7 +255,7 @@ describe('review fixes (#250, fifth pass)', () => {
 })
 
 describe('review fixes (#250, sixth pass)', () => {
-    test('volumes sharing a material and a scan, one with labels, keep their own occlusion', () => {
+    test('volumes sharing a material and a scan, one with labels, get the labels in their lighting fields', () => {
         const scan = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'scan'})
         const seg = new VolumeData({data: new Uint8Array([0, 1, 1, 0, 0, 2, 0, 0]), size: [2, 2, 2], name: 'seg'})
         seg.labelMap = true
@@ -262,11 +264,18 @@ describe('review fixes (#250, sixth pass)', () => {
         const m = withLabels.material as any
         m.labelField = 'seg'
         const plain = new VolumeObject(scan, {material: withLabels.material})
-        expect(m._aoKey(withLabels, scan)).toBe(withLabels)
-        expect(m._aoKey(plain, scan)).toBe(scan)
-        // labels add no opacity outside composite: shared again
-        m.mode = 'mip'
-        expect(m._aoKey(withLabels, scan)).toBe(scan)
+        // until the label colours are built both read the scan alone; then each has its own labels in its opacity
+        expect(m._derived._opacityParams(scan, withLabels).key).toBe(m._derived._opacityParams(scan, plain).key)
+        m._derived._labelVolumes.set(seg, {texture: {isTexture: true, uuid: 'colours', version: 0}, version: 1, dispose() {}})
+        const a = m._derived._opacityParams(scan, withLabels)
+        const b = m._derived._opacityParams(scan, plain)
+        expect(a.defines.VOL_LABELS).toBe(1)
+        expect(a.classify.uLabelReady).toBe(1)
+        expect(a.classify.uLabelMap.uuid).toBe('colours')
+        expect(a.classify.uLabelsOnly).toBe(0)
+        expect(b.classify.uLabelReady).toBe(0)
+        expect(a.key).not.toBe(b.key)
+        m._derived._labelVolumes.clear()
         withLabels.dispose()
         plain.dispose()
     })
