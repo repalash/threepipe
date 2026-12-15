@@ -56,6 +56,7 @@ import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
 import {scaleValue, valueScales, VolumeValueScale} from './scaling'
 import {voxelModelGLSL} from './shaders/voxelModel'
+import {lightDepthGLSL} from './derived/lightDepth'
 
 /**
  * How samples along a ray become a pixel.
@@ -618,7 +619,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader: voxelModelGLSL + '\n' + fragmentShader,
+            fragmentShader: voxelModelGLSL + '\n' + lightDepthGLSL + '\n' + fragmentShader,
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
