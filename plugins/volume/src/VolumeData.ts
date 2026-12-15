@@ -140,6 +140,7 @@ export class VolumeData extends Volume {
     private _texture?: Data3DTexture
     private _textureSize?: [number, number, number]
     private _textureOutside = false
+    private _textureExtent: [number, number] = [0, 1]
     private _derived = new Map<string, DerivedField>()
     /**
      * Value range the texture values span: a texture value t in 0..1 is the data value
@@ -303,6 +304,14 @@ export class VolumeData extends Volume {
     }
 
     /**
+     * The smallest and largest value stored in the texture (0..1 unless {@link textureOutsideUnitRange}).
+     */
+    get textureExtent(): [number, number] {
+        this.texture // computed with the texture
+        return this._textureExtent
+    }
+
+    /**
      * Size of the texture along x, y, z: the voxel counts, or less when the field is downsampled to fit
      * {@link maxGpuBytes} and {@link VolumeData.maxTextureSize}. Each texel then covers the same part of the box as
      * the voxels it averages.
@@ -430,6 +439,7 @@ export class VolumeData extends Volume {
         const format = this.resolvedGpuFormat
         const isU8 = src instanceof Uint8Array || src instanceof Uint8ClampedArray
         this._textureOutside = false
+        this._textureExtent = [0, 1]
         let data: TypedArray
         let type: typeof UnsignedByteType | typeof HalfFloatType | typeof FloatType
         if (format === 'r8' && isU8) {
@@ -452,13 +462,15 @@ export class VolumeData extends Volume {
                 type = HalfFloatType
             } else {
                 const out = new Float32Array(n)
-                let outside = false
+                let vMin = Infinity, vMax = -Infinity
                 for (let i = 0; i < n; i++) {
                     const v = (src[i] - lo) * scale
                     out[i] = v
-                    if (v < 0 || v > 1) outside = true
+                    if (v < vMin) vMin = v
+                    if (v > vMax) vMax = v
                 }
-                this._textureOutside = outside
+                this._textureOutside = vMin < 0 || vMax > 1
+                if (this._textureOutside) this._textureExtent = [vMin, vMax]
                 data = out
                 type = FloatType
             }
