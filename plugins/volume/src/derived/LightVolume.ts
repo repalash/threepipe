@@ -13,6 +13,7 @@ import {
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
 import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityProgram, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {lightDepthGLSL} from './lightDepth'
 
 export interface LightVolumeParams extends VolumeOpacityParams {
     /**
@@ -29,11 +30,13 @@ export interface LightVolumeParams extends VolumeOpacityParams {
     scale: number
 }
 
-// One slice: the light that reaches each voxel is the light at the point one slice closer to the light (bilinear
-// in the previous slice; light from outside the box is unshadowed), times what passes through the segment between.
+// One slice: the optical depth toward the light at each voxel is the one at the point one slice closer to the light
+// (bilinear in the previous slice; light from outside the box is unshadowed), plus the one of the segment between.
+// Stored encoded (lightDepth.ts), in the slices and in the volume.
 const stepKernel = `
 ${opacityKernelGLSL}
-uniform sampler2D uPrev;      // transmittance of the previous slice, toward the light
+${lightDepthGLSL}
+uniform sampler2D uPrev;      // optical depth of the previous slice, toward the light (encoded)
 uniform int uFirst;           // 1 for the first slice, on the side of the light
 uniform int uSlice;           // index of this slice along the sweep axis
 uniform vec3 uStep;           // one slice toward the light, in light grid voxels (permuted axes, |z| = 1)
@@ -41,18 +44,18 @@ uniform ivec3 uGrid;          // light grid size (permuted axes)
 uniform mat3 uToTexture;      // permuted light grid coordinate / grid size -> texture coordinate
 uniform vec3 uVoxelScale;     // opacity unit distances per light grid voxel (permuted axes)
 vec4 kernel(ivec3 p) {
-    if (uFirst == 1) return vec4(1.0);
+    if (uFirst == 1) return vec4(volEncodeLightDepth(0.0));
     vec3 pos = vec3(vec2(p.xy) + 0.5, float(uSlice) + 0.5);
     vec3 q = pos + uStep;
-    float prev = 1.0;
+    float prev = 0.0;
     vec2 g = vec2(uGrid.xy);
-    if (q.x > 0.0 && q.y > 0.0 && q.x < g.x && q.y < g.y) prev = texture(uPrev, q.xy / g).r;
+    if (q.x > 0.0 && q.y > 0.0 && q.x < g.x && q.y < g.y) prev = volDecodeLightDepth(texture(uPrev, q.xy / g).r);
     // two samples on the segment, each for half of it, in opacity unit distances
     float len = 0.5 * length(uStep * uVoxelScale);
     vec3 gs = vec3(uGrid);
-    float t = volTransmittance(volOpacity(uToTexture * ((pos + 0.25 * uStep) / gs)), len) *
-              volTransmittance(volOpacity(uToTexture * ((pos + 0.75 * uStep) / gs)), len);
-    return vec4(prev * t);
+    float tau = volOpticalDepth(volOpacity(uToTexture * ((pos + 0.25 * uStep) / gs)), len) +
+                volOpticalDepth(volOpacity(uToTexture * ((pos + 0.75 * uStep) / gs)), len);
+    return vec4(volEncodeLightDepth(prev + tau));
 }
 `
 
@@ -105,8 +108,10 @@ class LightPropagation {
 }
 
 /**
- * The light that reaches each point of a volume from one light, through the volume (transmittance, 0 to 1), for
- * shadows of the volume on itself. Built on the GPU by sweeping slices from the side of the light, each from the
+ * The light that reaches each point of a volume from one light, through the volume, for shadows of the volume on
+ * itself. It holds the optical depth τ toward the light (the transmittance is exp(-τ)), stored as `1 / (1 + k τ)`
+ * ({@link encodeLightDepth}): 8 bits then keep dense media (a cloud core) that a stored transmittance would round to
+ * no light, which the softer orders of multiple scattering still see. Built on the GPU by sweeping slices from the side of the light, each from the
  * previous one (light propagation, as in Ropinski et al., "Interactive Volumetric Lighting Simulating Scattering and
  * Shadowing", 2010), so it costs a few reads per voxel whatever the size. The slices go along the axis closest to
  * the light direction, so the texture is stored with its axes permuted: look it up with {@link permutation}.
