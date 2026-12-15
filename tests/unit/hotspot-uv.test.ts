@@ -159,6 +159,13 @@ describe('hotspotUV', () => {
         }
     })
 
+    test('far from the origin: the same islands (the weld tolerance follows the size, not the position)', () => {
+        const box = new BoxGeometry(1, 1, 1)
+        box.translate(1e6, 0, 0)
+        expect(tp.hotspotUV(box, layout()).islands.length).toBe(6)
+        expect(tp.hotspotUV(new BoxGeometry(1, 1, 1), layout(), {matrix: new Matrix4().makeTranslation(0, 0, -1e6)}).islands.length).toBe(6)
+    })
+
     test('a subdivided plane is one island', () => {
         const {islands} = tp.hotspotUV(new PlaneGeometry(1, 1, 4, 4), layout())
         expect(islands.length).toBe(1)
@@ -399,6 +406,17 @@ describe('hotspotUV trims', () => {
         expect(sides.every(i => i.trim && i.trim.chain === sides[0].trim!.chain && i.trim.chain >= 0)).toBe(true)
         const length = sides.reduce((sum, i) => sum + i.width, 0) // 8.5 m
         expect(length * sides[0].trim!.uScale).toBeCloseTo(Math.round(8.5 * 0.25)) // 2.125 repeats round to 2
+    })
+
+    test('with padding, u and v advance at the same rate (the row height inside its padding)', () => {
+        const l = {...trimLayout(), padding: 1 / 64} // the 1/16 row keeps 1/32 of the texture for v
+        const {geometry, islands} = tp.hotspotUV(new PlaneGeometry(4, 0.25), l)
+        const cs = islandUVs(geometry, islands[0])
+        const us = cs.map(c => c.u), vs = cs.map(c => c.v)
+        const uPerMetre = (Math.max(...us) - Math.min(...us)) / 4 * 4 // u units are worldSize (4 m) wide
+        const vPerMetre = (Math.max(...vs) - Math.min(...vs)) / 0.25 * 4
+        expect(uPerMetre).toBeCloseTo(vPerMetre)
+        expect(Math.max(...vs) - Math.min(...vs)).toBeCloseTo(1 / 32)
     })
 
     test('a tall thin face is laid along the row by its long side', () => {
