@@ -105,12 +105,26 @@ export class SSAAPlugin extends AViewerPluginSync {
         // }
         const aspect = camera.aspect
         const height = camera.autoAspect || !main ? size.height : size.width / aspect
-        camera.setViewOffset(size.width, height, sample.x, sample.y, size.width, height)
+        // A camera can already show a part of a larger view (setViewOffset: a lens shift, a tile of a larger render).
+        // The jitter moves that part by the sample, in its own units, and the view is put back after the render;
+        // replacing it, then clearing it, dropped the offset from every jittered frame.
+        const view = camera.view?.enabled ? {...camera.view} : null
+        if (view) {
+            camera.userData.__viewBeforeJitter = view
+            camera.setViewOffset(view.fullWidth, view.fullHeight,
+                view.offsetX + sample.x * view.width / size.width, view.offsetY + sample.y * view.height / height,
+                view.width, view.height)
+        } else {
+            camera.setViewOffset(size.width, height, sample.x, sample.y, size.width, height)
+        }
         camera.userData.__jittered = true
     }
     private _clearJitter(camera: TCamera) {
         if (!camera.userData.__jittered) return
-        camera.clearViewOffset()
+        const view = camera.userData.__viewBeforeJitter as NonNullable<TCamera['view']> | undefined
+        if (view) camera.setViewOffset(view.fullWidth, view.fullHeight, view.offsetX, view.offsetY, view.width, view.height)
+        else camera.clearViewOffset()
+        delete camera.userData.__viewBeforeJitter
         delete camera.userData.__jittered
     }
 
