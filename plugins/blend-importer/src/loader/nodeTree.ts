@@ -133,7 +133,8 @@ function bypassReroutes(nodes: any[], links: Link[]): FlatTree {
 // grey colour or a vector of it, a colour to its luminance (Rec. 709 weights, Blender's default scene linear).
 const SOCK_FLOAT = 0, SOCK_VECTOR = 1, SOCK_RGBA = 2
 function setValue(sock: any, value: any) {
-    let v = value
+    // colours and vectors read as typed arrays (Float32Array)
+    let v = value && typeof value === 'object' && typeof value.length === 'number' ? Array.from(value as ArrayLike<number>) : value
     if (sock.type === SOCK_FLOAT && Array.isArray(v)) v = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
     else if (sock.type === SOCK_RGBA && typeof v === 'number') v = [v, v, v, 1]
     else if (sock.type === SOCK_VECTOR && typeof v === 'number') v = [v, v, v]

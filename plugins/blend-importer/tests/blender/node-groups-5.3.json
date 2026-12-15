@@ -1,6 +1,17 @@
 {
  "blender": "5.3.0",
  "materials": {
+  "GroupColorToFloat": {
+   "baseColorTexture": null,
+   "baseColorFactor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1
+   ],
+   "roughnessFactor": 0.4578799903392792,
+   "metallicFactor": 0
+  },
   "GroupNested": {
    "baseColorTexture": "check.png",
    "baseColorFactor": [
