@@ -165,6 +165,11 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
             for (const [field, listener] of this._fieldDisposeListeners) field.events.removeEventListener('dispose', listener)
             this._fieldDisposeListeners.clear()
         }
+        // the drawn field is recorded again (and listened to) when the material is drawn again
+        if (this._lastField) {
+            this._lastField.events.removeEventListener('update', this._lastFieldChanged)
+            this._lastField = undefined
+        }
         this.transferFunction.dispose()
         iMaterialCommons.dispose(super.dispose).call(this, force)
         return this

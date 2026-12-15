@@ -1248,3 +1248,24 @@ describe('review fixes (#244, sixth pass)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#246, sixth pass)', () => {
+    test('a disposed material stops listening to the field it drew, and listens again when drawn again', () => {
+        const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const o = new VolumeObject(d)
+        const m = o.material
+        m.emptySpaceSkipping = false
+        const renderer = {extensions: {has: () => true}} as any
+        const seen: any[] = []
+        ;(m as any).addEventListener('lastFieldChange', (e: any) => seen.push(e.field))
+        m.updateDerived(renderer, 0, {object: o})
+        expect(seen).toEqual([d])
+        m.dispose()
+        d.setDirty()
+        expect(seen).toEqual([d])
+        m.updateDerived(renderer, 0, {object: o})
+        d.setDirty()
+        expect(seen).toEqual([d, d, d])
+        o.dispose()
+    })
+})
