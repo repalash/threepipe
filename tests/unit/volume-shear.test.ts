@@ -162,3 +162,30 @@ describe('review fixes (#367, eighth pass)', () => {
         o.dispose()
     })
 })
+
+describe('review fixes (#367, ninth pass)', () => {
+    test('a clone keeps the frame the source was turned by, and draws the field where its file says', () => {
+        const mk = (name: string, i: number[], j: number[], k: number[]) => {
+            const d = new VolumeData({data: new Uint8Array(4 * 5 * 6), size: [4, 5, 6], spacing: [0.7, 1.1, 2.5], name, units: 'm'})
+            d.direction = axes(i, j, k)
+            return d
+        }
+        const a = mk('a', [1, 0, 0], [0, 1, 0], [0, 0, 1])
+        const b = mk('b', [0, 1, 0], [-1, 0, 0], [0, r, r])
+        const o = new VolumeObject([a, b], {unitScale: 1}) // turned by a
+        o.material.sourceField = 'b'
+        o.refreshBox()
+        expect(o.boxShear.equals(new Matrix3())).toBe(false)
+        const c = o.clone()
+        c.refreshBox() // as the viewer does
+        expect(c.boxShear.toArray()).toEqual(o.boxShear.toArray())
+        expect(c.quaternion.toArray()).toEqual(o.quaternion.toArray())
+        const box = (x: VolumeObject) => {
+            const p = (x.geometry as any).parameters
+            return new Vector3(0.4, 0.5, 0.5).multiply(new Vector3(p.width, p.height, p.depth)).applyMatrix3(x.boxShear)
+        }
+        expect(box(c).distanceTo(box(o))).toBeLessThan(1e-12)
+        c.dispose()
+        o.dispose()
+    })
+})

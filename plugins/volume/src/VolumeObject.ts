@@ -277,6 +277,10 @@ export class VolumeObject extends Mesh2<IGeometry, VolumeMaterial> {
             this._activeField = ''
             this.unitScale = source.unitScale
             this.orientation = source.orientation
+            // the frame the source was turned by (its rotation is copied above), and the slant of the geometry it
+            // shares, so the fields added below keep the box of the source
+            this._frameDirection = source._frameDirection?.clone()
+            this.boxShear.copy(source.boxShear)
             for (const [name, d] of Object.entries(source.fields)) this.addField(d, name)
             if (source.activeField) this.activeField = source.activeField
             this.pendingFieldLinks = source.pendingFieldLinks.map(l => ({...l}))
