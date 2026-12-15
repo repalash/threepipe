@@ -124,6 +124,8 @@ export default {
             {name: 'scope', type: 'text', sqlType: 'text', notNull: true, unique: true},
             {name: 'owner_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
             {name: 'expires_at', type: 'text', sqlType: 'text'},
+            // an a/ folder `a/<id>` (src/assetFolders.ts): its manifest, the sorted lines `<path>\t<sha256>\t<size>\n`
+            {name: 'manifest', type: 'text', sqlType: 'text'},
         ],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{

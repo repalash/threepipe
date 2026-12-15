@@ -81,11 +81,12 @@ Your access link ends in \`#<code>\`. Get your key with \`printf %s '<code>' | c
 - One file: \`PUT ${api}/api/v1/uploads/<prefix>/<path>\` with the file as the body (max ${sizeText(UPLOAD_MAX_BYTES)}). The answer is JSON with the public \`url\`.
 - Replace a file only if nobody changed it since you read it: send \`If-Match: <the ETag header it was served with>\` (or \`If-None-Match: *\` to write only where there is no file yet); a 412 means it changed: read it again. Read it past the one-minute cache with any \`?query\`. \`s\`, \`b\`, \`p\`, one file per PUT.
 - A folder: one \`POST ${api}/api/v1/uploads/<prefix>/<name>/\` (multipart), each file a part named by its path in the folder: \`-F "index.html=@index.html" -F "js/app.js=@js/app.js"\` (max ${sizeText(UPLOAD_BATCH_BYTES)} and ${UPLOAD_BATCH_FILES} files per request; \`s\`, \`b\`, \`p\`). The answer lists each file's \`url\`.
+- A permanent folder (a glTF with its textures, an OBJ with its MTL): declare its files first, \`POST ${api}/api/v1/uploads/a/\` \`{"files": [{"path": "scene.gltf", "sha256": "<hex>", "size": <bytes>}, ...]}\`. The answer has its \`id\`, its \`url\` (\`${files}/a/<id>/\`) and the paths still \`missing\`; upload those to \`${api}/api/v1/uploads/a/<id>/\` as above (multipart), or one with \`PUT …/a/<id>/<path>\` and \`x-content-sha256\`. Only the declared files, with their size and sha256, go in; nothing is replaced. The same folder again: \`existed: true\`. The repository's \`npm run cloud:upload -- <folder> a/ --folder\` does all of it.
 
 | prefix | for | lifetime | overwrite | path |
 |---|---|---|---|---|
 | \`s\` | shares | until deleted | yes, owner | \`s/<slug>/<file path>\` |
-| \`a\` | permanent assets (docs images, videos) | permanent | never | \`a/<file name>\`, send \`x-content-sha256: <hex sha256 of the file>\` |
+| \`a\` | permanent assets (docs images, videos, models) | permanent | never | \`a/<file name>\`, send \`x-content-sha256: <hex sha256 of the file>\`; a folder \`a/<id>/<path>\` (above) |
 | \`b\` | builds and previews of a PR or commit | kept until cleaned up | yes, owner | \`b/<repo>/<pr-123 or sha>/<file path>\` |
 | \`p\` | permanent named pages | permanent | yes, owner | \`p/<name>/<file path>\` |
 

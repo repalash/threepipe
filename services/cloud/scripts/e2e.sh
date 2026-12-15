@@ -118,7 +118,7 @@ done
 SHA=$(sha256sum $TMP/a.txt | cut -d' ' -f1)
 R=$(curl -s -X PUT -H "$H" -H "x-content-sha256: $SHA" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U.txt"); AURL=$(echo "$R" | j "['url']") && ok "upload a/ -> $AURL" || bad "upload a/: $R"
 curl -sI "$AURL" | grep -qi "immutable" && ok "a/ cached immutable" || bad "a/ cache header"
-R=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "$H" -H "x-content-sha256: $(printf '0%.0s' {1..64})" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U-bad.txt"); [ "$R" = "400" ] && ok "a/ sha mismatch -> 400" || bad "a/ sha mismatch: $R"
+R=$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "$H" -H "x-content-sha256: $(printf '0%.0s' {1..64})" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U-bad.txt"); [ "$R" = "400" ] && [ "$(curl -s -o /dev/null -w '%{http_code}' "$A/_files/a/00000000/$U-bad.txt")" = "404" ] && ok "a/ sha mismatch -> 400, nothing stored (R2 checks the sha256)" || bad "a/ sha mismatch: $R"
 R=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$H" "$A/api/v1/uploads/${AURL#*/_files/}"); [ "$R" = "403" ] && ok "owner cannot delete a/" || bad "delete a/ as owner: $R"
 R=$(curl -s -X PUT -H "$H" --data-binary @$TMP/a.txt "$A/api/v1/uploads/b/demo/pr-$U/examples/a.txt"); echo "$R" | grep -q '"url"' && ok "upload b/" || bad "upload b/: $R"
 # many files in one POST (multipart, field name = path under the folder): one key check, no database writes
@@ -733,6 +733,100 @@ EURL=$(curl -s -X PUT -H "Authorization: Bearer $TS" -H "x-content-sha256: $ESHA
 [ "$(echo "$HA2" | hv cache-control)" = "public, max-age=31536000, immutable" ] && [ -z "$(echo "$HA2" | hv cloudflare-cdn-cache-control)" ] && [ "$(echo "$HA2" | hv cache-tag)" = "a/${ESHA:0:8}/$U-edge.txt" ] \
   && ok "a/ file: a year, tagged with its key" || bad "a/ headers: $HA2"
 [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/${ESHA:0:8}/$U-edge.txt")" = "200" ] && [ "$(code "$EURL")" = "410" ] && ok "staff removes an a/ file (purges it at the edge)" || bad "a/ removal"
+# --- uploads: a/ folders (src/assetFolders.ts): declare the manifest, upload the files it lists, sealed; staff remove the whole folder ---
+# the declare body of a local folder and the folder id it should get (sha256 of the sorted `<path>\t<sha256>\t<size>\n` lines)
+manifest() { python3 - "$1" <<'PY'
+import hashlib, json, os, sys
+root = sys.argv[1]; files = []
+for d, _, names in os.walk(root):
+    for n in names:
+        p = os.path.join(d, n); b = open(p, 'rb').read()
+        files.append({'path': os.path.relpath(p, root).replace(os.sep, '/'), 'sha256': hashlib.sha256(b).hexdigest(), 'size': len(b)})
+text = ''.join(f"{f['path']}\t{f['sha256']}\t{f['size']}\n" for f in sorted(files, key=lambda f: f['path']))
+print(hashlib.sha256(text.encode()).hexdigest()[:16], json.dumps({'files': files}))
+PY
+}
+FH="Authorization: Bearer $TOK"; FD=$TMP/folder; mkdir -p $FD/textures
+printf '{"asset":{"version":"2.0"},"buffers":[{"uri":"scene.bin","byteLength":3000}]}' > $FD/scene.gltf
+head -c 3000 /dev/urandom > $FD/scene.bin; head -c 2000 /dev/urandom > $FD/textures/wood.png
+read -r FID FBODY <<< "$(manifest $FD)"
+R=$(curl -s -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
+[ "$(echo "$R" | j "['id']")" = "$FID" ] && [ "$(echo "$R" | j "['existed']")" = "False" ] && [ "$(echo "$R" | j "['missing'].__len__()")" = "3" ] && [ "$(echo "$R" | j "['url']")" = "$A/_files/a/$FID/" ] \
+  && ok "a/ folder: declare -> its id (the manifest's sha256), the 3 files missing" || bad "a/ folder declare ($FID): $R"
+R=$(curl -s -X POST -H "$FH" -F "scene.gltf=@$FD/scene.gltf" -F "textures/wood.png=@$FD/textures/wood.png" "$A/api/v1/uploads/a/$FID/")
+[ "$(echo "$R" | j "['files'].__len__()")" = "2" ] && ok "a/ folder: 2 files in one POST" || bad "a/ folder POST: $R"
+FSHA=$(sha256sum $FD/scene.bin | cut -d' ' -f1)
+R=$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scene.bin "$A/api/v1/uploads/a/$FID/scene.bin")
+[ "$(echo "$R" | j "['path']")" = "a/$FID/scene.bin" ] && ok "a/ folder: a file with PUT" || bad "a/ folder PUT: $R"
+R=$(curl -s -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
+[ "$(echo "$R" | j "['existed']")" = "True" ] && [ "$(echo "$R" | j "['missing']")" = "[]" ] && [ "$(echo "$R" | j "['id']")" = "$FID" ] && ok "a/ folder: the same folder again (another user) -> existed, nothing missing" || bad "a/ folder existed: $R"
+FBAD=""; for f in scene.gltf scene.bin textures/wood.png; do
+  HF=$(hdr "$A/_files/a/$FID/$f")
+  { echo "$HF" | head -1 | grep -q 200 && [ "$(echo "$HF" | hv cache-control)" = "public, max-age=31536000, immutable" ] && [ -z "$(echo "$HF" | hv cloudflare-cdn-cache-control)" ] && [ "$(echo "$HF" | hv cache-tag)" = "a/$FID" ] \
+    && cmp -s <(curl -s "$A/_files/a/$FID/$f") "$FD/$f"; } || FBAD="$FBAD $f: $HF"
+done
+[ -z "$FBAD" ] && ok "a/ folder: every file served as it was, a year, immutable, Cache-Tag a/<id>" || bad "a/ folder serving:$FBAD"
+# sealed: nothing outside the manifest, nothing written over, every file's bytes the manifest's
+echo extra > $TMP/extra.txt
+C1=$(code -X POST -H "$FH" -F "extra.txt=@$TMP/extra.txt" "$A/api/v1/uploads/a/$FID/"); C2=$(code -X PUT -H "$FH" -H "x-content-sha256: $(sha256sum $TMP/extra.txt | cut -d' ' -f1)" --data-binary @$TMP/extra.txt "$A/api/v1/uploads/a/$FID/extra.txt")
+[ "$C1 $C2" = "400 400" ] && [ "$(code "$A/_files/a/$FID/extra.txt")" = "404" ] && ok "a/ folder: a file outside the manifest is refused (POST, PUT)" || bad "a/ folder outside the manifest: $C1 $C2"
+head -c 3000 /dev/urandom > $TMP/other.bin
+C1=$(code -X POST -H "$FH" -F "scene.bin=@$TMP/other.bin" "$A/api/v1/uploads/a/$FID/"); C2=$(code -X PUT -H "$FH" -H "x-content-sha256: $(sha256sum $TMP/other.bin | cut -d' ' -f1)" --data-binary @$TMP/other.bin "$A/api/v1/uploads/a/$FID/scene.bin")
+R=$(curl -s -X POST -H "$FH" -F "scene.bin=@$FD/scene.bin" "$A/api/v1/uploads/a/$FID/")
+[ "$C1 $C2" = "400 400" ] && [ "$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scene.bin "$A/api/v1/uploads/a/$FID/scene.bin" | j "['existed']")" = "True" ] && [ "$(echo "$R" | j "['files'][0]['existed']")" = "True" ] \
+  && cmp -s <(curl -s "$A/_files/a/$FID/scene.bin?fresh=1") $FD/scene.bin && ok "a/ folder: other bytes over a file are refused, the same bytes answer existed; the file stays" || bad "a/ folder overwrite: $C1 $C2 $R"
+# a folder of its own for the mismatches (its file not uploaded yet): other bytes of the declared size, another size, another x-content-sha256
+FD2=$TMP/folder2; mkdir -p $FD2; head -c 1000 /dev/urandom > $FD2/model.obj; head -c 1000 /dev/urandom > $TMP/model2.obj
+read -r FID2 FBODY2 <<< "$(manifest $FD2)"
+curl -s -o /dev/null -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY2" "$A/api/v1/uploads/a/"
+MSHA=$(sha256sum $FD2/model.obj | cut -d' ' -f1)
+C1=$(code -X POST -H "$FH" -F "model.obj=@$TMP/model2.obj" "$A/api/v1/uploads/a/$FID2/"); C2=$(code -X PUT -H "$FH" -H "x-content-sha256: $MSHA" --data-binary @$TMP/model2.obj "$A/api/v1/uploads/a/$FID2/model.obj")
+C3=$(code -X PUT -H "$FH" -H "x-content-sha256: $MSHA" --data-binary @$TMP/extra.txt "$A/api/v1/uploads/a/$FID2/model.obj"); C4=$(code -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD2/model.obj "$A/api/v1/uploads/a/$FID2/model.obj")
+C5=$(code -X PUT -H "$FH" --data-binary @$FD2/model.obj "$A/api/v1/uploads/a/$FID2/model.obj")
+[ "$C1 $C2 $C3 $C4 $C5" = "400 400 400 400 400" ] && [ "$(code "$A/_files/a/$FID2/model.obj")" = "404" ] && [ "$(code -X PUT -H "$FH" -H "x-content-sha256: $MSHA" --data-binary @$FD2/model.obj "$A/api/v1/uploads/a/$FID2/model.obj")" = "200" ] \
+  && ok "a/ folder: bytes that don't match the manifest are refused and not kept (POST; PUT streamed, another size, another or no x-content-sha256); the right ones go in" || bad "a/ folder sha mismatch: $C1 $C2 $C3 $C4 $C5"
+# the same id with another manifest -> 409 (an id is 16 hex: the stored manifest is changed to make one), an undeclared id -> 404, an id of
+# another length (an a/ file's 8) -> 400
+[ "$(admin scopes/update "{\"where\":\"scope == 'a/$FID2'\",\"setValues\":{\"manifest\":\"other.obj\\t$FSHA\\t3000\\n\"}}")" = "200" ] || bad "fixture: another manifest"
+[ "$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY2" "$A/api/v1/uploads/a/")" = "409" ] && [ "$(code -X POST -H "$FH" -F "x=@$TMP/extra.txt" "$A/api/v1/uploads/a/0badf00d0badf00d/")" = "404" ] \
+  && [ "$(code -X POST -H "$FH" -F "x=@$TMP/extra.txt" "$A/api/v1/uploads/a/0badf00d/")" = "400" ] \
+  && ok "a/ folder: the same id with another manifest -> 409; an id never declared -> 404" || bad "a/ folder 409/404"
+# an a/ file next to a folder: its short hash has 8 hex, a folder's id 16, so they never share a prefix
+echo "short hash $U" > $TMP/sh.txt; SHSHA=$(sha256sum $TMP/sh.txt | cut -d' ' -f1)
+[ "$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $SHSHA" --data-binary @$TMP/sh.txt "$A/api/v1/uploads/a/sh.txt" | j "['path']")" = "a/${SHSHA:0:8}/sh.txt" ] && ok "a/ file: its own 8-hex prefix, never a folder's" || bad "a/ file short hash"
+C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"../x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
+C2=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":".hidden/x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
+C3=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"/x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
+C4=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"x.bin","sha256":"'$FSHA'","size":1},{"path":"x.bin","sha256":"'$FSHA'","size":1}]}' "$A/api/v1/uploads/a/")
+C5=$(code -X POST -H "$FH" -H 'content-type: application/json' -d '{"files":[{"path":"x.bin","sha256":"nope","size":1}]}' "$A/api/v1/uploads/a/")
+[ "$C1 $C2 $C3 $C4 $C5" = "400 400 400 400 400" ] && ok "a/ folder: .., dot, absolute and repeated paths, a bad sha256 -> 400" || bad "a/ folder bad manifests: $C1 $C2 $C3 $C4 $C5"
+# the uploader: a local folder to a/ --folder, again (nothing to upload)
+FD3=$TMP/folder3; mkdir -p $FD3/tex; echo "mtllib m.mtl" > $FD3/m.obj; echo "newmtl a" > $FD3/m.mtl; head -c 500 /dev/urandom > $FD3/tex/a.png
+UP1=$(TP_CLOUD_API=$A TP_CLOUD_KEY=$TOK node ../../scripts/cloud-upload.mjs $FD3 a/ --folder 2>&1); UP2=$(TP_CLOUD_API=$A TP_CLOUD_KEY=$TOK node ../../scripts/cloud-upload.mjs $FD3 a/ --folder 2>&1)
+FID3=$(manifest $FD3 | cut -d' ' -f1)
+echo "$UP1" | grep -q "3 of 3 uploaded" && echo "$UP1" | grep -q "The folder: $A/_files/a/$FID3/" && echo "$UP2" | grep -q "a/$FID3/: there already" && [ "$(curl -s "$A/_files/a/$FID3/m.mtl")" = "newmtl a" ] \
+  && ok "uploader: npm run cloud:upload -- <folder> a/ --folder, and again (there already)" || bad "uploader --folder: $UP1 / $UP2"
+# removal: staff only, the whole folder: every file 410 (one purge of a/<id>), declares and uploads too
+C1=$(code -X DELETE -H "$FH" "$A/api/v1/uploads/a/$FID/"); C2=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/a/$FID/"); C3=$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$FID/scene.bin")
+[ "$C1 $C2 $C3" = "403 403 400" ] && [ "$(code "$A/_files/a/$FID/scene.bin")" = "200" ] && ok "a/ folder: members can't remove it (its owner neither); staff can't remove one file of it" || bad "a/ folder member removal: $C1 $C2 $C3"
+R=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$FID/?reason=copyright"); sleep 1
+FGONE=""; for f in scene.gltf scene.bin textures/wood.png; do [ "$(curl -s -w ' %{http_code}' "$A/_files/a/$FID/$f")" = "gone: copyright 410" ] || FGONE="$FGONE $f"; done
+[ "$(echo "$R" | j "['files']")" = "3" ] && [ -z "$FGONE" ] && grep -q "\"cache_purge\":\[\"a/$FID\"\]" "$TMP/dev.log" && [ "$(grep -c "\"cache_purge\":\[\"a/$FID" "$TMP/dev.log")" = "1" ] \
+  && ok "a/ folder: staff removal -> every file 410 with the reason, one purge of a/<id>" || bad "a/ folder removal: $R,$FGONE / $(grep cache_purge "$TMP/dev.log" | tail -3)"
+C1=$(code -X POST -H "$FH" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/"); C2=$(code -X POST -H "$FH" -F "scene.bin=@$FD/scene.bin" "$A/api/v1/uploads/a/$FID/")
+C3=$(code -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scene.bin "$A/api/v1/uploads/a/$FID/scene.bin")
+[ "$C1 $C2 $C3" = "410 410 410" ] && ok "a/ folder: a removed folder can't be declared or uploaded again -> 410" || bad "a/ folder after removal: $C1 $C2 $C3"
+# removal is resumable: DELETE again writes the tombstones still missing (none here) and purges again
+R2=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$FID/"); sleep 1
+[ "$(echo "$R2" | j "['removed_now']")" = "0" ] && [ "$(echo "$R2" | j "['reason']")" = "copyright" ] && [ "$(code "$A/_files/a/$FID/scene.bin")" = "410" ] && [ "$(grep -c "\"cache_purge\":\[\"a/$FID" "$TMP/dev.log")" = "2" ] \
+  && ok "a/ folder: removing again finishes a removal (nothing left: removed_now 0, the first reason kept, purged again)" || bad "a/ folder removal again: $R2"
+# a big folder goes in parts: 2000 tombstones per DELETE (every path of the manifest, uploaded or not), `remaining` until 0
+python3 -c "import json,hashlib;print(json.dumps({'files':[{'path':f'f{i:05d}.bin','sha256':hashlib.sha256(b'$U%d' % i).hexdigest(),'size':1} for i in range(2001)]}))" > $TMP/big-folder.json
+BFID=$(curl -s -X POST -H "$FH" -H 'content-type: application/json' --data-binary @$TMP/big-folder.json "$A/api/v1/uploads/a/" | j "['id']")
+R1=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$BFID/"); R2=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$BFID/"); R3=$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/uploads/a/$BFID/")
+[ "$(echo "$R1" | j "['removed_now'], d['remaining']")" = "2000 1" ] && [ "$(echo "$R2" | j "['removed_now'], d['remaining']")" = "1 0" ] && [ "$(echo "$R3" | j "['removed_now'], d['remaining']")" = "0 0" ] \
+  && [ "$(code "$A/_files/a/$BFID/f02000.bin")" = "410" ] && [ "$(code "$A/_files/a/$BFID/f00000.bin")" = "410" ] \
+  && ok "a/ folder: a removal of 2001 files in two DELETEs (2000, then 1: remaining)" || bad "a/ folder big removal: $R1 / $R2 / $R3"
 H404=$(hdr "$A/_files/p/$U-page/missing.txt")
 echo "$H404" | head -1 | grep -q 404 && [ "$(echo "$H404" | hv cache-control)" = "no-store" ] && [ "$(echo "$H404" | hv cloudflare-cdn-cache-control)" = "max-age=60" ] && [ "$(echo "$H404" | hv cache-tag)" = "p/$U-page" ] && echo "$H404" | hv vary | grep -qi host \
   && ok "404 of a public path: not in browsers, a minute at the edge" || bad "404 headers: $H404"
