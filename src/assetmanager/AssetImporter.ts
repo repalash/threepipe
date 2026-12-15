@@ -335,7 +335,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             const mime = file.mime
             if ((ext || mime) && // todo: files with no extensions are not supported right now. This also includes __MacOSX
                 (allowedExtensions?.includes((ext || mime || '').toLowerCase()) ?? true)) {
-                if (this._isRootFile(ext)) baseFiles.push(path)
+                if (this._isRootFile(ext, undefined, path)) baseFiles.push(path)
                 else altFiles.push(path)
             }
 
@@ -500,8 +500,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             this._fileDatabase.set(path, file)
         }
 
-        // a given fileExtension picks the loader by that extension only, not by the path
-        return loader || this._getLoader(extension ? undefined : path, ext, mime) || this._createLoader(path, ext, mime)
+        // a given fileExtension picks the loader by that extension only, not by the path (nor its two-part extension)
+        const name = extension ? undefined : path
+        return loader || this._getLoader(name, ext, mime) || this._createLoader(name ?? '', ext, mime)
     }
 
     /**
@@ -682,13 +683,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         return file.objectUrl
     }
 
-    private _isRootFile(ext?: string, mime?: string) {
-        mime = mime?.toLowerCase()
-        ext = ext?.toLowerCase()
-        return this.importers.find(value => value.root && (
-            ext && getOrCall(value.ext)?.includes(ext.toLowerCase()) ||
-            mime && value.mime.includes(mime.toLowerCase())
-        )) != null
+    // a file a root importer loads (a scene or a model, not a texture), matched as _getImporter does: also by a
+    // two-part extension of its name (`nii.gz`)
+    private _isRootFile(ext?: string, mime?: string, name = '') {
+        return !!this._getImporter(name, ext, mime, true)
     }
 
     // get an importer that can create a loader
@@ -699,8 +697,10 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             if (isRoot && !importer.root) return false
             if (mime && importer.mime?.find(m => mime === m)) return true
             if (getOrCall(importer.ext)?.find(iext =>
-                ext ? iext === ext : name?.toLowerCase()?.endsWith('.' + iext)
-                || iext?.startsWith('data:') && name?.startsWith(iext))) return true
+                (ext ? iext === ext : name?.toLowerCase()?.endsWith('.' + iext)
+                || iext?.startsWith('data:') && name?.startsWith(iext))
+                // a two-part extension (`nii.gz`): the parsed extension is only its last part, match the name
+                || iext.includes('.') && !iext.startsWith('data:') && !!name?.toLowerCase().replace(/\?.*$/, '').endsWith('.' + iext))) return true
             return false
         })
     }
@@ -721,7 +721,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         if (!loader) return undefined
         const handlers: RegExp[] = [] // saved to remove from the loading manager when the loader is disposed
         getOrCall(importer.ext)?.forEach(iext => {
-            const regex = new RegExp(iext.startsWith('data:') ? '^' + escapeRegExp(iext) + '[\\/\\+\\:\\,\\;]' : '\\.' + iext + '$', 'i')
+            const regex = new RegExp(iext.startsWith('data:') ? '^' + escapeRegExp(iext) + '[\\/\\+\\:\\,\\;]' : '\\.' + escapeRegExp(iext) + '$', 'i')
             this._loadingManager.addHandler(regex, loader)
             handlers.push(regex)
         })

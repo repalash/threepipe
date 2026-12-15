@@ -26,7 +26,7 @@ import {volumeGLTFExtension} from './gltf'
  * frame is not still.
  *
  * Volumes themselves are scene objects ({@link VolumeObject}) and can be created and shown without this plugin;
- * the load plugins (like {@link NRRDLoadPlugin}) add it as a dependency.
+ * the load plugins (like {@link NRRDLoadPlugin}, {@link NIfTILoadPlugin} and {@link MetaImageLoadPlugin}) add it as a dependency.
  *
  * While the camera or a setting changes, volumes march with their `interactiveSamplingRate`. When the frame is
  * still, one more frame is rendered at the full `samplingRate` (and `ProgressivePlugin`, if added, then averages the
@@ -132,7 +132,7 @@ export class VolumePlugin extends AViewerPluginSync {
         o.pendingFieldLinks = []
         for (const link of links) {
             try {
-                const data = await viewer.assetManager.importer.importSingle(link.filePath, {volumeDataOnly: true} as any) as unknown as VolumeData | undefined
+                const data = await viewer.assetManager.importer.importSingle(link.filePath, {volumeDataOnly: true, fieldIndex: link.fieldIndex} as any) as unknown as VolumeData | undefined
                 if (!(data as any)?.isVolumeData) {
                     console.warn('VolumePlugin: could not load the field', link.name, 'from', link.filePath)
                     continue

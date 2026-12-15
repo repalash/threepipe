@@ -1,20 +1,21 @@
 import {describe, expect, test, vi} from 'vitest'
-import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, NearestFilter, Plane, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3} from 'three'
+import {Data3DTexture, DataTexture, DataUtils, DirectionalLight, FloatType, HalfFloatType, LinearFilter, Matrix3, NearestFilter, Object3D, Plane, PointLight, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3} from 'three'
 import {NRRDLoader} from 'three/examples/jsm/loaders/NRRDLoader.js'
 import {TransferFunction} from '../../plugins/volume/src/TransferFunction'
 import {VolumeData} from '../../plugins/volume/src/VolumeData'
 import {VolumeMaterial} from '../../plugins/volume/src/VolumeMaterial'
 import {VolumeObject} from '../../plugins/volume/src/VolumeObject'
+import {VOLUME_GLTF_EXTENSION, volumeGLTFExtension} from '../../plugins/volume/src/gltf'
 import {colorMaps, volumePresets, volViewPresets} from '../../plugins/volume/src/library'
 import {DerivedField, DerivedFieldPass} from '../../plugins/volume/src/derived/DerivedField'
 import {LightVolume} from '../../plugins/volume/src/derived/LightVolume'
+import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityUniforms, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
 import {findShadowLight} from '../../plugins/volume/src/lighting'
 import {GradientField} from '../../plugins/volume/src/derived/GradientField'
 import {MinMaxBlocks} from '../../plugins/volume/src/derived/MinMaxBlocks'
 import {EmptySpaceMap} from '../../plugins/volume/src/derived/EmptySpaceMap'
 import {VolumePlugin} from '../../plugins/volume/src/VolumePlugin'
 import {AmbientOcclusionVolume} from '../../plugins/volume/src/derived/AmbientOcclusionVolume'
-import {opacityParamsKey, opacityReadCost, VolumeOpacityParams} from '../../plugins/volume/src/derived/opacityParams'
 import {VolumeDepthMaterial} from '../../plugins/volume/src/VolumeDepthMaterial'
 import {generateVolume} from '../../plugins/volume/src/procedural'
 import {VolumeKernel} from '../../plugins/volume/src/derived/VolumeKernel'
@@ -311,6 +312,26 @@ describe('lighting', () => {
         expect(findShadowLight(scene)).toEqual({light: dirB, type: 1, index: 0})
     })
 
+    test('the lighting fields leave out what the crop box cuts away', () => {
+        const m = new VolumeMaterial()
+        const field = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        const base = (m as any)._derived._opacityParams(field)
+        expect(base.classify.uCropMin.toArray()).toEqual([0, 0, 0])
+        m.cropMin.set(0.5, 0, 0)
+        const cropped = (m as any)._derived._opacityParams(field)
+        expect(cropped.classify.uCropMin.toArray()).toEqual([0.5, 0, 0])
+        // a new crop builds the shadows and the occlusion again
+        expect(opacityParamsKey(cropped)).not.toBe(opacityParamsKey(base))
+        const u: Record<string, {value: any}> = opacityUniforms()
+        setOpacityUniforms(u, cropped)
+        expect(u.uCropMin.value.toArray()).toEqual([0.5, 0, 0])
+        // the kernels crop with the code of the march (classify.glsl)
+        expect(opacityKernelGLSL).toMatch(/if\s*\(volCropped\(uvw\)\)\s*return 0\.0;/)
+        expect(opacityKernelGLSL).toMatch(/lessThan\(uvw,\s*uCropMin\)/)
+        m.dispose()
+        field.dispose()
+    })
+
     test('the light volume sweeps along the axis closest to the light, from the side of the light', () => {
         const renderer = {extensions: {has: () => true}} as any
         const make = (dir: Vector3) => {
@@ -354,6 +375,38 @@ describe('VolumeObject', () => {
         expect(c.data).toBe(b)
         expect(c.unitScale).toBe(0.5)
         expect(c.material).toBe(o.material)
+    })
+
+    test('a saved volume keeps its saved rotation and orientation; the extension writes the orientation', () => {
+        const loaded = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
+        // an LPS grid: the loader stands it up (a quarter turn about x)
+        loaded.direction = new Matrix3().set(-1, 0, 0, 0, -1, 0, 0, 0, 1)
+        const o = new VolumeObject(loaded)
+        expect(o.rotation.x).toBeCloseTo(-Math.PI / 2)
+        const saved = new VolumeObject()
+        saved.rotation.set(0, 0.3, 0)
+        saved.updateMatrix()
+        saved.userData.__volumeSettings = {activeField: 'density', orientation: 'data', fields: {density: {filePath: 'https://example.com/d.nii'}}}
+        o._copyFromEmbedded(saved as any)
+        expect(o.orientation).toBe('data')
+        expect(o.rotation.y).toBeCloseTo(0.3)
+        expect(o.rotation.x).toBeCloseTo(0)
+        loaded.filePath = 'https://example.com/d.nii'
+        const writer = {extensionsUsed: {} as Record<string, boolean>}
+        const nodeDef: any = {}
+        volumeGLTFExtension.export(writer as any).writeNode(o, nodeDef)
+        expect(nodeDef.extensions[VOLUME_GLTF_EXTENSION].orientation).toBe('data')
+        o.dispose()
+    })
+
+    test('a saved volume loads its active field again with its field index (the frame of a 4D file)', async() => {
+        const node = new Object3D()
+        node.userData.gltfExtensions = {[VOLUME_GLTF_EXTENSION]: {activeField: 'bold', fields: {bold: {filePath: 'https://example.com/f.nii.gz', fieldIndex: 3}}}}
+        const scene = new Scene()
+        scene.add(node)
+        await (volumeGLTFExtension.import({} as any) as any).afterRoot({scene, scenes: [scene]})
+        expect(node.userData.rootPath).toBe('https://example.com/f.nii.gz')
+        expect(node.userData.rootPathOptions).toEqual({fieldIndex: 3})
     })
 
     test('a saved volume gives the loaded field its saved name and keeps the other links to load', () => {
@@ -851,6 +904,15 @@ describe('review fixes (#245)', () => {
         } finally {
             run.mockRestore()
         }
+    })
+})
+
+describe('review fixes (#248)', () => {
+    test('a saved volume reloads the field index it was saved with, also 0', async() => {
+        const {volumeGLTFExtension: ext} = await import('../../plugins/volume/src/gltf')
+        const node = {userData: {rootPathOptions: {fieldIndex: 3}, gltfExtensions: {[VOLUME_GLTF_EXTENSION]: {activeField: 'a', fields: {a: {filePath: 'x.nii'}}}}}, traverse(f: any) { f(this) }}
+        await (ext as any).import({} as any).afterRoot({scenes: [node]})
+        expect(node.userData.rootPathOptions.fieldIndex).toBe(0)
     })
 })
 
@@ -1460,5 +1522,28 @@ describe('review of the voxel model refactor', () => {
         plugin.volumes.add(c.o)
         plugin._objectRemove({object: c.o})
         expect(c.m._derived._aoVolumes.has(c.o)).toBe(false)
+    })
+})
+
+describe('review fixes (#248, eighth pass)', () => {
+    test('the orientation is that of the field the material shows', () => {
+        const mk = (name: string, direction: Matrix3) => {
+            const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name, units: 'm'})
+            d.direction = direction
+            return d
+        }
+        // a: axis aligned; b: turned 90 degrees about the patient's z (its i axis along y)
+        const a = mk('a', new Matrix3())
+        const b = mk('b', new Matrix3().set(0, -1, 0, 1, 0, 0, 0, 0, 1))
+        const o = new VolumeObject([a, b])
+        const fromA = o.quaternion.clone()
+        o.material.sourceField = 'b'
+        o.applyOrientation()
+        expect(o.quaternion.angleTo(fromA)).toBeCloseTo(Math.PI / 2, 5)
+        // the same as a volume of b alone
+        const alone = new VolumeObject(mk('b', b.direction!.clone()))
+        expect(o.quaternion.angleTo(alone.quaternion)).toBeCloseTo(0, 5)
+        o.dispose()
+        alone.dispose()
     })
 })

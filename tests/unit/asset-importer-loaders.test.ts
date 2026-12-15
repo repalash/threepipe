@@ -28,6 +28,30 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('data:model/abc;base64,AAAA')).toBe(loader)
     })
 
+    it('matches a two-part extension (nii.gz) by the file name', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true))
+        const loader = importer.registerFile('scan.nii')
+        expect(loader).toBeInstanceOf(LoaderA)
+        expect(importer.registerFile('folder/brain.NII.GZ?v=1')).toBe(loader)
+        // only the last part is not enough, and the dot is a dot
+        expect(importer.registerFile('archive.gz')).toBeUndefined()
+        expect(importer.registerFile('scan.niixgz')).toBeUndefined()
+    })
+
+    it('importFiles loads a two-part extension (nii.gz) dropped with other root files', async() => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true))
+        const loaded: string[] = []
+        ;(importer as any)._loadFile = async(path: string) => {
+            loaded.push(path)
+            return undefined
+        }
+        const file = (name: string) => Object.assign(new File([''], name), {ext: name.split('.').pop()})
+        await importer.importFiles(new Map([['a.nii', file('a.nii')], ['b.nii.gz', file('b.nii.gz')]]) as any)
+        expect(loaded.sort()).toEqual(['a.nii', 'b.nii.gz'])
+    })
+
     it('does not use the loader of a removed importer', () => {
         const importer = new tp.AssetImporter()
         const importerA = new tp.Importer(LoaderA, ['abc'], ['model/abc'], true)
@@ -92,6 +116,14 @@ describe('AssetImporter loaders', () => {
         expect(loaderA).toBeInstanceOf(LoaderA)
         expect(importer.registerFile('https://example.com/c.zip', undefined, 'special')).toBe(loaderB)
         expect(importer.registerFile('https://example.com/d.zip')).toBe(loaderA)
+    })
+
+    it('a given extension wins over a two-part extension of the path', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['nii', 'nii.gz'], [], true), new tp.Importer(LoaderB, ['special'], [], true))
+        // cold cache: no loader of either yet
+        expect(importer.registerFile('https://example.com/scan.nii.gz', undefined, 'special')).toBeInstanceOf(LoaderB)
+        expect(importer.registerFile('https://example.com/other.nii.gz')).toBeInstanceOf(LoaderA)
     })
 
     it('a texture from a file has no rootPath of its file name, a texture from a url keeps its url', async() => {
