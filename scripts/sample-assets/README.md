@@ -129,6 +129,38 @@ with Blender and are in the samples bucket under `blender/` (uploaded before 202
 - `blend-zstd.py` compresses a `.blend` the way Blender saves a compressed file (zstd with a seek table), and checks
   that it decompresses to the same bytes. Run it with the Python inside Blender, which has `zstandard`.
 
+### Microsoft Rocketbox (`npm run assets -- rocketbox`, `rocketbox/`)
+
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) (MIT, archived in 2022): its 115 avatars and 25
+animals as `model` assets and its 471 animation clips as `animation` assets, source `microsoft-rocketbox`, named as
+upstream (`Female_Adult_01`, `Dog_Beagle_01`, `f_walk_neutral_01`). Its own script, because the files are made here from
+the FBX sources (in Blender) rather than copied. The conversion is ported from
+[ch-bas/rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (MIT), credited on every row as a `tool`
+author; its wiki explains the material fixes, the rig and the clips.
+
+- `rocketbox.mjs` runs it all (its header has the sparse checkout of the sources and the options), `convert-model.py`
+  and `convert-clip.py` are the Blender steps, `files.mjs` makes the files, `lib.mjs` has the steps on the glTF
+  (tested in `tests/unit/rocketbox-catalog.test.ts`).
+- An avatar or an animal has `<Name>-lod0.glb` (the default: the source's mesh, 1024 px textures), `-lod1.glb` and
+  `-lod2.glb` (simplified with meshoptimizer: 512 and 256 px textures), `-lod0-2k.glb` (2048 px textures) and, for an
+  avatar, `-facial.glb` (all 175 face shapes; the others keep ARKit's 52 and the 15 visemes). The sources have only the
+  hipoly mesh (the authored lower levels are only in the 3ds Max files), so the levels are made from it: every level
+  keeps the whole skeleton, the skin weights and the face shapes, and they share one skin (the same joints and inverse
+  bind matrices: one skeleton can drive them all; checked). The simplifier works on a mesh's materials together, so
+  their borders stay closed; it weighs normals, UVs and the movement of the lips and eyelids; hair cards, lashes and
+  glasses stay whole. WebP textures and meshopt geometry: the files need the meshopt decoder.
+- A clip is `<clip>.glb`: the skeleton of the avatar it is made on (`Female_Adult_01` for `f_` clips, `Male_Adult_01`
+  for `m_`) and the clip, bound by bone names, so it plays on every avatar of its rig and every level of detail (the
+  tracks of the face bones a few avatars lack are left out by three.js). Its `preview_on` link names that avatar (the
+  viewer and its preview play it there), and the clip and every avatar it plays on have the tag
+  `rig:rocketbox-female` or `rig:rocketbox-male` (the children play their gender's clips with the pelvis scaled by
+  their `metadata.rig.clip_scale`); `rig`, `variant`, `root_motion`, `duration`, `loop` (its last frame is its first)
+  and `speed` describe it. An avatar's `-facial.glb` is its file of `variant` `facial`.
+- The files go to threepipe cloud as an `a/` folder per asset (its id is known before the upload, so the rows have the
+  final URLs). `npm run assets -- rocketbox-check` loads every file with three.js in Node (skins, face shapes, levels,
+  bounds, facing, and the clips on the bodies of their rig); `npm run assets -- upload --out <out>` uploads the
+  folders and the previews (after the a/ folders are deployed), then `assets -- insert` writes the rows.
+
 ## Steps
 
 1. **Build:** `npm run assets -- catalog --group <group> --out <out> [--src <cache>] [--only Name] [--limit N]`. This writes

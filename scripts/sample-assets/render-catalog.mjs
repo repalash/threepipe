@@ -15,7 +15,9 @@
 //   video-<size>.mp4                                                           a model with its own background
 // `video_url` is video-512-dark.mp4 or video-512.mp4; for the light version replace `-dark` with `-light`. All are in
 // `metadata.videos` and `metadata.thumbnails`. Frames come as PNG from a render with twice the pixels of the largest video.
-// The driver uses one tab: closing a page restarts the server.
+// The driver uses one tab: closing a page restarts the server. Several runs can render at once (each with its own --only
+// list: their temporary frames are their own); each rewrites catalog.json, so a last run without --only (it skips what is
+// rendered) leaves it with every row's URLs.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -23,6 +25,7 @@ import {execFileSync} from 'node:child_process'
 import {createRequire} from 'node:module'
 import {parseArgs} from 'node:util'
 import sharp from 'sharp'
+import {BACKGROUNDS, DONE, DONE_HDRI, setUrls} from './previews.mjs'
 
 const {values: args} = parseArgs({options: {
     out: {type: 'string', default: 'tmp/models'},
@@ -34,6 +37,11 @@ const {values: args} = parseArgs({options: {
     video: {type: 'string', default: '3'},
     'video-sizes': {type: 'string', default: '512'}, // `512,1024` is the long render
     'hevc-host': {type: 'string'}, // adds video-<size>-alpha.mov, for Safari: `local` on a Mac, or a Mac on the iJewel relay
+    // instead of --hevc-host on the relay: keep each asset's frames (lossless WebP at the largest video size) in this folder
+    // for hevc-batch.mjs, which makes the .mov files on the Mac in batches. Over --keep-frames-gb waiting, an asset's frames
+    // are not kept (it renders on at full speed; a later --force --keep-frames run of the assets without .mov keeps them)
+    'keep-frames': {type: 'string'},
+    'keep-frames-gb': {type: 'string', default: '4'},
     browser: {type: 'string', default: 'connect'}, // `launch`: a Chromium here (on a Mac, with Metal), `connect`: the aibox GPU browser
     // `launch` elsewhere: the Chromium at this path (e.g. /opt/pw-browsers/chromium in a cloud session), with SwiftShader on the
     // CPU: slow, so for the stills (`--video 0`) only
@@ -76,10 +84,37 @@ async function connect() {
     throw last
 }
 
+/**
+ * A file of the catalog as the page loads it: before the upload, the copy in --out (served with CORS at --models) for our
+ * buckets' URLs (samples, and a/ files and folders of the files host); after it, or without --models, the URL itself.
+ */
+const localUrl = url => !args.models ? url : url.startsWith(`${SAMPLES}/`) ? `${args.models}/samples/${url.slice(SAMPLES.length + 1)}` :
+    url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${url.slice(FILES.length + 3)}` : url
+
+/**
+ * The model an animation's preview plays on, {url, format} (the extension to load it with): its preview_on link's model,
+ * the row in this catalog.json (its file in --out before an upload) or, for a model outside it, its default file as the
+ * catalog (CATALOG_API) lists it (the page picks the loader before it downloads, so it needs the format)
+ */
+const CATALOG_API = 'https://cloud.threepipe.org'
+async function previewModel(row) {
+    const key = `${row.source}/${row.name}`
+    const to = catalog.links.find(l => l.from_asset === key && l.relation === 'preview_on')?.to_asset
+    if (!to) throw new Error(`${key}: an animation needs a preview_on link to the model its preview plays on`)
+    const model = catalog.rows.find(r => `${r.source}/${r.name}` === to)
+    if (model) {
+        const file = JSON.parse(model.metadata ?? '{}').files?.find(f => f.default) ?? {}
+        return {url: model.linked ? model.url : localUrl(model.url), format: file.load_as ?? file.format}
+    }
+    const res = await fetch(`${CATALOG_API}/api/v1/catalog/assets/${to}/files`)
+    if (!res.ok) throw new Error(`${key}: its model ${to} answers ${res.status} on ${CATALOG_API}`)
+    const file = (await res.json()).files?.find(f => f.is_default)
+    if (!file?.url) throw new Error(`${key}: its model ${to} has no default file`)
+    return {url: file.url, format: file.load_as ?? file.format}
+}
+
 const ffmpeg = (...a) => execFileSync(args.ffmpeg, ['-v', 'error', '-y', ...a], {stdio: ['ignore', 'ignore', 'inherit']})
 const FRAMES = ['-framerate', String(FRAME_RATE), '-start_number', '1', '-i']
-// the solid backgrounds of the turntables without alpha: the name in the file name, and the colour
-const BACKGROUNDS = [['dark', '000000'], ['light', 'ffffff']]
 // a keyframe every second and the index first: a browser can seek without the whole file
 const MP4 = ['-c:v', 'libx264', '-crf', args.crf, '-preset', 'veryslow', '-g', String(FRAME_RATE), '-pix_fmt', 'yuv420p', '-movflags', '+faststart']
 
@@ -101,6 +136,9 @@ function encodeVideos(frames, dir, sizes, hasBackground) {
 
 const ij = (...a) => execFileSync('ij', a, {encoding: 'utf8', maxBuffer: 1 << 24, stdio: ['ignore', 'pipe', 'pipe']})
 const HEVC_DIR = '~/threepipe-hevc'
+// this run's own frames, here and on the Mac: several runs (disjoint --only lists) can render at once
+const RUN = `run-${process.pid}`
+const MAC_RUN = `${HEVC_DIR}/${RUN}`
 
 /** Runs a command on the Mac, also when the relay turns it into a background job. */
 async function onMac(command, seconds = 280) {
@@ -144,7 +182,7 @@ function ijFile(verb, file) {
 /** The alpha videos for Safari: the frames at each size go to the Mac, one model and size at a time, and the file comes back. */
 async function encodeHevc(frames, dir, sizes) {
     for (const s of sizes) {
-        const scaled = path.join(os.tmpdir(), `render-catalog-frames-${s}`)
+        const scaled = path.join(os.tmpdir(), `render-catalog-frames-${RUN}-${s}`)
         fs.rmSync(scaled, {recursive: true, force: true})
         fs.mkdirSync(scaled, {recursive: true})
         ffmpeg(...FRAMES, path.join(frames, 'frame_%05d.png'), '-vf', `scale=${s}:${s}:flags=lanczos`, '-start_number', '1', path.join(scaled, 'f%05d.png'))
@@ -159,17 +197,17 @@ async function encodeHevc(frames, dir, sizes) {
         execFileSync('tar', ['cf', tar, '-C', scaled, '.'])
         // in parts: the relay refuses a large upload
         execFileSync('split', ['-b', '32m', tar, `${tar}.part-`])
-        await onMac(`cd ${HEVC_DIR} && rm -rf frames frames.tar* out.mov* && mkdir frames`)
+        await onMac(`rm -rf ${MAC_RUN} && mkdir -p ${MAC_RUN}/frames`)
         const parts = fs.readdirSync(path.dirname(tar)).filter(f => f.startsWith(`${path.basename(tar)}.part-`)).sort()
         for (const part of parts) {
-            ijFile(['put', `${HEVC_DIR}/frames.tar.${part.split('.part-')[1]}`], path.join(path.dirname(tar), part))
+            ijFile(['put', `${MAC_RUN}/frames.tar.${part.split('.part-')[1]}`], path.join(path.dirname(tar), part))
             fs.rmSync(path.join(path.dirname(tar), part))
         }
-        await onMac(`cd ${HEVC_DIR} && cat frames.tar.* | tar xf - -C frames && ./encode-hevc-alpha frames out.mov 0.7 0.9 && rm -rf frames frames.tar.*`)
+        await onMac(`cd ${MAC_RUN} && cat frames.tar.* | tar xf - -C frames && ../encode-hevc-alpha frames out.mov 0.7 0.9 && rm -rf frames frames.tar.*`)
         const out = path.join(dir, `video-${s}-alpha.mov`)
         const fd = fs.openSync(out, 'w')
         try {
-            execFileSync('ij', ['get', `${HEVC_DIR}/out.mov`], {stdio: ['ignore', fd, 'pipe']})
+            execFileSync('ij', ['get', `${MAC_RUN}/out.mov`], {stdio: ['ignore', fd, 'pipe']})
         } finally {
             fs.closeSync(fd)
         }
@@ -178,10 +216,24 @@ async function encodeHevc(frames, dir, sizes) {
     }
 }
 
-const DONE = '.rendered'
-/** render-hdris.mjs' marker of an environment's stills */
-const DONE_HDRI = '.rendered-hdri'
-const CODECS = {mp4: 'h264', webm: 'vp9', mov: 'hevc'}
+/** Bytes in a folder, recursively */
+const folderBytes = dir => !fs.existsSync(dir) ? 0 : fs.readdirSync(dir, {recursive: true, withFileTypes: true})
+    // hevc-batch.mjs removes an asset's frames while this reads them: a file gone meanwhile counts 0
+    .filter(f => f.isFile()).reduce((n, f) => n + (fs.statSync(path.join(f.parentPath, f.name), {throwIfNoEntry: false})?.size ?? 0), 0)
+
+/**
+ * The frames of an asset's alpha videos, kept for hevc-batch.mjs: lossless WebP at the largest video size (about half of
+ * PNG; the Mac scales them for the smaller sizes), with what the batch needs to know in meta.json.
+ */
+function keepFrames(frames, row, sizes) {
+    const dest = path.join(args['keep-frames'], row.name)
+    fs.rmSync(dest, {recursive: true, force: true})
+    fs.mkdirSync(dest, {recursive: true})
+    const s = Math.max(...sizes)
+    ffmpeg(...FRAMES, path.join(frames, 'frame_%05d.png'), '-vf', `scale=${s}:${s}:flags=lanczos`, '-c:v', 'libwebp', '-lossless', '1', '-compression_level', '4', '-start_number', '1', path.join(dest, 'f%05d.webp'))
+    fs.writeFileSync(path.join(dest, 'meta.json'), JSON.stringify({name: row.name, previews: row.previews, sizes}))
+}
+
 
 /**
  * The preview files in a folder that a render did not write, by name (file times can lag the clock, or come from the
@@ -200,60 +252,6 @@ function renderedNames(sizes, frames, hasBackground, hevc) {
     return new Set(names)
 }
 
-/** The URLs of a row from the files in its folder, so a rebuilt catalog.json keeps what is rendered. */
-function setUrls(row, dir) {
-    const url = name => `${FILES}/${row.previews}/${name}`
-    const names = fs.existsSync(dir) ? fs.readdirSync(dir) : []
-    const videos = names.flatMap(name => {
-        const m = /^video-(\d+)(?:-(dark|light|alpha))?\.(mp4|webm|mov)$/.exec(name)
-        if (!m) return []
-        const width = parseInt(m[1])
-        return [{url: url(name), width, height: width, size: fs.statSync(path.join(dir, name)).size, codec: CODECS[m[3]], alpha: m[2] === 'alpha', ...m[2] && m[2] !== 'alpha' ? {background: m[2], color: '#' + Object.fromEntries(BACKGROUNDS)[m[2]]} : {}}]
-    })
-    // thumb-<size>.webp (square) and thumb-<width>x<height>.webp (render-hdris' 4:3, layout polyhaven)
-    const thumbnails = names.flatMap(name => {
-        const m = /^thumb-(\d+)(?:x(\d+))?\.webp$/.exec(name)
-        if (!m) return []
-        const width = parseInt(m[1]), height = m[2] ? parseInt(m[2]) : width
-        return [{url: url(name), width, height, size: fs.statSync(path.join(dir, name)).size, ...m[2] && row.kind === 'environment' ? {layout: 'polyhaven'} : {}}]
-    })
-    const metadata = JSON.parse(row.metadata ?? '{}')
-    // a format the catalog can't read: the counts of what the page loaded, kept in the marker of the render
-    const done = names.includes(DONE) ? JSON.parse(fs.readFileSync(path.join(dir, DONE), 'utf8')) : {}
-    // render-hdris' stills of an environment, with the light it measured (its own marker)
-    const hdri = names.includes(DONE_HDRI) ? JSON.parse(fs.readFileSync(path.join(dir, DONE_HDRI), 'utf8')) : {}
-    const stats = row.measure ? done.stats : undefined
-    // its materials need lights besides the environment map (Phong, Lambert): the render added them, an app should too
-    if (done.needsLights) row.tags = JSON.stringify([...new Set([...JSON.parse(row.tags), 'needs-lights'])].sort())
-    if (stats) {
-        row.triangles = stats.triangles
-        row.poly = stats.triangles < 50_000 ? 'low' : stats.triangles < 500_000 ? 'mid' : 'high' // as build-catalog's polyClass
-        for (const key of ['vertices', 'points', 'meshes', 'materials', 'textures']) if (stats[key]) metadata[key] = stats[key]
-        if (stats.animations?.length) metadata.animations = stats.animations
-        const tags = new Set(JSON.parse(row.tags))
-        if (stats.animations?.length) tags.add('animated')
-        if (stats.textures) tags.add('textured')
-        if (stats.points && !stats.triangles) tags.add('pointcloud')
-        row.tags = JSON.stringify([...tags].sort())
-    }
-    // the exposure its preview was rendered with (auto for environments a source doesn't normalise), for apps to start from
-    if (row.kind === 'environment') metadata.exposure = done.exposure ?? hdri.exposure ?? 1
-    // and its light, measured by render-hdris (its marker keeps it; an older render-hdris wrote it in `.rendered`): a
-    // rebuilt row gets it back
-    if (row.kind === 'environment' && (hdri.light ?? done.light)) metadata.light = hdri.light ?? done.light
-    if (videos.length) metadata.videos = videos
-    if (thumbnails.length) metadata.thumbnails = thumbnails
-    row.metadata = JSON.stringify(metadata)
-    const named = list => list.find(n => names.includes(n))
-    // thumb.webp and preview.mp4: an older render, until this model is rendered again
-    const thumb = named(['thumb-512.webp', 'thumb.webp']), video = named(['video-512-dark.mp4', 'video-512.mp4', 'preview.mp4'])
-    // our render replaces what the row had (a source's preview for linked HDRIs and materials); none yet: the row keeps it
-    row.thumb_url = thumb ? url(thumb) : row.thumb_url ?? null
-    row.video_url = video ? url(video) : row.video_url ?? null
-    // every file of the last render is there: it wrote the marker last (a dotfile: cloud:upload leaves it out)
-    return names.includes(DONE)
-}
-
 const catalogPath = path.join(args.out, 'catalog.json')
 const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
 const only = args.only?.split(',')
@@ -264,7 +262,7 @@ let rendererChecked = false
 class SoftwareRenderer extends Error { constructor(renderer) { super(`software renderer: ${renderer}`) } }
 let softwareRenderer = false
 const sizes = args['video-sizes'].split(',').map(Number)
-const frames = path.join(os.tmpdir(), 'render-catalog-frames')
+const frames = path.join(os.tmpdir(), `render-catalog-frames-${RUN}`)
 let done = 0
 const size = parseInt(args.size)
 // One tab for all models: closing a page restarts the server, so it stays open and goes to the next model.
@@ -305,10 +303,11 @@ function renderResult(seconds) {
 const RESTART_EVERY = 100
 /**
  * The renderer of each kind (the render page's `kind`, examples/_render-model): a model's file in the studio, an
- * environment around a chrome and a matte ball, a material on the shader ball. No renderer for a texture or a page yet:
+ * environment around a chrome and a matte ball, a material on the shader ball, an animation on the model it is made for
+ * (the model its preview_on link names), from a fixed view. No renderer for a texture or a page yet:
  * they keep their source's preview (a page's thumbnail is made by hand), and render-catalog skips them.
  */
-const RENDERERS = {model: 'model', environment: 'environment', material: 'material'}
+const RENDERERS = {model: 'model', environment: 'environment', material: 'material', animation: 'animation'}
 const renderKind = row => RENDERERS[row.kind]
 const browserGone = e => /has been closed|crashed|Target closed|disconnected/i.test(String(e?.message ?? e))
 // the dev server serving the page stopped: every asset after it would fail, so the run ends (rerun it, it continues)
@@ -348,9 +347,13 @@ for (const row of catalog.rows) {
             fs.rmSync(frames, {recursive: true, force: true})
             fs.mkdirSync(frames, {recursive: true})
             // the uploaded file, or the one in --out (served with CORS) before an upload: <out>/samples/… or <out>/a/<id>/…
-            const model = row.linked || !args.models ? row.url : row.url.startsWith(`${FILES}/a/`) ? `${args.models}/a/${row.url.slice(FILES.length + 3)}` :
-                `${args.models}/samples/${row.url.slice(SAMPLES.length + 1)}`
-            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}`, {timeout: 120_000})
+            const model = row.linked ? row.url : localUrl(row.url)
+            // an animation plays on the model its preview_on link names (the model's row in this catalog.json, or its
+            // asset link on the catalog), its walks in place
+            const {root_motion: rootMotion} = JSON.parse(row.metadata ?? '{}')
+            const avatar = kind === 'animation' ? await previewModel(row) : undefined
+            const animationQuery = avatar ? `&avatar=${encodeURIComponent(avatar.url)}${avatar.format ? `&avatarFormat=${encodeURIComponent(avatar.format)}` : ''}&rootMotion=${rootMotion ?? 'none'}` : ''
+            await page.goto(`${args.page}/examples/_render-model/?m=${encodeURIComponent(model)}&size=${size}&video=${args.video}&stillScale=${stillScale}&videoScale=${videoScale}${view ? `&view=${encodeURIComponent(JSON.stringify(view))}` : ''}${clips}${loadAs}&kind=${kind}${row.autoExposure ? '&exposure=auto' : ''}${ballQuery}${animationQuery}`, {timeout: 120_000})
             const result = await renderResult(parseInt(args.timeout))
             if (result.error) throw new Error(result.error)
             if (/SwiftShader/i.test(result.renderer ?? '') && !args['allow-software'] && !args.chromium) throw new SoftwareRenderer(result.renderer)
@@ -361,6 +364,10 @@ for (const row of catalog.rows) {
             const renderedAt = Date.now()
             if (result.frames) encodeVideos(frames, dir, sizes, result.hasBackground)
             if (result.frames && !result.hasBackground && args['hevc-host']) await encodeHevc(frames, dir, sizes)
+            if (result.frames && !result.hasBackground && args['keep-frames']) {
+                if (folderBytes(args['keep-frames']) < parseFloat(args['keep-frames-gb']) * 1e9) keepFrames(frames, row, sizes)
+                else console.log(`  ${row.name}: frames not kept (over --keep-frames-gb)`)
+            }
             if (!rendererChecked) {
                 rendererChecked = true
                 console.log(`  WebGL: ${result.renderer}`)
@@ -408,6 +415,8 @@ for (const row of catalog.rows) {
     }
     await page.goto('about:blank').catch(() => {}) // frees the model before the next one
 }
+// every row again from its folder: files that came after its render (hevc-batch's .mov files) are in its metadata too
+for (const row of catalog.rows) if (renderKind(row)) setUrls(row, path.join(args.out, row.previews))
 fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2))
 await browser.close()
 console.log(`rendered ${done}, failed ${failed.length}${failed.length ? ': ' + failed.join(' ') : ''}`)
