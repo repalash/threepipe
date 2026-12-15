@@ -6,7 +6,7 @@ import {IGeometry, IMaterial, IObject3D, Mesh2, PhysicalMaterial} from '../../co
 import {PickingPlugin, PickingPluginEventMap} from '../interaction/PickingPlugin'
 import type {UndoManagerPlugin} from '../interaction/UndoManagerPlugin'
 import {HotspotLayout, HotspotRect, hotspotUV, isTilingRow} from './helpers/HotspotUV'
-import {edgeBandGeometry, projectDecalGeometry} from './helpers/Decals'
+import {edgeBandGeometry, frontSurfaceHit, projectDecalGeometry} from './helpers/Decals'
 import {HotspotUVPlugin} from './HotspotUVPlugin'
 
 export interface EdgeDecalOptions {
@@ -256,21 +256,10 @@ export class DecalsPlugin extends AViewerPluginSync {
 
     private _raycaster = new Raycaster()
 
-    /**
-     * The frontmost visible mesh under the pointer (`mouse` in normalized device coordinates). The picker's hit is not
-     * used: a click on the selected object can cycle to the hit behind it (or to none), and it is the selectable
-     * object, not the mesh that was hit.
-     */
+    /** The frontmost visible mesh under the pointer, see {@link frontSurfaceHit} */
     private _frontHit(mouse: Vector2) {
         const viewer = this._viewer
-        if (!viewer) return undefined
-        this._raycaster.setFromCamera(mouse, viewer.scene.mainCamera)
-        const visible = (o: IObject3D | null) => {
-            for (let p = o; p; p = p.parent as IObject3D | null) if (!p.visible || p.isWidget || p.assetType === 'widget') return false
-            return true
-        }
-        return this._raycaster.intersectObject<IObject3D>(viewer.scene.modelRoot, true)
-            .find(h => (h.object as any).isMesh && h.face && visible(h.object))
+        return viewer ? frontSurfaceHit(this._raycaster, viewer.scene.mainCamera, viewer.scene.modelRoot, mouse) : undefined
     }
 
     private _onHit = (e: PickingPluginEventMap['hitObject']) => {
