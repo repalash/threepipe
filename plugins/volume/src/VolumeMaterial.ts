@@ -184,6 +184,8 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     }
     private _field?: VolumeData
     private _rangeSet = false
+    // the depth unpack extension registered from the viewer drawing this material (see onBeforeRender)
+    private _unpackExtension?: MaterialExtension
     // the field last drawn, for the range defaults and resetRange
     private _lastField?: VolumeData
 
@@ -711,8 +713,14 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         if (rm) {
             rm.updateShaderProperties?.(this) // frameCount
             // stop the ray at opaque geometry when the viewer has a G-buffer with depth
-            const ext = rm.gbufferUnpackExtension
-            if (ext && !this.materialExtensions.includes(ext)) this.registerMaterialExtensions([ext])
+            // (the extension of the viewer's primary G-buffer: one registered for another G-buffer, or another viewer, is
+            // replaced, as SSAOPlugin does; two define getDepth)
+            const ext = rm.gbufferUnpackExtension as MaterialExtension | undefined
+            if (ext !== this._unpackExtension) {
+                if (this._unpackExtension) this.unregisterMaterialExtensions([this._unpackExtension])
+                this._unpackExtension = ext
+                if (ext && !this.materialExtensions.includes(ext)) this.registerMaterialExtensions([ext])
+            }
             // only when the shader reads the scene depth: the G-buffer depth (GBufferPlugin) or the depth buffer
             // (DepthBufferPlugin); another primary G-buffer keeps the hardware depth test
             const def = (k: string) => {

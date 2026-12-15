@@ -225,7 +225,9 @@ void main() {
     float kEnd = (bounds.y - bounds.x) / dt - offset;
     int steps = int(clamp(floor(kEnd) + 1.0, 0.0, float(VOLUME_MAX_STEPS)));
     float fsteps = float(steps);
-    if (steps == 0) discard; // shorter than half a step: no sample
+    #if VOLUME_MODE != 4
+    if (steps == 0) discard; // shorter than half a step: no sample (an isosurface searches from the entry, below)
+    #endif
     vec3 dirN = normalize(dirTex);
     // the ray parameter of sample k, for the intersection clip planes
     #define VOL_T(k) (bounds.x + (offset + (k)) * dt)
@@ -336,13 +338,16 @@ void main() {
     vec4 s = volClassify(sum / count, uvw);
     acc = vec4(s.rgb * s.a, s.a);
 
-    #elif VOLUME_MODE == 4 // isosurface: the first crossing between sample k and k + 1
-    float prevV = volValue(base);
+    #elif VOLUME_MODE == 4 // isosurface: the first crossing between a sample and the next one (or the end of the ray)
+    // k is the start of the pair searched: the entry of the ray (k = -offset) first, so a crossing before the first
+    // sample is found too, then each sample; the pair ends at the next sample, or the end of the ray
+    k = -offset;
+    float prevV = volValue(startTex);
     bool hit = false;
     #ifdef VOL_SKIP_ON
     float kCheck = 0.0;
     #endif
-    for (int i = 0; i < VOLUME_MAX_STEPS; i++) {
+    for (int i = 0; i < VOLUME_MAX_STEPS + 1; i++) {
         if (k >= fsteps) break;
         VOL_COUNT(nIter)
         uvw = base + stepTex * k;
@@ -354,11 +359,11 @@ void main() {
             // sample and the next
             float kLast = min(ceil(kExit) - 1.0, fsteps - 1.0);
             if (kLast > k) { k = kLast; prevV = volValue(base + stepTex * k); kCheck = k + 1.0; continue; }
-            kCheck = max(k + 1.0, floor(volBlocksExit(blk, blk + 1.0, base, stepTex)));
+            kCheck = max(floor(k) + 1.0, floor(volBlocksExit(blk, blk + 1.0, base, stepTex)));
         }
         #endif
         // the next sample, or the end of the ray
-        float kNext = min(k + 1.0, kEnd);
+        float kNext = min(floor(k) + 1.0, kEnd);
         if (kNext <= k) break;
         VOL_COUNT(nSamples)
         vec3 next = base + stepTex * kNext;
@@ -392,7 +397,7 @@ void main() {
         if (hit) break;
         prevV = v;
         if (kNext >= kEnd) break;
-        k += 1.0;
+        k = kNext;
     }
     #ifndef VOL_DEBUG_STEPS
     if (!hit) discard;
