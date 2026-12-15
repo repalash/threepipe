@@ -1,8 +1,9 @@
 // Volume ray march: fragment shader.
 //
 // The march calls four hook functions. A material extension can replace any of them: define the matching
-// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). Default versions are
-// at the end of this file.
+// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). volSample and
+// volClassify, and their defaults, are in classify.glsl (shared with the lighting kernels); the other defaults are at
+// the end of this file.
 //   float volSample(vec3 uvw)                       raw texture value at a texture coordinate (0..1 per axis)
 //   vec4  volClassify(float v, vec3 uvw)            value on the transfer function (0..1) to colour and opacity per voxel
 //   vec3  volShade(vec3 color, vec3 uvw, vec3 dir)  lighting of a sample; dir is the ray direction in texture space
@@ -19,28 +20,22 @@ varying vec3 vDirection;
 varying vec3 vOriginView;
 varying vec3 vDirectionView;
 
-uniform sampler3D volumeMap;       // the field
-uniform sampler2D transferMap;     // RGBA lookup over 0..1
 uniform vec3 uBoxSize;             // size of the box in object units, before its shear
 uniform mat3 uShear;               // the shear of the box (VolumeObject.boxShear): object = uShear * ((uvw - 0.5) * uBoxSize)
 uniform mat3 uShearInv;
 uniform vec3 uVolumeSize;          // texel counts of the texture
-uniform vec2 uValueMap;            // transfer function coordinate = texture value * x + y
 uniform float uSamplingRate;       // samples per voxel along the ray
 uniform float uDensity;            // opacity multiplier
 uniform vec3 uPhysicalSize;        // size of the field in its units (voxel counts times spacing)
 uniform float uOpacityUnit;        // distance in field units over which a sample has the transfer function opacity
 uniform float uIsoValue;           // isosurface threshold on the transfer function coordinate (for its colour)
 uniform float uIsoRaw;             // the threshold before the value scale, not clamped: the crossing is found on it
-uniform vec3 uCropMin;             // crop box in texture coordinates
-uniform vec3 uCropMax;
 uniform vec2 uResolution;          // size of the target, for the depth lookup
 uniform vec2 cameraNearFar;
 uniform float frameCount;
 uniform float uJitter;             // 0 or 1
 uniform float uIntensity;          // scale of the colour: the transfer function colour is emitted light when unlit
 uniform mat3 uNormalMatrix;        // object to view, for normals (object.normalMatrix)
-#include <vol_value_scale>
 
 #ifdef VOL_SKIP
 // empty space skipping, see EmptySpaceMap and MinMaxBlocks
@@ -83,16 +78,6 @@ uniform float uAOReady;
 uniform float uAOBias;             // lookup offset out of the surface, in voxels of the field
 #endif
 
-#if defined(VOL_LABELS) && VOLUME_MODE == 0
-// labels (material.labelField), composite mode only
-#define VOL_LABELS_ON
-uniform highp sampler3D uLabelMap; // LabelColorVolume: label colour premultiplied by opacity
-uniform float uLabelReady;
-uniform float uLabelsOnly;         // 1: the label map is the field shown, the labels show alone
-uniform float uLabelOpacity;
-uniform mat4 uLabelTransform;      // texture coordinate to that of the label map (their patient spaces)
-#endif
-
 #ifdef VOL_GRADIENT_MAP
 uniform highp sampler3D uGradientMap; // GradientField: direction * 0.5 + 0.5, length / VOL_GRADIENT_MAX
 uniform float uGradientReady;
@@ -117,13 +102,6 @@ uniform float uGradientReady;
 #define VOL_COUNT(x)
 #endif
 
-float volSample(vec3 uvw);
-vec4 volClassify(float v, vec3 uvw);
-// the transfer function at a coordinate: texel i holds the value at i / (width - 1) (TransferFunction.bake), its
-// centre is at (i + 0.5) / width
-vec4 volClassifyTransfer(float v) {
-    return texture2D(transferMap, vec2((clamp(v, 0.0, 1.0) * (VOL_TF_WIDTH - 1.0) + 0.5) / VOL_TF_WIDTH, 0.5));
-}
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir);
 void volBlend(inout vec4 acc, vec4 s);
 
@@ -161,28 +139,10 @@ float volPhysicalLength(vec3 dTex) {
     return length(uShear * (dTex * uPhysicalSize));
 }
 
-// value on the transfer function at a texture coordinate
-float volValue(vec3 uvw) {
-    return volScale(volSample(uvw) * uValueMap.x + uValueMap.y);
-}
-
-// the same before the value scale, not clamped to the range
-float volRawValue(vec3 uvw) {
-    return volSample(uvw) * uValueMap.x + uValueMap.y;
-}
-
 vec3 volGradient(vec3 uvw);
 vec3 volLight(vec3 albedo, vec3 uvw, int model);
 
 #ifdef VOL_LABELS_ON
-// colour and opacity of the labels at a texture coordinate (linear filtering of premultiplied colour: smooth edges)
-vec4 volLabel(vec3 uvw) {
-    if (uLabelReady < 0.5) return vec4(0.0);
-    vec3 l = (uLabelTransform * vec4(uvw, 1.0)).xyz;
-    if (any(lessThan(l, vec3(0.0))) || any(greaterThan(l, vec3(1.0)))) return vec4(0.0);
-    vec4 c = texture(uLabelMap, l);
-    return c.a > 1.0 / 512.0 ? vec4(c.rgb / c.a, c.a * uLabelOpacity) : vec4(0.0);
-}
 // derivative of the label opacity per texture unit: the normal of label surfaces
 vec3 volLabelGradient(vec3 uvw) {
     vec3 l = (uLabelTransform * vec4(uvw, 1.0)).xyz;
@@ -753,30 +713,6 @@ vec3 volLight(vec3 albedo, vec3 uvw, int model) {
 #endif
 
 // region default hooks
-
-#ifndef VOL_CUSTOM_SAMPLE
-float volSample(vec3 uvw) {
-    return volReconstruct(volumeMap, uvw); // sampling.glsl
-}
-#endif
-
-#ifndef VOL_CUSTOM_CLASSIFY
-vec4 volClassify(float v, vec3 uvw) {
-    #ifdef VOL_LABELS_ON
-    if (uLabelsOnly > 0.5) return volLabel(uvw);
-    vec4 s = volClassifyTransfer(v);
-    // the labels over the scan: the larger opacity, the colours weighted by their opacities as the label is laid over
-    // the scan (premultiplied over), so a transparent scan adds no colour to a label, nor a transparent label to the scan
-    vec4 l = volLabel(uvw);
-    float sw = s.a * (1.0 - l.a);
-    float w = l.a + sw;
-    vec3 rgb = w > 0.0 ? (l.rgb * l.a + s.rgb * sw) / w : s.rgb;
-    return vec4(rgb, max(s.a, l.a));
-    #else
-    return volClassifyTransfer(v);
-    #endif
-}
-#endif
 
 #ifndef VOL_CUSTOM_SHADE
 vec3 volShade(vec3 color, vec3 uvw, vec3 dir) {

@@ -12,7 +12,7 @@ import {
 } from 'threepipe'
 import {DerivedField, DerivedFieldPass} from './DerivedField'
 import {VolumeKernel} from './VolumeKernel'
-import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityDefines, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
+import {opacityKernelGLSL, opacityParamsKey, opacityReadCost, opacityUniforms, setOpacityProgram, setOpacityUniforms, VolumeOpacityParams} from './opacityParams'
 
 export interface LightVolumeParams extends VolumeOpacityParams {
     /**
@@ -232,7 +232,7 @@ export class LightVolume extends DerivedField {
                 uGrid: {value: [1, 1, 1]}, uToTexture: {value: new Matrix3()}, uStepLength: {value: 1},
             },
         })
-        setOpacityDefines([this._step], p)
+        setOpacityProgram([this._step], p)
         if (!this._copy) this._copy = new VolumeKernel({name: 'VolumeLightCopy', fragment: copyKernel, uniforms: {uSlice: {value: null}}})
         if (!this._propagation || this._propagation.sliceType !== sliceType) {
             this._propagation?.dispose()

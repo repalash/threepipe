@@ -62,11 +62,11 @@ describe('slanted boxes (gantry tilt, sheared affines)', () => {
         const d = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2]})
         const o = new VolumeObject(d)
         const m = o.material
-        const square = (m as any)._opacityParams(d, o)
+        const square = (m as any)._derived._opacityParams(d, o)
         expect(square.shear).toBeUndefined()
         d.direction = axes([1, 0, 0], [0, 1, 0], [r, 0, r])
         o.refreshBox()
-        const slanted = (m as any)._opacityParams(d, o)
+        const slanted = (m as any)._derived._opacityParams(d, o)
         expect(slanted.shear).toHaveLength(9)
         expect(opacityParamsKey(slanted)).not.toBe(opacityParamsKey(square))
         o.dispose()
