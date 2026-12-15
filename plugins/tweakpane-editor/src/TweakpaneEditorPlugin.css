@@ -119,6 +119,10 @@
     overflow-x: auto;
     scrollbar-width: none;
 }
+/* the hint of a tool at the bottom of the viewer (ScreenHandles: the path tool) goes above the bar */
+:has(> .util-buttons-container) {
+    --sh-hint-bottom: 4rem;
+}
 .util-buttons-container::-webkit-scrollbar{
     display: none;
 }
