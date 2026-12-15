@@ -49,6 +49,7 @@ import {VolumeDepthMaterial} from './VolumeDepthMaterial'
 import {VolumeGBufferMaterial} from './VolumeGBufferMaterial'
 import vertexShader from './shaders/volume.vert.glsl'
 import fragmentShader from './shaders/volume.frag.glsl'
+import {lightDepthGLSL} from './derived/lightDepth'
 import samplingGLSL from './shaders/sampling.glsl'
 import classifyGLSL from './shaders/classify.glsl'
 
@@ -488,7 +489,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         iMaterialCommons.upgradeMaterial.call(this)
         super.setValues({
             vertexShader,
-            fragmentShader: samplingGLSL + '\n' + classifyGLSL + '\n' + fragmentShader,
+            fragmentShader: samplingGLSL + '\n' + classifyGLSL + '\n' + lightDepthGLSL + '\n' + fragmentShader,
             // the three.js light uniforms, used when shading is on (material.lights)
             uniforms: UniformsUtils.merge([UniformsLib.lights, {
                 volumeMap: {value: null},
