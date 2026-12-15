@@ -71,6 +71,30 @@ vec3 transmissionSampleGgx(const in vec3 n, const in float a, const in vec2 xi) 
 // The GGX alpha of the sampled lobe (three's IOR remap of the roughness, squared, as the depth-aware blur uses it),
 // 0 when not sampling.
 float transmissionSampleAlpha = 0.;
+// The GGX alpha of the sampled exit over the material's (1: as EEVEE; 1.6: one sampled interface spreads as two, as the
+// accumulated glass of the plugin is calibrated, TransmissionPlugin.sampleRoughnessScale). Not for 'traced' and
+// 'peeled', which sample each interface they cross.
+uniform float transmissionExitAlphaScale;
+
+// The sampled ray of this pixel, for the ray reuse of TransmissionRayDenoiser (the raw pass writes it): view space.
+// transmissionRayPdf 0: no ray to share (a smooth or straight path, an opaque object inside, the surface behind
+// rejected, 'traced' and 'peeled'); the pixel keeps its own light.
+float transmissionRayPdf = 0.;
+vec3 transmissionRayDirection = vec3(0., 0., -1.); // the direction the ray leaves the glass in
+float transmissionRayDistance = 0.; // from the exit point to the surface it meets (1e4: none)
+vec3 transmissionRayExitOffset = vec3(0.); // the exit point minus the entry point (the pixel's surface)
+vec3 transmissionRayLobeV = vec3(0., 0., 1.); // the sampled interface: the inside direction back along the ray (world)
+vec3 transmissionRayLobeN = vec3(0., 0., 1.); // its normal facing into the glass (world)
+float transmissionRayLobeAlpha = 0.;
+float transmissionRayLobeEta = 1.; // the index ratio at it, inside over outside
+
+#if TRANSMISSION_OUTPUT_RAW == 1
+// the raw pass of TransmissionDenoisePass (TransmissionRayDenoiser reads them): location 0 is the light (rgb) and
+// transmissionRayLobeEta (a)
+layout(location = 1) out highp vec4 transmissionRawRay; // the direction (octahedral), the distance, log2 of the density (< -100: none)
+layout(location = 2) out highp vec4 transmissionRawExit; // the exit offset, the GGX alpha of the lobe (0: none)
+layout(location = 3) out highp vec4 transmissionRawLobe; // the lobe's v and n (octahedral), view space
+#endif
 
 // For debug views (see the transmission examples).
 float transmissionDebugExit = 0.; // the offset of the exit point from the entry point on the screen, in pixels
@@ -86,27 +110,37 @@ struct TransmissionExit {
     bool tir;
 };
 
-// Octahedral decoding (Cigolle et al. 2014, JCGT 3(2), listing 1); the encoding is in TransmissionBackfacePass.
-vec3 transmissionOctDecode(const in vec2 e) {
-    vec3 v = vec3(e.xy, 1. - abs(e.x) - abs(e.y));
-    if (v.z < 0.) v.xy = (1. - abs(v.yx)) * vec2(v.x >= 0. ? 1. : -1., v.y >= 0. ? 1. : -1.);
-    return normalize(v);
-}
-
 // The refraction at the exit, from inside (ior) to the outside; nIn is the exit normal facing into the glass. On total
 // internal reflection: the direction of the critical angle, tangent to the exit surface (Wyman 2005, 3.3: angles above
 // the critical angle are clamped to it, "such rays refract tangent to the exitant surface").
 vec3 transmissionRefractOut(const in vec3 t1, const in vec3 nIn0, const in float ior, out bool tir) {
     vec3 nIn = nIn0;
-    if (transmissionSampleAlpha > 0.) {
-        // a sampled microfacet of the exit surface (kept facing against t1)
-        vec3 m = transmissionSampleGgx(nIn0, transmissionSampleAlpha, vec2(transmissionNoise(transmissionSampleFrame * 7.13 + 3.), transmissionNoise(transmissionSampleFrame * 11.7 + 5.)));
-        if (dot(m, t1) < 0.) nIn = m;
+    bool sampled = transmissionSampleAlpha > 0.;
+    if (sampled) {
+        // the sampled exit, as EEVEE: a visible GGX normal for the inside direction back along t1 (on the side of nIn0)
+        nIn = transmissionSampleVndf(-t1, nIn0, transmissionSampleAlpha, vec2(transmissionNoise(transmissionSampleFrame * 7.13 + 3.), transmissionNoise(transmissionSampleFrame * 11.7 + 5.)));
+        transmissionRayLobeV = -t1;
+        transmissionRayLobeN = nIn0;
+        transmissionRayLobeAlpha = transmissionSampleAlpha;
+        transmissionRayLobeEta = ior;
     }
     vec3 t2 = refract(t1, nIn, ior);
     tir = dot(t2, t2) == 0.;
+    // the density of the sampled direction; none beyond the critical angle (that ray is not one of the lobe)
+    if (sampled) transmissionRayPdf = tir ? 0. : transmissionRefractionPdf(-t1, nIn0, normalize(t2), transmissionSampleAlpha, ior);
     return tir ? normalize(t1 - dot(t1, nIn) * nIn) : t2;
 }
+
+#if TRANSMISSION_OUTPUT_RAW == 1
+// The ray of this pixel for TransmissionRayDenoiser (see transmissionRawRay), in view space.
+void transmissionWriteRawRay(const in mat4 viewMatrix) {
+    bool ray = transmissionRayPdf > 0.;
+    transmissionRawRay = vec4(transmissionOctEncode(transmissionRayDirection), transmissionRayDistance, ray ? log2(transmissionRayPdf) : -1000.);
+    transmissionRawExit = vec4(transmissionRayExitOffset, ray ? transmissionRayLobeAlpha : 0.);
+    transmissionRawLobe = vec4(transmissionOctEncode(normalize((viewMatrix * vec4(transmissionRayLobeV, 0.)).xyz)),
+        transmissionOctEncode(normalize((viewMatrix * vec4(transmissionRayLobeN, 0.)).xyz)));
+}
+#endif
 
 // 'sphere': Filament refractedRaySolidSphere (surface_light_indirect.fs:482-499): the sphere of diameter `diameter`
 // tangent at the entry point. The chord along t1 is -dot(n, t1) * diameter, and n1 = normalize(NoR * t1 - n / 2) is
@@ -781,14 +815,25 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
     float worldThickness = thickness * length(n * modelScale);
     bool sampled = transmissionSampleFrame > 0.5 && roughness > 0.;
     float rIor = applyIorToRoughness(roughness, ior);
-    transmissionSampleAlpha = sampled ? rIor * rIor : 0.;
-    // the entry refraction, through a sampled microfacet when sampling (kept facing the camera)
+    transmissionRayPdf = 0.;
     vec3 nEntry = n;
+#if TRANSMISSION_MODEL == 5 || TRANSMISSION_MODEL == 6
+    transmissionSampleAlpha = sampled ? rIor * rIor : 0.;
+    // the entry refraction, through a sampled microfacet when sampling (kept facing the camera); each interface the
+    // trace crosses after it samples its own
     if (sampled) {
         vec3 m = transmissionSampleGgx(n, transmissionSampleAlpha, vec2(transmissionNoise(transmissionSampleFrame * 3.17), transmissionNoise(transmissionSampleFrame * 5.31 + 1.)));
         if (dot(m, v) > 0.) nEntry = m;
     }
     vec3 t1 = refract(-v, nEntry, 1. / ior);
+#else
+    // as EEVEE: the entry refraction along the dominant direction of its lobe (a fixed direction), the exit sampled
+    // (transmissionRefractOut)
+    transmissionSampleAlpha = sampled ? rIor * rIor * transmissionExitAlphaScale : 0.;
+    vec3 t1 = sampled ? transmissionDominantDirection(n, v, 1. / ior, transmissionPerceivedRoughness(rIor, ior)) : refract(-v, n, 1. / ior);
+    // beyond the critical angle at the entry (refract gives none), as without sampling
+    if (sampled && dot(refract(-v, n, 1. / ior), refract(-v, n, 1. / ior)) < 1e-8) t1 = vec3(0.);
+#endif
     transmissionBlurScale = sampled ? transmissionSampleBlurScale : 1.;
     // the start of the traces, jittered per frame when sampling (as SSR jitters its rays), else the middle of a step
     float traceJitter = sampled ? transmissionNoise(transmissionSampleFrame * 13.1 + 7.) : 0.5;
@@ -865,6 +910,7 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         hitIn = transmissionTraceRay(entryView, t1View * e.inside, transmissionRayThickness * e.inside / 16., traceJitter, 16, tIn);
         if (tIn <= 1.) {
             hitsInside = true;
+            transmissionRayPdf = 0.;
             transmissionDebugGap = distance(transmissionScreenToView(hitIn.xy, hitIn.z, projMatrix), entryView);
             transmissionPathLength = transmissionDebugGap;
             transmissionDebugInside = transmissionDebugGap;
@@ -973,6 +1019,9 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
                 transmissionDebugHit = -1.;
 #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_CUBE_UV)
                 transmissionDebugLod = -1.;
+                transmissionRayDirection = dirView;
+                transmissionRayDistance = 1e4;
+                transmissionRayExitOffset = exitView - entryView;
                 return transmissionEnvironmentSample(e.direction, roughness, ior);
 #else
                 uv = clamp(hitScreen.xy, 0., 1.);
@@ -995,9 +1044,14 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
         insideForBlur = 0.;
         // the same position every frame: the full prefiltered blur (the sampled rays do not move it)
         transmissionBlurScale = 1.;
+        transmissionRayPdf = 0.; // not where the sampled ray went
     }
 
     if (!background) transmissionDebugGap = distance(hitView, exitView);
+    // the ray of the denoiser: where it went and how far
+    transmissionRayDirection = dirView;
+    transmissionRayDistance = background ? 1e4 : distance(hitView, exitView);
+    transmissionRayExitOffset = exitView - entryView;
 
 #if TRANSMISSION_DEPTH_AWARE == 1
     // the gap is the distance the ray travels after the exit (the cone footprint of screen-space refraction in EEVEE

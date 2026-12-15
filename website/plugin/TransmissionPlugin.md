@@ -23,7 +23,7 @@ The [`TransmissionPlugin`](https://threepipe.org/docs/classes/TransmissionPlugin
 - **How rough glass blurs the scene behind it** ([`mode`](#blur-mode)). three.js samples the mipmaps of the transmission target, a box filter: rough glass looks blocky, and with RGBM it averages encoded values, so it gets darker and blotchy. The plugin samples a Gaussian mip chain instead, and in `depth-aware` mode picks the blur from the distance to the surface behind the glass, so glass close to a surface shows it sharper.
 - **Where thick glass looks through itself** ([`refractionModel`](#refraction-model)). three.js refracts once at the front surface and looks a fixed step of `thickness` further. The plugin refracts at the front and at the back surface (the real back faces of the object, a sphere or slab, or every glass surface along the ray), then traces the ray to the opaque scene behind in screen space.
 - **Glass seen through glass** ([`sortedTransmission`](#glass-through-glass)). three.js transmissive objects see only the opaque scene: a liquid in a glass, or a glass behind another, disappears behind the glass in front. The plugin draws the glass objects one after the other, the farthest first, each over the glass drawn before it.
-- **Rough glass, sampled** ([`sampled`, `denoise`](#sampled-rough-glass)). Rough glass refracts through sampled microfacets, accumulated while the camera is still, or denoised every frame.
+- **Rough glass, sampled** ([`sampled`, `denoise`](#sampled-rough-glass)). Rough glass refracts through a sampled rough interface, as EEVEE does, accumulated while the camera is still, or denoised every frame.
 
 ```typescript
 import {ThreeViewer, GBufferPlugin, TransmissionPlugin} from 'threepipe'
@@ -103,8 +103,9 @@ Known limit: `traced` (or `peeled`) glass behind glass of another model, with mo
 
 The blur chain is a good estimate of rough glass, but a single blur level per pixel. Two options sample the rough surface instead (refraction models other than `fixed`):
 
-- `sampled` (default on): while [`ProgressivePlugin`](./ProgressivePlugin) accumulates frames with jitter ([`SSAAPlugin`](./SSAAPlugin)), each frame refracts through one GGX microfacet sampled at the entry and at the exit (Walter et al. 2007) and keeps only part of the blur, so the accumulated frames converge to the rough lobe. While the camera moves, the blur is used.
-- `denoise` (default on): every frame, moving or not, rough glass (roughness above 0) is sampled with one microfacet ray per pixel in a separate render, then denoised over time and space ([`SpatioTemporalDenoiser`](https://threepipe.org/docs/classes/SpatioTemporalDenoiser.html), after SVGF), and the glass reads the result. Two more renders of the glass objects and the denoiser's full-screen passes, only with rough glass in view. In the sorted render, glass over a part of the scene refreshed for glass behind it takes the prefiltered blur; the rest stays denoised. A still view keeps refining only while frames render, so add `ProgressivePlugin`.
+- `sampled` (default on): while [`ProgressivePlugin`](./ProgressivePlugin) accumulates frames with jitter ([`SSAAPlugin`](./SSAAPlugin)), each frame refracts through one sampled rough interface and keeps only part of the blur, so the accumulated frames converge to the rough lobe. As in Blender's EEVEE, the first refraction of thick glass goes along the dominant direction of its lobe and the exit is sampled from the visible GGX normals (spherical caps, Dupuy and Benyoub 2023). `traced` and `peeled` sample a GGX microfacet at each glass surface they cross. While the camera moves, the blur is used.
+- `sampleRoughnessScale` (default 1.6): the roughness of the sampled exit, as a scale of the material's GGX alpha. EEVEE uses the material's own (1), which blurs less than light crossing two rough surfaces; 1.6 spreads one sampled surface as two (a Monte Carlo fit), the look the blur is calibrated to against Blender Cycles.
+- `denoise` (default on): every frame, moving or not, rough glass (roughness above 0) is sampled with one ray of its lobe per pixel in a separate render, then denoised as EEVEE denoises its traced rays ([`TransmissionRayDenoiser`](https://threepipe.org/docs/classes/TransmissionRayDenoiser.html)): each pixel reuses up to 16 rays of its neighbours, weighted by how likely its own lobe sends light their way over how likely they were sampled (Stachowiak 2015), then a temporal pass clamped to the new light around the pixel, then a small bilateral filter where it is still noisy. The glass reads the result. Two more renders of the glass objects and three full-screen passes, only with rough glass in view. `traced` and `peeled` glass keeps its own ray (no reuse) and goes through the temporal and bilateral passes. In the sorted render, glass over a part of the scene refreshed for glass behind it takes the prefiltered blur; the rest stays denoised. A still view keeps refining only while frames render, so add `ProgressivePlugin`.
 
 ## Cost
 
@@ -130,7 +131,7 @@ material.userData.pluginsDisabled = true // three.js transmission on one materia
 
 ## Serialization
 
-`enabled`, `mode`, `sigma`, `thicknessWeight`, `refractionModel`, `traceSteps`, `traceThickness`, `peelLayers`, `sampled`, `denoise`, `sortedTransmission` and `sortedGlassDepth` are saved with the viewer config, see [serialization](../guide/serialization).
+`enabled`, `mode`, `sigma`, `thicknessWeight`, `refractionModel`, `traceSteps`, `traceThickness`, `peelLayers`, `sampled`, `sampleRoughnessScale`, `denoise`, `sortedTransmission` and `sortedGlassDepth` are saved with the viewer config, see [serialization](../guide/serialization).
 
 ## References
 
@@ -138,5 +139,7 @@ material.userData.pluginsDisabled = true // three.js transmission on one materia
 - [Filament](https://github.com/google/filament), `refractedRaySolidSphere` and `refractionSolidBox` (`sphere`, `slab`).
 - Cigolle et al., [A Survey of Efficient Representations for Independent Unit Vectors](https://jcgt.org/published/0003/02/01/), JCGT 2014 (octahedral normals of the back faces).
 - Cass Everitt, [Interactive Order-Independent Transparency](https://developer.nvidia.com/content/interactive-order-independent-transparency), NVIDIA 2001 (`peeled`).
-- Walter et al., [Microfacet Models for Refraction through Rough Surfaces](https://doi.org/10.2312/EGWR/EGSR07/195-206), EGSR 2007 (`sampled`).
-- Schied et al., [Spatiotemporal Variance-Guided Filtering](https://doi.org/10.1145/3105762.3105770), HPG 2017 (`denoise`).
+- Walter et al., [Microfacet Models for Refraction through Rough Surfaces](https://doi.org/10.2312/EGWR/EGSR07/195-206), EGSR 2007 (`sampled`: the density of a refracted direction, and the microfacets of `traced` and `peeled`).
+- Dupuy and Benyoub, [Sampling Visible GGX Normals with Spherical Caps](https://doi.org/10.1111/cgf.14867), HPG 2023 (`sampled`).
+- Stachowiak, [Stochastic Screen-Space Reflections](https://advances.realtimerendering.com/s2015/index.html), SIGGRAPH 2015 (`denoise`: the ray reuse).
+- Blender EEVEE, its ray tracing and ray denoiser (the sampling of thick glass and the three passes of `denoise`, written from its behaviour).

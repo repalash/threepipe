@@ -14,6 +14,7 @@ import unpackGbuffer from '../pipeline/shaders/GBufferPlugin.unpack.glsl'
 import cameraHelpers from '../../utils/shaders/cameraHelpers.glsl'
 import transmissionDepthAware from './shaders/transmissionDepthAware.glsl'
 import transmissionRefraction from './shaders/transmissionRefraction.glsl'
+import transmissionBtdf from './shaders/transmissionBtdf.glsl'
 import {hasVisibleTransmissive, makeTransmissionColorSpaceExtension, TransmissionBlurPass} from './transmission/TransmissionBlurPass'
 import {TransmissionBackfacePass} from './transmission/TransmissionBackfacePass'
 import {TransmissionDenoisePass} from './transmission/TransmissionDenoisePass'
@@ -198,16 +199,28 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
 
     /**
      * Sampled rough glass (as EEVEE Next): while ProgressivePlugin accumulates frames (the camera is still), each frame
-     * refracts through one GGX microfacet normal sampled at the entry and at the exit (Walter et al. 2007) and jitters
-     * the start of the trace, keeping only 1 / sqrt(maxFrameCount) of the prefiltered blur, so the accumulated frames
-     * converge to the rough lobe and the speckle of the trace averages out. While the camera moves (the first frame
-     * after a change) the prefiltered blur is used. Needs ProgressivePlugin with jitter on (SSAAPlugin); refraction
-     * models other than 'fixed' and 'thin'.
+     * refracts through one sampled rough interface and jitters the start of the trace, keeping only 1 / sqrt(maxFrameCount)
+     * of the prefiltered blur, so the accumulated frames converge to the rough lobe and the speckle of the trace averages
+     * out. As EEVEE, the first refraction of thick glass goes along the dominant direction of its lobe and the exit
+     * refraction is sampled (visible GGX normals, {@link sampleRoughnessScale}); 'traced' and 'peeled' sample a GGX
+     * microfacet at each interface they cross. While the camera moves (the first frame after a change) the prefiltered
+     * blur is used. Needs ProgressivePlugin with jitter on (SSAAPlugin); refraction models other than 'fixed' and 'thin'.
      */
     @uiToggle('Sampled when still')
     @serialize()
     @onChange(TransmissionPlugin.prototype.setDirty)
         sampled = true
+
+    /**
+     * The GGX alpha of the sampled exit interface ({@link sampled}, {@link denoise}) over the material's. EEVEE samples
+     * one interface of thick glass with the material's roughness (1), which blurs less than two rough interfaces; 1.6
+     * spreads one sampled interface as two (a Monte Carlo fit for roughness 0.2 to 0.5), as the prefiltered blur is
+     * calibrated against Blender Cycles. 'traced' and 'peeled' are not affected.
+     */
+    @uiSlider('Sampled roughness scale', [0.5, 2.5], 0.01)
+    @serialize()
+    @onChange(TransmissionPlugin.prototype.setDirty)
+        sampleRoughnessScale = 1.6
 
     /**
      * Sampled rough glass in real time (TransmissionDenoisePass): every frame, moving or not, the transmitted light of
@@ -262,7 +275,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         const progressive = viewer?.getPlugin(ProgressivePlugin)
         const denoise = this._denoisePass
         if (denoise?.rawActive) // the raw pass of the denoiser: a new sample every frame, moving or not
-            return {frame: viewer!.renderManager.totalFrameCount % 4096 + 1, blurScale: 1 / Math.sqrt(Math.max(1, denoise.denoiser.maxHistory))}
+            return {frame: viewer!.renderManager.totalFrameCount % 4096 + 1, blurScale: 1 / Math.sqrt(Math.max(1, denoise.denoiser.historyLength))}
         if (denoise?.outputReady) return {frame: 0, blurScale: 1} // the glass reads the denoised light
         const frame = viewer?.renderManager.frameCount ?? 0
         // the jitter of the accumulated frames
@@ -459,6 +472,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
         // also in a sorted frame: the glass whose chain is not refreshed reads it ({@link readsDenoised})
         if (chain && denoisePass) {
             // static: nothing changed since the last frame (the renderer resets frameCount on every change)
+            denoisePass.sampleRoughnessScale = this.sampleRoughnessScale
             denoisePass.render(renderer, scene, camera, viewer.scene.renderCamera, chain, viewer.renderManager.frameCount > 0)
         }
         return chain
@@ -712,6 +726,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
         transmissionRayThickness: {value: 1},
         transmissionSampleFrame: {value: 0},
         transmissionSampleBlurScale: {value: 1},
+        transmissionExitAlphaScale: {value: 1.6},
         tTransmissionDenoised: {value: null as Texture | null},
         tTransmissionDenoisedDepth: {value: null as Texture | null},
     }
@@ -766,7 +781,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 unpackGbuffer + '\n' + cameraHelpers + '\n' +
                 // three-mesh-bvh's shader BVH (structs, bvhIntersectFirstHit) for the 'traced' model
                 (traced && bvhLib ? '#ifndef TRANSMISSION_BVH\n#define TRANSMISSION_BVH\n' + bvhLib.shaderStructs + '\n' + tracedIntersectFunction(bvhLib.shaderIntersectFunction) + '\n#endif\n' : '') +
-                transmissionDepthAware + '\n' + (refraction ? transmissionRefraction + '\n' : ''), {prepend: true})
+                transmissionDepthAware + '\n' + (refraction ? transmissionBtdf + '\n' + transmissionRefraction + '\n' : ''), {prepend: true})
             shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <transmission_pars_fragment>', chunk)
             if (refraction) {
                 // the medium around the object (sorted glass: ice in water), for the refraction and the Fresnel of
@@ -779,7 +794,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 // the raw pass of TransmissionDenoisePass: only the sampled transmitted light, linear (after the
                 // output conversion, which is none for its linear target)
                 shader.fragmentShader = shaderReplaceString(shader.fragmentShader, '#include <dithering_fragment>',
-                    '#include <dithering_fragment>\n#if TRANSMISSION_OUTPUT_RAW == 1\ngl_FragColor = vec4(transmissionRawSample, 1.);\n#endif\n')
+                    '#include <dithering_fragment>\n#if TRANSMISSION_OUTPUT_RAW == 1\ngl_FragColor = vec4(transmissionRawSample, transmissionRayLobeEta);\ntransmissionWriteRawRay(viewMatrix);\n#endif\n')
             }
         },
         onObjectRender: (object, material, renderer) => {
@@ -830,6 +845,7 @@ export function makeTransmissionRefractionExtension(plugin: TransmissionPlugin):
                 const sample = plugin.sampleState()
                 uniforms.transmissionSampleFrame.value = sample.frame
                 uniforms.transmissionSampleBlurScale.value = sample.blurScale
+                uniforms.transmissionExitAlphaScale.value = plugin.sampleRoughnessScale
                 const backfacePass = plugin.backfacePass
                 uniforms.tTransmissionBackface.value = backfacePass?.targetOf(object)?.texture ?? null
                 uniforms.transmissionObjectId.value = backfacePass?.idOf(object) ?? 0

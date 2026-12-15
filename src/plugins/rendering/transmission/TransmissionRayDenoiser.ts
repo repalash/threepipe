@@ -1,0 +1,302 @@
+import {
+    GLSL3,
+    HalfFloatType,
+    LinearSRGBColorSpace,
+    Material,
+    Matrix4,
+    NearestFilter,
+    Texture,
+    Vector2,
+    WebGLRenderer,
+    WebGLRenderTarget,
+} from 'three'
+import {FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js'
+import {serialize} from 'ts-browser-helpers'
+import {uiFolderContainer, uiSlider, uiToggle} from 'uiconfig.js'
+import {ExtendedShaderMaterial, ICamera} from '../../../core'
+import {RenderManager} from '../../../rendering'
+import {shaderUtils} from '../../../utils'
+import cameraHelpers from '../../../utils/shaders/cameraHelpers.glsl'
+import unpackGbuffer from '../../pipeline/shaders/GBufferPlugin.unpack.glsl'
+import transmissionBtdf from '../shaders/transmissionBtdf.glsl'
+import transmissionRayCommon from '../shaders/transmissionRayCommon.glsl'
+import transmissionRaySpatial from '../shaders/transmissionRaySpatial.glsl'
+import transmissionRayTemporal from '../shaders/transmissionRayTemporal.glsl'
+import transmissionRayBilateral from '../shaders/transmissionRayBilateral.glsl'
+
+// The G-buffer unpack (tNormalDepth, getDepthNormal), the camera helpers (projection, depthToViewZ), the lobe of the glass
+// and the helpers of the passes; <packing> first, which cameraHelpers.glsl then does not include again.
+const pars = `
+#include <packing>
+#ifndef THREE_PACKING_INCLUDED
+#define THREE_PACKING_INCLUDED
+#endif
+${cameraHelpers}
+${unpackGbuffer}
+${transmissionBtdf}
+${transmissionRayCommon}
+`
+
+/**
+ * The denoiser of the real-time rough glass of TransmissionPlugin (TransmissionDenoisePass), after EEVEE's ray denoiser
+ * (Blender): one ray of the glass's lobe per pixel (the raw pass) becomes the light of the lobe in three passes:
+ * 1. spatial ray reuse (Stachowiak, "Stochastic Screen-Space Reflections", SIGGRAPH 2015): each pixel takes up to 16
+ *    rays of its neighbours as rays of its own lobe, weighted by the density of its lobe for their direction over the
+ *    density they were sampled with, averaged in log space (transmissionRaySpatial.glsl);
+ * 2. temporal: the history reprojected at the glass and at the hit, weighted by and clamped to the statistics of the new
+ *    light around the pixel (transmissionRayTemporal.glsl);
+ * 3. bilateral: where it is still noisy, a small average along the glass (transmissionRayBilateral.glsl).
+ * The raw pass writes the ray of each pixel: its light, direction, distance and density, the exit point and the lobe
+ * (see transmissionRefraction.glsl, transmissionRawRay).
+ */
+@uiFolderContainer('Denoiser')
+export class TransmissionRayDenoiser {
+    /**
+     * Spatial ray reuse (step 1); off: each pixel's own ray.
+     */
+    @uiToggle('Ray reuse')
+    @serialize() spatialEnabled = true
+
+    /**
+     * Temporal accumulation (step 2).
+     */
+    @uiToggle('Temporal')
+    @serialize() temporalEnabled = true
+
+    /**
+     * Bilateral filter (step 3).
+     */
+    @uiToggle('Bilateral')
+    @serialize() bilateralEnabled = true
+
+    /**
+     * The largest share of the history in the temporal blend (EEVEE: 0.97). An image changes over about
+     * 1 / (1 - historyMax) frames.
+     */
+    @uiSlider('History', [0, 0.99], 0.01)
+    @serialize() historyMax = 0.97
+
+    /**
+     * The largest radius of the ray reuse, in pixels (EEVEE: 7).
+     */
+    @uiSlider('Reuse radius', [1, 16], 1)
+    @serialize() maxRadius = 7
+
+    /**
+     * How fast the weight of a neighbour falls off its distance from the tangent plane of the glass, relative to the view
+     * depth (EEVEE's plane weight, which is in world units).
+     */
+    @uiSlider('Plane weight', [100, 100000], 100)
+    @serialize() planeScale = 10000
+
+    readonly spatialMaterial: ExtendedShaderMaterial
+    readonly temporalMaterial: ExtendedShaderMaterial
+    readonly bilateralMaterial: ExtendedShaderMaterial
+
+    private readonly _quad = new FullScreenQuad()
+    private _spatial?: WebGLRenderTarget
+    private _history: WebGLRenderTarget[] = []
+    private _current = 0
+    private _hasHistory = false
+    private _lastCameraUuid = ''
+    private readonly _lastSize = new Vector2()
+    private readonly _lastProjectionView = new Matrix4()
+
+    constructor(private readonly _renderer: RenderManager) {
+        const common = {
+            screenSize: {value: new Vector2()},
+            projection: {value: new Matrix4()},
+            cameraNearFar: {value: new Vector2(0.1, 1000)},
+            cameraPositionWorld: {value: null},
+            tNormalDepth: {value: null},
+        }
+        this.spatialMaterial = new ExtendedShaderMaterial({
+            glslVersion: GLSL3,
+            vertexShader: shaderUtils.defaultVertex,
+            fragmentShader: pars + transmissionRaySpatial,
+            uniforms: {
+                ...common,
+                tRaw: {value: null},
+                tRawRay: {value: null},
+                tRawExit: {value: null},
+                tRawLobe: {value: null},
+                frameIndex: {value: 0},
+                exitAlphaScale: {value: 1},
+                maxRadius: {value: 7},
+                planeScale: {value: 10000},
+            },
+            defines: {['PERSPECTIVE_CAMERA']: 1},
+            depthTest: false,
+            depthWrite: false,
+        }, [])
+        this.temporalMaterial = new ExtendedShaderMaterial({
+            glslVersion: GLSL3,
+            vertexShader: shaderUtils.defaultVertex,
+            fragmentShader: pars + transmissionRayTemporal,
+            uniforms: {
+                ...common,
+                tSpatial: {value: null},
+                tHit: {value: null},
+                tHistory: {value: null},
+                tHistoryVariance: {value: null},
+                inverseViewMatrix: {value: new Matrix4()},
+                lastProjectionViewMatrix: {value: this._lastProjectionView},
+                historyValid: {value: false},
+                staticFrame: {value: false},
+                historyMax: {value: 0.97},
+            },
+            defines: {['PERSPECTIVE_CAMERA']: 1},
+            depthTest: false,
+            depthWrite: false,
+        }, [])
+        this.bilateralMaterial = new ExtendedShaderMaterial({
+            vertexShader: shaderUtils.defaultVertex,
+            fragmentShader: pars + transmissionRayBilateral,
+            uniforms: {
+                ...common,
+                tTemporal: {value: null},
+                tVariance: {value: null},
+                tRaw: {value: null},
+                tRawExit: {value: null},
+                frameIndex: {value: 0},
+                exitAlphaScale: {value: 1},
+                planeScale: {value: 10000},
+            },
+            defines: {['PERSPECTIVE_CAMERA']: 1},
+            depthTest: false,
+            depthWrite: false,
+        }, [])
+    }
+
+    /**
+     * Frames the history covers, about (EEVEE's blend): for the blur each raw sample keeps (TransmissionPlugin.sampleState).
+     */
+    get historyLength(): number {
+        return this.temporalEnabled ? 1 / Math.max(0.01, 1 - this.historyMax) : 1
+    }
+
+    private _target(name: string, textureCount: number): WebGLRenderTarget {
+        const t = this._renderer.createTarget<WebGLRenderTarget>({
+            depthBuffer: false,
+            type: HalfFloatType,
+            textureCount,
+            minFilter: NearestFilter,
+            magFilter: NearestFilter,
+            generateMipmaps: false,
+            colorSpace: LinearSRGBColorSpace,
+        })
+        if (textureCount > 1) t.textures.forEach((tex, i) => tex.name = name + i)
+        else t.texture.name = name
+        return t
+    }
+
+    private _createTargets() {
+        if (this._spatial) return
+        this._spatial = this._target('transmissionRaySpatial', 2)
+        this._history = [this._target('transmissionRayHistoryA', 2), this._target('transmissionRayHistoryB', 2)]
+        this._hasHistory = false
+    }
+
+    /**
+     * Clears the history, so the next frame starts without temporal data.
+     */
+    reset() {
+        this._hasHistory = false
+    }
+
+    private _draw(renderer: WebGLRenderer, material: Material, target: WebGLRenderTarget) {
+        renderer.setRenderTarget(target)
+        this._quad.material = material
+        this._quad.render(renderer)
+    }
+
+    private _setCommon(material: ExtendedShaderMaterial, camera: ICamera, normalDepth: Texture, w: number, h: number) {
+        camera.updateShaderProperties(material as any)
+        material.uniforms.tNormalDepth.value = normalDepth
+        material.uniforms.screenSize.value.set(w, h)
+    }
+
+    /**
+     * @param renderer
+     * @param raw - the raw pass: 4 textures (the light, the ray, the exit, the lobe), see transmissionRaySpatial.glsl
+     * @param output - receives the denoised light
+     * @param normalDepth - this frame's glass surfaces (the G-buffer's packing)
+     * @param camera - the camera that rendered them
+     * @param staticFrame - true when nothing changed since the last frame (no reprojection)
+     * @param exitAlphaScale - TransmissionPlugin.sampleRoughnessScale (the raw pass's alpha over the material's)
+     */
+    render(renderer: WebGLRenderer, raw: WebGLRenderTarget, output: WebGLRenderTarget, normalDepth: Texture, camera: ICamera,
+        staticFrame: boolean, exitAlphaScale: number): void {
+        this._createTargets()
+        const lastTarget = renderer.getRenderTarget()
+        const w = raw.width, h = raw.height
+        if (this._lastSize.x !== w || this._lastSize.y !== h || camera.uuid !== this._lastCameraUuid) {
+            this._hasHistory = false
+            this._lastSize.set(w, h)
+            this._lastCameraUuid = camera.uuid
+        }
+        const frame = this._renderer.totalFrameCount % 4096
+        const spatial = this._spatial!
+
+        // 1. spatial ray reuse
+        const sm = this.spatialMaterial, su = sm.uniforms
+        this._setCommon(sm, camera, normalDepth, w, h)
+        su.tRaw.value = raw.textures[0]
+        su.tRawRay.value = raw.textures[1]
+        su.tRawExit.value = raw.textures[2]
+        su.tRawLobe.value = raw.textures[3]
+        su.frameIndex.value = frame
+        su.exitAlphaScale.value = exitAlphaScale
+        su.maxRadius.value = this.spatialEnabled ? this.maxRadius : 0
+        su.planeScale.value = this.planeScale
+        this._draw(renderer, sm, spatial)
+
+        // 2. temporal
+        const cur = this._history[this._current], prev = this._history[this._current ^ 1]
+        const tm = this.temporalMaterial, tu = tm.uniforms
+        this._setCommon(tm, camera, normalDepth, w, h)
+        tu.tSpatial.value = spatial.textures[0]
+        tu.tHit.value = spatial.textures[1]
+        tu.tHistory.value = prev.textures[0]
+        tu.tHistoryVariance.value = prev.textures[1]
+        tu.inverseViewMatrix.value.copy(camera.cameraObject.matrixWorld)
+        tu.historyValid.value = this._hasHistory && this.temporalEnabled
+        tu.staticFrame.value = staticFrame
+        tu.historyMax.value = this.historyMax
+        this._draw(renderer, tm, cur)
+
+        // 3. bilateral
+        if (this.bilateralEnabled) {
+            const bm = this.bilateralMaterial, bu = bm.uniforms
+            this._setCommon(bm, camera, normalDepth, w, h)
+            bu.tTemporal.value = cur.textures[0]
+            bu.tVariance.value = cur.textures[1]
+            bu.tRaw.value = raw.textures[0]
+            bu.tRawExit.value = raw.textures[2]
+            bu.frameIndex.value = frame
+            bu.exitAlphaScale.value = exitAlphaScale
+            bu.planeScale.value = this.planeScale
+            this._draw(renderer, bm, output)
+        } else this._renderer.blit(output, {source: cur.textures[0]})
+
+        // state for the next frame
+        const cam = camera.cameraObject
+        this._lastProjectionView.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+        this._current ^= 1
+        this._hasHistory = true
+        renderer.setRenderTarget(lastTarget)
+    }
+
+    dispose() {
+        const r = this._renderer
+        if (this._spatial) r.disposeTarget(this._spatial as any)
+        for (const t of this._history) r.disposeTarget(t as any)
+        this._spatial = undefined
+        this._history = []
+        this._hasHistory = false
+        this.spatialMaterial.dispose()
+        this.temporalMaterial.dispose()
+        this.bilateralMaterial.dispose()
+        this._quad.dispose()
+    }
+}
