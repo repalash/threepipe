@@ -81,6 +81,21 @@ void main() {
 
     #include <clipping_planes_fragment>
 
+    #if defined(GBUFFER_BACKFACES) && GBUFFER_BACKFACES > 0
+    // first, before the maps and the normal: most back faces are in front of the visible surface or hidden, and leave here
+    {
+        #ifdef FORCED_LINEAR_DEPTH
+        float backZ = float(FORCED_LINEAR_DEPTH);
+        #else
+        float backZ = linstep(-cameraNearFar.x, -cameraNearFar.y, -vViewPosition.z);
+        #endif
+        vec2 frontZ = texture2D(tFrontDepth, gl_FragCoord.xy / frontDepthSize).xy;
+        float frontLinear = frontZ.x + frontZ.y / 255.0; // unpackDepth (GBufferPlugin.unpack.glsl)
+        // a plane drawn from both sides is its own back face: kept (the epsilon is about the precision of the packing)
+        if (backZ < frontLinear * frontLinear - 2e-4) discard;
+    }
+    #endif
+
     vec4 diffuseColor = vec4( 1., 1., 1., opacity ); // the alpha of the render, for its alpha cut
 
     #include <map_fragment>
@@ -119,12 +134,6 @@ void main() {
     #endif
     vec2 packedZ = pack16(pow(max(0.,linearZ), 0.5));
 
-    #if defined(GBUFFER_BACKFACES) && GBUFFER_BACKFACES > 0
-    vec2 frontZ = texture2D(tFrontDepth, gl_FragCoord.xy / frontDepthSize).xy;
-    float frontLinear = frontZ.x + frontZ.y / 255.0; // unpackDepth (GBufferPlugin.unpack.glsl)
-    // a plane drawn from both sides is its own back face: kept (the epsilon is about the precision of the packing)
-    if (linearZ < frontLinear * frontLinear - 2e-4) discard;
-    #endif
     vec2 packedNormal = packNormal(normal);
 
     #if IS_GLSL3 > 0

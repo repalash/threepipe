@@ -349,7 +349,7 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
         expect(v.defines.GBUFFER_BACKFACES).toBe(1)
         expect(v.uniforms.tFrontDepth.value).toBe(front)
         expect(v.uniforms.frontDepthSize.value.toArray()).toEqual([640, 480])
-        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('if(linearZ<frontLinear*frontLinear-2e-4)discard;')
+        expect(v.fragmentShader.replace(/\s+/g, '')).toContain('if(backZ<frontLinear*frontLinear-2e-4)discard;')
         v.backfaces = false
         v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
         expect(v.defines.GBUFFER_BACKFACES).toBeUndefined()
@@ -381,7 +381,6 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
             pass.render({})
             expect(renders.length).toBe(1)
             expect(p.backfaceTarget).toBeUndefined()
-            expect(p.unpackExtension.extraDefines.GBUFFER_HAS_BACKFACE()).toBeUndefined()
 
             p.requestBackfaces('a')
             p.requestBackfaces('b')
@@ -391,8 +390,15 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
             expect(renders[0]).toEqual({target: p.target, shared: false, variant: false, newVariant: false, front: false, custom: false})
             expect(renders[1].target).toBe(p.backfaceTarget)
             expect(renders[1]).toMatchObject({shared: true, variant: true, newVariant: true, front: true, custom: true})
+            // the back faces have their own variants, which keep backfaces on (a stable program); the ones of the first
+            // render are never switched
+            expect(p._backVariants.size).toBe(p._variants.size)
+            for (const v of p._backVariants.values()) expect(v.backfaces).toBe(true)
+            for (const v of p._backVariants.values()) expect([...p._variants.values()]).not.toContain(v)
             expect(p.backfaceTexture).toBe(p.backfaceTarget.texture)
-            expect(p.unpackExtension.extraDefines.GBUFFER_HAS_BACKFACE()).toBe(1)
+            // not in the unpack extension that every G-buffer user registers: a shader that reads it declares its own sampler
+            expect(Object.keys(p.unpackExtension.extraUniforms)).toEqual(['tNormalDepth', 'tGBufferFlags', 'tGBufferDepthTexture'])
+            expect(Object.keys(p.unpackExtension.extraDefines).some((k: string) => /BACKFACE/.test(k))).toBe(false)
             // the pass and its materials are back as they were
             expect(pass.target()).toBe(p.target)
             expect(p.material.backfaces).toBe(false)
@@ -404,7 +410,7 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
             p.requestBackfaces('b', false)
             expect(p.rendersBackfaces).toBe(false)
             expect(p.backfaceTarget).toBeUndefined()
-            expect(p.unpackExtension.extraDefines.GBUFFER_HAS_BACKFACE()).toBeUndefined()
+            expect(p._backVariants.size).toBe(0)
             renders.length = 0
             pass.render({})
             expect(renders.length).toBe(1)
