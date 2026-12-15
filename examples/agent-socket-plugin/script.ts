@@ -19,8 +19,20 @@ import {startThreeEditor, ThreeEditor} from '../tweakpane-editor/ThreeEditor'
 const ai = new AgentSocketPlugin({
     appId: 'threepipe-agent-socket-example',
     appDescription: 'The threepipe editor with a model: the settings of every plugin, render, scene, loading and camera.',
-    // The agent may run JavaScript in this page (one script per call, with the helpers as `h` and `viewer`).
+    // The agent may run JavaScript in this page (one script per call, with the helpers as `h`, `viewer` and `THREE`).
     codeMode: true,
+    agentsMd: `## The editor
+
+- Modes: the editor shows one mode's settings at a time (\`mode()\` lists them; \`mode(name)\` switches, as the mode
+  bar does). \`outline()\` shows the current mode; \`find()\` searches every mode and marks the others' settings hidden.
+  \`set()\` works on any of them, shown or not.
+- Common settings: \`viewer/scene/background-color\`, \`viewer/scene/environment-intensity\`,
+  \`viewer/rendering/shadow-map-type\`, \`ground-plane-contact-shadows/visible\`, \`tonemapping/exposure\`,
+  \`tonemapping/saturation\`, \`bloom-plugin/bloom-pass/intensity\` (and \`threshold\`, \`radius\`). Check a path
+  with \`find()\` first: the plugins of an app decide them.
+- Shapes with parameters (box, sphere, cylinder, torus, text...): \`viewer.getPlugin('GeometryGeneratorPlugin')
+  .generateObject(type, params)\` makes a mesh (not in the scene yet: \`h.add()\` it). The types are the keys of the
+  plugin's \`generators\`; a mesh's parameters are in \`mesh.geometry.userData.generationParams\`.`,
 })
 
 const defaultModel = 'https://samples.threepipe.org/minimal/DamagedHelmet/glTF/DamagedHelmet.gltf'
@@ -30,7 +42,7 @@ const defaultModel = 'https://samples.threepipe.org/minimal/DamagedHelmet/glTF/D
 ai.agent.addHelper({
     name: 'mode',
     signature: 'mode(name?: string): string',
-    description: 'The editor shows the settings of one mode at a time (Viewer, Interaction, Post-processing, Export, ...); outline() and find() show only the current mode\'s folders. Without a name: the modes and their folders, the current one marked. With a name: switches the editor to it, as the mode bar does, and lists its folders.',
+    description: 'The editor shows the settings of one mode at a time (Viewer, Interaction, Post-processing, Export, ...): outline() shows the current mode\'s folders, find() searches all of them (the other modes\' settings marked hidden; set() works on them too). Without a name: the modes and their folders, the current one marked. With a name: switches the editor to it, as the mode bar does, and lists its folders.',
 }, (name?: string) => {
     const viewer = (window as any).viewer as ThreeEditor | undefined
     const editor = viewer?.getPlugin(TweakpaneEditorPlugin)

@@ -1,6 +1,6 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, test, vi} from 'vitest'
 import {BoxGeometry, Euler, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera2, Quaternion, Vector3} from 'threepipe'
-import {AgentSocketPlugin, cameraState, findObject, sceneOutline} from '../src'
+import {AgentSocketPlugin, agentScope, cameraState, findObject, sceneOutline} from '../src'
 import {setCamera} from '../src/threepipeHelpers'
 
 function scene() {
@@ -72,6 +72,90 @@ describe('threepipe helpers', () => {
         expect(plugin.agent.history()).toBe('#0 script: look (2 changes) (by agent)')
         await plugin.agent.undo()
         expect([light.intensity, ...camera.position.toArray()]).toEqual([1, 0, 0, 5])
+    })
+
+    test('add and remove: objects a script made go in and out of the scene as undo steps', async() => {
+        const plugin = new AgentSocketPlugin({codeMode: true})
+        plugin.agent.scope = agentScope(undefined as any)
+        const {root} = scene()
+        const modelRoot = root
+        ;(plugin as any)._viewer = {scene: {modelRoot, addObject: (o: any) => modelRoot.add(o), setDirty: () => undefined, mainCamera: new PerspectiveCamera2()}, getPlugin: () => undefined}
+        const out = await plugin.agent.run(`const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); m.name = 'Crate'; h.add(m, 'Group'); return h.scene()`, 'crate')
+        expect(String(out)).toMatch(/Crate/)
+        const crate = modelRoot.getObjectByName('Crate')!
+        expect(crate.parent?.name).toBe('Group')
+        expect(plugin.agent.history()).toBe('#0 add "Crate" (by agent)')
+        await plugin.agent.undo()
+        expect(crate.parent).toBeNull()
+        await plugin.agent.redo()
+        expect(crate.parent?.name).toBe('Group')
+        // remove, and undo puts it back at its place among its siblings
+        const group = modelRoot.getObjectByName('Group')!
+        const at = group.children.indexOf(modelRoot.getObjectByName('Box')!)
+        await plugin.agent.call('remove', ['Box'])
+        expect(modelRoot.getObjectByName('Box')).toBeUndefined()
+        await plugin.agent.undo()
+        expect(group.children.indexOf(modelRoot.getObjectByName('Box')!)).toBe(at)
+        await expect(plugin.agent.call('add', [{}])).rejects.toThrow(/give an object made with THREE/)
+        await expect(plugin.agent.call('remove', ['Nope'])).rejects.toThrow(/no object named/)
+    })
+
+    test('render: fails at once on a hidden page; leaves the selection box out, then puts it back', async() => {
+        const plugin = new AgentSocketPlugin()
+        const picking = {widgetEnabled: true}
+        let during: boolean | undefined
+        ;(plugin as any)._viewer = {
+            getPlugin: (n: string) => n === 'PickingPlugin' ? picking : undefined,
+            getScreenshotBlob: async() => { during = picking.widgetEnabled; return undefined },
+            addEventListener: () => undefined, removeEventListener: () => undefined,
+        }
+        const g = globalThis as any, doc = g.document
+        try {
+            g.document = {visibilityState: 'hidden'}
+            await expect(plugin.agent.call('render')).rejects.toThrow(/hidden/)
+            g.document = {visibilityState: 'visible'}
+            await expect(plugin.agent.call('render')).rejects.toThrow(/no image/)
+            expect(during).toBe(false)
+            expect(picking.widgetEnabled).toBe(true)
+        } finally {
+            g.document = doc
+        }
+    })
+
+    test('render: waits while frames come (a slow progressive render), fails when they stop', async() => {
+        vi.useFakeTimers()
+        try {
+            const listeners: (() => void)[] = []
+            let resolveBlob: (b: Blob) => void = () => undefined
+            const viewer = {
+                getPlugin: () => undefined,
+                getScreenshotBlob: () => new Promise<Blob>(r => { resolveBlob = r }),
+                addEventListener: (_: string, f: () => void) => listeners.push(f),
+                removeEventListener: () => undefined,
+            }
+            const plugin = new AgentSocketPlugin()
+            ;(plugin as any)._viewer = viewer
+            // frames for 15 s, then the image
+            const slow = plugin.agent.call('render')
+            for (let i = 0; i < 30; i++) { listeners.forEach(f => f()); await vi.advanceTimersByTimeAsync(500) }
+            resolveBlob(new Blob(['x'], {type: 'image/jpeg'}))
+            await expect(slow).resolves.toMatchObject({type: 'image', mimeType: 'image/jpeg'})
+            // no frames: fails after 10 s
+            const stalled = plugin.agent.call('render')
+            const check = expect(stalled).rejects.toThrow(/no frame in 10 s/)
+            await vi.advanceTimersByTimeAsync(11000)
+            await check
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+
+    test('the script scope has the viewer and THREE, threepipe\'s module', () => {
+        const viewer = {} as any
+        const scope = agentScope(viewer) as any
+        expect(scope.viewer).toBe(viewer)
+        expect(scope.THREE.Mesh).toBe(Mesh)
+        expect(typeof scope.THREE.PhysicalMaterial).toBe('function')
     })
 
     test('cameraState: plain, rounded values', () => {

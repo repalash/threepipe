@@ -11,6 +11,7 @@ import {
     UiObjectConfig,
     UndoManagerPlugin,
 } from 'threepipe'
+import * as THREE from 'threepipe'
 import {agentSocketTools, UiConfigRendererAgent} from 'uiconfig.js/agent'
 import type {AgentScriptDecision} from 'uiconfig.js/agent'
 import {AgentSocketApp, AgentSocketConnectOptions, AgentSocketLink, loadAgentSocketRuntime} from './runtime'
@@ -21,6 +22,11 @@ export interface AgentSocketPluginOptions {
     appId?: string
     /** What the app is, in a sentence or two, for the agent. */
     appDescription?: string
+    /**
+     * Text added after the plugin's own instructions for the agent, for every connection (the link and inside a chat):
+     * what this app is for, its common settings, what to do in it
+     */
+    agentsMd?: string
     /** The relay. Default `https://agentsocket.dev` */
     relay?: string
     /** Where agent-socket's runtime is loaded from when the page has none. Default `<relay>/apps/runtime.js` */
@@ -30,7 +36,10 @@ export interface AgentSocketPluginOptions {
      * of one helper per call (`ui_call`). Default false: turn it on where the agent may run any code in the app.
      */
     codeMode?: boolean
-    /** What a script sees next to `h` with {@link codeMode}. Default `{viewer}` */
+    /**
+     * What a script sees next to `h` with {@link codeMode}. Default `{viewer, THREE}`: `THREE` is threepipe's module
+     * (three.js's classes and threepipe's: `Mesh`, `BoxGeometry`, `PhysicalMaterial`, `Group`, `DirectionalLight2`...)
+     */
     scope?: Record<string, unknown>
     /** With {@link codeMode}: asked before each script, see uiconfig.js's `UiConfigRendererAgent.approveScript`. Unset, scripts run without asking. */
     approveScript?: (script: {code: string, why: string}) => boolean | AgentScriptDecision | Promise<boolean | AgentScriptDecision>
@@ -66,6 +75,11 @@ function canEval() {
     }
 }
 
+/** What a script sees next to `h` by default: the viewer, and threepipe's module as `THREE` */
+export function agentScope(viewer: ThreeViewer): Record<string, unknown> {
+    return {viewer, THREE}
+}
+
 const AGENTS_MD = `# A threepipe 3D app
 
 A 3D viewer made with threepipe (https://threepipe.org). You reach the same settings a person sees in its panels, and a
@@ -76,7 +90,12 @@ few helpers for the 3D scene:
   \`undo()\`), and the person's own changes show in \`changes()\`.
 - The scene: \`scene()\` lists the objects; \`select(name)\` shows an object's and its material's settings in the
   "Picker" folder; \`load(url)\` adds a model or a scene file; \`camera()\` reads or sets the view.
-- \`render()\` shows you what the viewer draws now, as an image. Look after a change, it is the best check.
+- Building a scene (scripts): \`THREE\` is threepipe's module, with three.js's classes and threepipe's. Make objects
+  with it and add them with \`add(object, parent?)\`, one undo step each; \`remove(name)\` takes one out:
+  \`h.add(new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.PhysicalMaterial({color: '#ff8800', roughness: 0.3})))\`.
+  Lights too (\`new THREE.DirectionalLight2(0xffffff, 2)\`), and groups (\`new THREE.Group()\`, then \`add(child, 'group name')\`).
+- \`render()\` shows you what the viewer draws now, as an image. Look after a change, it is the best check. A hidden page
+  (a background tab, a closed card) draws no frames: render() then says so instead of waiting.
 `
 
 /**
@@ -130,7 +149,7 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
 
     onAdded(viewer: ThreeViewer): void {
         super.onAdded(viewer)
-        this.agent.scope = this.options.scope ?? {viewer}
+        this.agent.scope = this.options.scope ?? agentScope(viewer)
         // One history for the person and the agent: the app's undo manager, with the agent renderer's presets
         const undo = viewer.getPlugin(UndoManagerPlugin)?.undoManager
         if (undo && undo !== this.agent.undoManager) {
@@ -233,7 +252,7 @@ export class AgentSocketPlugin extends AViewerPluginSync<AgentSocketPluginEventM
         const app = conn.app = await runtime.connect({
             appId: this.options.appId || 'threepipe',
             appDescription: this.options.appDescription,
-            agentsMd: AGENTS_MD + (options.agentsMd ? '\n' + options.agentsMd + '\n' : '') + '\n' + agentsMd,
+            agentsMd: AGENTS_MD + [this.options.agentsMd, options.agentsMd].filter(Boolean).map(t => '\n' + t + '\n').join('') + '\n' + agentsMd,
             tools,
             baseUrl: this.relay,
             boot: options.boot ?? (el => this._defaultBoot(el)),

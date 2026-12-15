@@ -69,6 +69,10 @@ export function cameraState(camera: ICamera): Record<string, unknown> {
 /** Records an undo step as the agent's (the agent renderer's `recordStep`) */
 export type RecordAgentStep = (step: {label: string, undo: () => unknown, redo: () => unknown}) => void
 
+/** How long render() waits without a frame before it gives up (a slow progressive render still draws frames) */
+const RENDER_STALL_S = 10
+const HIDDEN = 'the page draws no frames: it is hidden (a background tab or a closed card) or busy. Ask the person to show the app, then render again.'
+
 /**
  * The threepipe helpers: render, scene, select, load and camera. `viewer` is read on each call, so the helpers can be
  * added before the plugin is added to a viewer. `recordStep` records their undo steps (the camera's) as the agent's, so
@@ -84,15 +88,35 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recor
     return [{
         doc: {
             name: 'render',
-            signature: 'render(maxSize = 1024, format = "jpeg"): image',
-            description: 'What the viewer shows now, as an image at most maxSize pixels on its long side (format: jpeg, png or webp). It waits until the frame has settled (progressive rendering): a page that is off screen draws no frames, so it can wait until it shows.',
+            signature: 'render(maxSize = 1024, format = "jpeg", selection = false): image',
+            description: `What the viewer shows now, as an image at most maxSize pixels on its long side (format: jpeg, png or webp), without the selection's box (selection: true keeps it). It waits until the frame has settled (progressive rendering). A page that is hidden (a background tab, a closed card) draws no frames: render() then fails at once, or after ${RENDER_STALL_S} s without a frame, and says so.`,
         },
-        fn: async(maxSize = 1024, format = 'jpeg') => {
+        fn: async(maxSize = 1024, format = 'jpeg', selection = false) => {
             const viewer = need()
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') throw new Error(HIDDEN)
             const mimeType = 'image/' + (format === 'png' || format === 'webp' ? format : 'jpeg')
-            const blob = await viewer.getScreenshotBlob({mimeType, quality: 90})
-            if (!blob) throw new Error('the canvas gave no image')
-            return imageOf(blob, mimeType, maxSize)
+            // the selection's box is the editor's, not the scene's
+            const picking = selection ? undefined : viewer.getPlugin<PickingPlugin>('PickingPlugin')
+            const widget = picking?.widgetEnabled
+            if (picking && widget) picking.widgetEnabled = false
+            // the snapshot waits for the frame to settle, which takes many frames; it fails only when the frames stop
+            let last = Date.now(), timer: ReturnType<typeof setInterval> | undefined
+            const onFrame = () => { last = Date.now() }
+            viewer.addEventListener('postFrame', onFrame)
+            try {
+                const stalled = new Promise<never>((_, reject) => {
+                    timer = setInterval(() => {
+                        if (Date.now() - last > RENDER_STALL_S * 1000) reject(new Error(`no frame in ${RENDER_STALL_S} s: ${HIDDEN}`))
+                    }, 500)
+                })
+                const blob = await Promise.race([viewer.getScreenshotBlob({mimeType, quality: 90}), stalled])
+                if (!blob) throw new Error('the canvas gave no image')
+                return await imageOf(blob, mimeType, maxSize)
+            } finally {
+                clearInterval(timer)
+                viewer.removeEventListener('postFrame', onFrame)
+                if (picking && widget) picking.widgetEnabled = true
+            }
         },
     }, {
         doc: {
@@ -120,6 +144,63 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recor
             picking.setSelectedObject(obj)
             const label = typeof picking.uiConfig?.label === 'string' ? picking.uiConfig.label : 'Picker'
             return `Selected ${obj.name ? JSON.stringify(obj.name) : obj.uuid.slice(0, 8)} (${obj.type}). Its settings, and its material's, are in the "${label}" folder: outline("${label.toLowerCase()}", 3).`
+        },
+    }, {
+        doc: {
+            name: 'add',
+            signature: 'add(object: Object3D, parent?: string): string',
+            description: 'Adds an object a script made with THREE (a mesh: new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.PhysicalMaterial({color: "#ff0000"})), a light, a group) to the scene, or into a parent named in scene(), as one undo step. Answers with the scene.',
+        },
+        fn: (object: any, parentKey?: string) => {
+            const viewer = need()
+            if (!object?.isObject3D) throw new Error('add(object): give an object made with THREE (a Mesh, a light, a Group)')
+            const parent = parentKey ? findObject(viewer.scene.modelRoot, String(parentKey)) : undefined
+            if (parentKey && !parent) throw new Error(`no object named or with the id "${parentKey}": see scene()`)
+            const put = () => {
+                if (parent) parent.add(object)
+                else viewer.scene.addObject(object)
+                viewer.scene.setDirty({refreshScene: true})
+            }
+            const take = () => {
+                object.removeFromParent()
+                viewer.scene.setDirty({refreshScene: true})
+            }
+            put()
+            const name = object.name ? JSON.stringify(object.name) : object.type
+            ;(recordStep ?? recordOn(viewer))({label: `add ${name}`, undo: take, redo: put})
+            return sceneOutline(viewer.scene.modelRoot, 3)
+        },
+    }, {
+        doc: {
+            name: 'remove',
+            signature: 'remove(nameOrId: string): string',
+            description: 'Removes an object (by its name or id from scene()) from the scene, as one undo step: undo() puts it back where it was. Answers with the scene.',
+        },
+        fn: (key: string) => {
+            const viewer = need()
+            const object = findObject(viewer.scene.modelRoot, String(key ?? ''))
+            if (!object) throw new Error(`no object named or with the id "${key}": see scene()`)
+            const parent = object.parent
+            if (!parent) throw new Error(`"${key}" is not in the scene`)
+            const index = parent.children.indexOf(object)
+            const take = () => {
+                object.removeFromParent()
+                viewer.scene.setDirty({refreshScene: true})
+            }
+            const put = () => {
+                parent.add(object)
+                // back at its place among its siblings
+                const i = parent.children.indexOf(object)
+                if (i !== index && index >= 0 && index < parent.children.length) {
+                    parent.children.splice(i, 1)
+                    parent.children.splice(index, 0, object)
+                }
+                viewer.scene.setDirty({refreshScene: true})
+            }
+            take()
+            const name = object.name ? JSON.stringify(object.name) : object.type
+            ;(recordStep ?? recordOn(viewer))({label: `remove ${name}`, undo: put, redo: take})
+            return sceneOutline(viewer.scene.modelRoot, 3)
         },
     }, {
         doc: {
@@ -153,6 +234,11 @@ export function threepipeHelpers(getViewer: () => ThreeViewer | undefined, recor
     }]
 }
 
+/** Records an undo step on the viewer's undo manager, for helpers used without the plugin's agent */
+function recordOn(viewer: ThreeViewer): RecordAgentStep {
+    return step => viewer.getPlugin<any>('UndoManagerPlugin')?.undoManager?.record(step)
+}
+
 /** Sets the main camera's values as one undo step (`recordStep`, else the viewer's undo manager), and answers with its state */
 export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, target?: unknown, fov?: unknown, zoom?: unknown, fit?: boolean}, recordStep?: RecordAgentStep) {
     const camera = viewer.scene.mainCamera
@@ -181,9 +267,7 @@ export async function setCamera(viewer: ThreeViewer, set: {position?: unknown, t
         if (camera.isPerspectiveCamera && s.fov !== undefined) (camera as any).fov = s.fov
         camera.setView(s.view) // sets position, target, rotation and zoom, then setDirty
     }
-    const step = {label: 'camera', undo: () => apply(before), redo: () => apply(after)}
-    if (recordStep) recordStep(step)
-    else viewer.getPlugin<any>('UndoManagerPlugin')?.undoManager?.record(step)
+    ;(recordStep ?? recordOn(viewer))({label: 'camera', undo: () => apply(before), redo: () => apply(after)})
     return cameraState(camera)
 }
 
