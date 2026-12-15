@@ -11,6 +11,7 @@ import {
     getUrlQueryParam,
     IObject3D,
     ITexture,
+    LOD,
     RepeatWrapping,
     LoadingScreenPlugin,
     Mesh,
@@ -35,7 +36,9 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 // geometries and materials). RenderBatchingPlugin draws the copies of each part as one instanced draw per chunk.
 // The card's Benchmark flies a fixed path four times (batching on/off × post-processing on/off) and lists the
 // CPU, GPU and frame times, draw calls and triangles of each.
-// ?size=small|medium|large|huge (default large), ?batching=0, ?post=0
+// The trees, rocks and plants are three.js LODs of the catalog's three levels of detail (lod0, lod1, lod2; the ground
+// cover is not drawn past 160 m): RenderBatchingPlugin batches the copies of a LOD, each copy at its own level.
+// ?size=small|medium|large|huge (default large), ?batching=0, ?post=0, ?lod=0 (lod0 only, no LOD)
 
 const sizes = {
     small: 0.15,
@@ -48,6 +51,7 @@ const sizeName: SizeName = (Object.keys(sizes) as SizeName[]).find(s => s === ge
 const density = sizes[sizeName]
 const startBatching = getUrlQueryParam('batching') !== '0'
 const startPost = getUrlQueryParam('post') !== '0' && !window.TESTING
+const useLod = getUrlQueryParam('lod') !== '0'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -184,7 +188,7 @@ function forestMask(x: number, z: number) {
 
 const PROPS = 'https://files.threepipe.org/p/ssgi-worlds/props/'
 const V1 = 'https://files.threepipe.org/p/ssgi-worlds/v1/'
-const prop = (name: string) => `${PROPS}${name}/${name}-lod0.glb`
+const prop = (name: string, lod = 0) => `${PROPS}${name}/${name}-lod${lod}.glb`
 const models = {
     fir: prop('fir'), spruce: prop('spruce'), larch: prop('larch'), maple: prop('sugar_maple'), cypress: prop('bald_cypress'),
     cherry: prop('cherry'), birch: prop('birch'), oak: prop('oak'), pine: prop('pine'),
@@ -194,6 +198,18 @@ const models = {
     tower: prop('water_tower'), cart: prop('cart'), bridge: prop('plank_bridge'), car: V1 + 'covered_car.glb',
 } as const
 type ModelName = keyof typeof models
+
+/**
+ * The models drawn as LODs: the distances (m from the camera) of lod1, lod2 and, for the ground cover, of an empty
+ * level (not drawn farther away). Trees are 10 to 25 m tall, rocks 1 to 8 m, plants under 1.5 m.
+ */
+const lodDistances: Partial<Record<ModelName, number[]>> = {
+    fir: [70, 170], spruce: [70, 170], larch: [70, 170], maple: [60, 150], cypress: [60, 150], cherry: [50, 130],
+    birch: [50, 130], oak: [60, 150], pine: [70, 170],
+    boulder: [40, 110], rubble: [35, 90],
+    grass: [15, 40, 160], fern: [15, 40, 160], moss: [12, 35, 160], cattail: [15, 40, 160],
+}
+const lodCatalogName: Partial<Record<ModelName, string>> = {maple: 'sugar_maple', cypress: 'bald_cypress', rubble: 'rubble_heap', grass: 'grass_tuft', moss: 'moss_cushion'}
 
 const credits = [
     ['Trees, rocks, plants, buildings and props', 'threepipe', 'https://cloud.threepipe.org/samples', 'CC BY 4.0'],
@@ -214,7 +230,7 @@ const rng = (() => {
     }
 })()
 
-const counts = {objects: 0, meshes: 0}
+const counts = {objects: 0, meshes: 0, lods: 0}
 
 /** Copies of a model at positions: a clone each (shared geometries and materials), on the ground, turned and scaled */
 function scatter(group: Object3D, proto: IObject3D, n: number, accept: (x: number, z: number) => boolean, scale: [number, number], area = WORLD * 0.48, sink = 0) {
@@ -323,10 +339,14 @@ async function buildWorld(protos: Record<ModelName, IObject3D>) {
     }
     for (const g of [forest, rocks, plants, village]) g.traverse(o => {
         const m = o as Mesh
+        if ((o as LOD).isLOD) counts.lods++
         if (!m.isMesh) return
         m.castShadow = true
         m.receiveShadow = true
-        counts.meshes++
+        // the meshes of the finest level (a LOD draws one level at a time)
+        let level0 = true
+        for (let p: Object3D | null = o; p && p !== g; p = p.parent) if ((p.parent as LOD | null)?.isLOD && (p.parent as LOD).levels[0].object !== p) level0 = false
+        if (level0) counts.meshes++
     })
     return [forest, rocks, plants, village]
 }
@@ -538,13 +558,27 @@ async function init() {
 
     const t0 = performance.now()
     const names = Object.keys(models) as ModelName[]
-    const loaded = await Promise.all(names.map(n => viewer.load<IObject3D>(models[n], {autoScale: false, autoCenter: false})))
-    const protos = {} as Record<ModelName, IObject3D>
-    names.forEach((n, i) => {
-        const o = loaded[i]!
+    const load = async(url: string) => {
+        const o = (await viewer.load<IObject3D>(url, {autoScale: false, autoCenter: false}))!
         o.removeFromParent()
-        protos[n] = o
-    })
+        return o
+    }
+    const protos = {} as Record<ModelName, IObject3D>
+    await Promise.all(names.map(async n => {
+        const distances = useLod ? lodDistances[n] : undefined
+        if (!distances) {
+            protos[n] = await load(models[n])
+            return
+        }
+        // a LOD of the catalog's levels of detail; the last distance of the ground cover: an empty level
+        const name = lodCatalogName[n] ?? n
+        const levels = await Promise.all([0, 1, 2].map(l => load(prop(name, l))))
+        const lod = new LOD()
+        lod.name = n
+        levels.forEach((o, l) => lod.addLevel(o, l ? distances[l - 1] : 0, 0.1))
+        if (distances[2]) lod.addLevel(new Object3D(), distances[2], 0.1)
+        protos[n] = lod as any as IObject3D
+    }))
     const loadMs = performance.now() - t0
 
     const t1 = performance.now()
@@ -567,7 +601,7 @@ async function init() {
     setView('Valley')
 
     const stats = {
-        objects: counts.objects, meshes: counts.meshes, load: Math.round(loadMs), build: Math.round(buildMs), add: Math.round(addMs),
+        objects: counts.objects, meshes: counts.meshes, lods: counts.lods, load: Math.round(loadMs), build: Math.round(buildMs), add: Math.round(addMs),
     }
     ;(window as any).worldStats = stats
 
@@ -585,14 +619,20 @@ async function init() {
         .rbw-results p,.rbw-credits{font:11px/1.4 system-ui,sans-serif;margin:4px 0;opacity:.85}.rbw-credits a{color:inherit}`
     document.head.appendChild(style)
     const info = document.createElement('p')
-    info.textContent = `${stats.objects.toLocaleString()} objects, ${stats.meshes.toLocaleString()} meshes (size ${sizeName}). Loaded in ${stats.load} ms, placed in ${stats.build} ms, added in ${stats.add} ms.`
+    info.textContent = `${stats.objects.toLocaleString()} objects, ${stats.meshes.toLocaleString()} meshes (size ${sizeName}), ${
+        useLod ? `${stats.lods.toLocaleString()} of them LODs` : 'no LOD'}. Loaded in ${stats.load} ms, placed in ${stats.build} ms, added in ${stats.add} ms.`
     results.appendChild(info)
     const table = document.createElement('div')
     results.appendChild(table)
     const creditsEl = document.createElement('div')
     creditsEl.className = 'rbw-credits'
     creditsEl.innerHTML = 'Assets: ' + credits.map(([what, who, url, lic]) => `<a href="${url}" target="_blank" rel="noopener">${what}</a> by ${who}, ${lic}`).join('; ')
-    const state = {size: sizeName, frames: 60, running: false}
+    const state = {size: sizeName, lod: useLod, frames: 60, running: false}
+    const reload = (key: string, value: string) => {
+        const url = new URL(location.href)
+        url.searchParams.set(key, value)
+        location.href = url.toString()
+    }
     const showRows = (rows: BenchRow[]) => {
         const f = (x: number | undefined, d = 1) => x === undefined ? '–' : x.toFixed(d)
         table.innerHTML = `<table><tr><th></th><th>draws</th><th>tris</th><th>CPU ms</th><th>GPU ms</th><th>frame ms</th><th>fps</th></tr>${
@@ -603,14 +643,12 @@ async function init() {
     createExampleCard(viewer, {
         description: [
             'An open world assembled at runtime from separate copies of catalog models, as a level editor or a game spawns it. RenderBatchingPlugin draws the copies of each part as one instanced draw per chunk.',
+            'Trees, rocks and plants are three.js LODs of the catalog\'s three levels of detail: each copy is drawn at its own level, in the batch of that level.',
             'Benchmark flies the same path four times, with batching and post-processing (SSAO, SSR, bloom, TAA) on and off.',
         ],
         actions: [
-            {type: 'dropdown', label: 'Size', property: [state, 'size'], children: Object.keys(sizes).map(s => ({label: s, value: s})), onChange: () => {
-                const url = new URL(location.href)
-                url.searchParams.set('size', state.size)
-                location.href = url.toString()
-            }},
+            {type: 'dropdown', label: 'Size', property: [state, 'size'], children: Object.keys(sizes).map(s => ({label: s, value: s})), onChange: () => reload('size', state.size)},
+            {type: 'checkbox', label: 'LOD (reload)', property: [state, 'lod'], onChange: () => reload('lod', state.lod ? '1' : '0')},
             {type: 'checkbox', label: 'Batching', property: [batching, 'enabled']},
             {type: 'checkbox', label: 'Post-processing', property: [postState, 'on'], onChange: () => setPost(postState.on)},
             {type: 'folder', label: 'Views', children: (Object.keys(views) as ViewName[]).map(v => ({type: 'button', label: v, value: () => setView(v)}))},

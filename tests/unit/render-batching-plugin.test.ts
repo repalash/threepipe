@@ -6,7 +6,7 @@
  * object with `drawnBy`) is checked in the render-batching example.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
-import {Box3, BufferAttribute, BufferGeometry, EventDispatcher, Matrix4, Mesh, Object3D} from 'three'
+import {Box3, BufferAttribute, BufferGeometry, EventDispatcher, LOD, Matrix4, Mesh, Object3D, PerspectiveCamera} from 'three'
 
 let tp: typeof import('threepipe')
 const timeout = 60_000
@@ -26,6 +26,7 @@ function makeViewer() {
     const modelRoot = new Object3D()
     scene.add(modelRoot)
     scene.modelRoot = modelRoot
+    scene.mainCamera = new PerspectiveCamera()
     scene.getModelBounds = () => new Box3().setFromObject(modelRoot)
     const sceneEvents = new EventDispatcher<any>()
     scene.addEventListener = sceneEvents.addEventListener.bind(sceneEvents)
@@ -368,5 +369,193 @@ describe('RenderBatchingPlugin', {timeout}, () => {
         expect(p.root.children.length).toBe(0)
         // the meshes keep their geometry and material
         expect(meshes.every(o => o.geometry === g && o.material === m)).toBe(true)
+    })
+})
+
+/** A tree with three levels: two meshes, one mesh, nothing (past the last distance) */
+function lodTree(x: number, z: number, geo: BufferGeometry[], mat: any[], hysteresis = 0.1) {
+    const lod = new LOD()
+    lod.position.set(x, 0, z)
+    const l0 = new Object3D()
+    l0.add(new Mesh(geo[0], mat[0]), new Mesh(geo[1], mat[1]))
+    l0.children[1].position.y = 2
+    lod.addLevel(l0, 0, hysteresis)
+    lod.addLevel(new Mesh(geo[2], mat[0]), 20, hysteresis)
+    lod.addLevel(new Object3D(), 50, hysteresis)
+    return lod
+}
+
+/** The instance matrices of the first count instances of an InstancedMesh, as strings, sorted */
+function instances(mesh: any) {
+    const out: string[] = []
+    const m = new Matrix4()
+    for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, m)
+        out.push(m.elements.map((v: number) => v.toFixed(3)).join(','))
+    }
+    return out.sort()
+}
+
+describe('RenderBatchingPlugin LOD batches', {timeout}, () => {
+    const geo = () => [triangleGeometry(), triangleGeometry(), triangleGeometry()]
+    const mat = () => [new tp.PhysicalMaterial(), new tp.PhysicalMaterial()]
+
+    test('copies of a LOD form one LOD batch: a mesh per level part; the LOD is skipped by the renderer', () => {
+        const {viewer, modelRoot} = makeViewer()
+        const g = geo(), m = mat()
+        const trees = [0, 1, 2, 3, 4].map(i => lodTree(i * 10, 0, g, m))
+        modelRoot.add(...trees)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        expect(p.batchCount).toBe(1)
+        expect(p.batchedLodCount).toBe(5)
+        expect(p.batchedCount).toBe(0) // no mesh batch: the levels are not batched one by one
+        const b = p._lodBatches[0]
+        expect(b.levels.map((l: any) => l.parts.length)).toEqual([2, 1, 0])
+        for (const t of trees) {
+            const parts = [t.levels[0].object.children[0], t.levels[0].object.children[1], t.levels[1].object]
+            expect(parts.map(o => o.drawnBy)).toEqual([b.levels[0].parts[0], b.levels[0].parts[1], b.levels[1].parts[0]])
+        }
+        expect(p.getBatch(trees[2].levels[1].object)).toBe(b.levels[1].parts[0])
+        // all the model is drawn by the batches: the model root is skipped, LODs included
+        expect(modelRoot.proxiedSubtree).toBe(true)
+        // another object makes the LODs the marked subtrees
+        modelRoot.add(mesh(triangleGeometry(), m[0]))
+        step(p, viewer)
+        expect(modelRoot.proxiedSubtree).toBe(false)
+        expect(trees.every(t => t.proxiedSubtree)).toBe(true)
+    })
+
+    test('each copy is at the level LOD.update picks (hysteresis included), and the instances are the meshes of the copies at that level', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = geo(), m = mat()
+        const trees: LOD[] = []
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) trees.push(lodTree(i * 12, j * 12, g, m, 0.15))
+        // a reference copy of each, updated by three.js
+        const refs = trees.map(t => {
+            const r = lodTree(t.position.x, t.position.z, g, m, 0.15)
+            r.updateMatrixWorld(true)
+            return r
+        })
+        modelRoot.add(...trees)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        const b = p._lodBatches[0]
+        const camera = scene.mainCamera as PerspectiveCamera
+        // a path in and out, past each distance both ways, and a zoom
+        const path: [number, number, number, number][] = []
+        for (let k = 0; k <= 60; k++) path.push([-60 + k * 3, 4, 30, 1])
+        for (let k = 0; k <= 60; k++) path.push([120 - k * 3, 4, 30 + Math.sin(k / 5) * 40, k > 40 ? 2 : 1])
+        let moves = 0
+        for (const [x, y, z, zoom] of path) {
+            camera.position.set(x, y, z)
+            camera.zoom = zoom
+            camera.updateMatrixWorld(true)
+            const before = Array.from(b.level)
+            p._sync()
+            refs.forEach(r => r.update(camera))
+            trees.forEach((t, i) => {
+                expect(b.level[i]).toBe(refs[i].getCurrentLevel())
+                // the copy is left as LOD.update leaves it
+                expect(t.getCurrentLevel()).toBe(refs[i].getCurrentLevel())
+                expect(t.levels.map(l => l.object.visible)).toEqual(refs[i].levels.map(l => l.object.visible))
+            })
+            moves += before.filter((l, i) => l !== b.level[i]).length
+            // the instances of each level part: the world matrices of that part of the copies at the level
+            b.levels.forEach((lv: any, l: number) => lv.parts.forEach((part: any, k: number) => {
+                const at = trees.filter((_, i) => b.level[i] === l)
+                expect(part.count).toBe(at.length)
+                expect(part.visible).toBe(at.length > 0)
+                const want = at.map((_, n) => b.parts[trees.indexOf(at[n])][l][k].matrixWorld.elements.map((v: number) => v.toFixed(3)).join(',')).sort()
+                expect(instances(part)).toEqual(want)
+            }))
+        }
+        expect(moves).toBeGreaterThan(36) // the path changed levels many times
+    })
+
+    test('a level change uploads only the instances that changed', () => {
+        const {viewer, modelRoot, scene} = makeViewer()
+        const g = geo(), m = mat()
+        const trees = Array.from({length: 40}, (_, i) => lodTree(i * 100, 0, g, m, 0))
+        modelRoot.add(...trees)
+        const p = makePlugin(viewer)
+        step(p, viewer) // the camera at the origin: tree 0 at level 0, the others past 50: the empty level
+        const b = p._lodBatches[0]
+        expect(b.levels[0].parts[0].count).toBe(1)
+        expect(b.levels[2].slots.length).toBe(39)
+        const part = b.levels[1].parts[0]
+        const camera = scene.mainCamera as PerspectiveCamera
+        // tree 20 at 30: level 1
+        camera.position.set(2000 + 30, 0, 0)
+        camera.updateMatrixWorld(true)
+        const version = part.instanceMatrix.version
+        let ranges: any[] = []
+        const add = part.instanceMatrix.addUpdateRange.bind(part.instanceMatrix)
+        part.instanceMatrix.addUpdateRange = (start: number, count: number) => {
+            ranges.push({start, count})
+            add(start, count)
+        }
+        p._sync()
+        expect(b.level[20]).toBe(1)
+        expect(part.count).toBe(1)
+        expect(part.instanceMatrix.version).toBe(version + 1)
+        expect(ranges).toEqual([{start: 0, count: 16}])
+        // nothing changes: nothing uploaded
+        ranges = []
+        p._sync()
+        expect(part.instanceMatrix.version).toBe(version + 1)
+        expect(ranges).toEqual([])
+        // a moved copy: its instance only, and the bounds follow
+        trees[20].position.y = 5
+        viewer.scene.updateMatrixWorld(true)
+        p._sync()
+        expect(ranges).toEqual([{start: 0, count: 16}])
+        expect(part.boundingBox.max.y).toBeGreaterThan(5)
+    })
+
+    test('a LOD that cannot be batched keeps its meshes: none of them is batched one by one', () => {
+        const {viewer, modelRoot} = makeViewer()
+        const g = geo(), m = mat()
+        const trees = [0, 1, 2].map(i => lodTree(i * 10, 0, g, m))
+        const glass = new tp.PhysicalMaterial({transparent: true, opacity: 0.5})
+        ;(trees[0].levels[1].object as Mesh).material = glass
+        const manual = lodTree(40, 0, g, m)
+        manual.autoUpdate = false // a plain group: its visible meshes are batched as meshes
+        modelRoot.add(...trees, manual)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        expect(p.batchedLodCount).toBe(2)
+        trees[0].traverse(o => expect(o.drawnBy ?? null).toBe(null))
+        expect(trees[0].proxiedSubtree).toBe(false)
+        // the meshes of the manual LOD: no other mesh has their key (those of the copies are in the LOD batch)
+        manual.traverse(o => expect(o.drawnBy ?? null).toBe(null))
+        // a copy that turns autoUpdate off leaves its batch
+        trees[1].autoUpdate = false
+        p._sync()
+        expect(p._needsCheck).toBe(true)
+        step(p, viewer)
+        expect(p.batchedLodCount).toBe(0) // one copy left: below minInstances
+        // the two manual LODs now batch their visible meshes as meshes: trees[1] is at level 0 (as the batch left it),
+        // the manual one shows all its levels
+        const l0 = (t: LOD) => t.levels[0].object.children
+        expect(l0(manual).every((o, k) => !!o.drawnBy && o.drawnBy === l0(trees[1])[k].drawnBy)).toBe(true)
+        expect(trees[1].levels[1].object.visible).toBe(false)
+        expect(manual.levels[1].object.drawnBy ?? null).toBe(null) // alone
+    })
+
+    test('removed: no batch, no drawnBy, the copies are drawn by the LOD again', () => {
+        const {viewer, modelRoot} = makeViewer()
+        const g = geo(), m = mat()
+        const trees = [0, 1, 2].map(i => lodTree(i * 10, 0, g, m))
+        modelRoot.add(...trees)
+        const p = makePlugin(viewer)
+        step(p, viewer)
+        expect(p.batchedLodCount).toBe(3)
+        p.onRemove(viewer)
+        for (const t of trees) t.traverse(o => {
+            expect(o.drawnBy ?? null).toBe(null)
+            expect(o.proxiedSubtree).toBe(false)
+        })
+        expect(p.root.children.length).toBe(0)
     })
 })

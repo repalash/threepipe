@@ -2816,16 +2816,29 @@ test('render-batching-world', async({page}, testInfo) => {
     const state = () => page.evaluate(() => {
         const v = (window as any).threeViewers[0]
         const p = v.getPlugin('RenderBatchingPlugin')
-        let marked = 0
-        v.scene.modelRoot.traverse((o: any) => { if (o.proxiedSubtree) marked++ })
-        return {stats: (window as any).worldStats, batches: p.batchCount, batched: p.batchedCount, marked}
+        let marked = 0, meshes = 0, batched = 0, lodsAtLevel1 = 0, lods = 0
+        v.scene.modelRoot.traverse((o: any) => {
+            if (o.proxiedSubtree) marked++
+            if (o.isLOD) {
+                lods++
+                if (o.getCurrentLevel() === 1) lodsAtLevel1++
+            }
+            if (!o.isMesh) return
+            meshes++
+            if (o.drawnBy) batched++
+        })
+        return {stats: (window as any).worldStats, batches: p.batchCount, batchedLods: p.batchedLodCount, meshes, batched, marked, lods, lodsAtLevel1}
     })
     const s = await state()
     expect(s.stats.objects).toBeGreaterThan(1500)
     expect(s.stats.meshes).toBeGreaterThan(3000)
-    // nearly every mesh is drawn by a batch (the terrain, the lake and single copies are not)
-    expect(s.batched / s.stats.meshes).toBeGreaterThan(0.95)
+    // nearly every mesh (of every level of the LODs) is drawn by a batch (the terrain, the lake and single copies are not)
+    expect(s.batched / s.meshes).toBeGreaterThan(0.95)
     expect(s.batches).toBeGreaterThan(0)
+    // the trees, rocks and plants are LODs of the catalog's levels, batched by level; from the valley view some are at lod1
+    expect(s.stats.lods).toBeGreaterThan(1500)
+    expect(s.batchedLods / s.stats.lods).toBeGreaterThan(0.95)
+    expect(s.lodsAtLevel1).toBeGreaterThan(0)
     // the placed copies are skipped whole by the renderer
     expect(s.marked).toBeGreaterThan(0)
     // the draws of one render, counted where three.js counts them

@@ -1,4 +1,4 @@
-import {Box3, BufferGeometry, DynamicDrawUsage, InstancedMesh, Matrix4, Object3D, Sphere, Vector3} from 'three'
+import {Box3, BufferGeometry, Camera, DynamicDrawUsage, InstancedMesh, LOD, Matrix4, Object3D, Sphere, Vector3} from 'three'
 import {onChange, serialize} from 'ts-browser-helpers'
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiToggle} from 'uiconfig.js'
 import {AViewerPluginEventMap, AViewerPluginSync, ThreeViewer} from '../../viewer'
@@ -14,7 +14,7 @@ export type RenderBatchingChunkMode = 'auto' | 'fixed' | 'none'
 
 export interface RenderBatchingPluginEventMap extends AViewerPluginEventMap {
     /** The batches were built again (a change in the scene, the selection or the settings) */
-    rebuild: {batches: number, objects: number}
+    rebuild: {batches: number, objects: number, lods: number}
 }
 
 interface ChunkGrid {
@@ -34,9 +34,52 @@ interface Batch {
     last: Float64Array
 }
 
+/** A level of a {@link LodBatch}: one `InstancedMesh` per mesh (part) of the level, and the copies shown at it */
+interface LodLevel {
+    parts: InstancedMesh[]
+    mirrored: boolean[]
+    /** The copies (indices in {@link LodBatch.lods}) at this level, in instance order */
+    slots: number[]
+    /** The instances written since the last upload; dirtyMax < dirtyMin: none */
+    dirtyMin: number
+    dirtyMax: number
+}
+
+/**
+ * Copies of a `LOD` with the same levels (the same meshes, by geometry, material and flags): each copy picks its level
+ * as `LOD.update` does, and the instances of a level are the copies at that level.
+ */
+interface LodBatch {
+    key: string
+    lods: LOD[]
+    /** The meshes of each copy: [copy][level][part] */
+    parts: IObject3D[][][]
+    levels: LodLevel[]
+    /** The level of each copy; -1: not picked yet */
+    level: Int32Array
+    /** The instance of each copy in its level */
+    slot: Int32Array
+    /** The world matrices of the parts of each copy at its level, {@link maxParts} × 16 numbers per copy */
+    last: Float64Array
+    maxParts: number
+    /** The bounds of the levels need to be computed again (a copy moved) */
+    boundsDirty: boolean
+}
+
+export interface RenderBatchingGroups {
+    /** Meshes by key */
+    meshes: Map<string, IObject3D[]>
+    /** LOD copies by key, and the meshes of each level of each copy */
+    lods: Map<string, {lods: LOD[], parts: IObject3D[][][]}>
+}
+
 const mirror = new Matrix4().makeScale(-1, 1, 1)
 const tempMatrix = new Matrix4()
 const tempSphere = new Sphere()
+const tempBox = new Box3()
+const tempBox2 = new Box3()
+const tempVec = new Vector3()
+const cameraPos = new Vector3()
 
 /**
  * Render Batching Plugin
@@ -57,6 +100,14 @@ const tempSphere = new Sphere()
  *   `userData.batchDisabled` is not set. At least {@link minInstances} such meshes with the same key form a batch.
  * - The key: the material, the geometry, whether the mesh is mirrored (a negative scale), `castShadow`,
  *   `receiveShadow`, `renderOrder`, the layers, `frustumCulled` and the chunk.
+ * - Copies of a three.js `LOD` (with `autoUpdate`, two levels or more) whose levels have the same meshes form an LOD
+ *   batch: one `InstancedMesh` per mesh of each level, per chunk (by the position of the LOD). Each copy picks its level
+ *   from its distance to the main camera as `LOD.update` does (its own distances and hysteresis), and is an instance of
+ *   the meshes of that level; a copy that changes level moves to the other level's instances, and only the instances
+ *   that changed are uploaded. A level may be empty (an `Object3D` with no meshes: the copy is not drawn there). The
+ *   copies keep `getCurrentLevel()` and the visibility of their levels as `LOD.update` sets them. The meshes of a LOD
+ *   that cannot be batched (a level with a light, a hidden or selected part, a mesh that is not batchable, ...) are left
+ *   alone: the LOD shows and hides them every frame.
  * - GPU picking draws the meshes themselves (`renderer.userData.drawProxiedObjects`).
  * - A subtree that the batches draw whole (a placed copy of a model) is marked `proxiedSubtree`: the renderer, the shadow
  *   maps and the G-buffer pass skip it instead of walking each of its objects.
@@ -106,10 +157,18 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     @onChange(RenderBatchingPlugin.prototype.refresh)
         chunksPerAxis = 4
 
-    /** The number of batches */
+    /** The number of batches (an LOD batch counts once) */
     @uiNumber('Batches', {readOnly: true, stepSize: 1})
     get batchCount() {
-        return this._batches.length
+        return this._batches.length + this._lodBatches.length
+    }
+
+    /** The number of `LOD` copies drawn by the LOD batches */
+    @uiNumber('Batched LODs', {readOnly: true, stepSize: 1})
+    get batchedLodCount() {
+        let n = 0
+        for (const b of this._lodBatches) n += b.lods.length
+        return n
     }
 
     /** The number of meshes drawn by the batches */
@@ -124,6 +183,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     readonly root = new Object3D()
 
     private _batches: Batch[] = []
+    private _lodBatches: LodBatch[] = []
     /** A change was seen: compare the groups with the batches before the next render */
     private _needsCheck = true
     private _warned = false
@@ -147,7 +207,9 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     /** The batch that draws an object, if any */
     getBatch(object: IObject3D): InstancedMesh | undefined {
         const b = object.drawnBy as InstancedMesh | null | undefined
-        return b && this._batches.some(x => x.mesh === b) ? b : undefined
+        if (!b) return undefined
+        if (this._batches.some(x => x.mesh === b)) return b
+        return this._lodBatches.some(x => x.levels.some(l => l.parts.includes(b))) ? b : undefined
     }
 
     onAdded(viewer: ThreeViewer) {
@@ -220,7 +282,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         const viewer = this._viewer
         if (!viewer) return
         if (this.isDisabled() || !RenderBatchingPlugin.supported) {
-            if (this._batches.length) this._clear()
+            if (this._batches.length || this._lodBatches.length) this._clear()
             if (!this.isDisabled() && !this._warned) {
                 this._warned = true
                 viewer.console.warn('RenderBatchingPlugin: this three.js has no Object3D.drawnBy (three-modded 0.168.10011 or newer); nothing is batched')
@@ -236,27 +298,83 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         this._syncPending = true
     }
 
-    /** The meshes to batch, by key, in scene order. A key with too few meshes is left out. */
-    protected _groups(): Map<string, IObject3D[]> {
+    /** The meshes and the LOD copies to batch, by key, in scene order. A key with too few is left out. */
+    protected _groups(): RenderBatchingGroups {
         const viewer = this._viewer!
         const excluded = new Set<Object3D>()
         const picking = viewer.getPlugin<AViewerPluginSync & {getSelectedObjects?: () => any[]}>('Picking')
         for (const s of picking?.getSelectedObjects?.() ?? []) if (s?.isObject3D) (s as Object3D).traverse(o => excluded.add(o))
         const grid = this._grid()
-        const groups = new Map<string, IObject3D[]>()
+        const meshes = new Map<string, IObject3D[]>()
+        const lods: RenderBatchingGroups['lods'] = new Map()
         const visit = (o: IObject3D) => {
             if (!o.visible) return
+            if (RenderBatchingPlugin._isAutoLod(o)) {
+                // the LOD shows and hides its levels every frame (no event): its meshes are never batched one by one
+                const lod = o as any as LOD
+                const parts = excluded.has(lod) ? undefined : this._lodParts(lod, excluded)
+                if (parts) {
+                    const key = this._lodKey(lod, parts, grid)
+                    let g = lods.get(key)
+                    if (!g) lods.set(key, g = {lods: [], parts: []})
+                    g.lods.push(lod)
+                    g.parts.push(parts)
+                }
+                return
+            }
             if (!excluded.has(o) && this._isBatchable(o)) {
                 const key = this._key(o, grid)
-                let g = groups.get(key)
-                if (!g) groups.set(key, g = [])
+                let g = meshes.get(key)
+                if (!g) meshes.set(key, g = [])
                 g.push(o)
             }
             for (const c of o.children) visit(c as IObject3D)
         }
         visit(viewer.scene.modelRoot)
-        for (const [key, g] of groups) if (g.length < Math.max(2, this.minInstances)) groups.delete(key)
-        return groups
+        const min = Math.max(2, this.minInstances)
+        for (const [key, g] of meshes) if (g.length < min) meshes.delete(key)
+        for (const [key, g] of lods) if (g.lods.length < min) lods.delete(key)
+        return {meshes, lods}
+    }
+
+    /** A LOD that picks its level every frame: `autoUpdate` and two levels or more */
+    private static _isAutoLod(o: Object3D) {
+        return !!(o as LOD).isLOD && (o as LOD).autoUpdate && (o as LOD).levels.length > 1
+    }
+
+    /**
+     * The meshes of each level of a LOD, in scene order, or undefined when it cannot be batched: its children are its
+     * levels, and each level holds only batchable meshes (not selected) and plain objects, all visible (the visibility
+     * of a level itself is the LOD's).
+     */
+    protected _lodParts(lod: LOD, excluded: Set<Object3D>): IObject3D[][] | undefined {
+        if (lod.children.length !== lod.levels.length) return undefined
+        const levels: IObject3D[][] = []
+        for (const level of lod.levels) {
+            if (level.object.parent !== lod) return undefined
+            const parts: IObject3D[] = []
+            let ok = true
+            const visit = (o: IObject3D, isLevel: boolean) => {
+                if (!ok) return
+                const a = o as any
+                if (excluded.has(o) || !isLevel && !o.visible || a.isLight || a.isCamera || a.isLOD || a.isLine || a.isPoints || a.isSprite || o.isDrawProxy) ok = false
+                else if (o.isMesh) {
+                    if (this._isBatchable(o)) parts.push(o)
+                    else ok = false
+                }
+                for (const c of o.children) visit(c as IObject3D, false)
+            }
+            visit(level.object as IObject3D, true)
+            if (!ok) return undefined
+            levels.push(parts)
+        }
+        return levels
+    }
+
+    /** The key of a LOD copy: the meshes of each level (as {@link _key}, without the chunk), and the chunk of the LOD */
+    protected _lodKey(lod: LOD, parts: IObject3D[][], grid?: ChunkGrid): string {
+        const levels = parts.map(level => level.map(o => this._key(o)).join(';'))
+        return ['lod', grid ? this._cell(tempVec.setFromMatrixPosition(lod.matrixWorld), grid) : '', ...levels].join('/')
     }
 
     /** Whether a mesh can be drawn by a batch, see {@link RenderBatchingPlugin} */
@@ -278,16 +396,20 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         if (grid) {
             const g = o.geometry as BufferGeometry
             if (!g.boundingSphere) g.computeBoundingSphere()
-            const c = tempSphere.copy(g.boundingSphere!).applyMatrix4(o.matrixWorld).center
-            const cell = (v: number, min: number) => {
-                const i = Math.floor((v - min) / grid.size)
-                return grid.cells > 0 ? Math.min(Math.max(i, 0), grid.cells - 1) : i
-            }
-            chunk = cell(c.x, grid.origin.x) + ',' + cell(c.y, grid.origin.y) + ',' + cell(c.z, grid.origin.z)
+            chunk = this._cell(tempSphere.copy(g.boundingSphere!).applyMatrix4(o.matrixWorld).center, grid)
         }
         const m = o.material as IMaterial
         return [m.uuid, o.geometry!.uuid, o.matrixWorld.determinant() < 0 ? 'm' : '', o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0,
             o.renderOrder, o.layers.mask, o.frustumCulled ? 1 : 0, chunk].join('|')
+    }
+
+    /** The chunk cell of a point */
+    protected _cell(c: Vector3, grid: ChunkGrid): string {
+        const cell = (v: number, min: number) => {
+            const i = Math.floor((v - min) / grid.size)
+            return grid.cells > 0 ? Math.min(Math.max(i, 0), grid.cells - 1) : i
+        }
+        return cell(c.x, grid.origin.x) + ',' + cell(c.y, grid.origin.y) + ',' + cell(c.z, grid.origin.z)
     }
 
     /**
@@ -306,26 +428,38 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     }
 
     /** Builds the batches of the groups that are not batched as they are yet, and removes the others */
-    protected _build(groups: Map<string, IObject3D[]>) {
+    protected _build(groups: RenderBatchingGroups) {
         const keep: Batch[] = []
         for (const b of this._batches) {
-            const g = groups.get(b.key)
+            const g = groups.meshes.get(b.key)
             if (g && g.length === b.members.length && g.every((o, i) => o === b.members[i]) && g.every(o => o.drawnBy === b.mesh)) {
                 keep.push(b)
-                groups.delete(b.key)
+                groups.meshes.delete(b.key)
             } else this._removeBatch(b)
         }
         this._batches = keep
-        for (const [key, members] of groups) this._batches.push(this._makeBatch(key, members))
+        for (const [key, members] of groups.meshes) this._batches.push(this._makeBatch(key, members))
+        const keepLods: LodBatch[] = []
+        for (const b of this._lodBatches) {
+            const g = groups.lods.get(b.key)
+            if (g && g.lods.length === b.lods.length && g.lods.every((o, i) => o === b.lods[i]) &&
+                g.parts.every((levels, i) => levels.every((parts, l) => parts.length === b.parts[i][l].length &&
+                    parts.every((o, k) => o === b.parts[i][l][k] && o.drawnBy === b.levels[l].parts[k])))) {
+                keepLods.push(b)
+                groups.lods.delete(b.key)
+            } else this._removeLodBatch(b)
+        }
+        this._lodBatches = keepLods
+        for (const [key, g] of groups.lods) this._lodBatches.push(this._makeLodBatch(key, g.lods, g.parts))
         this._markSubtrees()
-        this.dispatchEvent({type: 'rebuild', batches: this._batches.length, objects: this.batchedCount})
+        this.dispatchEvent({type: 'rebuild', batches: this.batchCount, objects: this.batchedCount, lods: this.batchedLodCount})
         this.uiConfig?.uiRefresh?.(true, 'postFrame')
     }
 
-    protected _makeBatch(key: string, members: IObject3D[]): Batch {
-        const first = members[0]
-        const mesh = new InstancedMesh(first.geometry as BufferGeometry, first.material as IMaterial, members.length)
-        mesh.name = `${first.name || 'Mesh'} ×${members.length}`
+    /** An `InstancedMesh` that draws copies of a mesh (with its flags); a mirrored one carries the mirror */
+    protected _makeProxy(first: IObject3D, count: number, mirrored: boolean): InstancedMesh {
+        const mesh = new InstancedMesh(first.geometry as BufferGeometry, first.material as IMaterial, count)
+        mesh.name = `${first.name || 'Mesh'} ×${count}`
         ;(mesh as InstancedMesh & Pick<IObject3D, 'isDrawProxy'>).isDrawProxy = true
         mesh.castShadow = first.castShadow
         mesh.receiveShadow = first.receiveShadow
@@ -335,9 +469,15 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         mesh.instanceMatrix.setUsage(DynamicDrawUsage)
         // a mirrored group: the batch carries the mirror, so three.js flips the winding for it (from its matrixWorld),
         // and each instance is the mirror (its own inverse) times the mesh's world matrix
-        const mirrored = first.matrixWorld.determinant() < 0
         mesh.matrixAutoUpdate = false
         if (mirrored) mesh.matrix.copy(mirror)
+        return mesh
+    }
+
+    protected _makeBatch(key: string, members: IObject3D[]): Batch {
+        const first = members[0]
+        const mirrored = first.matrixWorld.determinant() < 0
+        const mesh = this._makeProxy(first, members.length, mirrored)
         const batch: Batch = {key, mesh, members, mirrored, last: new Float64Array(members.length * 16)}
         for (let i = 0; i < members.length; i++) {
             this._setInstance(batch, i)
@@ -383,6 +523,184 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
                 b.mesh.boundingBox = null
             }
         }
+        this._syncLods()
+    }
+
+    protected _makeLodBatch(key: string, lods: LOD[], parts: IObject3D[][][]): LodBatch {
+        const n = lods.length
+        const name = lods[0].name || 'LOD'
+        let maxParts = 0
+        const levels = parts[0].map((first, l): LodLevel => {
+            maxParts = Math.max(maxParts, first.length)
+            const mirrored = first.map(o => o.matrixWorld.determinant() < 0)
+            const meshes = first.map((o, k) => {
+                const mesh = this._makeProxy(o, n, mirrored[k])
+                mesh.name = `${name} L${l} ${o.name || 'Mesh'} ×${n}`
+                // no copy is at this level until the first sync
+                mesh.count = 0
+                mesh.visible = false
+                this.root.add(mesh)
+                mesh.updateMatrixWorld(true)
+                return mesh
+            })
+            return {parts: meshes, mirrored, slots: [], dirtyMin: Infinity, dirtyMax: -1}
+        })
+        const batch: LodBatch = {
+            key, lods, parts, levels, maxParts,
+            level: new Int32Array(n).fill(-1),
+            slot: new Int32Array(n),
+            last: new Float64Array(n * maxParts * 16),
+            boundsDirty: false,
+        }
+        for (let i = 0; i < n; i++) for (let l = 0; l < levels.length; l++) {
+            const p = parts[i][l]
+            for (let k = 0; k < p.length; k++) p[k].drawnBy = levels[l].parts[k]
+        }
+        this._lodBounds(batch)
+        return batch
+    }
+
+    /**
+     * The level a LOD copy is at: as `LOD.update`, the last level whose distance the copy is at or past, a level's
+     * distance less its hysteresis when the copy is at that level now (before the first pick: when that level is visible)
+     */
+    protected _pickLevel(lod: LOD, distance: number, current: number): number {
+        const levels = lod.levels
+        let i = 1
+        for (; i < levels.length; i++) {
+            let d = levels[i].distance
+            if (current < 0 ? levels[i].object.visible : i === current) d -= d * levels[i].hysteresis
+            if (distance < d) break
+        }
+        return i - 1
+    }
+
+    /** Each LOD copy picks its level from its distance to the main camera, and the instances follow the copies */
+    protected _syncLods() {
+        if (!this._lodBatches.length) return
+        const camera = this._viewer?.scene.mainCamera as Camera | undefined
+        if (!camera) return
+        camera.getWorldPosition(cameraPos)
+        const zoom = (camera as any).zoom || 1
+        for (const b of this._lodBatches) {
+            for (let i = 0; i < b.lods.length; i++) {
+                const lod = b.lods[i]
+                // levels the user shows and hides: the LOD is a plain group, its meshes are batched one by one
+                if (!lod.autoUpdate || lod.levels.length !== b.levels.length) {
+                    this.refresh()
+                    continue
+                }
+                const current = b.level[i]
+                const level = this._pickLevel(lod, tempVec.setFromMatrixPosition(lod.matrixWorld).distanceTo(cameraPos) / zoom, current)
+                if (level !== current) {
+                    if (current >= 0) this._removeSlot(b, current, i)
+                    this._addSlot(b, level, i)
+                    // what LOD.update leaves: only the current level is visible
+                    const levels = lod.levels
+                    for (let j = 0; j < levels.length; j++) levels[j].object.visible = j === level
+                    ;(lod as any)._currentLevel = level
+                } else if (this._moved(b, i)) {
+                    const lv = b.levels[level]
+                    const parts = b.parts[i][level]
+                    if (parts.some((o, k) => (o.matrixWorld.determinant() < 0) !== lv.mirrored[k])) {
+                        this.refresh()
+                        continue
+                    }
+                    this._writeSlot(b, level, b.slot[i], i)
+                    b.boundsDirty = true
+                }
+            }
+            for (const lv of b.levels) {
+                if (lv.dirtyMax >= lv.dirtyMin) for (const p of lv.parts) {
+                    p.instanceMatrix.addUpdateRange(lv.dirtyMin * 16, (lv.dirtyMax - lv.dirtyMin + 1) * 16)
+                    p.instanceMatrix.needsUpdate = true
+                }
+                lv.dirtyMin = Infinity
+                lv.dirtyMax = -1
+                const count = lv.slots.length
+                for (const p of lv.parts) {
+                    p.count = count
+                    p.visible = count > 0
+                }
+            }
+            if (b.boundsDirty) {
+                b.boundsDirty = false
+                this._lodBounds(b)
+            }
+        }
+    }
+
+    /** Whether a meshes of a LOD copy, at its level, moved since their instances were written */
+    private _moved(b: LodBatch, i: number) {
+        const parts = b.parts[i][b.level[i]]
+        const last = b.last
+        for (let k = 0; k < parts.length; k++) {
+            const e = parts[k].matrixWorld.elements
+            const o = (i * b.maxParts + k) * 16
+            for (let j = 0; j < 16; j++) if (e[j] !== last[o + j]) return true
+        }
+        return false
+    }
+
+    /** Writes the instances of a copy at a slot of its level */
+    private _writeSlot(b: LodBatch, l: number, s: number, i: number) {
+        const lv = b.levels[l]
+        const parts = b.parts[i][l]
+        for (let k = 0; k < parts.length; k++) {
+            const world = parts[k].matrixWorld
+            b.last.set(world.elements, (i * b.maxParts + k) * 16)
+            tempMatrix.copy(world)
+            if (lv.mirrored[k]) tempMatrix.premultiply(mirror)
+            lv.parts[k].setMatrixAt(s, tempMatrix)
+        }
+        if (s < lv.dirtyMin) lv.dirtyMin = s
+        if (s > lv.dirtyMax) lv.dirtyMax = s
+    }
+
+    private _addSlot(b: LodBatch, l: number, i: number) {
+        const lv = b.levels[l]
+        const s = lv.slots.length
+        lv.slots.push(i)
+        b.slot[i] = s
+        b.level[i] = l
+        this._writeSlot(b, l, s, i)
+    }
+
+    /** Takes a copy out of a level: the copy at the last slot moves to its slot */
+    private _removeSlot(b: LodBatch, l: number, i: number) {
+        const lv = b.levels[l]
+        const s = b.slot[i]
+        const end = lv.slots.length - 1
+        const moved = lv.slots[end]
+        lv.slots.pop()
+        if (s === end) return
+        lv.slots[s] = moved
+        b.slot[moved] = s
+        for (const p of lv.parts) {
+            const a = p.instanceMatrix.array
+            a.copyWithin(s * 16, end * 16, end * 16 + 16)
+        }
+        if (s < lv.dirtyMin) lv.dirtyMin = s
+        if (s > lv.dirtyMax) lv.dirtyMax = s
+    }
+
+    /**
+     * The bounds of each mesh of each level: all the copies, at whichever level they are, so that the bounds only change
+     * when a copy moves (in the space of the batch: mirrored for a mirrored mesh)
+     */
+    private _lodBounds(b: LodBatch) {
+        b.levels.forEach((lv, l) => lv.parts.forEach((mesh, k) => {
+            const g = mesh.geometry
+            if (!g.boundingSphere) g.computeBoundingSphere()
+            tempBox.makeEmpty()
+            for (let i = 0; i < b.lods.length; i++) {
+                tempSphere.copy(g.boundingSphere!).applyMatrix4(b.parts[i][l][k].matrixWorld)
+                if (lv.mirrored[k]) tempSphere.center.x = -tempSphere.center.x
+                tempBox.union(tempSphere.getBoundingBox(tempBox2))
+            }
+            mesh.boundingBox = (mesh.boundingBox ?? new Box3()).copy(tempBox)
+            mesh.boundingSphere = tempBox.getBoundingSphere(mesh.boundingSphere ?? new Sphere())
+        }))
     }
 
     /** The objects marked with `proxiedSubtree` */
@@ -391,18 +709,23 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
     /**
      * Marks the largest subtrees that the batches draw whole with `proxiedSubtree` (three-modded), so the renderer and
      * the G-buffer pass skip them instead of walking every object in them: a placed copy of a model, a group of copies.
-     * Such a subtree is visible, and every object in it is a mesh drawn by a batch of this plugin or a plain object
-     * (no light, camera, LOD, sprite, line or points, and nothing hidden, which could be shown without an event).
+     * Such a subtree is visible, and every object in it is a mesh drawn by a batch of this plugin, a LOD drawn by an LOD
+     * batch or a plain object (no light, camera, other LOD, sprite, line or points, and nothing hidden, which could be
+     * shown without an event).
      */
     protected _markSubtrees() {
         for (const o of this._proxiedRoots) o.proxiedSubtree = false
         this._proxiedRoots = []
         const viewer = this._viewer
-        if (!viewer || !this._batches.length) return
+        if (!viewer || !this._batches.length && !this._lodBatches.length) return
         const ours = new Set<Object3D>(this._batches.map(b => b.mesh))
+        for (const b of this._lodBatches) for (const lv of b.levels) for (const p of lv.parts) ours.add(p)
+        const lods = new Set<Object3D>(this._lodBatches.flatMap(b => b.lods))
         // whether o's whole subtree is drawn by the batches; marks the children that are, when o is not
         const whole = (o: Object3D): boolean => {
             const m = o as IObject3D
+            // an LOD batch draws the levels of the LOD (the LOD shows and hides them: not walked)
+            if (lods.has(o)) return o.visible
             let self: boolean
             if (!o.visible) self = false
             else if (m.isMesh) self = !!m.drawnBy && ours.has(m.drawnBy)
@@ -433,9 +756,19 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         b.mesh.dispose()
     }
 
+    private _removeLodBatch(b: LodBatch) {
+        b.levels.forEach((lv, l) => lv.parts.forEach((mesh, k) => {
+            for (const parts of b.parts) if (parts[l][k].drawnBy === mesh) parts[l][k].drawnBy = null
+            mesh.removeFromParent()
+            mesh.dispose()
+        }))
+    }
+
     private _clear() {
         for (const b of this._batches) this._removeBatch(b)
         this._batches = []
+        for (const b of this._lodBatches) this._removeLodBatch(b)
+        this._lodBatches = []
         for (const o of this._proxiedRoots) o.proxiedSubtree = false
         this._proxiedRoots = []
         this._needsCheck = true
