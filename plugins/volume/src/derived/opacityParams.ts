@@ -107,7 +107,7 @@ uniform vec3 uCropMax;
 #ifdef VOL_CLIP_PLANES
 uniform vec4 uClipPlanes[VOL_CLIP_PLANES];
 uniform int uClipUnion;      // the first uClipUnion planes cut on their own, the others only all together
-// cut by the clip planes of the material, as three.js: by any of them, or with clipIntersection by all
+// cut as three.js does: by any of the first uClipUnion planes, or by all the others
 bool volClipped(vec3 uvw) {
     bool cutByAll = true;
     for (int i = 0; i < VOL_CLIP_PLANES; i++) {
