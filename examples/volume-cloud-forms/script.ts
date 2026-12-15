@@ -13,6 +13,7 @@ import {
 import {
     applyCloudMaterial,
     CLOUD_OPACITY_C,
+    CloudDetailExtension,
     CloudFormName,
     cloudForms,
     cloudLabDirection,
@@ -51,21 +52,31 @@ const state = {
     exposure: 0,
     model: 'cloud' as 'cloud' | 'standard',
     view: 'none' as VolumeCloudDebug,
+    // Cloud Lab's render-time detail and motion
+    detail: true,
+    play: !window.TESTING,
+    wind: 1,
+    shear: 0.36,
+    lift: 0.55,
+    swirl: 0.32,
 }
 
 let cloud: VolumeObject | undefined
+let detail: CloudDetailExtension | undefined
 let sun: DirectionalLight2
 let sky: ITexture | undefined
 
 function buildCloud() {
     const data = generateCloudVolume(viewer.renderManager.webglRenderer, {form: state.form, seed: state.seed, erosion: state.erosion})
     const next = new VolumeObject(data, {unitScale: 1}) // 1 unit = 1 km
+    // the erosion near the surface, finer than the voxels, and the motion; keeps its clock across new clouds
+    const time = detail?.time ?? 0
+    detail = new CloudDetailExtension(data.cloudLab)
+    detail.time = time
     next.name = cloudForms[state.form].name
     next.position.set(...cloudLabToThree([0, cloudForms[state.form].center, 0]))
     const m = next.material
     applyCloudMaterial(m, state.form, state.density)
-    m.samplingRate = 1
-    m.interactiveSamplingRate = 0.5
     if (cloud) {
         viewer.scene.remove(cloud)
         cloud.data?.dispose()
@@ -103,6 +114,16 @@ function applyLook() {
     m.cloudDebug = state.view
     m.cloudSkyLight.setRGB(rig.sky[0], rig.sky[1], rig.sky[2])
     m.cloudGroundLight.setRGB(rig.bounce[0], rig.bounce[1], rig.bounce[2])
+    if (detail) {
+        Object.assign(detail, {wind: state.wind, shear: state.shear, lift: state.lift, swirl: state.swirl})
+        const on = (m.materialExtensions ?? []).includes(detail)
+        if (state.detail && !on) m.registerMaterialExtensions([detail])
+        if (!state.detail && on) m.unregisterMaterialExtensions([detail])
+    }
+    // the detail is 5 m features on 72 m voxels: steps of 45 m, as Cloud Lab; while the cloud moves every frame is the
+    // first of its accumulation, so it is drawn at the full rate too
+    m.samplingRate = state.detail ? 1.6 : 1
+    m.interactiveSamplingRate = state.play ? m.samplingRate : 0.5
     // the standard light model: its shadows and scattering octaves, for comparison
     m.shadows = true
     m.multipleScattering = 0.5
@@ -131,6 +152,13 @@ async function init() {
     tonemap.toneMapping = ACESFilmicToneMapping
     // only the rig lights the cloud: the sky texture is the background, not the environment
     viewer.scene.environment = null
+
+    // the motion: Cloud Lab's clock, in seconds
+    viewer.addEventListener('preFrame', (e: any) => {
+        if (!state.play || !detail || !state.detail) return
+        detail.time += Math.min(0.1, (e.deltaTime ?? 16) / 1000)
+        viewer.setDirty()
+    })
 
     sun = new DirectionalLight2('#ffffff', 4 * Math.PI)
     viewer.scene.addObject(sun)
@@ -163,13 +191,20 @@ async function init() {
         {type: 'slider', label: 'Sun bearing', property: [state, 'bearing'], bounds: [-180, 180], stepSize: 1, onChange: applyLight},
         {type: 'slider', label: 'Sun elevation', property: [state, 'elevation'], bounds: [-10, 89], stepSize: 0.5, onChange: applyLight},
         {type: 'slider', label: 'Exposure', property: [state, 'exposure'], bounds: [-2.5, 2.5], stepSize: 0.05, onChange: applyLook},
+        {type: 'checkbox', label: 'Detail', property: [state, 'detail'], onChange: applyLook},
+        {type: 'checkbox', label: 'Play', icon: 'play', property: [state, 'play'], onChange: applyLook},
+        {type: 'slider', label: 'Wind', property: [state, 'wind'], bounds: [0, 24], stepSize: 0.1, onChange: applyLook},
+        {type: 'slider', label: 'Shear', property: [state, 'shear'], bounds: [-2, 2], stepSize: 0.01, onChange: applyLook},
+        {type: 'slider', label: 'Lift', property: [state, 'lift'], bounds: [0, 2], stepSize: 0.01, onChange: applyLook},
+        {type: 'slider', label: 'Swirl', property: [state, 'swirl'], bounds: [0, 2], stepSize: 0.01, onChange: applyLook},
         {type: 'dropdown', label: 'Light model', property: [state, 'model'], children: ['cloud', 'standard'].map(label => ({label})), onChange: applyLook},
         {type: 'dropdown', label: 'View', property: [state, 'view'], children: ['none', 'sun', 'sky', 'mass', 'below', 'direct'].map(label => ({label})), onChange: applyLook},
     ]
     createExampleCard(viewer, {
         description: 'Cloud Lab\'s eight cloud forms under its seven lights: seeded scaffolds of ellipsoids shaped into billows, ' +
             'clefts and flat bases, lit by the cloud light model (soft sun through a cone of mips, slow scattering orders, ' +
-            'light from lit neighbours, sky and ground fill). Change the cloud, the light, the seed or the sun; View shows each part of the light.',
+            'light from lit neighbours, sky and ground fill), with its erosion finer than the voxels and its wind. Change the cloud, ' +
+            'the light, the seed, the sun or the wind; View shows each part of the light.',
         actions,
     })
 }

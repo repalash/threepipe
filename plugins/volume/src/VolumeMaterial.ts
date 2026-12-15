@@ -115,14 +115,28 @@ export interface VolumeDerivedContext {
  * A material extension of a {@link VolumeMaterial}. One that replaces `volSample` or `volClassify` (it defines
  * `VOL_CUSTOM_SAMPLE` or `VOL_CUSTOM_CLASSIFY` and the function in its `parsFragmentSnippet`, see
  * `shaders/classify.glsl`) sets `lightingKernels` when that code also works in the kernels that build the shadow and
- * ambient occlusion volumes: it uses only the names of classify.glsl and sampling.glsl (`volumeMap`, `transferMap`,
+ * ambient occlusion volumes (or `'base'`, below): it uses only the names of classify.glsl and sampling.glsl (`volumeMap`, `transferMap`,
  * `uValueMap`, `volReconstruct`, `volClassifyTransfer`...) and its own uniforms. The kernels then get its snippet,
  * `extraUniforms` and `extraDefines` (through the core `MaterialExtender`, without `isCompatible`), and are built again
  * when a value of its uniforms changes. Without it, shadows and ambient occlusion are not drawn for the material: they
  * would not match the volume drawn.
  */
 export interface VolumeMaterialExtension extends MaterialExtension {
-    lightingKernels?: boolean
+    /**
+     * `true`: the kernels get this extension's hooks too. `'base'`: the kernels build from the field as it is stored,
+     * without this extension (detail added at render time that the soft lighting fields need not follow, as Cloud Lab
+     * does for its render-time erosion: {@link CloudDetailExtension}). Unset on an extension that replaces `volSample`
+     * or `volClassify`: no shadows or occlusion.
+     */
+    lightingKernels?: boolean | 'base'
+    /**
+     * How far this extension's `volSample` and `volWarp` can change what the stored field shows, so empty space
+     * skipping can stay on with them: `value`, the most a texture value can be raised or lowered; `offset`, the most a
+     * point can be read away from where it is, in texture coordinates per axis. The empty space map keeps the blocks that
+     * could show after them. Without it (or with a `volClassify` hook) the march reads every sample. Undefined from the
+     * function: no bound now (skipping is off).
+     */
+    skipBounds?: () => {value: number, offset: [number, number, number]} | undefined
 }
 
 const modeDefine: Record<VolumeRenderMode, number> = {composite: 0, mip: 1, minip: 2, average: 3, iso: 4, xray: 5}
@@ -707,6 +721,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uSkipMap: {value: null},
                 uMinMaxMap: {value: null},
                 uSkipReady: {value: 0},
+                uSkipDilation: {value: 0},
                 uMinMaxReady: {value: 0},
                 uBlockGrid: {value: new Vector3(1, 1, 1)},
                 uBlockSize: {value: 8},

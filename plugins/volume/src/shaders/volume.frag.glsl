@@ -1,9 +1,11 @@
 // Volume ray march: fragment shader.
 //
-// The march calls four hook functions. A material extension can replace any of them: define the matching
-// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). volSample and
-// volClassify, and their defaults, are in classify.glsl (shared with the lighting kernels); the other defaults are at
+// The march calls five hook functions. A material extension can replace any of them: define the matching
+// VOL_CUSTOM_* macro and the function in its parsFragmentSnippet (inserted just before main). volSample, volClassify
+// and volWarp, and their defaults, are in classify.glsl (shared with the lighting kernels); the other defaults are at
 // the end of this file.
+//   vec3  volWarp(vec3 uvw)                         where the field and its light are read for a point of the ray
+//                                                   (the content moves, the box and the depth stay)
 //   float volSample(vec3 uvw)                       raw texture value at a texture coordinate (0..1 per axis)
 //   vec4  volClassify(float v, vec3 uvw)            value on the transfer function (0..1) to colour and opacity per voxel
 //   vec3  volShade(vec3 color, vec3 uvw, vec3 dir)  lighting of a sample; dir is the ray direction in texture space
@@ -42,6 +44,7 @@ uniform mat3 uNormalMatrix;        // object to view, for normals (object.normal
 uniform highp sampler3D uSkipMap;   // Chebyshev distance in blocks to the nearest block that can show, / 255
 uniform highp sampler3D uMinMaxMap; // range of texture values per block (min, max)
 uniform float uSkipReady;          // 1 when uSkipMap is up to date
+uniform float uSkipDilation;       // blocks the hooks can move content across (VOL_SKIP_BOUNDED)
 uniform float uMinMaxReady;        // 1 when uMinMaxMap is up to date
 uniform vec3 uBlockGrid;           // blocks along x, y, z
 uniform float uBlockSize;          // voxels per block along each axis
@@ -198,7 +201,7 @@ float volBlocksExit(vec3 lo, vec3 hi, vec3 base, vec3 stepTex) {
 
 // for a block with nothing to show, the sample index where the ray leaves the empty cube of blocks around it; else -1
 float volEmptyExit(vec3 blk, vec3 base, vec3 stepTex) {
-    float d = floor(texelFetch(uSkipMap, ivec3(blk), 0).r * 255.0 + 0.5);
+    float d = floor(texelFetch(uSkipMap, ivec3(blk), 0).r * 255.0 + 0.5) - uSkipDilation;
     if (d < 1.0) return -1.0;
     return volBlocksExit(blk - (d - 1.0), blk + d, base, stepTex);
 }
@@ -327,10 +330,13 @@ void main() {
     #endif
 
     // empty space skipping: only samples that add nothing are skipped, so the image is the same. Off with a custom
-    // volSample or volClassify, which the block maps know nothing about.
-    // the maps know the transfer function, not the labels
-    #if defined(VOL_SKIP) && !defined(VOL_CUSTOM_SAMPLE) && !defined(VOL_CUSTOM_CLASSIFY) && !defined(VOL_LABELS_ON)
+    // volClassify, and with a volSample or volWarp that does not bound what it changes (VOL_SKIP_BOUNDED: the empty
+    // space map widens the ranges and the march shortens the distances by its bounds; the per-block ranges of MIP and
+    // MinIP cannot follow a moved content). The maps know the transfer function, not the labels
+    #if defined(VOL_SKIP) && !defined(VOL_CUSTOM_CLASSIFY) && !defined(VOL_LABELS_ON) && (defined(VOL_SKIP_BOUNDED) || (!defined(VOL_CUSTOM_SAMPLE) && !defined(VOL_CUSTOM_WARP)))
+    #if !defined(VOL_SKIP_BOUNDED) || (VOLUME_MODE != 1 && VOLUME_MODE != 2)
     #define VOL_SKIP_ON
+    #endif
     #endif
 
     vec4 acc = vec4(0.0);
@@ -360,11 +366,13 @@ void main() {
         #endif
         if (VOL_CLIPPED(k)) { k += 1.0; continue; } // intersection clip planes
         VOL_COUNT(nSamples)
-        vec4 s = volClassify(volValue(uvw), uvw);
+        // where the field and its light are read for this point (volWarp: the content can move, the box stays)
+        vec3 q = volWarp(uvw);
+        vec4 s = volClassify(volValue(q), q);
         #if VOLUME_MODE == 0
         if (s.a > 0.0) {
             s.a = 1.0 - pow(max(1.0 - s.a, 0.0), opacityExp);
-            s.rgb = volShade(s.rgb, uvw, dirN) * s.a;
+            s.rgb = volShade(s.rgb, q, dirN) * s.a;
             volBlend(acc, s);
             if (acc.a > 0.99) break;
         }
@@ -402,7 +410,7 @@ void main() {
         if (VOL_CLIPPED(k)) { k += 1.0; continue; } // intersection clip planes
         read += 1.0;
         VOL_COUNT(nSamples)
-        float v = volValue(uvw);
+        float v = volValue(volWarp(uvw));
         best = VOLUME_MODE == 1 ? max(best, v) : min(best, v);
         k += 1.0;
     }
@@ -419,7 +427,7 @@ void main() {
         uvw = base + stepTex * k;
         if (!VOL_CLIPPED(k)) {
             VOL_COUNT(nSamples)
-            sum += volRawValue(uvw);
+            sum += volRawValue(volWarp(uvw));
             count += 1.0;
         }
         k += 1.0;
@@ -434,7 +442,7 @@ void main() {
     // sample is found too, then each sample; the pair ends at the next sample, or the end of the ray
     k = -offset;
     // (on the values before the value scale, which clamps to the range: a threshold outside it stays apart)
-    float prevV = volRawValue(startTex);
+    float prevV = volRawValue(volWarp(startTex));
     bool hit = false;
     #ifdef VOL_SKIP_ON
     float kCheck = 0.0;
@@ -450,7 +458,7 @@ void main() {
             // to the last sample in the empty cube: no crossing is inside it, but there can be one between that
             // sample and the next
             float kLast = min(ceil(kExit) - 1.0, fsteps - 1.0);
-            if (kLast > k) { k = kLast; prevV = volRawValue(base + stepTex * k); kCheck = k + 1.0; continue; }
+            if (kLast > k) { k = kLast; prevV = volRawValue(volWarp(base + stepTex * k)); kCheck = k + 1.0; continue; }
             kCheck = max(floor(k) + 1.0, floor(volBlocksExit(blk, blk + 1.0, base, stepTex)));
         }
         #endif
@@ -459,7 +467,7 @@ void main() {
         if (kNext <= k) break;
         VOL_COUNT(nSamples)
         vec3 next = base + stepTex * kNext;
-        float v = volRawValue(next);
+        float v = volRawValue(volWarp(next));
         // the parts of the pair outside the clipped interval of the intersection planes (empty without them), in
         // order: [k, min(kNext, c0)] and [max(k, c1), kNext]. Only those are searched for the crossing.
         float c0 = (clipped.x - bounds.x) / dt - offset;
@@ -473,13 +481,13 @@ void main() {
             if (pb <= pa) continue;
             vec3 a = base + stepTex * pa;
             vec3 b = base + stepTex * pb;
-            float va = pa == k ? prevV : volRawValue(a);
-            float vb = pb == kNext ? v : volRawValue(b);
+            float va = pa == k ? prevV : volRawValue(volWarp(a));
+            float vb = pb == kNext ? v : volRawValue(volWarp(b));
             if ((va - uIsoRaw) * (vb - uIsoRaw) > 0.0 || va == vb) continue;
             // refine between a and b by bisection
             for (int j = 0; j < 6; j++) {
                 vec3 m = 0.5 * (a + b);
-                float vm = volRawValue(m);
+                float vm = volRawValue(volWarp(m));
                 if ((va - uIsoRaw) * (vm - uIsoRaw) <= 0.0) { b = m; } else { a = m; va = vm; }
             }
             uvw = 0.5 * (a + b);
@@ -494,11 +502,14 @@ void main() {
     #ifndef VOL_DEBUG_STEPS
     if (!hit) discard;
     #endif
-    vec4 s = volClassify(uIsoValue, uvw);
+    // the surface is drawn where it is found (uvw: its depth); its colour, normal and light come from where the field was
+    // read (volWarp)
+    vec3 q = volWarp(uvw);
+    vec4 s = volClassify(uIsoValue, q);
     #ifdef VOL_LIGHTING
-    acc = vec4(volLight(s.rgb, uvw, 1), 1.0);
+    acc = vec4(volLight(s.rgb, q, 1), 1.0);
     #else
-    vec3 n = volGradientToObject(volGradient(uvw)); // object space normal direction, unnormalized
+    vec3 n = volGradientToObject(volGradient(q)); // object space normal direction, unnormalized
     vec3 nView = normalize(uNormalMatrix * n);
     if (dot(nView, vDirectionView) > 0.0) nView = -nView;
     // headlight: diffuse plus a little ambient, until scene lights come in phase 3
@@ -516,7 +527,7 @@ void main() {
     // premultiplied colour
     #ifdef VOL_GBUFFER
     // G-buffer of an isosurface (VolumeGBufferMaterial): view space position and normal of the hit
-    vec3 normal = normalize(uNormalMatrix * volGradientToObject(volGradient(uvw)));
+    vec3 normal = normalize(uNormalMatrix * volGradientToObject(volGradient(volWarp(uvw))));
     if (dot(normal, vDirectionView) > 0.0) normal = -normal;
     vec3 gbViewPosition = (modelViewMatrix * vec4(volTexToObject(uvw), 1.0)).xyz;
     // defined by VolumeGBufferMaterial; vViewPosition is -mvPosition, as in three.js

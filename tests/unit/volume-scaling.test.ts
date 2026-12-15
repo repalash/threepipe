@@ -56,7 +56,7 @@ describe('value scales', () => {
         expect((m as any)._isoCoordinate(field)).toBeCloseTo(1)
         expect((m as any)._isoRaw(field)).toBeCloseTo(1.5)
         expect((m as any)._derived._opacityParams(field).iso).toBeCloseTo(1.5)
-        expect(m.fragmentShader).toMatch(/volRawValue\(next\)[\s\S]*uIsoRaw/)
+        expect(m.fragmentShader).toMatch(/volRawValue\(volWarp\(next\)\)[\s\S]*uIsoRaw/)
         expect(opacityKernelGLSL).toMatch(/smoothstep\(uIso\s*-\s*0\.005,\s*uIso\s*\+\s*0\.005,\s*raw\)/)
         m.dispose()
     })

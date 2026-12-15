@@ -3,11 +3,14 @@
 // see the opacity that is drawn. Comes after sampling.glsl; the value scales (scaling.ts) go in at
 // #include <vol_value_scale> (shaders/voxelModel.ts assembles it).
 //
-// Two hooks. A material extension replaces one by defining the matching VOL_CUSTOM_* macro and the function in its
+// Three hooks. A material extension replaces one by defining the matching VOL_CUSTOM_* macro and the function in its
 // parsFragmentSnippet; with VolumeMaterialExtension.lightingKernels its code goes into the kernels too, where the same
 // names hold (volumeMap, transferMap, uValueMap, volReconstruct, volClassifyTransfer).
 //   float volSample(vec3 uvw)              raw texture value at a texture coordinate (0..1 per axis)
 //   vec4  volClassify(float v, vec3 uvw)   value on the transfer function (0..1) to colour and opacity per voxel
+//   vec3  volWarp(vec3 uvw)                where the march reads the field and its light for a point of the ray
+//                                          (VOL_CUSTOM_WARP): moves the content (wind, a flow) without moving the box.
+//                                          The march only; the kernels build from the field as it is stored
 
 uniform sampler3D volumeMap;       // the field
 uniform sampler2D transferMap;     // RGBA lookup over 0..1, VOL_TF_WIDTH texels
@@ -31,6 +34,7 @@ uniform mat4 uLabelTransform;      // texture coordinate to that of the label ma
 
 float volSample(vec3 uvw);
 vec4 volClassify(float v, vec3 uvw);
+vec3 volWarp(vec3 uvw);
 
 // value on the transfer function at a texture coordinate, before the value scale, not clamped to the range
 float volRawValue(vec3 uvw) {
@@ -69,6 +73,12 @@ vec4 volLabel(vec3 uvw) {
 #ifndef VOL_CUSTOM_SAMPLE
 float volSample(vec3 uvw) {
     return volReconstruct(volumeMap, uvw); // sampling.glsl
+}
+#endif
+
+#ifndef VOL_CUSTOM_WARP
+vec3 volWarp(vec3 uvw) {
+    return uvw;
 }
 #endif
 
