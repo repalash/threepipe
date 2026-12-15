@@ -1134,3 +1134,54 @@ describe('review fixes (#244, fourth pass)', () => {
         m.dispose()
     })
 })
+
+describe('review fixes (#238, fourth pass)', () => {
+    const ext = (name: string, defines: Record<string, any> = {}) => ({
+        uuid: name, isCompatible: () => true, extraDefines: defines, calls: 0,
+        onObjectRender(this: any) { this.calls++ },
+    }) as any
+    const draw = (m: VolumeMaterial, rm: any) => {
+        const o = new VolumeObject()
+        o.material = m
+        const renderer = {renderManager: rm, getRenderTarget: () => null, getDrawingBufferSize: (v: any) => v.set(1, 1),
+            extensions: {has: () => false}} as any
+        m.onBeforeRender(renderer, null as any, {near: 0.1, far: 10} as any, o.geometry, o, null as any)
+    }
+
+    test('the depth extension follows the viewer, its defines go with it, and its hooks run on the swap frame', () => {
+        const m = new VolumeMaterial()
+        const a = ext('a', {HAS_NORMAL_DEPTH_BUFFER: 1}), b = ext('b', {HAS_DEPTH_BUFFER: () => 1})
+        draw(m, {gbufferUnpackExtension: a, gbufferTarget: {}})
+        expect(m.materialExtensions).toContain(a)
+        expect(a.calls).toBe(1)
+        expect(m.depthTest).toBe(false)
+        draw(m, {gbufferUnpackExtension: b, gbufferTarget: {}})
+        expect(m.materialExtensions).not.toContain(a)
+        expect(m.materialExtensions).toContain(b)
+        expect(b.calls).toBe(1)
+        expect(m.defines.HAS_NORMAL_DEPTH_BUFFER).toBeUndefined()
+        expect(a.calls).toBe(1)
+        m.dispose()
+    })
+
+    test('drawn by a plain renderer, the material drops its depth extension and depth tests again', () => {
+        const m = new VolumeMaterial()
+        const a = ext('a', {HAS_NORMAL_DEPTH_BUFFER: 1})
+        draw(m, {gbufferUnpackExtension: a, gbufferTarget: {}})
+        expect(m.depthTest).toBe(false)
+        draw(m, undefined)
+        expect(m.materialExtensions).not.toContain(a)
+        expect(m.depthTest).toBe(true)
+        m.dispose()
+    })
+
+    test('an extension the user registered stays when the viewer has another one', () => {
+        const m = new VolumeMaterial()
+        const a = ext('a', {HAS_NORMAL_DEPTH_BUFFER: 1})
+        m.registerMaterialExtensions([a])
+        draw(m, {gbufferUnpackExtension: a, gbufferTarget: {}})
+        draw(m, {gbufferUnpackExtension: undefined})
+        expect(m.materialExtensions).toContain(a)
+        m.dispose()
+    })
+})

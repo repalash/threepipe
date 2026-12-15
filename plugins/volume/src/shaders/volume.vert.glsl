@@ -29,9 +29,8 @@ void main() {
 
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    // the faces drawn are the back faces: one past the far plane is kept on it (not clipped), so the rays through it
-    // still run, up to the far plane (the fragment shader bounds them). In front of the camera only (w > 0).
-    if (gl_Position.w > 0.0) gl_Position.z = min(gl_Position.z, gl_Position.w);
+    // the faces drawn are the back faces, so a pixel whose back face is past the camera's far plane is clipped and
+    // not drawn, also its part in front of the far plane: raise camera.far to see a volume that reaches past it
 
     #include <logdepthbuf_vertex>
     #include <clipping_planes_vertex>

@@ -5,6 +5,7 @@ import {CloudEnv, logError, redactLog} from './env'
 import {filesHost} from './files'
 import {accessRoutes} from './access'
 import {uploadRoutes} from './uploads'
+import {assetFolderRoutes} from './assetFolders'
 import {driveRoutes} from './drive'
 import {connectRoutes} from './connect'
 import {bucketRoutes} from './buckets'
@@ -12,9 +13,12 @@ import {devLoginRoutes} from './devLogin'
 import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
+import {samplesRoutes} from './samples'
+import {catalogRoutes} from './catalog'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
-import {catalogRoutes} from './catalog'
+import {inviteRoutes} from './invites'
+import {findingRoutes} from './findings'
 
 /**
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
@@ -46,6 +50,7 @@ teenyHono<CloudEnv>(async(c) => {
 }, app, {logger: line => console.log(redactLog(line)), cors: true}, guardRequest)
 
 accessRoutes(app)
+assetFolderRoutes(app) // before uploadRoutes: a/<id>/… is a folder, a/<name> one file
 uploadRoutes(app)
 driveRoutes(app)
 connectRoutes(app)
@@ -54,6 +59,9 @@ devLoginRoutes(app)
 projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
+samplesRoutes(app)
 catalogRoutes(app)
+inviteRoutes(app)
+findingRoutes(app)
 
 export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>
