@@ -1,5 +1,5 @@
 import {uiButton, uiDropdown, uiFolderContainer, uiNumber, uiSlider, uiToggle} from 'uiconfig.js'
-import {BufferGeometry, Matrix3, Matrix4, Mesh, Texture, Vector3} from 'three'
+import {BufferGeometry, Matrix3, Matrix4, Mesh, Raycaster, Texture, Vector2, Vector3} from 'three'
 import {JSUndoManager} from 'ts-browser-helpers'
 import {AViewerPluginSync, ThreeViewer} from '../../viewer'
 import {IGeometry, IMaterial, IObject3D, Mesh2, PhysicalMaterial} from '../../core'
@@ -254,10 +254,29 @@ export class DecalsPlugin extends AViewerPluginSync {
         }
     }
 
+    private _raycaster = new Raycaster()
+
+    /**
+     * The frontmost visible mesh under the pointer (`mouse` in normalized device coordinates). The picker's hit is not
+     * used: a click on the selected object can cycle to the hit behind it (or to none), and it is the selectable
+     * object, not the mesh that was hit.
+     */
+    private _frontHit(mouse: Vector2) {
+        const viewer = this._viewer
+        if (!viewer) return undefined
+        this._raycaster.setFromCamera(mouse, viewer.scene.mainCamera)
+        const visible = (o: IObject3D | null) => {
+            for (let p = o; p; p = p.parent as IObject3D | null) if (!p.visible || p.isWidget || p.assetType === 'widget') return false
+            return true
+        }
+        return this._raycaster.intersectObject<IObject3D>(viewer.scene.modelRoot, true)
+            .find(h => (h.object as any).isMesh && h.face && visible(h.object))
+    }
+
     private _onHit = (e: PickingPluginEventMap['hitObject']) => {
         if (!this.placing || this.isDisabled() || !this.material || e.kind !== 'select') return // clicks only, not hover
-        const hit = e.intersects.intersect
-        if (!hit?.face || !(hit.object as any).isMesh) return
+        const hit = this._frontHit(e.intersects.mouse)
+        if (!hit?.face) return
         let target = hit.object as IObject3D
         while (target.userData.decal && target.parent) target = target.parent as IObject3D // over a decal: on what it is on
         if (!(target as any).isMesh) return

@@ -681,8 +681,10 @@ describe('decals', () => {
         const mesh = new tp.Mesh2(geometry, new tp.PhysicalMaterial())
         mesh.scale.set(20, 1, 1) // in the world the face turns toward +z: its normal is about (0.05, 0, 1)
         mesh.updateMatrixWorld(true)
+        // the frontmost hit under the pointer (a raycast in the viewer, here the face of the mesh)
+        ;(plugin as any)._frontHit = () => ({object: mesh, point: new Vector3(0, 0, 0), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}})
         const hit = (kind: 'select' | 'hover') => {
-            const e = {kind, time: 0, intersects: {selectedObject: mesh, intersect: {object: mesh, point: new Vector3(0, 0, 0), face: {normal: new Vector3(Math.SQRT1_2, 0, Math.SQRT1_2)}}, intersects: [], mouse: new tp.Vector2()}} as any
+            const e = {kind, time: 0, intersects: {selectedObject: null, intersect: null, intersects: [], mouse: new tp.Vector2()}} as any // the picker's hit is not used
             ;(plugin as any)._onHit(e)
             return e.intersects.consumed
         }
@@ -705,6 +707,19 @@ describe('decals', () => {
         expect(lowBand.length).toBeGreaterThan(0)
         expect(Math.max(...lowBand)).toBeCloseTo(1)
         expect(Math.min(...lowBand)).toBeCloseTo(0.75)
+    })
+
+    test('edgeBandGeometry without normals: the face normals back in geometry space, right under a scale that is not uniform', () => {
+        const wall = new PlaneGeometry(1, 2)
+        wall.rotateY(Math.PI / 4) // local normal (0.71, 0, 0.71)
+        wall.deleteAttribute('normal')
+        const band = tp.edgeBandGeometry(wall, {height: 0.5, matrix: new Matrix4().makeScale(2, 1, 1)})
+        const n = band.getAttribute('normal')
+        expect(n.count).toBeGreaterThan(0)
+        for (let i = 0; i < n.count; i++) {
+            expect(n.getX(i)).toBeCloseTo(Math.SQRT1_2)
+            expect(n.getZ(i)).toBeCloseTo(Math.SQRT1_2)
+        }
     })
 
     test('DecalsPlugin: edge decals need a row as wide as the texture', () => {

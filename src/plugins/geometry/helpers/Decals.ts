@@ -224,11 +224,14 @@ export function edgeBandGeometry(geometry: BufferGeometry, options: EdgeBandOpti
     // clip each wall triangle to the band of its group, keep geometry space positions and normals along
     const out: ClipVertex[] = []
     const down = up.clone().negate()
+    const toGeometryNormal = new Matrix3().setFromMatrix4(matrix).transpose()
     walls.forEach((t, i) => {
         const e = extent.get(find(i))!
         let polygon: ClipVertex[] = t.ids.map(id => ({
             p: world[id],
-            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id) : t.n.clone().transformDirection(inverse),
+            // without normals: the face normal (world) back in geometry space, by the transpose of the matrix (a normal's
+            // transform is the inverse transpose, here of the inverse)
+            n: normalAttr ? new Vector3().fromBufferAttribute(normalAttr, id) : t.n.clone().applyMatrix3(toGeometryNormal).normalize(),
         }))
         // top: keep dot(p, up) >= hi - height, i.e. dot(p, -up) <= height - hi; bottom: dot(p, up) <= lo + height
         polygon = top ? clipPolygon(polygon, down, height - e.hi) : clipPolygon(polygon, up, e.lo + height)
