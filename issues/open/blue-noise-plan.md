@@ -40,5 +40,14 @@ everything every frame, while temporal accumulation still converges.
 
 ## Post-processing (after the core PR)
 
-- [ ] SSAO (`SSAOPlugin.pass.glsl`: `random3(vec3(vUv, frameCount * 0.1))` for the spiral angle).
-- [ ] webgi-plugins: SSR, SSGI, SSContactShadows (sin hashes and `random`); each its own change, measured.
+Each its own change, measured like the glass (flicker and coarse error against the still image, in motion):
+
+- [ ] SSAO (core, `SSAOPlugin.pass.glsl:112`): `random3(vec3(vUv, frameCount * 0.1))`, white, for the spiral angle
+  (and, through `mod(randomAngle, 1.)`, the radius jitter): `blueNoise2` for both.
+- [ ] SSGI (`ssgiTrace.glsl:187-190`): `random3` (white) and interleaved gradient noise for the direction, IGN for the
+  step jitter: `blueNoise4`.
+- [ ] SSR (`ssreflection.glsl:68,107`): IGN for the lobe sample and the ray length.
+- [ ] SSContactShadows (`SSContactShadowsPlugin.ts:118`): IGN for the step jitter.
+- [ ] DepthOfField (`dofPoissonBox.glsl:35`): `random3`, white, for the disc rotation.
+- [ ] `reflectorSample.glsl:31` (Reflector2): IGN of `vUv` (not pixels: the same value over many pixels).
+IGN is already a low-discrepancy pattern tuned for TAA, so the white `random3` ones (SSAO, SSGI, DoF) come first.
