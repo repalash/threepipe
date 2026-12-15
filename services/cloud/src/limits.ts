@@ -28,7 +28,7 @@ export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
  * New a/ folders a member declares in 24 hours (staff: no limit): each is a D1 row of up to ASSET_FOLDER_MANIFEST_BYTES
  * that stays (only staff remove a folder).
  */
-export const ASSET_FOLDER_DECLARES_DAILY = 50
+export const ASSET_FOLDER_DECLARES_DAILY = 100
 /**
  * Hex characters of an a/ folder's id (the start of its manifest's sha256): 64 bits. With n folders two share an id with
  * a chance of about n² / 2^65: 3e-8 at a million folders, 3e-4 at a hundred million (8 characters, 32 bits, gave 1% at
