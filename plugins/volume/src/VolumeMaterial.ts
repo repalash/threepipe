@@ -637,6 +637,15 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
     @serialize() nearFade = 0
 
     /**
+     * Composite mode: steps that grow with the distance from the camera, by this fraction of the step per world unit
+     * (Cloud Lab's clouds: 0.04 per km), so far parts of a large volume take fewer samples. 0 (default): every step
+     * is the same. Empty space skipping keeps the same samples (the steps follow a fixed series per pixel).
+     */
+    @uiNumber('Step Growth')
+    @onChange(VolumeMaterial.prototype._definesChanged)
+    @serialize() stepGrowth = 0
+
+    /**
      * Composite mode: haze between the camera and the volume, as extinction per world unit of air: what the volume
      * shows fades toward {@link hazeColor} with the distance its light travels (Cloud Lab's haze, 0.0062 per km times
      * its `haze`). 0 (default) is off. The haze of the rest of the scene is not drawn here.
@@ -779,6 +788,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
                 uCloudScattering: {value: 1},
                 uCloudSkyLight: {value: new Color()},
                 uNearFade: {value: 0},
+                uStepGrowth: {value: 0},
                 uHaze: {value: 0},
                 uHazeColor: {value: new Color()},
                 uCloudGroundLight: {value: new Color()},
@@ -959,6 +969,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         set('VOL_CLOUD_LIGHT', cloud)
         set('VOL_NEAR_FADE', this.mode === 'composite' && this.nearFade > 0)
         set('VOL_HAZE', this.mode === 'composite' && this.haze > 0)
+        set('VOL_STEP_GROWTH', this.mode === 'composite' && this.stepGrowth > 0)
         const debug = cloud ? Math.max(0, cloudDebugViews.indexOf(this.cloudDebug)) : 0
         if ((d.VOL_CLOUD_DEBUG ?? 0) !== debug) {
             if (debug) d.VOL_CLOUD_DEBUG = debug
@@ -1217,6 +1228,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         u.uCloudSkyLight.value.copy(this.cloudSkyLight)
         u.uCloudGroundLight.value.copy(this.cloudGroundLight)
         u.uNearFade.value = this.nearFade
+        u.uStepGrowth.value = this.stepGrowth
         u.uHaze.value = this.haze
         u.uHazeColor.value.copy(this.hazeColor)
         u.uIntensity.value = this.intensity
@@ -1410,6 +1422,7 @@ export class VolumeMaterial<TE extends IMaterialEventMap = IMaterialEventMap> ex
         this.cloudGroundLight.copy(source.cloudGroundLight)
         this.cloudDebug = source.cloudDebug
         this.nearFade = source.nearFade
+        this.stepGrowth = source.stepGrowth
         this.haze = source.haze
         this.hazeColor.copy(source.hazeColor)
         this.intensity = source.intensity

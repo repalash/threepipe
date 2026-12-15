@@ -11,6 +11,8 @@
 //   vec3  volWarp(vec3 uvw)                where the march reads the field and its light for a point of the ray
 //                                          (VOL_CUSTOM_WARP): moves the content (wind, a flow) without moving the box.
 //                                          The march only; the kernels build from the field as it is stored
+// A volSample hook may read volSampleDetail, the detail the caller needs: 1 all of it (the march), 0.5 a coarser
+// estimate, 0 the field as it is stored (the cloud light's short taps toward the sun, as Cloud Lab reads them).
 
 uniform sampler3D volumeMap;       // the field
 uniform sampler2D transferMap;     // RGBA lookup over 0..1, VOL_TF_WIDTH texels
@@ -34,6 +36,7 @@ uniform mat4 uLabelTransform;      // texture coordinate to that of the label ma
 
 float volSample(vec3 uvw);
 vec4 volClassify(float v, vec3 uvw);
+float volSampleDetail = 1.0;
 vec3 volWarp(vec3 uvw);
 
 // value on the transfer function at a texture coordinate, before the value scale, not clamped to the range
