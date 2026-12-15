@@ -193,7 +193,7 @@ describe('EditorCameraPlugin', () => {
         const runs: string[] = []
         actions.addEventListener('actionRun', ({action}) => runs.push(action.id))
 
-        expect(actions.list('Camera').map(a => [a.id, a.shortcut])).toEqual([['editorCamera.toggleEditing', 'KeyC'], ['editorCamera.toggleProjection', undefined]])
+        expect(actions.list('Camera').map(a => [a.id, a.shortcut])).toEqual([['editorCamera.toggleEditing', 'KeyC'], ['editorCamera.toggleProjection', 'Numpad5']])
         expect(key('KeyC').defaultPrevented).toBe(true)
         expect(plugin.editing).toBe(false)
         await Promise.resolve()
@@ -1470,7 +1470,7 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         getPlugin: (p: string) => p === 'PickingPlugin' ? {getSelectedObject: () => selected} : p === 'CameraViews' ? {animating} : undefined,
     }) as any
     function fly(camera: any, keys: string[], fields: Partial<EditorCameraFlyState> = {}) {
-        return editorCameraFly({viewer: flyViewer(), camera, keys: new Set(keys), shift: false, alt: false, speed: 1, speedUnit: 'distance', steady: true, dt: 0.1, ...fields})
+        return editorCameraFly({viewer: flyViewer(), camera, keys: new Set(keys), shift: false, alt: false, speed: 1, speedUnit: 'distance', dt: 0.1, ...fields})
     }
 
     test('W flies to the target by the distance each second; world: 60 units each second; scene: the radius; Shift x4, Alt x0.25', () => {
@@ -1497,7 +1497,7 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         expect(c.position.x).toBeCloseTo(-0.1)
     })
 
-    test('scene: the distance to the target, kept between 2% and 100% of the radius of the model (or the bounds given)', () => {
+    test('scene: the distance to the target, kept between 10% and 100% of the radius of the model (or the bounds given)', () => {
         let c = flyCamera() // 10 from the target
         fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100})
         expect(c.position.x).toBeCloseTo(1) // the distance: 10 * 0.1 s
@@ -1507,7 +1507,7 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         c = flyCamera()
         c.position.set(0, 0, 0.01)
         fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100})
-        expect(c.position.x).toBeCloseTo(0.2) // at least 2% of the radius, near the target
+        expect(c.position.x).toBeCloseTo(1) // at least 10% of the radius, near the target
         c = flyCamera()
         fly(c, ['KeyD'], {speedUnit: 'scene', sceneRadius: () => 100, speedBounds: [0.5, 1]})
         expect(c.position.x).toBeCloseTo(5)
@@ -1521,19 +1521,18 @@ describe('EditorCameraPlugin fly keys and projection (from the blueprint editor)
         expect(c.position.distanceTo(c.target)).toBeGreaterThan(0.04)
     })
 
-    test('steady: W and A together do not turn the view; off (the blueprint editor) they do', () => {
+    test('W and A together, or E and D, do not turn the view (the blueprint editor turned it a little)', () => {
         const dirOf = (c: any) => c.target.clone().sub(c.position).normalize()
-        const steady = flyCamera()
-        fly(steady, ['KeyW', 'KeyA'], {steady: true})
-        expect(dirOf(steady).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
-        const turning = flyCamera()
-        fly(turning, ['KeyW', 'KeyA'], {steady: false})
-        expect(dirOf(turning).angleTo(new Vector3(0, 0, -1))).toBeGreaterThan(0.005)
+        for (const keys of [['KeyW', 'KeyA'], ['KeyE', 'KeyD'], ['KeyS', 'KeyQ', 'KeyA']]) {
+            const c = flyCamera()
+            fly(c, keys)
+            expect(dirOf(c).angleTo(new Vector3(0, 0, -1))).toBeLessThan(1e-6)
+        }
     })
 
     test('with a selection the keys fly only while the left button is held; not while a view animates, or when the controls are off or cannot pan', () => {
         const c = flyCamera()
-        const base = {camera: c, shift: false, alt: false, speed: 1, speedUnit: 'distance' as const, steady: true, dt: 0.1}
+        const base = {camera: c, shift: false, alt: false, speed: 1, speedUnit: 'distance' as const, dt: 0.1}
         expect(editorCameraFly({...base, viewer: flyViewer({}), keys: new Set(['KeyW'])})).toBe(false)
         expect(editorCameraFly({...base, viewer: flyViewer({}), keys: new Set(['KeyW', 'Mouse0'])})).toBe(true)
         expect(editorCameraFly({...base, viewer: flyViewer(undefined, true), keys: new Set(['KeyW'])})).toBe(false)

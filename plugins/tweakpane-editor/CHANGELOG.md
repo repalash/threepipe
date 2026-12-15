@@ -8,8 +8,8 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
-- `EditorCameraPlugin` fly keys, from the camera controller of the blueprint editor: in Edit, W / S, A / D and Q / E move the editor camera (Shift 4 times faster, Alt 4 times slower; with a selection, only while the left button is held). Settings `flyKeys`, `flySpeed`, `flySpeedUnit` (`scene` by default: the distance to the target, kept between `flySpeedMin` and `flySpeedMax` of the radius of the model; `distance`; `world`) and `flySteady`. A key that flies is not also a key of the transform gizmo.
-- `EditorCameraPlugin.projection`: a perspective or an orthographic editor camera (`orthoCamera`, `editorCamera`), and the action `editorCamera.toggleProjection`. A switch keeps the target, the direction and the size of the view.
+- `EditorCameraPlugin` fly keys, from the camera controller of the blueprint editor: in Edit, W / S, A / D and Q / E move the editor camera (Shift 4 times faster, Alt 4 times slower; with a selection, only while the left button is held). Settings `flyKeys`, `flySpeed`, `flySpeedUnit` (`scene` by default: the distance to the target, kept between `flySpeedMin` and `flySpeedMax` of the radius of the model; `distance`; `world`). A key that flies is not also a key of the transform gizmo.
+- `EditorCameraPlugin.projection`: a perspective or an orthographic editor camera (`orthoCamera`, `editorCamera`), and the action `editorCamera.toggleProjection` (Numpad 5, as in Blender). A switch keeps the target, the direction and the size of the view.
 
 - A Pen button in the tool bar when the `PathToolPlugin` of threepipe is added: a new path (`pathTool.draw`, the key in the tooltip); while the pen is on, done; while a path is edited, the pen on. It looks selected while the pen is on. A threepipe without the plugin has no button (a type-only import).
 - The hint of a tool at the bottom of the viewer (`ScreenHandles` of threepipe, the path tool) is above the tool bar (`--sh-hint-bottom`).

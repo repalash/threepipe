@@ -79,7 +79,6 @@ async function init() {
                     {label: 'World units', value: 'world'},
                 ]},
                 {type: 'slider', label: 'Fly speed', property: [editorCamera, 'flySpeed'], bounds: [0.1, 4], stepSize: 0.1},
-                {type: 'checkbox', label: 'Steady view (diagonal)', icon: 'move', property: [editorCamera, 'flySteady']},
             ]},
             {type: 'folder', label: 'Start view', children: [
                 {type: 'button', label: 'Set start view to this view', icon: 'house', value: () => editorCamera.setStartViewFromEditor()},

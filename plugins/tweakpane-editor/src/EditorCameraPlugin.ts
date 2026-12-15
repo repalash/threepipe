@@ -250,18 +250,11 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
 
     /** With {@link flySpeedUnit} `scene`: the lowest fly speed, as a part of the radius of the model each second (near the target) */
     @uiNumber('Fly speed min (model)')
-        flySpeedMin = 0.02
+        flySpeedMin = 0.1
 
     /** With {@link flySpeedUnit} `scene`: the highest fly speed, as a part of the radius of the model each second (far from the target) */
     @uiNumber('Fly speed max (model)')
         flySpeedMax = 1
-
-    /**
-     * In a diagonal fly (W and A together), the target moves with the camera, so the view does not turn. Off: the target
-     * moves only sideways, as in the blueprint editor, and the view turns a little.
-     */
-    @uiToggle('Fly: steady view')
-        flySteady = true
 
     /**
      * The controls of the editor camera, set each time it becomes the main camera.
@@ -347,6 +340,8 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
         label: 'Perspective or orthographic',
         group: 'Camera',
         enabled: () => !this.isDisabled(),
+        // as in Blender
+        shortcut: 'Numpad5',
         run: () => {
             this.projection = this.projection === 'orthographic' ? 'perspective' : 'orthographic'
         },
@@ -1077,7 +1072,6 @@ export class EditorCameraPlugin extends AViewerPluginSync<EditorCameraPluginEven
             alt: this._flyAlt,
             speed: this.flySpeed,
             speedUnit: this.flySpeedUnit,
-            steady: this.flySteady,
             dt,
             speedBounds: [this.flySpeedMin, this.flySpeedMax],
             sceneRadius: () => this._flyRadius ??= viewer.scene.modelRoot ? new Box3B().expandByObject(viewer.scene.modelRoot, false, true).getBoundingSphere(new Sphere()).radius : 0,

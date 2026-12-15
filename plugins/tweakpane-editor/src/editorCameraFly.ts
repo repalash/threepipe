@@ -4,7 +4,7 @@ import type {CameraViewPlugin, PickingPlugin, ThreeViewer} from 'threepipe'
 /**
  * What a fly speed of 1 means ({@link EditorCameraFlyState.speedUnit}):
  * - `scene`: the distance from the camera to its target each second, kept between {@link EditorCameraFlyState.speedBounds}
- *   of the radius of the model (by default 2% and 100%): it slows near the target but does not stop, and it is never
+ *   of the radius of the model (by default 10% and 100%): it slows near the target but does not stop, and it is never
  *   faster than the size of the model
  * - `distance`: the distance from the camera to its target, each second (for an orthographic camera, the height of the view)
  * - `world`: 60 world units each second (1 unit per frame at 60 fps, as in the blueprint editor)
@@ -29,13 +29,11 @@ export interface EditorCameraFlyState {
     alt: boolean
     speed: number
     speedUnit: EditorCameraFlyUnit
-    /** The target moves with the camera in a diagonal move, so the view does not turn. Off: as in the blueprint editor. */
-    steady: boolean
     /** The time of this frame, in seconds */
     dt: number
     /** The radius of the bounds of the model, for the `scene` unit */
     sceneRadius?: () => number
-    /** For the `scene` unit: the lowest and the highest speed, as parts of the radius of the model (default `[0.02, 1]`) */
+    /** For the `scene` unit: the lowest and the highest speed, as parts of the radius of the model (default `[0.1, 1]`) */
     speedBounds?: readonly [number, number]
 }
 
@@ -46,7 +44,8 @@ export interface EditorCameraFlyState {
  * or when the orbit controls are off or cannot pan.
  *
  * A move forward brings the camera to its target; at the closest distance (`minDistance`), the target moves on with it
- * (`autoPushTarget`). An orthographic camera zooms on W / S (its distance does not change the view).
+ * (`autoPushTarget`). A move to the side (also in a diagonal) moves the target the same, so the view does not turn. An
+ * orthographic camera zooms on W / S (its distance does not change the view).
  *
  * From the camera controller of the blueprint editor (threepipe-blueprint-editor, `EditorCameraController.ts`).
  * @returns whether the camera moved
@@ -75,7 +74,7 @@ export function editorCameraFly(s: EditorCameraFlyState): boolean {
         if (s.speedUnit === 'scene') {
             // an empty scene (an empty box has a radius of -1): 1
             const radius = Math.max(s.sceneRadius?.() ?? 0, 0) || 1
-            const [low, high] = s.speedBounds ?? [0.02, 1]
+            const [low, high] = s.speedBounds ?? [0.1, 1]
             movementSpeed *= Math.min(Math.max(distance, low * radius), high * radius)
         } else movementSpeed *= Math.max(distance, controls.minDistance || 0)
     }
@@ -106,24 +105,14 @@ export function editorCameraFly(s: EditorCameraFlyState): boolean {
         .addScaledVector(forward, ahead)
         .addScaledVector(right, side)
         .addScaledVector(up, vert)
-    const lateral = new Vector3()
-        .addScaledVector(right, side)
-        .addScaledVector(up, vert)
-    // where the target goes when the camera pushes it (forward, and to the sides)
-    const deltaTarget2 = new Vector3()
-        .addScaledVector(forward, Math.max(ahead, 0))
-        .add(lateral)
-
-    deltaPosition.normalize().multiplyScalar(movementSpeed)
-    let deltaTarget: Vector3
-    if (s.steady) {
-        // the sideways part of the camera's move: the camera and the target move the same, so the view does not turn
-        deltaTarget = lateral.lengthSq() ? deltaPosition.clone().addScaledVector(forward, -deltaPosition.dot(forward)) : new Vector3()
-        deltaTarget2.copy(deltaPosition).addScaledVector(forward, Math.min(deltaPosition.dot(forward), 0) * -1)
-    } else {
-        deltaTarget2.normalize().multiplyScalar(movementSpeed)
-        deltaTarget = lateral.normalize().multiplyScalar(movementSpeed)
-    }
+        .normalize()
+        .multiplyScalar(movementSpeed)
+    const along = deltaPosition.dot(forward)
+    // the sideways part of the camera's move: the camera and the target move the same, so the view does not turn (the
+    // blueprint editor moved the target by the full speed to the side, so a diagonal turned the view a little)
+    const deltaTarget = deltaPosition.clone().addScaledVector(forward, -along)
+    // where the target goes when the camera pushes it: the whole move, but not back
+    const deltaTarget2 = deltaPosition.clone().addScaledVector(forward, -Math.min(along, 0))
     // move the camera and the target
     camera.position.add(deltaPosition)
     camera.target.add(deltaTarget)
