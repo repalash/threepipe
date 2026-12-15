@@ -1035,10 +1035,13 @@ describe('review fixes (#243, fourth pass)', () => {
         // half floats cannot hold 70000: 8 bits with open ends
         expect(type(['EXT_color_buffer_half_float'])).toEqual([UnsignedByteType, true])
         const h = new VolumeData({data: new Float32Array([2, 3, 0, 0, 0, 0, 0, 0]), size: [2, 2, 2], valueRange: [0, 1], gpuFormat: 'r32f'})
-        const mm = new MinMaxBlocks(h, 8)
-        ;(mm as any)._createPasses({extensions: {has: (n: string) => n === 'EXT_color_buffer_half_float'}})
-        expect((mm as any)._type).toBe(HalfFloatType)
-        mm.dispose()
+        for (const exts of [['EXT_color_buffer_half_float'], ['EXT_color_buffer_float']]) {
+            // values that fit half floats: half floats, also where 32-bit floats render
+            const mm = new MinMaxBlocks(h, 8)
+            ;(mm as any)._createPasses({extensions: {has: (n: string) => exts.includes(n)}})
+            expect((mm as any)._type).toBe(HalfFloatType)
+            mm.dispose()
+        }
     })
 })
 
