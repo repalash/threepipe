@@ -49,6 +49,7 @@ uniform float uMinMaxReady;        // 1 when uMinMaxMap is up to date
 uniform vec3 uBlockGrid;           // blocks along x, y, z
 uniform float uBlockSize;          // voxels per block along each axis
 uniform float uOpenEnds;           // 1: 0 and 1 in uMinMaxMap also stand for values below and above
+uniform vec2 uOpenExtent;          // the smallest and largest texture value of the field: what an open end stands for
 #endif
 
 #ifdef VOL_LIGHTING
@@ -205,8 +206,8 @@ float volEmptyExit(vec3 blk, vec3 base, vec3 stepTex) {
 // the range of values of a block on the transfer function coordinate
 vec2 volBlockRange(vec3 blk) {
     vec2 mm = texelFetch(uMinMaxMap, ivec3(blk), 0).rg;
-    float t0 = uOpenEnds > 0.5 && mm.x <= 0.0 ? -1e6 : mm.x;
-    float t1 = uOpenEnds > 0.5 && mm.y >= 1.0 ? 1e6 : mm.y;
+    float t0 = uOpenEnds > 0.5 && mm.x <= 0.0 ? min(uOpenExtent.x, 0.0) : mm.x;
+    float t1 = uOpenEnds > 0.5 && mm.y >= 1.0 ? max(uOpenExtent.y, 1.0) : mm.y;
     // the scales are monotonic: the range of the scaled values is that of the scaled ends
     float v0 = volScale(t0 * uValueMap.x + uValueMap.y);
     float v1 = volScale(t1 * uValueMap.x + uValueMap.y);

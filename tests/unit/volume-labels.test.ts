@@ -251,3 +251,23 @@ describe('review fixes (#250, fifth pass)', () => {
         plain.dispose()
     })
 })
+
+describe('review fixes (#250, sixth pass)', () => {
+    test('volumes sharing a material and a scan, one with labels, keep their own occlusion', () => {
+        const scan = new VolumeData({data: new Uint8Array(8), size: [2, 2, 2], name: 'scan'})
+        const seg = new VolumeData({data: new Uint8Array([0, 1, 1, 0, 0, 2, 0, 0]), size: [2, 2, 2], name: 'seg'})
+        seg.labelMap = true
+        const withLabels = new VolumeObject([scan, seg])
+        withLabels.activeField = 'scan'
+        const m = withLabels.material as any
+        m.labelField = 'seg'
+        const plain = new VolumeObject(scan, {material: withLabels.material})
+        expect(m._aoKey(withLabels, scan)).toBe(withLabels)
+        expect(m._aoKey(plain, scan)).toBe(scan)
+        // labels add no opacity outside composite: shared again
+        m.mode = 'mip'
+        expect(m._aoKey(withLabels, scan)).toBe(scan)
+        withLabels.dispose()
+        plain.dispose()
+    })
+})
